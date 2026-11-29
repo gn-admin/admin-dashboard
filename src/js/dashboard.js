@@ -6,7 +6,7 @@ const Dashboard = {
   APADRINAMIENTOS_REMOTE: true,
   _currentAnimalFilter: 'all', _currentFosterFilter: 'all', _currentAcogidaFilter: 'abiertas', _currentEspecieFilter: 'all', _currentSocioTipoFilter: 'all',
   // Prioridad (urgent): 'all' | 'solo' — combinable con estado y especie.
-  _currentPrioridadFilter: 'all', _currentAnimalSearch: '', _currentSocioSearch: '',
+  _currentPrioridadFilter: 'all', _currentProcedenciaFilter: 'all', _currentAnimalSearch: '', _currentSocioSearch: '',
   _loaded: {}, _loading: {}, _cached: {}, _pageToken: 0, _snackbarTimer: null, _shown: {},
 
   async init() {
@@ -520,7 +520,7 @@ const Dashboard = {
         showSeguimientoForm: 'adopciones', saveSeguimiento: 'adopciones', deleteSeguimiento: 'adopciones',
         showAvanzarFaseForm: 'adopciones', showRetrocederFaseForm: 'adopciones', showDevolucionForm: 'adopciones', anularCaso: 'adopciones', showAnularCasoForm: 'adopciones',
         guardarAvanceFase: 'adopciones', guardarRetrocesoFase: 'adopciones', guardarDevolucion: 'adopciones', guardarAnulacionCaso: 'adopciones',
-        showCerrarAdopcionForm: 'adopciones', guardarCierreAdopcion: 'adopciones',
+        showCerrarAdopcionForm: 'adopciones', guardarCierreAdopcion: 'adopciones', showCederAyuntamientoForm: 'adopciones', guardarCesionAyuntamiento: 'adopciones',
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
         showPruebaForm: 'adopciones', savePrueba: 'adopciones',
         showContratoForm: 'adopciones', saveContrato: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones',
@@ -679,6 +679,7 @@ const Dashboard = {
     this._currentAcogidaFilter = 'abiertas';
     this._currentEspecieFilter = 'all';
     this._currentSocioTipoFilter = 'all';
+    this._currentProcedenciaFilter = 'all';
     this._currentPrioridadFilter = 'all';
     if (typeof document !== 'undefined') {
       document.body.style.overflow = '';
@@ -1481,6 +1482,7 @@ const Dashboard = {
   onAnimalEstadoFilterChange(el) { this._currentAnimalFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
   onAnimalEspecieFilterChange(el) { this._currentEspecieFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
   onAnimalPrioridadFilterChange(el) { this._currentPrioridadFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
+  onAnimalProcedenciaFilterChange(el) { this._currentProcedenciaFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
   onFosterFilterChange(el) { this._currentFosterFilter = el.value; this.renderAcogidas(document.getElementById('page-acogidas')); },
   onAcogidaFilterChange(el) { this._currentAcogidaFilter = el.value; this.renderAcogidasActivas(document.getElementById('page-acogidas-activas')); },
   onSocioTipoFilterChange(el) { this._currentSocioTipoFilter = el.value; this.renderSocios(document.getElementById('page-socios')); },
@@ -5164,6 +5166,22 @@ const Dashboard = {
   },
 
   // ==================== ANIMALES CRUD ====================
+  // Procedencia: las fichas del Ayuntamiento de Irun se identifican por el
+  // origen de la importación o por la marca que llevan en la descripción.
+  // Flag de ficha: el contrato de adopción puede cederse al Ayuntamiento.
+  // La hoja devuelve booleanos o texto (TRUE/SI/1), igual que urgencia.
+  _contratoAyuntamiento(a) {
+    if (!a) return false;
+    const v = a.contrato_ayuntamiento;
+    return v === true || v === 1 || v === '1' || v === 'TRUE' || v === 'true' || v === 'SI' || v === 'Si';
+  },
+
+  _esAyuntamiento(a) {
+    if (!a) return false;
+    if (String(a.origen || '') === 'adopta-y-dales') return true;
+    return /ayuntamiento de irun/i.test(String(a.descripcion || ''));
+  },
+
   async renderAnimales(el) {
     await Promise.all([
       this._loadList('animales', () => API.getAnimales()),
@@ -5178,6 +5196,7 @@ const Dashboard = {
     const filter = this._currentAnimalFilter;
     let especie = this._currentEspecieFilter;
     const prioridad = this._currentPrioridadFilter;
+    const procedencia = this._currentProcedenciaFilter;
     // Filtro de especie dinamico: Perro/Gato primero y luego cualquier otra
     // especie que haya en el inventario (conejo, pajaro, tortuga...).
     const conocidas = this._especiesDomesticas();
@@ -5185,6 +5204,7 @@ const Dashboard = {
     const rank = s => { const i = conocidas.indexOf(s); return i === -1 ? 999 : i; };
     const listaEsp = presentes.slice().sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b), 'es'));
     const nEsp = sp => this.animales.filter(a => a.especie === sp).length;
+    const nAyto = this.animales.filter(a => this._esAyuntamiento(a)).length;
     if (especie !== 'all' && listaEsp.indexOf(especie) === -1) especie = 'all';
     // «En acogida» incluye el estado y los casos activos (disponible + acogida),
     // igual que el contador del dashboard que enlaza a este filtro.
@@ -5194,6 +5214,8 @@ const Dashboard = {
       : (filter==='en_acogida' ? this.animales.filter(a=>enAcogidaIds.has(String(a.id))) : this.animales.filter(a=>a.estado===filter));
     if (especie!=='all') filtered = filtered.filter(a=>(a.especie||'')===especie);
     if (prioridad==='solo') filtered = filtered.filter(a=>this._esPrioritario(a));
+    if (procedencia === 'ayuntamiento') filtered = filtered.filter(a => this._esAyuntamiento(a));
+    else if (procedencia === 'propios') filtered = filtered.filter(a => !this._esAyuntamiento(a));
     const qAnimal = String(this._currentAnimalSearch || '').toLowerCase().trim();
     if (qAnimal) filtered = filtered.filter(a => [a.nombre, a.raza, a.especie, a.microchip, a.grupo].join(' ').toLowerCase().includes(qAnimal));
     const counts = {all:this.animales.length, disponible:this.animales.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:this.animales.filter(a=>a.estado==='en_adopcion').length, adoptado:this.animales.filter(a=>a.estado==='adoptado').length, fallecido:this.animales.filter(a=>a.estado==='fallecido').length};
@@ -5207,7 +5229,7 @@ const Dashboard = {
             <div class="animal-card-body">
               <div class="animal-card-name">${this._esc(a.nombre)}</div>
               <div class="animal-card-breed">${this._esc(a.raza)} &middot; ${this._esc(a.edad)} &middot; ${this._esc(a.sexo)}</div>
-              <div class="animal-card-pills">${this._esPrioritario(a)?`<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>`:''}<span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span></div>
+              <div class="animal-card-pills">${this._esAyuntamiento(a)?`<span class="origen-badge" title="Procede del Ayuntamiento de Irun" aria-label="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>`:''}${this._esPrioritario(a)?`<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>`:''}${this._contratoAyuntamiento(a)?`<span class="contrato-ayto-badge" title="Contrato de adopción cedible al Ayuntamiento de Irun" aria-label="Contrato de adopción cedible al Ayuntamiento de Irun">Contrato Ayto.</span>`:''}<span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span></div>
               ${(!enBloque && a.grupo && a.grupo_id)?`<div class="animal-group-badge" role="button" tabindex="0" style="cursor:pointer" data-action="viewGrupo" data-arg0="${a.grupo_id}" data-stop-propagation="1" title="Ver grupo">${Icons.users} ${this._esc(a.grupo)} · ${this._grupoSize(a.grupo_id)}</div>`:''}
             </div>
           </div>`;
@@ -5222,7 +5244,7 @@ const Dashboard = {
         </section>`).join('');
     const sueltosHtml = sueltos.length ? `<div class="animal-grid">${sueltos.map(a => tarjeta(a, false)).join('')}</div>` : '';
     const vacio = filtered.length ? '' : (this.animales.length
-      ? `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin animales para este filtro</h3><p>${prioridad==='solo' ? 'Ningún animal de este filtro es urgente.' : 'Prueba otro estado o cambia la especie.'}</p></div>`
+      ? `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin animales para este filtro</h3><p>${prioridad==='solo' ? 'Ningún animal de este filtro es urgente.' : 'Prueba otro estado, especie o procedencia.'}</p></div>`
       : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Aun no hay animales</h3><p>Registra el primer animal o usa el alta de camada.</p></div>`);
     el.innerHTML = `
       <div class="page-list-container">
@@ -5250,6 +5272,11 @@ const Dashboard = {
           <select data-change="onAnimalEspecieFilterChange" data-cpass="el" aria-label="Filtrar por especie">
             <option value="all" ${especie==='all'?'selected':''}>Especie: Todas (${this.animales.length})</option>
             ${listaEsp.map(sp=>`<option value="${this._esc(sp)}" ${especie===sp?'selected':''}>${this._esc(sp)} (${nEsp(sp)})</option>`).join('')}
+          </select>
+          <select data-change="onAnimalProcedenciaFilterChange" data-cpass="el" aria-label="Filtrar por procedencia">
+            <option value="all" ${procedencia==='all'?'selected':''}>Procedencia: Todas (${this.animales.length})</option>
+            <option value="ayuntamiento" ${procedencia==='ayuntamiento'?'selected':''}>Ayuntamiento de Irun (${nAyto})</option>
+            <option value="propios" ${procedencia==='propios'?'selected':''}>Propios (${this.animales.length - nAyto})</option>
           </select>
           <select data-change="onAnimalPrioridadFilterChange" data-cpass="el" aria-label="Filtrar por prioridad">
             <option value="all" ${prioridad==='all'?'selected':''}>Prioridad: Todas</option>
@@ -5826,6 +5853,7 @@ const Dashboard = {
       <div class="form-row"><div class="form-group"><label for="an-marcas">Marcas / señas</label><input type="text" id="an-marcas" value="${this._esc(data?.marcas||'')}" placeholder="Ej: mancha blanca en el pecho"><div class="form-hint">Rasgos que identifican al animal. Salen en el contrato de acogida.</div></div><div class="form-group"><label for="an-pasaporte">Pasaporte n.º</label><input type="text" id="an-pasaporte" value="${this._esc(data?.pasaporte||'')}" placeholder="N.º del pasaporte europeo"></div></div>
       <div class="form-row"><div class="form-group"><label for="an-grupo">Grupo / Camada</label><select id="an-grupo" data-change="_onChangeGrupo" data-cpass="value" data-carg0="${isEdit?'true':'false'}">${grupoOpts}</select><input type="text" id="an-grupo-nuevo" style="display:none;margin-top:6px" placeholder="Nombre del grupo nuevo" aria-label="Nombre del grupo nuevo" data-change="_onChangeGrupoNuevo" data-carg0="${isEdit?'true':'false'}"><p style="font-size:var(--text-xs);color:var(--gray-500)">${isEdit?'Al cambiar de grupo se actualiza la relacion del animal.':'Elige un grupo existente (se rellenan especie, raza, edad y sexo) o "Crear grupo nuevo".'}</p></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px;padding-top:22px"><input type="checkbox" id="an-grupo-obl" ${data?.grupo_obligatorio?'checked':''}> Grupo obligatorio</label></div></div>
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopcion urgente</label></div></div>
+      <div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-contrato-ayto" ${this._contratoAyuntamiento(data)?'checked':''}> Contrato de adopción cedible al Ayuntamiento de Irun</label><div class="form-hint">Si está activo, al llegar a la fase Contrato se podrá elegir entre nuestro protocolo o cerrar el caso y ceder la contratación al Ayuntamiento.</div></div>
       <div class="form-row"><div class="form-group"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview">${this._fotoSrc(data) ? `<img src="${this._esc(this._fotoSrc(data))}" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary)">` : ''}</div><p style="font-size:var(--text-xs);color:var(--gray-500)">Opcional. Tambien puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
       <div class="form-row"><div class="form-group"><label for="an-estado">Estado *</label><select id="an-estado" required><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido (baja)</option></select></div><div class="form-group"><label for="an-microchip">Microchip</label><input type="text" id="an-microchip" value="${this._esc(data?.microchip||'')}"></div></div>
       <div class="form-group"><label for="an-descripcion">Descripcion</label><textarea id="an-descripcion" rows="2">${this._esc(data?.descripcion||'')}</textarea></div>
@@ -5961,6 +5989,7 @@ const Dashboard = {
       grupo_obligatorio: document.getElementById('an-grupo-obl').checked,
       apadrinable: document.getElementById('an-apadrinable').checked,
       urgente: document.getElementById('an-urgente').checked,
+      contrato_ayuntamiento: document.getElementById('an-contrato-ayto').checked,
       esterilizada: existing?.esterilizada || false,
       vacunas: existing?.vacunas || 'Pendientes',
       fecha_ingreso: existing?.fecha_ingreso || new Date().toISOString().slice(0,10),
@@ -6182,7 +6211,7 @@ const Dashboard = {
         ${fotoHero}
         <div class="responder-hero-info">
           <div class="responder-hero-title">${this._esc(a.nombre)}</div>
-          <div class="animal-card-pills" style="margin:6px 0 0"><span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span>${this._esPrioritario(a)?'<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>':''}${a.grupo ? `<span class="chip-neutral">${this._esc(a.grupo)}</span>` : ''}</div>
+          <div class="animal-card-pills" style="margin:6px 0 0"><span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span>${this._esPrioritario(a)?'<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>':''}${this._contratoAyuntamiento(a)?'<span class="contrato-ayto-badge" title="Contrato de adopción cedible al Ayuntamiento de Irun">Contrato Ayto.</span>':''}${a.grupo ? `<span class="chip-neutral">${this._esc(a.grupo)}</span>` : ''}</div>
           <div class="responder-hero-sub">${this._esc(a.especie||'')}${a.raza?' &middot; '+this._esc(a.raza):''}${a.edad?' &middot; '+this._esc(a.edad):''}${a.sexo?' &middot; '+this._esc(a.sexo):''}</div>
         </div>
       </div>
@@ -6212,6 +6241,7 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">Esterilizado/a</div><div class="detail-answer">${a.esterilizada?'Si':'No'}</div></div>
         <div class="detail-field"><div class="detail-question">Vacunas</div><div class="detail-answer">${this._esc(a.vacunas)||'—'}</div></div>
         <div class="detail-field"><div class="detail-question">Prioridad</div><div class="detail-answer">${this._esPrioritario(a)?'<span class="urgente-badge">Urgente</span>':'Normal'}</div></div>
+        <div class="detail-field"><div class="detail-question">Contrato de adopción</div><div class="detail-answer">${this._contratoAyuntamiento(a)?'<span class="contrato-ayto-badge">Cedible al Ayuntamiento de Irun</span>':'Protocolo de la asociación'}</div></div>
         <div class="detail-field detail-field--wide"><div class="detail-question">Descripción</div><div class="detail-answer">${this._esc(a.descripcion)||'—'}</div></div>
         ${a.grupo_id ? `<div class="detail-field detail-field--wide"><div class="detail-question">Grupo / Camada</div><div class="detail-answer">${this._esc(a.grupo||a.grupo_id)}${a.grupo_obligatorio?' <span class="estado-badge aprobada">Grupo obligatorio</span>':''} <button type="button" class="btn btn-outline-green btn-sm" data-action="viewGrupo" data-arg0="${a.grupo_id}">${Icons.eye} Ver grupo</button> <button type="button" class="btn btn-outline-green btn-sm" data-action="separarDelGrupo" data-arg0="${a.id}">${Icons.users} Separar</button></div></div>` : ''}
       </div>
@@ -7537,7 +7567,7 @@ const Dashboard = {
       <div class="response-card-header">
         <div class="response-avatar proceso-avatar">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="response-info">
-          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(p.fase)}</span>${ct && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}</div>
+          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(p.fase)}</span>${ct && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
           <div class="response-email">${this._esc(p.adoptante)}</div>
           <div class="proceso-progress" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
         </div>
@@ -7805,7 +7835,7 @@ const Dashboard = {
       <div class="proceso-hero">
         <div class="proceso-hero-foto">${foto ? `<img src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="proceso-hero-info">
-          <div class="proceso-hero-title">${this._esc(p.animal)} <span class="estado-badge ${heroCls}">${this._esc(p.fase)}</span>${contrato && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}</div>
+          <div class="proceso-hero-title">${this._esc(p.animal)} <span class="estado-badge ${heroCls}">${this._esc(p.fase)}</span>${contrato && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
           <div class="proceso-hero-sub">${this._esc(p.adoptante)} &middot; ${this._esc(this._fmtFecha(p.fecha))}</div>
           <div class="proceso-progress" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
         </div>
@@ -8001,6 +8031,11 @@ const Dashboard = {
   },
 
   _contratoFicha(p, contrato, opts) {
+    if (p && p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada') {
+      return `<div class="detail-section"><div class="detail-section-title">${Icons.fileText} Contrato de adopción</div>
+        <div class="detail-field"><div class="detail-question">Contratación</div><div class="detail-answer"><span class="estado-badge aprobada">Cedida al Ayuntamiento de Irun</span>${p.fecha_cierre ? ' · ' + this._fmtFecha(p.fecha_cierre) : ''}. El caso se cerró sin generar contrato propio; la contratación la gestiona el Ayuntamiento.</div></div>
+        ${p.motivo_cierre ? `<div class="detail-field"><div class="detail-question">Motivo del cierre</div><div class="detail-answer">${this._esc(p.motivo_cierre)}</div></div>` : ''}</div>`;
+    }
     const o = opts || {};
     const firmado = !!contrato;
     const adelantado = this._faseIdx(p.fase) < this._faseIdx('Contrato');
@@ -8039,6 +8074,7 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">PDF firmado (escaneado)</div><div class="detail-answer">${pdfFirmado}</div></div>
         ${accionesFirmado}`
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'}</div></div>
+        ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Puedes continuar con nuestro protocolo o cerrar el caso y ceder la contratación.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
         ${cerrado ? '' : `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button></div>`}`}
     </div>`;
   },
@@ -8920,14 +8956,23 @@ const Dashboard = {
     const bloqueo = this._requisitoAvance(p, this._contratoDeAdopcion(id), this.seguimientos);
     if (bloqueo) { this.showSnackbar(bloqueo, 'warning'); return; }
     const next = fases[idx + 1];
+    const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
+    const decideAyto = next === 'Contrato' && this._contratoAyuntamiento(av);
+    const decisionAyto = decideAyto ? `<div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-section-title">${Icons.fileText} Contrato con el Ayuntamiento de Irun</div>
+          <div class="detail-section-note">Esta ficha tiene activado el contrato cedible al Ayuntamiento. Elige cómo continuar antes de pasar a Contrato.</div>
+          <label class="decision-option"><input type="radio" name="af-destino-contrato" value="protocolo" checked><span><b>Continuar con nuestro protocolo</b><small>Se avanza a Contrato y se firma el contrato de la asociación.</small></span></label>
+          <label class="decision-option"><input type="radio" name="af-destino-contrato" value="ayuntamiento"><span><b>Cerrar el caso y ceder la contratación al Ayuntamiento</b><small>El caso queda finalizado, sin contrato propio, y el animal adoptado.</small></span></label>
+        </div>` : '';
     const hoy = this._hoyInput();
     this.showFormModal('Avanzar fase · ' + (p.animal || ''), `
       <form data-submit="guardarAvanceFase" data-sarg0="${id}">
         <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Vas a cerrar <b>${this._esc(p.fase)}</b> y avanzar a <b>${this._esc(next)}</b>. Se guardará quién realiza el cambio y la fecha indicada.</span></div>
         <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase)}</div></div><div class="detail-field"><div class="detail-question">Siguiente fase</div><div class="detail-answer">${this._esc(next)}</div></div></div>
+        ${decisionAyto}
         <div class="form-group"><label for="af-fecha">Fecha del movimiento *</label><input type="date" id="af-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="af-nota">Nota de cierre de fase (opcional)</label><textarea id="af-nota" rows="4" placeholder="Observaciones, acuerdos, incidencias... Si no hay nota, se registrará como &quot;Sin nota&quot;."></textarea></div>
-        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.arrowRight} Confirmar avance</button></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.arrowRight} Confirmar</button></div>
       </form>`);
   },
 
@@ -8951,6 +8996,20 @@ const Dashboard = {
       const newFase = fases[idx + 1];
       const fecha = (document.getElementById('af-fecha')?.value || '').trim() || this._hoyInput();
       const nota = (document.getElementById('af-nota')?.value || '').trim();
+      const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
+      const destino = (document.querySelector('input[name="af-destino-contrato"]:checked') || {}).value || '';
+      if (newFase === 'Contrato' && this._contratoAyuntamiento(av) && destino === 'ayuntamiento') {
+        const solicitudOk = await this._cerrarCesionAyuntamiento(p, fecha, nota);
+        finGuardar();
+        this.closeFormModal();
+        const abiertaC = this._detailVigente('adopciones', 'adopcion:' + id);
+        const listaC = document.getElementById('page-adopciones');
+        if (listaC) await this.renderAdopciones(listaC);
+        if (abiertaC) this.viewAdopcion(id, { ready: true });
+        if (!solicitudOk) this.showSnackbar('Caso cerrado y cedido al Ayuntamiento, pero no se pudo actualizar la solicitud de origen.', 'warning');
+        else this.showSnackbar('Caso cerrado: contratación cedida al Ayuntamiento de Irun', 'success');
+        return;
+      }
       try { await API.updateAdopcion(id, { fase: newFase, estado: `Fase: ${newFase}` }); }
       catch (err) { this._snackErr(err, 'No se pudo avanzar de fase'); return; }
       p.fase = newFase;
@@ -9273,6 +9332,97 @@ const Dashboard = {
   // toca la solicitud: el animal sigue adoptado y el caso queda en el historial
   // con su fecha y valoración. Es el equivalente a «Cerrar acogida», pero sin
   // devolver el animal a Disponible.
+  // Cesión de la contratación al Ayuntamiento de Irun: el caso se cierra sin
+  // generar contrato propio y el animal queda adoptado. El motivo queda en el
+  // historial y la solicitud de origen se marca como finalizada.
+  async _cerrarCesionAyuntamiento(p, fecha, nota) {
+    const id = p.id;
+    const faseOrigen = p.fase || '';
+    const motivo = 'Contratación cedida al Ayuntamiento de Irun' + (nota ? ': ' + nota : '');
+    const data = Object.assign(this._datosCierreAdopcion(fecha, motivo), { contrato_cedido_ayuntamiento: true });
+    if (this._faseIdx(faseOrigen) < this._faseIdx('Contrato')) data.fase = 'Contrato';
+    await API.updateAdopcion(id, data);
+    Object.assign(p, data);
+    await this._ensureListas(['historialFasesAdopcion']);
+    await this._registrarHistorialFase({
+      adopcion_id: id,
+      fase: faseOrigen,
+      accion: 'cierre',
+      nota: motivo,
+      usuario: this._usuarioActual(),
+      fecha: this._fechaEventoISO(fecha),
+      fase_origen: faseOrigen,
+      fase_destino: 'Ayuntamiento de Irun'
+    });
+    const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
+    if (av) {
+      av.estado = 'adoptado';
+      av.adopcion_id = id;
+      await this._updateLocalYApi('animales', av);
+    }
+    let estadoOk = true;
+    const sol = this._parseSolicitud(p.solicitud_id);
+    if (sol) {
+      try { estadoOk = await this.setEstado(sol.responseId, 'finalizada', sol.surveyId); }
+      catch (err) { estadoOk = false; }
+    }
+    this.saveLocal();
+    this._regLog('adopcion', 'Contratación cedida al Ayuntamiento de Irun (' + (p.animal || '') + ')', 'adopcion', id);
+    return estadoOk;
+  },
+
+  showCederAyuntamientoForm(id) {
+    const p = this._byId(this.adopciones, id);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); return; }
+    if (this._contratoDeAdopcion(id)) { this.showSnackbar('Este caso ya tiene un contrato firmado.', 'warning'); return; }
+    const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
+    if (!this._contratoAyuntamiento(av)) { this.showSnackbar('La ficha del animal no tiene activado el contrato con el Ayuntamiento.', 'warning'); return; }
+    const hoy = this._hoyInput();
+    this.showFormModal('Ceder contratación al Ayuntamiento · ' + (p.animal || ''), `
+      <form data-submit="guardarCesionAyuntamiento" data-sarg0="${id}">
+        <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>El caso quedará <b>finalizado</b> sin generar contrato propio y el animal constará como <b>adoptado</b>. La contratación la gestionará el <b>Ayuntamiento de Irun</b>. El caso se conserva en el historial.</span></div>
+        <div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(p.animal || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div>
+        </div>
+        <div class="form-group"><label for="ca-fecha">Fecha de la cesión *</label><input type="date" id="ca-fecha" value="${hoy}" required></div>
+        <div class="form-group"><label for="ca-nota">Nota (opcional)</label><textarea id="ca-nota" rows="3" placeholder="Referencia del expediente, contacto del Ayuntamiento..."></textarea></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.checkCircle} Cerrar y ceder al Ayuntamiento</button></div>
+      </form>`);
+  },
+
+  async guardarCesionAyuntamiento(e, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const p = this._byId(this.adopciones, id);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); finGuardar(); return; }
+    if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); finGuardar(); return; }
+    const fecha = (document.getElementById('ca-fecha')?.value || '').trim() || this._hoyInput();
+    const nota = (document.getElementById('ca-nota')?.value || '').trim();
+    const busyKey = 'ceder-ayto:' + id;
+    if (!this._busyStart(busyKey)) { finGuardar(); return; }
+    this.showLoading();
+    try {
+      const solicitudOk = await this._cerrarCesionAyuntamiento(p, fecha, nota);
+      finGuardar();
+      this.closeFormModal();
+      const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
+      const lista = document.getElementById('page-adopciones');
+      if (lista) await this.renderAdopciones(lista);
+      if (abierta) this.viewAdopcion(id, { ready: true }); else this.viewAdopcion(id);
+      if (!solicitudOk) this.showSnackbar('Caso cerrado y cedido al Ayuntamiento, pero no se pudo actualizar la solicitud de origen.', 'warning');
+      else this.showSnackbar('Caso cerrado: contratación cedida al Ayuntamiento de Irun', 'success');
+    } catch (err) {
+      this._snackErr(err, 'No se pudo ceder la contratación: ' + this._errMsg(err));
+    } finally {
+      this.hideLoading();
+      this._busyEnd(busyKey);
+    }
+  },
+
   showCerrarAdopcionForm(id) {
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
