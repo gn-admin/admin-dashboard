@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v379';
+const CACHE_NAME = 'gn-encuestas-v398';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   './css/publico.css',
   './css/styles.css',
   './js/config.js',
+  './js/theme.js',
   './js/icons.js',
   './js/pwa.js',
   './js/auth.js',

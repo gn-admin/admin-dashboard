@@ -944,8 +944,8 @@ const Web = {
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       <p class="web-nota">Ficha pública de <b>${this._esc(origen.nombre || '')}</b>. Los datos de identidad y salud salen de la ficha interna y no se editan aquí; puedes sobrescribir lo que admite override.</p>
       <div class="form-row">
-        <div class="form-group"><label for="web-estado">Estado de publicación *</label>
-          <select id="web-estado" class="form-input">
+        <div class="form-group"><label for="web-estado-publicacion">Estado de publicación *</label>
+          <select id="web-estado-publicacion" class="form-input">
             ${['borrador', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
           </select></div>
         <div class="form-group"><label for="web-slug">Slug *</label>
@@ -1123,7 +1123,7 @@ const Web = {
       icons: this.parseIconos(v('web-iconos') ? v('web-iconos').value : '')
     };
     const data = {
-      estado_publicacion: txt('web-estado') || 'borrador',
+      estado_publicacion: txt('web-estado-publicacion') || txt('web-estado') || 'borrador',
       slug: this.normalizarSlug(txt('web-slug') || txt('web-titulo')),
       titulo: txt('web-titulo'),
       categoria: txt('web-categoria'),

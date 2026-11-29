@@ -882,7 +882,7 @@ const PdfExport = {
       : '';
     const kpi = (n, l) => `<div class="kpi"><div class="kpi-n">${n}</div><div class="kpi-l">${l}</div></div>`;
 
-    const tblAdop = (m.adopciones || []).map(a => `<tr><td>${this._esc(a.animal || '—')}</td><td>${this._esc(a.adoptante || '—')}</td><td>${fechita(a.fecha)}</td><td>${this._esc(a.desenlace === 'devuelto' ? 'Devuelto' : (a.fase || '—'))}</td></tr>`);
+    const tblAdop = (m.adopciones || []).map(a => `<tr><td>${this._esc(a.animal || '—')}</td><td>${this._esc(a.adoptante || '—')}</td><td>${fechita(a.fecha)}</td><td>${this._esc(a.desenlace === 'devuelto' ? 'Devuelto' : (a.desenlace === 'anulado' ? 'Anulado' : (a.desenlace === 'finalizada' ? 'Finalizada' : (a.fase || '—'))))}</td></tr>`);
     const tblAltas = (m.altas || []).map(a => `<tr><td>${this._esc(a.nombre || '—')}</td><td>${this._esc(a.especie || '—')}</td><td>${this._esc(a.raza || '—')}</td><td>${fechita(a.fecha_ingreso)}</td><td>${this._esc(a.estado || '—')}</td></tr>`);
     const tblDon = (m.donaciones || []).map(d => `<tr><td>${fechita(d.fecha)}</td><td>${this._esc(d.donante || 'Anonimo')}</td><td>${this._esc(d.notas || '—')}</td><td class="num">${eur(d.importe)} €</td></tr>`);
     const tblGas = (m.gastos || []).map(g => `<tr><td>${fechita(g.fecha)}</td><td>${this._esc(g.concepto || '—')}</td><td>${this._esc(g.animal || '—')}</td><td class="num">${eur(g.importe)} €</td></tr>`);

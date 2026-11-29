@@ -515,16 +515,18 @@ const Dashboard = {
         showApadrinamientoForm: 'animales', saveApadrinamiento: 'animales', deleteApadrinamiento: 'animales', finalizarApadrinamiento: 'animales', convertirPadrino: 'animales',
         showGrupoForm: 'animales', showGrupoFormFromInfo: 'animales', saveGrupo: 'animales', separarDelGrupo: 'animales',
         showFamiliaForm: 'acogidas', showFamiliaFormById: 'acogidas', saveFamilia: 'acogidas', deleteFamilia: 'acogidas',
-        showAcogidaForm: 'acogidas', saveAcogida: 'acogidas', showCerrarAcogidaForm: 'acogidas', guardarCierreAcogida: 'acogidas',
+        showAcogidaForm: 'acogidas', saveAcogida: 'acogidas', showCerrarAcogidaForm: 'acogidas', guardarCierreAcogida: 'acogidas', showActivarAcogidaForm: 'acogidas', guardarActivacionAcogida: 'acogidas', crearFamiliaCandidatura: 'acogidas', showSeguimientoAcogidaForm: 'acogidas', guardarSeguimientoAcogida: 'acogidas',
         showAdopcionForm: 'adopciones', showAdopcionFormById: 'adopciones', saveAdopcion: 'adopciones',
         showSeguimientoForm: 'adopciones', saveSeguimiento: 'adopciones', deleteSeguimiento: 'adopciones',
         showAvanzarFaseForm: 'adopciones', showRetrocederFaseForm: 'adopciones', showDevolucionForm: 'adopciones', anularCaso: 'adopciones', showAnularCasoForm: 'adopciones',
         guardarAvanceFase: 'adopciones', guardarRetrocesoFase: 'adopciones', guardarDevolucion: 'adopciones', guardarAnulacionCaso: 'adopciones',
+        showCerrarAdopcionForm: 'adopciones', guardarCierreAdopcion: 'adopciones',
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
         showPruebaForm: 'adopciones', savePrueba: 'adopciones',
         showContratoForm: 'adopciones', saveContrato: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
+        showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
         abrirAnimalWeb: 'web', abrirEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
@@ -1198,7 +1200,7 @@ const Dashboard = {
     this.showSnackbar('Solicitud aprobada. Candidatura en espera.', 'success');
   },
 
-  async _autoFamiliaDeEncuesta(surveyId, id) {
+  async _autoFamiliaDeEncuesta(surveyId, id, opts) {
     if (!this._loaded.familias) await this._loadList('familias', () => API.getFamilias());
     const r = (this.responses[surveyId] || []).find(x => x.id === id);
     if (!r) return null;
@@ -1214,7 +1216,7 @@ const Dashboard = {
       telefono: r.telefono || '',
       ubicacion: r.ciudad || r.domicilio || '',
       especialidad: '',
-      max_capacity: 1,
+      max_capacity: Math.max(1, parseInt(opts && opts.minCapacity, 10) || 1),
       notas: 'Auto-registrada desde encuesta pre-acogida ' + r.id,
       capacidad: 'Libre',
       animales_actuales: 0,
@@ -1232,15 +1234,21 @@ const Dashboard = {
     }
   },
 
-  checkBlacklist(nombre, email) {
-    const n = (nombre || '').toLowerCase().trim();
-    const e = (email || '').toLowerCase().trim();
-    return this.blacklist.some(bl => {
+  _blacklistMatch(r) {
+    if (!r) return null;
+    const n = (r.nombre || '').toLowerCase().trim();
+    const e = (r.email || '').toLowerCase().trim();
+    return (this.blacklist || []).find(bl => {
+      if (!bl) return false;
       const blN = (bl.nombre || '').toLowerCase().trim();
       const blA = (bl.apellidos || '').toLowerCase().trim();
       const blE = (bl.email || '').toLowerCase().trim();
       return (n && (n === blN || n === blA || n === (blN + ' ' + blA).trim())) || (e && blE && e === blE);
-    });
+    }) || null;
+  },
+
+  checkBlacklist(nombre, email) {
+    return !!this._blacklistMatch({ nombre, email });
   },
 
   _esc(str) {
@@ -2156,7 +2164,7 @@ const Dashboard = {
     if (puede('socios')) jobs.push(this._loadListBestEffort('socios', () => API.getSocios(), force));
     if (puede('adopciones')) jobs.push(this._loadListBestEffort('contratos', () => API.getContratos(), force));
     const listas = [];
-    if (puede('adopciones')) listas.push('candidaturas');
+    if (puede('adopciones')) listas.push('candidaturas', 'adopciones', 'seguimientos');
     if (puede('acogidas') || puede('acogidas-activas')) listas.push('acogidas');
     if (listas.length) jobs.push(this._ensureListas(listas, force));
     if (puede('actividad')) jobs.push(this._loadListBestEffort('actividad', () => API.getActividad(), force));
@@ -2197,7 +2205,7 @@ const Dashboard = {
     const activas = all.filter(r => this.getEstado(r.id, r._surveyId) !== 'descartada');
     const pendientes = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'pendiente').length;
     const enProceso = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'en_proceso').length;
-    const enAcogida = (this.animales || []).filter(a => a.estado === 'en_acogida').length;
+    const enAcogida = this._animalesEnAcogida().length;
     const familiasLibres = (this.familias || []).filter(f => f.capacidad === 'Libre').length;
     const apadActivos = (this.apadrinamientos || []).filter(p => p.estado === 'activo');
     const apadEuros = this._totalAportes(this.apadrinamientos);
@@ -2301,6 +2309,7 @@ const Dashboard = {
     const showRecent = showEncuestas;
     const showActionPanel = showEncuestas || showReportes || showActividad || vencidos > 0;
     const hoyResumen = showEncuestas ? (pendientes + vencidos + enProceso) : vencidos;
+    const adopcionAvisos = showAdopciones ? this._adopcionAvisos(5) : [];
 
     el.innerHTML = `
       <section class="dash-hero${isCoord ? ' dash-hero--coordinador' : ''}">
@@ -2356,6 +2365,17 @@ const Dashboard = {
             ${canAddRecordatorio ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRecordatorioForm">${Icons.plus} Recordatorio</button>` : ''}
           </header>
           <div class="dash-actions">${this._accionListHtml()}</div>
+        </section>` : ''}
+
+        ${adopcionAvisos.length ? `<section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head">
+            <div>
+              <h3 class="dash-panel-title">Pruebas y seguimiento</h3>
+              <p class="dash-panel-sub">Pruebas de adaptación y seguimiento post-adopción pendientes</p>
+            </div>
+            <a class="dash-panel-link" href="#adopciones">Ver adopciones ${Icons.chevronRight}</a>
+          </header>
+          <div class="dash-actions">${this._adopcionAvisosHtml(adopcionAvisos)}</div>
         </section>` : ''}
 
         ${showTesoreriaPanel ? `<section class="dash-panel">
@@ -2504,12 +2524,13 @@ const Dashboard = {
     const pendientes = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'pendiente').length;
     const enProceso = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'en_proceso').length;
     const animales = this.animales || [];
-    const enAcogida = animales.filter(a => a.estado === 'en_acogida');
+    const enAcogida = this._animalesEnAcogida();
     const familiasLibres = (this.familias || []).filter(f => f.capacidad === 'Libre').length;
     const tareas = (this.recordatorios || []).filter(r => !r.hecho);
     const vencidos = tareas.filter(r => (this._diasHasta(r.fecha) ?? 99) < 0).length;
     const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
-    const prioridad = animales.filter(a => this._esPrioritario(a) || a.estado === 'en_acogida');
+    const prioridad = [...animales.filter(a => this._esPrioritario(a)), ...enAcogida];
+    const avisosAdopcion = this._adopcionAvisos(5);
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     el.innerHTML = this._homeShell({
@@ -2534,6 +2555,7 @@ const Dashboard = {
       ],
       panels: [
         this._homePanel({ title: 'Cola de trabajo', sub: 'Solicitudes y vencimientos que requieren acción', body: this._accionListHtml(), wide: true }),
+        ...(avisosAdopcion.length ? [this._homePanel({ title: 'Pruebas y seguimiento', sub: 'Pruebas de adaptación y seguimiento post-adopción pendientes', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
         this._homePanel({ title: 'Acogidas y urgencias', sub: 'Seguimiento operativo del equipo', body: this._homeAnimalList(prioridad) }),
         this._homePanel({ title: 'Actividad reciente', sub: 'Últimos movimientos del equipo', body: this._homeActividadList(5) }),
         this._homePanel({ title: 'Accesos rápidos', sub: 'Operación diaria', body: this._homeQuick([
@@ -2551,7 +2573,7 @@ const Dashboard = {
 
   _paintVoluntarioHome(el) {
     const animales = this.animales || [];
-    const enAcogida = animales.filter(a => a.estado === 'en_acogida');
+    const enAcogida = this._animalesEnAcogida();
     const disponibles = animales.filter(a => a.estado === 'disponible');
     const urgentes = animales.filter(a => this._esPrioritario(a));
     const tareas = (this.recordatorios || []).filter(r => !r.hecho);
@@ -2632,7 +2654,7 @@ const Dashboard = {
   _paintConsultaHome(el) {
     const animales = this.animales || [];
     const disponibles = animales.filter(a => a.estado === 'disponible');
-    const enAcogida = animales.filter(a => a.estado === 'en_acogida');
+    const enAcogida = this._animalesEnAcogida();
     const adoptados = animales.filter(a => a.estado === 'adoptado');
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
@@ -2693,7 +2715,9 @@ const Dashboard = {
     const W = w || 96, H = h || 30, max = Math.max(...v, 1);
     const step = v.length > 1 ? (W - 4) / (v.length - 1) : 0;
     const pts = v.map((n, i) => `${(2 + i * step).toFixed(1)},${(H - 3 - (n / max) * (H - 6)).toFixed(1)}`).join(' ');
-    return `<svg class="dash-spark-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+    // Área bajo la línea (sin comas: el test cuenta los puntos de la polilínea).
+    const area = `M2 ${H - 3} ` + v.map((n, i) => `L${(2 + i * step).toFixed(1)} ${(H - 3 - (n / max) * (H - 6)).toFixed(1)}`).join(' ') + ` L${(2 + (v.length - 1) * step).toFixed(1)} ${H - 3} Z`;
+    return `<svg class="dash-spark-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="dashSparkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1FC95B" stop-opacity="0.22"/><stop offset="100%" stop-color="#1FC95B" stop-opacity="0"/></linearGradient></defs><path class="dash-spark-area" d="${area}"/><polyline points="${pts}"/></svg>`;
   },
 
   // Grafico de area con lineas guia y puntos con tooltip nativo.
@@ -2819,6 +2843,67 @@ const Dashboard = {
         <span class="dash-action-chevron">${Icons.chevronRight}</span>
       </div>`;
     }).join('');
+  },
+
+  // Avisos compactos de adopciones abiertas: prueba de adaptación sin cerrar
+  // y primer hito de seguimiento pendiente. Solo se calculan con las dos
+  // listas cargadas para no inventar pendientes mientras llegan los datos.
+  _adopcionAvisos(max) {
+    const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : true);
+    if (!puede('adopciones')) return [];
+    if (!this._loaded || !this._loaded.adopciones || !this._loaded.seguimientos) return [];
+    const avisos = [];
+    (this.adopciones || []).forEach(p => {
+      if (!p || !p.id || this._adopcionCerrada(p)) return;
+      const animal = p.animal || 'Animal';
+      const adoptante = p.adoptante || 'Sin adoptante';
+      if (p.fase === 'Prueba') {
+        const registrada = this._pruebaRegistrada(p.id);
+        const vence = p.fecha_entrega ? this._sumaMeses(p.fecha_entrega, 1) : '';
+        const dias = this._diasHasta(vence);
+        const vencida = !registrada && dias !== null && dias < 0;
+        avisos.push({
+          id: p.id,
+          prioridad: registrada || vencida ? 0 : 1,
+          fecha: vence,
+          titulo: registrada ? 'Prueba registrada, pendiente de cerrar' : (vencida ? 'Prueba de adaptación vencida' : 'Prueba de adaptación pendiente'),
+          sub: animal + ' · ' + adoptante + (vencida ? ' · plazo superado desde ' + this._fmtFecha(vence) : (vence ? ' · hasta ' + this._fmtFecha(vence) : ' · sin fecha de entrega')),
+          badge: registrada ? 'Por cerrar' : (vencida ? 'Vencida' : 'En curso'),
+          badgeCls: registrada ? 'en_proceso' : (vencida ? 'descartada' : 'pendiente'),
+          icon: registrada ? Icons.checkCircle : Icons.calendar
+        });
+        return;
+      }
+      if (p.fase === 'Seguimiento') {
+        const pendiente = this._seguimientoHitos(p).find(h => !h.hecho);
+        if (!pendiente) return;
+        const dias = this._diasHasta(pendiente.fecha);
+        const vencido = dias !== null && dias < 0;
+        avisos.push({
+          id: p.id,
+          prioridad: vencido ? 0 : 1,
+          fecha: pendiente.fecha || '',
+          titulo: 'Seguimiento ' + pendiente.etiqueta + ' pendiente',
+          sub: animal + ' · ' + adoptante + (pendiente.fecha ? ' · ' + (vencido ? 'desde ' : 'previsto para ') + this._fmtFecha(pendiente.fecha) : ' · sin fecha de entrega'),
+          badge: vencido ? 'Vencido' : 'Pendiente',
+          badgeCls: vencido ? 'descartada' : 'pendiente',
+          icon: Icons.calendar
+        });
+      }
+    });
+    avisos.sort((a, b) => a.prioridad - b.prioridad || String(a.fecha || '9999').localeCompare(String(b.fecha || '9999')));
+    return avisos.slice(0, max || 5);
+  },
+
+  _adopcionAvisosHtml(avisos) {
+    const list = avisos || [];
+    if (!list.length) return `<div class="dash-action-empty">Sin pruebas ni seguimientos pendientes.</div>`;
+    return list.map(a => `<div class="dash-action" role="button" tabindex="0" aria-label="Abrir caso: ${this._esc(a.titulo)}" data-action="openAdopcionFicha" data-arg0="${this._esc(a.id)}">
+      <span class="dash-action-icon ${a.prioridad === 0 ? 'orange' : ''}">${a.icon}</span>
+      <span class="dash-action-main"><span class="dash-action-title">${this._esc(a.titulo)}</span><span class="dash-action-sub">${this._esc(a.sub)}</span></span>
+      <span class="dash-action-meta"><span class="estado-badge ${a.badgeCls}">${this._esc(a.badge)}</span></span>
+      <span class="dash-action-chevron">${Icons.chevronRight}</span>
+    </div>`).join('');
   },
 
   // Texto de variacion mes actual vs anterior.
@@ -3160,6 +3245,9 @@ const Dashboard = {
   async viewDetail(surveyId, responseId, opts) {
     const detailKey = 'solicitud:' + surveyId + '::' + responseId;
     const faltan = ['candidaturas', 'animales', 'blacklist'].filter(k => !this._loaded[k]);
+    // La devolución vive en la fila de adopción: para pintar su motivo en la
+    // solicitud hay que tener esa lista cargada (se repinta al llegar).
+    if (String(surveyId).indexOf('pre-adopcion') === 0 && !this._loaded.adopciones) faltan.push('adopciones');
     if (faltan.length && !(opts && opts.ready)) {
       // La ficha se pinta al instante; si faltan listas, se completan detras.
       this._ensureListas(faltan).then(() => {
@@ -3168,20 +3256,15 @@ const Dashboard = {
     }
     const r=(this.responses[surveyId]||[]).find(x=>x.id===responseId);
     if(!r) return;
-    const blMatch = this.blacklist.find(b => {
-      const n=(r.nombre||'').toLowerCase().trim();
-      const e=(r.email||'').toLowerCase().trim();
-      const bn=(b.nombre||'').toLowerCase().trim();
-      const ba=(b.apellidos||'').toLowerCase().trim();
-      const be=(b.email||'').toLowerCase().trim();
-      return (n && (n===bn || n===ba || n===(bn+' '+ba).trim())) || (e && be && e===be);
-    });
+    const blMatch = this._blacklistMatch(r);
     const blBanner = blMatch ? `<div class="alert-item danger" style="margin-bottom:16px">${Icons.ban} <span>Esta persona esta en la <b>lista negra</b>${blMatch.motivo?': '+this._esc(blMatch.motivo):''}.</span></div>` : '';
     const sections=this._buildSections(r,surveyId);
     const e=this.getEstado(r.id, surveyId);
+    const devolucionBanner = e==='descartada' ? this._devolucionSolicitudBanner(surveyId, responseId) : '';
     const pageMap={'pre-adopcion-perros':'encuestas-perros','pre-adopcion-gatos':'encuestas-gatos','pre-acogida':'encuestas-acogida'};
     const pageId=pageMap[surveyId]||surveyId;
     const cands=this._candidaturasDe(surveyId, responseId);
+    const blacklistBtn = typeof this._btnListaNegraSolicitud === 'function' ? this._btnListaNegraSolicitud(surveyId, r.id, !!blMatch) : '';
     const candCls={en_lista:'',elegido:'aprobada',descartado:'descartada'};
     const actionButtons = e==='descartada'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.check} Restaurar</button>`
@@ -3215,8 +3298,10 @@ const Dashboard = {
       <div class="detail-actions-wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
         ${actionButtons}
+        ${blacklistBtn}
       </div>
       ${blBanner}
+      ${devolucionBanner}
       ${e==='aprobada'?`<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span>${asig?'Solicitud aprobada · Animal asignado: '+this._esc(this._animalName(cands[0].animal_id))+'.':'Solicitud aprobada: asigna un animal para continuar.'}</span></div>`:''}
       ${assignBox}
       ${this._seccionesHtml(sections)}
@@ -3828,7 +3913,8 @@ const Dashboard = {
         this._loadResponses(surveyId),
         this.loadEstados(),
         this.loadNotas(),
-        this._loadListBestEffort('animales', () => API.getAnimales())
+        this._loadListBestEffort('animales', () => API.getAnimales()),
+        this._rolActual() === 'admin' ? this._loadListBestEffort('blacklist', () => API.getBlacklist()) : Promise.resolve()
       ]);
     } catch (err) {
       if (!sigueAbierto()) return;
@@ -3852,15 +3938,22 @@ const Dashboard = {
     }
     const sections = this._buildSections(r, surveyId);
     const e = this.getEstado(r.id, surveyId);
+    const blMatch = this._blacklistMatch(r);
+    const blBanner = blMatch ? `<div class="alert-item danger" style="margin-bottom:16px">${Icons.ban} <span>Esta persona esta en la <b>lista negra</b>${blMatch.motivo?': '+this._esc(blMatch.motivo):''}.</span></div>` : '';
+    const blacklistBtn = typeof this._btnListaNegraSolicitud === 'function' ? this._btnListaNegraSolicitud(surveyId, r.id, !!blMatch) : '';
+    const devolucionBanner = e==='descartada' ? this._devolucionSolicitudBanner(surveyId, responseId) : '';
     const surveyName = ((this.surveys || []).find(s => s.id === surveyId) || {}).name || surveyId;
     this.showInfoModal('Cuestionario · ' + surveyName, `
       <div class="detail-field"><div class="detail-question">Solicitante</div><div class="detail-answer">${this._esc(((r.nombre || '') + ' ' + (r.apellidos || '')).trim())} · ${this._esc(r.email || '')}</div></div>
       <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge ${this._estadoCls(e)}">${this._estadoLabel(e)}</span></div></div>
+      ${blBanner}
+      ${devolucionBanner}
       ${this._seccionesHtml(sections)}
       ${this._notasFichaHtml(surveyId, r.id, { readonly: true, ctx: 'modal' })}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button type="button" class="btn btn-primary btn-sm" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="openCuestionarioEnPagina" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.arrowRight} Abrir en Encuestas</button>
+        ${blacklistBtn}
       </div>`);
   },
 
@@ -3898,12 +3991,59 @@ const Dashboard = {
     const disp = this._ordenaUrgentes(this.animales.filter(a => a.estado === 'disponible'));
     const fams = this.familias.filter(f => this._capacidadEfectiva(f) !== 'Ocupada');
     const needsFam = c.tipo === 'acogida';
+    // En acogida los grupos obligatorios se asignan como unidad indivisible:
+    // solo se listan grupos cuyos miembros estén todos disponibles.
+    let opcionesAnimal = disp.map(a => ({ value: a.id, label: (this._esPrioritario(a) ? 'URGENTE · ' : '') + a.nombre + ' (' + a.especie + ' · ' + a.raza + ')' }));
+    if (needsFam) {
+      const grupos = new Map();
+      disp.forEach(a => {
+        const gid = String(a.grupo_id || a.grupo || '').trim();
+        if (gid && a.grupo_obligatorio) {
+          if (!grupos.has(gid)) grupos.set(gid, []);
+          grupos.get(gid).push(a);
+        }
+      });
+      const usados = new Set();
+      const lista = [];
+      for (const [gid, members] of grupos) {
+        if (members.length && members.every(m => m.estado === 'disponible')) {
+          lista.push({ value: members[0].id, label: 'Camada ' + (members[0].grupo || gid) + ' (' + members.length + ' miembros)' });
+          members.forEach(m => usados.add(m.id));
+        }
+      }
+      // Animales individuales que no forman parte de un grupo obligatorio.
+      disp.forEach(a => {
+        const gid = String(a.grupo_id || a.grupo || '').trim();
+        const enOblig = gid && this.animales.some(x => String(x.grupo_id || x.grupo) === gid && x.grupo_obligatorio);
+        if (!enOblig) lista.push({ value: a.id, label: (this._esPrioritario(a) ? 'URGENTE · ' : '') + a.nombre + ' (' + a.especie + ' · ' + a.raza + ')' });
+      });
+      if (lista.length) opcionesAnimal = lista;
+    }
     box.innerHTML = `
       <div class="detail-field"><div class="detail-question">Animal disponible</div>
-        <select id="asg-animal-${selKey}" class="form-input">${disp.length ? disp.map(a=>`<option value="${a.id}">${this._esPrioritario(a)?'URGENTE · ':''}${this._esc(a.nombre)} (${this._esc(a.especie)} · ${this._esc(a.raza)})</option>`).join('') : `<option value="">(Sin animales disponibles)</option>`}</select>
+        <select id="asg-animal-${selKey}" class="form-input">${opcionesAnimal.length ? opcionesAnimal.map(o=>`<option value="${o.value}">${this._esc(o.label)}</option>`).join('') : `<option value="">(Sin animales disponibles)</option>`}</select>
       </div>
+      <div class="detail-field"><div class="detail-question">Fecha de inicio del caso</div><input type="date" id="asg-fecha-${selKey}" class="form-input" value="${this._hoyInput()}"></div>
       ${needsFam ? `<div class="detail-field"><div class="detail-question">Familia de acogida</div><select id="asg-familia-${selKey}" class="form-input">${fams.length ? fams.map(f=>`<option value="${f.id}">${this._esc(f.nombre)}${f.ubicacion?' · '+this._esc(f.ubicacion):''}</option>`).join('') : `<option value="">(Sin familias libres)</option>`}</select></div>` : ''}
-      <div style="padding:12px 0 0;border-top:1px solid var(--gray-100);margin-top:8px"><button type="button" class="btn btn-primary btn-sm" ${disp.length?'':'disabled'} data-action="asignarCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.checkCircle} Asignar animal</button></div>`;
+      <div style="padding:12px 0 0;border-top:1px solid var(--gray-100);margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary btn-sm" ${opcionesAnimal.length?'':'disabled'} data-action="asignarCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.checkCircle} Asignar animal</button>
+        ${needsFam ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="crearFamiliaCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.plus} Crear familia</button>` : ''}
+      </div>`;
+  },
+
+  async crearFamiliaCandidatura(surveyId, responseId) {
+    const selKey = surveyId + '-' + responseId;
+    const sel = document.getElementById('asg-animal-' + selKey);
+    const a = sel ? this.animales.find(x => x.id === sel.value) : null;
+    const count = a ? (String(a.grupo_id || a.grupo || '').trim() && a.grupo_obligatorio ? this.animales.filter(x => String(x.grupo_id || x.grupo) === String(a.grupo_id || a.grupo)).length : 1) : 1;
+    const fam = await this._autoFamiliaDeEncuesta(surveyId, responseId, { minCapacity: count });
+    if (fam) {
+      await this._loadList('familias', () => API.getFamilias());
+      await this._renderAssignForm(surveyId, responseId);
+      const fs = document.getElementById('asg-familia-' + selKey);
+      if (fs && fam.id) fs.value = fam.id;
+      this.showSnackbar('Familia creada y seleccionada', 'success');
+    }
   },
 
   async asignarCandidatura(surveyId, responseId) {
@@ -3925,7 +4065,9 @@ const Dashboard = {
       familiaId = fs ? fs.value : c.familia_id;
         if (!familiaId) { this.showSnackbar('Selecciona una familia de acogida', 'warning'); return; }
     }
-    const ok = await this._crearCasoDesdeCandidatura(c, a, familiaId);
+    const fechaInput = document.getElementById('asg-fecha-' + selKey);
+    const fechaInicio = (fechaInput && fechaInput.value) || this._hoyInput();
+    const ok = await this._crearCasoDesdeCandidatura(c, a, familiaId, fechaInicio);
     if (!ok) return;
     c.animal_id = a.id;
     c.familia_id = familiaId;
@@ -3937,39 +4079,48 @@ const Dashboard = {
     this.showSnackbar('Candidato asignado. Caso creado.', 'success');
   },
 
-  async _crearCasoDesdeCandidatura(c, a, familiaId) {
-    const hoy = new Date().toISOString().slice(0, 10);
+  async _crearCasoDesdeCandidatura(c, a, familiaId, fechaInicio) {
+    const hoy = String(fechaInicio || '').trim() || this._hoyInput();
     if (c.tipo === 'acogida') {
       const fam = this.familias.find(f => f.id === familiaId);
       if (!fam) { this.showSnackbar('Familia no encontrada', 'warning'); return false; }
-      // Sin hueco no se crea el caso: antes se asignaba el animal a una
-      // familia llena y la capacidad quedaba descuadrada.
-      if (this._capacidadEfectiva(fam) === 'Ocupada') {
-        this.showSnackbar(fam.nombre + ' ya está al máximo de animales (' + (fam.animales_actuales || 0) + '/' + (fam.max_capacity || 1) + '). Elige otra familia o amplía su capacidad.', 'warning');
+      // Grupo/camada: se acoge como unidad. El selector puede pasar un animal
+      // suelto o un grupo; si el animal tiene grupo obligatorio, se toma el
+      // grupo completo y se valida la capacidad para todos los miembros.
+      const gid = String(a.grupo_id || a.grupo || '').trim();
+      const grupoOblig = !!(a.grupo_obligatorio) || (gid && this.animales.some(x => String(x.grupo_id || x.grupo) === gid && x.grupo_obligatorio));
+      const miembros = grupoOblig && gid
+        ? this.animales.filter(x => String(x.grupo_id || x.grupo) === gid)
+        : [a];
+      const plazas = miembros.length || 1;
+      const actuales = parseInt(fam.animales_actuales, 10) || 0;
+      const max = parseInt(fam.max_capacity, 10) || 1;
+      if (actuales + plazas > max) {
+        this.showSnackbar(fam.nombre + ' no tiene capacidad para ' + plazas + ' animal(es) (' + actuales + '/' + max + '). Elige otra familia o amplía su capacidad.', 'warning');
         return false;
       }
+      // El caso nace `pendiente`: no toca el estado del animal ni la familia.
+      // Solo se activa cuando haya contrato firmado + entrega (ver activar).
       const caso = {
         id: 'acg_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-        animal_id: a.id,
+        animal_id: grupoOblig ? (miembros[0] ? miembros[0].id : a.id) : a.id,
+        grupo_id: grupoOblig ? gid : '',
+        miembros_count: plazas,
         familia_id: familiaId,
-        animal: a.nombre + (a.raza ? ' (' + a.raza + ')' : ''),
+        animal: grupoOblig ? ('Camada ' + (a.grupo || gid) + ' (' + plazas + ')') : (a.nombre + (a.raza ? ' (' + a.raza + ')' : '')),
         familia: fam.nombre,
         fase: 'entrega',
-        estado: 'activa',
+        estado: 'pendiente',
         inicio: hoy,
+        fecha_entrega: '',
+        survey_response_id: c.response_id || c.id,
         solicitud_id: c.solicitud_id,
         notas: 'Desde candidatura ' + c.nombre
       };
       this.acogidas.push(caso);
       this.saveLocal();
       this._apiCreateRow(() => API.createAcogida(caso), { m: 'createAcogida', a: [caso] });
-      a.estado = 'en_acogida';
-      a.acogida_familia = familiaId;
-      await this._updateLocalYApi('animales', a);
-      // La familia ya tiene hueco (se comprobo arriba): se suma el animal.
-      fam.animales_actuales = (fam.animales_actuales || 0) + 1;
-      fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
-      await this._updateLocalYApi('familias', fam);
+      // No se modifica el animal ni la familia hasta la activación.
       return true;
     }
     const adopcion = {
@@ -4288,6 +4439,37 @@ const Dashboard = {
     const h = d.getHours();
     const sufijo = h >= 12 ? 'PM' : 'AM';
     return `${fecha} ${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${sufijo}`;
+  },
+
+  // Fecha de un movimiento del caso. El input date trabaja en AAAA-MM-DD;
+  // el historial guarda ISO para conservar orden y hora legible.
+  _fechaEventoISO(fecha) {
+    const f = String(fecha || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(f)) return f + 'T12:00:00.000Z';
+    return f || new Date().toISOString();
+  },
+
+  _hoyInput() {
+    return new Date().toISOString().slice(0, 10);
+  },
+
+  _adopcionFinalizada(p) {
+    return !!(p && p.desenlace === 'finalizada');
+  },
+
+  _adopcionCerrada(p) {
+    return !!(p && (p.desenlace === 'devuelto' || p.desenlace === 'anulado' || p.desenlace === 'finalizada'));
+  },
+
+  _datosCierreAdopcion(fecha, motivo) {
+    const f = String(fecha || '').trim() || this._hoyInput();
+    return {
+      desenlace: 'finalizada',
+      estado: 'Finalizada',
+      fin: f,
+      fecha_cierre: f,
+      motivo_cierre: String(motivo || '').trim()
+    };
   },
 
   _buildSections(row, sid) {
@@ -5004,12 +5186,17 @@ const Dashboard = {
     const listaEsp = presentes.slice().sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b), 'es'));
     const nEsp = sp => this.animales.filter(a => a.especie === sp).length;
     if (especie !== 'all' && listaEsp.indexOf(especie) === -1) especie = 'all';
-    let filtered = filter==='all' ? this.animales : this.animales.filter(a=>a.estado===filter);
+    // «En acogida» incluye el estado y los casos activos (disponible + acogida),
+    // igual que el contador del dashboard que enlaza a este filtro.
+    const enAcogidaIds = new Set(this._animalesEnAcogida().map(a => String(a.id)));
+    let filtered = filter==='all'
+      ? this.animales
+      : (filter==='en_acogida' ? this.animales.filter(a=>enAcogidaIds.has(String(a.id))) : this.animales.filter(a=>a.estado===filter));
     if (especie!=='all') filtered = filtered.filter(a=>(a.especie||'')===especie);
     if (prioridad==='solo') filtered = filtered.filter(a=>this._esPrioritario(a));
     const qAnimal = String(this._currentAnimalSearch || '').toLowerCase().trim();
     if (qAnimal) filtered = filtered.filter(a => [a.nombre, a.raza, a.especie, a.microchip, a.grupo].join(' ').toLowerCase().includes(qAnimal));
-    const counts = {all:this.animales.length, disponible:this.animales.filter(a=>a.estado==='disponible').length, en_acogida:this.animales.filter(a=>a.estado==='en_acogida').length, en_adopcion:this.animales.filter(a=>a.estado==='en_adopcion').length, adoptado:this.animales.filter(a=>a.estado==='adoptado').length, fallecido:this.animales.filter(a=>a.estado==='fallecido').length};
+    const counts = {all:this.animales.length, disponible:this.animales.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:this.animales.filter(a=>a.estado==='en_adopcion').length, adoptado:this.animales.filter(a=>a.estado==='adoptado').length, fallecido:this.animales.filter(a=>a.estado==='fallecido').length};
     const nUrgentes=this.animales.filter(a=>this._esPrioritario(a)).length;
     // Los urgentes se adelantan dentro de cada bloque (no muta el original).
     filtered = this._ordenaUrgentes(filtered);
@@ -5984,7 +6171,7 @@ const Dashboard = {
     const fotoHero = this._fotoHero(a);
     // Caso activo (adopcion o acogida) para dar contexto desde la ficha.
     const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && p.fase !== 'Seguimiento');
-    const casoAcogida = (this.acogidas || []).find(c => String(c.animal_id) === String(a.id) && !this._acogidaCerrada(c));
+    const casoAcogida = (this.acogidas || []).find(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
     const estadoBanner = casoAdopcion
       ? `<div class="animal-context-banner"><span class="estado-badge en_proceso">En adopcion</span><span>${this._esc(casoAdopcion.adoptante)} · fase <b>${this._esc(casoAdopcion.fase)}</b></span><button type="button" class="btn btn-outline-green btn-sm" data-action="openAdopcionFicha" data-arg0="${this._esc(casoAdopcion.id)}">${Icons.eye} Ver caso</button></div>`
       : (casoAcogida
@@ -6068,19 +6255,29 @@ const Dashboard = {
     const hoy = new Date().toISOString().slice(0, 10);
     // El historial no se borra: los casos abiertos se cierran como anulados y
     // las filas (con sus contratos) se conservan para poder consultarlos.
-    const casos = this.acogidas.filter(x => String(x.animal_id) === String(id) && !this._acogidaCerrada(x));
+    const aDel = this._byId(this.animales, id);
+    const casos = this.acogidas.filter(x => this._acogidaCoincideAnimal(x, aDel) && !this._acogidaCerrada(x));
     const familiasTocadas = new Set();
     for (const c of casos) {
       const data = { fase: 'finalizada', estado: 'anulada', desenlace: 'anulada', fin: hoy, fecha_cierre: hoy, motivo_cierre: 'Animal eliminado' };
       try { await API.updateAcogida(c.id, data); Object.assign(c, data); }
       catch (err) { this._enqueueOp({ m: 'updateAcogida', a: [c.id, data] }); Object.assign(c, data); }
       if (c.familia_id) familiasTocadas.add(String(c.familia_id));
+      const animalesCaso = this._acogidaAnimales(c);
+      for (const ac of animalesCaso) {
+        if (!ac) continue;
+        if (ac.estado === 'en_acogida') ac.estado = 'disponible';
+        ac.acogida_familia = '';
+        await this._updateLocalYApi('animales', ac);
+      }
       await this._rollbackSolicitud(c.solicitud_id);
     }
     familiasTocadas.forEach(fid => {
       const fam = (this.familias || []).find(f => String(f.id) === fid);
       if (fam) {
-        fam.animales_actuales = Math.max(0, (fam.animales_actuales || 0) - 1);
+        const casosFam = casos.filter(c => String(c.familia_id) === fid);
+        const plazas = casosFam.reduce((s, c) => s + this._acogidaPlazas(c), 0) || 1;
+        fam.animales_actuales = Math.max(0, (parseInt(fam.animales_actuales, 10) || 0) - plazas);
         fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
         this._updateLocalYApi('familias', fam);
       }
@@ -6273,9 +6470,10 @@ const Dashboard = {
       const data = { fase: 'finalizada', estado: 'anulada', desenlace: 'anulada', fin: hoy, fecha_cierre: hoy, motivo_cierre: 'Familia eliminada' };
       try { await API.updateAcogida(c.id, data); Object.assign(c, data); }
       catch (err) { this._enqueueOp({ m: 'updateAcogida', a: [c.id, data] }); Object.assign(c, data); }
-      const a = this._byId(this.animales, c.animal_id);
-      if (a && a.estado === 'en_acogida' && (!a.acogida_familia || String(a.acogida_familia) === String(id))) {
-        a.estado = 'disponible';
+      const animalesCaso = this._acogidaAnimales(c);
+      for (const a of animalesCaso) {
+        if (!a || (a.acogida_familia && String(a.acogida_familia) !== String(id))) continue;
+        if (a.estado === 'en_acogida') a.estado = 'disponible';
         a.acogida_familia = '';
         await this._updateLocalYApi('animales', a);
       }
@@ -6294,7 +6492,7 @@ const Dashboard = {
 
   // ==================== ACOGIDAS ACTIVAS ====================
   _faseAcogidaLabel(f) {
-    return ({ entrega: 'Entrega', en_casa: 'En casa', finalizada: 'Finalizada' })[f] || f || '';
+    return ({ entrega: 'Entrega', en_casa: 'En casa', finalizada: 'Finalizada', pendiente: 'Pendiente' })[f] || f || '';
   },
 
   _faseAcogidaCls(f) {
@@ -6303,23 +6501,173 @@ const Dashboard = {
 
   // Una acogida cerrada se conserva siempre: es historial del animal y de la
   // familia. No hay borrado de casos en la UI; se cierran como finalizada o
-  // anulada y quedan consultables.
+  // cancelada y quedan consultables. El estado canónico es `pendiente` →
+  // `activa` → `finalizada`/`cancelada` (plan de acogida + adopción simultánea).
+  _acogidaActiva(c) {
+    if (!c || this._acogidaCerrada(c)) return false;
+    const estado = String(c.estado || '').trim().toLowerCase();
+    if (estado) return estado === 'activa';
+    // Legado: sin `estado` solo cuenta si ya se entregó (`en_casa`). Una fila
+    // en `entrega` es un caso creado pero no entregado: no es acogida real.
+    const fase = String(c.fase || '').trim().toLowerCase();
+    return fase === 'en_casa';
+  },
+  _acogidaPendiente(c) {
+    if (!c || this._acogidaCerrada(c)) return false;
+    return String(c.estado || '').trim().toLowerCase() === 'pendiente';
+  },
   _acogidaCerrada(c) {
     if (!c) return false;
-    return c.fase === 'finalizada' || c.desenlace === 'finalizada' ||
-      c.desenlace === 'anulada' || c.estado === 'finalizada' || c.estado === 'anulada';
+    const estado = String(c.estado || '').trim().toLowerCase();
+    return c.fase === 'finalizada' || c.desenlace === 'finalizada' || c.desenlace === 'anulada' ||
+      c.desenlace === 'cancelada' || estado === 'finalizada' || estado === 'cancelada' ||
+      estado === 'anulada';
   },
-
   _acogidaAnulada(c) {
-    return !!(c && (c.desenlace === 'anulada' || c.estado === 'anulada'));
+    const estado = String((c && c.estado) || '').trim().toLowerCase();
+    return !!(c && (c.desenlace === 'anulada' || c.desenlace === 'cancelada' ||
+      estado === 'anulada' || estado === 'cancelada'));
   },
 
   _acogidaEstadoLabel(c) {
-    return this._acogidaAnulada(c) ? 'Anulada' : this._faseAcogidaLabel(c && c.fase);
+    if (this._acogidaAnulada(c)) return 'Anulada';
+    const estado = String((c && c.estado) || '').trim().toLowerCase();
+    if (estado === 'pendiente') return 'Pendiente';
+    if (estado === 'activa') return 'Activa';
+    return this._faseAcogidaLabel(c && c.fase) || '—';
   },
 
   _acogidaEstadoCls(c) {
-    return this._acogidaAnulada(c) ? 'descartada' : this._faseAcogidaCls(c && c.fase);
+    if (this._acogidaAnulada(c)) return 'descartada';
+    if (this._acogidaPendiente(c)) return 'pendiente';
+    if (this._acogidaActiva(c)) return 'aprobada';
+    return this._faseAcogidaCls(c && c.fase);
+  },
+  // ---- Casos por grupo (unidad obligatoria) ----
+  _acogidaGrupoId(c) {
+    return String((c && (c.grupo_id || c.grupo)) || '').trim();
+  },
+  _acogidaPlazas(c) {
+    const n = parseInt(c && c.miembros_count, 10);
+    if (n > 0) return n;
+    const gid = this._acogidaGrupoId(c);
+    if (gid) {
+      const ms = this.animales.filter(a => String(a.grupo_id || a.grupo) === gid);
+      if (ms.length) return ms.length;
+    }
+    return 1;
+  },
+  _acogidaAnimales(c) {
+    if (!c) return [];
+    const gid = this._acogidaGrupoId(c);
+    if (gid) return this.animales.filter(a => String(a.grupo_id || a.grupo) === gid);
+    return c.animal_id ? [this._byId(this.animales, c.animal_id)].filter(Boolean) : [];
+  },
+  _acogidaCoincideAnimal(c, a) {
+    if (!c || !a) return false;
+    if (c.animal_id && String(c.animal_id) === String(a.id)) return true;
+    const gid = this._acogidaGrupoId(c);
+    const agid = String(a.grupo_id || a.grupo || '').trim();
+    return !!(gid && agid && gid === agid);
+  },
+  // Otra acogida ya activa que comparte animal o grupo con el caso `c`.
+  // El plan admite una sola acogida activa por animal y por grupo_id.
+  _acogidaActivaConflicto(c) {
+    if (!c) return null;
+    const gid = this._acogidaGrupoId(c);
+    const propios = new Set(this._acogidaAnimales(c).map(a => String(a.id)));
+    if (c.animal_id) propios.add(String(c.animal_id));
+    return (this.acogidas || []).find(x => {
+      if (!x || String(x.id) === String(c.id) || !this._acogidaActiva(x)) return false;
+      const xgid = this._acogidaGrupoId(x);
+      if (gid && xgid && gid === xgid) return true;
+      return this._acogidaAnimales(x).some(a => propios.has(String(a.id)));
+    }) || null;
+  },
+  // Miembros del caso que no pueden entrar en acogida (adoptados o fallecidos).
+  _acogidaMiembrosBloqueados(c) {
+    return this._acogidaAnimales(c).filter(a => {
+      const estado = String((a && a.estado) || '').toLowerCase();
+      return estado === 'adoptado' || estado === 'fallecido';
+    });
+  },
+  // Animales que cuentan como «en acogida»: los que tienen ese estado y los
+  // que están en un caso activo aunque sigan disponibles (acogida + adopción).
+  // Se deduplica por id y se excluyen adoptados y fallecidos. Si el rol no
+  // puede leer Acogidas, se usa la familia guardada en la ficha del animal.
+  _animalesEnAcogida() {
+    const out = new Map();
+    const add = a => {
+      if (!a) return;
+      const estado = String(a.estado || '').toLowerCase();
+      if (estado === 'adoptado' || estado === 'fallecido') return;
+      out.set(String(a.id), a);
+    };
+    (this.animales || []).forEach(a => { if (a && a.estado === 'en_acogida') add(a); });
+    if (this._loaded && this._loaded.acogidas) {
+      (this.acogidas || []).forEach(c => {
+        if (!this._acogidaActiva(c)) return;
+        this._acogidaAnimales(c).forEach(add);
+      });
+    } else {
+      (this.animales || []).forEach(a => { if (a && a.acogida_familia) add(a); });
+    }
+    return Array.from(out.values());
+  },
+  // Guardián único de la activación: avisa y devuelve true si no se puede.
+  _acogidaActivacionBloqueada(c) {
+    const bloqueados = this._acogidaMiembrosBloqueados(c);
+    if (bloqueados.length) {
+      const nombres = bloqueados.map(a => a.nombre || 'un animal').join(', ');
+      this.showSnackbar('No se puede activar: ' + nombres + ' está adoptado o fallecido.', 'warning');
+      return true;
+    }
+    const otra = this._acogidaActivaConflicto(c);
+    if (otra) {
+      this.showSnackbar('Ya hay una acogida activa para ' + (otra.animal || 'este animal') + '. Finalízala antes de activar esta.', 'warning');
+      return true;
+    }
+    return false;
+  },
+  async _cerrarAcogidasPorAdopcion(adopcion, animal) {
+    if (!animal) return;
+    const casos = (this.acogidas || []).filter(c => this._acogidaCoincideAnimal(c, animal) && this._acogidaActiva(c));
+    if (!casos.length) return;
+    const hoy = new Date().toISOString().slice(0, 10);
+    // Si el grupo queda parcialmente adoptado, se cancela; si todos están
+    // adoptados, se finaliza. Para simplificar: finalizada si todos los
+    // miembros del caso están adoptados; si no, cancelada.
+    for (const c of casos) {
+      const miembros = this._acogidaAnimales(c);
+      const todosAdoptados = miembros.length > 0 && miembros.every(m => String(m.estado || '').toLowerCase() === 'adoptado');
+      const resultado = todosAdoptados ? 'finalizada' : 'anulada';
+      const motivo = todosAdoptados ? 'Adopción completada' : 'Adopción parcial de un miembro del grupo';
+      const data = { fase: 'finalizada', estado: resultado, desenlace: resultado, fin: hoy, fecha_cierre: hoy, motivo_cierre: motivo };
+      Object.assign(c, data);
+      try { await API.updateAcogida(c.id, data); } catch (err) { this._enqueueOp({ m: 'updateAcogida', a: [c.id, data] }); }
+      // Solo liberar si cancelada? Si adoptado, el animal no vuelve a disponible.
+      // La familia se libera en ambos casos (el animal ya no está en acogida).
+      if (c.familia_id) {
+        const fam = this._byId(this.familias, c.familia_id);
+        if (fam) {
+          const plazas = this._acogidaPlazas(c);
+          fam.animales_actuales = Math.max(0, (parseInt(fam.animales_actuales, 10) || 0) - plazas);
+          fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
+          await this._updateLocalYApi('familias', fam);
+        }
+      }
+      // El adoptado conserva su estado; el resto de miembros del grupo vuelve a
+      // disponible porque la unidad de acogida ya no existe.
+      for (const a of this._acogidaAnimales(c)) {
+        if (!a) continue;
+        if (a.acogida_familia && String(a.acogida_familia) !== String(c.familia_id)) continue;
+        if (a.estado === 'en_acogida') a.estado = 'disponible';
+        a.acogida_familia = '';
+        await this._updateLocalYApi('animales', a);
+      }
+    }
+    this.saveLocal();
+    try { await API.dispararDeployAcogida(); } catch (err) { /* throttled */ }
   },
 
   // Tarjeta de caso de acogida con foto del animal, familia, progreso y
@@ -6344,7 +6692,7 @@ const Dashboard = {
       </div>
       <div class="acogida-progress" aria-hidden="true"><span style="width:${this._acogidaAnulada(c) ? 0 : (cerrada ? 100 : pct)}%"></span></div>
       <div class="acogida-card-actions">
-        ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-sm btn-outline-green" data-action="avanzarFaseAcogida" data-pass="el" data-arg0="${c.id}">${Icons.checkCircle} En casa</button>` : ''}
+        ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-sm btn-outline-green" data-action="showActivarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.checkCircle} Activar acogida</button>` : ''}
         ${!cerrada ? `<button type="button" class="btn btn-sm ${c.fase === 'en_casa' ? 'btn-primary' : 'btn-outline-green'}" data-action="showCerrarAcogidaForm" data-arg0="${c.id}">${Icons.check} Cerrar acogida</button>` : ''}
         <button type="button" class="btn btn-sm btn-outline-green" data-action="viewAcogida" data-arg0="${this._esc(c.id)}">${Icons.eye} Ver caso</button>
         <details class="action-menu"><summary class="btn btn-sm btn-outline-green" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
@@ -6441,7 +6789,7 @@ const Dashboard = {
       </div>
       ${anulada ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Acogida anulada${c.fecha_cierre ? ' el ' + this._fmtFecha(c.fecha_cierre) : ''}${c.motivo_cierre ? ': ' + this._esc(c.motivo_cierre) : ''}. El caso se conserva en el historial y el animal volvió a <b>Disponible</b>.</span></div>` : (finalizada ? `<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span>Acogida finalizada${c.fecha_cierre ? ' el ' + this._fmtFecha(c.fecha_cierre) : ''}. El animal volvió a <b>Disponible</b> y la familia quedó libre.</span></div>` : '')}
       <div class="detail-actions-wrap">
-        ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-primary btn-sm" data-action="avanzarFaseAcogida" data-pass="el" data-arg0="${this._esc(c.id)}">${Icons.checkCircle} Marcar en casa</button>` : ''}
+        ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-primary btn-sm" data-action="showActivarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.checkCircle} Activar acogida</button>` : ''}
         ${!cerrada ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showCerrarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.check} Cerrar acogida</button>` : ''}
         <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoAcogida" data-arg0="${this._esc(c.id)}">${guardado ? Icons.checkCircle : Icons.fileText} ${guardado ? 'Ver contrato' : 'Contrato de acogida'}</button>
@@ -6466,6 +6814,10 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">Resultado</div><div class="detail-answer">${this._esc(this._acogidaEstadoLabel(c)) || '—'}</div></div>
         <div class="detail-field detail-field--wide"><div class="detail-question">Motivo / observaciones de cierre</div><div class="detail-answer">${this._esc(c.motivo_cierre) || '—'}</div></div>
       </div>
+      <div class="detail-section"><div class="detail-section-title">${Icons.calendar} Seguimientos de acogida · ${this._seguimientosAcogida(c.id).length}</div>
+        ${this._seguimientosAcogida(c.id).length ? this._seguimientosAcogida(c.id).slice().reverse().map(s => `<div class="detail-field"><div class="detail-question">${this._fmtFecha(s.fecha)} · <span class="estado-badge ${s.fase === 'prueba' ? 'en_proceso' : 'pendiente'}">${this._esc(s.fase || 'seguimiento')}</span></div><div class="detail-answer">${this._esc(s.resultado || s.nota || '—')}</div></div>`).join('') : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Sin seguimientos todavía</div></div>`}
+        ${!cerrada ? `<div style="padding:10px 0 0"><button type="button" class="btn btn-primary btn-sm" data-action="showSeguimientoAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.plus} Nuevo seguimiento</button></div>` : ''}
+      </div>
       ${this._notasFichaHtml('acogida', c.id, { title: 'Notas del caso' })}
       <details class="detail-collapse">
         <summary>${Icons.info} Datos del caso</summary>
@@ -6479,7 +6831,98 @@ const Dashboard = {
       </details>`, detailKey);
   },
 
+  showActivarAcogidaForm(id) {
+    const c = this._byId(this.acogidas, id);
+    if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
+    if (this._acogidaCerrada(c)) { this.showSnackbar('Este caso ya está cerrado', 'warning'); return; }
+    if (this._acogidaActivacionBloqueada(c)) return;
+    const guardado = this._contratoAcogidaDe(c.id);
+    const snapshot = guardado ? this._contratoAcogidaSnapshot(guardado) : null;
+    if (!snapshot) {
+      this.showSnackbar('Guarda primero el contrato de acogida para activar el caso', 'warning');
+      this.showContratoAcogida(c.id);
+      return;
+    }
+    const hoy = new Date().toISOString().slice(0, 10);
+    this.showFormModal('Activar acogida · ' + (c.animal || ''), `
+      <form data-submit="guardarActivacionAcogida" data-sarg0="${this._esc(c.id)}">
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>La activación registra la entrega del animal y publica la acogida en la web (deploy automático). Exige contrato guardado y fecha de entrega.</span></div>
+        <div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(c.animal || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Familia</div><div class="detail-answer">${this._esc(c.familia || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Contrato</div><div class="detail-answer"><span class="estado-badge aprobada">Guardado</span></div></div>
+        </div>
+        <div class="form-group"><label for="ac-activar-fecha">Fecha de entrega *</label><input type="date" id="ac-activar-fecha" value="${hoy}" required></div>
+        <div class="form-group"><label for="ac-activar-notas">Notas</label><textarea id="ac-activar-notas" rows="2" placeholder="Incidencias de la entrega, material prestado..."></textarea></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.checkCircle} Activar acogida</button></div>
+      </form>`);
+  },
+
+  async guardarActivacionAcogida(e, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const c = this._byId(this.acogidas, id);
+    if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
+    if (this._acogidaCerrada(c)) { this.showSnackbar('Este caso ya está cerrado', 'warning'); finGuardar(); return; }
+    const fechaEntrega = (document.getElementById('ac-activar-fecha')?.value || '').trim();
+    if (!fechaEntrega) { this.showSnackbar('Indica la fecha de entrega', 'warning'); finGuardar(); return; }
+    const guardado = this._contratoAcogidaDe(c.id);
+    const snapshot = guardado ? this._contratoAcogidaSnapshot(guardado) : null;
+    if (!snapshot) { this.showSnackbar('Falta el contrato de acogida guardado', 'warning'); finGuardar(); return; }
+    const notas = (document.getElementById('ac-activar-notas')?.value || '').trim();
+    // Segunda comprobación: entre abrir el modal y enviar pudo activarse otra.
+    if (this._acogidaActivacionBloqueada(c)) { finGuardar(); return; }
+    const busyKey = 'activar-acogida:' + id;
+    if (!this._busyStart(busyKey)) { finGuardar(); return; }
+    this.showLoading();
+    try {
+      const plazas = this._acogidaPlazas(c);
+      const data = {
+        estado: 'activa',
+        fase: 'en_casa',
+        fecha_entrega: fechaEntrega,
+        activada_en: new Date().toISOString(),
+        notas: notas || c.notas
+      };
+      Object.assign(c, data);
+      await this._updateLocalYApi('acogidas', c);
+      // El estado principal no se toca: un animal disponible sigue ofrecido en
+      // adopción y además aparece en acogida por el flag derivado. Solo se
+      // marca la familia para que la ficha muestre el contexto de acogida.
+      const animalesCaso = this._acogidaAnimales(c);
+      for (const a of animalesCaso) {
+        if (a) {
+          a.acogida_familia = c.familia_id;
+          await this._updateLocalYApi('animales', a);
+        }
+      }
+      const fam = c.familia_id ? this._byId(this.familias, c.familia_id) : null;
+      if (fam) {
+        fam.animales_actuales = (parseInt(fam.animales_actuales, 10) || 0) + plazas;
+        fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
+        await this._updateLocalYApi('familias', fam);
+      }
+      this.saveLocal();
+      // Deploy fluido: acogida activa cambia foster.active en la web.
+      try { await API.dispararDeployAcogida(); } catch (err) { /* throttled */ }
+      this.closeFormModal();
+      const abierta = this._detailVigente('acogidas-activas', 'acogida:' + id);
+      await this.renderAcogidasActivas(document.getElementById('page-acogidas-activas'));
+      if (abierta) this.viewAcogida(id, { ready: true });
+      this._regLog('acogida', 'Acogida activada de ' + (c.animal || 'animal'), 'acogida', c.id);
+      this.showSnackbar('Acogida activada: el animal aparece en la web', 'success');
+    } finally {
+      finGuardar();
+      this.hideLoading();
+      this._busyEnd(busyKey);
+    }
+  },
+
   async avanzarFaseAcogida(id, btn) {
+    // Los botones de la tarjeta llevan `data-pass="el"`: el primer argumento es
+    // el propio botón y el id viaja en `data-arg0`. Se aceptan ambas formas.
+    if (id && typeof id === 'object' && id.dataset) { btn = id; id = btn.dataset.arg0; }
     const c = this._byId(this.acogidas, id);
     if (!c || this._acogidaCerrada(c)) return;
     const next = ({ entrega: 'en_casa' })[c.fase];
@@ -6502,6 +6945,57 @@ const Dashboard = {
       this.hideLoading();
       this._busyEnd(busyKey);
     }
+  },
+
+  // Seguimientos de acogida (reutiliza la tabla Seguimientos con tipo='acogida').
+  _seguimientosAcogida(acogidaId) {
+    return (this.seguimientos || []).filter(x => String(x.acogida_id || x.referencia_id) === String(acogidaId) && String(x.tipo || '').toLowerCase() === 'acogida');
+  },
+  showSeguimientoAcogidaForm(acogidaId) {
+    const c = this._byId(this.acogidas, acogidaId);
+    if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
+    if (this._acogidaCerrada(c)) { this.showSnackbar('El caso está cerrado; no se puede registrar seguimiento.', 'warning'); return; }
+    if (!c.fecha_entrega && !this._acogidaActiva(c)) { this.showSnackbar('Activa la acogida (entrega) para registrar seguimientos.', 'warning'); return; }
+    const hoy = new Date().toISOString().slice(0, 10);
+    this.showFormModal('Nuevo seguimiento de acogida · ' + (c.animal || ''), `
+      <form data-submit="guardarSeguimientoAcogida" data-sarg0="${this._esc(c.id)}">
+        <div class="form-row"><div class="form-group"><label for="sga-fecha">Fecha *</label><input type="date" id="sga-fecha" value="${hoy}" required></div>
+        <div class="form-group"><label for="sga-fase">Fase *</label><select id="sga-fase" required><option value="prueba">Prueba (adaptación)</option><option value="seguimiento">Seguimiento (rutina)</option></select></div></div>
+        <div class="form-group"><label for="sga-resultado">Resultado / observaciones</label><textarea id="sga-resultado" rows="3" placeholder="Estado del animal, incidencias, acuerdos..."></textarea></div>
+        <div class="form-group"><label for="sga-notas">Notas</label><textarea id="sga-notas" rows="2"></textarea></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar seguimiento</button></div>
+      </form>`);
+  },
+  async guardarSeguimientoAcogida(e, acogidaId) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const c = this._byId(this.acogidas, acogidaId);
+    if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
+    const fase = document.getElementById('sga-fase')?.value || 'seguimiento';
+    const resultado = (document.getElementById('sga-resultado')?.value || '').trim();
+    const notas = (document.getElementById('sga-notas')?.value || '').trim();
+    const row = {
+      id: 'seg_' + Date.now().toString(36),
+      tipo: 'acogida',
+      referencia_id: c.id,
+      acogida_id: c.id,
+      animal: c.animal || '',
+      familia: c.familia || '',
+      fecha: document.getElementById('sga-fecha')?.value || new Date().toISOString().slice(0, 10),
+      fase: fase,
+      resultado: resultado,
+      nota: resultado,
+      notas: notas
+    };
+    this.seguimientos.push(row);
+    this.saveLocal();
+    this._apiCreateRow(() => API.createSeguimiento(row), { m: 'createSeguimiento', a: [row] });
+    this._regLog('seguimiento', 'Seguimiento de acogida (' + fase + ') de ' + (c.animal || ''), 'seguimiento', row.id);
+    finGuardar();
+    this.closeFormModal();
+    this.viewAcogida(acogidaId, { ready: true });
+    this.showSnackbar('Seguimiento de acogida guardado', 'success');
   },
 
   // Cierre de una acogida: se elige resultado y motivo. La fila no se borra
@@ -6536,7 +7030,8 @@ const Dashboard = {
     const c = this._byId(this.acogidas, id);
     if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
     if (this._acogidaCerrada(c)) { this.showSnackbar('Este caso ya está cerrado', 'warning'); finGuardar(); return; }
-    const resultado = (document.getElementById('ac-cerrar-resultado')?.value === 'anulada') ? 'anulada' : 'finalizada';
+    const resultadoRaw = document.getElementById('ac-cerrar-resultado')?.value;
+    const resultado = (resultadoRaw === 'anulada' || resultadoRaw === 'cancelada') ? 'anulada' : 'finalizada';
     const motivo = (document.getElementById('ac-cerrar-motivo')?.value || '').trim();
     if (resultado === 'anulada' && !motivo) {
       this.showSnackbar('Indica el motivo de la anulación', 'warning'); finGuardar(); return;
@@ -6546,6 +7041,8 @@ const Dashboard = {
     if (!this._busyStart(busyKey)) { finGuardar(); return; }
     this.showLoading();
     try {
+      const eraActiva = this._acogidaActiva(c);
+      const plazas = this._acogidaPlazas(c);
       const data = {
         fase: 'finalizada',
         estado: resultado,
@@ -6556,18 +7053,25 @@ const Dashboard = {
       };
       Object.assign(c, data);
       await this._updateLocalYApi('acogidas', c);
-      // Efectos del cierre: animal disponible y hueco liberado en la familia.
-      const a = c.animal_id ? this._byId(this.animales, c.animal_id) : null;
-      if (a && a.estado === 'en_acogida' && (!a.acogida_familia || String(a.acogida_familia) === String(c.familia_id))) {
-        a.estado = 'disponible';
-        a.acogida_familia = '';
-        await this._updateLocalYApi('animales', a);
-      }
-      const fam = c.familia_id ? this._byId(this.familias, c.familia_id) : null;
-      if (fam) {
-        fam.animales_actuales = Math.max(0, (fam.animales_actuales || 1) - 1);
-        fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
-        await this._updateLocalYApi('familias', fam);
+      // Efectos del cierre solo si el caso estaba activo: un caso pendiente no
+      // había tocado el animal ni la familia.
+      if (eraActiva) {
+        const animalesCaso = this._acogidaAnimales(c);
+        for (const a of animalesCaso) {
+          if (!a || (a.acogida_familia && String(a.acogida_familia) !== String(c.familia_id))) continue;
+          // Si estaba solo en acogida vuelve a disponible; si ya estaba
+          // disponible (acogida + adopción) se queda así y solo se limpia la
+          // familia.
+          if (a.estado === 'en_acogida') a.estado = 'disponible';
+          a.acogida_familia = '';
+          await this._updateLocalYApi('animales', a);
+        }
+        const fam = c.familia_id ? this._byId(this.familias, c.familia_id) : null;
+        if (fam) {
+          fam.animales_actuales = Math.max(0, (parseInt(fam.animales_actuales, 10) || 0) - plazas);
+          fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
+          await this._updateLocalYApi('familias', fam);
+        }
       }
       let estadoOk = true;
       if (resultado === 'anulada') {
@@ -6579,11 +7083,12 @@ const Dashboard = {
       this.saveLocal();
       this.closeFormModal();
       const abierta = this._detailVigente('acogidas-activas', 'acogida:' + id);
+      try { await API.dispararDeployAcogida(); } catch (err) { /* throttled */ }
       await this.renderAcogidasActivas(document.getElementById('page-acogidas-activas'));
       if (abierta) this.viewAcogida(id, { ready: true });
-      this._regLog('acogida', (resultado === 'anulada' ? 'Acogida anulada de ' : 'Acogida finalizada de ') + (c.animal || 'animal'), 'acogida', c.id);
+      this._regLog('acogida', (resultado === 'cancelada' ? 'Acogida cancelada de ' : 'Acogida finalizada de ') + (c.animal || 'animal'), 'acogida', c.id);
       if (!estadoOk) this.showSnackbar('Acogida cerrada, pero no se pudo actualizar el estado de la solicitud.', 'warning');
-      else this.showSnackbar(resultado === 'anulada' ? 'Acogida anulada: el caso queda en el historial' : 'Acogida finalizada: el caso queda en el historial', 'success');
+      else this.showSnackbar(resultado === 'cancelada' ? 'Acogida cancelada: el caso queda en el historial' : 'Acogida finalizada: el caso queda en el historial', 'success');
     } finally {
       finGuardar();
       this._busyEnd(busyKey);
@@ -7026,12 +7531,13 @@ const Dashboard = {
     const foto = av ? this._fotoSrc(av, 'w200') : '';
     const ct = this._contratoDeAdopcion(p.id);
     const prog = this._faseProgreso(p);
-    const faseCls = p.desenlace === 'devuelto' ? 'descartada' : (p.fase === 'Contrato' ? 'en_proceso' : 'pendiente');
+    const finalizada = p.desenlace === 'finalizada';
+    const faseCls = finalizada ? 'aprobada' : ((p.desenlace === 'devuelto' || p.desenlace === 'anulado') ? 'descartada' : (p.fase === 'Contrato' ? 'en_proceso' : 'pendiente'));
     return `<div class="response-card proceso-card" role="button" tabindex="0" data-action="viewAdopcion" data-arg0="${p.id}">
       <div class="response-card-header">
         <div class="response-avatar proceso-avatar">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="response-info">
-          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(p.fase)}</span>${ct && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}</div>
+          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(p.fase)}</span>${ct && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}</div>
           <div class="response-email">${this._esc(p.adoptante)}</div>
           <div class="proceso-progress" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
         </div>
@@ -7048,7 +7554,8 @@ const Dashboard = {
       <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max (Labrador)"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
       <div class="form-group"><label for="ad-animal-id">Vincular animal (reserva estado)</label><select id="ad-animal-id" data-change="_vincularAnimalTexto"><option value="">Sin vincular (solo texto)</option>${this._ordenaUrgentes(this.animales).map(a=>`<option value="${this._esc(a.id)}" ${String(data?.animal_id||'')===String(a.id)?'selected':''}>${this._esPrioritario(a)?'URGENTE · ':''}${this._esc(a.nombre)} · ${this._esc(a.especie||'')}</option>`).join('')}</select></div>
       <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Telefono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>
-      <div class="form-row"><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${data?.fase===f?'selected':''}>${f}</option>`).join('')}</select></div><div class="form-group"><label for="ad-estado">Estado</label><input type="text" id="ad-estado" value="${this._esc(data?.estado||'')}" placeholder="Descripcion del estado actual"></div></div>
+      <div class="form-row"><div class="form-group"><label for="ad-fecha">Fecha de inicio</label><input type="date" id="ad-fecha" value="${this._esc(data?.fecha || this._hoyInput())}"></div><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${data?.fase===f?'selected':''}>${f}</option>`).join('')}</select></div></div>
+      <div class="form-group"><label for="ad-estado">Estado</label><input type="text" id="ad-estado" value="${this._esc(data?.estado||'')}" placeholder="Descripcion del estado actual"></div>
       <div class="form-group"><label for="ad-notas">Notas</label><textarea id="ad-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="adopciones">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
     </form></div>`);
@@ -7073,6 +7580,7 @@ const Dashboard = {
       fase: document.getElementById('ad-fase').value,
       estado: document.getElementById('ad-estado').value.trim(),
       notas: document.getElementById('ad-notas').value.trim(),
+      fecha: (document.getElementById('ad-fecha')?.value || '').trim() || this._hoyInput(),
       animal_id: document.getElementById('ad-animal-id').value
     };
     try {
@@ -7143,24 +7651,60 @@ const Dashboard = {
     return { 'pre-adopcion-perros': 'encuestas-perros', 'pre-adopcion-gatos': 'encuestas-gatos', 'pre-acogida': 'encuestas-acogida' }[surveyId] || 'encuestas';
   },
 
-  // Rollback compartido adopcion/acogida: solicitud aprobada -> en_proceso
-  // y candidatura liberada (en_lista sin animal). Idempotente.
-  async _rollbackSolicitud(solicitudId) {
+  // Devolución más reciente vinculada a una solicitud de preadopción. El
+  // motivo y la fecha se guardan en la adopción, no se duplican en la
+  // candidatura; así la solicitud siempre enseña el dato real del caso.
+  _devolucionSolicitud(surveyId, responseId) {
+    if (String(surveyId || '').indexOf('pre-adopcion') !== 0) return null;
+    const key = surveyId + '::' + responseId;
+    return (this.adopciones || [])
+      .filter(p => p && String(p.solicitud_id) === key && p.desenlace === 'devuelto')
+      .sort((a, b) => (this._tsFecha(b.fecha_devolucion) || 0) - (this._tsFecha(a.fecha_devolucion) || 0))[0] || null;
+  },
+
+  _devolucionSolicitudBanner(surveyId, responseId) {
+    const p = this._devolucionSolicitud(surveyId, responseId);
+    if (!p) return '';
+    const fecha = p.fecha_devolucion ? ' el ' + this._esc(this._fmtFecha(p.fecha_devolucion)) : '';
+    const motivo = p.motivo_devolucion ? this._esc(p.motivo_devolucion) : 'Sin motivo indicado';
+    const ver = p.id ? ` <button type="button" class="btn btn-outline-green btn-sm" data-action="openAdopcionFicha" data-arg0="${this._esc(p.id)}">${Icons.eye} Ver adopción</button>` : '';
+    return `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span><b>Solicitud descartada por devolución</b>${fecha}: ${motivo}.${ver}</span></div>`;
+  },
+
+  // Rollback compartido adopcion/acogida. Por defecto deja la solicitud en
+  // `en_proceso` y la candidatura en `en_lista` (sin animal). Con `estado` y
+  // `candidaturaEstado` se usa para descartar una solicitud tras la devolución
+  // de su adopción. Idempotente.
+  async _rollbackSolicitud(solicitudId, opts) {
+    const o = opts || {};
+    const estadoDestino = o.estado || 'en_proceso';
+    const estadoCandidatura = o.candidaturaEstado || 'en_lista';
     const sol = this._parseSolicitud(solicitudId);
     if (!sol) return false;
+    // La ficha del caso puede abrirse sin haber precargado candidaturas.
+    // Sin esta carga el rollback cambiaba el estado pero dejaba la
+    // candidatura con animal y bloqueaba la siguiente asignación.
+    if (!this._loaded || !this._loaded.candidaturas) {
+      await this._ensureListas(['candidaturas']);
+    }
     let estadoOk = true;
-    if (this.getEstado(sol.responseId, sol.surveyId) === 'aprobada') {
-      estadoOk = await this.setEstado(sol.responseId, 'en_proceso', sol.surveyId);
+    const estadoActual = this.getEstado(sol.responseId, sol.surveyId);
+    const debeCambiar = o.estado
+      ? estadoActual !== o.estado
+      : (estadoActual === 'aprobada' || estadoActual === 'finalizada');
+    if (debeCambiar) {
+      estadoOk = await this.setEstado(sol.responseId, estadoDestino, sol.surveyId);
     }
     let tocadas = false;
-    (this.candidaturas || []).forEach(cand => {
-      if (cand.solicitud_id === (sol.surveyId + '::' + sol.responseId) && cand.animal_id) {
-        cand.estado = 'en_lista';
+    for (const cand of (this.candidaturas || [])) {
+      const vinculada = cand.solicitud_id === (sol.surveyId + '::' + sol.responseId);
+      if (vinculada && (cand.animal_id || (o.estado && cand.estado !== estadoCandidatura))) {
+        cand.estado = estadoCandidatura;
         cand.animal_id = '';
-        this._updateLocalYApi('candidaturas', cand);
+        await this._updateLocalYApi('candidaturas', cand);
         tocadas = true;
       }
-    });
+    }
     if (tocadas) this.saveLocal();
     return estadoOk || tocadas;
   },
@@ -7197,23 +7741,32 @@ const Dashboard = {
     const puedeAvanzar = currentIdx < fases.length - 1;
     const devuelto = p.desenlace === 'devuelto';
     const anulado = p.desenlace === 'anulado';
-    const cerrado = !!(devuelto || anulado);
+    const finalizada = p.desenlace === 'finalizada';
+    const cerrado = this._adopcionCerrada(p);
+    const heroCls = finalizada ? 'aprobada' : (devuelto || anulado ? 'descartada' : 'en_proceso');
     const idxEntrega = this._faseIdx('Entrega');
     const idxPrueba = this._faseIdx('Prueba');
     const faseTemprana = currentIdx <= this._faseIdx('Visita domiciliaria');
     const avanceBtn = (!puedeAvanzar || cerrado) ? '' : (bloqueo
       ? `<button type="button" class="btn btn-outline-green btn-sm" disabled aria-disabled="true" title="${this._esc(bloqueo)}">${Icons.lock} Avanzar fase</button>`
       : `<button type="button" class="btn btn-primary btn-sm" title="Pasar a la siguiente fase" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Avanzar a ${this._esc(fases[currentIdx + 1])}</button>`);
+    const cerrarBtn = (!cerrado && currentIdx === fases.length - 1 && contrato)
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarAdopcionForm" data-arg0="${p.id}">${Icons.checkCircle} Cerrar adopción</button>`
+      : '';
     // Cada bloque aparece cuando ya tiene sentido en el flujo.
     const verContrato = !!contrato || currentIdx >= this._faseIdx('Visita domiciliaria');
     const verEntrega = !!p.fecha_entrega || currentIdx >= idxEntrega;
     const verPrueba = this._pruebaRegistrada(p.id) || currentIdx >= idxPrueba;
-    const puedeDevolucion = !cerrado && (currentIdx >= idxEntrega || !!p.fecha_entrega);
+    // Un caso finalizado también puede devolverse: la vida cambia después del
+    // cierre. Se conserva el cierre en el historial y se añade la devolución.
+    const puedeDevolucion = (!cerrado || finalizada) && (currentIdx >= idxEntrega || !!p.fecha_entrega);
     // Seguimiento post-adopción: visible después de la fase de Entrega (Prueba/Seguimiento) o si ya hay seguimientos registrados.
     const verSeguimiento = currentIdx >= idxPrueba || (this.seguimientos || []).some(x => String(x.adopcion_id) === String(p.id) && String(x.tipo || '').toLowerCase() !== 'prueba');
-    const devueltoBanner = devuelto
-      ? `<div class="alert-item danger" style="margin-bottom:16px">${Icons.alertTriangle} <span><b>Caso devuelto</b>${p.fecha_devolucion ? ' el ' + this._fmtFecha(p.fecha_devolucion) : ''}${p.motivo_devolucion ? ': ' + this._esc(p.motivo_devolucion) : ''}. El animal está disponible para una nueva adopción.</span></div>`
-      : (anulado ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span><b>Caso anulado</b>${p.fecha_devolucion ? ' el ' + this._fmtFecha(p.fecha_devolucion) : ''}${p.motivo_devolucion ? ': ' + this._esc(p.motivo_devolucion) : ''}. El caso se conserva en el historial.</span></div>` : '');
+    const devueltoBanner = finalizada
+      ? `<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span><b>Adopción finalizada</b>${p.fecha_cierre ? ' el ' + this._fmtFecha(p.fecha_cierre) : ''}${p.motivo_cierre ? ': ' + this._esc(p.motivo_cierre) : ''}. El animal queda adoptado y el caso se conserva como historial.</span></div>`
+      : (devuelto
+        ? `<div class="alert-item danger" style="margin-bottom:16px">${Icons.alertTriangle} <span><b>Caso devuelto</b>${p.fecha_devolucion ? ' el ' + this._fmtFecha(p.fecha_devolucion) : ''}${p.motivo_devolucion ? ': ' + this._esc(p.motivo_devolucion) : ''}. El animal está disponible para una nueva adopción.${p.fecha_cierre ? ' <span style="color:var(--gray-600)">Cierre anterior: ' + this._esc(this._fmtFecha(p.fecha_cierre)) + '.</span>' : ''}</span></div>`
+        : (anulado ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span><b>Caso anulado</b>${p.fecha_devolucion ? ' el ' + this._fmtFecha(p.fecha_devolucion) : ''}${p.motivo_devolucion ? ': ' + this._esc(p.motivo_devolucion) : ''}. El caso se conserva en el historial.</span></div>` : ''));
 
     const notasSol = sol ? this._notasDe(sol.surveyId + '::' + sol.responseId) : [];
     const origenAccion = sol ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewCuestionarioModal" data-arg0="${sol.surveyId}" data-arg1="${sol.responseId}">${Icons.clipboard} ${faseTemprana ? 'Ver cuestionario de origen' : 'Cuestionario'}</button>` : '';
@@ -7252,7 +7805,7 @@ const Dashboard = {
       <div class="proceso-hero">
         <div class="proceso-hero-foto">${foto ? `<img src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="proceso-hero-info">
-          <div class="proceso-hero-title">${this._esc(p.animal)} <span class="estado-badge ${devuelto ? 'descartada' : 'en_proceso'}">${this._esc(p.fase)}</span>${contrato && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}</div>
+          <div class="proceso-hero-title">${this._esc(p.animal)} <span class="estado-badge ${heroCls}">${this._esc(p.fase)}</span>${contrato && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}</div>
           <div class="proceso-hero-sub">${this._esc(p.adoptante)} &middot; ${this._esc(this._fmtFecha(p.fecha))}</div>
           <div class="proceso-progress" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
         </div>
@@ -7262,6 +7815,7 @@ const Dashboard = {
       <div class="detail-actions-wrap">
         ${!cerrado ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showAdopcionFormById" data-arg0="${p.id}">${Icons.pencil} Editar</button>` : ''}
         ${avanceBtn}
+        ${cerrarBtn}
         ${(currentIdx > 0 && !cerrado) || (faseTemprana && origenAccion) ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
           ${currentIdx > 0 && !cerrado ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRetrocederFaseForm" data-arg0="${p.id}">${Icons.arrowLeft} Retroceder</button>` : ''}
           ${faseTemprana && origenAccion ? origenAccion : ''}
@@ -7328,8 +7882,13 @@ const Dashboard = {
     if (!adps.length && !acgs.length) return '';
     const filas = [];
     adps.forEach(p => {
-      const cierre = p.desenlace === 'devuelto' ? ' · Devuelto' : (p.desenlace === 'anulado' ? ' · Anulado' : '');
-      const motivo = p.motivo_devolucion ? ' · ' + this._esc(p.motivo_devolucion) : '';
+      const cierre = p.desenlace === 'devuelto'
+        ? (p.fecha_cierre ? ' · Finalizada y devuelta' : ' · Devuelto')
+        : (p.desenlace === 'anulado' ? ' · Anulado' : (p.desenlace === 'finalizada' ? ' · Finalizada' : ''));
+      const motivos = [];
+      if (p.motivo_cierre && (p.desenlace === 'finalizada' || p.fecha_cierre)) motivos.push('Cierre: ' + this._esc(p.motivo_cierre));
+      if (p.desenlace === 'devuelto' && p.motivo_devolucion) motivos.push('Devolución: ' + this._esc(p.motivo_devolucion));
+      const motivo = motivos.length ? ' · ' + motivos.join(' · ') : '';
       filas.push(`<div class="detail-field"><div class="detail-question">Adopción · ${this._esc(p.adoptante || '—')}</div><div class="detail-answer">${this._esc(this._fmtFecha(p.fecha))} · ${this._esc(p.fase || '—')}${cierre}${motivo} <button type="button" class="btn btn-outline-green btn-sm" data-action="openAdopcionFicha" data-arg0="${this._esc(p.id)}">${Icons.eye} Ver caso</button></div></div>`);
     });
     acgs.forEach(c => {
@@ -7346,6 +7905,10 @@ const Dashboard = {
     const fases = this._fasesAdopcion();
     const actual = p ? p.fase : '';
     const actualIdx = Math.max(0, fases.indexOf(actual));
+    const finalizada = this._adopcionFinalizada(p);
+    const cerrada = this._adopcionCerrada(p);
+    const badgeCierreCls = finalizada ? 'aprobada' : (cerrada ? 'descartada' : 'en_proceso');
+    const textoCierre = cerrada ? 'Caso cerrado' : 'En curso';
 
     const esc = (s) => this._esc(s);
     const fmtFecha = (v) => this._fmtFechaHora(v) || this._fmtFecha(v) || 'No registrado';
@@ -7359,10 +7922,11 @@ const Dashboard = {
       if (p && p.fecha_entrega) conocidos.push(`<div class="detail-field"><div class="detail-question">Entrega registrada</div><div class="detail-answer">${esc(this._fmtFecha(p.fecha_entrega))} · <span style="color:var(--gray-500)">Usuario no registrado (histórico)</span></div></div>`);
       if (p && p.desenlace === 'anulado') conocidos.push(`<div class="detail-field"><div class="detail-question">Anulación</div><div class="detail-answer">${esc(this._fmtFecha(p.fecha_devolucion))} · ${esc(p.motivo_devolucion || 'Sin motivo')} · <span style="color:var(--gray-500)">Usuario no registrado (histórico)</span></div></div>`);
       if (p && p.desenlace === 'devuelto') conocidos.push(`<div class="detail-field"><div class="detail-question">Devolución</div><div class="detail-answer">${esc(this._fmtFecha(p.fecha_devolucion))} · ${esc(p.motivo_devolucion || 'Sin motivo')} · <span style="color:var(--gray-500)">Usuario no registrado (histórico)</span></div></div>`);
+      if (p && p.desenlace === 'finalizada') conocidos.push(`<div class="detail-field"><div class="detail-question">Cierre</div><div class="detail-answer">${esc(this._fmtFecha(p.fecha_cierre))} · ${esc(p.motivo_cierre || 'Sin motivo')} · <span style="color:var(--gray-500)">Usuario no registrado (histórico)</span></div></div>`);
       body = `
-        <div class="alert-item info" style="margin:0 0 12px">${Icons.info} <span>Aún no hay historial por fases registrado para este caso. A partir de ahora, cada avance, retroceso, anulación o nota de fase guardará <b>quién</b>, <b>cuándo</b> y la <b>nota</b> (o “Sin nota”).</span></div>
+        <div class="alert-item info" style="margin:0 0 12px">${Icons.info} <span>Aún no hay historial por fases registrado para este caso. A partir de ahora, cada avance, retroceso, anulación, cierre o nota de fase guardará <b>quién</b>, <b>cuándo</b> y la <b>nota</b> (o “Sin nota”).</span></div>
         ${conocidos.join('') || `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-500)">Sin eventos registrados.</div></div>`}
-        <div class="detail-field" style="margin-top:8px"><div class="detail-question">Fase actual</div><div class="detail-answer">${badge(actual || '—', p && p.desenlace === 'anulado' ? 'descartada' : 'en_proceso')} · En curso · <span style="color:var(--gray-500)">Cierre pendiente al cambiar de fase</span></div></div>`;
+        <div class="detail-field" style="margin-top:8px"><div class="detail-question">Fase actual</div><div class="detail-answer">${badge(actual || '—', badgeCierreCls)} · ${textoCierre}${!cerrada ? ' · <span style="color:var(--gray-500)">Cierre pendiente al cambiar de fase</span>' : ''}</div></div>`;
     } else {
       const items = eventos.map(ev => {
         const accion = ev.accion || 'evento';
@@ -7370,7 +7934,7 @@ const Dashboard = {
         const fase = ev.fase || ev.fase_origen || '—';
         const destino = ev.fase_destino ? ` → ${esc(ev.fase_destino)}` : '';
         const titulo = esNota ? `Nota de fase: ${esc(fase)}` : `${esc(this._historialEventoLabel(ev))}: ${esc(fase)}${destino}`;
-        const cls = accion === 'anulacion' || accion === 'devolucion' ? 'descartada' : (accion === 'retroceso' ? 'pendiente' : (accion === 'avance' ? 'aprobada' : 'en_proceso'));
+        const cls = accion === 'anulacion' || accion === 'devolucion' ? 'descartada' : (accion === 'retroceso' ? 'pendiente' : ((accion === 'avance' || accion === 'cierre') ? 'aprobada' : 'en_proceso'));
         const notaTxt = (ev.nota && String(ev.nota).trim()) ? esc(ev.nota) : '<span style="color:var(--gray-500)">Sin nota</span>';
         const usuario = ev.usuario ? esc(ev.usuario) : '<span style="color:var(--gray-500)">Usuario no registrado</span>';
         const fecha = fmtFecha(ev.fecha || ev.created_at);
@@ -7387,7 +7951,7 @@ const Dashboard = {
         </article>`;
       }).join('');
       body = `<div class="notas-timeline fase-hist-timeline">${items}</div>
-        <div class="detail-field" style="margin-top:8px"><div class="detail-question">Fase actual</div><div class="detail-answer">${badge(actual || '—', p && (p.desenlace === 'anulado' || p.desenlace === 'devuelto') ? 'descartada' : 'en_proceso')} · ${p && (p.desenlace === 'anulado' || p.desenlace === 'devuelto') ? 'Caso cerrado' : 'En curso'}${p && !(p.desenlace === 'anulado' || p.desenlace === 'devuelto') ? ' · <span style="color:var(--gray-500)">Se registrará cierre al avanzar, retroceder o anular</span>' : ''}</div></div>`;
+        <div class="detail-field" style="margin-top:8px"><div class="detail-question">Fase actual</div><div class="detail-answer">${badge(actual || '—', badgeCierreCls)} · ${textoCierre}${!cerrada ? ' · <span style="color:var(--gray-500)">Se registrará cierre al avanzar, retroceder, anular o cerrar la adopción</span>' : ''}</div></div>`;
     }
 
     const puedeNota = p && !p.desenlace;
@@ -7404,10 +7968,12 @@ const Dashboard = {
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
     if (p.desenlace) { this.showSnackbar('El caso está cerrado; no se pueden añadir notas de fase.', 'warning'); return; }
+    const hoy = this._hoyInput();
     this.showFormModal('Nota de fase · ' + (p.fase || ''), `
       <form data-submit="guardarNotaFase" data-sarg0="${adopcionId}">
         <div class="form-group"><label for="hf-fase-actual">Fase actual</label><input type="text" id="hf-fase-actual" value="${this._esc(p.fase || '')}" disabled></div>
-        <div class="form-group"><label for="hf-nota">Nota</label><textarea id="hf-nota" rows="4" placeholder="Escribe una nota para esta fase (opcional pero recomendada)"></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Se guardará con tu usuario y la fecha/hora actual.</div></div>
+        <div class="form-group"><label for="hf-fecha">Fecha de la nota *</label><input type="date" id="hf-fecha" value="${hoy}" required></div>
+        <div class="form-group"><label for="hf-nota">Nota</label><textarea id="hf-nota" rows="4" placeholder="Escribe una nota para esta fase (opcional pero recomendada)"></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Se guardará con tu usuario y la fecha indicada.</div></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar nota</button></div>
       </form>`);
   },
@@ -7418,8 +7984,9 @@ const Dashboard = {
     if (!finGuardar) return;
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { finGuardar(); this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    const fecha = (document.getElementById('hf-fecha')?.value || '').trim() || this._hoyInput();
     const nota = (document.getElementById('hf-nota')?.value || '').trim();
-    await this._registrarHistorialFase({ adopcion_id: p.id, fase: p.fase || '', accion: 'nota', nota, usuario: this._usuarioActual(), fecha: new Date().toISOString(), fase_origen: p.fase || '', fase_destino: p.fase || '' });
+    await this._registrarHistorialFase({ adopcion_id: p.id, fase: p.fase || '', accion: 'nota', nota, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: p.fase || '', fase_destino: p.fase || '' });
     this.saveLocal();
     finGuardar();
     this.closeFormModal();
@@ -7444,7 +8011,7 @@ const Dashboard = {
           ${pdfUrl
             ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(pdfUrl)}" target="_blank" rel="noopener noreferrer">${Icons.eye} Abrir PDF firmado</a>`
             : '<span class="chip-pending">Sin PDF escaneado</span>'}
-          <label class="btn btn-outline-green btn-sm">${Icons.fileText} ${pdfUrl ? 'Cambiar PDF firmado' : 'Adjuntar PDF firmado'}<input type="file" accept="application/pdf" data-change="subirPdfFirmado" data-cpass="el" data-carg0="${this._esc(contrato.id)}" hidden></label>
+          ${cerrado ? '' : `<label class="btn btn-outline-green btn-sm">${Icons.fileText} ${pdfUrl ? 'Cambiar PDF firmado' : 'Adjuntar PDF firmado'}<input type="file" accept="application/pdf" data-change="subirPdfFirmado" data-cpass="el" data-carg0="${this._esc(contrato.id)}" hidden></label>`}
           <span class="detail-section-note" style="margin:0">El papel firmado se guarda privado en Drive; solo se enlaza desde aquí.</span>
         </div>` : '';
     const accionesFirmado = cerrado ? `
@@ -8143,7 +8710,7 @@ const Dashboard = {
   },
 
   _historialEventoLabel(ev) {
-    const map = { avance: 'Avance', retroceso: 'Retroceso', anulacion: 'Anulación', devolucion: 'Devolución', nota: 'Nota' };
+    const map = { avance: 'Avance', retroceso: 'Retroceso', anulacion: 'Anulación', devolucion: 'Devolución', cierre: 'Cierre', nota: 'Nota' };
     return map[ev && ev.accion] || (ev && ev.accion) || 'Evento';
   },
 
@@ -8327,6 +8894,7 @@ const Dashboard = {
   },
 
   _faseGuiaHtml(p, contrato) {
+    if (this._adopcionCerrada(p)) return '';
     const g = this._faseGuia(p, contrato);
     if (!g) return '';
     const icon = g.tono === 'success' ? Icons.checkCircle : (g.tono === 'warning' ? Icons.alertTriangle : Icons.info);
@@ -8352,10 +8920,12 @@ const Dashboard = {
     const bloqueo = this._requisitoAvance(p, this._contratoDeAdopcion(id), this.seguimientos);
     if (bloqueo) { this.showSnackbar(bloqueo, 'warning'); return; }
     const next = fases[idx + 1];
+    const hoy = this._hoyInput();
     this.showFormModal('Avanzar fase · ' + (p.animal || ''), `
       <form data-submit="guardarAvanceFase" data-sarg0="${id}">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Vas a cerrar <b>${this._esc(p.fase)}</b> y avanzar a <b>${this._esc(next)}</b>. Se guardará quién realiza el cambio y la fecha de cierre de la fase.</span></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Vas a cerrar <b>${this._esc(p.fase)}</b> y avanzar a <b>${this._esc(next)}</b>. Se guardará quién realiza el cambio y la fecha indicada.</span></div>
         <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase)}</div></div><div class="detail-field"><div class="detail-question">Siguiente fase</div><div class="detail-answer">${this._esc(next)}</div></div></div>
+        <div class="form-group"><label for="af-fecha">Fecha del movimiento *</label><input type="date" id="af-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="af-nota">Nota de cierre de fase (opcional)</label><textarea id="af-nota" rows="4" placeholder="Observaciones, acuerdos, incidencias... Si no hay nota, se registrará como &quot;Sin nota&quot;."></textarea></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.arrowRight} Confirmar avance</button></div>
       </form>`);
@@ -8379,12 +8949,13 @@ const Dashboard = {
       if (bloqueo) { this.showSnackbar(bloqueo, 'warning'); return; }
       const prevFase = p.fase;
       const newFase = fases[idx + 1];
+      const fecha = (document.getElementById('af-fecha')?.value || '').trim() || this._hoyInput();
       const nota = (document.getElementById('af-nota')?.value || '').trim();
       try { await API.updateAdopcion(id, { fase: newFase, estado: `Fase: ${newFase}` }); }
       catch (err) { this._snackErr(err, 'No se pudo avanzar de fase'); return; }
       p.fase = newFase;
       p.estado = `Fase: ${newFase}`;
-      await this._registrarHistorialFase({ adopcion_id: id, fase: prevFase, accion: 'avance', nota, usuario: this._usuarioActual(), fecha: new Date().toISOString(), fase_origen: prevFase, fase_destino: newFase });
+      await this._registrarHistorialFase({ adopcion_id: id, fase: prevFase, accion: 'avance', nota, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: prevFase, fase_destino: newFase });
       this._regLog('adopcion', 'Fase avanzada a ' + newFase + ' (' + (p.animal || '') + ')', 'adopcion', id);
       this.saveLocal();
       finGuardar();
@@ -8422,10 +8993,12 @@ const Dashboard = {
     const extra = conserva.length
       ? 'Se conservan los datos ya registrados (' + conserva.join(' y ') + '), pero el caso volverá a una fase anterior.'
       : 'No se borran datos, pero el caso volverá a la fase anterior.';
+    const hoy = this._hoyInput();
     this.showFormModal('Retroceder fase · ' + (p.animal || ''), `
       <form data-submit="guardarRetrocesoFase" data-sarg0="${id}">
-        <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>Vas a retroceder de <b>${this._esc(p.fase)}</b> a <b>${this._esc(prev)}</b>. ${this._esc(extra)} Se guardará quién realiza el cambio y la fecha.</span></div>
+        <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>Vas a retroceder de <b>${this._esc(p.fase)}</b> a <b>${this._esc(prev)}</b>. ${this._esc(extra)} Se guardará quién realiza el cambio y la fecha indicada.</span></div>
         <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase)}</div></div><div class="detail-field"><div class="detail-question">Fase destino</div><div class="detail-answer">${this._esc(prev)}</div></div></div>
+        <div class="form-group"><label for="rf-fecha">Fecha del movimiento *</label><input type="date" id="rf-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="rf-nota">Nota del retroceso (opcional)</label><textarea id="rf-nota" rows="4" placeholder="Motivo del retroceso, observaciones... Si no hay nota, se registrará como &quot;Sin nota&quot;."></textarea></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.arrowLeft} Confirmar retroceso</button></div>
       </form>`);
@@ -8446,12 +9019,13 @@ const Dashboard = {
       if (idx <= 0) throw new Error('Ya estás en la primera fase');
       const prevFase = p.fase;
       const prev = fases[idx - 1];
+      const fecha = (document.getElementById('rf-fecha')?.value || '').trim() || this._hoyInput();
       const nota = (document.getElementById('rf-nota')?.value || '').trim();
       try { await API.updateAdopcion(id, { fase: prev, estado: `Fase: ${prev}` }); }
       catch (err) { this._snackErr(err, 'No se pudo retroceder de fase'); return; }
       p.fase = prev;
       p.estado = `Fase: ${prev}`;
-      await this._registrarHistorialFase({ adopcion_id: id, fase: prevFase, accion: 'retroceso', nota, usuario: this._usuarioActual(), fecha: new Date().toISOString(), fase_origen: prevFase, fase_destino: prev });
+      await this._registrarHistorialFase({ adopcion_id: id, fase: prevFase, accion: 'retroceso', nota, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: prevFase, fase_destino: prev });
       this._regLog('adopcion', 'Fase retrocedida a ' + prev + ' (' + (p.animal || '') + ')', 'adopcion', id);
       this.saveLocal();
       finGuardar();
@@ -8473,11 +9047,15 @@ const Dashboard = {
   showDevolucionForm(id) {
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    if (p.desenlace === 'devuelto' || p.desenlace === 'anulado') { this.showSnackbar('El caso ya está cerrado', 'warning'); return; }
+    const hoy = this._hoyInput();
+    const vinculada = !!this._parseSolicitud(p.solicitud_id);
     this.showFormModal('Registrar devolución · ' + (p.animal || ''), `
       <form data-submit="guardarDevolucion" data-sarg0="${id}">
-        <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>El caso <b>no se elimina</b>: quedará con desenlace <b>Devuelto</b> y se conservará en el historial. El animal volverá a <b>Disponible</b> y la solicitud a <b>En proceso</b>.</span></div>
+        <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>El caso <b>no se elimina</b>: quedará con desenlace <b>Devuelto</b> y se conservará en el historial. El animal volverá a <b>Disponible</b>.${vinculada ? ' La solicitud de preadopción vinculada quedará <b>Descartada</b> con este motivo y fecha.' : ''}</span></div>
         <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div><div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div></div>
-        <div class="form-group"><label for="dv-motivo">Motivo de la devolución *</label><textarea id="dv-motivo" rows="4" required placeholder="Ej.: No se ha adaptado al hogar, cambio de circunstancias del adoptante..."></textarea></div>
+        <div class="form-group"><label for="dv-fecha">Fecha de la devolución *</label><input type="date" id="dv-fecha" value="${hoy}" required></div>
+        <div class="form-group"><label for="dv-motivo">Motivo de la devolución *</label><textarea id="dv-motivo" rows="4" required placeholder="Ej.: No se ha adaptado al hogar, cambio de circunstancias del adoptante..."></textarea>${vinculada ? '<div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Este motivo y la fecha quedarán visibles en la solicitud de preadopción.</div>' : ''}</div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Registrar devolución</button></div>
       </form>`);
   },
@@ -8488,17 +9066,19 @@ const Dashboard = {
     if (!finGuardar) return;
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); finGuardar(); return; }
+    if (p.desenlace === 'devuelto' || p.desenlace === 'anulado') { this.showSnackbar('El caso ya está cerrado', 'warning'); finGuardar(); return; }
     const motivo = (document.getElementById('dv-motivo').value || '').trim();
     if (!motivo) { this.showSnackbar('Indica el motivo de la devolución', 'warning'); finGuardar(); return; }
+    const fecha = (document.getElementById('dv-fecha')?.value || '').trim() || this._hoyInput();
     const faseOrigen = p.fase || '';
-    const data = { desenlace: 'devuelto', motivo_devolucion: motivo, fecha_devolucion: new Date().toISOString().slice(0, 10), estado: 'Devuelto' };
+    const data = { desenlace: 'devuelto', motivo_devolucion: motivo, fecha_devolucion: fecha, estado: 'Devuelto' };
     try { await API.updateAdopcion(id, data); }
     catch (err) { this._snackErr(err, 'No se pudo registrar: ' + this._errMsg(err)); finGuardar(); return; }
     Object.assign(p, data);
     await this._ensureListas(['contratos', 'historialFasesAdopcion']);
-    await this._registrarHistorialFase({ adopcion_id: id, fase: faseOrigen, accion: 'devolucion', nota: motivo, usuario: this._usuarioActual(), fecha: new Date().toISOString(), fase_origen: faseOrigen, fase_destino: 'Devuelto' });
+    await this._registrarHistorialFase({ adopcion_id: id, fase: faseOrigen, accion: 'devolucion', nota: motivo, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: faseOrigen, fase_destino: 'Devuelto' });
     await this._liberarAnimal(p.animal_id, id);
-    await this._rollbackSolicitud(p.solicitud_id);
+    await this._rollbackSolicitud(p.solicitud_id, { estado: 'descartada', candidaturaEstado: 'descartado' });
     this.saveLocal();
     finGuardar();
     this.closeFormModal();
@@ -8627,8 +9207,8 @@ const Dashboard = {
   showAnularCasoForm(id) {
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
-    if (p.desenlace === 'anulado') { this.showSnackbar('Este caso ya está anulado', 'warning'); return; }
-    if (p.desenlace === 'devuelto') { this.showSnackbar('Este caso ya está devuelto', 'warning'); return; }
+    if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); return; }
+    const hoy = this._hoyInput();
     this.showFormModal('Anular caso · ' + (p.animal || ''), `
       <form data-submit="guardarAnulacionCaso" data-sarg0="${id}">
         <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>Vas a <b>anular</b> este caso. El caso se conservará en el historial con el motivo indicado. El animal volverá a <b>Disponible</b> y la solicitud/candidatura se liberarán según corresponda.</span></div>
@@ -8638,6 +9218,7 @@ const Dashboard = {
           <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div>
           <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer">${this._esc(p.estado || '—')}</div></div>
         </div>
+        <div class="form-group"><label for="an-fecha">Fecha de la anulación *</label><input type="date" id="an-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="an-motivo">Motivo de anulación *</label><textarea id="an-motivo" rows="4" required placeholder="Indica por qué se anula el caso..."></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">El motivo es obligatorio y quedará registrado en el historial.</div></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger">${Icons.ban} Anular caso</button></div>
       </form>`);
@@ -8649,9 +9230,10 @@ const Dashboard = {
     if (!finGuardar) return;
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); finGuardar(); return; }
-    if (p.desenlace === 'anulado') { this.showSnackbar('Este caso ya está anulado', 'warning'); finGuardar(); return; }
+    if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); finGuardar(); return; }
     const motivo = (document.getElementById('an-motivo')?.value || '').trim();
     if (!motivo) { this.showSnackbar('Debes indicar un motivo', 'warning'); finGuardar(); return; }
+    const fecha = (document.getElementById('an-fecha')?.value || '').trim() || this._hoyInput();
     const busyKey = 'anular:' + id;
     if (!this._busyStart(busyKey)) { finGuardar(); return; }
     this.showLoading();
@@ -8660,14 +9242,14 @@ const Dashboard = {
       const data = {
         desenlace: 'anulado',
         motivo_devolucion: motivo,
-        fecha_devolucion: new Date().toISOString().slice(0, 10),
+        fecha_devolucion: fecha,
         estado: 'Anulado'
       };
       try { await API.updateAdopcion(id, data); }
       catch (err) { this._snackErr(err, 'No se pudo anular: ' + this._errMsg(err)); return; }
       Object.assign(p, data);
       await this._ensureListas(['historialFasesAdopcion']);
-      await this._registrarHistorialFase({ adopcion_id: id, fase: faseOrigen, accion: 'anulacion', nota: motivo, usuario: this._usuarioActual(), fecha: new Date().toISOString(), fase_origen: faseOrigen, fase_destino: 'Anulado' });
+      await this._registrarHistorialFase({ adopcion_id: id, fase: faseOrigen, accion: 'anulacion', nota: motivo, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: faseOrigen, fase_destino: 'Anulado' });
       await this._liberarAnimal(p.animal_id, id);
       await this._rollbackSolicitud(p.solicitud_id);
       this.saveLocal();
@@ -8687,9 +9269,102 @@ const Dashboard = {
     }
   },
 
+  // Cierre definitivo de una adopción satisfactoria. No libera al animal ni
+  // toca la solicitud: el animal sigue adoptado y el caso queda en el historial
+  // con su fecha y valoración. Es el equivalente a «Cerrar acogida», pero sin
+  // devolver el animal a Disponible.
+  showCerrarAdopcionForm(id) {
+    const p = this._byId(this.adopciones, id);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); return; }
+    const fases = this._fasesAdopcion();
+    if (fases.indexOf(p.fase) !== fases.length - 1) {
+      this.showSnackbar('Solo se puede cerrar una adopción desde la fase Seguimiento', 'warning');
+      return;
+    }
+    if (!this._contratoDeAdopcion(id)) {
+      this.showSnackbar('Firma el contrato antes de cerrar la adopción', 'warning');
+      return;
+    }
+    const hoy = this._hoyInput();
+    this.showFormModal('Cerrar adopción · ' + (p.animal || ''), `
+      <form data-submit="guardarCierreAdopcion" data-sarg0="${id}">
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.checkCircle} <span>El caso <b>no se elimina</b>: quedará cerrado en el historial con su fecha y valoración. El animal <b>sigue adoptado</b> y no vuelve a Disponible.</span></div>
+        <div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(p.animal || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div>
+        </div>
+        <div class="form-group"><label for="adc-fecha">Fecha de cierre *</label><input type="date" id="adc-fecha" value="${hoy}" required></div>
+        <div class="form-group"><label for="adc-motivo">Motivo / valoración</label><textarea id="adc-motivo" rows="4" placeholder="Ej.: Adaptación completada, seguimiento cerrado sin incidencias..."></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Queda en el historial como cierre del caso; si se deja vacío se guardará «Sin nota».</div></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.checkCircle} Cerrar adopción</button></div>
+      </form>`);
+  },
+
+  async guardarCierreAdopcion(e, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const p = this._byId(this.adopciones, id);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); finGuardar(); return; }
+    if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); finGuardar(); return; }
+    const fases = this._fasesAdopcion();
+    if (fases.indexOf(p.fase) !== fases.length - 1) {
+      this.showSnackbar('Solo se puede cerrar una adopción desde la fase Seguimiento', 'warning');
+      finGuardar();
+      return;
+    }
+    const fecha = (document.getElementById('adc-fecha')?.value || '').trim() || this._hoyInput();
+    const motivo = (document.getElementById('adc-motivo')?.value || '').trim();
+    const data = this._datosCierreAdopcion(fecha, motivo);
+    const busyKey = 'cerrar-adopcion:' + id;
+    if (!this._busyStart(busyKey)) { finGuardar(); return; }
+    this.showLoading();
+    try {
+      try { await API.updateAdopcion(id, data); }
+      catch (err) { this._snackErr(err, 'No se pudo cerrar la adopción: ' + this._errMsg(err)); return; }
+      Object.assign(p, data);
+      await this._ensureListas(['historialFasesAdopcion']);
+      await this._registrarHistorialFase({
+        adopcion_id: id,
+        fase: p.fase || 'Seguimiento',
+        accion: 'cierre',
+        nota: motivo,
+        usuario: this._usuarioActual(),
+        fecha: this._fechaEventoISO(fecha),
+        fase_origen: p.fase || '',
+        fase_destino: 'Finalizada'
+      });
+      // El cierre no toca el animal (sigue adoptado). La respuesta de origen,
+      // si existe, se marca como finalizada para cerrar también la solicitud.
+      let estadoOk = true;
+      const sol = this._parseSolicitud(p.solicitud_id);
+      if (sol) {
+        try { estadoOk = await this.setEstado(sol.responseId, 'finalizada', sol.surveyId); }
+        catch (err) { estadoOk = false; }
+      }
+      this.saveLocal();
+      finGuardar();
+      this.closeFormModal();
+      const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
+      const lista = document.getElementById('page-adopciones');
+      if (lista) await this.renderAdopciones(lista);
+      if (abierta) this.viewAdopcion(id, { ready: true }); else this.viewAdopcion(id);
+      this._regLog('adopcion', 'Adopción finalizada (' + (p.animal || '') + ')', 'adopcion', id);
+      if (!estadoOk) this.showSnackbar('Adopción cerrada, pero no se pudo actualizar el estado de la solicitud.', 'warning');
+      else this.showSnackbar('Adopción finalizada: el caso queda en el historial', 'success');
+    } catch (err) {
+      this._snackErr(err, 'No se pudo cerrar la adopción: ' + this._errMsg(err));
+    } finally {
+      this.hideLoading();
+      this._busyEnd(busyKey);
+    }
+  },
+
   // Los casos de adopción tampoco se borran desde la interfaz: se cierran con
-  // «Anular caso» o «Registrar devolución» y quedan como historial. El endpoint
-  // `delete-adopcion` se conserva solo para reparaciones manuales.
+  // «Cerrar adopción», «Anular caso» o «Registrar devolución» y quedan como
+  // historial. El endpoint `delete-adopcion` se conserva solo para reparaciones
+  // manuales.
 
   // ==================== CONTRATOS DE ADOPCION ====================
   // La hoja Contratos se comparte con las copias de acogida (tipo
@@ -9146,6 +9821,8 @@ const Dashboard = {
     if (a && a.estado !== 'adoptado') {
       a.estado = 'adoptado';
       await this._updateLocalYApi('animales', a);
+      // La adopción completada cierra la acogida activa vinculada (si la hay).
+      await this._cerrarAcogidasPorAdopcion(p, a);
     }
     let enviado = false;
     let envioError = null;
@@ -9907,7 +10584,7 @@ const Dashboard = {
     const gatos = (this.responses['pre-adopcion-gatos'] || []).filter(r => this.getEstado(r.id, 'pre-adopcion-gatos') !== 'descartada').length;
     const acogida = (this.responses['pre-acogida'] || []).filter(r => this.getEstado(r.id, 'pre-acogida') !== 'descartada').length;
     const adoptados = this.animales.filter(a => a.estado === 'adoptado').length;
-    const enAcogida = this.animales.filter(a => a.estado === 'en_acogida').length;
+    const enAcogida = this._animalesEnAcogida().length;
     const disponibles = this.animales.filter(a => a.estado === 'disponible').length;
     const sociosActivos = this.socios.filter(s => s.activo).length;
     const tasaAdopcion = this.animales.length ? Math.round(adoptados/this.animales.length*100) : 0;

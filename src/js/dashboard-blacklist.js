@@ -72,9 +72,89 @@ showEditBlacklistItem(id) {
   c.innerHTML = this._blacklistFormHTML(hit.item, id);
 },
 
+_blacklistMotivos() {
+  return ['Incompatible con animales','Vivienda inadecuada','Historial de maltrato','Informacion falsa','Sin compromiso','Otros'];
+},
+
 _blacklistFormHTML(data, id) {
   const isEdit = id !== undefined;
-  return `<div class="form-card" style="margin-top:16px"><h3>${isEdit?'Editar':'Anadir a lista negra'}</h3><form data-submit="saveBlacklistItem" data-sarg0="${isEdit ? this._esc(String(id)) : ''}"><div class="form-row"><div class="form-group"><label for="bl-nombre">Nombre *</label><input type="text" id="bl-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="bl-apellidos">Apellidos *</label><input type="text" id="bl-apellidos" value="${this._esc(data?.apellidos||'')}" required></div></div><div class="form-row"><div class="form-group"><label for="bl-email">Email</label><input type="email" id="bl-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="bl-telefono">Telefono</label><input type="text" id="bl-telefono" value="${this._esc(data?.telefono||'')}"></div></div><div class="form-group"><label for="bl-motivo">Motivo *</label><select id="bl-motivo" required><option value="">Seleccionar...</option>${['Incompatible con animales','Vivienda inadecuada','Historial de maltrato','Informacion falsa','Sin compromiso','Otros'].map(m=>`<option ${data?.motivo===m?'selected':''}>${m}</option>`).join('')}</select></div><div class="form-group"><label for="bl-notas">Notas</label><textarea id="bl-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div><div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="clearBlacklistForm">Cancelar</button><button type="submit" class="btn btn-danger">${isEdit?'Actualizar':'Anadir'}</button></div></form></div>`;
+  return `<div class="form-card" style="margin-top:16px"><h3>${isEdit?'Editar':'Anadir a lista negra'}</h3><form data-submit="saveBlacklistItem" data-sarg0="${isEdit ? this._esc(String(id)) : ''}"><div class="form-row"><div class="form-group"><label for="bl-nombre">Nombre *</label><input type="text" id="bl-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="bl-apellidos">Apellidos *</label><input type="text" id="bl-apellidos" value="${this._esc(data?.apellidos||'')}" required></div></div><div class="form-row"><div class="form-group"><label for="bl-email">Email</label><input type="email" id="bl-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="bl-telefono">Telefono</label><input type="text" id="bl-telefono" value="${this._esc(data?.telefono||'')}"></div></div><div class="form-group"><label for="bl-motivo">Motivo *</label><select id="bl-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option ${data?.motivo===m?'selected':''}>${m}</option>`).join('')}</select></div><div class="form-group"><label for="bl-notas">Notas</label><textarea id="bl-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div><div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="clearBlacklistForm">Cancelar</button><button type="submit" class="btn btn-danger">${isEdit?'Actualizar':'Anadir'}</button></div></form></div>`;
+},
+
+// Boton de la ficha de una solicitud. La lista negra solo la escribe un admin
+// (Code.gs: adminOnly), asi que no se pinta para el resto de roles.
+_btnListaNegraSolicitud(surveyId, responseId, yaEnLista) {
+  const listaCargada = this._loaded.blacklist || !!(this._cached && this._cached.blacklist);
+  if (this._rolActual() !== 'admin' || yaEnLista || !listaCargada) return '';
+  return `<button type="button" class="btn btn-danger btn-sm" data-action="showBlacklistFromSolicitud" data-arg0="${this._esc(surveyId)}" data-arg1="${this._esc(String(responseId))}" aria-label="Añadir a la lista negra" title="Añadir a la lista negra">${Icons.ban} Lista negra</button>`;
+},
+
+_blacklistSolicitudFormHTML(surveyId, responseId) {
+  const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+  if (!r) return '';
+  return `<div class="alert-item danger" style="margin-bottom:14px">${Icons.ban} <span>Quedará registrada en la <b>lista negra</b> con el motivo indicado.</span></div>
+    <form data-submit="saveBlacklistFromSolicitud" data-sarg0="${this._esc(surveyId)}" data-sarg1="${this._esc(String(responseId))}">
+      <div class="form-row"><div class="form-group"><label for="bls-nombre">Nombre *</label><input type="text" id="bls-nombre" value="${this._esc(r.nombre || '')}" required></div><div class="form-group"><label for="bls-apellidos">Apellidos *</label><input type="text" id="bls-apellidos" value="${this._esc(r.apellidos || '')}" required></div></div>
+      <div class="form-row"><div class="form-group"><label for="bls-email">Email</label><input type="email" id="bls-email" value="${this._esc(r.email || '')}"></div><div class="form-group"><label for="bls-telefono">Telefono</label><input type="text" id="bls-telefono" value="${this._esc(r.telefono || '')}"></div></div>
+      <div class="form-group"><label for="bls-motivo">Motivo *</label><select id="bls-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option>${m}</option>`).join('')}</select></div>
+      <div class="form-group"><label for="bls-notas">Notas</label><textarea id="bls-notas" rows="2" placeholder="Detalles opcionales"></textarea></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger">Añadir a lista negra</button></div>
+    </form>`;
+},
+
+showBlacklistFromSolicitud(surveyId, responseId) {
+  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+  if (!r) { this.showSnackbar('Solicitud no encontrada. Recarga la lista.', 'warning'); return; }
+  const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+  this.showFormModal('Añadir a lista negra · ' + (nombre || 'solicitud'), this._blacklistSolicitudFormHTML(surveyId, responseId));
+},
+
+async saveBlacklistFromSolicitud(e, surveyId, responseId) {
+  e.preventDefault();
+  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  const finGuardar = this._guardando(e.target);
+  if (!finGuardar) return;
+  const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+  const nombre = val('bls-nombre');
+  const apellidos = val('bls-apellidos');
+  const email = val('bls-email');
+  const telefono = val('bls-telefono');
+  const motivo = val('bls-motivo');
+  const notas = val('bls-notas');
+  if (!nombre || !apellidos || !motivo) {
+    this.showSnackbar('Completa nombre, apellidos y motivo', 'warning');
+    finGuardar();
+    return;
+  }
+  if (this.checkBlacklist(nombre, email)) {
+    this.showSnackbar('Esta persona ya está en la lista negra', 'warning');
+    finGuardar();
+    return;
+  }
+  const item = {
+    id: 'bl_' + Date.now().toString(36),
+    nombre, apellidos, email, telefono, motivo, notas,
+    origen: 'manual',
+    fecha: new Date().toISOString()
+  };
+  try { await API.createBlacklist(item); }
+  catch (err) { this._snackErr(err, this._errMsg(err)); finGuardar(); return; }
+  finGuardar();
+  this.blacklist = Array.isArray(this.blacklist) ? this.blacklist : [];
+  this.blacklist.push(item);
+  this.saveLocal();
+  this.closeFormModal();
+  this._regLog('blacklist', 'Añadido desde solicitud: ' + nombre + ' ' + apellidos, 'blacklist', item.id);
+  this.showSnackbar('Añadido a lista negra', 'success');
+  const info = document.getElementById('info-modal');
+  const infoAbierto = !!(info && info.style && info.style.display === 'flex');
+  if (infoAbierto && typeof this.viewCuestionarioModal === 'function') {
+    this.viewCuestionarioModal(surveyId, responseId);
+  } else {
+    const page = this._encuestaPage(surveyId);
+    if (this._detailVigente(page, 'solicitud:' + surveyId + '::' + responseId)) this.viewDetail(surveyId, responseId);
+  }
 },
 
 async saveBlacklistItem(e, id) {
