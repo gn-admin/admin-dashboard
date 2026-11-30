@@ -547,6 +547,7 @@ const Dashboard = {
         showGastoForm: 'animales', saveGasto: 'animales', deleteGasto: 'animales',
         showDocumentoForm: 'animales', saveDocumento: 'animales', deleteDocumento: 'animales',
         showApadrinamientoForm: 'animales', saveApadrinamiento: 'animales', deleteApadrinamiento: 'animales', finalizarApadrinamiento: 'animales', convertirPadrino: 'animales',
+        showEditApadrinamiento: 'apadrinamientos', saveApadrinamientoEditar: 'apadrinamientos',
         showPagoApadrinamientoForm: 'apadrinamientos', savePagoApadrinamiento: 'apadrinamientos', deletePagoApadrinamiento: 'apadrinamientos',
         showGrupoForm: 'animales', showGrupoFormFromInfo: 'animales', saveGrupo: 'animales', separarDelGrupo: 'animales',
         showFamiliaForm: 'acogidas', showFamiliaFormById: 'acogidas', saveFamilia: 'acogidas', deleteFamilia: 'acogidas',
@@ -4864,6 +4865,7 @@ const Dashboard = {
           ? `<a href="javascript:void(0)" data-action="openSocioFicha" data-arg0="${this._esc(p.padrino_id)}">${this._esc(p.padrino_nombre || 'Socio')}</a>`
           : this._esc(p.padrino_nombre || 'Padrino');
         const acc = [];
+        acc.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showEditApadrinamiento" data-arg0="${this._esc(p.id)}" title="Editar padrino, aporte y fecha de inicio">${Icons.pencil} Editar</button>`);
         if (p.estado === 'activo') acc.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="finalizarApadrinamiento" data-arg0="${this._esc(p.id)}">Finalizar</button>`);
         if (!p.padrino_id) acc.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="convertirPadrino" data-arg0="${this._esc(p.id)}">A socio</button>`);
         acc.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteApadrinamiento" data-arg0="${this._esc(p.id)}">${Icons.trash}</button>`);
@@ -4878,23 +4880,46 @@ const Dashboard = {
     return this._collapsibleSection('apad', `${Icons.paw} Apadrinamientos${badgeApad}`, `${rows}${totalHtml}${nuevo}`);
   },
 
-  async showApadrinamientoForm(animalId) {
-    const a = this._byId(this.animales, animalId);
-    if (!a || !this._esApadrinable(a)) { this.showSnackbar('Este animal no es apadrinable (check + disponible/en acogida).', 'warning'); return; }
+  async showApadrinamientoForm(animalId, apId) {
+    const p = apId ? this._byId(this.apadrinamientos || [], apId) : null;
+    if (apId && !p) { this.showSnackbar('Apadrinamiento no encontrado. Recarga la lista.', 'warning'); return; }
+    const a = this._byId(this.animales, animalId) || (p ? { id: p.animal_id || '', nombre: p.animal || 'Animal' } : null);
+    if (!p && (!a || !this._esApadrinable(a))) { this.showSnackbar('Este animal no es apadrinable (check + disponible/en acogida).', 'warning'); return; }
     await this._ensureListas(['socios']);
-    const opts = (this.socios || []).map(s => `<option value="${this._esc(s.id)}">${this._esc(s.nombre)} · ${this._esc(s.tipo || '')}</option>`).join('');
-    this.showFormModal('Nuevo apadrinamiento · ' + a.nombre, `
-      <form data-submit="saveApadrinamiento" data-sarg0="${a.id}">
-      <div class="form-group"><label for="ap-tipo">Tipo de padrino *</label><select id="ap-tipo" data-change="_togglePadrino"><option value="Socio">Socio existente</option><option value="Externo">Externo (nuevo)</option></select></div>
-      <div class="form-group" id="ap-socio-wrap"><label for="ap-socio">Socio *</label><select id="ap-socio">${opts || '<option value="">Sin socios</option>'}</select></div>
-      <div id="ap-externo-wrap" style="display:none">
-        <div class="form-row"><div class="form-group"><label for="ap-nombre">Nombre *</label><input type="text" id="ap-nombre"></div><div class="form-group"><label for="ap-email">Email</label><input type="email" id="ap-email"></div></div>
-        <div class="form-row"><div class="form-group"><label for="ap-telefono">Telefono</label><input type="text" id="ap-telefono"></div><div class="form-group"><label for="ap-aporte-e">Aporte (€/mes)</label><input type="text" id="ap-aporte-e" placeholder="Ej: 10"></div></div>
+    const tipo = p ? (p.padrino_id ? 'Socio' : 'Externo') : 'Socio';
+    const socios = this.socios || [];
+    let opts = socios.map(s => `<option value="${this._esc(s.id)}"${p && String(p.padrino_id) === String(s.id) ? ' selected' : ''}>${this._esc(s.nombre)} · ${this._esc(s.tipo || '')}</option>`).join('');
+    if (p && p.padrino_id && !this._byId(socios, p.padrino_id)) {
+      opts = `<option value="${this._esc(p.padrino_id)}" selected>${this._esc(p.padrino_nombre || 'Socio actual')} · actual</option>` + opts;
+    }
+    const partes = p ? this._partesFecha(p.fecha_inicio) : null;
+    const inicio = partes
+      ? `${partes.y}-${String(partes.m + 1).padStart(2, '0')}-${String(partes.d).padStart(2, '0')}`
+      : this._hoyInput();
+    const aporte = p ? p.aporte_mensual || '' : '';
+    this.showFormModal((p ? 'Editar' : 'Nuevo') + ' apadrinamiento · ' + (a && a.nombre ? a.nombre : 'Animal'), `
+      <form data-submit="${p ? 'saveApadrinamientoEditar' : 'saveApadrinamiento'}" data-sarg0="${this._esc(a && a.id ? a.id : '')}" data-sarg1="${p ? this._esc(p.id) : ''}">
+      ${p ? '<p class="apadrinamiento-nota">Los cobros ya registrados se conservan. Cambiar la fecha de inicio recalcula las cuotas pendientes.</p>' : ''}
+      <div class="form-group"><label for="ap-tipo">Tipo de padrino *</label><select id="ap-tipo" data-change="_togglePadrino"><option value="Socio"${tipo === 'Socio' ? ' selected' : ''}>Socio existente</option><option value="Externo"${tipo === 'Externo' ? ' selected' : ''}>Externo</option></select></div>
+      <div class="form-group" id="ap-socio-wrap" style="${tipo === 'Externo' ? 'display:none' : ''}"><label for="ap-socio">Socio *</label><select id="ap-socio">${opts || '<option value="">Sin socios</option>'}</select></div>
+      <div id="ap-externo-wrap" style="${tipo === 'Externo' ? '' : 'display:none'}">
+        <div class="form-row"><div class="form-group"><label for="ap-nombre">Nombre *</label><input type="text" id="ap-nombre" value="${this._esc((p && p.padrino_nombre) || '')}"></div><div class="form-group"><label for="ap-email">Email</label><input type="email" id="ap-email" value="${this._esc((p && p.padrino_email) || '')}"></div></div>
+        <div class="form-row"><div class="form-group"><label for="ap-telefono">Telefono</label><input type="text" id="ap-telefono" value="${this._esc((p && p.padrino_telefono) || '')}"></div><div class="form-group"><label for="ap-aporte-e">Aporte (€/mes)</label><input type="text" id="ap-aporte-e" value="${this._esc(aporte)}" placeholder="Ej: 10"></div></div>
       </div>
-      <div class="form-row" id="ap-comun-row"><div class="form-group" id="ap-aporte-wrap"><label for="ap-aporte">Aporte (€/mes)</label><input type="text" id="ap-aporte" placeholder="Ej: 10"></div><div class="form-group"><label for="ap-inicio">Inicio</label><input type="date" id="ap-inicio" value="${new Date().toISOString().slice(0, 10)}"></div></div>
-      <div class="form-group"><label for="ap-notas">Notas</label><textarea id="ap-notas" rows="2"></textarea></div>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+      <div class="form-row" id="ap-comun-row"><div class="form-group" id="ap-aporte-wrap" style="${tipo === 'Externo' ? 'display:none' : ''}"><label for="ap-aporte">Aporte (€/mes)</label><input type="text" id="ap-aporte" value="${this._esc(aporte)}" placeholder="Ej: 10"></div><div class="form-group"><label for="ap-inicio">Inicio *</label><input type="date" id="ap-inicio" value="${this._esc(inicio)}" required></div></div>
+      <div class="form-group"><label for="ap-notas">Notas</label><textarea id="ap-notas" rows="2">${this._esc(p ? p.notas || '' : '')}</textarea></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${p ? 'Guardar cambios' : 'Guardar'}</button></div>
       </form>`);
+  },
+
+  showEditApadrinamiento(id) {
+    const p = this._byId(this.apadrinamientos || [], id);
+    if (!p) { this.showSnackbar('Apadrinamiento no encontrado. Recarga la lista.', 'warning'); return; }
+    return this.showApadrinamientoForm(p.animal_id, p.id);
+  },
+
+  saveApadrinamientoEditar(e, animalId, apId) {
+    return this.saveApadrinamiento(e, animalId, apId);
   },
 
   _togglePadrino() {
@@ -4908,16 +4933,21 @@ const Dashboard = {
     if (aw) aw.style.display = ext ? 'none' : '';
   },
 
-  async saveApadrinamiento(e, animalId) {
+  async saveApadrinamiento(e, animalId, apId) {
     e.preventDefault();
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
-    const a = this._byId(this.animales, animalId);
-    if (!a || !this._esApadrinable(a)) { this.showSnackbar('Este animal ya no es apadrinable.', 'warning'); finGuardar(); return; }
+    const p = apId ? this._byId(this.apadrinamientos || [], apId) : null;
+    if (apId && !p) { this.showSnackbar('Apadrinamiento no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
+    const a = this._byId(this.animales, animalId) || (p ? { id: p.animal_id || '', nombre: p.animal || 'Animal' } : null);
+    if (!p && (!a || !this._esApadrinable(a))) { this.showSnackbar('Este animal ya no es apadrinable.', 'warning'); finGuardar(); return; }
     const ext = document.getElementById('ap-tipo').value === 'Externo';
     let pid = '', pnom = '', pmail = '', ptel = '';
     if (!ext) {
-      const s = this._byId(this.socios, document.getElementById('ap-socio').value);
+      const socioSel = document.getElementById('ap-socio').value;
+      const s = this._byId(this.socios || [], socioSel) || (p && p.padrino_id && String(p.padrino_id) === String(socioSel)
+        ? { id: p.padrino_id, nombre: p.padrino_nombre || 'Socio', email: p.padrino_email || '', telefono: p.padrino_telefono || '' }
+        : null);
       if (!s) { this.showSnackbar('Elige un socio', 'warning'); finGuardar(); return; }
       pid = s.id; pnom = s.nombre; pmail = s.email || ''; ptel = s.telefono || '';
     } else {
@@ -4926,20 +4956,36 @@ const Dashboard = {
       pmail = document.getElementById('ap-email').value.trim();
       ptel = document.getElementById('ap-telefono').value.trim();
     }
-    const row = {
-      id: 'apd_' + Date.now().toString(36),
-      animal_id: a.id,
-      animal: a.nombre,
+    const datos = {
       padrino_tipo: ext ? 'externo' : 'socio',
       padrino_id: pid,
       padrino_nombre: pnom,
       padrino_email: pmail,
       padrino_telefono: ptel,
       aporte_mensual: (ext ? document.getElementById('ap-aporte-e') : document.getElementById('ap-aporte')).value.trim(),
-      fecha_inicio: document.getElementById('ap-inicio').value || new Date().toISOString().slice(0, 10),
-      fecha_fin: '',
-      estado: 'activo',
+      fecha_inicio: document.getElementById('ap-inicio').value || (p ? p.fecha_inicio : this._hoyInput()),
       notas: document.getElementById('ap-notas').value.trim()
+    };
+    if (p) {
+      Object.assign(p, this._apdAplicarEdicion(p, datos));
+      this.saveLocal();
+      if (this.APADRINAMIENTOS_REMOTE) await this._updateLocalYApi('apadrinamientos', p);
+      this._regLog('apadrinamiento-edit', 'Apadrinamiento actualizado de ' + p.padrino_nombre + ' a ' + (p.animal || ''), 'apadrinamiento', p.id);
+      finGuardar();
+      this.closeFormModal();
+      const page = (typeof App !== 'undefined' && App.currentPage) || '';
+      if (page.indexOf('apadrinamientos') === 0 && this._apdPintarPagina) this._apdPintarPagina(page);
+      else this.viewAnimal(p.animal_id || animalId);
+      this.showSnackbar('Apadrinamiento actualizado', 'success');
+      return;
+    }
+    const row = {
+      id: 'apd_' + Date.now().toString(36),
+      animal_id: a.id,
+      animal: a.nombre,
+      ...datos,
+      fecha_fin: '',
+      estado: 'activo'
     };
     this.apadrinamientos.push(row);
     this.saveLocal();

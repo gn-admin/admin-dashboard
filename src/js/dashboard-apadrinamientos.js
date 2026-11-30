@@ -54,6 +54,23 @@
       return parseFloat(String(v == null ? '' : v).replace(',', '.')) || 0;
     },
 
+    // Corrige los datos editables sin tocar id, animal, estado, fecha_fin ni
+    // los cobros ya vinculados a este apadrinamiento.
+    _apdAplicarEdicion(p, datos) {
+      if (!p || !p.id) return null;
+      const d = datos || {};
+      const out = { ...p };
+      out.padrino_tipo = d.padrino_tipo === 'externo' ? 'externo' : 'socio';
+      out.padrino_id = out.padrino_tipo === 'externo' ? '' : String(d.padrino_id || '');
+      out.padrino_nombre = String(d.padrino_nombre || '').trim() || out.padrino_nombre || 'Padrino';
+      out.padrino_email = String(d.padrino_email || '').trim();
+      out.padrino_telefono = String(d.padrino_telefono || '').trim();
+      out.aporte_mensual = String(d.aporte_mensual == null ? '' : d.aporte_mensual).trim();
+      out.fecha_inicio = String(d.fecha_inicio || '').trim() || out.fecha_inicio || '';
+      out.notas = String(d.notas == null ? (out.notas || '') : d.notas).trim();
+      return out;
+    },
+
     _apdMesKey(fecha) {
       const p = typeof this._partesFecha === 'function' ? this._partesFecha(fecha) : null;
       if (!p) return '';
@@ -335,12 +352,13 @@
         const pagado = c.pagado;
         const estado = pagado ? 'Pagada' : (c.vencida ? 'Vencida' : 'Pendiente');
         const cls = pagado ? 'aprobada' : (c.vencida ? 'descartada' : 'pendiente');
+        const importe = pagado && c.pago ? this._apdImporte(c.pago.importe) : c.importe;
         return `<tr class="apadrinamiento-cuota${c.vencida ? ' is-vencida' : ''}">
           <td data-label="Animal"><div class="apadrinamiento-animal"><span class="apadrinamiento-animal-icon">${Icons.paw}</span><span><b>${this._esc(c.animal)}</b><small class="apadrinamiento-meta">${this._esc(c.padrino)}</small></span></div></td>
           <td data-label="Cuota">${this._esc(this._apdMesLabel(c.mes))}</td>
-          <td data-label="Importe">${this._esc(this._eur(c.importe))}</td>
+          <td data-label="Importe">${this._esc(this._eur(importe))}</td>
           <td data-label="Estado"><span class="estado-badge ${cls}">${estado}</span>${pagado && c.pago && c.pago.fecha ? `<small class="apadrinamiento-meta">${this._esc(this._fmtFecha(c.pago.fecha))}</small>` : ''}</td>
-          <td data-label="Acciones" class="table-actions">${pagado
+          <td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="showEditApadrinamiento" data-arg0="${this._esc(c.apId)}" title="Editar padrino, aporte y fecha de inicio">${Icons.pencil} Editar</button>${pagado
             ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="deletePagoApadrinamiento" data-arg0="${this._esc(c.pago && c.pago.id)}">Deshacer</button>`
             : `<button type="button" class="btn btn-primary btn-sm" data-action="showPagoApadrinamientoForm" data-arg0="${this._esc(c.apId)}" data-arg1="${c.mes}">${Icons.checkCircle} Cobrar</button>`}</td>
         </tr>`;
