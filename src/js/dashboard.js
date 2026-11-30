@@ -549,6 +549,7 @@ const Dashboard = {
         showApadrinamientoForm: 'apadrinamientos', saveApadrinamiento: 'apadrinamientos', deleteApadrinamiento: 'apadrinamientos', finalizarApadrinamiento: 'apadrinamientos', convertirPadrino: 'socios',
         showEditApadrinamiento: 'apadrinamientos', saveApadrinamientoEditar: 'apadrinamientos',
         showPagoApadrinamientoForm: 'apadrinamientos', savePagoApadrinamiento: 'apadrinamientos', deletePagoApadrinamiento: 'apadrinamientos',
+        showTeamingForm: 'donaciones', saveTeaming: 'donaciones',
         showGrupoForm: 'animales', showGrupoFormFromInfo: 'animales', saveGrupo: 'animales', separarDelGrupo: 'animales',
         showFamiliaForm: 'acogidas', showFamiliaFormById: 'acogidas', saveFamilia: 'acogidas', deleteFamilia: 'acogidas',
         showAcogidaForm: 'acogidas', saveAcogida: 'acogidas', showCerrarAcogidaForm: 'acogidas', guardarCierreAcogida: 'acogidas', showActivarAcogidaForm: 'acogidas', guardarActivacionAcogida: 'acogidas', crearFamiliaCandidatura: 'acogidas', showSeguimientoAcogidaForm: 'acogidas', guardarSeguimientoAcogida: 'acogidas',
@@ -11692,6 +11693,7 @@ if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./dashboard-actividad.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-finanzas.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-apadrinamientos.js')); } catch (e) { /* browser-only load */ }
+  try { Object.assign(Dashboard, require('./teaming.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-blacklist.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-web.js')); } catch (e) { /* browser-only load */ }
   module.exports = Dashboard;
