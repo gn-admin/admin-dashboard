@@ -246,6 +246,13 @@ No se ha ejecutado ninguno de estos pasos en esta preparación.
 6. Mantener **Ejecutar como: Yo** y **Quién tiene acceso: Cualquier persona** (el Web App público no usa sesión).
 7. Implementar. La URL `/exec` debe seguir siendo `<API_URL>`.
 8. Anotar en `test-results/deploy-apadrinamientos.txt` (ignorado por git): commit, versión nueva, ID de implementación, URL, fecha/hora y responsable. No guardar tokens ni credenciales.
+9. **Migrar los cobros antes de probar con el voluntario.** Rellenar las columnas de las donaciones antiguas y confirmar que no queda ninguna pendiente:
+   ```bash
+   npm run migrar:apadrinamientos             # dry-run: cuántas filas faltan
+   npm run migrar:apadrinamientos --aplicar   # escribe apadrinamiento_id y apadrinamiento_mes
+   npm run migrar:apadrinamientos             # debe decir 0 por migrar
+   ```
+   Sin `--aplicar` no escribe nada. Solo rellena el vínculo de las donaciones cuyo marcador estaba únicamente en `notas`: no cambia importe, fecha, donante ni notas. Usa el mismo token de administración que el diagnóstico (`GN_TOKEN`, o `GN_ADMIN_EMAIL` + `GN_ADMIN_PASS`) y escribe cada fila con `update-donacion`. La última pasada debe mostrar **0 por migrar**; si queda alguna fila sin migrar, apúntala en la evidencia y no sigas con la prueba.
 
 **Orden recomendado:** desplegar primero el backend y después dejar terminar el deploy de GitHub Pages del frontend. Si el frontend nuevo llega antes que el backend, el voluntario puede ver el cierre local pero el remoto seguirá activo hasta que se despliegue `Code.gs`.
 
@@ -295,7 +302,7 @@ Usar datos de prueba identificables, nunca un animal o un apadrinamiento real. S
     ```bash
     npm run diagnostico:apadrinamientos
     ```
-    Termina en 0 y deja `test-results/diagnostico-apadrinamientos.json` (ignorado por git). Necesita token de administración (`GN_TOKEN`, o `GN_ADMIN_EMAIL` + `GN_ADMIN_PASS`): solo lee, no escribe en producción. Debe salir **sin hallazgos** en las seis comprobaciones: activos huérfanos, dos activos por animal, `fecha_fin` con estado activo, cobros duplicados, cobros por encima del aporte y cobros sin apadrinamiento. Si lista algo, no sigas con la limpieza: apunta los ids en la evidencia y revísalos con coordinación antes de tocar nada.
+    Termina en 0 y deja `test-results/diagnostico-apadrinamientos.json` (ignorado por git). Necesita token de administración (`GN_TOKEN`, o `GN_ADMIN_EMAIL` + `GN_ADMIN_PASS`): solo lee, no escribe en producción. Debe salir **sin hallazgos** en las siete comprobaciones: activos huérfanos, dos activos por animal, `fecha_fin` con estado activo, cobros duplicados, cobros por encima del aporte, cobros sin apadrinamiento y cobros con la referencia de columnas y nota distinta (el aviso de que una donación tiene `apadrinamiento_id`/`apadrinamiento_mes` que no coinciden con su marcador de `notas`). Si lista algo, no sigas con la limpieza: apunta los ids en la evidencia y revísalos con coordinación antes de tocar nada.
 
 **Criterio de PASS:** el animal queda `fallecido`, el apadrinamiento de prueba queda `finalizada` con `fecha_fin`, no hay cobros alterados, no hay otras filas afectadas, el log del servidor confirma el cierre y el diagnóstico de apadrinamientos sale sin hallazgos.
 
