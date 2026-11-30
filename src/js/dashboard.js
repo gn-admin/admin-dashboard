@@ -2248,7 +2248,7 @@ const Dashboard = {
     const heroBtns = [];
     if (isCoord && showEncuestas) heroBtns.push(`<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`);
     if (showWeb) heroBtns.push(`<a class="dash-hero-btn" href="#web">${Icons.eye} Publicaciones</a>`);
-    if (showAnimales) heroBtns.push(`<a class="dash-hero-btn ${isCoord ? 'dash-hero-btn--ghost' : ''}" href="#animales">${Icons.paw} Ver animales</a>`);
+    if (showAnimales) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw} Ver animales</a>`);
     if (isAdmin && showReportes) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#reportes">${Icons.barChart} Reportes</a>`);
     if (!heroBtns.length && showActividad) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#actividad">${Icons.activity} Actividad</a>`);
     if (!heroBtns.length) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#dashboard">${Icons.dashboard} Inicio</a>`);
@@ -2280,7 +2280,7 @@ const Dashboard = {
     }
     if (showSocios) {
       kpis.push(`<button type="button" class="dash-kpi" data-action="goHash" data-arg0="socios">
-          <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.users}</span><span class="dash-delta ${cuotasPend ? 'down' : 'up'}">${cuotasPend ? cuotasPend + ' pendientes' : 'al dia'}</span></span>
+          <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.users}</span><span class="dash-delta ${cuotasPend ? 'down' : 'up'}">${cuotasPend ? cuotasPend + ' pendientes' : 'al día'}</span></span>
           <span class="dash-kpi-value">${apadActivos.length}</span>
           <span class="dash-kpi-label">Apadrinamientos activos</span>
           <span class="dash-kpi-foot">${euro(apadEuros)} / mes</span>
@@ -2918,7 +2918,7 @@ const Dashboard = {
   _saludo(hora) {
     const h = Number.isFinite(hora) ? hora : new Date().getHours();
     if (h < 6) return 'Buenas noches';
-    if (h < 13) return 'Buenos dias';
+    if (h < 13) return 'Buenos días';
     if (h < 20) return 'Buenas tardes';
     return 'Buenas noches';
   },
