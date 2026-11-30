@@ -5,6 +5,8 @@ const Dashboard = {
   // Apadrinamientos contra el backend real (endpoints apadrinamientos/*).
   APADRINAMIENTOS_REMOTE: true,
   _currentAnimalFilter: 'all', _currentFosterFilter: 'all', _currentAcogidaFilter: 'abiertas', _currentEspecieFilter: 'all', _currentSocioTipoFilter: 'all',
+  // Pagina de lista sobre la que se abren fichas y formularios de cada area.
+  _adopcionPage: 'adopciones-activas', _adopcionModo: 'activos', _acogidaPage: 'acogidas-activas',
   // Prioridad (urgent): 'all' | 'solo' — combinable con estado y especie.
   _currentPrioridadFilter: 'all', _currentProcedenciaFilter: 'all', _currentAnimalSearch: '', _currentSocioSearch: '',
   _loaded: {}, _loading: {}, _cached: {}, _pageToken: 0, _snackbarTimer: null, _shown: {},
@@ -243,9 +245,15 @@ const Dashboard = {
       'encuestas-gatos': () => this.renderEncuesta(el, 'pre-adopcion-gatos'),
       'encuestas-acogida': () => this.renderEncuesta(el, 'pre-acogida'),
       animales: () => this.renderAnimales(el),
-      acogidas: () => this.renderAcogidas(el),
+      acogidas: () => this.renderAcogidasHub(el),
+      'acogidas-familias': () => this.renderAcogidas(el),
       'acogidas-activas': () => this.renderAcogidasActivas(el),
-      adopciones: () => this.renderAdopciones(el),
+      'acogidas-historicas': () => this.renderAcogidasActivas(el),
+      'acogidas-anuladas': () => this.renderAcogidasActivas(el),
+      adopciones: () => this.renderAdopcionesHub(el),
+      'adopciones-activas': () => this.renderAdopciones(el),
+      'adopciones-historicas': () => this.renderAdopciones(el),
+      'adopciones-anuladas': () => this.renderAdopciones(el),
       socios: () => this.renderSocios(el),
       blacklist: () => this.renderBlacklist(el),
       reportes: () => this.renderReportes(el),
@@ -280,9 +288,15 @@ const Dashboard = {
     const _skelLabel = {
       dashboard: 'Cargando dashboard',
       animales: 'Cargando animales',
-      acogidas: 'Cargando familias de acogida',
+      acogidas: 'Cargando acogidas',
+      'acogidas-familias': 'Cargando familias de acogida',
       'acogidas-activas': 'Cargando acogidas activas',
+      'acogidas-historicas': 'Cargando acogidas históricas',
+      'acogidas-anuladas': 'Cargando acogidas anuladas',
       adopciones: 'Cargando adopciones',
+      'adopciones-activas': 'Cargando adopciones activas',
+      'adopciones-historicas': 'Cargando adopciones históricas',
+      'adopciones-anuladas': 'Cargando adopciones anuladas',
       web: 'Cargando publicaciones',
       socios: 'Cargando socios',
       reportes: 'Cargando reportes'
@@ -340,11 +354,13 @@ const Dashboard = {
     set('sidebar-collapse-btn', Icons.sidebarCollapse);
     set('mas-menu-icon', Icons.menu);
     set('mas-icon-acogidas', Icons.home);
+    set('mas-icon-acogidas-familias', Icons.users);
     set('mas-icon-acogidas-activas', Icons.activity);
     set('refresh-btn', Icons.refresh);
     set('tutorial-btn', Icons.helpCircle);
     set('profile-btn', Icons.user);
     set('mas-icon-adopciones', Icons.fileText);
+    set('mas-icon-adopciones-activas', Icons.activity);
     set('mas-icon-socios', Icons.users);
     set('mas-icon-reportes', Icons.barChart);
     set('mas-icon-actividad', Icons.activity);
@@ -355,7 +371,7 @@ const Dashboard = {
     set('mas-icon-blacklist', Icons.ban);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, animales: Icons.heart, acogidas: Icons.home, 'acogidas-activas': Icons.activity, adopciones: Icons.fileText, socios: Icons.users, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, animales: Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -417,7 +433,11 @@ const Dashboard = {
     if (rol === 'sin_acceso') return false;
     const allow = this._paginasPorRol[rol] || this._paginasPorRol.consulta || ['dashboard'];
     if (allow === '*') return true;
-    return allow.indexOf(p) !== -1;
+    if (allow.indexOf(p) !== -1) return true;
+    // Los subitems heredan el permiso de su area: quien puede entrar en
+    // Adopciones/Acogidas/Encuestas puede abrir sus listados filtrados.
+    const areas = ['encuestas', 'adopciones', 'acogidas'];
+    return areas.some(a => p.indexOf(a + '-') === 0 && allow.indexOf(a) !== -1);
   },
 
   primeraPaginaPermitida() {
@@ -465,6 +485,15 @@ const Dashboard = {
       const links = [...sec.querySelectorAll('.sidebar-link[data-page]')].filter(l => l.style.display !== 'none');
       sec.style.display = pending ? 'none' : (links.length ? '' : 'none');
     });
+    document.querySelectorAll('.sidebar-group[data-group]').forEach(group => {
+      const links = [...group.querySelectorAll('.sidebar-link[data-page]')].filter(l => l.style.display !== 'none');
+      group.style.display = pending ? 'none' : (links.length ? '' : 'none');
+      const toggle = group.querySelector('[data-group-toggle]');
+      if (toggle) {
+        const children = [...group.querySelectorAll('.sidebar-link--child[data-page]')].filter(l => l.style.display !== 'none');
+        toggle.style.display = children.length ? '' : 'none';
+      }
+    });
     document.querySelectorAll('.mas-menu-sep').forEach(sep => {
       let next = sep.nextElementSibling;
       let visible = false;
@@ -497,8 +526,8 @@ const Dashboard = {
         dashboard: 'dashboard',
         encuestas: 'encuestas', 'encuestas-perros': 'encuestas', 'encuestas-gatos': 'encuestas', 'encuestas-acogida': 'encuestas',
         animales: 'animales', grupos: 'animales',
-        acogidas: 'acogidas', 'acogidas-activas': 'acogidas',
-        adopciones: 'adopciones',
+        acogidas: 'acogidas', 'acogidas-familias': 'acogidas', 'acogidas-activas': 'acogidas', 'acogidas-historicas': 'acogidas', 'acogidas-anuladas': 'acogidas',
+        adopciones: 'adopciones', 'adopciones-activas': 'adopciones', 'adopciones-historicas': 'adopciones', 'adopciones-anuladas': 'adopciones',
         socios: 'socios',
         blacklist: 'blacklist',
         donaciones: 'donaciones',
@@ -1483,7 +1512,7 @@ const Dashboard = {
   onAnimalEspecieFilterChange(el) { this._currentEspecieFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
   onAnimalPrioridadFilterChange(el) { this._currentPrioridadFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
   onAnimalProcedenciaFilterChange(el) { this._currentProcedenciaFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
-  onFosterFilterChange(el) { this._currentFosterFilter = el.value; this.renderAcogidas(document.getElementById('page-acogidas')); },
+  onFosterFilterChange(el) { this._currentFosterFilter = el.value; this.renderAcogidas(document.getElementById('page-acogidas-familias')); },
   onAcogidaFilterChange(el) { this._currentAcogidaFilter = el.value; this.renderAcogidasActivas(document.getElementById('page-acogidas-activas')); },
   onSocioTipoFilterChange(el) { this._currentSocioTipoFilter = el.value; this.renderSocios(document.getElementById('page-socios')); },
   onActividadFilterChange(el) { this.filterActividad(el.closest('.page')); },
@@ -2301,7 +2330,7 @@ const Dashboard = {
     if (showDonaciones) quickLinks.push(`<a class="dash-quick-card" href="#donaciones"><span class="dash-quick-icon">${Icons.trendingUp}</span><span class="dash-quick-label">Donaciones</span></a>`);
     if (showAlmacen) quickLinks.push(`<a class="dash-quick-card" href="#almacen"><span class="dash-quick-icon">${Icons.box}</span><span class="dash-quick-label">Almacén</span></a>`);
     if (showActividad) quickLinks.push(`<a class="dash-quick-card" href="#actividad"><span class="dash-quick-icon">${Icons.activity}</span><span class="dash-quick-label">Actividad</span></a>`);
-    if (showAcogidas) quickLinks.push(`<a class="dash-quick-card" href="#acogidas-activas"><span class="dash-quick-icon">${Icons.home}</span><span class="dash-quick-label">Acogidas</span></a>`);
+    if (showAcogidas) quickLinks.push(`<a class="dash-quick-card" href="#acogidas"><span class="dash-quick-icon">${Icons.home}</span><span class="dash-quick-label">Acogidas</span></a>`);
     if (showAnimales && !quickLinks.some(q => q.includes('#animales'))) quickLinks.push(`<a class="dash-quick-card" href="#animales"><span class="dash-quick-icon">${Icons.paw || Icons.heart}</span><span class="dash-quick-label">Animales</span></a>`);
     if (showReportes && !quickLinks.some(q => q.includes('#reportes'))) quickLinks.push(`<a class="dash-quick-card" href="#reportes"><span class="dash-quick-icon">${Icons.barChart}</span><span class="dash-quick-label">Reportes</span></a>`);
     if (showWeb) quickLinks.push(`<a class="dash-quick-card" href="#web"><span class="dash-quick-icon">${Icons.eye}</span><span class="dash-quick-label">Publicaciones</span></a>`);
@@ -2546,7 +2575,7 @@ const Dashboard = {
       ],
       actions: [
         `<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`,
-        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#acogidas-activas">${Icons.home} Acogidas</a>`,
+        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#acogidas">${Icons.home} Acogidas</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw || Icons.heart} Animales</a>`
       ],
       kpis: [
@@ -2563,7 +2592,7 @@ const Dashboard = {
         this._homePanel({ title: 'Accesos rápidos', sub: 'Operación diaria', body: this._homeQuick([
           { href: 'encuestas', label: 'Encuestas', icon: Icons.clipboard },
           { href: 'animales', label: 'Animales', icon: Icons.paw || Icons.heart },
-          { href: 'acogidas-activas', label: 'Acogidas', icon: Icons.home },
+          { href: 'acogidas', label: 'Acogidas', icon: Icons.home },
           { href: 'adopciones', label: 'Adopciones', icon: Icons.checkCircle },
           { href: 'socios', label: 'Socios', icon: Icons.users },
           { href: 'actividad', label: 'Actividad', icon: Icons.activity }
@@ -2683,8 +2712,9 @@ const Dashboard = {
     });
   },
 
-  // Serie de solicitudes de los ultimos 12 meses (sin descartadas).
-  _serieSolicitudes() {
+  // Serie mensual de los ultimos 12 meses para cualquier lista (solicitudes,
+  // procesos de adopcion o casos de acogida).
+  _seriePorFecha(items, getFecha) {
     const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const now = new Date();
     const start = new Date(now.getFullYear(), now.getMonth() - 11, 1);
@@ -2699,15 +2729,32 @@ const Dashboard = {
     }
     const idx = {};
     buckets.forEach((b, i) => idx[b.key] = i);
-    Object.values(this.responses).flat().forEach(r => {
-      if (!r.fecha_creacion) return;
-      if (this.getEstado(r.id, r._surveyId) === 'descartada') return;
-      const dt = new Date(String(r.fecha_creacion).replace(' ', 'T'));
+    (items || []).forEach(item => {
+      const fecha = typeof getFecha === 'function' ? getFecha(item) : '';
+      if (!fecha) return;
+      const dt = new Date(String(fecha).replace(' ', 'T'));
       if (isNaN(dt.getTime())) return;
       const k = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
       if (k in idx) buckets[idx[k]].count++;
     });
     return buckets;
+  },
+
+  // Serie de solicitudes de los ultimos 12 meses (sin descartadas).
+  _serieSolicitudes() {
+    const activas = Object.values(this.responses || {}).flat().filter(r =>
+      this.getEstado(r.id, r._surveyId) !== 'descartada'
+    );
+    return this._seriePorFecha(activas, r => r.fecha_creacion);
+  },
+
+  _diasDesde(fecha) {
+    const dt = new Date(String(fecha || '').replace(' ', 'T'));
+    if (isNaN(dt.getTime())) return null;
+    const hoy = new Date();
+    dt.setHours(0, 0, 0, 0);
+    hoy.setHours(0, 0, 0, 0);
+    return Math.round((hoy - dt) / 86400000);
   },
 
   // Sparkline SVG minima (sin librerias) para las tarjetas KPI.
@@ -2723,7 +2770,11 @@ const Dashboard = {
   },
 
   // Grafico de area con lineas guia y puntos con tooltip nativo.
-  _chartSvg(buckets) {
+  _chartSvg(buckets, opts) {
+    const o = opts || {};
+    const unit = o.unit || 'solicitud';
+    const plural = o.plural || (unit === 'solicitud' ? 'solicitudes' : unit + 's');
+    const label = o.label || 'Solicitudes de los ultimos 12 meses';
     const W = 560, H = 210, P = 16;
     const max = Math.max(...buckets.map(b => b.count), 1);
     const x = i => buckets.length > 1 ? P + i * (W - 2 * P) / (buckets.length - 1) : W / 2;
@@ -2734,12 +2785,12 @@ const Dashboard = {
       const gy = (H - P - f * (H - 2 * P)).toFixed(1);
       return `<line class="dash-chart-grid" x1="${P}" x2="${W - P}" y1="${gy}" y2="${gy}"/>`;
     }).join('');
-    return `<div class="dash-chart-wrap"><svg class="dash-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Solicitudes de los ultimos 12 meses">
+    return `<div class="dash-chart-wrap"><svg class="dash-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${this._esc(label)}">
       <defs><linearGradient id="dashAreaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1FC95B" stop-opacity="0.35"/><stop offset="100%" stop-color="#1FC95B" stop-opacity="0"/></linearGradient></defs>
       ${grid}
       <polygon class="dash-chart-area" points="${area}"/>
       <polyline class="dash-chart-line" points="${pts}"/>
-      ${buckets.map((b, i) => `<circle class="dash-chart-dot" data-label="${this._esc(b.label)}" data-count="${b.count}" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="4.5" tabindex="0" role="button" aria-label="${this._esc(b.label)}: ${b.count} solicitudes" data-action="_chartTip" data-pass="el"><title>${this._esc(b.label)}: ${b.count}</title></circle>`).join('')}
+      ${buckets.map((b, i) => `<circle class="dash-chart-dot" data-label="${this._esc(b.label)}" data-count="${b.count}" data-unit="${this._esc(unit)}" data-plural="${this._esc(plural)}" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="4.5" tabindex="0" role="button" aria-label="${this._esc(b.label)}: ${b.count} ${this._esc(b.count === 1 ? unit : plural)}" data-action="_chartTip" data-pass="el"><title>${this._esc(b.label)}: ${b.count}</title></circle>`).join('')}
     </svg>
     <div class="dash-chart-tooltip" id="dash-chart-tooltip" aria-live="polite"></div>
     <div class="dash-chart-labels">${buckets.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
@@ -2751,8 +2802,10 @@ const Dashboard = {
     if (!tip || !dot) return;
     const label = dot.getAttribute('data-label') || '';
     const count = dot.getAttribute('data-count') || '0';
+    const unit = dot.getAttribute('data-unit') || 'solicitud';
+    const plural = dot.getAttribute('data-plural') || 'solicitudes';
     const n = parseInt(count, 10) || 0;
-    tip.textContent = label + ': ' + n + ' solicitud' + (n === 1 ? '' : 'es');
+    tip.textContent = label + ': ' + n + ' ' + (n === 1 ? unit : plural);
     tip.classList.add('is-visible');
     const wrap = dot.closest('.dash-chart-wrap');
     const r = dot.getBoundingClientRect();
@@ -3137,35 +3190,111 @@ const Dashboard = {
       { surveyId: 'pre-adopcion-gatos', page: 'encuestas-gatos', icon: Icons.cat, title: 'Pre-adopción Gatos' },
       { surveyId: 'pre-acogida', page: 'encuestas-acogida', icon: Icons.home, title: 'Solicitudes de Acogida' }
     ];
-    const totalPend = defs.reduce((n, d) => n + (this.responses[d.surveyId] || []).filter(r => this.getEstado(r.id, d.surveyId) === 'pendiente').length, 0);
-    const cards = defs.map(d => {
+    const stats = defs.map(d => {
       const list = this.responses[d.surveyId] || [];
       const activas = list.filter(r => this.getEstado(r.id, d.surveyId) !== 'descartada');
-      const pendientes = activas.filter(r => this.getEstado(r.id, d.surveyId) === 'pendiente').length;
-      const enProceso = activas.filter(r => this.getEstado(r.id, d.surveyId) === 'en_proceso').length;
-      const ultima = list.reduce((max, r) => ((r.fecha_creacion||'') > (max||'') ? r.fecha_creacion : max), '');
-      const fecha = ultima ? this._fmtFecha(ultima) : '';
-      return `<a class="hub-card" href="#${d.page}">
-        <div class="hub-card-icon">${d.icon}</div>
+      const pendientes = activas.filter(r => this.getEstado(r.id, d.surveyId) === 'pendiente');
+      const enProceso = activas.filter(r => this.getEstado(r.id, d.surveyId) === 'en_proceso');
+      const aprobadas = activas.filter(r => this.getEstado(r.id, d.surveyId) === 'aprobada');
+      const ultima = list.reduce((max, r) => ((r.fecha_creacion || '') > (max || '') ? r.fecha_creacion : max), '');
+      return { ...d, list, activas, pendientes, enProceso, aprobadas, ultima };
+    });
+    const all = stats.flatMap(s => s.activas.map(r => ({ ...r, _surveyId: s.surveyId })));
+    const totalActivas = all.length;
+    const totalPend = stats.reduce((n, s) => n + s.pendientes.length, 0);
+    const totalProceso = stats.reduce((n, s) => n + s.enProceso.length, 0);
+    const totalAprobadas = stats.reduce((n, s) => n + s.aprobadas.length, 0);
+    const nuevas7 = all.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d <= 7; }).length;
+    const serie = this._serieSolicitudes();
+    const totalSerie = serie.reduce((n, b) => n + b.count, 0);
+    const stages = [
+      ['Pendientes', totalPend, '#f39c12'],
+      ['En proceso', totalProceso, '#3498db'],
+      ['Aprobadas', totalAprobadas, '#1FC95B'],
+      ['Descartadas', Object.values(this.responses || {}).flat().length - totalActivas, '#9aa0a6']
+    ];
+    const cards = stats.map(s => {
+      const fecha = s.ultima ? this._fmtFecha(s.ultima) : '';
+      const viejas = s.pendientes.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d > 7; }).length;
+      return `<a class="hub-card" href="#${s.page}">
+        <div class="hub-card-icon">${s.icon}</div>
         <div class="hub-card-body">
-          <div class="hub-card-title">${d.title}</div>
-          <div class="hub-card-meta">${pendientes} pendientes · ${enProceso} en proceso</div>
-          ${fecha ? `<div class="hub-card-date">Última: ${fecha}</div>` : ''}
+          <div class="hub-card-title">${s.title}</div>
+          <div class="hub-card-meta">${s.pendientes.length} pendientes · ${s.enProceso.length} en proceso</div>
+          <div class="hub-card-date">${viejas ? `<b>${viejas} con más de 7 días</b> · ` : ''}${fecha ? 'Última: ' + fecha : 'Sin solicitudes'}</div>
         </div>
         <span class="hub-card-chevron">${Icons.chevronRight}</span>
       </a>`;
     }).join('');
-    el.innerHTML = `<div class="page-list-container">
+    const alertas = stats.filter(s => s.pendientes.length).map(s => {
+      const viejas = s.pendientes.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d > 7; }).length;
+      return `<div class="dash-action" role="button" tabindex="0" aria-label="Abrir ${this._esc(s.title)}" data-action="goHash" data-arg0="${s.page}">
+        <span class="dash-action-icon ${viejas ? 'orange' : ''}">${viejas ? Icons.clock : Icons.clipboard}</span>
+        <span class="dash-action-main"><span class="dash-action-title">${this._esc(s.title)}: ${s.pendientes.length} ${s.pendientes.length === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'}</span><span class="dash-action-sub">${viejas ? viejas + ' con más de 7 días sin revisar' : 'Todas dentro del plazo de revisión'}</span></span>
+        <span class="dash-action-meta"><span class="estado-badge ${viejas ? 'pendiente' : 'en_proceso'}">${viejas ? 'Revisar' : 'Al día'}</span></span>
+        <span class="dash-action-chevron">${Icons.chevronRight}</span>
+      </div>`;
+    }).join('');
+    el.innerHTML = `<div class="page-list-container hub-dashboard">
       ${this._screenHead({
         eyebrow: 'Encuestas',
-        title: 'Solicitudes recibidas',
-        sub: 'Pre-adopción de perros y gatos, y solicitudes de acogida.',
+        title: 'Gestión de encuestas',
+        sub: 'Solicitudes de pre-adopción y acogida, pendientes de revisión y evolución mensual.',
         pills: [
-          this._screenPill(defs.length, 'encuestas activas'),
-          this._screenPill(totalPend, 'pendientes', totalPend ? 'warn' : 'live')
+          this._screenPill(totalActivas, 'solicitudes activas'),
+          this._screenPill(totalPend, 'pendientes', totalPend ? 'warn' : 'live'),
+          this._screenPill(nuevas7, 'nuevas esta semana')
         ]
       })}
-      <div class="hub-grid">${cards}</div>
+      <div class="dash-kpis">
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.clipboard}</span><span class="dash-delta flat">3 encuestas</span></span>
+          <span class="dash-kpi-value">${totalActivas}</span>
+          <span class="dash-kpi-label">Solicitudes activas</span>
+          <span class="dash-kpi-foot">Perros, gatos y acogida</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.clock}</span><span class="dash-delta ${totalPend ? 'down' : 'up'}">${totalPend ? 'por revisar' : 'al día'}</span></span>
+          <span class="dash-kpi-value">${totalPend}</span>
+          <span class="dash-kpi-label">Pendientes</span>
+          <span class="dash-kpi-foot">${stats.filter(s => s.pendientes.length).length} encuestas con cola</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.activity}</span><span class="dash-delta flat">en revisión</span></span>
+          <span class="dash-kpi-value">${totalProceso}</span>
+          <span class="dash-kpi-label">En proceso</span>
+          <span class="dash-kpi-foot">${totalAprobadas} aprobadas en total</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.checkCircle}</span><span class="dash-delta flat">últimos 7 días</span></span>
+          <span class="dash-kpi-value">${nuevas7}</span>
+          <span class="dash-kpi-label">Nuevas esta semana</span>
+          <span class="dash-kpi-foot">${totalSerie} recibidas en 12 meses</span>
+        </div>
+      </div>
+      <div class="dash-grid">
+        <section class="dash-panel dash-panel--wide">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Solicitudes recibidas</h3><p class="dash-panel-sub">Últimos 12 meses</p></div><span class="dash-panel-total">${totalSerie}<small>recibidas</small></span></header>
+          <div class="dash-chart">${this._chartSvg(serie, { label: 'Solicitudes de los últimos 12 meses' })}</div>
+        </section>
+        <section class="dash-panel">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Estado de las solicitudes</h3><p class="dash-panel-sub">Sobre ${totalActivas} activas</p></div></header>
+          <div class="dash-donut-wrap">
+            <div class="dash-donut" style="background:${this._donaGradiente(stages)}" role="img" aria-label="Distribución de solicitudes por estado">
+              <div class="dash-donut-hole"><span class="dash-donut-value">${totalActivas}</span><span class="dash-donut-label">activas</span></div>
+            </div>
+            <ul class="dash-legend">${stages.map(([label, n, color]) => `<li class="dash-legend-item"><span class="dash-legend-dot" style="background:${color}"></span><span class="dash-legend-label">${label}</span><span class="dash-legend-value">${n}</span></li>`).join('')}</ul>
+          </div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Alertas de revisión</h3><p class="dash-panel-sub">Solicitudes que necesitan una mirada</p></div></header>
+          <div class="dash-actions">${alertas || `<div class="dash-action-empty">Sin solicitudes pendientes. Todo revisado.</div>`}</div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Encuestas</h3><p class="dash-panel-sub">Abre el listado de cada formulario</p></div></header>
+          <div class="hub-grid hub-panel-grid">${cards}</div>
+        </section>
+      </div>
     </div>`;
   },
 
@@ -3590,7 +3719,8 @@ const Dashboard = {
         <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="encuestas-gatos"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.cat}</span><div><b>Encuestas > Gatos</b><small>Igual que perros, para la encuesta de gatos.</small></div></button>
         <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="encuestas-acogida"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</span><div><b>Encuestas > Acogida</b><small>Solicitudes de acogida. Al aprobar se crea la familia.</small></div></button>
         <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="animales"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.heart}</span><div><b>Animales</b><small>Registrar animales, camadas/grupos y ver disponibilidad (Disponible / En acogida / Adoptado).</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="acogidas"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</span><div><b>Acogidas (familias)</b><small>Familias acogedoras, su capacidad y animales que tienen.</small></div></button>
+        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="acogidas"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</span><div><b>Acogidas (resumen)</b><small>Dashboard de familias, casos activos, cierres y alertas.</small></div></button>
+        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="acogidas-familias"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.users}</span><div><b>Familias de acogida</b><small>Familias acogedoras, su capacidad y animales que tienen.</small></div></button>
         <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="acogidas-activas"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</span><div><b>Acogidas activas</b><small>Casos en curso: avanzar la fase y generar el contrato de acogida opcional.</small></div></button>
         <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="adopciones"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.fileText}</span><div><b>Adopciones</b><small>Casos de adopcion y contratos con firma en pantalla + PDF.</small></div></button>
         <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="socios"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.users}</span><div><b>Socios</b><small>Socios activos/inactivos con generacion del carnet.</small></div></button>
@@ -4459,6 +4589,10 @@ const Dashboard = {
     return !!(p && p.desenlace === 'finalizada');
   },
 
+  _adopcionPageId() {
+    return this._adopcionPage || 'adopciones-activas';
+  },
+
   _adopcionCerrada(p) {
     return !!(p && (p.desenlace === 'devuelto' || p.desenlace === 'anulado' || p.desenlace === 'finalizada'));
   },
@@ -4886,11 +5020,17 @@ const Dashboard = {
   // Sin esto, `viewAdopcion`/`viewAcogida` pintaban el detalle de una pagina
   // que no estaba visible y el boton "Ver caso" parecia no hacer nada.
   openAdopcionFicha(id) {
-    this._abrirFichaEnPagina('adopciones', '.response-list', () => this.viewAdopcion(id));
+    const p = this._byId(this.adopciones || [], id);
+    const page = p && p.desenlace === 'anulado' ? 'adopciones-anuladas' : (p && this._adopcionCerrada(p) ? 'adopciones-historicas' : 'adopciones-activas');
+    this._adopcionPage = page;
+    this._abrirFichaEnPagina(page, '.response-list', () => this.viewAdopcion(id, { page }));
   },
 
   openAcogidaFicha(id) {
-    this._abrirFichaEnPagina('acogidas-activas', '.response-list', () => this.viewAcogida(id));
+    const c = this._byId(this.acogidas || [], id);
+    const page = c && this._acogidaAnulada(c) ? 'acogidas-anuladas' : (c && this._acogidaCerrada(c) ? 'acogidas-historicas' : 'acogidas-activas');
+    this._acogidaPage = page;
+    this._abrirFichaEnPagina(page, '.response-list', () => this.viewAcogida(id, { page }));
   },
 
   _abrirFichaEnPagina(page, selector, paint) {
@@ -6333,6 +6473,135 @@ const Dashboard = {
     }
   },
 
+  // ==================== ACOGIDAS · HUB ====================
+  async renderAcogidasHub(el) {
+    await Promise.all([
+      this._loadList('familias', () => API.getFamilias()),
+      this._loadList('animales', () => API.getAnimales()),
+      this._loadListBestEffort('acogidas', () => API.getAcogidas()),
+      this._loadListBestEffort('contratos', () => API.getContratos())
+    ]);
+    const familias = this.familias || [];
+    const casos = this.acogidas || [];
+    const abiertas = casos.filter(c => !this._acogidaCerrada(c));
+    const pendientes = abiertas.filter(c => this._acogidaPendiente(c));
+    const activas = abiertas.filter(c => this._acogidaActiva(c));
+    const finalizadas = casos.filter(c => this._acogidaCerrada(c) && !this._acogidaAnulada(c));
+    const anuladas = casos.filter(c => this._acogidaAnulada(c));
+    const libres = familias.filter(f => this._capacidadEfectiva(f) === 'Libre');
+    const serie = this._seriePorFecha(casos, c => c.inicio);
+    const totalSerie = serie.reduce((n, b) => n + b.count, 0);
+    const stages = [
+      ['Activas', activas.length, '#1FC95B'],
+      ['Pendientes', pendientes.length, '#f39c12'],
+      ['Finalizadas', finalizadas.length, '#3498db'],
+      ['Anuladas', anuladas.length, '#9aa0a6']
+    ];
+    const avisos = [];
+    if (pendientes.length) {
+      avisos.push(`<div class="dash-action" role="button" tabindex="0" data-action="goHash" data-arg0="acogidas-activas">
+        <span class="dash-action-icon orange">${Icons.clock}</span>
+        <span class="dash-action-main"><span class="dash-action-title">${pendientes.length} ${pendientes.length === 1 ? 'acogida pendiente' : 'acogidas pendientes'} de activar</span><span class="dash-action-sub">Revisa la entrega y activa el caso cuando esté todo listo.</span></span>
+        <span class="dash-action-meta"><span class="estado-badge pendiente">Pendiente</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
+      </div>`);
+    }
+    const sinContrato = abiertas.filter(c => !this._contratoAcogidaDe(c.id));
+    if (sinContrato.length) {
+      avisos.push(`<div class="dash-action" role="button" tabindex="0" data-action="goHash" data-arg0="acogidas-activas">
+        <span class="dash-action-icon">${Icons.fileText}</span>
+        <span class="dash-action-main"><span class="dash-action-title">${sinContrato.length} ${sinContrato.length === 1 ? 'caso abierto sin contrato' : 'casos abiertos sin contrato'}</span><span class="dash-action-sub">El contrato de acogida es opcional, pero conviene dejarlo guardado.</span></span>
+        <span class="dash-action-meta"><span class="estado-badge en_proceso">Sin contrato</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
+      </div>`);
+    }
+    const proximas = abiertas.filter(c => {
+      const d = c.fin ? this._diasHasta(c.fin) : null;
+      return d !== null && d >= 0 && d <= 14;
+    });
+    if (proximas.length) {
+      avisos.push(`<div class="dash-action" role="button" tabindex="0" data-action="goHash" data-arg0="acogidas-activas">
+        <span class="dash-action-icon orange">${Icons.calendar}</span>
+        <span class="dash-action-main"><span class="dash-action-title">${proximas.length} ${proximas.length === 1 ? 'acogida termina' : 'acogidas terminan'} en los próximos 14 días</span><span class="dash-action-sub">Prepara el cierre o la renovación del caso.</span></span>
+        <span class="dash-action-meta"><span class="estado-badge pendiente">Próxima</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
+      </div>`);
+    }
+    const recientes = casos.slice().sort((a, b) => String(b.inicio || '').localeCompare(String(a.inicio || ''))).slice(0, 4);
+    const recientesHtml = recientes.map(c => `<div class="dash-action" role="button" tabindex="0" data-action="openAcogidaFicha" data-arg0="${this._esc(c.id)}">
+      <span class="dash-action-icon">${Icons.home}</span>
+      <span class="dash-action-main"><span class="dash-action-title">${this._esc(c.animal || 'Caso de acogida')}</span><span class="dash-action-sub">${this._esc(c.familia || 'Familia')} · desde ${this._esc(this._fmtFecha(c.inicio))}</span></span>
+      <span class="dash-action-meta"><span class="estado-badge ${this._acogidaEstadoCls(c)}">${this._esc(this._acogidaEstadoLabel(c))}</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
+    </div>`).join('');
+    const accesos = `
+      <a class="hub-card" href="#acogidas-familias"><div class="hub-card-icon">${Icons.users}</div><div class="hub-card-body"><div class="hub-card-title">Familias de acogida</div><div class="hub-card-meta">${familias.length} familias · ${libres.length} libres</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#acogidas-activas"><div class="hub-card-icon">${Icons.home}</div><div class="hub-card-body"><div class="hub-card-title">Acogidas activas</div><div class="hub-card-meta">${abiertas.length} casos abiertos · ${pendientes.length} pendientes</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#acogidas-historicas"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Históricas</div><div class="hub-card-meta">${finalizadas.length} finalizadas</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#acogidas-anuladas"><div class="hub-card-icon">${Icons.ban}</div><div class="hub-card-body"><div class="hub-card-title">Anuladas</div><div class="hub-card-meta">${anuladas.length} casos anulados</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>`;
+    el.innerHTML = `<div class="page-list-container hub-dashboard">
+      ${this._screenHead({
+        eyebrow: 'Acogidas',
+        title: 'Gestión de acogidas',
+        sub: 'Familias, casos en curso y cierres. Todo el circuito de acogida en una sola vista.',
+        pills: [
+          this._screenPill(familias.length, 'familias'),
+          this._screenPill(abiertas.length, 'casos abiertos', abiertas.length ? 'live' : ''),
+          this._screenPill(pendientes.length, 'pendientes', pendientes.length ? 'warn' : '')
+        ]
+      })}
+      <div class="dash-kpis">
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.users}</span><span class="dash-delta flat">${libres.length} libres</span></span>
+          <span class="dash-kpi-value">${familias.length}</span>
+          <span class="dash-kpi-label">Familias de acogida</span>
+          <span class="dash-kpi-foot">${familias.length - libres.length} sin plaza libre</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.home}</span><span class="dash-delta flat">en curso</span></span>
+          <span class="dash-kpi-value">${abiertas.length}</span>
+          <span class="dash-kpi-label">Casos abiertos</span>
+          <span class="dash-kpi-foot">${activas.length} activos · ${pendientes.length} pendientes</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.heart}</span><span class="dash-delta flat">en casa</span></span>
+          <span class="dash-kpi-value">${this._animalesEnAcogida().length}</span>
+          <span class="dash-kpi-label">Animales en acogida</span>
+          <span class="dash-kpi-foot">${totalSerie} acogidas iniciadas en 12 meses</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.clock}</span><span class="dash-delta flat">histórico</span></span>
+          <span class="dash-kpi-value">${finalizadas.length}</span>
+          <span class="dash-kpi-label">Acogidas finalizadas</span>
+          <span class="dash-kpi-foot">${anuladas.length} anuladas</span>
+        </div>
+      </div>
+      <div class="dash-grid">
+        <section class="dash-panel dash-panel--wide">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Acogidas iniciadas</h3><p class="dash-panel-sub">Últimos 12 meses</p></div><span class="dash-panel-total">${totalSerie}<small>casos</small></span></header>
+          <div class="dash-chart">${this._chartSvg(serie, { unit: 'caso', plural: 'casos', label: 'Acogidas iniciadas en los últimos 12 meses' })}</div>
+        </section>
+        <section class="dash-panel">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Estado de los casos</h3><p class="dash-panel-sub">${casos.length} casos registrados</p></div></header>
+          <div class="dash-donut-wrap">
+            <div class="dash-donut" style="background:${this._donaGradiente(stages)}" role="img" aria-label="Distribución de acogidas por estado">
+              <div class="dash-donut-hole"><span class="dash-donut-value">${casos.length}</span><span class="dash-donut-label">casos</span></div>
+            </div>
+            <ul class="dash-legend">${stages.map(([label, n, color]) => `<li class="dash-legend-item"><span class="dash-legend-dot" style="background:${color}"></span><span class="dash-legend-label">${label}</span><span class="dash-legend-value">${n}</span></li>`).join('')}</ul>
+          </div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Alertas de acogida</h3><p class="dash-panel-sub">Lo que necesita seguimiento</p></div></header>
+          <div class="dash-actions">${avisos.join('') || `<div class="dash-action-empty">Sin alertas. Todas las acogidas al día.</div>`}</div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Accesos</h3><p class="dash-panel-sub">Familias y casos por estado</p></div></header>
+          <div class="hub-grid hub-grid--four hub-panel-grid">${accesos}</div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Últimos casos</h3><p class="dash-panel-sub">Actividad reciente de acogida</p></div><a class="dash-panel-link" href="#acogidas-activas">Ver todos ${Icons.chevronRight}</a></header>
+          <div class="dash-actions">${recientesHtml || `<div class="dash-action-empty">Aún no hay casos de acogida.</div>`}</div>
+        </section>
+      </div>
+    </div>`;
+  },
+
   // ==================== ACOGIDAS CRUD ====================
   async renderAcogidas(el) {
     await Promise.all([
@@ -6399,12 +6668,12 @@ const Dashboard = {
 
   showFamiliaForm(data) {
     const isEdit = !!data;
-    this._renderForm('acogidas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Familia Acogedora</h3><form data-submit="saveFamilia" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
+    this._renderForm('acogidas-familias', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Familia Acogedora</h3><form data-submit="saveFamilia" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
       <div class="form-row"><div class="form-group"><label for="fa-nombre">Nombre *</label><input type="text" id="fa-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="fa-email">Email *</label><input type="email" id="fa-email" value="${this._esc(data?.email||'')}" required></div></div>
       <div class="form-row"><div class="form-group"><label for="fa-telefono">Telefono</label><input type="text" id="fa-telefono" value="${this._esc(data?.telefono||'')}"></div><div class="form-group"><label for="fa-ubicacion">Ubicacion *</label><input type="text" id="fa-ubicacion" value="${this._esc(data?.ubicacion||'')}" required></div></div>
       <div class="form-row"><div class="form-group"><label for="fa-especialidad">Especialidad</label><input type="text" id="fa-especialidad" value="${this._esc(data?.especialidad||'')}" placeholder="Ej: Gatos, Perros pequenos"></div><div class="form-group"><label for="fa-max">Max animales</label><input type="number" id="fa-max" value="${this._esc(data?.max_capacity||2)}" min="1"></div></div>
       <div class="form-group"><label for="fa-notas">Notas</label><textarea id="fa-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="acogidas">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="acogidas-familias">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
     </form></div>`);
   },
 
@@ -6447,9 +6716,9 @@ const Dashboard = {
       return;
     }
     finGuardar();
-    this.cancelForm('acogidas');
+    this.cancelForm('acogidas-familias');
     if (isEdit) this.viewFosterFamily(id);
-    else this.renderAcogidas(document.getElementById('page-acogidas'));
+    else this.renderAcogidas(document.getElementById('page-acogidas-familias'));
     this.showSnackbar(isEdit ? 'Familia actualizada' : 'Familia creada', 'success');
   },
 
@@ -6461,7 +6730,7 @@ const Dashboard = {
     const casos = (this.acogidas || []).filter(c => String(c.familia_id) === String(id));
     const activos = casos.filter(c => c && !this._acogidaCerrada(c));
     const cerrados = casos.filter(c => c && this._acogidaCerrada(c));
-    this._showDetail('acogidas', f.nombre, `
+    this._showDetail('acogidas-familias', f.nombre, `
       <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="showFamiliaFormById" data-arg0="${f.id}">${Icons.pencil} Editar</button>
         <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list"><button type="button" class="btn btn-danger btn-sm" data-action="deleteFamilia" data-arg0="${f.id}">${Icons.trash} Eliminar</button></div></details>
@@ -6508,8 +6777,8 @@ const Dashboard = {
     }
     this.familias = this.familias.filter(f => f.id !== id);
     this.saveLocal();
-    this._hideDetail('acogidas');
-    this.renderAcogidas(document.getElementById('page-acogidas'));
+    this._hideDetail('acogidas-familias');
+    this.renderAcogidas(document.getElementById('page-acogidas-familias'));
     this.showSnackbar('Familia eliminada; sus acogidas quedan en el historial', 'success');
   
     } finally {
@@ -6699,7 +6968,8 @@ const Dashboard = {
 
   // Tarjeta de caso de acogida con foto del animal, familia, progreso y
   // estado del contrato opcional. Mantiene las acciones de fase y cierre.
-  _acogidaCardHtml(c) {
+  _acogidaCardHtml(c, pageId) {
+    const detallePagina = pageId || this._acogidaPage || 'acogidas-activas';
     const a = c.animal_id ? this._byId(this.animales || [], c.animal_id) : null;
     const foto = a ? this._fotoSrc(a, 'w200') : '';
     const guardado = this._contratoAcogidaDe(c.id);
@@ -6721,7 +6991,7 @@ const Dashboard = {
       <div class="acogida-card-actions">
         ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-sm btn-outline-green" data-action="showActivarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.checkCircle} Activar acogida</button>` : ''}
         ${!cerrada ? `<button type="button" class="btn btn-sm ${c.fase === 'en_casa' ? 'btn-primary' : 'btn-outline-green'}" data-action="showCerrarAcogidaForm" data-arg0="${c.id}">${Icons.check} Cerrar acogida</button>` : ''}
-        <button type="button" class="btn btn-sm btn-outline-green" data-action="viewAcogida" data-arg0="${this._esc(c.id)}">${Icons.eye} Ver caso</button>
+        <button type="button" class="btn btn-sm btn-outline-green" data-action="viewAcogida" data-arg0="${this._esc(c.id)}" data-arg1="${this._esc(detallePagina)}">${Icons.eye} Ver caso</button>
         <details class="action-menu"><summary class="btn btn-sm btn-outline-green" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
           <button type="button" class="btn btn-sm btn-outline-green" data-action="showContratoAcogida" data-arg0="${this._esc(c.id)}">${snapshot ? Icons.checkCircle : Icons.fileText} ${snapshot ? 'Contrato guardado' : 'Contrato de acogida'}</button>
         </div></details>
@@ -6731,50 +7001,73 @@ const Dashboard = {
   },
 
   async renderAcogidasActivas(el) {
+    const id = el && el.id;
+    const modo = id === 'page-acogidas-historicas' ? 'historicas' : id === 'page-acogidas-anuladas' ? 'anuladas' : 'activas';
+    return this.renderAcogidasLista(el, modo);
+  },
+
+  async renderAcogidasLista(el, modo) {
     await Promise.all([
       this._loadList('animales', () => API.getAnimales()),
       this._loadList('familias', () => API.getFamilias()),
       this._loadListBestEffort('acogidas', () => API.getAcogidas()),
       this._loadListBestEffort('contratos', () => API.getContratos())
     ]);
+    const cfg = {
+      activas: {
+        page: 'acogidas-activas', eyebrow: 'Seguimiento', title: 'Acogidas activas',
+        sub: 'Casos en curso, entregas y contratos de acogida.',
+        empty: 'Sin acogidas activas', emptySub: 'Aprueba una encuesta de acogida y asigna un animal desde su ficha.'
+      },
+      historicas: {
+        page: 'acogidas-historicas', eyebrow: 'Historial', title: 'Acogidas históricas',
+        sub: 'Casos finalizados que se conservan como trazabilidad del animal y de la familia.',
+        empty: 'Sin acogidas históricas', emptySub: 'Cuando cierres una acogida como finalizada aparecerá aquí.'
+      },
+      anuladas: {
+        page: 'acogidas-anuladas', eyebrow: 'Historial', title: 'Acogidas anuladas',
+        sub: 'Casos que no llegaron a producirse y se conservan con su motivo de cierre.',
+        empty: 'Sin acogidas anuladas', emptySub: 'Los casos anulados se mantienen en el historial, no se borran.'
+      }
+    }[modo] || null;
+    if (!cfg) return this.renderAcogidasLista(el, 'activas');
+    this._acogidaPage = cfg.page;
     const casos = (this.acogidas || []).slice().reverse();
-    const filtro = this._currentAcogidaFilter;
     const abiertas = casos.filter(c => !this._acogidaCerrada(c));
-    const cerradas = casos.filter(c => this._acogidaCerrada(c));
-    const visibles = filtro === 'todas' ? casos : (filtro === 'cerradas' ? cerradas : abiertas);
-    // En curso solo hay entrega y en casa: lo cerrado se cuenta aparte.
+    const pendientes = abiertas.filter(c => this._acogidaPendiente(c));
+    const finalizadas = casos.filter(c => this._acogidaCerrada(c) && !this._acogidaAnulada(c));
+    const anuladas = casos.filter(c => this._acogidaAnulada(c));
+    const visibles = modo === 'activas' ? abiertas : (modo === 'historicas' ? finalizadas : anuladas);
     const fases = ['entrega', 'en_casa'];
     const faseLabel = { entrega: 'Entrega', en_casa: 'En casa' };
+    const pipeline = modo === 'activas' ? `<div class="card pipeline-card" style="margin-bottom:16px"><div class="card-body">
+      <div class="pipeline" role="list" aria-label="Casos por fase">${fases.map(ff => {
+        const n = abiertas.filter(c => c.fase === ff).length;
+        return `<div class="pipeline-step${n ? ' is-active' : ''}" role="listitem"><span class="pipeline-value">${n}</span><span class="pipeline-label">${faseLabel[ff]}</span></div>`;
+      }).join('')}<div class="pipeline-step${pendientes.length ? ' is-active' : ''}" role="listitem"><span class="pipeline-value">${pendientes.length}</span><span class="pipeline-label">Pendientes</span></div></div>
+    </div></div>` : '';
+    const pills = modo === 'activas'
+      ? [
+        this._screenPill(abiertas.length, 'en curso', abiertas.length ? 'live' : ''),
+        this._screenPill(pendientes.length, 'pendientes', pendientes.length ? 'warn' : ''),
+        this._screenPill(abiertas.filter(c => this._acogidaActiva(c)).length, 'en casa')
+      ]
+      : [
+        this._screenPill(visibles.length, modo === 'historicas' ? 'finalizadas' : 'anuladas'),
+        this._screenPill(casos.length, 'casos en total'),
+        this._screenPill(abiertas.length, 'abiertos')
+      ];
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({
-          eyebrow: 'Seguimiento',
-          title: 'Acogidas activas',
-          sub: 'Casos en curso, cierres y contratos de acogida.',
-          pills: [
-            this._screenPill(abiertas.length, 'en curso', abiertas.length ? 'live' : ''),
-            this._screenPill(cerradas.length, 'cerradas'),
-            this._screenPill(casos.length, 'casos en total')
-          ]
+          eyebrow: cfg.eyebrow,
+          title: cfg.title,
+          sub: cfg.sub,
+          pills
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} casos</span><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial">${Icons.helpCircle} Guia</button></div>
-        <div class="filters-bar screen-toolbar"><div class="filter-row">
-          <select aria-label="Filtrar casos de acogida" data-change="onAcogidaFilterChange" data-cpass="el">
-            <option value="abiertas" ${filtro==='abiertas'?'selected':''}>En curso (${abiertas.length})</option>
-            <option value="cerradas" ${filtro==='cerradas'?'selected':''}>Cerradas (${cerradas.length})</option>
-            <option value="todas" ${filtro==='todas'?'selected':''}>Todas (${casos.length})</option>
-          </select>
-        </div></div>
-        <div class="card pipeline-card" style="margin-bottom:16px"><div class="card-body">
-          <div class="pipeline" role="list" aria-label="Casos por fase">${fases.map(ff => {
-            const n = abiertas.filter(c => c.fase === ff).length;
-            return `<div class="pipeline-step${n ? ' is-active' : ''}" role="listitem">
-              <span class="pipeline-value">${n}</span>
-              <span class="pipeline-label">${faseLabel[ff]}</span>
-            </div>`;
-          }).join('')}${cerradas.length ? `<div class="pipeline-step is-active" role="listitem"><span class="pipeline-value">${cerradas.length}</span><span class="pipeline-label">Cerradas</span></div>` : ''}</div>
-        </div></div>
-        <div class="response-list">${visibles.length ? visibles.map(c => this._acogidaCardHtml(c)).join('') : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.home}</div><h3>${filtro === 'cerradas' ? 'Sin acogidas cerradas' : 'Sin acogidas activas'}</h3><p>${filtro === 'cerradas' ? 'Cuando cierres un caso quedará aquí como historial.' : 'Aprueba una encuesta de acogida y asigna un animal desde su ficha.'}</p></div>`}
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} casos</span><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial">${Icons.helpCircle} Guía</button></div>
+        ${pipeline}
+        <div class="response-list">${visibles.length ? visibles.map(c => this._acogidaCardHtml(c, cfg.page)).join('') : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.home}</div><h3>${cfg.empty}</h3><p>${cfg.emptySub}</p></div>`}
         </div>
       </div>
       <div class="page-detail-container"></div>`;
@@ -6784,14 +7077,20 @@ const Dashboard = {
   // Ficha del caso de acogida: mismo lenguaje que la de adopcion (hero,
   // progreso, siguiente paso y notas con autor) para no tener que adivinar el
   // estado desde una tarjeta.
+  _acogidaPageId() {
+    return this._acogidaPage || 'acogidas-activas';
+  },
+
   async viewAcogida(id, opts) {
     const c = this._byId(this.acogidas || [], id);
     if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
+    const pageId = (typeof opts === 'string' ? opts : (opts && opts.page)) || this._acogidaPageId();
+    this._acogidaPage = pageId;
     const detailKey = 'acogida:' + id;
     const faltan = ['animales', 'familias', 'contratos'].filter(k => !this._loaded[k]);
     if (faltan.length && !(opts && opts.ready)) {
       this._ensureListas(faltan).then(() => {
-        if (this._detailVigente('acogidas-activas', detailKey)) this.viewAcogida(id, { ready: true });
+        if (this._detailVigente(pageId, detailKey)) this.viewAcogida(id, { ready: true, page: pageId });
       }).catch(() => {});
     }
     const a = c.animal_id ? this._byId(this.animales, c.animal_id) : null;
@@ -6804,7 +7103,7 @@ const Dashboard = {
     const cerrada = this._acogidaCerrada(c);
     const anulada = this._acogidaAnulada(c);
     const finalizada = cerrada && !anulada;
-    this._showDetail('acogidas-activas', c.animal || 'Caso de acogida', `
+    this._showDetail(pageId, c.animal || 'Caso de acogida', `
       <div class="proceso-hero">
         <div class="proceso-hero-foto">${foto ? `<img src="${this._esc(foto)}" alt="${this._esc(c.animal)}">` : Icons.home}</div>
         <div class="proceso-hero-info">
@@ -6934,8 +7233,8 @@ const Dashboard = {
       // Deploy fluido: acogida activa cambia foster.active en la web.
       try { await API.dispararDeployAcogida(); } catch (err) { /* throttled */ }
       this.closeFormModal();
-      const abierta = this._detailVigente('acogidas-activas', 'acogida:' + id);
-      await this.renderAcogidasActivas(document.getElementById('page-acogidas-activas'));
+      const abierta = this._detailVigente(this._acogidaPageId(), 'acogida:' + id);
+      await this.renderAcogidasActivas(document.getElementById('page-' + this._acogidaPageId()));
       if (abierta) this.viewAcogida(id, { ready: true });
       this._regLog('acogida', 'Acogida activada de ' + (c.animal || 'animal'), 'acogida', c.id);
       this.showSnackbar('Acogida activada: el animal aparece en la web', 'success');
@@ -6963,8 +7262,8 @@ const Dashboard = {
       // Persistir el cambio de fase (antes se perdia al recargar).
       await this._updateLocalYApi('acogidas', c);
       this.saveLocal();
-      const abierta = this._detailVigente('acogidas-activas', 'acogida:' + id);
-      await this.renderAcogidasActivas(document.getElementById('page-acogidas-activas'));
+      const abierta = this._detailVigente(this._acogidaPageId(), 'acogida:' + id);
+      await this.renderAcogidasActivas(document.getElementById('page-' + this._acogidaPageId()));
       if (abierta) this.viewAcogida(id, { ready: true });
       this.showSnackbar('Fase actualizada: en casa', 'success');
     } finally {
@@ -7109,10 +7408,10 @@ const Dashboard = {
       }
       this.saveLocal();
       this.closeFormModal();
-      const abierta = this._detailVigente('acogidas-activas', 'acogida:' + id);
+      const abierta = this._detailVigente(this._acogidaPageId(), 'acogida:' + id);
       try { await API.dispararDeployAcogida(); } catch (err) { /* throttled */ }
-      await this.renderAcogidasActivas(document.getElementById('page-acogidas-activas'));
-      if (abierta) this.viewAcogida(id, { ready: true });
+      await this.renderAcogidasActivas(document.getElementById('page-' + this._acogidaPageId()));
+      if (abierta) this.viewAcogida(id, { ready: true, page: this._acogidaPageId() });
       this._regLog('acogida', (resultado === 'cancelada' ? 'Acogida cancelada de ' : 'Acogida finalizada de ') + (c.animal || 'animal'), 'acogida', c.id);
       if (!estadoOk) this.showSnackbar('Acogida cerrada, pero no se pudo actualizar el estado de la solicitud.', 'warning');
       else this.showSnackbar(resultado === 'cancelada' ? 'Acogida cancelada: el caso queda en el historial' : 'Acogida finalizada: el caso queda en el historial', 'success');
@@ -7515,52 +7814,182 @@ const Dashboard = {
   // `showCerrarAcogidaForm` y quedan como historial del animal y de la familia.
   // El endpoint `delete-acogida` se conserva solo para reparaciones manuales.
 
+  // ==================== ADOPCIONES · HUB ====================
+  async renderAdopcionesHub(el) {
+    await Promise.all([
+      this._loadList('adopciones', () => API.getAdopciones()),
+      this._ensureListas(['contratos', 'animales', 'seguimientos'])
+    ]);
+    const all = this.adopciones || [];
+    const activos = all.filter(p => !this._adopcionCerrada(p));
+    const historicos = all.filter(p => this._adopcionCerrada(p) && p.desenlace !== 'anulado');
+    const anulados = all.filter(p => p.desenlace === 'anulado');
+    const finalizados = historicos.filter(p => p.desenlace === 'finalizada').length;
+    const devueltos = historicos.filter(p => p.desenlace === 'devuelto').length;
+    const fases = this._fasesAdopcion();
+    const colores = ['#9aa0a6', '#3498db', '#8b5cf6', '#f39c12', '#0ea5e9', '#1FC95B', '#0A431E'];
+    const stages = fases.map((f, i) => [f, activos.filter(p => p.fase === f).length, colores[i] || '#9aa0a6']);
+    const serie = this._seriePorFecha(all, p => p.fecha);
+    const totalSerie = serie.reduce((n, b) => n + b.count, 0);
+    const mes = this._cuentaMes(all, p => p.fecha);
+    const avisos = this._adopcionAvisos(4);
+    const recientes = activos.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''))).slice(0, 4);
+    const recientesHtml = recientes.map(p => `<div class="dash-action" role="button" tabindex="0" data-action="openAdopcionFicha" data-arg0="${this._esc(p.id)}">
+      <span class="dash-action-icon">${Icons.heart}</span>
+      <span class="dash-action-main"><span class="dash-action-title">${this._esc(p.animal || 'Proceso')}</span><span class="dash-action-sub">${this._esc(p.adoptante || 'Sin adoptante')} · ${this._esc(p.fase || '')}</span></span>
+      <span class="dash-action-meta"><span class="estado-badge ${p.fase === 'Contrato' ? 'en_proceso' : 'pendiente'}">${this._esc(p.fase || '—')}</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
+    </div>`).join('');
+    const accesos = `
+      <a class="hub-card" href="#adopciones-activas"><div class="hub-card-icon">${Icons.activity}</div><div class="hub-card-body"><div class="hub-card-title">Activos</div><div class="hub-card-meta">${activos.length} procesos en curso</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#adopciones-historicas"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Históricos</div><div class="hub-card-meta">${finalizados} finalizados · ${devueltos} devueltos</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#adopciones-anuladas"><div class="hub-card-icon">${Icons.ban}</div><div class="hub-card-body"><div class="hub-card-title">Anulados</div><div class="hub-card-meta">${anulados.length} casos anulados</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>`;
+    el.innerHTML = `<div class="page-list-container hub-dashboard">
+      ${this._screenHead({
+        eyebrow: 'Adopciones',
+        title: 'Gestión de adopciones',
+        sub: 'Embudo completo: solicitudes, entregas, seguimiento y cierres.',
+        pills: [
+          this._screenPill(activos.length, 'activos', activos.length ? 'live' : ''),
+          this._screenPill(historicos.length, 'históricos'),
+          this._screenPill(anulados.length, 'anulados', anulados.length ? 'warn' : '')
+        ]
+      })}
+      <div class="dash-kpis">
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.activity}</span><span class="dash-delta flat">en curso</span></span>
+          <span class="dash-kpi-value">${activos.length}</span>
+          <span class="dash-kpi-label">Procesos activos</span>
+          <span class="dash-kpi-foot">${activos.filter(p => p.fase === 'Prueba').length} en prueba · ${activos.filter(p => p.fase === 'Seguimiento').length} en seguimiento</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.trendingUp}</span><span class="dash-delta ${this._deltaInfo(mes.cur, mes.prev).cls}">${this._deltaInfo(mes.cur, mes.prev).text}</span></span>
+          <span class="dash-kpi-value">${mes.cur}</span>
+          <span class="dash-kpi-label">Altas este mes</span>
+          <span class="dash-kpi-foot">${mes.prev} el mes pasado</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.checkCircle}</span><span class="dash-delta flat">histórico</span></span>
+          <span class="dash-kpi-value">${historicos.length}</span>
+          <span class="dash-kpi-label">Procesos históricos</span>
+          <span class="dash-kpi-foot">${finalizados} finalizados · ${devueltos} devueltos</span>
+        </div>
+        <div class="dash-kpi dash-kpi--static">
+          <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.ban}</span><span class="dash-delta flat">cerrados</span></span>
+          <span class="dash-kpi-value">${anulados.length}</span>
+          <span class="dash-kpi-label">Procesos anulados</span>
+          <span class="dash-kpi-foot">${totalSerie} procesos en 12 meses</span>
+        </div>
+      </div>
+      <div class="dash-grid">
+        <section class="dash-panel dash-panel--wide">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Altas de procesos</h3><p class="dash-panel-sub">Últimos 12 meses</p></div><span class="dash-panel-total">${totalSerie}<small>procesos</small></span></header>
+          <div class="dash-chart">${this._chartSvg(serie, { unit: 'proceso', plural: 'procesos', label: 'Procesos de adopción iniciados en los últimos 12 meses' })}</div>
+        </section>
+        <section class="dash-panel">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Procesos activos por fase</h3><p class="dash-panel-sub">${activos.length} en curso</p></div></header>
+          <div class="dash-donut-wrap">
+            <div class="dash-donut" style="background:${this._donaGradiente(stages)}" role="img" aria-label="Distribución de procesos activos por fase">
+              <div class="dash-donut-hole"><span class="dash-donut-value">${activos.length}</span><span class="dash-donut-label">activos</span></div>
+            </div>
+            <ul class="dash-legend">${stages.map(([label, n, color]) => `<li class="dash-legend-item"><span class="dash-legend-dot" style="background:${color}"></span><span class="dash-legend-label">${this._esc(label)}</span><span class="dash-legend-value">${n}</span></li>`).join('')}</ul>
+          </div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Pruebas y seguimiento</h3><p class="dash-panel-sub">Avisos de los procesos abiertos</p></div><a class="dash-panel-link" href="#adopciones-activas">Ver activos ${Icons.chevronRight}</a></header>
+          <div class="dash-actions">${this._adopcionAvisosHtml(avisos)}</div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Accesos</h3><p class="dash-panel-sub">Procesos por estado</p></div></header>
+          <div class="hub-grid hub-panel-grid">${accesos}</div>
+        </section>
+        <section class="dash-panel dash-panel--full">
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Últimos procesos activos</h3><p class="dash-panel-sub">Casos abiertos recientes</p></div><a class="dash-panel-link" href="#adopciones-activas">Ver todos ${Icons.chevronRight}</a></header>
+          <div class="dash-actions">${recientesHtml || `<div class="dash-action-empty">Sin procesos activos ahora mismo.</div>`}</div>
+        </section>
+      </div>
+    </div>`;
+  },
+
   // ==================== ADOPCIONES CRUD ====================
   async renderAdopciones(el) {
+    const id = el && el.id;
+    const modo = id === 'page-adopciones-historicas' ? 'historicos' : id === 'page-adopciones-anuladas' ? 'anulados' : 'activos';
+    return this.renderAdopcionesLista(el, modo);
+  },
+
+  async renderAdopcionesLista(el, modo) {
     await Promise.all([
       this._loadList('adopciones', () => API.getAdopciones()),
       this._ensureListas(['contratos', 'animales'])
     ]);
+    const cfg = {
+      activos: {
+        page: 'adopciones-activas', eyebrow: 'Adopciones', title: 'Adopciones activas',
+        sub: 'Casos abiertos: de la solicitud a la entrega y el seguimiento.',
+        empty: 'Sin procesos activos', emptySub: 'Las solicitudes aprobadas aparecen aquí al asignarles un animal.'
+      },
+      historicos: {
+        page: 'adopciones-historicas', eyebrow: 'Historial', title: 'Adopciones históricas',
+        sub: 'Procesos finalizados y devueltos que se conservan como trazabilidad.',
+        empty: 'Sin procesos históricos', emptySub: 'Cuando cierres una adopción aparecerá aquí.'
+      },
+      anulados: {
+        page: 'adopciones-anuladas', eyebrow: 'Historial', title: 'Adopciones anuladas',
+        sub: 'Casos anulados con su motivo, conservados para consulta.',
+        empty: 'Sin procesos anulados', emptySub: 'Los casos anulados no se borran: quedan en el historial.'
+      }
+    }[modo] || null;
+    if (!cfg) return this.renderAdopcionesLista(el, 'activos');
+    this._adopcionPage = cfg.page;
+    this._adopcionModo = modo;
+    const all = this.adopciones || [];
+    const activos = all.filter(p => !this._adopcionCerrada(p));
+    const historicos = all.filter(p => this._adopcionCerrada(p) && p.desenlace !== 'anulado');
+    const anulados = all.filter(p => p.desenlace === 'anulado');
+    const lista = modo === 'activos' ? activos : (modo === 'historicos' ? historicos : anulados);
     const fases = this._fasesAdopcion();
-    const adopcionados = this.adopciones.filter(p => p.fase === 'Entrega' || p.fase === 'Prueba' || p.fase === 'Seguimiento').length;
+    const pipeline = modo === 'activos' ? `<div class="card pipeline-card" style="margin-bottom:16px"><div class="card-body">
+      <div class="pipeline" role="list" aria-label="Procesos por fase">${fases.map(f => {
+        const count = activos.filter(p => p.fase === f).length;
+        return `<div class="pipeline-step${count ? ' is-active' : ''}" role="listitem"><span class="pipeline-value">${count}</span><span class="pipeline-label">${this._esc(f)}</span></div>`;
+      }).join('')}</div>
+    </div></div>` : '';
+    const pills = modo === 'activos'
+      ? [
+        this._screenPill(activos.length, 'activos', activos.length ? 'live' : ''),
+        this._screenPill(activos.filter(p => p.fase === 'Prueba').length, 'en prueba'),
+        this._screenPill(activos.filter(p => p.fase === 'Seguimiento').length, 'en seguimiento')
+      ]
+      : [
+        this._screenPill(lista.length, modo === 'historicos' ? 'históricos' : 'anulados'),
+        this._screenPill(all.length, 'procesos en total'),
+        this._screenPill(activos.length, 'activos')
+      ];
+    const accion = modo === 'activos'
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="showAdopcionForm">${Icons.plus} Nueva</button>`
+      : `<a class="btn btn-outline-green btn-sm" href="#adopciones-activas">Ver activos ${Icons.arrowRight}</a>`;
     el.innerHTML = `
       <div class="page-list-container">
-        ${this._screenHead({
-          eyebrow: 'Adopciones',
-          title: 'Procesos de adopción',
-          sub: 'Embudo completo: desde la solicitud hasta el seguimiento post-adopción.',
-          pills: [
-            this._screenPill(this.adopciones.length, 'procesos'),
-            this._screenPill(adopcionados, 'en entrega o seguimiento', adopcionados ? 'live' : ''),
-            this._screenPill(this.adopciones.length - adopcionados, 'en fases previas')
-          ]
-        })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${this.adopciones.length} procesos</span><button type="button" class="btn btn-primary btn-sm" data-action="showAdopcionForm">${Icons.plus} Nueva</button></div>
-      <div class="card pipeline-card" style="margin-bottom:16px"><div class="card-body">
-        <div class="pipeline" role="list" aria-label="Procesos por fase">${fases.map(f=>{
-          const count = this.adopciones.filter(p=>p.fase===f).length;
-          return `<div class="pipeline-step${count?' is-active':''}" role="listitem">
-            <span class="pipeline-value">${count}</span>
-            <span class="pipeline-label">${this._esc(f)}</span>
-          </div>`;
-        }).join('')}</div>
-      </div></div>
-      <div id="adopciones-form-container"></div>
-      <div class="response-list">${this.adopciones.length ? this.adopciones.map(p => this._adopcionCardHtml(p)).join('') : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.heart}</div><h3>Aun no hay procesos de adopcion</h3><p>Las solicitudes aprobadas apareceran aqui al asignarles un animal.</p></div>`}</div>
+        ${this._screenHead({ eyebrow: cfg.eyebrow, title: cfg.title, sub: cfg.sub, pills })}
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${lista.length} procesos</span>${accion}</div>
+        ${pipeline}
+        <div id="adopciones-form-container"></div>
+        <div class="response-list">${lista.length ? lista.map(p => this._adopcionCardHtml(p, cfg.page)).join('') : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.heart}</div><h3>${cfg.empty}</h3><p>${cfg.emptySub}</p></div>`}</div>
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(el.querySelector('.response-list'));
   },
 
   // Tarjeta de proceso con foto del animal, estado del contrato y progreso.
-  _adopcionCardHtml(p) {
+  _adopcionCardHtml(p, pageId) {
+    const detallePagina = pageId || this._adopcionPage || 'adopciones-activas';
     const av = p.animal_id ? this._byId(this.animales || [], p.animal_id) : null;
     const foto = av ? this._fotoSrc(av, 'w200') : '';
     const ct = this._contratoDeAdopcion(p.id);
     const prog = this._faseProgreso(p);
     const finalizada = p.desenlace === 'finalizada';
     const faseCls = finalizada ? 'aprobada' : ((p.desenlace === 'devuelto' || p.desenlace === 'anulado') ? 'descartada' : (p.fase === 'Contrato' ? 'en_proceso' : 'pendiente'));
-    return `<div class="response-card proceso-card" role="button" tabindex="0" data-action="viewAdopcion" data-arg0="${p.id}">
+    return `<div class="response-card proceso-card" role="button" tabindex="0" data-action="viewAdopcion" data-arg0="${p.id}" data-arg1="${this._esc(detallePagina)}">
       <div class="response-card-header">
         <div class="response-avatar proceso-avatar">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="response-info">
@@ -7577,14 +8006,14 @@ const Dashboard = {
     const isEdit = !!data;
     const fases = this._fasesAdopcion();
     await this._ensureListas(['animales']);
-    this._renderForm('adopciones', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopcion</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
+    this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopcion</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
       <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max (Labrador)"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
       <div class="form-group"><label for="ad-animal-id">Vincular animal (reserva estado)</label><select id="ad-animal-id" data-change="_vincularAnimalTexto"><option value="">Sin vincular (solo texto)</option>${this._ordenaUrgentes(this.animales).map(a=>`<option value="${this._esc(a.id)}" ${String(data?.animal_id||'')===String(a.id)?'selected':''}>${this._esPrioritario(a)?'URGENTE · ':''}${this._esc(a.nombre)} · ${this._esc(a.especie||'')}</option>`).join('')}</select></div>
       <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Telefono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>
       <div class="form-row"><div class="form-group"><label for="ad-fecha">Fecha de inicio</label><input type="date" id="ad-fecha" value="${this._esc(data?.fecha || this._hoyInput())}"></div><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${data?.fase===f?'selected':''}>${f}</option>`).join('')}</select></div></div>
       <div class="form-group"><label for="ad-estado">Estado</label><input type="text" id="ad-estado" value="${this._esc(data?.estado||'')}" placeholder="Descripcion del estado actual"></div>
       <div class="form-group"><label for="ad-notas">Notas</label><textarea id="ad-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="adopciones">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="adopciones-activas">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
     </form></div>`);
   },
 
@@ -7632,9 +8061,9 @@ const Dashboard = {
       return;
     }
     finGuardar();
-    this.cancelForm('adopciones');
-    if (isEdit) this.viewAdopcion(id);
-    else this.renderAdopciones(document.getElementById('page-adopciones'));
+    this.cancelForm('adopciones-activas');
+    if (isEdit) this.viewAdopcion(id, { page: 'adopciones-activas' });
+    else this.renderAdopciones(document.getElementById('page-adopciones-activas'));
     this.showSnackbar(isEdit ? 'Adopcion actualizada' : 'Adopcion creada', 'success');
   },
 
@@ -7743,6 +8172,8 @@ const Dashboard = {
   async viewAdopcion(id, opts) {
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado (id ' + id + '). Recarga la lista.', 'warning'); return; }
+    const pageId = (typeof opts === 'string' ? opts : (opts && opts.page)) || this._adopcionPage || 'adopciones-activas';
+    this._adopcionPage = pageId;
     const detailKey = 'adopcion:' + id;
     const faltan = ['contratos', 'seguimientos', 'animales', 'historialFasesAdopcion', 'notas'].filter(k => !this._loaded[k]);
     if (faltan.length && !(opts && opts.ready)) {
@@ -7754,7 +8185,7 @@ const Dashboard = {
         ...faltan.filter(k => k !== 'notas').map(k => this._ensureListas([k]).catch(() => {})),
         faltan.indexOf('notas') !== -1 ? this.loadNotas().catch(() => {}) : Promise.resolve()
       ]).then(() => {
-        if (this._detailVigente('adopciones', detailKey)) this.viewAdopcion(id, { ready: true });
+        if (this._detailVigente(pageId, detailKey)) this.viewAdopcion(id, { ready: true, page: pageId });
       }).catch(() => {});
     }
     const fases = this._fasesAdopcion();
@@ -7828,7 +8259,7 @@ const Dashboard = {
         </div></div></details>`
       : '';
 
-    this._showDetail('adopciones', p.animal, `
+    this._showDetail(pageId, p.animal, `
       <div class="proceso-hero">
         <div class="proceso-hero-foto">${foto ? `<img src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="proceso-hero-info">
@@ -8999,8 +9430,8 @@ const Dashboard = {
         const solicitudOk = await this._cerrarCesionAyuntamiento(p, fecha, nota);
         finGuardar();
         this.closeFormModal();
-        const abiertaC = this._detailVigente('adopciones', 'adopcion:' + id);
-        const listaC = document.getElementById('page-adopciones');
+        const abiertaC = this._detailVigente(this._adopcionPageId(), 'adopcion:' + id);
+        const listaC = document.getElementById('page-' + this._adopcionPageId());
         if (listaC) await this.renderAdopciones(listaC);
         if (abiertaC) this.viewAdopcion(id, { ready: true });
         if (!solicitudOk) this.showSnackbar('Caso cerrado y cedido al Ayuntamiento, pero no se pudo actualizar la solicitud de origen.', 'warning');
@@ -9016,8 +9447,8 @@ const Dashboard = {
       this.saveLocal();
       finGuardar();
       this.closeFormModal();
-      const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
-      const lista = document.getElementById('page-adopciones');
+      const abierta = this._detailVigente(this._adopcionPageId(), 'adopcion:' + id);
+      const lista = document.getElementById('page-' + this._adopcionPageId());
       if (lista) await this.renderAdopciones(lista);
       if (abierta) this.viewAdopcion(id, { ready: true });
       this.showSnackbar('Fase actualizada: ' + newFase, 'success');
@@ -9086,8 +9517,8 @@ const Dashboard = {
       this.saveLocal();
       finGuardar();
       this.closeFormModal();
-      const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
-      const lista = document.getElementById('page-adopciones');
+      const abierta = this._detailVigente(this._adopcionPageId(), 'adopcion:' + id);
+      const lista = document.getElementById('page-' + this._adopcionPageId());
       if (lista) await this.renderAdopciones(lista);
       if (abierta) this.viewAdopcion(id, { ready: true });
       this.showSnackbar('Fase actualizada: ' + prev, 'success');
@@ -9138,8 +9569,8 @@ const Dashboard = {
     this.saveLocal();
     finGuardar();
     this.closeFormModal();
-    const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
-    const lista = document.getElementById('page-adopciones');
+    const abierta = this._detailVigente(this._adopcionPageId(), 'adopcion:' + id);
+    const lista = document.getElementById('page-' + this._adopcionPageId());
     if (lista) await this.renderAdopciones(lista);
     if (abierta) this.viewAdopcion(id, { ready: true }); else this.viewAdopcion(id);
     this._regLog('adopcion', 'Devolución registrada (' + (p.animal || '') + ')', 'adopcion', id);
@@ -9311,8 +9742,8 @@ const Dashboard = {
       this.saveLocal();
       finGuardar();
       this.closeFormModal();
-      const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
-      const lista = document.getElementById('page-adopciones');
+      const abierta = this._detailVigente(this._adopcionPageId(), 'adopcion:' + id);
+      const lista = document.getElementById('page-' + this._adopcionPageId());
       if (lista) await this.renderAdopciones(lista);
       if (abierta) this.viewAdopcion(id, { ready: true }); else this.viewAdopcion(id);
       this.showSnackbar('Caso anulado. Animal disponible de nuevo.', 'success');
@@ -9406,8 +9837,8 @@ const Dashboard = {
       const solicitudOk = await this._cerrarCesionAyuntamiento(p, fecha, nota);
       finGuardar();
       this.closeFormModal();
-      const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
-      const lista = document.getElementById('page-adopciones');
+      const abierta = this._detailVigente(this._adopcionPageId(), 'adopcion:' + id);
+      const lista = document.getElementById('page-' + this._adopcionPageId());
       if (lista) await this.renderAdopciones(lista);
       if (abierta) this.viewAdopcion(id, { ready: true }); else this.viewAdopcion(id);
       if (!solicitudOk) this.showSnackbar('Caso cerrado y cedido al Ayuntamiento, pero no se pudo actualizar la solicitud de origen.', 'warning');
@@ -9493,8 +9924,8 @@ const Dashboard = {
       this.saveLocal();
       finGuardar();
       this.closeFormModal();
-      const abierta = this._detailVigente('adopciones', 'adopcion:' + id);
-      const lista = document.getElementById('page-adopciones');
+      const abierta = this._detailVigente(this._adopcionPageId(), 'adopcion:' + id);
+      const lista = document.getElementById('page-' + this._adopcionPageId());
       if (lista) await this.renderAdopciones(lista);
       if (abierta) this.viewAdopcion(id, { ready: true }); else this.viewAdopcion(id);
       this._regLog('adopcion', 'Adopción finalizada (' + (p.animal || '') + ')', 'adopcion', id);

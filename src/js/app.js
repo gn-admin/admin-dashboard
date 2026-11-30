@@ -6,6 +6,7 @@ const App = {
     else this.registerServiceWorker();
     this.initSidebarCollapse();
     this.initSidebarSections();
+    this.initSidebarGroups();
     this._routed = false;
     Auth.init();
     let previa = false;
@@ -106,7 +107,8 @@ const App = {
     const p = String(page || '');
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
-    const mas = ['acogidas', 'acogidas-activas', 'adopciones', 'socios', 'blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
+    if (p.indexOf('adopciones') === 0 || p.indexOf('acogidas') === 0) return 'mas';
+    const mas = ['socios', 'blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
     return mas.includes(p) ? 'mas' : '';
   },
 
@@ -135,6 +137,7 @@ const App = {
         if (active) l.setAttribute('aria-current', 'page');
         else l.removeAttribute('aria-current');
       });
+      this._syncSidebarGroups(page);
       const bottomParent = this._bottomParent(page);
       document.querySelectorAll('.bottom-nav-item').forEach(l => {
         const active = l.id === 'mas-menu-toggle' ? bottomParent === 'mas' : l.dataset.page === bottomParent;
@@ -151,13 +154,19 @@ const App = {
       const titles = {
         dashboard: 'Dashboard',
         encuestas: 'Encuestas',
-        'encuestas-perros': 'Pre-adopcion Perros',
-        'encuestas-gatos': 'Pre-adopcion Gatos',
+        'encuestas-perros': 'Pre-adopción Perros',
+        'encuestas-gatos': 'Pre-adopción Gatos',
         'encuestas-acogida': 'Solicitudes de Acogida',
         animales: 'Animales',
-        acogidas: 'Familias de Acogida',
+        acogidas: 'Acogidas',
+        'acogidas-familias': 'Familias de Acogida',
         'acogidas-activas': 'Acogidas Activas',
+        'acogidas-historicas': 'Acogidas Históricas',
+        'acogidas-anuladas': 'Acogidas Anuladas',
         adopciones: 'Adopciones',
+        'adopciones-activas': 'Adopciones Activas',
+        'adopciones-historicas': 'Adopciones Históricas',
+        'adopciones-anuladas': 'Adopciones Anuladas',
         socios: 'Socios / Voluntarios',
         blacklist: 'Lista Negra',
         reportes: 'Reportes y actividad',
@@ -251,6 +260,57 @@ const App = {
     if (isCollapsed && i === -1) collapsed.push(key);
     if (!isCollapsed && i !== -1) collapsed.splice(i, 1);
     localStorage.setItem('gn_sidebar_sections', JSON.stringify(collapsed));
+  },
+
+  // Grupos de navegacion con subitems: el enlace padre abre su dashboard y el
+  // chevron solo despliega la lista. El estado se conserva entre sesiones.
+  initSidebarGroups() {
+    let collapsed = [];
+    try { collapsed = JSON.parse(localStorage.getItem('gn_sidebar_groups') || '[]'); } catch {}
+    document.querySelectorAll('.sidebar-group[data-group]').forEach(group => {
+      const key = group.dataset.group;
+      const toggle = group.querySelector('[data-group-toggle]');
+      const isCollapsed = collapsed.includes(key);
+      group.classList.toggle('collapsed', isCollapsed);
+      if (toggle) {
+        toggle.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+        toggle.addEventListener('click', () => this.toggleSidebarGroup(key));
+      }
+    });
+  },
+
+  toggleSidebarGroup(key) {
+    const group = document.querySelector('.sidebar-group[data-group="' + key + '"]');
+    if (!group) return;
+    group.classList.toggle('collapsed');
+    const isCollapsed = group.classList.contains('collapsed');
+    group.querySelector('[data-group-toggle]')?.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+    let collapsed = [];
+    try { collapsed = JSON.parse(localStorage.getItem('gn_sidebar_groups') || '[]'); } catch {}
+    const i = collapsed.indexOf(key);
+    if (isCollapsed && i === -1) collapsed.push(key);
+    if (!isCollapsed && i !== -1) collapsed.splice(i, 1);
+    try { localStorage.setItem('gn_sidebar_groups', JSON.stringify(collapsed)); } catch {}
+  },
+
+  _syncSidebarGroups(page) {
+    const p = String(page || '');
+    document.querySelectorAll('.sidebar-group[data-group]').forEach(group => {
+      const key = group.dataset.group;
+      const hasChild = [...group.querySelectorAll('.sidebar-link--child')].some(l => l.dataset.page === p);
+      group.classList.toggle('is-active', p === key || hasChild);
+      // Al entrar en una subpagina, el grupo se abre para que se vea donde estas.
+      if (!hasChild) return;
+      group.classList.remove('collapsed');
+      group.querySelector('[data-group-toggle]')?.setAttribute('aria-expanded', 'true');
+      let collapsed = [];
+      try { collapsed = JSON.parse(localStorage.getItem('gn_sidebar_groups') || '[]'); } catch {}
+      const i = collapsed.indexOf(key);
+      if (i !== -1) {
+        collapsed.splice(i, 1);
+        try { localStorage.setItem('gn_sidebar_groups', JSON.stringify(collapsed)); } catch {}
+      }
+    });
   },
 
   toggleMasMenu() {
