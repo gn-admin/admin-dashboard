@@ -14,6 +14,10 @@
   const IMPORTE_TEAMER = 1;
   const TOLERANCIA = 0.01;
   const RE_PERIODO = /^\d{4}-\d{2}$/;
+  // El alta vive como una fila de configuración en `donaciones` (importe 0),
+  // para que la vea todo el equipo sin abrir una hoja nueva.
+  const ALTA_ID = 'tm_alta';
+  const ALTA_ORIGEN = 'teaming_alta';
 
   const texto = v => String(v == null ? '' : v).trim();
 
@@ -133,22 +137,21 @@
       }
       if (porPeriodo.has(hoy)) filas.push(fila(hoy, true));
 
-      const etiqueta = p => p;
       const avisos = [];
       filas.forEach(f => {
         if (f.estado === 'falta') {
-          avisos.push({ tipo: 'falta', periodo: f.periodo, detalle: 'Falta la liquidación de ' + etiqueta(f.periodo) + '.' });
+          avisos.push({ tipo: 'falta', periodo: f.periodo, detalle: 'Falta la liquidación de ' + f.periodo + '.' });
         } else if (f.estado === 'duplicada') {
-          avisos.push({ tipo: 'duplicada', periodo: f.periodo, detalle: 'Hay ' + f.ids.length + ' liquidaciones de ' + etiqueta(f.periodo) + ' (' + f.ids.join(', ') + ').' });
+          avisos.push({ tipo: 'duplicada', periodo: f.periodo, detalle: 'Hay ' + f.ids.length + ' liquidaciones de ' + f.periodo + ' (' + f.ids.join(', ') + ').' });
         } else if (f.estado === 'descuadre') {
           avisos.push({
             tipo: 'descuadre',
             periodo: f.periodo,
-            detalle: 'En ' + etiqueta(f.periodo) + ' se registraron ' + f.registrado.toFixed(2) + ' € y ' + f.teamers
+            detalle: 'En ' + f.periodo + ' se registraron ' + f.registrado.toFixed(2) + ' € y ' + f.teamers
               + ' teamers × 1 € − ' + f.comision.toFixed(2) + ' € dan ' + f.esperado.toFixed(2) + ' € (diferencia ' + f.diferencia.toFixed(2) + ' €).'
           });
         } else if (f.estado === 'sin-datos') {
-          avisos.push({ tipo: 'sin-datos', periodo: f.periodo, detalle: 'La liquidación de ' + etiqueta(f.periodo) + ' no indica teamers; no se puede cuadrar.' });
+          avisos.push({ tipo: 'sin-datos', periodo: f.periodo, detalle: 'La liquidación de ' + f.periodo + ' no indica teamers; no se puede cuadrar.' });
         }
       });
       sinPeriodo.forEach(d => avisos.push({
@@ -174,40 +177,64 @@
       };
     },
 
-    // ==================== PANEL Y FORMULARIO ====================
+    // ==================== PANEL Y ALTA COMPARTIDA ====================
 
-    /** Mes de alta fijado a mano (local a este navegador); vacío si no hay. */
-    _tmDesdeFijado() {
-      try {
-        const v = texto(typeof localStorage !== 'undefined' ? localStorage.getItem('gn_teaming_desde') : '');
-        return RE_PERIODO.test(v) ? v : '';
-      } catch (e) {
-        return '';
-      }
+    /** Fila de configuración del alta (importe 0), oculta del listado. */
+    _tmEsAlta(d) {
+      return !!d && texto(d.origen).toLowerCase() === ALTA_ORIGEN;
     },
 
-    /** Fija o quita el mes de alta y repinta la página de Donaciones. */
-    _tmFijarDesde(valor) {
+    /** Mes de alta compartido: el de la fila de configuración, si es válido. */
+    _tmAltaCompartida() {
+      const fila = (this.donaciones || []).find(d => this._tmEsAlta(d) && RE_PERIODO.test(texto(d.periodo)));
+      return fila ? texto(fila.periodo) : '';
+    },
+
+    /**
+     * Fija o quita el alta compartida. Se guarda como fila de `donaciones` con
+     * id fijo (el backend hace upsert por id), así que todo el equipo ve el
+     * mismo mes. Sin periodo válido la fila queda inerte y vuelve el automático.
+     */
+    async _tmFijarDesde(valor) {
       const v = texto(valor);
-      try {
-        if (RE_PERIODO.test(v)) localStorage.setItem('gn_teaming_desde', v);
-        else localStorage.removeItem('gn_teaming_desde');
-      } catch (e) { /* sin almacenamiento: el cambio solo vale para esta vista */ }
+      const periodo = RE_PERIODO.test(v) ? v : '';
+      const row = {
+        id: ALTA_ID,
+        donante: 'Teaming',
+        importe: '0',
+        fecha: periodo ? periodo + '-01' : new Date().toISOString().slice(0, 10),
+        origen: ALTA_ORIGEN,
+        periodo,
+        teamers: '0',
+        comision: '0',
+        notas: periodo ? 'Alta de Teaming: control desde ' + periodo : 'Alta de Teaming sin definir'
+      };
+      this.donaciones = this.donaciones || [];
+      const i = this.donaciones.findIndex(d => d && texto(d.id) === ALTA_ID);
+      if (i === -1) this.donaciones.push(row);
+      else this.donaciones[i] = { ...this.donaciones[i], ...row };
+      this.saveLocal();
+      this._apiCreateRow(() => API.createDonacion(row), { m: 'createDonacion', a: [row] });
       const el = typeof document !== 'undefined' ? document.getElementById('page-donaciones') : null;
-      if (el && typeof this.renderDonaciones === 'function') this.renderDonaciones(el);
+      if (el && typeof this.renderDonaciones === 'function') await this.renderDonaciones(el);
+      if (typeof this.showSnackbar === 'function') this.showSnackbar(periodo ? 'Alta de Teaming: control desde ' + periodo : 'Alta de Teaming eliminada', 'success');
     },
 
     _tmMesLabel(mes) {
       return typeof this._apdMesLabel === 'function' ? this._apdMesLabel(mes) : mes;
     },
 
+    /**
+     * Control plegado: una línea con teamers, importe y estado. Solo se abre
+     * solo cuando hay algún aviso; sin liquidaciones no ocupa sitio.
+     */
     _tmPanelHtml(opciones) {
       const puede = typeof this.puedeEditar === 'function' ? this.puedeEditar('donaciones') : true;
-      const r = this._tmRevisar(this.donaciones || [], { desde: this._tmDesdeFijado(), ...(opciones || {}) });
-      const visibles = r.filas.slice(-6);
+      const r = this._tmRevisar(this.donaciones || [], { desde: this._tmAltaCompartida(), ...(opciones || {}) });
+      if (!r.filas.length) return '';
       const badges = { ok: ['aprobada', 'Cuadra'], descuadre: ['descartada', 'Descuadre'], falta: ['pendiente', 'Falta'], duplicada: ['en_proceso', 'Duplicada'], 'sin-datos': ['en_proceso', 'Sin datos'] };
       const eur = v => (typeof this._euros === 'function' ? this._euros(v) : (Number(v) || 0).toFixed(2));
-      const filas = visibles.map(f => {
+      const filas = r.filas.map(f => {
         const [cls, txt] = badges[f.estado] || ['pendiente', f.estado];
         return `<tr>
           <td data-label="Mes">${this._esc(this._tmMesLabel(f.periodo))}</td>
@@ -222,48 +249,39 @@
             : ''}</td>
         </tr>`;
       }).join('');
-      const avisosHtml = r.avisos.length
-        ? `<div style="padding:0 18px 12px"><div class="alert-item warning">${Icons.alertTriangle} <span>${this._esc(r.avisos[0].detalle)}${r.avisos.length > 1 ? ' Hay ' + (r.avisos.length - 1) + ' aviso(s) más en la tabla.' : ''}</span></div></div>`
+      const avisoHtml = r.avisos.length
+        ? `<div class="alert-item warning" style="margin:8px 0 0">${Icons.alertTriangle} <span>${this._esc(r.avisos[0].detalle)}${r.avisos.length > 1 ? ' Hay ' + (r.avisos.length - 1) + ' aviso(s) más en la tabla.' : ''}</span></div>`
         : '';
-      return `<div class="card" style="margin-bottom:16px">
-        <div style="padding:14px 18px;border-bottom:1px solid var(--gray-200);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
-          <div>
-            <h3 style="margin:0;font-size:15px">Teaming</h3>
-            <p style="margin:2px 0 0;color:var(--gray-500);font-size:12px">Una liquidación al mes: teamers × 1 € − comisión. Avisa del mes que falta y de los descuadres.</p>
+      return `<div class="card" style="margin-bottom:12px">
+        <details ${r.avisos.length ? 'open' : ''}>
+          <summary style="padding:12px 18px;cursor:pointer">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+              <span>
+                <strong style="font-size:13px">Teaming</strong>
+                <span class="estado-badge ${r.avisos.length ? 'pendiente' : 'aprobada'}">${r.avisos.length ? r.avisos.length + ' aviso(s)' : 'Al día'}</span>
+                <span style="font-size:12px;color:var(--gray-500)">${r.resumen.teamers} teamers · ${this._esc(eur(r.resumen.esperadoMes))} €/mes</span>
+              </span>
+            </div>
+            ${avisoHtml}
+          </summary>
+          <div style="padding:0 18px 14px">
+            <div style="display:flex;gap:8px;align-items:center;margin:8px 0 10px;flex-wrap:wrap">
+              <label for="tm-desde" style="font-size:12px;color:var(--gray-500)" title="Primer mes controlado. Vacío: desde la primera liquidación.">Alta</label>
+              <input type="month" id="tm-desde" value="${this._esc(r.desde)}" data-change="_tmFijarDesde" data-cpass="value" style="padding:4px 6px;border:1px solid var(--gray-300);border-radius:8px;font-size:12px" aria-label="Mes de alta de Teaming">
+              <span style="font-size:11px;color:var(--gray-500)">Se guarda para todo el equipo</span>
+            </div>
+            <div class="card-body-flush"><table class="data-table"><thead><tr>
+              <th scope="col">Mes</th><th scope="col">Teamers</th><th scope="col">Bruto</th><th scope="col">Comisión</th>
+              <th scope="col">Esperado</th><th scope="col">Registrado</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th>
+            </tr></thead><tbody>${filas}</tbody></table></div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <span class="estado-badge ${r.avisos.length ? 'pendiente' : 'aprobada'}">${r.avisos.length ? r.avisos.length + ' aviso(s)' : 'Al día'}</span>
-            <span style="font-size:12px;color:var(--gray-500)">${r.resumen.teamers} teamers · ${this._esc(eur(r.resumen.esperadoMes))} €/mes esperados</span>
-            <label for="tm-desde" style="font-size:12px;color:var(--gray-500)" title="Primer mes controlado. Vacío: desde la primera liquidación.">Alta</label>
-            <input type="month" id="tm-desde" value="${this._esc(r.desde)}" data-change="_tmFijarDesde" data-cpass="value" style="padding:4px 6px;border:1px solid var(--gray-300);border-radius:8px;font-size:12px" aria-label="Mes de alta de Teaming">
-            ${puede ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showTeamingForm">${Icons.plus} Liquidación</button>` : ''}
-          </div>
-        </div>
-        ${avisosHtml}
-        <div class="card-body-flush"><table class="data-table"><thead><tr>
-          <th scope="col">Mes</th><th scope="col">Teamers</th><th scope="col">Bruto</th><th scope="col">Comisión</th>
-          <th scope="col">Esperado</th><th scope="col">Registrado</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th>
-        </tr></thead><tbody>${filas || `<tr><td colspan="8" class="table-empty">Todavía no hay liquidaciones de Teaming.</td></tr>`}</tbody></table></div>
+        </details>
       </div>`;
     },
 
+    /** Atajo desde la tabla de meses: abre el alta de donación en modo Teaming. */
     showTeamingForm(periodo) {
-      const mes = RE_PERIODO.test(texto(periodo)) ? texto(periodo) : mesActual();
-      this.showFormModal('Liquidación de Teaming · ' + this._tmMesLabel(mes), `
-        <form data-submit="saveTeaming">
-          <p class="apadrinamiento-nota">Se guarda como una sola donación. Neto = teamers × 1 € − comisión; si el abono real difiere, corrige el neto y quedará marcado como descuadre.</p>
-          <div class="form-row">
-            <div class="form-group"><label for="tm-periodo">Mes liquidado *</label><input type="month" id="tm-periodo" value="${this._esc(mes)}" required></div>
-            <div class="form-group"><label for="tm-fecha">Fecha del abono *</label><input type="date" id="tm-fecha" value="${new Date().toISOString().slice(0, 10)}" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label for="tm-teamers">Teamers *</label><input type="number" id="tm-teamers" min="1" step="1" inputmode="numeric" required></div>
-            <div class="form-group"><label for="tm-comision">Comisión (€)</label><input type="text" id="tm-comision" value="0" inputmode="decimal"></div>
-          </div>
-          <div class="form-group"><label for="tm-neto">Neto abonado (€) *</label><input type="text" id="tm-neto" inputmode="decimal" placeholder="Vacío: teamers × 1 € − comisión"></div>
-          <div class="form-group"><label for="tm-notas">Notas</label><input type="text" id="tm-notas" placeholder="Opcional: referencia del abono"></div>
-          <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar liquidación</button></div>
-        </form>`);
+      return this.showDonacionForm({ tipo: 'teaming', periodo });
     },
 
     async saveTeaming(e) {

@@ -25,7 +25,8 @@ async renderDonaciones(el) {
   await this._loadList('donaciones', () => API.getDonaciones());
   const total = this._totalDonaciones(this.donaciones);
   const mes = this._sumaMes(this.donaciones, d => d.fecha, d => d.importe);
-  const items = (this.donaciones || []).slice().reverse();
+  // La fila de configuración del alta de Teaming no es una donación.
+  const items = (this.donaciones || []).filter(d => !(this._tmEsAlta && this._tmEsAlta(d))).slice().reverse();
   el.innerHTML = `
     <div class="page-list-container">
       ${this._screenHead({
@@ -34,34 +35,70 @@ async renderDonaciones(el) {
         sub: 'Aportaciones puntuales y donaciones recurrentes de particulares y empresas.',
         pills: [
           this._screenPill(total.toFixed(2) + ' €', 'en total', 'live'),
-          this._screenPill(this.donaciones.length, 'donaciones'),
+          this._screenPill(items.length, 'donaciones'),
           this._screenPill(mes.cur.toFixed(2) + ' €', 'este mes')
         ]
       })}
       <div class="stats-grid" style="margin-bottom:16px">
-        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Total donado</div><div class="stat-card-value">${total.toFixed(2)} €</div><div class="stat-card-change">${this.donaciones.length} donaciones registradas</div></div></div>
+        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Total donado</div><div class="stat-card-value">${total.toFixed(2)} €</div><div class="stat-card-change">${items.length} donaciones registradas</div></div></div>
         <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Este mes</div><div class="stat-card-value">${mes.cur.toFixed(2)} €</div><div class="stat-card-change">${mes.prev.toFixed(2)} € el mes pasado</div></div></div>
       </div>
       ${typeof this._tmPanelHtml === 'function' ? this._tmPanelHtml() : ''}
-      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${this.donaciones.length} donaciones</span><button type="button" class="btn btn-primary btn-sm" data-action="showDonacionForm">${Icons.plus} Nueva</button></div>
+      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${items.length} donaciones</span><button type="button" class="btn btn-primary btn-sm" data-action="showDonacionForm">${Icons.plus} Nueva</button></div>
       <div class="card"><div class="card-body-flush"><table class="data-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Donante</th><th scope="col">Importe</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.length ? items.map(d => `<tr><td data-label="Fecha">${d.fecha ? this._fmtFecha(d.fecha).split(' ')[0] : '—'}</td>      <td data-label="Donante">${this._esc(d.donante || '')}${this._apdEsPago && this._apdEsPago(d) ? ' <span class="apadrinamiento-tag" title="Cuota de apadrinamiento">Apadrinamiento</span>' : ''}${this._tmNormalizar && this._tmNormalizar(d) ? ' <span class="apadrinamiento-tag" title="Liquidación mensual de Teaming">Teaming</span>' : ''}</td><td data-label="Importe">${this._euros(d.importe)} €</td><td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-danger btn-sm" data-action="deleteDonacion" data-arg0="${this._esc(d.id)}" aria-label="Eliminar donación" title="Eliminar">${Icons.trash}</button></td></tr>`).join('') : `<tr><td colspan="4" class="table-empty">Aun no hay donaciones</td></tr>`}</tbody></table></div></div>
     </div>
     <div class="page-detail-container"></div>`;
 },
 
-showDonacionForm() {
-  this.showFormModal('Nueva donacion', `
+showDonacionForm(opciones) {
+  // Una sola entrada: se elige donación general o liquidación de Teaming y se
+  // muestra el juego de campos que toca, para no llenar Donaciones de bloques.
+  const o = typeof opciones === 'string' ? { tipo: opciones } : (opciones || {});
+  const teaming = o.tipo === 'teaming';
+  const hoy = new Date();
+  const mesActual = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
+  const periodo = /^\d{4}-\d{2}$/.test(String(o.periodo || '')) ? String(o.periodo) : mesActual;
+  this.showFormModal(teaming ? 'Liquidación de Teaming' : 'Nueva donacion', `
     <form data-submit="saveDonacion">
-    <div class="form-row"><div class="form-group"><label for="dn-donante">Donante *</label><input type="text" id="dn-donante" required placeholder="Nombre o Anonimo"></div>
-    <div class="form-group"><label for="dn-importe">Importe (€) *</label><input type="text" id="dn-importe" required placeholder="Ej: 50" inputmode="decimal"></div></div>
-    <div class="form-row"><div class="form-group"><label for="dn-fecha">Fecha *</label><input type="date" id="dn-fecha" required value="${new Date().toISOString().slice(0, 10)}"></div>
-    <div class="form-group"><label for="dn-notas">Notas</label><input type="text" id="dn-notas" placeholder="Opcional"></div></div>
-    <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+    <div class="form-group"><label for="dn-tipo">Tipo *</label><select id="dn-tipo" data-change="_toggleDonacionTipo"><option value="general"${teaming ? '' : ' selected'}>Donación general</option><option value="teaming"${teaming ? ' selected' : ''}>Liquidación de Teaming</option></select></div>
+    <div id="dn-general-fields" style="${teaming ? 'display:none' : ''}">
+      <div class="form-row"><div class="form-group"><label for="dn-donante">Donante *</label><input type="text" id="dn-donante" placeholder="Nombre o Anonimo"></div>
+      <div class="form-group"><label for="dn-importe">Importe (€) *</label><input type="text" id="dn-importe" placeholder="Ej: 50" inputmode="decimal"></div></div>
+      <div class="form-row"><div class="form-group"><label for="dn-fecha">Fecha *</label><input type="date" id="dn-fecha" value="${hoy.toISOString().slice(0, 10)}"></div>
+      <div class="form-group"><label for="dn-notas">Notas</label><input type="text" id="dn-notas" placeholder="Opcional"></div></div>
+    </div>
+    <div id="dn-teaming-fields" style="${teaming ? '' : 'display:none'}">
+      <p class="apadrinamiento-nota">Se guarda como una sola donación. Neto = teamers × 1 € − comisión; si el abono real difiere, corrige el neto y quedará marcado como descuadre.</p>
+      <div class="form-row">
+        <div class="form-group"><label for="tm-periodo">Mes liquidado *</label><input type="month" id="tm-periodo" value="${periodo}"></div>
+        <div class="form-group"><label for="tm-fecha">Fecha del abono *</label><input type="date" id="tm-fecha" value="${hoy.toISOString().slice(0, 10)}"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="tm-teamers">Teamers *</label><input type="number" id="tm-teamers" min="1" step="1" inputmode="numeric"></div>
+        <div class="form-group"><label for="tm-comision">Comisión (€)</label><input type="text" id="tm-comision" value="0" inputmode="decimal"></div>
+      </div>
+      <div class="form-group"><label for="tm-neto">Neto abonado (€) *</label><input type="text" id="tm-neto" inputmode="decimal" placeholder="Vacío: teamers × 1 € − comisión"></div>
+      <div class="form-group"><label for="tm-notas">Notas</label><input type="text" id="tm-notas" placeholder="Opcional: referencia del abono"></div>
+    </div>
+    <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${teaming ? 'Guardar liquidación' : 'Guardar'}</button></div>
     </form>`);
+},
+
+_toggleDonacionTipo() {
+  const t = document.getElementById('dn-tipo');
+  const teaming = !!t && t.value === 'teaming';
+  const general = document.getElementById('dn-general-fields');
+  const tm = document.getElementById('dn-teaming-fields');
+  if (general) general.style.display = teaming ? 'none' : '';
+  if (tm) tm.style.display = teaming ? '' : 'none';
 },
 
 async saveDonacion(e) {
   e.preventDefault();
+  // La liquidación de Teaming se elige en el mismo formulario y tiene su
+  // propio guardado (valida mes, teamers y neto antes de escribir).
+  const tipo = document.getElementById('dn-tipo');
+  if (tipo && tipo.value === 'teaming') return this.saveTeaming(e);
   const finGuardar = this._guardando(e.target);
   if (!finGuardar) return;
   const donante = document.getElementById('dn-donante').value.trim();
