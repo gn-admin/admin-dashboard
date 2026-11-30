@@ -546,7 +546,7 @@ const Dashboard = {
         saveAnimal: 'animales', saveCamada: 'animales', deleteAnimal: 'animales',
         showGastoForm: 'animales', saveGasto: 'animales', deleteGasto: 'animales',
         showDocumentoForm: 'animales', saveDocumento: 'animales', deleteDocumento: 'animales',
-        showApadrinamientoForm: 'animales', saveApadrinamiento: 'animales', deleteApadrinamiento: 'animales', finalizarApadrinamiento: 'animales', convertirPadrino: 'animales',
+        showApadrinamientoForm: 'apadrinamientos', saveApadrinamiento: 'apadrinamientos', deleteApadrinamiento: 'apadrinamientos', finalizarApadrinamiento: 'apadrinamientos', convertirPadrino: 'socios',
         showEditApadrinamiento: 'apadrinamientos', saveApadrinamientoEditar: 'apadrinamientos',
         showPagoApadrinamientoForm: 'apadrinamientos', savePagoApadrinamiento: 'apadrinamientos', deletePagoApadrinamiento: 'apadrinamientos',
         showGrupoForm: 'animales', showGrupoFormFromInfo: 'animales', saveGrupo: 'animales', separarDelGrupo: 'animales',
@@ -4997,6 +4997,38 @@ const Dashboard = {
     this.showSnackbar('Apadrinamiento creado', 'success');
   },
 
+  // Cierra los apadrinamientos activos cuando el animal causa baja (adopción,
+  // fallecimiento o eliminación). No se borra nada: la fila queda finalizada
+  // con su fecha_fin y los cobros siguen en Donaciones.
+  async _cerrarApadrinamientosDeAnimal(animalId, motivo) {
+    if (!animalId) return 0;
+    if (!this._loaded || !this._loaded.apadrinamientos) {
+      // Voluntariado puede leer apadrinamientos aunque no pueda escribirlos.
+      // El cierre remoto lo hace update-animal en el backend; aquí solo
+      // actualizamos la copia local para que la ficha no muestre datos viejos.
+      try { await this._loadList('apadrinamientos', () => API.getApadrinamientos()); } catch { /* best effort */ }
+    }
+    const list = (this.apadrinamientos || []).filter(p =>
+      String(p.animal_id) === String(animalId) && p.estado === 'activo'
+    );
+    if (!list.length) return 0;
+    const hoy = this._hoyInput();
+    list.forEach(p => {
+      p.estado = 'finalizada';
+      p.fecha_fin = hoy;
+    });
+    this.saveLocal();
+    const puedeEscribirApadrinamientos = typeof this.puedeEditar !== 'function' || this.puedeEditar('apadrinamientos');
+    for (const p of list) {
+      // Sin permiso de escritura la fila remota ya la cierra update-animal;
+      // no se encola un update que el backend rechazaría siempre.
+      if (this.APADRINAMIENTOS_REMOTE && puedeEscribirApadrinamientos) await this._updateLocalYApi('apadrinamientos', p);
+      const animal = typeof this._apdNombreAnimal === 'function' ? this._apdNombreAnimal(p) : (p.animal || '');
+      try { this._regLog('apadrinamiento-fin', 'Fin apadrinamiento de ' + (p.padrino_nombre || '') + ' a ' + animal + (motivo ? ' · ' + motivo : ''), 'apadrinamiento', p.id); } catch { /* el cierre ya está guardado */ }
+    }
+    return list.length;
+  },
+
   async finalizarApadrinamiento(id) {
     const busyKey = 'fin-ap:' + id;
     if (!this._busyStart(busyKey)) return;
@@ -5021,6 +5053,17 @@ const Dashboard = {
     if (!this._busyStart(busyKey)) return;
     try {
       const p = this._byId(this.apadrinamientos, id);
+      if (!p) { this.showSnackbar('Apadrinamiento no encontrado.', 'warning'); return; }
+      await this._ensureListas(['donaciones']);
+      if (!this._loaded || !this._loaded.donaciones) {
+        this.showSnackbar('No se pudieron comprobar los cobros. Recarga antes de eliminar.', 'warning');
+        return;
+      }
+      const pagos = typeof this._apdPagosDe === 'function' ? this._apdPagosDe(id) : [];
+      if (pagos.length) {
+        this.showSnackbar('Este apadrinamiento tiene ' + pagos.length + ' cobro(s) registrado(s). Finalízalo para conservar el historial de pagos.', 'warning');
+        return;
+      }
       if (!(await this._confirm('Eliminar este apadrinamiento?', 'Eliminar'))) return;
       if (this.APADRINAMIENTOS_REMOTE) {
         try {
@@ -6211,6 +6254,7 @@ const Dashboard = {
       videos: this._parseMediaLineas(document.getElementById('an-videos-int') ? document.getElementById('an-videos-int').value : '', 'video', existing?.videos),
       documentos_internos: this._parseMediaLineas(document.getElementById('an-docs-int') ? document.getElementById('an-docs-int').value : '', 'doc', existing?.documentos_internos)
     };
+    const quitaCheck = !!(isEdit && existing && this._esApadrinable(existing) && !data.apadrinable);
     const fotoUrlInput = document.getElementById('an-foto-url');
     const fotoInput = document.getElementById('an-foto');
     let fotoBase64 = null;
@@ -6257,11 +6301,19 @@ const Dashboard = {
       finGuardar();
       return;
     }
+    let cerrados = 0;
+    if (isEdit && (data.estado === 'adoptado' || data.estado === 'fallecido')) {
+      cerrados = await this._cerrarApadrinamientosDeAnimal(id, data.estado === 'fallecido' ? 'animal fallecido' : 'animal adoptado');
+    }
     finGuardar();
     this.closeFormModal();
     if (isEdit) this.viewAnimal(id);
     else this.renderAnimales(document.getElementById('page-animales'));
-    this.showSnackbar(isEdit ? 'Animal actualizado' : 'Animal creado', 'success');
+    const aviso = !isEdit ? 'Animal creado'
+      : cerrados ? 'Animal actualizado · ' + cerrados + ' apadrinamiento(s) cerrado(s)'
+      : quitaCheck ? 'Animal actualizado. El check de apadrinamiento se retiró; los apadrinamientos existentes y sus cobros se conservan.'
+      : 'Animal actualizado';
+    this.showSnackbar(aviso, quitaCheck && !cerrados ? 'warning' : 'success');
     // D3: un animal fallecido propone retirar su publicación (con confirmación).
     if (data.estado === 'fallecido' && typeof API.retirarWebAnimal === 'function'
         && (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web'))) {
@@ -6488,12 +6540,13 @@ const Dashboard = {
     if (!this._busyStart(busyKey)) return;
     try {
     if (!(await this._confirm('Eliminar este animal permanentemente? Su historial de adopciones y acogidas se conserva (los casos abiertos se cierran) y las candidaturas quedan sin animal.'))) return;
-    await this._ensureListas(['acogidas', 'candidaturas', 'adopciones', 'contratos']);
+    await this._ensureListas(['acogidas', 'candidaturas', 'adopciones', 'contratos', 'apadrinamientos']);
     try { const res = await API.deleteAnimal(id); this._assertDeleted(res, 'El animal'); }
     catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
     const hoy = new Date().toISOString().slice(0, 10);
     // El historial no se borra: los casos abiertos se cierran como anulados y
     // las filas (con sus contratos) se conservan para poder consultarlos.
+    await this._cerrarApadrinamientosDeAnimal(id, 'animal eliminado');
     const aDel = this._byId(this.animales, id);
     const casos = this.acogidas.filter(x => this._acogidaCoincideAnimal(x, aDel) && !this._acogidaCerrada(x));
     const familiasTocadas = new Set();
@@ -9859,6 +9912,7 @@ const Dashboard = {
       av.estado = 'adoptado';
       av.adopcion_id = id;
       await this._updateLocalYApi('animales', av);
+      await this._cerrarApadrinamientosDeAnimal(av.id, 'adopción cedida al Ayuntamiento');
     }
     let estadoOk = true;
     const sol = this._parseSolicitud(p.solicitud_id);
@@ -10474,6 +10528,7 @@ const Dashboard = {
       // La adopción completada cierra la acogida activa vinculada (si la hay).
       await this._cerrarAcogidasPorAdopcion(p, a);
     }
+    if (a) await this._cerrarApadrinamientosDeAnimal(a.id, 'animal adoptado');
     let enviado = false;
     let envioError = null;
     let envioPruebas = '';

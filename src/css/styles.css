@@ -12667,3 +12667,19 @@ html[data-theme="dark"] .dash-kpi--static:hover { border-color: var(--ui-border)
 html[data-theme="dark"] .hub-panel-grid .hub-card { background: var(--surface-muted); }
 html[data-theme="dark"] .hub-panel-grid .hub-card:hover { background: var(--surface); }
 html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
+
+/* En móvil el título del header no ocupa espacio visual, pero se mantiene
+   enfocable para que el cambio de página siga anunciándose. */
+@media (max-width: 767px) {
+  .topbar-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}

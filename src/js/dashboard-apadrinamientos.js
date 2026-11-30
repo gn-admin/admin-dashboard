@@ -42,6 +42,13 @@
       });
     },
 
+    // Nombre actual del animal si sigue existiendo; si fue eliminado, se
+    // conserva el snapshot histórico de la fila del apadrinamiento.
+    _apdNombreAnimal(p) {
+      const actual = p && p.animal_id ? this._byId(this.animales || [], p.animal_id) : null;
+      return (actual && actual.nombre) || (p && p.animal) || 'Animal';
+    },
+
     _apdPagoDeCuota(apId, mes) {
       const id = String(apId || '');
       return this._apdPagosDe(apId).find(d => {
@@ -132,7 +139,7 @@
         return {
           apId: String(p.id),
           animal_id: p.animal_id,
-          animal: p.animal || 'Animal',
+          animal: this._apdNombreAnimal(p),
           padrino: p.padrino_nombre || 'Padrino',
           padrino_id: p.padrino_id || '',
           mes,
@@ -149,34 +156,49 @@
       return (this.apadrinamientos || []).flatMap(p => this._apdCuotas(p, opts));
     },
 
-    // Agrupa todos los apadrinamientos por animal para el histórico.
+    // Agrupa todos los apadrinamientos por animal para el histórico. El
+    // histórico nace de las filas de apadrinamiento, no del check actual del
+    // animal: quitar el check no borra ni finaliza lo ya contratado.
     _apdHistorico() {
       const map = new Map();
+      const animalesListos = !!(this._loaded && this._loaded.animales) || (this.animales || []).length > 0;
       (this.apadrinamientos || []).forEach(p => {
         const key = String(p.animal_id || p.animal || p.id);
+        const actual = p.animal_id ? this._byId(this.animales || [], p.animal_id) : null;
         let row = map.get(key);
         if (!row) {
           row = {
             key,
             animal_id: p.animal_id || '',
-            animal: p.animal || 'Animal',
+            animal: (actual && actual.nombre) || p.animal || 'Animal',
+            animal_existe: p.animal_id ? (actual ? true : (animalesListos ? false : null)) : null,
+            animal_estado: (actual && actual.estado) || '',
+            animal_apadrinable: actual ? this._esApadrinable(actual) : null,
             padrinos: new Set(),
             ids: new Set(),
             activo: false,
             aporte: 0,
             desde: '',
-            hasta: ''
+            hasta: '',
+            ultimoActivo: ''
           };
           map.set(key, row);
         }
+        if (actual) {
+          row.animal = actual.nombre || row.animal;
+          row.animal_existe = true;
+          row.animal_estado = actual.estado || '';
+          row.animal_apadrinable = this._esApadrinable(actual);
+        }
         row.padrinos.add(p.padrino_nombre || 'Padrino');
         row.ids.add(String(p.id));
+        const ini = this._apdMesKey(p.fecha_inicio);
+        const fin = this._apdMesKey(p.fecha_fin);
         if (p.estado === 'activo') {
           row.activo = true;
           row.aporte += this._apdImporte(p.aporte_mensual);
+          if (ini && ini > row.ultimoActivo) row.ultimoActivo = ini;
         }
-        const ini = this._apdMesKey(p.fecha_inicio);
-        const fin = this._apdMesKey(p.fecha_fin);
         if (ini && (!row.desde || ini < row.desde)) row.desde = ini;
         if (fin && (!row.hasta || fin > row.hasta)) row.hasta = fin;
       });
@@ -190,7 +212,7 @@
           padrinos: [...row.padrinos],
           cobrado: pagos.reduce((n, d) => n + this._apdImporte(d.importe), 0),
           pagos: pagos.length,
-          ultimo: row.hasta || row.desde || ''
+          ultimo: row.ultimoActivo || row.hasta || row.desde || ''
         };
       }).sort((a, b) => {
         if (a.activo !== b.activo) return a.activo ? -1 : 1;
@@ -242,7 +264,8 @@
     async renderApadrinamientosHub(el) {
       await Promise.all([
         this._loadList('apadrinamientos', () => API.getApadrinamientos()),
-        this._loadList('donaciones', () => API.getDonaciones())
+        this._loadList('donaciones', () => API.getDonaciones()),
+        this._loadList('animales', () => API.getAnimales())
       ]);
       const activos = (this.apadrinamientos || []).filter(p => p.estado === 'activo');
       const finalizados = (this.apadrinamientos || []).filter(p => p.estado !== 'activo');
@@ -259,12 +282,16 @@
       const serie = this._apdCobrosPorMes();
       const totalSerie = serie.reduce((n, b) => n + b.count, 0);
       const recientes = (this.apadrinamientos || []).slice().sort((a, b) => String(b.fecha_inicio || '').localeCompare(String(a.fecha_inicio || ''))).slice(0, 5);
-      const recientesHtml = recientes.map(p => `<div class="dash-action" role="button" tabindex="0" data-action="openAnimalFicha" data-arg0="${this._esc(p.animal_id)}">
+      const recientesHtml = recientes.map(p => {
+        const actual = p.animal_id ? this._byId(this.animales || [], p.animal_id) : null;
+        const abrir = actual ? ` role="button" tabindex="0" data-action="openAnimalFicha" data-arg0="${this._esc(p.animal_id)}"` : '';
+        return `<div class="dash-action"${abrir}>
         <span class="dash-action-icon">${Icons.paw}</span>
-        <span class="dash-action-main"><span class="dash-action-title">${this._esc(p.animal || 'Animal')}</span><span class="dash-action-sub">${this._esc(p.padrino_nombre || 'Padrino')} · ${p.aporte_mensual ? this._esc(this._eur(this._apdImporte(p.aporte_mensual))) + '/mes' : 'sin aporte'} · desde ${this._esc(this._fmtFecha(p.fecha_inicio))}</span></span>
+        <span class="dash-action-main"><span class="dash-action-title">${this._esc(this._apdNombreAnimal(p))}</span><span class="dash-action-sub">${this._esc(p.padrino_nombre || 'Padrino')} · ${p.aporte_mensual ? this._esc(this._eur(this._apdImporte(p.aporte_mensual))) + '/mes' : 'sin aporte'} · desde ${this._esc(this._fmtFecha(p.fecha_inicio))}</span></span>
         <span class="dash-action-meta"><span class="estado-badge ${p.estado === 'activo' ? 'aprobada' : 'finalizada'}">${p.estado === 'activo' ? 'Activo' : 'Finalizado'}</span></span>
-        <span class="dash-action-chevron">${Icons.chevronRight}</span>
-      </div>`).join('');
+        ${actual ? `<span class="dash-action-chevron">${Icons.chevronRight}</span>` : ''}
+      </div>`;
+      }).join('');
       const pendientesHtml = pendientesMes.slice(0, 5).map(c => `<div class="dash-action" role="button" tabindex="0" data-action="showPagoApadrinamientoForm" data-arg0="${this._esc(c.apId)}" data-arg1="${c.mes}">
         <span class="dash-action-icon orange">${Icons.clock}</span>
         <span class="dash-action-main"><span class="dash-action-title">${this._esc(c.animal)}</span><span class="dash-action-sub">${this._esc(c.padrino)} · ${this._esc(this._apdMesLabel(c.mes))} · ${this._esc(this._eur(c.importe))}</span></span>
@@ -335,7 +362,8 @@
     async renderApadrinamientosPagos(el) {
       await Promise.all([
         this._loadList('apadrinamientos', () => API.getApadrinamientos()),
-        this._loadList('donaciones', () => API.getDonaciones())
+        this._loadList('donaciones', () => API.getDonaciones()),
+        this._loadList('animales', () => API.getAnimales())
       ]);
       const filter = this._currentPagoApadrinamientoFilter || 'pendientes';
       const all = this._apdListaPagos();
@@ -383,7 +411,7 @@
             <option value="todos" ${filter === 'todos' ? 'selected' : ''}>Todas (${all.length})</option>
           </select>
         </div>
-        <p class="apadrinamiento-nota">Los pagos se reflejan también en Donaciones para que sumen en el balance. Se pueden deshacer desde esta pantalla.</p>
+        <p class="apadrinamiento-nota">Los pagos se reflejan también en Donaciones para que sumen en el balance. Se pueden deshacer desde esta pantalla. Un apadrinamiento activo sigue generando cuotas aunque el animal deje de ser apadrinable; finalízalo desde su ficha para detenerlas.</p>
         <div class="card"><div class="card-body-flush"><table class="data-table apadrinamiento-tabla"><thead><tr><th scope="col">Animal / padrino</th><th scope="col">Cuota</th><th scope="col">Importe</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas || `<tr><td colspan="5" class="table-empty">${filter === 'pendientes' ? 'No hay cuotas pendientes.' : 'No hay cuotas para este filtro.'}</td></tr>`}</tbody></table></div></div>
       </div>`;
     },
@@ -391,21 +419,30 @@
     async renderApadrinamientosHistorico(el) {
       await Promise.all([
         this._loadList('apadrinamientos', () => API.getApadrinamientos()),
-        this._loadList('donaciones', () => API.getDonaciones())
+        this._loadList('donaciones', () => API.getDonaciones()),
+        this._loadList('animales', () => API.getAnimales())
       ]);
       const filter = this._currentApadrinamientoHistoricoFilter || 'todos';
       const all = this._apdHistorico();
       const activos = all.filter(h => h.activo);
       const cerrados = all.filter(h => !h.activo);
       const rows = filter === 'activos' ? activos : filter === 'cerrados' ? cerrados : all;
-      const filas = rows.map(h => `<tr>
-        <td data-label="Animal"><div class="apadrinamiento-animal"><span class="apadrinamiento-animal-icon">${Icons.paw}</span><span><b>${this._esc(h.animal)}</b><small class="apadrinamiento-meta">${h.padrinos.length} ${h.padrinos.length === 1 ? 'padrino' : 'padrinos'}</small></span></div></td>
+      const filas = rows.map(h => {
+        const baja = h.animal_estado === 'adoptado' ? 'animal adoptado'
+          : h.animal_estado === 'fallecido' ? 'animal fallecido' : '';
+        const notaAnimal = h.animal_existe === false ? 'Animal eliminado'
+          : h.activo && baja ? 'Cierre pendiente · ' + baja
+          : h.animal_existe ? (h.animal_apadrinable ? 'Apadrinable' : 'No apadrinable ahora')
+          : '';
+        return `<tr>
+        <td data-label="Animal"><div class="apadrinamiento-animal"><span class="apadrinamiento-animal-icon">${Icons.paw}</span><span><b>${this._esc(h.animal)}</b><small class="apadrinamiento-meta">${h.padrinos.length} ${h.padrinos.length === 1 ? 'padrino' : 'padrinos'}${notaAnimal ? ' · ' + this._esc(notaAnimal) : ''}</small></span></div></td>
         <td data-label="Padrinos">${this._esc(h.padrinos.join(', '))}</td>
         <td data-label="Periodo">${h.desde ? this._esc(this._apdMesLabel(h.desde)) : '—'} — ${h.activo ? 'actualidad' : (h.hasta ? this._esc(this._apdMesLabel(h.hasta)) : '—')}</td>
         <td data-label="Aporte">${h.activo ? this._esc(this._eur(h.aporte)) + '/mes' : '—'}</td>
         <td data-label="Cobrado">${this._esc(this._eur(h.cobrado))}</td>
-        <td data-label="Estado"><span class="estado-badge ${h.activo ? 'aprobada' : 'finalizada'}">${h.activo ? 'Activo' : 'Finalizado'}</span>${h.animal_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(h.animal_id)}">Ver ficha</button>` : ''}</td>
-      </tr>`).join('');
+        <td data-label="Estado"><span class="estado-badge ${h.activo ? 'aprobada' : 'finalizada'}">${h.activo ? 'Activo' : 'Finalizado'}</span>${h.animal_existe ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(h.animal_id)}">Ver ficha</button>` : ''}</td>
+      </tr>`;
+      }).join('');
       el.innerHTML = `<div class="page-list-container">
         ${this._screenHead({
           eyebrow: 'Apadrinamientos',
@@ -425,6 +462,7 @@
             <option value="cerrados" ${filter === 'cerrados' ? 'selected' : ''}>Cerrados (${cerrados.length})</option>
           </select>
         </div>
+        <p class="apadrinamiento-nota">El histórico se basa en los apadrinamientos registrados: quitar el check de apadrinable no borra ni finaliza los existentes, y sus cobros se conservan. Al marcar un animal como adoptado, fallecido o eliminarlo, sus apadrinamientos activos se cierran automáticamente.</p>
         <div class="card"><div class="card-body-flush"><table class="data-table apadrinamiento-tabla"><thead><tr><th scope="col">Animal</th><th scope="col">Padrinos</th><th scope="col">Periodo</th><th scope="col">Aporte</th><th scope="col">Cobrado</th><th scope="col">Estado</th></tr></thead><tbody>${filas || `<tr><td colspan="6" class="table-empty">Todavía no hay animales apadrinados.</td></tr>`}</tbody></table></div></div>
       </div>`;
     },
@@ -445,7 +483,7 @@
       if (this._apdPagoDeCuota(apId, mes)) { this.showSnackbar('Esta cuota ya está cobrada.', 'warning'); return; }
       const importe = this._apdImporte(p.aporte_mensual);
       const hoy = new Date().toISOString().slice(0, 10);
-      this.showFormModal('Cobrar cuota · ' + (p.animal || 'Animal'), `
+      this.showFormModal('Cobrar cuota · ' + this._apdNombreAnimal(p), `
         <form data-submit="savePagoApadrinamiento" data-sarg0="${this._esc(p.id)}" data-sarg1="${mes}">
           <p class="apadrinamiento-nota">${this._esc(p.padrino_nombre || 'Padrino')} · ${this._esc(this._apdMesLabel(mes, true))}</p>
           <div class="form-row">
@@ -468,7 +506,7 @@
       const fecha = document.getElementById('apd-fecha').value;
       const extra = document.getElementById('apd-notas').value.trim();
       if (!(importe > 0) || !fecha) { this.showSnackbar('Indica importe y fecha válidos.', 'warning'); finGuardar(); return; }
-      const nota = this._apdMarker(p.id, mes) + ' Cuota ' + this._apdMesLabel(mes, true) + ' · ' + (p.animal || 'Animal') + (extra ? ' · ' + extra : '');
+      const nota = this._apdMarker(p.id, mes) + ' Cuota ' + this._apdMesLabel(mes, true) + ' · ' + this._apdNombreAnimal(p) + (extra ? ' · ' + extra : '');
       const row = {
         id: 'don_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
         donante: p.padrino_nombre || 'Padrino',
