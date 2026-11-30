@@ -250,7 +250,7 @@
         </tr>`;
       }).join('');
       const avisoHtml = r.avisos.length
-        ? `<div class="alert-item warning" style="margin:8px 0 0">${Icons.alertTriangle} <span>${this._esc(r.avisos[0].detalle)}${r.avisos.length > 1 ? ' Hay ' + (r.avisos.length - 1) + ' aviso(s) más en la tabla.' : ''}</span></div>`
+        ? `<div class="alert-item warning" style="margin:8px 0 0">${Icons.alertTriangle} <span>${this._esc(r.avisos[0].detalle)}${r.avisos.length > 1 ? ' Hay ' + (r.avisos.length - 1) + (r.avisos.length === 2 ? ' aviso' : ' avisos') + ' más en la tabla.' : ''}</span></div>`
         : '';
       return `<div class="card" style="margin-bottom:12px">
         <details ${r.avisos.length ? 'open' : ''}>
@@ -258,7 +258,7 @@
             <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
               <span>
                 <strong style="font-size:13px">Teaming</strong>
-                <span class="estado-badge ${r.avisos.length ? 'pendiente' : 'aprobada'}">${r.avisos.length ? r.avisos.length + ' aviso(s)' : 'Al día'}</span>
+                <span class="estado-badge ${r.avisos.length ? 'pendiente' : 'aprobada'}">${r.avisos.length ? r.avisos.length + (r.avisos.length === 1 ? ' aviso' : ' avisos') : 'Al día'}</span>
                 <span style="font-size:12px;color:var(--gray-500)">${r.resumen.teamers} teamers · ${this._esc(eur(r.resumen.esperadoMes))} €/mes</span>
               </span>
             </div>

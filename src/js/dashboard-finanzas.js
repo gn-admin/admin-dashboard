@@ -91,6 +91,10 @@ _toggleDonacionTipo() {
   const tm = document.getElementById('dn-teaming-fields');
   if (general) general.style.display = teaming ? 'none' : '';
   if (tm) tm.style.display = teaming ? '' : 'none';
+  const titulo = document.getElementById('form-title');
+  if (titulo) titulo.textContent = teaming ? 'Liquidación de Teaming' : 'Nueva donacion';
+  const enviar = document.querySelector('form[data-submit="saveDonacion"] button[type="submit"]');
+  if (enviar) enviar.textContent = teaming ? 'Guardar liquidación' : 'Guardar';
 },
 
 async saveDonacion(e) {
