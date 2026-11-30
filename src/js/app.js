@@ -7,6 +7,7 @@ const App = {
     this.initSidebarCollapse();
     this.initSidebarSections();
     this.initSidebarGroups();
+    this.initSidebarPeek();
     this._routed = false;
     Auth.init();
     let previa = false;
@@ -145,8 +146,10 @@ const App = {
         if (active) l.setAttribute('aria-current', 'page');
         else l.removeAttribute('aria-current');
       });
+      const masParent = p => p.indexOf('adopciones') === 0 ? 'adopciones' : (p.indexOf('acogidas') === 0 ? 'acogidas' : p);
+      const masPage = masParent(page);
       document.querySelectorAll('.mas-menu-item').forEach(i => {
-        const active = i.dataset.page === page;
+        const active = i.dataset.page === masPage;
         i.classList.toggle('active', active);
         if (active) i.setAttribute('aria-current', 'page');
         else i.removeAttribute('aria-current');
@@ -201,6 +204,8 @@ const App = {
     const sidebar = document.getElementById('sidebar');
     const wasOpen = !!sidebar && sidebar.classList.contains('open');
     sidebar?.classList.remove('open');
+    sidebar?.classList.remove('sidebar--peek');
+    if (sidebar) sidebar._peekSuppressed = false;
     document.querySelector('.sidebar-overlay')?.classList.remove('active');
     if (wasOpen) this._lockBg(false);
   },
@@ -223,6 +228,23 @@ const App = {
 
   toggleSidebarCollapse() {
     const sidebar = document.getElementById('sidebar');
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const autoRail = window.matchMedia('(max-width: 1280px)');
+    // En el rail automático, el botón fija o suelta la expansión temporal.
+    // Así el menú completo, con sus submenús, también se abre con clic o toque.
+    if (desktop.matches && autoRail.matches && !sidebar?.classList.contains('open')) {
+      const expanded = !sidebar?.classList.contains('sidebar--peek');
+      sidebar?.classList.toggle('sidebar--peek', expanded);
+      // Evita que el hover vuelva a abrirlo justo después de pulsar «colapsar».
+      if (sidebar) sidebar._peekSuppressed = !expanded;
+      const btn = document.getElementById('sidebar-collapse-btn');
+      if (btn) {
+        btn.innerHTML = expanded ? Icons.sidebarCollapse : Icons.arrowRight;
+        btn.setAttribute('aria-label', expanded ? 'Colapsar menú lateral' : 'Expandir menú lateral');
+        btn.setAttribute('title', expanded ? 'Colapsar menú' : 'Expandir menú');
+      }
+      return;
+    }
     sidebar?.classList.toggle('collapsed');
     const isCollapsed = !!sidebar?.classList.contains('collapsed');
     localStorage.setItem('gn_sidebar_collapsed', isCollapsed ? 'true' : 'false');
@@ -274,9 +296,63 @@ const App = {
       group.classList.toggle('collapsed', isCollapsed);
       if (toggle) {
         toggle.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-        toggle.addEventListener('click', () => this.toggleSidebarGroup(key));
+        toggle.addEventListener('click', e => {
+          const sidebar = document.getElementById('sidebar');
+          if (!sidebar) return;
+          const desktop = window.matchMedia('(min-width: 1024px)');
+          const autoRail = window.matchMedia('(max-width: 1280px)');
+          const rail = desktop.matches &&
+            (sidebar.classList.contains('collapsed') || autoRail.matches) &&
+            !sidebar.classList.contains('open');
+          // En el rail, el chevrón abre el menú completo; no solo cambia el grupo.
+          if (rail && !sidebar.classList.contains('sidebar--peek')) {
+            e.preventDefault();
+            e.stopPropagation();
+            sidebar._peekSuppressed = false;
+            sidebar.classList.add('sidebar--peek');
+            group.classList.remove('collapsed');
+            toggle.setAttribute('aria-expanded', 'true');
+            return;
+          }
+          this.toggleSidebarGroup(key);
+        });
       }
     });
+  },
+
+  // El rail colapsado se expande al pasar el ratón o al entrar con teclado.
+  // Así los submenús siguen siendo alcanzables sin obligar a expandir el menú.
+  initSidebarPeek() {
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar || typeof window.matchMedia !== 'function') return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const autoRail = window.matchMedia('(max-width: 1280px)');
+    const canPeek = () => desktop.matches &&
+      (sidebar.classList.contains('collapsed') || autoRail.matches) &&
+      !sidebar.classList.contains('open');
+    const show = () => {
+      if (sidebar._peekSuppressed) return;
+      if (canPeek()) sidebar.classList.add('sidebar--peek');
+    };
+    const hide = () => {
+      sidebar._peekSuppressed = false;
+      if (!sidebar.contains(document.activeElement)) sidebar.classList.remove('sidebar--peek');
+    };
+    // En táctil no hay hover real: el primer toque debe abrir con el clic.
+    sidebar.addEventListener('pointerenter', e => {
+      if (e.pointerType === 'touch') return;
+      show();
+    });
+    sidebar.addEventListener('pointerleave', hide);
+    sidebar.addEventListener('focusin', e => {
+      // El botón superior gestiona su propia expansión en el rail automático.
+      if (e.target && e.target.id === 'sidebar-collapse-btn') return;
+      show();
+    });
+    sidebar.addEventListener('focusout', e => {
+      if (!sidebar.contains(e.relatedTarget)) sidebar.classList.remove('sidebar--peek');
+    });
+    window.addEventListener('resize', () => { if (!canPeek()) sidebar.classList.remove('sidebar--peek'); });
   },
 
   toggleSidebarGroup(key) {

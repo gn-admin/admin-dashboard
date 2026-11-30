@@ -354,13 +354,10 @@ const Dashboard = {
     set('sidebar-collapse-btn', Icons.sidebarCollapse);
     set('mas-menu-icon', Icons.menu);
     set('mas-icon-acogidas', Icons.home);
-    set('mas-icon-acogidas-familias', Icons.users);
-    set('mas-icon-acogidas-activas', Icons.activity);
     set('refresh-btn', Icons.refresh);
     set('tutorial-btn', Icons.helpCircle);
     set('profile-btn', Icons.user);
     set('mas-icon-adopciones', Icons.fileText);
-    set('mas-icon-adopciones-activas', Icons.activity);
     set('mas-icon-socios', Icons.users);
     set('mas-icon-reportes', Icons.barChart);
     set('mas-icon-actividad', Icons.activity);
@@ -1370,7 +1367,7 @@ const Dashboard = {
     });
     // Puntos del gráfico: la CSP bloquea onmouseenter/onfocus inline, así que el
     // tooltip se engancha por delegación (ratón y teclado).
-    const puntoDe = e => e.target && e.target.closest ? e.target.closest('.dash-chart-dot') : null;
+    const puntoDe = e => e.target && e.target.closest ? e.target.closest('.dash-chart-dot, .dash-multichart-dot') : null;
     document.addEventListener('mouseover', e => { const d = puntoDe(e); if (d) this._chartTip(d); });
     document.addEventListener('mouseout', e => { if (puntoDe(e)) this._chartTipHide(); });
     document.addEventListener('focusin', e => { const d = puntoDe(e); if (d) this._chartTip(d); });
@@ -2797,6 +2794,34 @@ const Dashboard = {
   </div>`;
   },
 
+  // Grafico comparativo de varias series mensuales. Cada linea mantiene sus
+  // propios puntos y el tooltip indica la encuesta ademas del mes.
+  _multiChartSvg(series, opts) {
+    const o = opts || {};
+    const base = (series[0] && series[0].buckets) || [];
+    const W = 620, H = 230, P = 20;
+    const max = Math.max(1, ...series.flatMap(s => (s.buckets || []).map(b => b.count)));
+    const x = i => base.length > 1 ? P + i * (W - 2 * P) / (base.length - 1) : W / 2;
+    const y = n => H - P - (n / max) * (H - 2 * P);
+    const grid = [0.25, 0.5, 0.75, 1].map(f => {
+      const gy = (H - P - f * (H - 2 * P)).toFixed(1);
+      return `<line class="dash-chart-grid" x1="${P}" x2="${W - P}" y1="${gy}" y2="${gy}"/>`;
+    }).join('');
+    const lines = series.map(s => {
+      const pts = s.buckets.map((b, i) => `${x(i).toFixed(1)},${y(b.count).toFixed(1)}`).join(' ');
+      const dots = s.buckets.map((b, i) => `<circle class="dash-multichart-dot" data-label="${this._esc(b.label)} · ${this._esc(s.short)}" data-count="${b.count}" data-unit="solicitud" data-plural="solicitudes" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="3.8" tabindex="0" role="button" style="stroke:${s.color}" aria-label="${this._esc(b.label)} · ${this._esc(s.short)}: ${b.count} ${b.count === 1 ? 'solicitud' : 'solicitudes'}" data-action="_chartTip" data-pass="el"><title>${this._esc(s.short)} · ${this._esc(b.label)}: ${b.count}</title></circle>`).join('');
+      return `<polyline class="dash-multichart-line" points="${pts}" style="stroke:${s.color}"/>${dots}`;
+    }).join('');
+    return `<div class="dash-chart-wrap">
+      <div class="dash-multichart-legend">${series.map(s => `<span class="dash-multichart-key"><span class="dash-multichart-swatch" style="background:${s.color}"></span>${this._esc(s.short)}</span>`).join('')}</div>
+      <svg class="dash-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${this._esc(o.label || 'Evolución mensual por encuesta')}">
+        ${grid}${lines}
+      </svg>
+      <div class="dash-chart-tooltip" id="dash-chart-tooltip" aria-live="polite"></div>
+      <div class="dash-chart-labels">${base.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
+    </div>`;
+  },
+
   _chartTip(dot) {
     const tip = document.getElementById('dash-chart-tooltip');
     if (!tip || !dot) return;
@@ -3186,9 +3211,9 @@ const Dashboard = {
       this.loadEstados()
     ]);
     const defs = [
-      { surveyId: 'pre-adopcion-perros', page: 'encuestas-perros', icon: Icons.dog, title: 'Pre-adopción Perros' },
-      { surveyId: 'pre-adopcion-gatos', page: 'encuestas-gatos', icon: Icons.cat, title: 'Pre-adopción Gatos' },
-      { surveyId: 'pre-acogida', page: 'encuestas-acogida', icon: Icons.home, title: 'Solicitudes de Acogida' }
+      { surveyId: 'pre-adopcion-perros', page: 'encuestas-perros', icon: Icons.dog, title: 'Pre-adopción Perros', short: 'Perros', color: '#15863D' },
+      { surveyId: 'pre-adopcion-gatos', page: 'encuestas-gatos', icon: Icons.cat, title: 'Pre-adopción Gatos', short: 'Gatos', color: '#2563eb' },
+      { surveyId: 'pre-acogida', page: 'encuestas-acogida', icon: Icons.home, title: 'Solicitudes de Acogida', short: 'Acogida', color: '#d97706' }
     ];
     const stats = defs.map(d => {
       const list = this.responses[d.surveyId] || [];
@@ -3205,33 +3230,34 @@ const Dashboard = {
     const totalProceso = stats.reduce((n, s) => n + s.enProceso.length, 0);
     const totalAprobadas = stats.reduce((n, s) => n + s.aprobadas.length, 0);
     const nuevas7 = all.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d <= 7; }).length;
-    const serie = this._serieSolicitudes();
-    const totalSerie = serie.reduce((n, b) => n + b.count, 0);
-    const stages = [
-      ['Pendientes', totalPend, '#f39c12'],
-      ['En proceso', totalProceso, '#3498db'],
-      ['Aprobadas', totalAprobadas, '#1FC95B'],
-      ['Descartadas', Object.values(this.responses || {}).flat().length - totalActivas, '#9aa0a6']
-    ];
-    const cards = stats.map(s => {
-      const fecha = s.ultima ? this._fmtFecha(s.ultima) : '';
+    const series = stats.map(s => ({
+      ...s,
+      buckets: this._seriePorFecha(s.list, r => r.fecha_creacion)
+    }));
+    const totalSerie = series.reduce((n, s) => n + s.buckets.reduce((m, b) => m + b.count, 0), 0);
+    const carga = stats.map(s => {
       const viejas = s.pendientes.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d > 7; }).length;
-      return `<a class="hub-card" href="#${s.page}">
-        <div class="hub-card-icon">${s.icon}</div>
-        <div class="hub-card-body">
-          <div class="hub-card-title">${s.title}</div>
-          <div class="hub-card-meta">${s.pendientes.length} pendientes · ${s.enProceso.length} en proceso</div>
-          <div class="hub-card-date">${viejas ? `<b>${viejas} con más de 7 días</b> · ` : ''}${fecha ? 'Última: ' + fecha : 'Sin solicitudes'}</div>
-        </div>
-        <span class="hub-card-chevron">${Icons.chevronRight}</span>
+      const pct = s.activas.length ? Math.round(s.pendientes.length / s.activas.length * 100) : 0;
+      return `<a class="survey-load-row" href="#${s.page}" style="--survey-color:${s.color}" aria-label="Abrir ${this._esc(s.title)}">
+        <span class="survey-load-icon">${s.icon}</span>
+        <span class="survey-load-main">
+          <span class="survey-load-title">${this._esc(s.short)}</span>
+          <span class="survey-load-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+          <span class="survey-load-meta">${s.pendientes.length} pendientes · ${viejas} con +7 días</span>
+        </span>
+        <span class="survey-load-count">${s.activas.length}<small>activas</small></span>
       </a>`;
     }).join('');
-    const alertas = stats.filter(s => s.pendientes.length).map(s => {
-      const viejas = s.pendientes.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d > 7; }).length;
-      return `<div class="dash-action" role="button" tabindex="0" aria-label="Abrir ${this._esc(s.title)}" data-action="goHash" data-arg0="${s.page}">
-        <span class="dash-action-icon ${viejas ? 'orange' : ''}">${viejas ? Icons.clock : Icons.clipboard}</span>
-        <span class="dash-action-main"><span class="dash-action-title">${this._esc(s.title)}: ${s.pendientes.length} ${s.pendientes.length === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'}</span><span class="dash-action-sub">${viejas ? viejas + ' con más de 7 días sin revisar' : 'Todas dentro del plazo de revisión'}</span></span>
-        <span class="dash-action-meta"><span class="estado-badge ${viejas ? 'pendiente' : 'en_proceso'}">${viejas ? 'Revisar' : 'Al día'}</span></span>
+    const pendientes = [];
+    stats.forEach(s => s.pendientes.forEach(r => pendientes.push({ ...r, _page: s.page, _surveyShort: s.short, _dias: this._diasDesde(r.fecha_creacion) })));
+    const prioritarias = pendientes.filter(r => r._dias !== null).sort((a, b) => b._dias - a._dias).slice(0, 5);
+    const prioridadHtml = prioritarias.map(r => {
+      const nombre = (((r.nombre || '') + ' ' + (r.apellidos || '')).trim()) || 'Sin nombre';
+      const fecha = r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : '';
+      return `<div class="dash-action" role="button" tabindex="0" aria-label="Abrir ${this._esc(nombre)} en ${this._esc(r._surveyShort)}" data-action="goHash" data-arg0="${r._page}">
+        <span class="dash-action-icon orange">${Icons.clock}</span>
+        <span class="dash-action-main"><span class="dash-action-title">${this._esc(nombre)}</span><span class="dash-action-sub">${this._esc(r._surveyShort)}${fecha ? ' · recibida ' + this._esc(fecha) : ''}</span></span>
+        <span class="dash-action-meta"><span class="estado-badge pendiente">${r._dias} ${r._dias === 1 ? 'día' : 'días'}</span></span>
         <span class="dash-action-chevron">${Icons.chevronRight}</span>
       </div>`;
     }).join('');
@@ -3274,25 +3300,16 @@ const Dashboard = {
       </div>
       <div class="dash-grid">
         <section class="dash-panel dash-panel--wide">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Solicitudes recibidas</h3><p class="dash-panel-sub">Últimos 12 meses</p></div><span class="dash-panel-total">${totalSerie}<small>recibidas</small></span></header>
-          <div class="dash-chart">${this._chartSvg(serie, { label: 'Solicitudes de los últimos 12 meses' })}</div>
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Evolución por encuesta</h3><p class="dash-panel-sub">Respuestas recibidas cada mes · últimos 12 meses</p></div><span class="dash-panel-total">${totalSerie}<small>recibidas</small></span></header>
+          <div class="dash-chart">${this._multiChartSvg(series, { label: 'Solicitudes recibidas cada mes por encuesta' })}</div>
         </section>
         <section class="dash-panel">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Estado de las solicitudes</h3><p class="dash-panel-sub">Sobre ${totalActivas} activas</p></div></header>
-          <div class="dash-donut-wrap">
-            <div class="dash-donut" style="background:${this._donaGradiente(stages)}" role="img" aria-label="Distribución de solicitudes por estado">
-              <div class="dash-donut-hole"><span class="dash-donut-value">${totalActivas}</span><span class="dash-donut-label">activas</span></div>
-            </div>
-            <ul class="dash-legend">${stages.map(([label, n, color]) => `<li class="dash-legend-item"><span class="dash-legend-dot" style="background:${color}"></span><span class="dash-legend-label">${label}</span><span class="dash-legend-value">${n}</span></li>`).join('')}</ul>
-          </div>
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Carga por encuesta</h3><p class="dash-panel-sub">Pendientes sobre el total activo</p></div><span class="dash-panel-total">${totalPend}<small>pendientes</small></span></header>
+          <div class="survey-load-list">${carga}</div>
         </section>
         <section class="dash-panel dash-panel--full">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Alertas de revisión</h3><p class="dash-panel-sub">Solicitudes que necesitan una mirada</p></div></header>
-          <div class="dash-actions">${alertas || `<div class="dash-action-empty">Sin solicitudes pendientes. Todo revisado.</div>`}</div>
-        </section>
-        <section class="dash-panel dash-panel--full">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Encuestas</h3><p class="dash-panel-sub">Abre el listado de cada formulario</p></div></header>
-          <div class="hub-grid hub-panel-grid">${cards}</div>
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Cola más antigua</h3><p class="dash-panel-sub">Solicitudes pendientes que llevan más tiempo esperando</p></div></header>
+          <div class="dash-actions">${prioridadHtml || `<div class="dash-action-empty">Sin solicitudes pendientes. Todo revisado.</div>`}</div>
         </section>
       </div>
     </div>`;
