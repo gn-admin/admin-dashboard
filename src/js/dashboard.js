@@ -5166,10 +5166,9 @@ const Dashboard = {
   },
 
   // ==================== ANIMALES CRUD ====================
-  // Procedencia: las fichas del Ayuntamiento de Irun se identifican por el
-  // origen de la importación o por la marca que llevan en la descripción.
-  // Flag de ficha: el contrato de adopción puede cederse al Ayuntamiento.
-  // La hoja devuelve booleanos o texto (TRUE/SI/1), igual que urgencia.
+  // La marca de «Ayuntamiento de Irun» sale del check de contrato de la ficha
+  // (contrato_ayuntamiento), no de la procedencia ni del texto de la
+  // descripción. La hoja devuelve booleanos o texto (TRUE/SI/1), igual que urgencia.
   _contratoAyuntamiento(a) {
     if (!a) return false;
     const v = a.contrato_ayuntamiento;
@@ -5177,9 +5176,7 @@ const Dashboard = {
   },
 
   _esAyuntamiento(a) {
-    if (!a) return false;
-    if (String(a.origen || '') === 'adopta-y-dales') return true;
-    return /ayuntamiento de irun/i.test(String(a.descripcion || ''));
+    return this._contratoAyuntamiento(a);
   },
 
   async renderAnimales(el) {
@@ -5229,7 +5226,7 @@ const Dashboard = {
             <div class="animal-card-body">
               <div class="animal-card-name">${this._esc(a.nombre)}</div>
               <div class="animal-card-breed">${this._esc(a.raza)} &middot; ${this._esc(a.edad)} &middot; ${this._esc(a.sexo)}</div>
-              <div class="animal-card-pills">${this._esAyuntamiento(a)?`<span class="origen-badge" title="Procede del Ayuntamiento de Irun" aria-label="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>`:''}${this._esPrioritario(a)?`<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>`:''}${this._contratoAyuntamiento(a)?`<span class="contrato-ayto-badge" title="Contrato de adopción cedible al Ayuntamiento de Irun" aria-label="Contrato de adopción cedible al Ayuntamiento de Irun">Contrato Ayto.</span>`:''}<span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span></div>
+              <div class="animal-card-pills">${this._esAyuntamiento(a)?`<span class="origen-badge" title="Procede del Ayuntamiento de Irun" aria-label="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>`:''}${this._esPrioritario(a)?`<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>`:''}<span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span></div>
               ${(!enBloque && a.grupo && a.grupo_id)?`<div class="animal-group-badge" role="button" tabindex="0" style="cursor:pointer" data-action="viewGrupo" data-arg0="${a.grupo_id}" data-stop-propagation="1" title="Ver grupo">${Icons.users} ${this._esc(a.grupo)} · ${this._grupoSize(a.grupo_id)}</div>`:''}
             </div>
           </div>`;
@@ -6211,7 +6208,7 @@ const Dashboard = {
         ${fotoHero}
         <div class="responder-hero-info">
           <div class="responder-hero-title">${this._esc(a.nombre)}</div>
-          <div class="animal-card-pills" style="margin:6px 0 0"><span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span>${this._esPrioritario(a)?'<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>':''}${this._contratoAyuntamiento(a)?'<span class="contrato-ayto-badge" title="Contrato de adopción cedible al Ayuntamiento de Irun">Contrato Ayto.</span>':''}${a.grupo ? `<span class="chip-neutral">${this._esc(a.grupo)}</span>` : ''}</div>
+          <div class="animal-card-pills" style="margin:6px 0 0"><span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span>${this._esPrioritario(a)?'<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>':''}${this._esAyuntamiento(a)?'<span class="origen-badge" title="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>':''}${a.grupo ? `<span class="chip-neutral">${this._esc(a.grupo)}</span>` : ''}</div>
           <div class="responder-hero-sub">${this._esc(a.especie||'')}${a.raza?' &middot; '+this._esc(a.raza):''}${a.edad?' &middot; '+this._esc(a.edad):''}${a.sexo?' &middot; '+this._esc(a.sexo):''}</div>
         </div>
       </div>
