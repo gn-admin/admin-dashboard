@@ -291,8 +291,13 @@ Usar datos de prueba identificables, nunca un animal o un apadrinamiento real. S
     El texto tras `por` es el `motivo` que recibe el helper: el valor de `estado` enviado en `update-animal` (`fallecido` en esta prueba); desde `delete-animal` es `animal eliminado`.
     Si no aparece, el despliegue activo no está usando la versión nueva o el helper no encontró la fila.
 14. Si el animal tenía una publicación web, comprobar que la baja no la deja publicada; la retirada/ocultación de la web es un flujo aparte y no se prueba en este runbook.
+15. Ejecutar el diagnóstico de solo lectura de apadrinamientos y guardar el informe:
+    ```bash
+    npm run diagnostico:apadrinamientos
+    ```
+    Termina en 0 y deja `test-results/diagnostico-apadrinamientos.json` (ignorado por git). Necesita token de administración (`GN_TOKEN`, o `GN_ADMIN_EMAIL` + `GN_ADMIN_PASS`): solo lee, no escribe en producción. Debe salir **sin hallazgos** en las seis comprobaciones: activos huérfanos, dos activos por animal, `fecha_fin` con estado activo, cobros duplicados, cobros por encima del aporte y cobros sin apadrinamiento. Si lista algo, no sigas con la limpieza: apunta los ids en la evidencia y revísalos con coordinación antes de tocar nada.
 
-**Criterio de PASS:** el animal queda `fallecido`, el apadrinamiento de prueba queda `finalizada` con `fecha_fin`, no hay cobros alterados, no hay otras filas afectadas y el log del servidor confirma el cierre.
+**Criterio de PASS:** el animal queda `fallecido`, el apadrinamiento de prueba queda `finalizada` con `fecha_fin`, no hay cobros alterados, no hay otras filas afectadas, el log del servidor confirma el cierre y el diagnóstico de apadrinamientos sale sin hallazgos.
 
 ### 8.5. Limpieza de los datos de prueba
 
@@ -325,6 +330,7 @@ Usar datos de prueba identificables, nunca un animal o un apadrinamiento real. S
 | Después | animal `fallecido`, apadrinamiento `finalizada`, `fecha_fin` correcta |
 | Cobros | sin cambios |
 | Log del servidor | `Apadrinamientos cerrados por fallecido: 1` |
+| Diagnóstico de apadrinamientos | `test-results/diagnostico-apadrinamientos.json` sin hallazgos |
 | Resultado | PASS / ROLLBACK |
 
 > Este runbook **no se ha ejecutado**: no se ha desplegado `Code.gs`, no se ha creado ningún dato de prueba en producción y no se ha modificado Apps Script.

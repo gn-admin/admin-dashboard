@@ -16,6 +16,7 @@
     "normalizar:galeria": "node scripts/normalizar-galeria.mjs",
     "borradores:web": "node scripts/crear-borradores.mjs",
     "smoke:contract": "node scripts/contract-smoke.mjs",
+    "diagnostico:apadrinamientos": "node scripts/diagnostico-apadrinamientos.mjs",
     "lint": "echo 'No hay linter configurado aún'"
   },
   "keywords": [
