@@ -21,8 +21,16 @@
       return '[apadrinamiento:' + id + ':' + mes + ']';
     },
 
+    // La referencia vive en las columnas `apadrinamiento_id` y
+    // `apadrinamiento_mes`; el marcador de `notas` queda como respaldo para las
+    // filas anteriores a la migración y para cuando la nota se edita o recorta.
+    // Si las columnas existen mandan ellas, aunque la nota diga otra cosa.
     _apdPagoInfo(donacion) {
-      const m = /\[apadrinamiento:([A-Za-z0-9_-]+):(\d{4}-\d{2})\]/.exec(String((donacion && donacion.notas) || ''));
+      if (!donacion) return null;
+      const apId = String(donacion.apadrinamiento_id == null ? '' : donacion.apadrinamiento_id).trim();
+      const mes = String(donacion.apadrinamiento_mes == null ? '' : donacion.apadrinamiento_mes).trim();
+      if (apId && /^\d{4}-\d{2}$/.test(mes)) return { apId, mes };
+      const m = /\[apadrinamiento:([A-Za-z0-9_-]+):(\d{4}-\d{2})\]/.exec(String(donacion.notas || ''));
       return m ? { apId: m[1], mes: m[2] } : null;
     },
 
@@ -512,7 +520,10 @@
         donante: p.padrino_nombre || 'Padrino',
         importe: importe.toFixed(2),
         fecha,
-        notas: nota
+        notas: nota,
+        // Columnas propias: la nota puede editarse sin romper el vínculo.
+        apadrinamiento_id: p.id,
+        apadrinamiento_mes: mes
       };
       this.donaciones = this.donaciones || [];
       this.donaciones.push(row);

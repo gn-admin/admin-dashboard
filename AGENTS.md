@@ -14,6 +14,9 @@ PWA admin de Grupo Nebak: encuestas de Google Forms (pre-adopción perros/gatos 
 - `npm run smoke:contract` — gate de contrato del canal, **solo lectura**. No publica ni despliega; exige `API_URL`, `API_TOKEN` en `?token=` y `--columns-report`. Ver `DEPLOY_GS.md`.
 - `npm run prerender` — genera las páginas estáticas de `src/publicaciones/`, `sitemap.xml` y `robots.txt` desde el canal público. El deploy lo ejecuta tras los tests y **bloquea** si no puede generarlos (`--fixture`, `--dry`, `--soft` para uso manual). Fixtures versionadas en `tests/fixtures/prerender/` (ficha normal, retirada y sin portada) para validar el HTML sin canal real. Los avisos salen como anotaciones del run (`::warning::`/`::error::`).
 
+- `npm run diagnostico:apadrinamientos` — diagnóstico de solo lectura de apadrinamientos (activos huérfanos, dos activos por animal, `fecha_fin` con estado activo, cobros duplicados, por encima del aporte o sin apadrinamiento). Vuelca `test-results/diagnostico-apadrinamientos.json`; es el paso 15 del runbook §8.4.
+- `npm run migrar:apadrinamientos` — rellena `apadrinamiento_id` y `apadrinamiento_mes` en las donaciones antiguas desde el marcador de `notas`. Sin `--aplicar` es dry-run.
+
 ## Reglas importantes
 
 - **Nunca subir datos sensibles**: `.env`, `src/js/config.js` y `apps-script/Config.gs` están en `.gitignore`. Para GitHub Pages, las variables se inyectan como Repository secrets (encriptados), nunca Variables planas. El repo es PÚBLICO.

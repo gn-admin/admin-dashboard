@@ -17,6 +17,7 @@
     "borradores:web": "node scripts/crear-borradores.mjs",
     "smoke:contract": "node scripts/contract-smoke.mjs",
     "diagnostico:apadrinamientos": "node scripts/diagnostico-apadrinamientos.mjs",
+    "migrar:apadrinamientos": "node scripts/migrar-apadrinamientos.mjs",
     "lint": "echo 'No hay linter configurado aún'"
   },
   "keywords": [
