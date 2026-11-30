@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v410';
+const CACHE_NAME = 'gn-encuestas-v411';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -20,6 +20,7 @@ const STATIC_ASSETS = [
   './js/dashboard.js',
   './js/dashboard-actividad.js',
   './js/dashboard-finanzas.js',
+  './js/dashboard-apadrinamientos.js',
   './js/dashboard-blacklist.js',
   './js/dashboard-web.js',
   './js/web.js',

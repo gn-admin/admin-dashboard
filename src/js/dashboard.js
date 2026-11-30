@@ -101,7 +101,7 @@ const Dashboard = {
     const any = (...ps) => ps.some(can);
     const rol = typeof this._rolActual === 'function' ? this._rolActual() : '';
     const map = {
-      donaciones: () => can('donaciones'),
+      donaciones: () => can('donaciones') || can('apadrinamientos'),
       inventario: () => can('almacen'),
       socios: () => can('socios'),
       blacklist: () => can('blacklist'),
@@ -115,7 +115,7 @@ const Dashboard = {
       historialFasesAdopcion: () => can('adopciones'),
       grupos: () => can('animales') && rol !== 'tesoreria' && rol !== 'consulta',
       documentos: () => any('animales', 'adopciones') && rol !== 'tesoreria' && rol !== 'consulta',
-      apadrinamientos: () => can('socios'),
+      apadrinamientos: () => can('apadrinamientos') || can('socios'),
       recordatorios: () => can('animales') && rol !== 'consulta' && rol !== 'tesoreria',
       gastos: () => can('donaciones'),
       actividad: () => any('actividad', 'reportes')
@@ -250,6 +250,9 @@ const Dashboard = {
       'acogidas-activas': () => this.renderAcogidasActivas(el),
       'acogidas-historicas': () => this.renderAcogidasActivas(el),
       'acogidas-anuladas': () => this.renderAcogidasActivas(el),
+      apadrinamientos: () => this.renderApadrinamientosHub(el),
+      'apadrinamientos-pagos': () => this.renderApadrinamientosPagos(el),
+      'apadrinamientos-historico': () => this.renderApadrinamientosHistorico(el),
       adopciones: () => this.renderAdopcionesHub(el),
       'adopciones-activas': () => this.renderAdopciones(el),
       'adopciones-historicas': () => this.renderAdopciones(el),
@@ -293,6 +296,9 @@ const Dashboard = {
       'acogidas-activas': 'Cargando acogidas activas',
       'acogidas-historicas': 'Cargando acogidas históricas',
       'acogidas-anuladas': 'Cargando acogidas anuladas',
+      apadrinamientos: 'Cargando apadrinamientos',
+      'apadrinamientos-pagos': 'Cargando pagos de apadrinamientos',
+      'apadrinamientos-historico': 'Cargando histórico de apadrinamientos',
       adopciones: 'Cargando adopciones',
       'adopciones-activas': 'Cargando adopciones activas',
       'adopciones-historicas': 'Cargando adopciones históricas',
@@ -354,6 +360,7 @@ const Dashboard = {
     set('sidebar-collapse-btn', Icons.sidebarCollapse);
     set('mas-menu-icon', Icons.menu);
     set('mas-icon-acogidas', Icons.home);
+    set('mas-icon-apadrinamientos', Icons.paw);
     set('refresh-btn', Icons.refresh);
     set('tutorial-btn', Icons.helpCircle);
     set('profile-btn', Icons.user);
@@ -368,7 +375,7 @@ const Dashboard = {
     set('mas-icon-blacklist', Icons.ban);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, animales: Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, animales: Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -409,12 +416,12 @@ const Dashboard = {
 
   _paginasPorRol: {
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','animales','acogidas','acogidas-activas','adopciones','socios','blacklist','reportes','actividad','web'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','blacklist','reportes','actividad','web'],
     voluntario: ['dashboard','animales','reportes','actividad'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
-    tesoreria: ['dashboard','animales','donaciones','almacen','actividad'],
+    tesoreria: ['dashboard','animales','donaciones','apadrinamientos','almacen','actividad'],
     consulta: ['dashboard','animales'],
     sin_acceso: []
   },
@@ -433,7 +440,7 @@ const Dashboard = {
     if (allow.indexOf(p) !== -1) return true;
     // Los subitems heredan el permiso de su area: quien puede entrar en
     // Adopciones/Acogidas/Encuestas puede abrir sus listados filtrados.
-    const areas = ['encuestas', 'adopciones', 'acogidas'];
+    const areas = ['encuestas', 'adopciones', 'acogidas', 'apadrinamientos'];
     return areas.some(a => p.indexOf(a + '-') === 0 && allow.indexOf(a) !== -1);
   },
 
@@ -448,9 +455,9 @@ const Dashboard = {
     const rol = this._rolActual();
     if (rol === 'admin') return true;
     if (rol === 'consulta') return false;
-    if (rol === 'coordinador') return ['encuestas','animales','acogidas','adopciones','socios','blacklist','reportes','actividad','web'].indexOf(modulo) !== -1;
+    if (rol === 'coordinador') return ['encuestas','animales','acogidas','apadrinamientos','adopciones','socios','blacklist','reportes','actividad','web'].indexOf(modulo) !== -1;
     if (rol === 'voluntario') return ['animales','reportes','actividad'].indexOf(modulo) !== -1;
-    if (rol === 'tesoreria') return ['donaciones','almacen'].indexOf(modulo) !== -1;
+    if (rol === 'tesoreria') return ['donaciones','apadrinamientos','almacen'].indexOf(modulo) !== -1;
     return false;
   },
 
@@ -525,6 +532,7 @@ const Dashboard = {
         animales: 'animales', grupos: 'animales',
         acogidas: 'acogidas', 'acogidas-familias': 'acogidas', 'acogidas-activas': 'acogidas', 'acogidas-historicas': 'acogidas', 'acogidas-anuladas': 'acogidas',
         adopciones: 'adopciones', 'adopciones-activas': 'adopciones', 'adopciones-historicas': 'adopciones', 'adopciones-anuladas': 'adopciones',
+        apadrinamientos: 'apadrinamientos', 'apadrinamientos-pagos': 'apadrinamientos', 'apadrinamientos-historico': 'apadrinamientos',
         socios: 'socios',
         blacklist: 'blacklist',
         donaciones: 'donaciones',
@@ -539,6 +547,7 @@ const Dashboard = {
         showGastoForm: 'animales', saveGasto: 'animales', deleteGasto: 'animales',
         showDocumentoForm: 'animales', saveDocumento: 'animales', deleteDocumento: 'animales',
         showApadrinamientoForm: 'animales', saveApadrinamiento: 'animales', deleteApadrinamiento: 'animales', finalizarApadrinamiento: 'animales', convertirPadrino: 'animales',
+        showPagoApadrinamientoForm: 'apadrinamientos', savePagoApadrinamiento: 'apadrinamientos', deletePagoApadrinamiento: 'apadrinamientos',
         showGrupoForm: 'animales', showGrupoFormFromInfo: 'animales', saveGrupo: 'animales', separarDelGrupo: 'animales',
         showFamiliaForm: 'acogidas', showFamiliaFormById: 'acogidas', saveFamilia: 'acogidas', deleteFamilia: 'acogidas',
         showAcogidaForm: 'acogidas', saveAcogida: 'acogidas', showCerrarAcogidaForm: 'acogidas', guardarCierreAcogida: 'acogidas', showActivarAcogidaForm: 'acogidas', guardarActivacionAcogida: 'acogidas', crearFamiliaCandidatura: 'acogidas', showSeguimientoAcogidaForm: 'acogidas', guardarSeguimientoAcogida: 'acogidas',
@@ -834,10 +843,10 @@ const Dashboard = {
       socios: () => this.puedeAccederPagina('socios'),
       adopciones: () => this.puedeAccederPagina('adopciones'),
       grupos: () => this.puedeAccederPagina('animales'),
-      apadrinamientos: () => this.puedeAccederPagina('animales'),
+      apadrinamientos: () => this.puedeAccederPagina('apadrinamientos') || this.puedeAccederPagina('socios'),
       gastos: () => this.puedeAccederPagina('donaciones') || this.puedeAccederPagina('reportes') || this.puedeAccederPagina('animales'),
       recordatorios: () => this.puedeAccederPagina('animales'),
-      donaciones: () => this.puedeAccederPagina('donaciones'),
+      donaciones: () => this.puedeAccederPagina('donaciones') || this.puedeAccederPagina('apadrinamientos'),
       seguimientos: () => this.puedeAccederPagina('adopciones') || this.puedeAccederPagina('acogidas') || this.puedeAccederPagina('acogidas-activas'),
       historialFasesAdopcion: () => this.puedeAccederPagina('adopciones'),
       documentos: () => this.puedeAccederPagina('animales') || this.puedeAccederPagina('adopciones'),
@@ -11581,6 +11590,7 @@ if (typeof document !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./dashboard-actividad.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-finanzas.js')); } catch (e) { /* browser-only load */ }
+  try { Object.assign(Dashboard, require('./dashboard-apadrinamientos.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-blacklist.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-web.js')); } catch (e) { /* browser-only load */ }
   module.exports = Dashboard;

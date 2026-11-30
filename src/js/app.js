@@ -108,7 +108,7 @@ const App = {
     const p = String(page || '');
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
-    if (p.indexOf('adopciones') === 0 || p.indexOf('acogidas') === 0) return 'mas';
+    if (p.indexOf('adopciones') === 0 || p.indexOf('acogidas') === 0 || p.indexOf('apadrinamientos') === 0) return 'mas';
     const mas = ['socios', 'blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
     return mas.includes(p) ? 'mas' : '';
   },
@@ -146,7 +146,7 @@ const App = {
         if (active) l.setAttribute('aria-current', 'page');
         else l.removeAttribute('aria-current');
       });
-      const masParent = p => p.indexOf('adopciones') === 0 ? 'adopciones' : (p.indexOf('acogidas') === 0 ? 'acogidas' : p);
+      const masParent = p => p.indexOf('adopciones') === 0 ? 'adopciones' : (p.indexOf('acogidas') === 0 ? 'acogidas' : (p.indexOf('apadrinamientos') === 0 ? 'apadrinamientos' : p));
       const masPage = masParent(page);
       document.querySelectorAll('.mas-menu-item').forEach(i => {
         const active = i.dataset.page === masPage;
@@ -166,6 +166,9 @@ const App = {
         'acogidas-activas': 'Acogidas Activas',
         'acogidas-historicas': 'Acogidas Históricas',
         'acogidas-anuladas': 'Acogidas Anuladas',
+        apadrinamientos: 'Apadrinamientos',
+        'apadrinamientos-pagos': 'Pagos de Apadrinamientos',
+        'apadrinamientos-historico': 'Histórico de Apadrinamientos',
         adopciones: 'Adopciones',
         'adopciones-activas': 'Adopciones Activas',
         'adopciones-historicas': 'Adopciones Históricas',
