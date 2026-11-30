@@ -3,6 +3,8 @@
 > **Estado:** preparado y **no ejecutado**. El lote actual ya está desplegado; este runbook sirve para repetir el despliegue con seguridad, verificar el contrato y volver a la versión anterior si el gate falla.
 >
 > **Sin secretos:** aquí se usan `<DEPLOY_ID>`, `<VERSION>`, `<COMMIT>` y `<API_URL>`. Los valores reales viven en `.env`, en las propiedades del script o en `.internal-docs/`, nunca en este documento ni en capturas.
+>
+> **Runbook específico de esta entrega:** §8, cierre de apadrinamientos al registrar una baja. Preparado y **no ejecutado**.
 
 ## 1. Alcance y regla de oro
 
@@ -188,3 +190,141 @@ npm run smoke:contract -- \
 ```
 
 No se ha ejecutado ninguno de estos pasos en esta preparación.
+
+## 8. Runbook específico — cierre de apadrinamientos al registrar una baja
+
+> **Estado:** preparado y **no ejecutado**. No lanzar el despliegue ni crear datos de prueba sin autorización expresa.
+>
+> **Objetivo:** desplegar `apps-script/Code.gs` con el cierre en `update-animal` y comprobar en producción que una baja registrada por un **voluntario** deja los apadrinamientos activos como `finalizada`, con `fecha_fin`, sin tocar pagos ni otros animales.
+
+### 8.1. Qué debe quedar desplegado
+
+- Solo cambia `Code.gs`. **No sobrescribir** `Config.gs`, `Auth.gs`, `Roles.gs` ni `DataFilter.gs` con copias locales: el proyecto real puede tener configuración y roles que no están versionados.
+- El cambio relevante está en `handlePost('update-animal')` y `_cerrarApadrinamientosActivosAnimal()`; `delete-animal` usa el mismo helper.
+- El cierre remoto no depende de que el voluntario tenga permiso de escritura en `apadrinamientos`: lo ejecuta la cuenta del despliegue al actualizar el animal.
+- El frontend nuevo (`src/js/dashboard.js`) solo actualiza su copia local y no encola un `update-apadrinamiento` que el backend rechazaría.
+
+### 8.2. Preflight local
+
+1. Fijar el commit y comprobar que no hay cambios de código sin commitear:
+   ```bash
+   git switch main
+   git pull --ff-only
+   git status --short
+   git rev-parse --short HEAD
+   ```
+   Anotar `<COMMIT>`. Los únicos elementos sin seguimiento esperados son `capturas/` y `local/`; no forman parte del despliegue.
+
+2. Pasar la suite y la sintaxis antes de tocar Apps Script:
+   ```bash
+   npm test
+   cp apps-script/Code.gs /tmp/Code-runbook.js
+   node --check /tmp/Code-runbook.js
+   ```
+   La suite debe quedar en verde. La prueba de integración `tests/apadrinamientos-backend.test.js` cubre el cierre desde `update-animal` con rol voluntario.
+
+3. Anotar el estado actual del despliegue de Apps Script:
+   - Proyecto: `<PROYECTO_GAS>`.
+   - Implementación activa: `<DEPLOY_ID>`.
+   - Versión que sirve ahora: `<VERSION_ACTUAL>`.
+   - URL `/exec`: `<API_URL>`.
+   - Confirmar que `<VERSION_ACTUAL>` sigue disponible en **Implementar → Gestionar implementaciones** para el rollback.
+
+4. Confirmar que el commit contiene el helper:
+   ```bash
+   git show HEAD:apps-script/Code.gs | grep -n "_cerrarApadrinamientosActivosAnimal"
+   ```
+   Debe aparecer la definición y las llamadas desde `update-animal` y `delete-animal`.
+
+### 8.3. Desplegar `Code.gs` (lo ejecuta una persona autorizada)
+
+1. Abrir el proyecto de Apps Script del backend y el archivo `Code.gs`.
+2. Reemplazar **solo `Code.gs`** por el contenido íntegro de `apps-script/Code.gs` del commit `<COMMIT>`.
+3. Guardar (Ctrl+S). No hace falta tocar propiedades, token, Firebase ni `Config.gs`.
+4. **Implementar → Gestionar implementaciones → editar la implementación activa**.
+5. Crear una **versión nueva** con nombre `vYYYY-MM-DD-N`; no desplegar `HEAD`.
+6. Mantener **Ejecutar como: Yo** y **Quién tiene acceso: Cualquier persona** (el Web App público no usa sesión).
+7. Implementar. La URL `/exec` debe seguir siendo `<API_URL>`.
+8. Anotar en `test-results/deploy-apadrinamientos.txt` (ignorado por git): commit, versión nueva, ID de implementación, URL, fecha/hora y responsable. No guardar tokens ni credenciales.
+
+**Orden recomendado:** desplegar primero el backend y después dejar terminar el deploy de GitHub Pages del frontend. Si el frontend nuevo llega antes que el backend, el voluntario puede ver el cierre local pero el remoto seguirá activo hasta que se despliegue `Code.gs`.
+
+### 8.4. Verificación funcional en producción
+
+Usar datos de prueba identificables, nunca un animal o un apadrinamiento real. Si no hay autorización para crear datos temporales en producción, parar aquí.
+
+#### Preparar el caso (administración)
+
+1. Entrar como administración y crear un animal de prueba `RUNBOOK APAD-<fecha>`:
+   - estado `disponible`;
+   - check **Acepta apadrinamiento** activo;
+   - sin publicación web.
+2. Crear un apadrinamiento externo de prueba, con nombre `RUNBOOK VOLUNTARIO`, aporte simbólico y sin registrar ningún cobro.
+3. Anotar:
+   - `<ANIMAL_PRUEBA_ID>`;
+   - `<APADRINAMIENTO_PRUEBA_ID>`;
+   - estado inicial `activo` y `fecha_fin` vacía;
+   - número de filas de `apadrinamientos` y `donaciones` antes de la prueba (para comprobar que no se toca nada más).
+4. Confirmar en la hoja `apadrinamientos` que la fila de prueba está `activo` y que el animal tiene el check.
+
+#### Registrar la baja como voluntario
+
+5. Abrir una sesión limpia (incógnito o perfil distinto) con la cuenta de **voluntario de prueba** `<VOLUNTARIO_PRUEBA>`. No usar una cuenta de administración ni la sesión del navegador donde se está verificando.
+6. Abrir la ficha de `<ANIMAL_PRUEBA_ID>`, pulsar **Editar** y cambiar el estado a **Fallecido (baja)**. Guardar.
+7. Comprobar que la interfaz de voluntario **no** ofrece crear, editar, finalizar ni borrar apadrinamientos; solo puede editar la ficha del animal.
+8. Cerrar esa sesión o cambiarse a administración en otro perfil.
+
+#### Comprobar el resultado en el servidor
+
+9. Como administración, recargar sin caché (o cerrar y volver a abrir) y abrir la ficha del animal de prueba. El apadrinamiento debe aparecer **Finalizado**.
+10. Abrir **Apadrinamientos → Histórico** y localizar el animal. No debe aparecer como activo ni con `Cierre pendiente`; debe mostrar el periodo cerrado.
+11. En la hoja `apadrinamientos`, verificar la fila `<APADRINAMIENTO_PRUEBA_ID>`:
+    - `estado = finalizada`;
+    - `fecha_fin` con la fecha de la baja;
+    - `animal_id` intacto;
+    - ninguna otra fila del mismo animal ni de otro animal modificada.
+12. En `donaciones`, confirmar que no se ha creado, borrado ni modificado ningún cobro.
+13. En Apps Script, abrir **Ejecuciones**, la última ejecución de `doPost` y sus **Registros**. Debe aparecer una línea similar a:
+    ```text
+    Apadrinamientos cerrados por fallecido: 1
+    ```
+    El texto tras `por` es el `motivo` que recibe el helper: el valor de `estado` enviado en `update-animal` (`fallecido` en esta prueba); desde `delete-animal` es `animal eliminado`.
+    Si no aparece, el despliegue activo no está usando la versión nueva o el helper no encontró la fila.
+14. Si el animal tenía una publicación web, comprobar que la baja no la deja publicada; la retirada/ocultación de la web es un flujo aparte y no se prueba en este runbook.
+
+**Criterio de PASS:** el animal queda `fallecido`, el apadrinamiento de prueba queda `finalizada` con `fecha_fin`, no hay cobros alterados, no hay otras filas afectadas y el log del servidor confirma el cierre.
+
+### 8.5. Limpieza de los datos de prueba
+
+1. Como administración, abrir la ficha del animal de prueba y **borrar primero el apadrinamiento de prueba**. Debe tener cero cobros; si tuviera alguno, no borrarlo: conservarlo y avisar antes de continuar.
+2. Después borrar el animal de prueba. Comprobar que no queda ninguna fila de prueba en `animales`, `apadrinamientos` ni `donaciones`.
+3. No borrar ni modificar animales, apadrinamientos o donaciones reales. Si la prueba se hizo por error sobre datos reales, parar y restaurar desde copia de seguridad con autorización; no usar este runbook como reparación.
+
+### 8.6. Rollback
+
+1. Si el endpoint falla, el cierre no ocurre o la verificación deja datos incoherentes, volver a **Implementar → Gestionar implementaciones → editar la implementación activa**.
+2. Seleccionar `<VERSION_ACTUAL>` y desplegar. La URL `/exec` se mantiene.
+3. No revertir a mano las filas ya cerradas: un `fecha_fin` escrito es un cierre válido y las donaciones no se tocan. Si la prueba fue sobre datos reales, revisar el caso con coordinación antes de reabrirlo.
+4. Repetir la comprobación con un caso de prueba **nuevo** antes de volver a intentar el despliegue.
+5. Si el problema es de permisos o de configuración, no cambia el runbook: revisar `Auth.gs`, `Roles.gs` y `Config.gs` en el proyecto real, sin pegar las copias locales.
+
+### 8.7. Evidencia mínima
+
+| Campo | Valor |
+|---|---|
+| Fecha/hora | |
+| Responsable | |
+| Commit | `<COMMIT>` |
+| Versión anterior | `<VERSION_ACTUAL>` |
+| Versión nueva | `<VERSION_NUEVA>` |
+| ID de implementación | `<DEPLOY_ID>` |
+| Animal de prueba | `<ANIMAL_PRUEBA_ID>` |
+| Apadrinamiento de prueba | `<APADRINAMIENTO_PRUEBA_ID>` |
+| Voluntario de prueba | `<VOLUNTARIO_PRUEBA>` |
+| Antes | animal `disponible`, apadrinamiento `activo`, sin `fecha_fin` |
+| Después | animal `fallecido`, apadrinamiento `finalizada`, `fecha_fin` correcta |
+| Cobros | sin cambios |
+| Log del servidor | `Apadrinamientos cerrados por fallecido: 1` |
+| Resultado | PASS / ROLLBACK |
+
+> Este runbook **no se ha ejecutado**: no se ha desplegado `Code.gs`, no se ha creado ningún dato de prueba en producción y no se ha modificado Apps Script.
