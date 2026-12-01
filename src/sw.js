@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v433';
+const CACHE_NAME = 'gn-encuestas-v435';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -9,6 +9,7 @@ const STATIC_ASSETS = [
   './css/styles.css',
   './js/config.js',
   './js/theme.js',
+  './js/push.js',
   './js/icons.js',
   './js/pwa.js',
   './js/auth.js',
@@ -40,6 +41,32 @@ const STATIC_ASSETS = [
   './assets/icons/logo-nebak.jpg'
 ];
 
+// FCM en segundo plano. Si gstatic no esta disponible, el SW sigue funcionando
+// para el resto de la PWA (offline/cache) y simplemente no recibe push.
+try {
+  importScripts('./js/config.js');
+  importScripts(
+    'https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js',
+    'https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js'
+  );
+  if (typeof firebase !== 'undefined' && CONFIG && CONFIG.firebase) {
+    if (!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
+    firebase.messaging().onBackgroundMessage(payload => {
+      const n = (payload && payload.notification) || {};
+      const data = (payload && payload.data) || {};
+      return self.registration.showNotification(n.title || 'Grupo Nebak', {
+        body: n.body || '',
+        icon: './assets/icons/icon-192.png',
+        badge: './assets/icons/icon-192.png',
+        tag: data.tag || 'gn-push',
+        data: { url: data.url || './' }
+      });
+    });
+  }
+} catch (err) {
+  console.warn('FCM no disponible en el service worker:', err && err.message);
+}
+
 // Install: cache assets estaticos
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -64,6 +91,24 @@ self.addEventListener('activate', event => {
 // La pagina puede pedir activar la version nueva sin cerrar la app.
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+// Click en una notificacion: enfoca la app si ya esta abierta o abre la URL.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const destino = (event.notification.data && event.notification.data.url) || './';
+  const url = new URL(destino, self.location.origin).href;
+  event.waitUntil((async () => {
+    const ventanas = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const ventana of ventanas) {
+      if (ventana.url.indexOf(self.location.origin) === 0) {
+        await ventana.focus();
+        if (typeof ventana.navigate === 'function') await ventana.navigate(url);
+        return;
+      }
+    }
+    await clients.openWindow(url);
+  })());
 });
 
 // Fetch: cache-first para assets estaticos, network-first para API y

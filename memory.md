@@ -470,3 +470,24 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Verificación:** `npm test` **1195/1195**. Es necesario redesplegar el Apps Script.
 - **SW:** `CACHE_NAME` en `gn-encuestas-v433`.
 - Cambios en backend (`.gs`) y frontend.
+
+## 2026-12-01 — Notificaciones push con FCM
+
+- **Decisión:** FCM v1 en lugar de VAPID/aes128gcm puro en Apps Script: V8 no tiene ECDSA P-256 ni AES-GCM nativos. Límites comprobados: FCM gratis, 600k msgs/min, payload 4 KB; Apps Script 20k UrlFetch/día y 6 min/ejecución.
+- **Backend:** `apps-script/Push.gs` crea la pestaña `Suscripciones`, da de alta/baja tokens, envía por FCM v1 y borra tokens 404/410. Router: `push-subscribe` y `push-unsubscribe`.
+- **Frontend:** `src/js/push.js` (permiso, token FCM, alta/baja, aviso en primer plano), `sw.js` (background FCM + notificationclick) y botón en «Más acciones».
+- **Cierre de sesión:** `Auth.logout()` da de baja el token push antes de cerrar Firebase (timeout de 2,5 s) y borra el token local.
+- **Roles:** el botón se oculta a `consulta` y `sin_acceso`; `Dashboard.updateUserUI()` reevalúa el permiso al resolver el rol.
+- **Config:** `PUSH_VAPID_KEY` en `.env.example`, `gen-config.js` y workflow de deploy. Pasos manuales en `PUSH_SETUP.md` (API FCM, VAPID, scope `firebase.messaging`, copiar `Push.gs`).
+- **Verificación:** `npm test` **1198/1198, 275 suites**; SW activo y FCM cargado en navegador sin errores; falta probar el envío real hasta configurar Firebase.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v434`.
+- No se subieron secretos ni el ID de la hoja de suscripciones.
+
+## 2026-12-01 — Trigger diario de recordatorios push
+
+- **Trigger:** `instalarTriggerPushRecordatorios()` crea un trigger diario a las 9:00 (zona horaria del script) y borra el anterior si existe; `enviarPushRecordatoriosHoy()` selecciona los recordatorios de hoy no hechos.
+- **Deduplicación:** pestaña `Enviados` (`recordatorio_id`, `fecha`, `enviado`, `titulo`, `enviados`) en la misma hoja `GN Push`. Si ya hay fila para ese recordatorio y fecha, no se repite; si no hay tokens o fallan todos, no se marca.
+- **Etiquetas:** cada recordatorio usa `gn-rec-<id>` para que las notificaciones no se sustituyan entre sí.
+- **Tests:** `tests/push-backend.test.js` 4/4, incluida la segunda pasada sin duplicados y un recordatorio nuevo que sí se envía; suite completa **1199/1199, 276 suites**. `PUSH_SETUP.md` documenta el instalador y la pestaña.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v435`.
+- **Pendiente:** ejecutar el instalador una vez en Apps Script y comprobar el envío real tras configurar Firebase/VAPID.

@@ -82,6 +82,10 @@ const CONFIG = {
 
   recaptchaSiteKey: '${env('RECAPTCHA_SITE_KEY', '')}',
 
+  // Clave publica VAPID de FCM (Firebase > Cloud Messaging > Web Push certificates).
+  // Es publica; la privada la guarda Firebase y no debe estar en el repo.
+  pushVapidKey: '${env('PUSH_VAPID_KEY', '')}',
+
   // Datos que aparecen en los contratos. Si no se configuran, el documento
   // solo muestra el nombre y los datos de contacto disponibles.
   asociacion: {

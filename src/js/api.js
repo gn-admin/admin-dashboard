@@ -208,6 +208,10 @@ const API = {
   async getResponses(surveyId) { return this._get('responses', { id: surveyId }); },
   async getUserProfile() { return this._get('user-profile'); },
 
+  // Notificaciones push (FCM): alta/baja del token del dispositivo.
+  async subscribePush(data) { return this._post('push-subscribe', data, { sinCarga: true }); },
+  async unsubscribePush(data) { return this._post('push-unsubscribe', data, { sinCarga: true }); },
+
   // Animales (CRUD)
   async getAnimales() { return this._get('animales'); },
   async createAnimal(data) { return this._post('animales', data); },

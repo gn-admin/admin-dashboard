@@ -11,7 +11,7 @@ const Auth = {
 
   init() {
     this._loadFirebaseSDK().then(() => {
-      firebase.initializeApp(CONFIG.firebase);
+      if (!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
       firebase.auth().onAuthStateChanged(user => {
         this._syncUserStorage(user);
         this._resolved = true;
@@ -60,6 +60,13 @@ const Auth = {
   },
 
   async logout() {
+    // Da de baja el token push mientras la sesion aun es válida. Si la red
+    // tarda, no bloquea el cierre de sesión más de lo necesario.
+    try {
+      if (typeof Push !== 'undefined' && Push.desactivar) {
+        await Push.desactivar({ silencioso: true, timeout: 2500 });
+      }
+    } catch {}
     try { await firebase.auth().signOut(); } catch { /* la sesion local se limpia igualmente */ }
     this.currentUser = null;
     try { localStorage.removeItem('gn_session'); } catch {}

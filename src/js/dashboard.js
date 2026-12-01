@@ -748,6 +748,8 @@ const Dashboard = {
     if (tn) tn.textContent = u.name;
     if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI();
     if (typeof this._renderTopbarAlerts === 'function') this._renderTopbarAlerts();
+    // El botón de push depende del rol: se reevalúa al resolver el perfil.
+    if (typeof Push !== 'undefined' && Push.refrescarPermiso) Push.refrescarPermiso();
   },
 
   loadLocal() {

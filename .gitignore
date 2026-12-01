@@ -39,6 +39,8 @@ apps-script/*
 !apps-script/WebPublicaciones.gs
 # Reset operativo: lo llama el endpoint admin `reset-datos` y no lleva secretos.
 !apps-script/ResetDatos.gs
+# Push: sin IDs ni claves; usa CONFIG y Script Properties.
+!apps-script/Push.gs
 
 # Temporary
 *.tmp
