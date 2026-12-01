@@ -450,3 +450,42 @@ El token va **solo** en `?token=`. Las lecturas se pueden hacer con `curl` o con
 | Resultado | PASS / ROLLBACK |
 
 > Este runbook **no se ha ejecutado**: el `.gs` del gestor Web sigue sin desplegar y no se ha tocado Apps Script.
+
+## 10. Runbook específico — Push.gs (notificaciones y avisos de encuestas)
+
+> **Cuándo aplica:** al cambiar `apps-script/Push.gs` (suscripciones, recordatorios, avisos de encuestas) o la configuración que consume (`CONFIG.sheets.gn_push`, `CONFIG.surveys`, `PUBLIC_WEB_BASE_URL`, `FIREBASE_PROJECT_ID`).
+
+### 10.1. Despliegue
+
+1. Copiar al proyecto `GN-Backend` los `.gs` tocados (`Push.gs` y, si aplica, `Config.gs`/`Code.gs`). No sobrescribir `Auth.gs`, `Roles.gs` o `DataFilter.gs` con copias locales.
+2. **Implementar → Gestionar implementaciones → Editar → Nueva versión**. Las propiedades de script (`PUSH_SHEET_ID`, `PUSH_ENCUESTAS_ESTADO`, `PUSH_ENCUESTAS_MODO`) se leen en cada ejecución; no hace falta redesplegar por cambiarlas.
+3. Si `appsscript.json` fija `oauthScopes`, incluir `https://www.googleapis.com/auth/firebase.messaging`. Para triggers `onFormSubmit` por formulario, también `https://www.googleapis.com/auth/forms`; si falta, el instalador cae al sondeo.
+
+### 10.2. Triggers (ejecutar una vez tras el despliegue)
+
+```js
+instalarTriggersPush(); // recordatorios diarios + avisos de encuestas
+```
+
+- `instalarTriggerPushEncuestas()` prefiere un trigger `onFormSubmit` por encuesta (`pre-adopcion-perros`, `pre-adopcion-gatos`, `pre-acogida`). Si algún formulario no se puede enganchar, borra los de formulario y deja un sondeo cada 5 minutos (`PUSH_ENCUESTAS_MINUTOS`).
+- El modo queda en `PUSH_ENCUESTAS_MODO` (`formulario` o `sondeo`). En modo `formulario` el sondeo se omite para no duplicar avisos.
+- La primera pasada del sondeo fija la línea base y no notifica el histórico; si se borran filas, rebasa la línea sin avisar.
+
+### 10.3. Verificación
+
+```js
+enviarPushPrueba();                          // prueba genérica
+enviarPushPruebaEncuesta();                  // abre #encuestas-gatos
+enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos'); // reenvía la última fila real, sin tocar la línea base
+```
+
+Comprobar también:
+
+- La notificación muestra icono del proyecto y abre la encuesta correspondiente; sin sesión, la app guarda el destino y lo abre tras el login.
+- La hoja de suscripciones queda en la carpeta BBDD (pestaña `Suscripciones` de `CONFIG.sheets.gn_push`); no se crea `GN Push` en la raíz de Drive.
+- No hay avisos repetidos de la misma respuesta ni recordatorios diarios de "pendiente de revisar".
+
+### 10.4. Rollback
+
+- Volver a la versión anterior de la implementación. Los triggers ya creados siguen apuntando al handler `enviarPushEncuestasNuevas`; si el rollback elimina ese handler, borrarlos desde **Activadores** o ejecutar la reinstalación tras volver a desplegar.
+- No borrar `PUSH_ENCUESTAS_ESTADO` salvo que se quiera rearmar la línea base: borrarlo hace que la siguiente pasada de sondeo tome la base actual sin notificar el histórico.

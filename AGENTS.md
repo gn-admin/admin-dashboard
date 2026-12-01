@@ -10,7 +10,7 @@ PWA admin de Grupo Nebak: encuestas de Google Forms (pre-adopción perros/gatos 
 
 - `npm run dev` — genera config (`.env` → `src/js/config.js`) y sirve en `http://localhost:8080`.
 - `npm run build` — regenera la config manualmente (`node scripts/gen-config.js`).
-- `npm test` (`node --test tests/*.test.js`) - unitarios de lógica pura del front, sin dependencias (**955 tests, 228 suites** en local; en CI se omite `roles-auth` sin `Roles.gs`/`Auth.gs`). Incluye `tests/roles-d1.test.js`, `tests/roles-auth.test.js` y `tests/auditoria-d3.test.js`, que cargan/verifican los `.gs` reales para autorización, resolución de roles e instrumentación de auditoría. Se corren en CI y un test en rojo bloquea el despliegue. `tests/roles-auth.test.js` se omite si faltan `Roles.gs`/`Auth.gs` (no versionados).
+- `npm test` (`node --test tests/*.test.js`) - unitarios de lógica pura del front, sin dependencias. Incluye `tests/roles-d1.test.js`, `tests/roles-auth.test.js`, `tests/auditoria-d3.test.js` y `tests/push-backend.test.js`, que cargan/verifican los `.gs` reales o simulan su entorno. Se corren en CI y un test en rojo bloquea el despliegue. `tests/roles-auth.test.js` se omite si faltan `Roles.gs`/`Auth.gs` (no versionados).
 - `npm run smoke:contract` — gate de contrato del canal, **solo lectura**. No publica ni despliega; exige `API_URL`, `API_TOKEN` en `?token=` y `--columns-report`. Ver `DEPLOY_GS.md`.
 - `npm run prerender` — genera las páginas estáticas de `src/publicaciones/`, `sitemap.xml` y `robots.txt` desde el canal público. El deploy lo ejecuta tras los tests y **bloquea** si no puede generarlos (`--fixture`, `--dry`, `--soft` para uso manual). Fixtures versionadas en `tests/fixtures/prerender/` (ficha normal, retirada y sin portada) para validar el HTML sin canal real. Los avisos salen como anotaciones del run (`::warning::`/`::error::`).
 
@@ -26,7 +26,7 @@ PWA admin de Grupo Nebak: encuestas de Google Forms (pre-adopción perros/gatos 
 - **Casos de adopción y acogida**: no se borran desde la interfaz. Se cierran (`finalizada`, `anulada` o `devuelto`) con motivo y se conservan como historial del animal y de la familia; el animal puede tener varias acogidas a lo largo del tiempo. Al eliminar un animal o una familia se cierran sus casos abiertos, pero no se borra el historial. Los endpoints `delete-adopcion`/`delete-acogida` quedan solo para reparaciones manuales.
 - **Selects sueltos** dentro de `.detail-field` usan la clase `.form-input`. `.form-control` no existe.
 - **Contraste WCAG AA**: snackbar éxito/error y `.urgente-badge` respetan los tokens de diseño. Revisar `tests/diseno.test.js` si se cambian variables CSS.
-- **Service worker**: al tocar `src/js/dashboard.js`, `app.js`, `api.js`, `auth.js`, `pwa.js`, `web.js`, `publico.js` u otros, subir `CACHE_NAME` en `src/sw.js`.
+- **Service worker**: al tocar `src/js/dashboard.js`, `app.js`, `api.js`, `auth.js`, `pwa.js`, `push.js`, `web.js`, `publico.js` u otros, subir `CACHE_NAME` en `src/sw.js`.
 - **Rutas relativas obligatorias** en el frontend: GitHub Pages sirve bajo `/admin-dashboard/`.
 - **Contenido público**: la canónica de una ficha es su página estática `publicaciones/<slug>.html`, no la URL del SPA. Los estados `borrador` y `oculto` no salen del canal; `retirado` responde `gone` (410 lógico) y deja una lápida que conserva el slug.
 - **Prerender**: `npm run prerender` genera fichas, `sitemap.xml` y `robots.txt`; el deploy lo ejecuta tras los tests y bloquea si falla. Sus avisos salen como anotaciones (`::warning::`/`::error::`) en el run.

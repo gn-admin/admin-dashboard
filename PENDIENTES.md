@@ -118,6 +118,14 @@ npm run smoke:contract -- --json \
 - **Puente `main`:** `build_type` cambiado a `workflow`, artefacto fijado a `v3`; deploy en verde; `sitemap.xml` (15 URLs), `robots.txt`, fichas y lápida `caso-externo-gate` (`noindex,nofollow`) verificados en vivo; `data/publicaciones.json` regenerado 2026-11-24T21:37Z.
 - **Bloqueos externos (dados por buenos hasta disponer de dominio propio):** `P0-14` y `P0-07` se aceptan sin prueba final; configuración GAS (`CONTACTO_TELEFONO`, `DRIVE_WEB_FOLDER_ID`, `PUBLIC_WEB_BASE_URL`, `GITHUB_DEPLOY_REPO_MAIN`/`GITHUB_DEPLOY_WORKFLOW_MAIN`), roles/MFA, dominio + Search Console, prueba de impresora real, numeración PDF, contrato de acogida por correo y apadrinamiento (D2) quedan pendientes de definición de dominio.
 
+## 0.4 Avisos push de encuestas nuevas (frontend desplegado, GAS pendiente)
+
+- [x] Frontend desplegado en producción (`sw.js` v443, badge/icono, `GN_NAVEGAR` y destino guardado antes del login).
+- [x] `Push.gs` preparado: `onFormSubmit` por encuesta con respaldo por sondeo, sin recordatorios diarios; `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')` reenvía la última respuesta real.
+- [ ] **GAS manual:** copiar `apps-script/Push.gs` al proyecto, crear nueva implementación, ejecutar `instalarTriggerPushEncuestas()` y probar con `enviarPushPruebaEncuesta()`.
+- [ ] **Reenvío de la respuesta de gatos de hoy:** ejecutar `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')` tras el despliegue de GAS.
+- [ ] Verificar hoja `Suscripciones` en BBDD y que no se cree `GN Push` en la raíz de Drive. Ver [`PUSH_SETUP.md`](PUSH_SETUP.md) §6 y [`DEPLOY_GS.md`](DEPLOY_GS.md) §10.
+
 ## 1. Verificación F0–F5 en producción
 
 > **Origen:** `CHECKLIST_PRODUCCION_F0_F5.md` (retirado el 2026-11-23). Texto completo, sin resumir.

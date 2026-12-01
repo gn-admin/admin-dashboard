@@ -63,3 +63,10 @@ gn-encuestas/
 5. Recordar actualizar `ALLOWED_ORIGINS` con la URL real y re-desplegar el backend si procede.
 
 El workflow ejecuta `npm test` y `npm run prerender` antes de publicar: si alguno falla, el despliegue se detiene (un 200 sin sitemap rompería la indexación).
+
+## Documentación operativa
+
+- [`PUSH_SETUP.md`](PUSH_SETUP.md) — notificaciones push (FCM), recordatorios diarios y avisos de encuestas nuevas.
+- [`DEPLOY_GS.md`](DEPLOY_GS.md) — despliegue y rollback de Apps Script (incluye §10 para `Push.gs`).
+- [`PENDIENTES.md`](PENDIENTES.md) — trabajo pendiente y estado operativo.
+- [`memory.md`](memory.md) — registro de entregas verificadas.
