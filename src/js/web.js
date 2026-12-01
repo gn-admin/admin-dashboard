@@ -502,7 +502,7 @@ const Web = {
       const lista = items.map(it => {
         const titulo = this._esc(it.titulo || it.slug || 'Sin título');
         const slug = it.slug ? ` <code>${this._esc(it.slug)}</code>` : '';
-        if (it.huerfana) return `<li><span title="Sin ficha de origen">${titulo}</span>${slug} <span class="web-sub">huérfana</span></li>`;
+        if (it.huerfana || !it.id) return `<li><span title="Sin ficha de origen">${titulo}</span>${slug}${it.huerfana ? ' <span class="web-sub">huérfana</span>' : ''}</li>`;
         const tipo = it.tipo === 'animal_grupo' ? 'grupo' : (it.tipo === 'evento' || it.tipo === 'historia' ? 'evento' : 'animal');
         return `<li><button type="button" class="web-salud-item" data-action="abrirSaludWeb" data-arg0="${tipo}" data-arg1="${this._esc(String(it.id || ''))}">${titulo}</button>${slug}</li>`;
       }).join('');
@@ -911,7 +911,7 @@ const Web = {
     if (this.tab === 'animal') {
       const filas = this._ordenar(this.publicacionesAnimales(this.animales).filter(a => {
         if (this._filtros.estado && a.estado_publicacion !== this._filtros.estado) return false;
-        if (this._filtros.incompletas && !((a.completitud && a.completitud.faltan) || []).length) return false;
+        if (this._filtros.incompletas && (a.estado_publicacion === 'retirado' || !((a.completitud && a.completitud.faltan) || []).length)) return false;
         return coincide((a.nombre || '') + ' ' + (a.titulo || '') + ' ' + (a.slug || '') + ' ' + (a.especie || ''));
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('animales publicados') : this._sinPublicaciones();
@@ -924,7 +924,7 @@ const Web = {
         // mostrar grupos con publicación o grupos obligatorios candidatos
         if (!g.publicacion_id && !g.grupo_obligatorio) return false;
         if (this._filtros.estado && (g.estado_publicacion || 'sin_publicar') !== this._filtros.estado) return false;
-        if (this._filtros.incompletas && !((g.completitud && g.completitud.faltan) || []).length) return false;
+        if (this._filtros.incompletas && ((g.estado_publicacion || 'sin_publicar') === 'retirado' || !((g.completitud && g.completitud.faltan) || []).length)) return false;
         return coincide((g.nombre || '') + ' ' + (g.titulo || '') + ' ' + (g.slug || '') + ' ' + (g.miembros_nombres || []).join(' '));
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('grupos') : this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
@@ -933,7 +933,7 @@ const Web = {
     }
     const filas = this._ordenar((this.eventos || []).filter(e => {
       if (this._filtros.estado && e.estado_publicacion !== this._filtros.estado) return false;
-      if (this._filtros.incompletas && !((e.completitud && e.completitud.faltan) || []).length) return false;
+      if (this._filtros.incompletas && (e.estado_publicacion === 'retirado' || !((e.completitud && e.completitud.faltan) || []).length)) return false;
       return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || ''));
     }));
     if (!filas.length) return this._hayFiltros() ? this._sinResultados('eventos ni historias') : this._vacio('No hay eventos ni historias', 'Crea el primero con el botón "Nuevo evento/historia".', 'abrirEventoWeb', 'Nuevo evento/historia');

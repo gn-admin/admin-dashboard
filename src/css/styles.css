@@ -9232,7 +9232,8 @@ body.web-picker-abierto { overflow: hidden; }
   .web-page-head { padding: 2px 0 12px; gap: 10px; }
   .web-page-sub { max-width: 46ch; }
   .web-page-summary { width: 100%; }
-  .web-summary-pill { flex: 1 1 auto; justify-content: center; padding: 6px 8px; }
+  /* Objetivo táctil de 44 px: en móvil las píldoras son filtros, no etiquetas. */
+  .web-summary-pill { flex: 1 1 auto; align-items: center; justify-content: center; min-height: 44px; padding: 6px 8px; }
   .web-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-radius: 12px; }
   .web-tab { width: auto; flex: 1 1 0; min-width: 0; padding: 9px 10px; font-size: var(--text-sm, 0.875rem); }
   .web-tab:last-child { flex-basis: 100%; }
