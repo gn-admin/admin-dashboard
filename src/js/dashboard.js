@@ -3291,7 +3291,8 @@ const Dashboard = {
             <button type="button" class="notif-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="Marcar como hecho" aria-label="Marcar ${this._esc(r.titulo || 'recordatorio')} como hecho">${Icons.check}</button>
             <button type="button" class="notif-main notif-main--button" data-action="showRecordatorioForm" data-arg0="${this._esc(r.id)}">
               <span class="notif-title">${this._esc(r.titulo || 'Recordatorio')}</span>
-              <span class="notif-sub">${this._esc(e.label)} · ${this._esc(this._autorRecordatorio(r))}${r.notas ? ' · ' + this._esc(r.notas) : ''}</span>
+                             <span class="notif-sub">${this._esc(e.label)} · ${this._esc(this._autorRecordatorio(r))}</span>
+               ${r.notas ? `<span class="notif-note">${this._esc(r.notas)}</span>` : ''}
             </button>
           </div>`;
         }).join('') : `<div class="notif-mini-empty">Sin recordatorios abiertos.</div>`}
@@ -3382,7 +3383,7 @@ const Dashboard = {
       const detalle = e.label === fecha ? fecha : e.label + ' · ' + fecha;
       return `<div class="rec-row${hecho ? ' rec-row--done' : ''}">
         <button type="button" class="rec-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="${hecho ? 'Reabrir' : 'Marcar como hecho'}" aria-label="${hecho ? 'Reabrir' : 'Marcar como hecho'}: ${this._esc(r.titulo || 'recordatorio')}">${hecho ? Icons.checkCircle : Icons.check}</button>
-        <div class="rec-main"><div class="rec-title">${this._esc(r.titulo || 'Recordatorio')}</div><div class="rec-sub">${this._esc(detalle)}${r.notas ? ' · ' + this._esc(r.notas) : ''}</div><div class="rec-author">${this._esc(this._autorRecordatorio(r))}</div></div>
+        <div class="rec-main"><div class="rec-title">${this._esc(r.titulo || 'Recordatorio')}</div><div class="rec-sub">${this._esc(detalle)}</div>${r.notas ? `<div class="rec-notes">${this._esc(r.notas)}</div>` : ''}<div class="rec-author">${this._esc(this._autorRecordatorio(r))}</div></div>
         <button type="button" class="rec-action" data-action="showRecordatorioForm" data-arg0="${this._esc(r.id)}" title="Editar" aria-label="Editar ${this._esc(r.titulo || 'recordatorio')}">${Icons.pencil}</button>
         ${puedeBorrar ? `<button type="button" class="rec-action rec-action--danger" data-action="deleteRecordatorio" data-arg0="${this._esc(r.id)}" title="Eliminar" aria-label="Eliminar ${this._esc(r.titulo || 'recordatorio')}">${Icons.trash}</button>` : ''}
       </div>`;

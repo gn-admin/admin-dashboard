@@ -12795,6 +12795,7 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
   width: min(380px, calc(100vw - 24px));
   max-height: min(70vh, 540px);
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--ui-border, var(--surface-border));
@@ -12908,6 +12909,18 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
   white-space: nowrap;
 }
 
+.notif-note {
+  color: var(--ui-muted, var(--gray-500));
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .notif-chevron {
   flex: 0 0 auto;
   display: inline-flex;
@@ -12916,10 +12929,11 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
 
 .notif-reminder {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   padding: 5px 8px;
   border-radius: 10px;
+  overflow: hidden;
 }
 
 .notif-check {
@@ -13017,10 +13031,11 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
 
 .rec-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
   padding: 10px 12px;
   background: var(--surface, #fff);
+  overflow: hidden;
 }
 
 .rec-row + .rec-row { border-top: 1px solid var(--ui-border-soft, var(--surface-border)); }
@@ -13067,6 +13082,14 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
   color: var(--ui-muted, var(--gray-500));
   font-size: 0.71rem;
   line-height: 1.35;
+}
+
+.rec-notes {
+  color: var(--ui-muted, var(--gray-500));
+  font-size: 0.76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .rec-action {

@@ -455,3 +455,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Verificación:** Playwright a 390×844: campana visible, actualizar oculto en el topbar y presente en el menú, menú abre/cierra, 0 errores de consola. `npm test` **1195/1195**.
 - **SW:** `CACHE_NAME` en `gn-encuestas-v431`.
 - No se tocó backend, `.gs`, datos ni `main`.
+
+## 2026-12-01 — Mejora visual del item de recordatorio
+
+- **Ajuste:** las notas ahora van en una línea propia y envuelven sin desbordar; el item y la campana tienen `overflow: hidden` para evitar scroll horizontal.
+- **Verificación:** Playwright con nota larga: sin desbordamiento en campana ni gestor; `npm test` **1195/1195**.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v432`.
+- No se tocó backend, `.gs`, datos ni `main`.
