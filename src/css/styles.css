@@ -9053,7 +9053,13 @@ body.web-picker-abierto { overflow: hidden; }
 .web-meta .web-deploy-estado { margin: 0; }
 
 /* Cabecera del listado: orden + recuento */
-.web-list-tools { display: flex; align-items: center; gap: 8px; }
+.web-list-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.web-sel-todas {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  font-size: var(--text-xs, 0.75rem); color: var(--gray-600, #4b5563);
+}
+.web-sel-todas .web-sel { margin: 0; }
+.web-sel-todas-txt { white-space: nowrap; }
 .web-orden {
   min-height: 34px; padding: 0 8px; border-radius: 8px;
   border: 1px solid var(--gray-200, #e5e7eb); background: var(--white, #fff);
@@ -11378,6 +11384,7 @@ html[data-theme="dark"] .web-orden { background: var(--surface-soft); border-col
 html[data-theme="dark"] .web-sel-barra { background: #14301f; border-color: #245c3b; }
 html[data-theme="dark"] .web-sel-texto { color: #7ce3a4; }
 html[data-theme="dark"] .web-sel { accent-color: #7ce3a4; }
+html[data-theme="dark"] .web-sel-todas { color: #c0d1c6; }
 /* El selector y los menús de acciones usan `--white`, que el tema oscuro no
    reasigna: sin esto quedaban blancos con texto claro (contraste ~1:1). */
 html[data-theme="dark"] .web-picker-overlay { background: rgba(2, 7, 4, 0.72); }

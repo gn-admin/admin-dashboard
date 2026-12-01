@@ -317,7 +317,7 @@ const Web = {
     try {
       const [resumen, animales] = await Promise.all([
         API.getWebResumen(),
-        API.getWebAnimales({ pageSize: this.paginacionAnimales.pageSize, page: 1, con_publicacion: 1 })
+        API.getWebAnimales({ pageSize: this.paginacionAnimales.pageSize, page: 1, con_publicacion: 1, orden: this._orden })
       ]);
       this.resumen = resumen.data || null;
       this.animales = animales.data || [];
@@ -375,7 +375,7 @@ const Web = {
     this._req += 1;
     const [resumen, animales, eventos, grupos] = await Promise.allSettled([
       API.getWebResumen(),
-      API.getWebAnimales({ pageSize: this.paginacionAnimales.pageSize, page: 1, con_publicacion: 1 }),
+      API.getWebAnimales({ pageSize: this.paginacionAnimales.pageSize, page: 1, con_publicacion: 1, orden: this._orden }),
       API.getWebEventos(),
       typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
     ]);
@@ -649,10 +649,18 @@ const Web = {
       .replace(/[\u0300-\u036f]/g, '');
   },
 
-  /** Orden del listado visible. Con más de una página solo ordena lo cargado. */
+  /** Orden del listado visible, con la misma clave que `nombreClave` del backend:
+   *  minúsculas, sin tildes y comparación simple. Con localeCompare('es') la «ñ»
+   *  va tras la «n» y el orden cambiaba al cruzar de página. */
   _ordenar(lista) {
     const arr = (lista || []).slice();
-    const nombre = (a, b) => String(a.nombre || a.titulo || '').localeCompare(String(b.nombre || b.titulo || ''), 'es');
+    const clave = (x) => this._normalizarTexto(x.nombre || x.titulo || '');
+    const nombre = (a, b) => {
+      const na = clave(a), nb = clave(b);
+      if (na < nb) return -1;
+      if (na > nb) return 1;
+      return 0;
+    };
     const peso = { publicado: 0, borrador: 1, oculto: 2, retirado: 3, sin_publicar: 4 };
     const de = (x) => {
       const e = (x && x.estado_publicacion) || 'borrador';
@@ -703,12 +711,42 @@ const Web = {
   },
 
   _pintarBarraSel() {
+    this._pintarCabeceraSel();
     const barra = document.getElementById('web-sel-barra');
     if (!barra) return;
     const n = this._seleccion.length;
     barra.hidden = n === 0;
     const txt = typeof barra.querySelector === 'function' ? barra.querySelector('.web-sel-texto') : null;
     if (txt) txt.textContent = n + (n === 1 ? ' publicación seleccionada' : ' publicaciones seleccionadas');
+  },
+
+  /** Sincroniza la casilla «Todas» con lo que hay pintado ahora mismo. */
+  _pintarCabeceraSel() {
+    const todas = document.getElementById('web-sel-todas');
+    if (!todas || typeof document.querySelectorAll !== 'function') return;
+    const cajas = document.querySelectorAll('#web-lista tbody input.web-sel');
+    let marcadas = 0;
+    cajas.forEach((c) => { if (c.checked) marcadas += 1; });
+    todas.checked = cajas.length > 0 && marcadas === cajas.length;
+    todas.indeterminate = marcadas > 0 && marcadas < cajas.length;
+    todas.disabled = cajas.length === 0;
+  },
+
+  /** Marca o desmarca de golpe las filas visibles de la pestaña actual. */
+  seleccionarTodas(el) {
+    const marcar = !!(el && el.checked);
+    if (typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('#web-lista tbody input.web-sel').forEach((c) => {
+      const tipo = c.dataset ? c.dataset.carg0 : '';
+      const id = c.dataset ? c.dataset.carg1 : '';
+      if (!tipo || !id) return;
+      const clave = this._claveSel(tipo, id);
+      const i = this._seleccion.indexOf(clave);
+      if (marcar && i === -1) this._seleccion.push(clave);
+      else if (!marcar && i !== -1) this._seleccion.splice(i, 1);
+      c.checked = marcar;
+    });
+    this._pintarBarraSel();
   },
 
   limpiarSeleccion() {
@@ -749,17 +787,46 @@ const Web = {
     await this.recargar();
   },
 
-  onWebOrden(valor) {
+  /** Cambia el orden y, en animales, lo pide al backend antes de paginar. */
+  async onWebOrden(valor) {
     this._orden = (valor === 'estado' || valor === 'actualizado') ? valor : 'nombre';
     const c = document.getElementById('web-lista');
+    if (this.tab !== 'animal') {
+      if (c) c.innerHTML = this._tabla();
+      this._pintarBarraSel();
+      return;
+    }
+    // Pintado inmediato con lo cargado: el backend tarda segundos y el cambio
+    // de orden no debe dejar la lista en esqueleto. Su respuesta manda después.
     if (c) c.innerHTML = this._tabla();
+    this._pintarBarraSel();
+    const pedido = this._orden;
+    try {
+      const pageSize = Number(this.paginacionAnimales && this.paginacionAnimales.pageSize) || 500;
+      const res = await API.getWebAnimales({ pageSize, page: 1, con_publicacion: 1, orden: pedido });
+      if (this._orden !== pedido) return; // respuesta de un orden ya descartado
+      this.animales = (res && res.data) || [];
+      this.paginacionAnimales = (res && res.pagination) || Object.assign({}, this.paginacionAnimales, { page: 1, total: this.animales.length, totalPages: 1 });
+      if (res && res.filtro_con_publicacion === '1') this._filtroServidor = true;
+    } catch (err) {
+      if (this._orden !== pedido) return;
+      this._snackErr(err, 'No se pudo cambiar el orden');
+      return; // se queda el orden local de lo ya cargado
+    }
+    this._renderPantalla();
   },
 
-  _tablaCard(titulo, sub, total, tabla) {
+  _tablaCard(titulo, sub, total, tabla, seleccionables) {
+    const claves = seleccionables || [];
+    const todas = claves.length > 0 && claves.every((k) => this._seleccion.indexOf(k) !== -1);
     return `<div class="card web-table-card">
       <div class="web-list-head">
         <div><h3 class="web-list-title">${this._esc(titulo)}</h3><p class="web-list-sub">${this._esc(sub)}</p></div>
         <div class="web-list-tools">
+          <label class="web-sel-todas" title="Seleccionar todas las visibles">
+            <input type="checkbox" id="web-sel-todas" class="web-sel" data-change="seleccionarTodasWeb" data-cpass="el" aria-label="Seleccionar todas las visibles" ${todas ? 'checked' : ''} ${claves.length ? '' : 'disabled'}>
+            <span class="web-sel-todas-txt">Todas</span>
+          </label>
           <label class="sr-only" for="web-orden">Ordenar publicaciones</label>
           <select id="web-orden" class="web-orden" data-change="onWebOrden" data-cpass="value" aria-label="Ordenar publicaciones">
             <option value="nombre" ${this._orden === 'nombre' ? 'selected' : ''}>Nombre</option>
@@ -787,7 +854,8 @@ const Web = {
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('animales publicados') : this._sinPublicaciones();
       const tabla = `<table class="data-table web-tabla"><thead><tr><th scope="col">Animal</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`;
-      return this._tablaCard('Animales publicables', 'Fichas individuales con o sin publicación web.', filas.length, tabla + this._pieAnimales());
+      const claves = filas.filter(f => f.estado_publicacion !== 'retirado').map(f => 'animal:' + f.animal_id);
+      return this._tablaCard('Animales publicables', 'Fichas individuales con o sin publicación web.', filas.length, tabla + this._pieAnimales(), claves);
     }
     if (this.tab === 'grupo') {
       const filas = this._ordenar((this.grupos || []).filter(g => {
@@ -797,14 +865,16 @@ const Web = {
         return coincide((g.nombre || '') + ' ' + (g.titulo || '') + ' ' + (g.slug || '') + ' ' + (g.miembros_nombres || []).join(' '));
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('grupos') : this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
-      return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`);
+      const claves = filas.filter(g => g.publicacion_id && g.estado_publicacion !== 'retirado').map(g => 'grupo:' + g.grupo_id);
+      return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`, claves);
     }
     const filas = this._ordenar((this.eventos || []).filter(e => {
       if (this._filtros.estado && e.estado_publicacion !== this._filtros.estado) return false;
       return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || ''));
     }));
     if (!filas.length) return this._hayFiltros() ? this._sinResultados('eventos ni historias') : this._vacio('No hay eventos ni historias', 'Crea el primero con el botón "Nuevo evento/historia".', 'abrirEventoWeb', 'Nuevo evento/historia');
-    return this._tablaCard('Eventos e historias', 'Agenda, noticias y relatos del refugio.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`);
+    const claves = filas.filter(e => e.estado_publicacion !== 'retirado').map(e => 'evento:' + e.id);
+    return this._tablaCard('Eventos e historias', 'Agenda, noticias y relatos del refugio.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
   },
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
@@ -828,7 +898,7 @@ const Web = {
     const page = (Number(pag.page) || 1) + 1;
     const pageSize = Number(pag.pageSize) || 500;
     try {
-      const res = await API.getWebAnimales({ pageSize, page, con_publicacion: 1 });
+      const res = await API.getWebAnimales({ pageSize, page, con_publicacion: 1, orden: this._orden });
       const vistos = {};
       (this.animales || []).forEach(a => { vistos[String(a.animal_id)] = true; });
       const nuevos = ((res && res.data) || []).filter(a => a && !vistos[String(a.animal_id)]);
@@ -1052,6 +1122,7 @@ const Web = {
       this._buscarTimer = null;
       const c = document.getElementById('web-lista');
       if (c) c.innerHTML = this._tabla();
+      this._pintarBarraSel();
     }, 180);
   },
 
@@ -1098,6 +1169,7 @@ const Web = {
     if (!el) return;
     el.innerHTML = this._html();
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
+    this._pintarBarraSel();
     const input = document.getElementById('web-buscar');
     if (input && typeof input.focus === 'function') input.focus();
   },
