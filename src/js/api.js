@@ -309,12 +309,15 @@ const API = {
   async deleteBlacklist(id) { return this._post('delete-blacklist', { id }); },
 
   // Foto animal a Drive
-  async uploadFotoAnimal(base64, nombre, mimeType) {
+  async uploadFotoAnimal(base64, nombre, mimeType, animalId, animalNombre) {
     // Validacion de tamano en frontend (max 5MB aprox. -> ~6.800.000 chars base64)
     if (base64 && base64.length > 6800000) {
       throw new Error('La foto supera el tamano maximo permitido (5MB)');
     }
-    return this._post('upload-foto-animal', { foto_base64: base64, nombre, mime_type: mimeType });
+    const body = { foto_base64: base64, nombre, mime_type: mimeType };
+    if (animalId) body.animal_id = String(animalId);
+    if (animalNombre) body.animal_nombre = String(animalNombre);
+    return this._post('upload-foto-animal', body);
   },
 
   // Documentos a Drive
@@ -322,12 +325,15 @@ const API = {
   async createDocumento(data) { return this._post('documentos', data); },
   // Archivo privado (documento del animal o factura): `origen` = documento | gasto.
   async getDocumentoArchivo(origen, id) { return this._get('documento-archivo', { origen, id }); },
-  async uploadDocumento(base64, nombre, mimeType, tipo) {
+  async uploadDocumento(base64, nombre, mimeType, tipo, animalId, animalNombre) {
     // Validacion de tamano en frontend (max 5MB aprox. -> ~6.800.000 chars base64)
     if (base64 && base64.length > 6800000) {
       throw new Error('El archivo supera el tamano maximo permitido (5MB)');
     }
-    return this._post('upload-documento', { archivo_base64: base64, nombre, mime_type: mimeType, tipo: tipo || 'documento' });
+    const body = { archivo_base64: base64, nombre, mime_type: mimeType, tipo: tipo || 'documento' };
+    if (animalId) body.animal_id = String(animalId);
+    if (animalNombre) body.animal_nombre = String(animalNombre);
+    return this._post('upload-documento', body);
   },
   // Media de una publicación web: una carpeta de Drive por ficha.
   async subirMediaWeb(publicacionId, tipo, base64, nombre, mimeType) {

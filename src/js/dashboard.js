@@ -2009,7 +2009,7 @@ const Dashboard = {
               const safeOrig = (file.name || (tipo === 'video' ? 'video.mp4' : 'foto.jpg')).replace(/\s+/g, '_');
               const upName = 'galeria_' + (a.nombre || 'animal').replace(/\s+/g, '_') + '_' + Date.now().toString(36) + '_' + safeOrig;
               const mimeType = file.type || (tipo === 'video' ? 'video/mp4' : 'image/jpeg');
-              const up = await API.uploadDocumento(base64, upName, mimeType, 'galeria-' + tipo);
+              const up = await API.uploadDocumento(base64, upName, mimeType, 'galeria-' + tipo, a.id, a.nombre || '');
               if (!up || !up.data || !up.data.fileId) throw new Error('Sin respuesta del servidor al subir');
               const row = this._galeriaDocRow(a, file, up.data, tipo);
               try {
@@ -5570,7 +5570,7 @@ const Dashboard = {
     let justificante = null;
     const factInput = document.getElementById('gs-factura');
     if (factInput && factInput.files && factInput.files[0]) {
-      justificante = await this._subirFichero(factInput.files[0], 'Factura_' + concepto.replace(/\s+/g, '_'), 'factura');
+      justificante = await this._subirFichero(factInput.files[0], 'Factura_' + concepto.replace(/\s+/g, '_'), 'factura', a.id, a.nombre);
       if (!justificante) this.showSnackbar('El gasto se guarda sin factura: no se pudo subir el justificante', 'warning');
     }
     const row = {
@@ -5614,7 +5614,7 @@ const Dashboard = {
 
   // Lee un fichero del input y lo sube a Drive. `tipo` decide la carpeta
   // ('factura' -> carpeta propia). Devuelve {fileId,url} o null.
-  async _subirFichero(file, nombreBase, tipo) {
+  async _subirFichero(file, nombreBase, tipo, animalId, animalNombre) {
     if (!file) return null;
     try {
       const raw = await new Promise((resolve) => {
@@ -5626,7 +5626,7 @@ const Dashboard = {
       if (!raw) return null;
       const b64 = raw.indexOf(',') !== -1 ? raw.split(',')[1] : raw;
       const safe = (file.name || 'adjunto').replace(/\s+/g, '_');
-      const up = await API.uploadDocumento(b64, (nombreBase || 'adjunto') + '_' + Date.now().toString(36) + '_' + safe, file.type || 'application/pdf', tipo);
+      const up = await API.uploadDocumento(b64, (nombreBase || 'adjunto') + '_' + Date.now().toString(36) + '_' + safe, file.type || 'application/pdf', tipo, animalId, animalNombre);
       if (!up || !up.data || !up.data.fileId) return null;
       return { fileId: up.data.fileId, url: up.data.webViewLink || up.data.webContentLink || '' };
     } catch (err) { return null; }
@@ -5725,7 +5725,7 @@ const Dashboard = {
     const upName = nombre.replace(/\s+/g, '_') + '_' + Date.now().toString(36) + '_' + safeOrig;
     let fileId = '', fileUrl = '';
     try {
-      const up = await API.uploadDocumento(b64, upName, f.type || 'application/pdf');
+      const up = await API.uploadDocumento(b64, upName, f.type || 'application/pdf', 'documento', animalId, a?.nombre || '');
       if (!up.data || !up.data.fileId) throw new Error('sin fileId');
       fileId = up.data.fileId;
       fileUrl = up.data.webViewLink || up.data.webContentLink || '';
@@ -6628,7 +6628,7 @@ const Dashboard = {
     if (fotoBase64) {
       try {
         const rawB64 = fotoBase64.indexOf(',') !== -1 ? fotoBase64.split(',')[1] : fotoBase64;
-        const up = await API.uploadFotoAnimal(rawB64, `animal_${data.nombre.replace(/\s+/g,'_')}_${Date.now()}.jpg`, 'image/jpeg');
+        const up = await API.uploadFotoAnimal(rawB64, `animal_${data.nombre.replace(/\s+/g,'_')}_${Date.now()}.jpg`, 'image/jpeg', id || existing?.id || '', data.nombre || '');
         if (up.data && up.data.fileId) {
           data.foto_drive_id = up.data.fileId;
           data.foto_url = up.data.webViewLink || up.data.webContentLink;
@@ -9179,7 +9179,7 @@ const Dashboard = {
       const dataUrl = await this._leerImagenContrato(o.fotoFile, 900, 900, 0.8);
       if (!dataUrl) throw new Error('No se pudo leer la foto seleccionada');
       const raw = dataUrl.indexOf(',') !== -1 ? dataUrl.split(',')[1] : dataUrl;
-      const up = await API.uploadFotoAnimal(raw, 'animal_' + nombre.replace(/\s+/g, '_') + '_' + Date.now() + '.jpg', 'image/jpeg');
+      const up = await API.uploadFotoAnimal(raw, 'animal_' + nombre.replace(/\s+/g, '_') + '_' + Date.now() + '.jpg', 'image/jpeg', o.animalId || o.id || o.animal_id || '', nombre);
       if (!up || !up.data || !up.data.fileId) throw new Error('No se pudo subir la foto del animal');
       fotoDriveId = up.data.fileId;
       fotoUrl = up.data.webViewLink || up.data.webContentLink || '';
@@ -9553,7 +9553,7 @@ const Dashboard = {
         });
         if (dataUrl) {
           const raw = dataUrl.indexOf(',') !== -1 ? dataUrl.split(',')[1] : dataUrl;
-          const up = await API.uploadDocumento(raw, `entrega_${(p.animal || 'animal').replace(/\s+/g,'_')}_${Date.now()}.jpg`, 'image/jpeg', 'entrega');
+          const up = await API.uploadDocumento(raw, `entrega_${(p.animal || 'animal').replace(/\s+/g,'_')}_${Date.now()}.jpg`, 'image/jpeg', 'entrega', p.animal_id || '', p.animal || '');
           if (up.data && (up.data.webViewLink || up.data.fileId)) {
             data.entrega_foto_url = up.data.webViewLink || ('https://drive.google.com/thumbnail?id=' + up.data.fileId + '&sz=w800');
             data.entrega_foto_id = up.data.fileId || '';

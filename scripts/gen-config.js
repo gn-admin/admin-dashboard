@@ -134,6 +134,9 @@ const backendConfig = `var CONFIG = {
   RATE_LIMIT: 100,
   REQUIRE_EMAIL_VERIFIED: ${env('APPS_SCRIPT_REQUIRE_EMAIL_VERIFIED', 'false') === 'true' ? 'true' : 'false'},
   ALLOW_ORIGIN_EMPTY: ${env('APPS_SCRIPT_ALLOW_ORIGIN_EMPTY', 'false') === 'true' ? 'true' : 'false'},
+  // DRIVE_ANIMALES_FOLDER_ID: base para fichas de animales (una subcarpeta por animal).
+  // DRIVE_FOTOS_FOLDER_ID queda como legado/fallback para instalaciones antiguas.
+  DRIVE_ANIMALES_FOLDER_ID: '${env('APPS_SCRIPT_DRIVE_ANIMALES_FOLDER_ID', '')}',
   DRIVE_FOTOS_FOLDER_ID: '${env('APPS_SCRIPT_DRIVE_FOTOS_FOLDER_ID', '')}',
   DRIVE_DOCS_FOLDER_ID: '${env('APPS_SCRIPT_DRIVE_DOCS_FOLDER_ID', '')}',
   DRIVE_FACTURAS_FOLDER_ID: '${env('APPS_SCRIPT_DRIVE_FACTURAS_FOLDER_ID', '')}',
