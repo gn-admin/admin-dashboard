@@ -57,9 +57,9 @@ Copia `apps-script/Push.gs` al proyecto de Apps Script. La implementación web d
 - `POST ?endpoint=push-subscribe`
 - `POST ?endpoint=push-unsubscribe`
 
-No hace falta tocar `Config.gs`: se usa `CONFIG.FIREBASE_PROJECT_ID` y `CONFIG.PUBLIC_WEB_BASE_URL`.
+No hace falta tocar `Config.gs` a mano: se genera desde `.env` con `npm run build` (`SHEET_GN_PUSH_ID` y `SHEET_GN_PUSH_TAB`). Se usan `CONFIG.FIREBASE_PROJECT_ID`, `CONFIG.PUBLIC_WEB_BASE_URL` y `CONFIG.sheets.gn_push`.
 
-La primera vez que se registre un token se crea sola una hoja de cálculo **GN Push** con las pestañas **Suscripciones** y **Enviados**, y se guarda su ID en las propiedades del script (`PUSH_SHEET_ID`). Si prefieres una hoja concreta, créala y define `PUSH_SHEET_ID` en **Configuración del proyecto → Propiedades del script**.
+La hoja de suscripciones vive **dentro de la carpeta BBDD**, como el resto de hojas: `CONFIG.sheets.gn_push = { sheetId, sheetName: 'Suscripciones' }`. Si no está configurada, la primera vez que se registre un token se crea sola una hoja de cálculo **GN Push** en esa misma carpeta (se deduce de la carpeta de `Animales`/`Familias`; `DRIVE_BBDD_FOLDER_ID` permite fijarla) y se guarda su ID en las propiedades del script (`PUSH_SHEET_ID`). `PUSH_SHEET_ID` solo actúa como respaldo/override cuando `gn_push` no está definida en `Config.gs`.
 
 ## 5. Activar el recordatorio diario
 

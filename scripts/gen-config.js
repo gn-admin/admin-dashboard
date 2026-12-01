@@ -194,6 +194,7 @@ const backendConfig = `var CONFIG = {
     apadrinamientos: { sheetId: '${env('SHEET_APADRINAMIENTOS_ID')}', sheetName: '${env('SHEET_APADRINAMIENTOS_TAB', 'Apadrinamientos')}' },
     gastos: { sheetId: '${env('SHEET_GASTOS_ID')}', sheetName: '${env('SHEET_GASTOS_TAB', 'Gastos')}' },
     recordatorios: { sheetId: '${env('SHEET_RECORDATORIOS_ID')}', sheetName: '${env('SHEET_RECORDATORIOS_TAB', 'Recordatorios')}' },
+    gn_push: { sheetId: '${env('SHEET_GN_PUSH_ID')}', sheetName: '${env('SHEET_GN_PUSH_TAB', 'Suscripciones')}' },
     donaciones: { sheetId: '${env('SHEET_DONACIONES_ID')}', sheetName: '${env('SHEET_DONACIONES_TAB', 'Donaciones')}' },
     seguimientos: { sheetId: '${env('SHEET_SEGUIMIENTOS_ID')}', sheetName: '${env('SHEET_SEGUIMIENTOS_TAB', 'Seguimientos')}' },
     documentos: { sheetId: '${env('SHEET_DOCUMENTOS_ID')}', sheetName: '${env('SHEET_DOCUMENTOS_TAB', 'Documentos')}' },

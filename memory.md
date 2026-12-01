@@ -508,3 +508,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Service worker:** `CACHE_NAME` a `gn-encuestas-v440` porque `config.js` está precacheado; sin subir versión, los clientes con la caché anterior seguirían con la clave vacía.
 - **Verificación:** con la caché limpia, `CONFIG.pushVapidKey` (87) llega al front y el SW activo es `v440`; para `sin_acceso` el botón sigue oculto (`rolPermitido=false`), `Push.soportado()` es `true` y no hay errores de push en consola. `npm test` **1199/1199, 276 suites**.
 - **Pendiente:** probar el envío real con un token de dispositivo y la configuración final de Apps Script.
+
+## 2026-12-01 - Hoja de suscripciones push dentro de BBDD
+
+- **Causa:** al no encontrar una hoja configurada, `Push.gs` creaba `GN Push` en la raíz de Drive en vez de en la carpeta BBDD.
+- **Cambio:** `getPushSpreadsheet_()` resuelve primero `CONFIG.sheets.gn_push` (generado desde `SHEET_GN_PUSH_ID`/`SHEET_GN_PUSH_TAB`) y deja `PUSH_SHEET_ID` como respaldo. Si tiene que crear la hoja, la mueve a la carpeta que contiene `Animales`/`Familias` (o `DRIVE_BBDD_FOLDER_ID` si se fija) y usa la pestaña de `gn_push.sheetName`.
+- **Config:** `.env` y `scripts/gen-config.js` incorporan `SHEET_GN_PUSH_ID` y `SHEET_GN_PUSH_TAB=Suscripciones`; el `Config.gs` local ya apunta a la hoja de producción.
+- **Tests:** `tests/push-backend.test.js` 6/6 (preferencia por la hoja configurada y creación + movimiento a BBDD); suite completa **1201/1201, 276 suites**.
+- **Pendiente:** copiar `Push.gs`/`Config.gs` al proyecto de Apps Script y crear una implementación nueva.
