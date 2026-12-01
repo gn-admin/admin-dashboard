@@ -85,7 +85,8 @@ const Push = {
       this._estado = 'on';
       this._refrescarUI();
       this._toast('Notificaciones activadas.', 'success');
-    } catch {
+    } catch (e) {
+      console.error('Push.activar error:', e);
       this._estado = 'off';
       this._refrescarUI();
       this._toast('No se pudieron activar las notificaciones. Inténtalo de nuevo.', 'error');
