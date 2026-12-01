@@ -1,5 +1,6 @@
 const App = {
   currentPage: null,
+  _hashPendiente: null,
 
   init() {
     if (typeof Pwa !== 'undefined') Pwa.init();
@@ -23,6 +24,7 @@ const App = {
       else this.showLogin();
     });
     this.setupEventListeners();
+    this.initPushNavigation();
     window.addEventListener('hashchange', () => this.onHashChange());
     setTimeout(() => {
       if (!this._routed) {
@@ -83,7 +85,10 @@ const App = {
       : false;
     if (changed) this.currentPage = null;
     await Dashboard.init();
-    const hash = location.hash.replace('#', '') || 'dashboard';
+    const pendiente = this._hashPendiente;
+    this._hashPendiente = null;
+    if (pendiente) location.hash = pendiente;
+    const hash = pendiente || location.hash.replace('#', '') || 'dashboard';
     this.navigateTo(hash);
   },
 
@@ -198,8 +203,36 @@ const App = {
     aplicar();
   },
 
+  // Navegacion desde una notificacion push. El service worker manda
+  // GN_NAVEGAR porque `WindowClient.navigate()` no siempre cambia el hash de
+  // una ventana ya abierta (y puede fallar si no esta controlada).
+  initPushNavigation() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.addEventListener('message', event => {
+      const data = event.data;
+      if (!data || data.type !== 'GN_NAVEGAR' || !data.url) return;
+      let destino = '';
+      try {
+        const u = new URL(data.url, location.href);
+        if (u.origin !== location.origin) return;
+        destino = u.hash.replace('#', '');
+      } catch {
+        return;
+      }
+      if (!destino) return;
+      if (typeof Auth !== 'undefined' && Auth.currentUser) location.hash = destino;
+      else this._hashPendiente = destino;
+    });
+  },
+
   onHashChange() {
     const page = location.hash.replace('#', '') || 'dashboard';
+    // Sin sesion no se enruta ni se corrige el hash: una notificacion puede
+    // abrir #encuestas-* y no debe acabar en dashboard antes de iniciar sesion.
+    if (typeof Auth === 'undefined' || !Auth.currentUser) {
+      if (page !== 'dashboard') this._hashPendiente = page;
+      return;
+    }
     this.navigateTo(page);
   },
 

@@ -519,9 +519,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 
 ## 2026-12-01 - Push al recibir una encuesta nueva
 
-- **Qué hace:** `enviarPushEncuestasNuevas()` vigila las hojas de respuestas de `CONFIG.surveys` (`pre-adopcion-perros`, `pre-adopcion-gatos`, `pre-acogida`) y avisa cuando aparecen filas nuevas. Como Forms escribe directamente en la hoja, el aviso se basa en un trigger periódico, no en el envío del formulario.
-- **Primera ejecución:** fija la línea base con lo que ya hay y no notifica el histórico; si se borran filas, rebasa la línea sin avisar.
-- **Mensaje:** una notificación por encuesta y pasada, con el nombre de la persona (columnas `Nombre`/`Apellido(s)`) o el número de respuestas. Etiqueta `gn-encuesta-<id>` y clic a `#encuestas-perros`, `#encuestas-gatos` o `#encuestas-acogida`, que la app abre si hay sesión.
-- **Trigger:** `instalarTriggerPushEncuestas()` cada 5 minutos; `instalarTriggersPush()` instala recordatorios + encuestas. Estado en la propiedad `PUSH_ENCUESTAS_ESTADO` (JSON), no en una hoja.
-- **Tests:** `tests/push-backend.test.js` 12/12 (línea base sin aviso, aviso único, resumen de varias, borrado de filas, nombre correcto con columna del animal y encuestas ocultas).
+- **Qué hace:** `enviarPushEncuestasNuevas()` vigila las hojas de respuestas de `CONFIG.surveys` (`pre-adopcion-perros`, `pre-adopcion-gatos`, `pre-acogida`) y avisa **solo cuando llega una respuesta nueva**. No manda recordatorios diarios ni repite el aviso de una respuesta ya notificada.
+- **Disparo:** `instalarTriggerPushEncuestas()` instala un `onFormSubmit` por formulario (`cfg.formId`), así el aviso sale en el momento del envío. Si un formulario no se puede enganchar, borra esos triggers y cae a un sondeo cada 5 minutos; el modo queda en `PUSH_ENCUESTAS_MODO` y el sondeo se omite en modo `formulario` para no duplicar.
+- **Primera ejecución del sondeo:** fija la línea base con lo que ya hay y no notifica el histórico; si se borran filas, rebasa la línea sin avisar.
+- **Mensaje:** una notificación por respuesta, con el nombre de la persona (columnas `Nombre`/`Apellido(s)` o `namedValues` del evento) o «Tienes una respuesta nueva.». Varias entre pasadas: «N respuestas nuevas.». Etiqueta `gn-encuesta-<id>`.
+- **Clic:** abre `#encuestas-perros`, `#encuestas-gatos` o `#encuestas-acogida`. El service worker manda `GN_NAVEGAR` a la ventana abierta y navega; si no hay sesión, `App._hashPendiente` conserva el destino y se abre tras el login, sin quedarse en el dashboard.
+- **Icono:** las notificaciones usan `assets/icons/icon-192.png` y el nuevo badge `assets/icons/badge-96.png`, con rutas absolutas contra el scope del service worker.
+- **Reenvío manual:** `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')` (gatos por defecto) lee la última fila y manda el aviso sin tocar la línea base; sirve para recuperar una respuesta que no llegó a notificarse.
+- **Tests:** `tests/push-backend.test.js` 19/19 (línea base sin aviso, aviso único sin repetición, resumen de varias, borrado de filas, nombre con columna del animal, `onFormSubmit` inmediato, formulario ajeno, modo formulario sin duplicar, instalación por formulario, respaldo por sondeo, reenvío manual y encuestas ocultas).
 - **Pendiente:** copiar `Push.gs` al proyecto de Apps Script, crear implementación nueva, ejecutar `instalarTriggerPushEncuestas()` y probar con una fila real (`enviarPushPruebaEncuesta()` antes para validar el enlace).

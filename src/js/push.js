@@ -195,12 +195,15 @@ const Push = {
     const title = n.title || data.title || 'Grupo Nebak';
     const body = n.body || data.body || '';
     const registration = this._registration || await navigator.serviceWorker.ready;
+    const base = (registration && registration.scope) || location.href;
+    const asset = ruta => new URL(ruta, base).href;
     try {
       await registration.showNotification(title, {
         body,
-        icon: './assets/icons/icon-192.png',
-        badge: './assets/icons/icon-192.png',
+        icon: asset('assets/icons/icon-192.png'),
+        badge: asset('assets/icons/badge-96.png'),
         tag: data.tag || 'gn-push',
+        timestamp: Date.now(),
         data: { url: data.url || './' }
       });
     } catch {

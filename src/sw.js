@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v441';
+const CACHE_NAME = 'gn-encuestas-v442';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -36,6 +36,7 @@ const STATIC_ASSETS = [
   './assets/icons/icon-180.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
+  './assets/icons/badge-96.png',
   './assets/icons/icon-maskable-192.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/logo-nebak.jpg'
@@ -43,6 +44,25 @@ const STATIC_ASSETS = [
 
 // FCM en segundo plano. Si gstatic no esta disponible, el SW sigue funcionando
 // para el resto de la PWA (offline/cache) y simplemente no recibe push.
+//
+// Iconos absolutos contra el scope del SW: con una ruta relativa la
+// notificacion puede quedarse sin icono si el SW no esta en la raiz del sitio.
+function urlIconoPush(ruta) {
+  try { return new URL(ruta, self.registration.scope).href; }
+  catch (e) { return './' + ruta; }
+}
+
+function opcionesNotificacion(data) {
+  data = data || {};
+  return {
+    body: data.body || '',
+    icon: urlIconoPush('assets/icons/icon-192.png'),
+    badge: urlIconoPush('assets/icons/badge-96.png'),
+    tag: data.tag || 'gn-push',
+    timestamp: Date.now(),
+    data: { url: data.url || './' }
+  };
+}
 try {
   importScripts('./js/config.js');
   importScripts(
@@ -54,13 +74,7 @@ try {
     firebase.messaging().onBackgroundMessage(payload => {
       // El backend manda data-only para que esta notificación sea la única.
       const data = (payload && payload.data) || {};
-      return self.registration.showNotification(data.title || 'Grupo Nebak', {
-        body: data.body || '',
-        icon: './assets/icons/icon-192.png',
-        badge: './assets/icons/icon-192.png',
-        tag: data.tag || 'gn-push',
-        data: { url: data.url || './' }
-      });
+      return self.registration.showNotification(data.title || 'Grupo Nebak', opcionesNotificacion(data));
     });
   }
 } catch (err) {
@@ -93,19 +107,25 @@ self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
-// Click en una notificacion: enfoca la app si ya esta abierta o abre la URL.
+// Click en una notificacion: reutiliza la ventana abierta, navega al destino y
+// avisa a la app por postMessage. `navigate()` solo cambia el hash en algunos
+// navegadores y puede fallar si la ventana no esta controlada; el mensaje
+// cubre ese caso y, si no hay sesion, la app guarda el destino para despues
+// del login en vez de mandar al dashboard.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const destino = (event.notification.data && event.notification.data.url) || './';
-  const url = new URL(destino, self.location.origin).href;
+  const url = new URL(destino, self.registration.scope).href;
   event.waitUntil((async () => {
     const ventanas = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const ventana of ventanas) {
-      if (ventana.url.indexOf(self.location.origin) === 0) {
-        await ventana.focus();
-        if (typeof ventana.navigate === 'function') await ventana.navigate(url);
-        return;
-      }
+      if (new URL(ventana.url).origin !== self.location.origin) continue;
+      try { ventana.postMessage({ type: 'GN_NAVEGAR', url }); } catch (e) {}
+      try { await ventana.focus(); } catch (e) {}
+      try {
+        if (ventana.url !== url && typeof ventana.navigate === 'function') await ventana.navigate(url);
+      } catch (e) {}
+      return;
     }
     await clients.openWindow(url);
   })());

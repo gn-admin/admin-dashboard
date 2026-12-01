@@ -83,7 +83,7 @@ Puedes probarlo sin esperar al trigger ejecutando `enviarPushRecordatoriosHoy()`
 
 ## 6. Avisar de encuestas nuevas
 
-Las respuestas de **pre-adopción de perros**, **pre-adopción de gatos** y **solicitud de acogida** las escribe Google Forms directamente en sus hojas de respuestas; el backend no participa en el envío del formulario. Por eso el aviso se hace con un trigger periódico que compara el número de filas con el último visto.
+Las respuestas de **pre-adopción de perros**, **pre-adopción de gatos** y **solicitud de acogida** las escribe Google Forms directamente en sus hojas de respuestas. El aviso es **solo por respuesta nueva**: no hay recordatorios diarios ni avisos de "pendiente de revisar".
 
 Desde el editor de Apps Script, ejecuta una vez:
 
@@ -91,16 +91,15 @@ Desde el editor de Apps Script, ejecuta una vez:
 instalarTriggerPushEncuestas();
 ```
 
-Crea un trigger cada **5 minutos** (`PUSH_ENCUESTAS_MINUTOS` en `Push.gs`). Si lo vuelves a ejecutar, borra el anterior y lo reinstala. `instalarTriggersPush()` instala de una vez el diario de recordatorios y el de encuestas.
+El instalador prefiere un trigger **`onFormSubmit` por formulario** (con el `formId` de `CONFIG.surveys`), que avisa en el momento del envío. Si algún formulario no se puede enganchar (sin `formId` o sin acceso), borra los triggers de formulario y deja un **sondeo cada 5 minutos** (`PUSH_ENCUESTAS_MINUTOS`) que compara el número de filas con el último visto. El modo queda en la propiedad `PUSH_ENCUESTAS_MODO` (`formulario` o `sondeo`), y el sondeo se desactiva solo cuando el modo es `formulario`, para no duplicar. `instalarTriggersPush()` instala de una vez el diario de recordatorios y el de encuestas.
 
-El trigger llama a `enviarPushEncuestasNuevas()`, que:
+Con cualquiera de las dos vías, `enviarPushEncuestasNuevas()`:
 
 - recorre las encuestas visibles de `CONFIG.surveys` (`pre-adopcion-perros`, `pre-adopcion-gatos`, `pre-acogida`);
-- la **primera ejecución fija la línea base** con las respuestas que ya existen y no notifica el histórico; lo mismo si se borran filas;
-- cuando hay respuestas nuevas envía **una notificación por encuesta** con el nombre de la persona (si la hoja lo tiene) o el número de respuestas;
+- envía **una notificación por respuesta nueva** (o una con el recuento si llegan varias entre pasadas), con el nombre de la persona si la hoja o el evento lo traen;
 - la etiqueta `gn-encuesta-<id>` sustituye el aviso anterior de esa misma encuesta;
-- el clic abre `#encuestas-perros`, `#encuestas-gatos` o `#encuestas-acogida` en el dashboard (la app pide sesión si no la hay);
-- guarda el estado en las propiedades del script (`PUSH_ENCUESTAS_ESTADO`), no en una hoja;
+- el clic abre `#encuestas-perros`, `#encuestas-gatos` o `#encuestas-acogida` en el dashboard; si no hay sesión, la app pide login y **conserva el destino** para abrir la encuesta después de entrar;
+- en modo sondeo, la primera pasada (o un borrado de filas) fija la línea base y no notifica el histórico;
 - si FCM falla por autenticación, no avanza el estado y reintenta en la pasada siguiente.
 
 Para probar sin esperar a una respuesta real:
@@ -109,7 +108,13 @@ Para probar sin esperar a una respuesta real:
 enviarPushPruebaEncuesta();
 ```
 
-Envía un aviso de ejemplo que abre la encuesta de gatos. Para comprobar el circuito completo, añade una fila de prueba a la hoja de respuestas y ejecuta `enviarPushEncuestasNuevas()`.
+Envía un aviso de ejemplo que abre la encuesta de gatos. Para **reenviar la última respuesta que ya está en la hoja** (por ejemplo, una que no llegó a notificarse), ejecuta:
+
+```js
+enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos');
+```
+
+Sin argumento usa gatos. Lee la última fila, manda el aviso con el nombre y el enlace a la encuesta, y **no toca** la línea base del sondeo. También vale `'pre-adopcion-perros'` o `'pre-acogida'`.
 
 ## 7. Probar
 
@@ -134,10 +139,11 @@ El frontend reutiliza `API._post`: `Content-Type: text/plain;charset=utf-8` y to
 - Al cerrar sesión se da de baja el token push y se borra del dispositivo; así una cuenta posterior en el mismo navegador no hereda las notificaciones.
 - El token que devuelve FCM (`getToken`) **no es** el objeto `PushSubscription`: es el identificador de registro de FCM. Por debajo usa el mismo Web Push.
 - El backend manda un mensaje **data-only** y el service worker pinta la notificación. Si añades un bloque `notification` al payload, el SDK de FCM también la mostraría y saldría duplicada; en ese caso, no llames a `showNotification` en `onBackgroundMessage`.
-- `notificationclick` enfoca la app si ya está abierta o abre la URL indicada.
+- `notificationclick` reutiliza la ventana abierta, le manda `GN_NAVEGAR` y navega al destino. La app guarda ese destino si no hay sesión y lo abre al entrar, en lugar de quedarse en el dashboard.
+- La notificación usa `assets/icons/icon-192.png` como icono y `assets/icons/badge-96.png` (huella monocroma) como badge; el service worker resuelve ambas rutas contra su scope para que no pierdan el icono.
 - Los tokens con HTTP 404/410 (o inválidos) se borran de la hoja automáticamente.
 - El trigger diario usa `LockService` para que dos ejecuciones simultáneas no dupliquen envíos.
-- El trigger de encuestas también usa `LockService` y solo avanza el estado cuando el envío no falla por autenticación; así un fallo puntual se reintenta sin perder el aviso.
+- El sondeo de encuestas también usa `LockService` y solo avanza el estado cuando el envío no falla por autenticación; así un fallo puntual se reintenta sin perder el aviso. En modo formulario no hay sondeo ni estado que avanzar.
 - Los avisos de encuestas se envían a todos los tokens activos; si un rol no tiene acceso a esa página, el dashboard le redirige a su primera página permitida al abrir el enlace.
 - Si `ScriptApp.getOAuthToken()` falla o FCM devuelve 401/403: revisa el scope, que la API esté habilitada y que la cuenta que ejecuta el script tenga acceso al proyecto Firebase.
 - En iOS, Web Push solo funciona en PWA instalada (iOS 16.4+). En Android Chrome funciona en pestaña y en PWA instalada.
