@@ -103,7 +103,7 @@ El frontend reutiliza `API._post`: `Content-Type: text/plain;charset=utf-8` y to
 - El botón de notificaciones solo se muestra a roles con escritura (admin, coordinador, voluntario, tesorería). `consulta` y `sin_acceso` no lo ven ni pueden registrar tokens.
 - Al cerrar sesión se da de baja el token push y se borra del dispositivo; así una cuenta posterior en el mismo navegador no hereda las notificaciones.
 - El token que devuelve FCM (`getToken`) **no es** el objeto `PushSubscription`: es el identificador de registro de FCM. Por debajo usa el mismo Web Push.
-- El service worker (`src/sw.js`) importa Firebase Messaging y muestra la notificación en segundo plano. Si gstatic no está disponible, el SW sigue funcionando para offline; solo se pierde el push.
+- El backend manda un mensaje **data-only** y el service worker pinta la notificación. Si añades un bloque `notification` al payload, el SDK de FCM también la mostraría y saldría duplicada; en ese caso, no llames a `showNotification` en `onBackgroundMessage`.
 - `notificationclick` enfoca la app si ya está abierta o abre la URL indicada.
 - Los tokens con HTTP 404/410 (o inválidos) se borran de la hoja automáticamente.
 - El trigger diario usa `LockService` para que dos ejecuciones simultáneas no dupliquen envíos.

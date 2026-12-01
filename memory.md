@@ -489,5 +489,6 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Deduplicación:** pestaña `Enviados` (`recordatorio_id`, `fecha`, `enviado`, `titulo`, `enviados`) en la misma hoja `GN Push`. Si ya hay fila para ese recordatorio y fecha, no se repite; si no hay tokens o fallan todos, no se marca.
 - **Etiquetas:** cada recordatorio usa `gn-rec-<id>` para que las notificaciones no se sustituyan entre sí.
 - **Tests:** `tests/push-backend.test.js` 4/4, incluida la segunda pasada sin duplicados y un recordatorio nuevo que sí se envía; suite completa **1199/1199, 276 suites**. `PUSH_SETUP.md` documenta el instalador y la pestaña.
-- **SW:** `CACHE_NAME` en `gn-encuestas-v435`.
+- **Payload:** data-only (`title`, `body`, `url`, `tag`) con prioridad alta; el SW pinta la notificación y el SDK de FCM no la duplica. `notificationclick` enfoca la app o abre la URL.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v436`.
 - **Pendiente:** ejecutar el instalador una vez en Apps Script y comprobar el envío real tras configurar Firebase/VAPID.

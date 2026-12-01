@@ -191,8 +191,8 @@ const Push = {
   async _mostrarNotificacion(payload) {
     const n = (payload && payload.notification) || {};
     const data = (payload && payload.data) || {};
-    const title = n.title || 'Grupo Nebak';
-    const body = n.body || '';
+    const title = n.title || data.title || 'Grupo Nebak';
+    const body = n.body || data.body || '';
     const registration = this._registration || await navigator.serviceWorker.ready;
     try {
       await registration.showNotification(title, {

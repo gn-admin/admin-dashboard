@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v435';
+const CACHE_NAME = 'gn-encuestas-v436';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -52,10 +52,10 @@ try {
   if (typeof firebase !== 'undefined' && CONFIG && CONFIG.firebase) {
     if (!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
     firebase.messaging().onBackgroundMessage(payload => {
-      const n = (payload && payload.notification) || {};
+      // El backend manda data-only para que esta notificación sea la única.
       const data = (payload && payload.data) || {};
-      return self.registration.showNotification(n.title || 'Grupo Nebak', {
-        body: n.body || '',
+      return self.registration.showNotification(data.title || 'Grupo Nebak', {
+        body: data.body || '',
         icon: './assets/icons/icon-192.png',
         badge: './assets/icons/icon-192.png',
         tag: data.tag || 'gn-push',
