@@ -516,3 +516,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Config:** `.env` y `scripts/gen-config.js` incorporan `SHEET_GN_PUSH_ID` y `SHEET_GN_PUSH_TAB=Suscripciones`; el `Config.gs` local ya apunta a la hoja de producción.
 - **Tests:** `tests/push-backend.test.js` 6/6 (preferencia por la hoja configurada y creación + movimiento a BBDD); suite completa **1201/1201, 276 suites**.
 - **Pendiente:** copiar `Push.gs`/`Config.gs` al proyecto de Apps Script y crear una implementación nueva.
+
+## 2026-12-01 - Push al recibir una encuesta nueva
+
+- **Qué hace:** `enviarPushEncuestasNuevas()` vigila las hojas de respuestas de `CONFIG.surveys` (`pre-adopcion-perros`, `pre-adopcion-gatos`, `pre-acogida`) y avisa cuando aparecen filas nuevas. Como Forms escribe directamente en la hoja, el aviso se basa en un trigger periódico, no en el envío del formulario.
+- **Primera ejecución:** fija la línea base con lo que ya hay y no notifica el histórico; si se borran filas, rebasa la línea sin avisar.
+- **Mensaje:** una notificación por encuesta y pasada, con el nombre de la persona (columnas `Nombre`/`Apellido(s)`) o el número de respuestas. Etiqueta `gn-encuesta-<id>` y clic a `#encuestas-perros`, `#encuestas-gatos` o `#encuestas-acogida`, que la app abre si hay sesión.
+- **Trigger:** `instalarTriggerPushEncuestas()` cada 5 minutos; `instalarTriggersPush()` instala recordatorios + encuestas. Estado en la propiedad `PUSH_ENCUESTAS_ESTADO` (JSON), no en una hoja.
+- **Tests:** `tests/push-backend.test.js` 12/12 (línea base sin aviso, aviso único, resumen de varias, borrado de filas, nombre correcto con columna del animal y encuestas ocultas).
+- **Pendiente:** copiar `Push.gs` al proyecto de Apps Script, crear implementación nueva, ejecutar `instalarTriggerPushEncuestas()` y probar con una fila real (`enviarPushPruebaEncuesta()` antes para validar el enlace).

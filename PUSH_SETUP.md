@@ -81,7 +81,37 @@ El trigger llama a `enviarPushRecordatoriosHoy()`, que:
 
 Puedes probarlo sin esperar al trigger ejecutando `enviarPushRecordatoriosHoy()` desde el editor. Si añades un recordatorio para hoy después de la hora del trigger, ejecútalo a mano para enviarlo ese día.
 
-## 6. Probar
+## 6. Avisar de encuestas nuevas
+
+Las respuestas de **pre-adopción de perros**, **pre-adopción de gatos** y **solicitud de acogida** las escribe Google Forms directamente en sus hojas de respuestas; el backend no participa en el envío del formulario. Por eso el aviso se hace con un trigger periódico que compara el número de filas con el último visto.
+
+Desde el editor de Apps Script, ejecuta una vez:
+
+```js
+instalarTriggerPushEncuestas();
+```
+
+Crea un trigger cada **5 minutos** (`PUSH_ENCUESTAS_MINUTOS` en `Push.gs`). Si lo vuelves a ejecutar, borra el anterior y lo reinstala. `instalarTriggersPush()` instala de una vez el diario de recordatorios y el de encuestas.
+
+El trigger llama a `enviarPushEncuestasNuevas()`, que:
+
+- recorre las encuestas visibles de `CONFIG.surveys` (`pre-adopcion-perros`, `pre-adopcion-gatos`, `pre-acogida`);
+- la **primera ejecución fija la línea base** con las respuestas que ya existen y no notifica el histórico; lo mismo si se borran filas;
+- cuando hay respuestas nuevas envía **una notificación por encuesta** con el nombre de la persona (si la hoja lo tiene) o el número de respuestas;
+- la etiqueta `gn-encuesta-<id>` sustituye el aviso anterior de esa misma encuesta;
+- el clic abre `#encuestas-perros`, `#encuestas-gatos` o `#encuestas-acogida` en el dashboard (la app pide sesión si no la hay);
+- guarda el estado en las propiedades del script (`PUSH_ENCUESTAS_ESTADO`), no en una hoja;
+- si FCM falla por autenticación, no avanza el estado y reintenta en la pasada siguiente.
+
+Para probar sin esperar a una respuesta real:
+
+```js
+enviarPushPruebaEncuesta();
+```
+
+Envía un aviso de ejemplo que abre la encuesta de gatos. Para comprobar el circuito completo, añade una fila de prueba a la hoja de respuestas y ejecuta `enviarPushEncuestasNuevas()`.
+
+## 7. Probar
 
 1. Abre la PWA en Chrome Android (o en Chrome de escritorio) con HTTPS.
 2. Menú **Más acciones** → **Activar notificaciones** → acepta el permiso.
@@ -94,11 +124,11 @@ Para enviar un aviso concreto:
 enviarPushATodos('Recordatorio', 'Mañana toca revisar la vacuna de Luna', CONFIG.PUBLIC_WEB_BASE_URL + '/');
 ```
 
-## 7. CORS
+## 8. CORS
 
 El frontend reutiliza `API._post`: `Content-Type: text/plain;charset=utf-8` y token en `?token=`. Es una petición simple, sin preflight. No añadas `Authorization` a estas llamadas hasta que el backend soporte preflight CORS.
 
-## 8. Notas técnicas
+## 9. Notas técnicas
 
 - El botón de notificaciones solo se muestra a roles con escritura (admin, coordinador, voluntario, tesorería). `consulta` y `sin_acceso` no lo ven ni pueden registrar tokens.
 - Al cerrar sesión se da de baja el token push y se borra del dispositivo; así una cuenta posterior en el mismo navegador no hereda las notificaciones.
@@ -107,5 +137,7 @@ El frontend reutiliza `API._post`: `Content-Type: text/plain;charset=utf-8` y to
 - `notificationclick` enfoca la app si ya está abierta o abre la URL indicada.
 - Los tokens con HTTP 404/410 (o inválidos) se borran de la hoja automáticamente.
 - El trigger diario usa `LockService` para que dos ejecuciones simultáneas no dupliquen envíos.
+- El trigger de encuestas también usa `LockService` y solo avanza el estado cuando el envío no falla por autenticación; así un fallo puntual se reintenta sin perder el aviso.
+- Los avisos de encuestas se envían a todos los tokens activos; si un rol no tiene acceso a esa página, el dashboard le redirige a su primera página permitida al abrir el enlace.
 - Si `ScriptApp.getOAuthToken()` falla o FCM devuelve 401/403: revisa el scope, que la API esté habilitada y que la cuenta que ejecuta el script tenga acceso al proyecto Firebase.
 - En iOS, Web Push solo funciona en PWA instalada (iOS 16.4+). En Android Chrome funciona en pestaña y en PWA instalada.
