@@ -43,6 +43,7 @@ const Web = {
   _orden: 'nombre',
   _seleccion: [],
   _aplicandoLote: false,
+  _saludAbierta: false,
   _guardando: {},
   _undo: null,
   _undoTimer: null,
@@ -450,6 +451,8 @@ const Web = {
     if (meta) meta.textContent = this._metaHtml();
     const pills = el.querySelector('#web-resumen-pills');
     if (pills) pills.innerHTML = this._pillsHtml();
+    const salud = el.querySelector('#web-salud-host');
+    if (salud) this._renderSalud(salud);
     const aviso = el.querySelector('#web-aviso');
     if (aviso) aviso.innerHTML = this._avisoPublicados();
     this._pintarBarraSel();
@@ -512,10 +515,22 @@ const Web = {
         ${n > items.length ? `<p class="web-sub">y ${n - items.length} más</p>` : ''}
       </div>`;
     }).join('');
-    return `<details class="web-salud" id="web-salud">
+    return `<details class="web-salud" id="web-salud"${this._saludAbierta ? ' open' : ''}>
       <summary><span class="web-salud-titulo">Salud del contenido</span><span class="web-salud-count ${total ? 'is-warn' : ''}">${total ? total + (total === 1 ? ' aviso' : ' avisos') : 'Todo en orden'}</span></summary>
       <div class="web-salud-lista">${total ? bloques : '<p class="web-sub">Sin huérfanas, slugs repetidos, portadas que falten ni borradores parados.</p>'}</div>
     </details>`;
+  },
+
+  /** Repinta el panel de salud conservando si estaba abierto (restaurar, guardar). */
+  _renderSalud(host) {
+    if (!host) return;
+    const antes = typeof host.querySelector === 'function' ? host.querySelector('#web-salud') : null;
+    if (antes && typeof antes.open === 'boolean') this._saludAbierta = antes.open;
+    host.innerHTML = this._saludHtml();
+    const det = typeof host.querySelector === 'function' ? host.querySelector('#web-salud') : null;
+    if (det && typeof det.addEventListener === 'function') {
+      det.addEventListener('toggle', () => { this._saludAbierta = !!det.open; });
+    }
   },
 
   _html() {
@@ -2784,6 +2799,8 @@ const Web = {
       if (pills) pills.innerHTML = this._pillsHtml();
       const meta = document.getElementById('web-meta-texto');
       if (meta) meta.textContent = this._metaHtml();
+      const salud = document.getElementById('web-salud-host');
+      if (salud) this._renderSalud(salud);
     } catch (e) { /* informativo: no bloquea la acción */ }
   },
 

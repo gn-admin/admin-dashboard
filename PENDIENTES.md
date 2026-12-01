@@ -1903,11 +1903,12 @@ Severidades:
 
 #### Lote del gestor Web — 2026-12-01 (aplicado; pendiente de desplegar)
 
-Primera pasada de la «lógica y funcionalidad» que iba antes que este backlog.
-Entregado en `main` y verificado en local (**1164 tests**); el `.gs` **sigue sin
-desplegar**: mientras tanto el backend ignora `con_publicacion` y `orden`, y el
-gestor cae al filtrado/orden en cliente sin enseñar contadores. Runbook y
-comprobaciones: `DEPLOY_GS.md` §9.
+Segunda pasada de la «lógica y funcionalidad» que iba antes que este backlog.
+Entregado en `main` y verificado en local (**1186 tests**, con revisión visual a
+1440/390 en claro y oscuro); el `.gs` **sigue sin desplegar**: mientras tanto el
+backend ignora `con_publicacion`, `orden`, `q` normalizado e `incompletas`, y no
+devuelve `salud`, así que el gestor cae al filtrado/orden en cliente, sin pie ni
+recuentos y sin panel de salud. Runbook y comprobaciones: `DEPLOY_GS.md` §9.
 
 Aplicado y verificado:
 
@@ -1921,6 +1922,22 @@ Aplicado y verificado:
   paginar. Cliente y backend comparten la clave de nombre (minúsculas, sin
   diacríticos → la «ñ» cuenta como «n»), así que no hay saltos al cruzar de
   página; el test de paridad fija «Ámbar, Ñandú, Nube» en ambos lados.
+- **Búsqueda y filtros en servidor**: `q` (sin tildes ni mayúsculas),
+  `estado_publicacion` e `incompletas=1` se aplican antes de ordenar y paginar;
+  `incompletas` excluye las retiradas, igual que el resumen, y el test compara
+  ambos totales. Las píldoras del resumen son botones que filtran (y se vuelven
+  a pulsar para quitarlas), el `select` se sincroniza y el pie «Mostrando X de
+  Y» sigue apareciendo con filtros cuando el backend da el eco.
+- **Salud del contenido**: `webResumen.salud` con cuatro chequeos (huérfanas,
+  slugs duplicados, sin portada y borradores parados >60 días), con `total` e
+  `items` acotados. Panel plegable que abre la ficha de cada aviso; las
+  huérfanas se marcan en todos los chequeos y se pintan como texto, nunca como
+  enlace. Se refresca al publicar, ocultar o restaurar, conservando si estaba
+  abierto.
+- **Acciones optimistas**: publicar/ocultar pinta el chip antes de la respuesta
+  (sin el overlay global), muestra «Guardando…» por fila, revierte si falla y
+  deja una barra «Deshacer» (8 s, `role="status"` y `aria-live="polite"`) que
+  vuelve al estado anterior. El lote mantiene su recuento de fallos.
 - **Selección múltiple**: casilla por fila, «Todas» en la cabecera (con estado
   parcial), Publicar/Ocultar en lote con recuento de fallos; la selección se
   limpia al cambiar de pestaña o recargar.
@@ -1931,7 +1948,7 @@ Aplicado y verificado:
   sin tildes; «sin datos» distinto de «sin resultados» con «Limpiar filtros»;
   error por pestaña con reintento; dedupe y token en la carga secundaria; modo
   oscuro del selector y menús; pintado inmediato al guardar; selector de orden
-  a 44 px en móvil.
+  y píldoras del resumen a 44 px en móvil.
 - `CACHE_NAME` en `gn-encuestas-v427`.
 
 Pendiente tras desplegar el `.gs` (todo lectura salvo el despliegue):
@@ -1950,10 +1967,18 @@ Pendiente tras desplegar el `.gs` (todo lectura salvo el despliegue):
       «Cargar más» conserva el orden; con menos, no hay pie (no queda nada).
 - [ ] «Todas» marca las visibles, deja indeterminate con selección parcial y el
       lote Publicar/Ocultar recarga sin perder el orden.
+- [ ] `q=nandu` devuelve «Ñandú» y un `pagination.total` ya filtrado;
+      `incompletas=1` no incluye retiradas y su total coincide con
+      `webResumen().totales.incompletas`.
+- [ ] `webResumen.salud` trae los cuatro chequeos y los totales cuadran con la
+      hoja; una huérfana aparece marcada en todos y no se ofrece como enlace.
+- [ ] Publicar/ocultar/restaurar refresca píldoras y panel de salud sin recargar
+      la página; «Deshacer» revierte y la barra se anuncia (`role=status`).
+- [ ] Las píldoras miden 44 px a 390 y el panel de salud no desborda en oscuro.
 - [ ] Guardar una publicación no mueve el scroll; sin errores nuevos de consola;
       oscuro y 390 px sin desbordamiento.
 - [ ] Rollback en frío: con la versión anterior el gestor no muestra pie ni
-      recuento, filtra y ordena en cliente, sin errores.
+      recuento, filtra y ordena en cliente y oculta el panel de salud, sin errores.
 
 Queda del backlog original (no tocado en este lote): A1 (medir el scroll y
 valorar índice pegajoso o pasos), A2 (sombra del pie pegajoso), A6 (preview
