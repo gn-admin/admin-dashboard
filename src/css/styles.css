@@ -8875,28 +8875,12 @@ body.modal-open { overflow: hidden; }
   color: var(--primary-hover, #0f6b3f); font-size: var(--text-xs, 0.75rem); font-weight: 800;
   flex-shrink: 0;
 }
-.web-stat { position: relative; overflow: hidden; min-width: 0; }
-.web-stat .stat-card-info { min-width: 0; }
-.web-stat .stat-card-change { overflow-wrap: anywhere; }
-.web-stat::after {
-  content: ''; position: absolute; width: 72px; height: 72px; right: -24px; bottom: -32px;
-  border-radius: 50%; background: currentColor; opacity: .045; pointer-events: none;
-}
-.web-stat--blue .stat-card-icon { background: #e3f2fd; color: #1976d2; }
-.web-stat--gray .stat-card-icon { background: var(--gray-100, #f3f4f6); color: var(--gray-600, #4b5563); }
-.web-stat--red .stat-card-icon { background: var(--danger-light, #fee4e2); color: var(--danger-hover, #b42318); }
-.web-stat--amber .stat-card-icon { background: var(--warning-light, #fff4e5); color: var(--warning-dark, #7a4a00); }
 .web-sub { font-size: var(--text-xs, 0.75rem); color: var(--gray-500, #6b7280); }
 .web-chip-missing {
   display: inline-block; font-size: var(--text-xs, 0.75rem); font-weight: 600;
   padding: 2px 8px; border-radius: 999px; margin: 1px;
   background: var(--warning-light, #fff4e5); color: var(--warning-dark, #7a4a00);
 }
-.web-chips {
-  display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end;
-  min-width: 0;
-}
-.web-chips .web-chip-missing { flex: 0 0 auto; white-space: nowrap; }
 .web-slug-hint { font-size: var(--text-xs, 0.75rem); color: var(--gray-500, #6b7280); margin: 4px 0 0; }
 .web-slug-hint.ok { color: var(--primary-hover); }
 .web-slug-hint.ko { color: var(--danger-hover); }
@@ -9049,6 +9033,55 @@ body.modal-open { overflow: hidden; }
 /* Selector "Nueva publicación": solo animales sin publicación web */
 body.web-picker-abierto { overflow: hidden; }
 .web-picker[hidden] { display: none; }
+.web-picker-cargando { display: grid; gap: 6px; padding: 6px 2px; }
+.web-picker-cargando .skeleton-line { margin: 0; }
+.web-lista-pie {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 18px; border-top: 1px solid var(--gray-100, #f3f4f6);
+}
+@media (max-width: 720px) {
+  .web-lista-pie { flex-direction: column; align-items: stretch; }
+  .web-lista-pie .btn { min-height: 44px; justify-content: center; }
+}
+
+/* Metadatos: frescura y recuentos secundarios en una línea discreta */
+.web-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 16px;
+  flex-wrap: wrap; margin: 4px 0 14px;
+}
+.web-meta-texto { font-size: var(--text-xs, 0.75rem); color: var(--gray-500, #6b7280); }
+.web-meta .web-deploy-estado { margin: 0; }
+
+/* Cabecera del listado: orden + recuento */
+.web-list-tools { display: flex; align-items: center; gap: 8px; }
+.web-orden {
+  min-height: 34px; padding: 0 8px; border-radius: 8px;
+  border: 1px solid var(--gray-200, #e5e7eb); background: var(--white, #fff);
+  color: var(--gray-700, #374151); font-size: var(--text-xs, 0.75rem);
+}
+
+/* Celda de nombre con casilla de selección */
+.web-celda-nombre { display: flex; align-items: flex-start; gap: 10px; }
+.web-celda-texto { min-width: 0; }
+.web-sel {
+  flex: 0 0 auto; width: 16px; height: 16px; margin-top: 3px;
+  accent-color: var(--green-600, #16a34a);
+}
+
+/* Barra de acciones en lote */
+.web-sel-barra {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 12px; padding: 10px 14px; border-radius: 12px;
+  background: var(--green-50, #ecfdf5); border: 1px solid var(--green-200, #a7f3d0);
+}
+.web-sel-barra[hidden] { display: none; }
+.web-sel-texto { font-size: var(--text-sm, 0.875rem); font-weight: 600; color: var(--green-800, #166534); }
+.web-sel-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .web-sel-barra { flex-direction: column; align-items: stretch; }
+  .web-sel-acciones .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .web-orden { min-height: 44px; }
+}
 .web-picker {
   position: fixed; inset: 0; z-index: 1200;
   display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -9167,11 +9200,6 @@ body.web-picker-abierto { overflow: hidden; }
   .web-toolbar { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
   .web-list-head { padding: 12px 14px; }
   .web-list-title { font-size: .9rem; }
-  .web-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .web-stats .stat-card { padding: 10px 12px; gap: 8px; }
-  .web-stats .stat-card-icon { width: 34px; height: 34px; border-radius: 10px; }
-  .web-stats .stat-card-value { font-size: 1.3rem; }
-  .web-stats .stat-card-change { display: none; }
   .card .data-table.web-tabla td::before { flex: 0 0 36%; }
   .web-toolbar .web-acciones {
     grid-column: auto; display: grid;
@@ -9261,36 +9289,13 @@ body.web-picker-abierto { overflow: hidden; }
   .web-summary-pill b { font-size: .82rem; }
   .web-tab { gap: 3px; padding: 9px 6px; font-size: .76rem; }
   .web-tab-count { min-width: 1.3em; margin-left: 2px; padding: 0 3px; }
-  .web-stats .stat-card-label { font-size: .68rem; }
-}
-
-@media (min-width: 768px) {
-  .web-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
-  }
-  .web-stats .stat-card {
-    padding: 11px 12px; gap: 9px; border-radius: 14px;
-  }
-  .web-stats .stat-card-icon {
-    width: 32px; height: 32px; flex: 0 0 32px; border-radius: 9px;
-  }
-  .web-stats .stat-card-icon svg { width: 15px; height: 15px; }
-  .web-stats .stat-card-label {
-    font-size: .66rem; line-height: 1.2;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .web-stats .stat-card-value { font-size: 1.25rem; }
-  .web-stats .stat-card-change { display: none; }
-}
-
-@media (min-width: 1280px) {
-  .web-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* Hook de JS para la tabla de actividad por página. */
 .actividad-tabla { min-height: 0; }
 
 .web-lista { min-height: 0; }
+.web-lista-cargando { min-height: 240px; }
 
 
 /* overflow-menu (Fase A UI/UX) */
@@ -11360,10 +11365,6 @@ html[data-theme="dark"] .web-summary-pill.is-warn { background: #3b2a10; border-
 html[data-theme="dark"] .web-summary-pill.is-warn b { color: #fbbf24; }
 html[data-theme="dark"] .web-list-head { background: linear-gradient(180deg, #111b15, #0d1611); border-bottom-color: var(--ui-border-soft); }
 html[data-theme="dark"] .web-list-count { background: #14301f; color: #7ce3a4; }
-html[data-theme="dark"] .web-stat--blue .stat-card-icon { background: #122b3b; color: #60a5fa; }
-html[data-theme="dark"] .web-stat--gray .stat-card-icon { background: #18251e; color: #c0d1c6; }
-html[data-theme="dark"] .web-stat--red .stat-card-icon { background: var(--danger-light); color: #fca5a5; }
-html[data-theme="dark"] .web-stat--amber .stat-card-icon { background: #3b2a10; color: #fbbf24; }
 html[data-theme="dark"] .web-chip-missing { background: #3b2a10; color: #fbbf24; }
 html[data-theme="dark"] .web-form-nivel span { background: #14301f; color: #7ce3a4; }
 html[data-theme="dark"] .web-heredado-pill { background: #14301f; color: #7ce3a4; }
@@ -11372,6 +11373,27 @@ html[data-theme="dark"] .web-deploy-chip.ko { background: #3b2a10; color: #fbbf2
 html[data-theme="dark"] .web-seo-guia { background: #0d1712; border-color: var(--ui-border); color: #c4d2c9; }
 html[data-theme="dark"] .web-seo-guia-titulo { color: var(--ui-ink); }
 html[data-theme="dark"] .web-tabla tbody tr:hover td { background: #16241c; }
+html[data-theme="dark"] .web-meta-texto { color: #9fb3a8; }
+html[data-theme="dark"] .web-orden { background: var(--surface-soft); border-color: var(--ui-border); color: var(--ui-ink); }
+html[data-theme="dark"] .web-sel-barra { background: #14301f; border-color: #245c3b; }
+html[data-theme="dark"] .web-sel-texto { color: #7ce3a4; }
+html[data-theme="dark"] .web-sel { accent-color: #7ce3a4; }
+/* El selector y los menús de acciones usan `--white`, que el tema oscuro no
+   reasigna: sin esto quedaban blancos con texto claro (contraste ~1:1). */
+html[data-theme="dark"] .web-picker-overlay { background: rgba(2, 7, 4, 0.72); }
+html[data-theme="dark"] .web-picker-dialog {
+  background: var(--surface); border: 1px solid var(--ui-border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="dark"] .web-picker-head h2 { color: var(--ui-ink); }
+html[data-theme="dark"] .web-picker-item { background: var(--surface-soft); border-color: var(--ui-border); }
+html[data-theme="dark"] .web-picker-aviso { background: var(--surface-muted); border-color: var(--ui-border); color: var(--ui-muted); }
+html[data-theme="dark"] .web-picker-vacio { color: var(--ui-muted); }
+html[data-theme="dark"] .web-lista-pie { border-top-color: var(--ui-border-soft); }
+html[data-theme="dark"] .action-menu-list {
+  background: var(--surface); border-color: var(--ui-border);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
 
 /* --- Esqueletos de carga --- */
 html[data-theme="dark"] .skeleton-line,

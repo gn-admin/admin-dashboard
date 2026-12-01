@@ -47,6 +47,13 @@ onPickerWebBuscar(el) { return Web.filtrarPicker(el.value); },
 onWebEstadoFilter(valor) { return Web.filtrarEstado(valor); },
 cambiarTabWeb(tab) { return Web.cambiarTab(tab); },
 recargarWeb() { return Web.recargar(); },
+cargarMasAnimalesWeb() { return Web.cargarMasAnimales(); },
+limpiarFiltrosWeb() { return Web.limpiarFiltros(); },
+onWebOrden(value) { return Web.onWebOrden(value); },
+toggleSelWeb(el, tipo, id) { return Web.toggleSel(tipo, id, el); },
+limpiarSeleccionWeb() { return Web.limpiarSeleccion(); },
+aplicarSeleccionWeb(estado) { return Web.aplicarSeleccion(estado); },
+reintentarSecundarioWeb() { return Web.reintentarSecundario(); },
 moverFichaBloque(el, dir) { return Web.moverFichaBloque(el, dir); },
 
   };

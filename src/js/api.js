@@ -105,6 +105,9 @@ const API = {
     if (ep.indexOf('delete-') === 0) return 'Eliminando…';
     if (ep === 'send-contrato-email') return 'Enviando el correo…';
     if (ep === 'web-deploy') return 'Lanzando el despliegue…';
+    // Leer el estado del deploy es una consulta, no una publicación: sin este
+    // caso, el comodín de abajo la anunciaba como «Actualizando la publicación…».
+    if (ep === 'web-deploy-estado') return 'Comprobando el estado del deploy…';
     if (ep === 'refresh') return 'Actualizando los datos…';
     if (/-estado$/.test(ep)) return 'Actualizando la publicación…';
     return 'Guardando…';

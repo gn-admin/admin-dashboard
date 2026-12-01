@@ -29,6 +29,20 @@ const Web = {
   _mediaIgnorados: 0,
   _deployEstado: null,
   _secundarioCargado: false,
+  _cargando: false,
+  _cargado: false,
+  candidatos: null,
+  _candidatosCargados: false,
+  paginacionAnimales: { page: 1, pageSize: 500, total: 0, totalPages: 1 },
+  _filtroServidor: false,
+  _candidatosServidor: false,
+  _buscarTimer: null,
+  _req: 0,
+  _secundarioP: null,
+  _errorSecundario: '',
+  _orden: 'nombre',
+  _seleccion: [],
+  _aplicandoLote: false,
 
   // ==================== LÓGICA PURA ====================
 
@@ -269,43 +283,49 @@ const Web = {
       Dashboard.injectIcons();
       return;
     }
-    el.innerHTML = (typeof Dashboard !== 'undefined' && Dashboard._pageSkeleton) ? Dashboard._pageSkeleton('web') : '';
-    // Primer pintado: solo lo que necesita la pestaña inicial (Animales) y el
-    // resumen. Grupos y eventos se cargan después, en segundo plano, para no
-    // bloquear la primera pintura con las cuatro llamadas en paralelo.
-    await this.cargarEsencial();
+    // Pintado inmediato: cabecera, pestañas y barra antes de pedir datos; solo
+    // el listado queda en esqueleto. Así la sección no arranca en blanco.
+    this.error = '';
+    this._cargando = true;
     el.innerHTML = this._html();
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
+    await this.cargarEsencial();
+    this._cargando = false;
+    this._renderPantalla();
     this._cargarEstadoDeploy();
+    // Grupos y eventos llegan después: se refrescan las zonas, sin repintar la
+    // página ni perder el foco del buscador.
     if (!this.error) {
       this.cargarSecundario().then((ok) => {
-        if (!ok) return;
-        const cont = document.getElementById('page-web');
-        if (!cont) return;
-        this._actualizarContadoresTabs();
-        if (this.tab !== 'animal') {
-          const listado = document.getElementById('web-listado');
-          if (listado) listado.innerHTML = this._tabla();
-          if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
-        }
+        if (ok) this._renderPantalla();
       }).catch(() => {});
     }
   },
 
   async cargarEsencial() {
     this.error = '';
+    this.animales = [];
     this.grupos = [];
     this.eventos = [];
+    this.resumen = null;
+    this.candidatos = null;
+    this._candidatosCargados = false;
     this._secundarioCargado = false;
+    this._errorSecundario = '';
+    this._seleccion = [];
+    this._req += 1;
     try {
       const [resumen, animales] = await Promise.all([
         API.getWebResumen(),
-        API.getWebAnimales({ pageSize: 200 })
+        API.getWebAnimales({ pageSize: this.paginacionAnimales.pageSize, page: 1, con_publicacion: 1 })
       ]);
       this.resumen = resumen.data || null;
       this.animales = animales.data || [];
+      this.paginacionAnimales = animales.pagination || { page: 1, pageSize: this.paginacionAnimales.pageSize, total: this.animales.length, totalPages: 1 };
+      this._filtroServidor = !!(animales && animales.filtro_con_publicacion === '1');
+      this._cargado = true;
     } catch (err) {
-      this.error = (typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : String((err && err.message) || err);
+      this.error = this._errTexto(err);
       this.animales = [];
       this.resumen = null;
       this.grupos = [];
@@ -314,41 +334,127 @@ const Web = {
     }
   },
 
-  async cargarSecundario() {
-    try {
-      const [eventos, grupos] = await Promise.all([
-        API.getWebEventos(),
-        typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
-      ]);
+  /** Eventos y grupos: una sola petición en vuelo y sin pisar una recarga posterior. */
+  cargarSecundario() {
+    if (this._secundarioP) return this._secundarioP;
+    const token = this._req;
+    const p = Promise.all([
+      API.getWebEventos(),
+      typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
+    ]).then(([eventos, grupos]) => {
+      if (token !== this._req) return false;
       this.eventos = eventos.data || [];
       this.grupos = (grupos && grupos.data) ? grupos.data : (Array.isArray(grupos) ? grupos : []);
       this._secundarioCargado = true;
+      this._errorSecundario = '';
       return true;
-    } catch (err) {
+    }).catch((err) => {
+      if (token === this._req) this._errorSecundario = this._errTexto(err);
       return false;
+    });
+    this._secundarioP = p;
+    p.then(() => { if (this._secundarioP === p) this._secundarioP = null; });
+    return p;
+  },
+
+  /** Reintenta la carga de la pestaña que falló, sin recargar todo el gestor. */
+  async reintentarSecundario() {
+    this._errorSecundario = '';
+    this._secundarioP = null;
+    const el = document.getElementById('web-lista');
+    if (el) {
+      el.innerHTML = `<div class="web-lista-cargando" role="status" aria-label="Cargando">${Array.from({ length: 3 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}</div>`;
     }
+    const ok = await this.cargarSecundario();
+    if (ok) this._renderPantalla();
+    else if (el && el.isConnected !== false) el.innerHTML = this._tabla();
   },
 
   async cargar() {
     this.error = '';
-    try {
-      const [resumen, animales, eventos, grupos] = await Promise.all([
-        API.getWebResumen(),
-        API.getWebAnimales({ pageSize: 200 }),
-        API.getWebEventos(),
-        typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
-      ]);
-      this.resumen = resumen.data || null;
-      this.animales = animales.data || [];
-      this.eventos = eventos.data || [];
-      this.grupos = (grupos && grupos.data) ? grupos.data : (Array.isArray(grupos) ? grupos : []);
-      this._secundarioCargado = true;
-    } catch (err) {
-      this.error = (typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : String((err && err.message) || err);
+    this._req += 1;
+    const [resumen, animales, eventos, grupos] = await Promise.allSettled([
+      API.getWebResumen(),
+      API.getWebAnimales({ pageSize: this.paginacionAnimales.pageSize, page: 1, con_publicacion: 1 }),
+      API.getWebEventos(),
+      typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
+    ]);
+    if (resumen.status === 'fulfilled') this.resumen = resumen.value.data || null;
+    if (animales.status === 'fulfilled') {
+      this.animales = animales.value.data || [];
+      this.paginacionAnimales = animales.value.pagination || Object.assign({}, this.paginacionAnimales, { page: 1, total: this.animales.length, totalPages: 1 });
+      this._filtroServidor = !!(animales.value && animales.value.filtro_con_publicacion === '1');
+    }
+    if (eventos.status === 'fulfilled') this.eventos = eventos.value.data || [];
+    if (grupos.status === 'fulfilled') {
+      const g = grupos.value;
+      this.grupos = (g && g.data) ? g.data : (Array.isArray(g) ? g : []);
+    }
+    const fallos = [resumen, animales, eventos, grupos].filter(r => r.status === 'rejected');
+    // Sin datos previos el error se pinta; con datos se conservan las filas y
+    // solo se avisa, para no vaciar la pantalla tras guardar.
+    if (fallos.length === 4 && !this._cargado) {
+      this.error = this._errTexto(fallos[0].reason);
       this.animales = [];
       this.grupos = [];
       this.eventos = [];
+    } else if (fallos.length) {
+      this._snack('No se pudieron actualizar todas las listas: se muestran los últimos datos', 'warning');
+    } else {
+      this._cargado = true;
     }
+    this._secundarioCargado = eventos.status === 'fulfilled' && grupos.status === 'fulfilled';
+    this._errorSecundario = this._secundarioCargado ? '' : 'No se pudieron cargar los grupos o los eventos.';
+    this.candidatos = null;
+    this._candidatosCargados = false;
+    this._seleccion = [];
+  },
+
+  _errTexto(err) {
+    return (typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : String((err && err.message) || err);
+  },
+
+  /** Refresca las zonas con datos sin reconstruir la página (foco y scroll). */
+  _renderPantalla() {
+    const el = document.getElementById('page-web');
+    if (!el) return false;
+    const lista = el.querySelector('#web-lista');
+    if (this.error || !lista) {
+      el.innerHTML = this._html();
+      if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
+      return true;
+    }
+    lista.innerHTML = this._tabla();
+    lista.setAttribute('aria-busy', this._cargando ? 'true' : 'false');
+    const meta = el.querySelector('#web-meta-texto');
+    if (meta) meta.textContent = this._metaHtml();
+    const pills = el.querySelector('#web-resumen-pills');
+    if (pills) pills.innerHTML = this._pillsHtml();
+    const aviso = el.querySelector('#web-aviso');
+    if (aviso) aviso.innerHTML = this._avisoPublicados();
+    this._pintarBarraSel();
+    this._actualizarContadoresTabs();
+    if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
+    return true;
+  },
+
+  _esqueletoLista() {
+    return `<div class="card web-table-card web-lista-cargando" role="status" aria-label="Cargando publicaciones">
+      <div class="web-list-head"><div><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div></div></div>
+      <div class="card-body-flush" style="padding:16px 18px">
+        ${Array.from({ length: 5 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}
+      </div>
+    </div>`;
+  },
+
+  _pillsHtml() {
+    const t = (this.resumen && this.resumen.totales) || {};
+    const pendientes = Number(t.incompletas) || 0;
+    const retiradas = Number(t.retirados) || 0;
+    return `<span class="web-summary-pill is-live"><b>${Number(t.publicados) || 0}</b> visibles</span>
+          <span class="web-summary-pill"><b>${Number(t.borradores) || 0}</b> borradores</span>
+          <span class="web-summary-pill ${pendientes ? 'is-warn' : ''}"><b>${pendientes}</b> con pendientes</span>
+          ${retiradas ? `<span class="web-summary-pill"><b>${retiradas}</b> retiradas</span>` : ''}`;
   },
 
   _html() {
@@ -362,8 +468,6 @@ const Web = {
         <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="loadPage" data-arg0="web">Reintentar</button>
       </div>`;
     }
-    const t = (this.resumen && this.resumen.totales) || {};
-    const pendientes = Number(t.incompletas) || 0;
     const c = this._contadoresTab();
     return `<div class="page-list-container">
       <section class="web-page-head">
@@ -372,13 +476,12 @@ const Web = {
           <h2 class="web-page-title">Publicaciones</h2>
           <p class="web-page-sub">Cura las fichas que ve la web: animal, grupo, evento o historia. Lo que no publicas no sale del canal.</p>
         </div>
-        <div class="web-page-summary" aria-label="Resumen de publicaciones">
-          <span class="web-summary-pill is-live"><b>${Number(t.publicados) || 0}</b> visibles</span>
-          <span class="web-summary-pill"><b>${Number(t.borradores) || 0}</b> borradores</span>
-          <span class="web-summary-pill ${pendientes ? 'is-warn' : ''}"><b>${pendientes}</b> con pendientes</span>
-        </div>
+        <div class="web-page-summary" id="web-resumen-pills" aria-label="Resumen de publicaciones">${this._pillsHtml()}</div>
       </section>
-      ${this._statsHtml()}
+      <div class="web-meta">
+        <span class="web-meta-texto" id="web-meta-texto">${this._esc(this._metaHtml())}</span>
+        <div id="web-deploy-estado" class="web-deploy-estado" aria-live="polite"></div>
+      </div>
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
         <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">, ${c.animal.total} ${c.animal.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
         <button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${c.grupo.total}</span><span class="sr-only">, ${c.grupo.total} ${c.grupo.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
@@ -408,9 +511,16 @@ const Web = {
           <a class="btn btn-outline-green btn-sm" href="publico.html" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
         </div>
       </div>
-      ${this._avisoPublicados()}
-      <div id="web-deploy-estado" class="web-deploy-estado" aria-live="polite"></div>
-      <div id="web-listado" class="web-lista">${this._tabla()}</div>
+      <div id="web-aviso">${this._avisoPublicados()}</div>
+      <div id="web-sel-barra" class="web-sel-barra" ${this._seleccion.length ? '' : 'hidden'}>
+        <span class="web-sel-texto" aria-live="polite">${this._seleccion.length} ${this._seleccion.length === 1 ? 'publicación seleccionada' : 'publicaciones seleccionadas'}</span>
+        <div class="web-sel-acciones">
+          <button type="button" class="btn btn-primary btn-sm" data-action="aplicarSeleccionWeb" data-arg0="publicado">Publicar</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarSeleccionWeb" data-arg0="oculto">Ocultar</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="limpiarSeleccionWeb">Quitar selección</button>
+        </div>
+      </div>
+      <div id="web-lista" class="web-lista" aria-busy="${this._cargando ? 'true' : 'false'}">${this._cargando ? this._esqueletoLista() : this._tabla()}</div>
       <p class="web-nota">La guía SEO de cada ficha explica qué se rellena solo. La previsualización muestra exactamente el payload que entregará el canal público.</p>
       </div>
     </div>
@@ -505,88 +615,264 @@ const Web = {
     };
   },
 
-  _statsHtml() {
+  /** Línea única de metadatos: frescura y recuentos secundarios sin tarjetas. */
+  _metaHtml() {
     const t = (this.resumen && this.resumen.totales) || {};
-    const card = (label, valor, icono, extra, tone) => `<div class="stat-card web-stat web-stat--${tone || 'green'}"><div class="stat-card-icon ${tone || 'green'}">${icono}</div><div class="stat-card-info"><div class="stat-card-label">${label}</div><div class="stat-card-value">${Number(valor) || 0}</div>${extra ? `<div class="stat-card-change">${extra}</div>` : ''}</div></div>`;
-    return `<div class="stats-grid web-stats" style="margin-bottom:16px">
-      ${card('Publicados', t.publicados, Icons.checkCircle, 'Visibles en la web', 'green')}
-      ${card('Borradores', t.borradores, Icons.fileText, 'En preparación', 'blue')}
-      ${card('Ocultos', t.ocultos, Icons.eye, 'Fuera de la web', 'gray')}
-      ${card('Retiradas', t.retirados, Icons.trash, 'Enlace retirado (410)', 'red')}
-      ${card('Sin configurar', t.sin_publicar, Icons.alertTriangle, 'Animales sin ficha web', 'amber')}
-      ${card('Incompletos', t.incompletas, Icons.alertTriangle, (Number(t.sin_seo) || 0) + ' sin SEO/descripción', 'amber')}
+    const partes = [];
+    const edad = this._haceCuanto(this.resumen && this.resumen.generado_en);
+    partes.push(edad ? 'Actualizado ' + edad : 'Sin actualizar');
+    const secundarios = [];
+    if (Number(t.ocultos)) secundarios.push(Number(t.ocultos) + ' ocultas');
+    if (Number(t.sin_publicar)) secundarios.push(Number(t.sin_publicar) + ' sin configurar');
+    if (Number(t.sin_seo)) secundarios.push(Number(t.sin_seo) + ' sin SEO');
+    partes.push.apply(partes, secundarios);
+    return partes.join(' · ');
+  },
+
+  _haceCuanto(iso) {
+    if (!iso) return '';
+    const t = typeof iso === 'number' ? iso : Date.parse(iso);
+    if (!t) return '';
+    const min = Math.round((Date.now() - t) / 60000);
+    if (min <= 0) return 'hace un momento';
+    if (min < 60) return 'hace ' + min + ' min';
+    const h = Math.round(min / 60);
+    if (h < 24) return 'hace ' + h + ' h';
+    return 'hace ' + Math.round(h / 24) + ' d';
+  },
+
+  /** Texto comparable: minúsculas y sin tildes («adopcion» encuentra «Adopción»). */
+  _normalizarTexto(valor) {
+    return String(valor == null ? '' : valor)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  },
+
+  /** Orden del listado visible. Con más de una página solo ordena lo cargado. */
+  _ordenar(lista) {
+    const arr = (lista || []).slice();
+    const nombre = (a, b) => String(a.nombre || a.titulo || '').localeCompare(String(b.nombre || b.titulo || ''), 'es');
+    const peso = { publicado: 0, borrador: 1, oculto: 2, retirado: 3, sin_publicar: 4 };
+    const de = (x) => {
+      const e = (x && x.estado_publicacion) || 'borrador';
+      return peso[e] === undefined ? 9 : peso[e];
+    };
+    if (this._orden === 'actualizado') {
+      return arr.sort((a, b) => String(b.actualizado_en || '').localeCompare(String(a.actualizado_en || '')) || nombre(a, b));
+    }
+    if (this._orden === 'estado') return arr.sort((a, b) => de(a) - de(b) || nombre(a, b));
+    return arr.sort(nombre);
+  },
+
+  /** Una sola marca de completitud en la fila; el detalle va en el title. */
+  _chipCompletitud(faltan) {
+    if (!faltan || !faltan.length) return `<span class="estado-badge aprobada">Completa</span>`;
+    const labels = faltan.map(f => this._campoLabel(f));
+    return `<span class="web-chip-missing" title="Falta: ${this._esc(labels.join(', '))}">${faltan.length} ${faltan.length === 1 ? 'pendiente' : 'pendientes'}</span>`;
+  },
+
+  /** Error propio de la pestaña que falló, con reintento sin recargar el gestor. */
+  _errorTabla() {
+    const que = this.tab === 'grupo' ? 'los grupos' : 'los eventos';
+    return `<div class="empty-state empty-state-illustrated" role="alert">
+      <div class="empty-state-icon">${Icons.alertTriangle}</div>
+      <h3>No se pudieron cargar ${que}</h3>
+      <p>${this._esc(this._errorSecundario || 'Comprueba la conexión y vuelve a intentarlo.')}</p>
+      <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="reintentarSecundarioWeb">Reintentar</button>
     </div>`;
+  },
+
+  // ==================== SELECCIÓN MÚLTIPLE ====================
+
+  _claveSel(tipo, id) {
+    return tipo + ':' + String(id);
+  },
+
+  _estaSel(tipo, id) {
+    return this._seleccion.indexOf(this._claveSel(tipo, id)) !== -1;
+  },
+
+  toggleSel(tipo, id, el) {
+    const clave = this._claveSel(tipo, id);
+    const i = this._seleccion.indexOf(clave);
+    const marcado = el && typeof el.checked === 'boolean' ? el.checked : i === -1;
+    if (marcado && i === -1) this._seleccion.push(clave);
+    else if (!marcado && i !== -1) this._seleccion.splice(i, 1);
+    this._pintarBarraSel();
+  },
+
+  _pintarBarraSel() {
+    const barra = document.getElementById('web-sel-barra');
+    if (!barra) return;
+    const n = this._seleccion.length;
+    barra.hidden = n === 0;
+    const txt = typeof barra.querySelector === 'function' ? barra.querySelector('.web-sel-texto') : null;
+    if (txt) txt.textContent = n + (n === 1 ? ' publicación seleccionada' : ' publicaciones seleccionadas');
+  },
+
+  limpiarSeleccion() {
+    this._seleccion = [];
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('.web-sel').forEach((c) => { c.checked = false; });
+    }
+    this._pintarBarraSel();
+  },
+
+  /** Publica u oculta en lote lo seleccionado, contando los fallos sin abortar. */
+  async aplicarSeleccion(estado) {
+    if (this._aplicandoLote) return;
+    const claves = this._seleccion.slice();
+    if (!claves.length) return;
+    const destino = estado === 'publicado' ? 'publicado' : 'oculto';
+    this._aplicandoLote = true;
+    this._snack('Aplicando a ' + claves.length + (claves.length === 1 ? ' publicación…' : ' publicaciones…'));
+    let ok = 0;
+    let fallos = 0;
+    for (const clave of claves) {
+      const partes = clave.split(':');
+      const tipo = partes[0];
+      const id = partes.slice(1).join(':');
+      try {
+        if (tipo === 'animal') await API.setWebAnimalEstado(id, destino);
+        else if (tipo === 'grupo') await API.setWebGrupoEstado(id, destino);
+        else await API.setWebEventoEstado(id, destino);
+        ok += 1;
+      } catch (err) {
+        fallos += 1;
+      }
+    }
+    this._aplicandoLote = false;
+    this._seleccion = [];
+    const texto = ok + (ok === 1 ? ' publicación actualizada' : ' publicaciones actualizadas') + (fallos ? ' · ' + fallos + ' con error' : '');
+    this._snack(texto, fallos ? 'warning' : 'success');
+    await this.recargar();
+  },
+
+  onWebOrden(valor) {
+    this._orden = (valor === 'estado' || valor === 'actualizado') ? valor : 'nombre';
+    const c = document.getElementById('web-lista');
+    if (c) c.innerHTML = this._tabla();
   },
 
   _tablaCard(titulo, sub, total, tabla) {
     return `<div class="card web-table-card">
       <div class="web-list-head">
         <div><h3 class="web-list-title">${this._esc(titulo)}</h3><p class="web-list-sub">${this._esc(sub)}</p></div>
-        <span class="web-list-count" aria-label="${total} ${total === 1 ? 'publicación' : 'publicaciones'}">${total}</span>
+        <div class="web-list-tools">
+          <label class="sr-only" for="web-orden">Ordenar publicaciones</label>
+          <select id="web-orden" class="web-orden" data-change="onWebOrden" data-cpass="value" aria-label="Ordenar publicaciones">
+            <option value="nombre" ${this._orden === 'nombre' ? 'selected' : ''}>Nombre</option>
+            <option value="estado" ${this._orden === 'estado' ? 'selected' : ''}>Estado</option>
+            <option value="actualizado" ${this._orden === 'actualizado' ? 'selected' : ''}>Actualizado</option>
+          </select>
+          <span class="web-list-count" aria-label="${total} ${total === 1 ? 'publicación' : 'publicaciones'}">${total}</span>
+        </div>
       </div>
       <div class="card-body-flush">${tabla}</div>
     </div>`;
   },
 
   _tabla() {
-    const q = this._filtros.q.toLowerCase();
+    const q = this._normalizarTexto(this._filtros.q).trim();
+    const coincide = (texto) => !q || this._normalizarTexto(texto).includes(q);
+    if (this.tab !== 'animal' && this._errorSecundario) {
+      const lista = this.tab === 'grupo' ? (this.grupos || []) : (this.eventos || []);
+      if (!lista.length) return this._errorTabla();
+    }
     if (this.tab === 'animal') {
-      const filas = this.publicacionesAnimales(this.animales).filter(a => {
+      const filas = this._ordenar(this.publicacionesAnimales(this.animales).filter(a => {
         if (this._filtros.estado && a.estado_publicacion !== this._filtros.estado) return false;
-        if (!q) return true;
-        return ((a.nombre || '') + ' ' + (a.titulo || '') + ' ' + (a.slug || '') + ' ' + (a.especie || '')).toLowerCase().includes(q);
-      });
-      if (!filas.length) return this._sinPublicaciones();
-      return this._tablaCard('Animales publicables', 'Fichas individuales con o sin publicación web.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Animal</th><th scope="col">Estado web</th><th scope="col">Slug</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`);
+        return coincide((a.nombre || '') + ' ' + (a.titulo || '') + ' ' + (a.slug || '') + ' ' + (a.especie || ''));
+      }));
+      if (!filas.length) return this._hayFiltros() ? this._sinResultados('animales publicados') : this._sinPublicaciones();
+      const tabla = `<table class="data-table web-tabla"><thead><tr><th scope="col">Animal</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`;
+      return this._tablaCard('Animales publicables', 'Fichas individuales con o sin publicación web.', filas.length, tabla + this._pieAnimales());
     }
     if (this.tab === 'grupo') {
-      const filas = (this.grupos || []).filter(g => {
+      const filas = this._ordenar((this.grupos || []).filter(g => {
         // mostrar grupos con publicación o grupos obligatorios candidatos
         if (!g.publicacion_id && !g.grupo_obligatorio) return false;
         if (this._filtros.estado && (g.estado_publicacion || 'sin_publicar') !== this._filtros.estado) return false;
-        if (!q) return true;
-        return ((g.nombre || '') + ' ' + (g.titulo || '') + ' ' + (g.slug || '') + ' ' + (g.miembros_nombres || []).join(' ')).toLowerCase().includes(q);
-      });
-      if (!filas.length) return this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
-      return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Slug</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`);
+        return coincide((g.nombre || '') + ' ' + (g.titulo || '') + ' ' + (g.slug || '') + ' ' + (g.miembros_nombres || []).join(' '));
+      }));
+      if (!filas.length) return this._hayFiltros() ? this._sinResultados('grupos') : this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
+      return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`);
     }
-    const filas = this.eventos.filter(e => {
+    const filas = this._ordenar((this.eventos || []).filter(e => {
       if (this._filtros.estado && e.estado_publicacion !== this._filtros.estado) return false;
-      if (!q) return true;
-      return ((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || '')).toLowerCase().includes(q);
-    });
-    if (!filas.length) return this._vacio('No hay eventos ni historias', 'Crea el primero con el botón "Nuevo evento/historia".', 'abrirEventoWeb', 'Nuevo evento/historia');
-    return this._tablaCard('Eventos e historias', 'Agenda, noticias y relatos del refugio.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Estado web</th><th scope="col">Slug</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`);
+      return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || ''));
+    }));
+    if (!filas.length) return this._hayFiltros() ? this._sinResultados('eventos ni historias') : this._vacio('No hay eventos ni historias', 'Crea el primero con el botón "Nuevo evento/historia".', 'abrirEventoWeb', 'Nuevo evento/historia');
+    return this._tablaCard('Eventos e historias', 'Agenda, noticias y relatos del refugio.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`);
+  },
+
+  /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
+  _pieAnimales() {
+    if (this._hayFiltros()) return '';
+    // Sin el eco del backend no se sabe si `total` cuenta solo las publicaciones:
+    // mejor no enseñar contadores que enseñarlos falsos.
+    if (!this._filtroServidor) return '';
+    const pag = this.paginacionAnimales || {};
+    const total = Number(pag.total) || 0;
+    const mostrados = (this.animales || []).length;
+    if (!total || mostrados >= total) return '';
+    return `<div class="web-lista-pie">
+      <span class="web-sub">Mostrando ${mostrados} de ${total} publicaciones</span>
+      <button type="button" class="btn btn-outline-green btn-sm" data-action="cargarMasAnimalesWeb">${Icons.refresh} Cargar más</button>
+    </div>`;
+  },
+
+  async cargarMasAnimales() {
+    const pag = this.paginacionAnimales || {};
+    const page = (Number(pag.page) || 1) + 1;
+    const pageSize = Number(pag.pageSize) || 500;
+    try {
+      const res = await API.getWebAnimales({ pageSize, page, con_publicacion: 1 });
+      const vistos = {};
+      (this.animales || []).forEach(a => { vistos[String(a.animal_id)] = true; });
+      const nuevos = ((res && res.data) || []).filter(a => a && !vistos[String(a.animal_id)]);
+      this.animales = (this.animales || []).concat(nuevos);
+      this.paginacionAnimales = (res && res.pagination) || Object.assign({}, pag, { page, total: this.animales.length });
+      if (res && res.filtro_con_publicacion === '1') this._filtroServidor = true;
+      this._renderPantalla();
+    } catch (err) {
+      this._snackErr(err, 'No se pudieron cargar más publicaciones');
+    }
   },
 
   _filaAnimal(a) {
     const faltan = (a.completitud && a.completitud.faltan) || [];
     const retirado = a.estado_publicacion === 'retirado';
+    const publicado = a.estado_publicacion === 'publicado';
     const publicoEfectivo = a.estado_publico_efectivo || a.estado_publico || '';
+    const id = String(a.animal_id || '');
+    const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="animal" data-carg1="${this._esc(id)}" ${this._estaSel('animal', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(a.nombre || 'animal')}">`;
     return `<tr>
-      <td data-label="Animal"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}</div></td>
+      <td data-label="Animal">
+        <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div>
+      </td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}</td>
-      <td data-label="Slug">${a.slug ? `<code>${this._esc(a.slug)}</code>` : '<span class="web-sub">sin slug</span>'}</td>
-      <td data-label="Completitud">${this._chips(faltan)}</td>
+      <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
         ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebAnimal" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}">Restaurar</button>`
-          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAnimalWeb" data-arg0="${this._esc(a.animal_id)}">${Icons.pencil} ${a.publicacion_id ? 'Editar' : 'Configurar'}</button>
-        ${a.publicacion_id
-          ? (a.estado_publicacion === 'publicado'
-            ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="animal" data-arg1="${this._esc(a.animal_id)}" data-arg2="oculto">Ocultar</button>`
-            : `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstadoWeb" data-arg0="animal" data-arg1="${this._esc(a.animal_id)}" data-arg2="publicado">Publicar</button>`)
-          : ''}
+          : `<button type="button" class="btn ${a.publicacion_id ? 'btn-outline-green' : 'btn-primary'} btn-sm" data-action="abrirAnimalWeb" data-arg0="${this._esc(a.animal_id)}">${Icons.pencil} ${a.publicacion_id ? 'Editar' : 'Configurar'}</button>
         <details class="action-menu">
           <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
           <div class="action-menu-list">
-            ${a.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="animal" data-arg1="${this._esc(a.animal_id)}">${Icons.eye} Preview</button>` : ''}
-            ${a.estado_publicacion === 'publicado' && a.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(a.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
+            ${a.publicacion_id
+              ? (publicado
+                ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="animal" data-arg1="${this._esc(id)}" data-arg2="oculto">${Icons.eye} Ocultar</button>`
+                : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="animal" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`)
+              : ''}
+            ${a.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="animal" data-arg1="${this._esc(id)}">${Icons.fileText} Ver JSON</button>` : ''}
+            ${publicado && a.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(a.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(a.slug)}" data-arg1="${this._esc(a.nombre || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
-            ${a.publicacion_id && a.estado_publicacion !== 'publicado'
+            ${a.publicacion_id && !publicado
               ? `<button type="button" class="btn btn-danger btn-sm" data-action="retirarWebAnimal" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}" title="Retirar (410): el enlace pasa a lápida y el slug queda reservado">${Icons.trash} Retirar</button>` : ''}
-            ${a.publicacion_id && a.estado_publicacion !== 'publicado'
+            ${a.publicacion_id && !publicado
               ? `<button type="button" class="btn btn-danger btn-sm" data-action="eliminarWebAnimal" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}" title="Eliminar publicación web (solo configuración, la ficha del animal no se modifica)">${Icons.trash} Eliminar borrador</button>`
               : ''}
           </div>
@@ -597,27 +883,32 @@ const Web = {
 
   _filaEvento(e) {
     const faltan = (e.completitud && e.completitud.faltan) || [];
+    const retirado = e.estado_publicacion === 'retirado';
+    const publicado = e.estado_publicacion === 'publicado';
+    const id = String(e.id || '');
+    const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="evento" data-carg1="${this._esc(id)}" ${this._estaSel('evento', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(e.titulo || 'publicación')}">`;
     return `<tr>
-      <td data-label="Título"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}</div></td>
+      <td data-label="Título">
+        <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
+      </td>
       <td data-label="Tipo"><span class="chip-neutral">${this._esc(e.tipo === 'historia' ? 'Historia' : 'Evento')}</span></td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(e.estado_publicacion)}">${this._esc(this.estadoLabel(e.estado_publicacion))}</span></td>
-      <td data-label="Slug">${e.slug ? `<code>${this._esc(e.slug)}</code>` : '<span class="web-sub">sin slug</span>'}</td>
-      <td data-label="Completitud">${this._chips(faltan)}</td>
+      <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
-        ${e.estado_publicacion === 'retirado'
+        ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebEvento" data-arg0="${this._esc(e.id)}" data-arg1="${this._esc(e.titulo || '')}">Restaurar</button>`
           : `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
-        ${e.estado_publicacion === 'publicado'
-          ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(e.id)}" data-arg2="oculto">Ocultar</button>`
-          : `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(e.id)}" data-arg2="publicado">Publicar</button>`}
         <details class="action-menu">
           <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
           <div class="action-menu-list">
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="evento" data-arg1="${this._esc(e.id)}">${Icons.eye} Preview</button>
-            ${e.estado_publicacion === 'publicado' && e.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(e.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
+            ${publicado
+              ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="oculto">${Icons.eye} Ocultar</button>`
+              : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`}
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="evento" data-arg1="${this._esc(id)}">${Icons.fileText} Ver JSON</button>
+            ${publicado && e.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(e.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(e.slug)}" data-arg1="${this._esc(e.titulo || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
-            <button type="button" class="btn btn-danger btn-sm" data-action="archivarWeb" data-arg0="${this._esc(e.id)}" aria-label="Retirar ${this._esc(e.titulo || 'publicación')}" title="Retirar (410)">${Icons.trash}</button>
+            <button type="button" class="btn btn-danger btn-sm" data-action="archivarWeb" data-arg0="${this._esc(id)}" aria-label="Retirar ${this._esc(e.titulo || 'publicación')}" title="Retirar (410): el enlace pasa a lápida y el slug queda reservado">${Icons.trash} Retirar</button>
           </div>
         </details>`}
       </td>
@@ -632,26 +923,29 @@ const Web = {
     const nombres = Array.isArray(g.miembros_nombres) ? g.miembros_nombres : [];
     const miembros = nombres.length ? nombres : [];
     const conflicto = !!g.conflicto_individual_publicado;
+    const id = String(g.grupo_id || '');
+    const sel = (g.publicacion_id && !retirado) ? `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="grupo" data-carg1="${this._esc(id)}" ${this._estaSel('grupo', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(g.nombre || 'grupo')}">` : '';
     return `<tr>
-      <td data-label="Grupo"><b>${this._esc(g.nombre || '—')}</b>${g.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${Number(g.miembros_count) || 0} miembro${Number(g.miembros_count) === 1 ? '' : 's'}</div></td>
+      <td data-label="Grupo">
+        <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(g.nombre || '—')}</b>${g.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${Number(g.miembros_count) || 0} miembro${Number(g.miembros_count) === 1 ? '' : 's'}${g.slug ? ` · <code>${this._esc(g.slug)}</code>` : ''}</div></div></div>
+      </td>
       <td data-label="Miembros"><span class="web-sub">${this._esc(miembros.join(', ') || '—')}</span>${conflicto ? '<div class="web-sub">Hay publicaciones individuales publicadas: resuélvelas para publicar el grupo.</div>' : ''}</td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(g.estado_publicacion)}">${this._esc(this.estadoLabel(g.estado_publicacion))}</span>${estadoPublico ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(estadoPublico))}</div>` : ''}</td>
-      <td data-label="Slug">${g.slug ? `<code>${this._esc(g.slug)}</code>` : '<span class="web-sub">sin slug</span>'}</td>
-      <td data-label="Completitud">${this._chips(faltan)}</td>
+      <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
         ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebGrupo" data-arg0="${this._esc(g.grupo_id)}" data-arg1="${this._esc(g.nombre || '')}">Restaurar</button>`
-          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirGrupoWeb" data-arg0="${this._esc(g.grupo_id)}">${Icons.pencil} ${g.publicacion_id ? 'Editar' : 'Configurar'}</button>
+          : `<button type="button" class="btn ${g.publicacion_id ? 'btn-outline-green' : 'btn-primary'} btn-sm" data-action="abrirGrupoWeb" data-arg0="${this._esc(g.grupo_id)}">${Icons.pencil} ${g.publicacion_id ? 'Editar' : 'Configurar'}</button>
         ${g.publicacion_id
           ? (publicado
-            ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="ocultarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">Ocultar</button>`
-            : `<button type="button" class="btn btn-primary btn-sm" data-action="publicarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">Publicar</button>`)
+            ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="ocultarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.eye} Ocultar</button>`
+            : `<button type="button" class="btn btn-outline-green btn-sm" data-action="publicarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.checkCircle} Publicar</button>`)
           : ''}
         <details class="action-menu">
           <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
           <div class="action-menu-list">
-            ${g.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.eye} Preview</button>` : ''}
+            ${g.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.fileText} Ver JSON</button>` : ''}
             ${publicado && g.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(g.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(g.slug)}" data-arg1="${this._esc(g.nombre || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
             ${g.publicacion_id && !publicado
@@ -663,11 +957,6 @@ const Web = {
         </details>`}
       </td>
     </tr>`;
-  },
-
-  _chips(faltan) {
-    if (!faltan || !faltan.length) return `<span class="estado-badge aprobada">Completa</span>`;
-    return `<span class="web-chips">${faltan.map(f => `<span class="web-chip-missing">${this._esc(this._campoLabel(f))}</span>`).join('')}</span>`;
   },
 
   /** Etiqueta legible de un campo que impide publicar. Acepta la clave
@@ -695,7 +984,8 @@ const Web = {
 
   /** Listado de animales vacío: no hay publicaciones (las internas no se listan). */
   _sinPublicaciones() {
-    const n = this.animalesSinPublicacion(this.animales).length;
+    const t = (this.resumen && this.resumen.totales) || {};
+    const n = Number(t.sin_publicar) || 0;
     return `<div class="empty-state empty-state-illustrated">
       <div class="empty-state-icon">${Icons.eye}</div>
       <h3>Sin publicaciones de animales</h3>
@@ -724,6 +1014,8 @@ const Web = {
   cambiarTab(tab) {
     this.tab = (tab === 'evento' || tab === 'grupo') ? tab : 'animal';
     this._filtros.estado = '';
+    this._seleccion = [];
+    this._cancelarBusqueda();
     const finish = () => {
       const el = document.getElementById('page-web');
       if (el) el.innerHTML = this._html();
@@ -752,21 +1044,67 @@ const Web = {
     });
   },
 
+  /** Agrupa las pulsaciones: repintar cientos de filas por tecla se notaba. */
   buscar(q) {
     this._filtros.q = String(q || '');
-    const c = document.getElementById('web-listado');
-    if (c) c.innerHTML = this._tabla();
+    this._cancelarBusqueda();
+    this._buscarTimer = setTimeout(() => {
+      this._buscarTimer = null;
+      const c = document.getElementById('web-lista');
+      if (c) c.innerHTML = this._tabla();
+    }, 180);
+  },
+
+  _cancelarBusqueda() {
+    if (this._buscarTimer) {
+      clearTimeout(this._buscarTimer);
+      this._buscarTimer = null;
+    }
   },
 
   filtrarEstado(estado) {
     this._filtros.estado = String(estado || '');
-    const c = document.getElementById('web-listado');
+    this._cancelarBusqueda();
+    const c = document.getElementById('web-lista');
     if (c) c.innerHTML = this._tabla();
+  },
+
+  /** ¿Hay búsqueda o estado aplicados? Distingue «sin datos» de «sin resultados». */
+  _hayFiltros() {
+    return !!(String(this._filtros.q || '').trim() || this._filtros.estado);
+  },
+
+  _sinResultados(tipo) {
+    const q = String(this._filtros.q || '').trim();
+    const estado = this._filtros.estado ? this.estadoLabel(this._filtros.estado).toLowerCase() : '';
+    let detalle;
+    if (q && estado) detalle = `No hay ${tipo} que coincidan con «${q}» en estado «${estado}».`;
+    else if (q) detalle = `No hay ${tipo} que coincidan con «${q}».`;
+    else detalle = `No hay ${tipo} en estado «${estado}».`;
+    return `<div class="empty-state empty-state-illustrated">
+      <div class="empty-state-icon">${Icons.search}</div>
+      <h3>Sin resultados</h3>
+      <p>${this._esc(detalle)} Prueba otra búsqueda o quita los filtros.</p>
+      <button type="button" class="btn btn-outline-green btn-sm" style="margin-top:12px" data-action="limpiarFiltrosWeb">Limpiar filtros</button>
+    </div>`;
+  },
+
+  /** Quita búsqueda y estado y repinta la página con el buscador vacío. */
+  limpiarFiltros() {
+    this._filtros.q = '';
+    this._filtros.estado = '';
+    this._cancelarBusqueda();
+    const el = document.getElementById('page-web');
+    if (!el) return;
+    el.innerHTML = this._html();
+    if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
+    const input = document.getElementById('web-buscar');
+    if (input && typeof input.focus === 'function') input.focus();
   },
 
   // ==================== NUEVA PUBLICACIÓN (selector) ====================
 
-  nuevaPublicacion() {
+  async nuevaPublicacion() {
     // El panel de la página se anima con transform: eso rompería position:fixed.
     // El selector vive en <body> (uno solo) para cubrir la pantalla completa.
     let host = document.getElementById('web-picker');
@@ -777,13 +1115,50 @@ const Web = {
       document.body.appendChild(host);
     }
     this._pickerQ = '';
-    host.innerHTML = this._pickerHtml();
+    // Los candidatos se piden al abrir: el listado del gestor ya no arrastra
+    // cientos de animales sin publicación en la primera carga.
+    host.innerHTML = this._pickerHtml({ cargando: !this._candidatosCargados });
     host.hidden = false;
     document.body.classList.add('web-picker-abierto');
     this._pickerEsc = this._pickerEsc || ((ev) => { if (ev.key === 'Escape') this.cerrarPicker(); });
     document.addEventListener('keydown', this._pickerEsc);
     const input = host.querySelector('input');
     if (input && typeof input.focus === 'function') input.focus();
+    if (this._candidatosCargados) return;
+    try {
+      const res = await API.getWebAnimales({ pageSize: 500, page: 1, con_publicacion: 0 });
+      this.candidatos = (res && res.data) || [];
+      this._candidatosServidor = !!(res && res.filtro_con_publicacion === '0');
+      this._candidatosCargados = true;
+    } catch (err) {
+      this.candidatos = null;
+      this._candidatosCargados = false;
+      const lista = document.getElementById('web-picker-lista');
+      if (lista) {
+        lista.setAttribute('aria-busy', 'false');
+        lista.innerHTML = '<p class="web-picker-vacio">No se pudieron cargar los animales sin publicación. Cierra y vuelve a intentarlo.</p>';
+      }
+      this._snackErr(err, 'No se pudieron cargar los animales');
+      return;
+    }
+    const actualizado = document.getElementById('web-picker');
+    if (!actualizado) return;
+    const q = (actualizado.querySelector('input') && actualizado.querySelector('input').value) || '';
+    this._pickerQ = q;
+    actualizado.innerHTML = this._pickerHtml();
+    const input2 = actualizado.querySelector('input');
+    if (input2) { input2.value = q; input2.focus(); }
+  },
+
+  /** Lista de candidatos: la del selector, o el listado si aún no se cargó. */
+  _fuenteCandidatos() {
+    return Array.isArray(this.candidatos) ? this.candidatos : (this.animales || []);
+  },
+
+  _pickerCargando() {
+    return `<div class="web-picker-cargando" role="status" aria-label="Cargando animales">
+      ${Array.from({ length: 4 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}
+    </div>`;
   },
 
   cerrarPicker() {
@@ -802,27 +1177,28 @@ const Web = {
     if (lista) lista.innerHTML = this._pickerLista();
   },
 
-  _pickerHtml() {
-    const total = this.animalesSinPublicacion(this.animales).length;
+  _pickerHtml(opciones) {
+    const cargando = !!(opciones && opciones.cargando);
+    const total = this.animalesSinPublicacion(this._fuenteCandidatos()).length;
     const cerrar = (typeof Icons !== 'undefined' && Icons.x) ? Icons.x : '✕';
     return `<div class="web-picker-overlay" data-action="cerrarPickerWeb" aria-hidden="true"></div>
       <div class="web-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="web-picker-titulo">
         <div class="web-picker-head">
           <div>
             <h2 id="web-picker-titulo">Nueva publicación</h2>
-            <p class="web-sub">Solo animales sin publicación web (${total}). La ficha interna del animal no se expone.</p>
+            <p class="web-sub">${cargando ? 'Cargando los animales sin publicación web…' : (this._candidatosServidor ? `Solo animales sin publicación web (${total}). La ficha interna del animal no se expone.` : 'Animales sin publicación web. La ficha interna del animal no se expone.')}</p>
           </div>
           <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarPickerWeb" aria-label="Cerrar">${cerrar}</button>
         </div>
-        ${this._pickerAvisoGrupo()}
+        ${cargando ? '' : this._pickerAvisoGrupo()}
         <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Buscar animal sin publicación" placeholder="Buscar por nombre o especie..." data-input="onPickerWebBuscar"></div>
-        <div id="web-picker-lista" class="web-picker-lista">${this._pickerLista()}</div>
+        <div id="web-picker-lista" class="web-picker-lista" aria-busy="${cargando}">${cargando ? this._pickerCargando() : this._pickerLista()}</div>
       </div>`;
   },
 
   /** Aviso del selector: miembros de grupos ya publicados (exclusividad 1:1). */
   _pickerAvisoGrupo() {
-    const bloqueados = this.animalesEnGrupoVigente(this.animales);
+    const bloqueados = this.animalesEnGrupoVigente(this._fuenteCandidatos());
     if (!bloqueados.length) return '';
     const grupos = [...new Set(bloqueados.map(a => a.grupo_publicado).filter(Boolean))];
     const nombres = grupos.slice(0, 3).map(g => `«${this._esc(g)}»`).join(', ');
@@ -838,13 +1214,13 @@ const Web = {
   /** Lista de candidatos del selector (solo animales sin publicación). */
   _pickerLista() {
     const q = String(this._pickerQ || '').toLowerCase();
-    const libres = this.animalesSinPublicacion(this.animales).filter(a => {
+    const libres = this.animalesSinPublicacion(this._fuenteCandidatos()).filter(a => {
       if (!q) return true;
       return ((a.nombre || '') + ' ' + (a.especie || '') + ' ' + (a.raza || '')).toLowerCase().includes(q);
     });
     if (!libres.length) {
       if (q) return `<p class="web-picker-vacio">Ningún animal sin publicar coincide con la búsqueda.</p>`;
-      const enGrupo = this.animalesEnGrupoVigente(this.animales).length;
+      const enGrupo = this.animalesEnGrupoVigente(this._fuenteCandidatos()).length;
       return `<p class="web-picker-vacio">${enGrupo ? 'No quedan animales sueltos: los que faltan pertenecen a grupos que ya tienen publicación.' : 'No quedan animales sin publicación web.'}</p>`;
     }
     return libres.map(a => `<div class="web-picker-item">
@@ -861,14 +1237,15 @@ const Web = {
     return this.abrirAnimal(animalId);
   },
 
+  /** Recarga los datos conservando scroll, filtros y foco (sin esqueleto). */
   async recargar() {
     const el = document.getElementById('page-web');
-    if (el) {
-      el.innerHTML = (typeof Dashboard !== 'undefined' && Dashboard._pageSkeleton) ? Dashboard._pageSkeleton('web') : '';
-      await this.cargar();
-      el.innerHTML = this._html();
-      if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
-    }
+    if (!el) return;
+    const lista = el.querySelector('#web-lista');
+    if (lista) lista.setAttribute('aria-busy', 'true');
+    await this.cargar();
+    this._renderPantalla();
+    if (lista) lista.removeAttribute('aria-busy');
   },
 
   // ==================== FORMULARIO: ANIMAL ====================
