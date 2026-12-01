@@ -14,6 +14,7 @@ const Dashboard = {
   async init() {
     this.loadLocal();
     this._hydrateCache();
+    this._renderTopbarAlerts();
     this.injectIcons();
     this._initActionDelegation();
     this.showLoading();
@@ -589,7 +590,7 @@ const Dashboard = {
       const borradoPorRol = {
         deleteAnimal: ['admin', 'coordinador'], deleteFamilia: ['admin', 'coordinador'],
         deleteAdopcion: ['admin', 'coordinador'], deleteAcogida: ['admin', 'coordinador'],
-        deleteSocio: ['admin']
+        deleteRecordatorio: ['admin', 'coordinador'], deleteSocio: ['admin']
       };
       document.querySelectorAll('[data-action]').forEach(el => {
         const a = el.getAttribute('data-action') || '';
@@ -730,6 +731,7 @@ const Dashboard = {
       this.updateUserUI();
       if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI();
     }
+    if (typeof this.closeNotifPanel === 'function') this.closeNotifPanel();
   },
 
   updateUserUI() {
@@ -743,6 +745,7 @@ const Dashboard = {
     if (a) a.textContent = u.avatar;
     if (tn) tn.textContent = u.name;
     if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI();
+    if (typeof this._renderTopbarAlerts === 'function') this._renderTopbarAlerts();
   },
 
   loadLocal() {
@@ -935,6 +938,7 @@ const Dashboard = {
       this._cacheSet('estados', this.states);
       this._cached.estados = true;
       this._loaded.estados = true;
+      this._scheduleTopbarAlerts();
       return this.states;
     })();
     this._loading.estados = load;
@@ -987,6 +991,7 @@ const Dashboard = {
       this._cacheSet('surveys', this.surveys);
       this._cached.surveys = true;
       this._loaded.surveys = true;
+      this._scheduleTopbarAlerts();
       return this.surveys;
     })();
     this._loading.surveys = load;
@@ -1014,6 +1019,7 @@ const Dashboard = {
       this._cacheSet('responses', this.responses);
       this._cached.responses = true;
       this._loaded[key] = true;
+      this._scheduleTopbarAlerts();
       return this.responses[surveyId];
     })();
     this._loading[key] = load;
@@ -1085,6 +1091,7 @@ const Dashboard = {
       const sinId = (this[key] || []).filter(r => !r || r.id === undefined || r.id === null || r.id === '');
       if (sinId.length) console.warn('Registros sin id en ' + key + ': ' + sinId.length + ' (no se pueden editar; revisa la cabecera id en la hoja)');
       this._loaded[key] = true;
+      if (key === 'recordatorios') this._scheduleTopbarAlerts();
       return this[key];
     })();
     this._loading[key] = load;
@@ -1160,6 +1167,9 @@ const Dashboard = {
       return false;
     } finally {
       if (card) card.classList.remove('is-pending');
+      // El badge de la campana excluye las descartadas: se recalcula tanto si
+      // el estado se guardó como si hubo que revertirlo.
+      this._scheduleTopbarAlerts();
     }
   },
 
@@ -1375,6 +1385,13 @@ const Dashboard = {
         console.error('Acción delegada fallida:', action, err);
         this._snackErr(err, 'No se pudo completar la acción');
       }
+    });
+    // Cerrar el panel de alertas al pulsar fuera de la campana.
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('notif-wrap');
+      const panel = document.getElementById('notif-panel');
+      if (!wrap || !panel || panel.hidden) return;
+      if (!wrap.contains(e.target)) this.closeNotifPanel();
     });
     // Puntos del gráfico: la CSP bloquea onmouseenter/onfocus inline, así que el
     // tooltip se engancha por delegación (ratón y teclado).
@@ -3121,6 +3138,250 @@ const Dashboard = {
     return d <= 0 ? 'hoy' : (d === 1 ? '1 día' : d + ' días');
   },
 
+  // ==================== ALERTAS DEL TOPBAR ====================
+  // La campana agrupa dos avisos que ya viven en memoria: solicitudes de
+  // encuesta recibidas hoy y recordatorios abiertos. No hay push ni cron:
+  // se actualiza al cargar datos o al pulsar actualizar.
+  _puedeVerEncuestasAlertas() {
+    const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
+    return puede('encuestas') || puede('encuestas-perros') || puede('encuestas-gatos') || puede('encuestas-acogida');
+  },
+
+  _puedeGestionarRecordatorios() {
+    const rol = typeof this._rolActual === 'function' ? this._rolActual() : 'consulta';
+    if (rol !== 'admin' && rol !== 'coordinador' && rol !== 'voluntario') return false;
+    if (typeof this._puedeCargarListaKey === 'function' && !this._puedeCargarListaKey('recordatorios')) return false;
+    return true;
+  },
+
+  _puedeBorrarRecordatorios() {
+    const rol = typeof this._rolActual === 'function' ? this._rolActual() : 'consulta';
+    return rol === 'admin' || rol === 'coordinador';
+  },
+
+  // Fecha local en AAAA-MM-DD. Acepta ISO, Date, dd/mm/aaaa y dd-mm-aaaa.
+  // Se usa para comparar "hoy" sin que la zona horaria cambie el día.
+  _fechaDia(v) {
+    if (v instanceof Date) {
+      if (isNaN(v.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
+    }
+    if (v === undefined || v === null) return '';
+    const s = String(v).trim();
+    if (!s) return '';
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+    if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+    if (m) return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+    return '';
+  },
+
+  _esHoy(v) {
+    const dia = this._fechaDia(v);
+    return !!dia && dia === this._fechaDia(new Date());
+  },
+
+  _alertasEncuestasHoy() {
+    if (!this._puedeVerEncuestasAlertas()) return [];
+    const defs = [
+      { surveyId: 'pre-adopcion-perros', page: 'encuestas-perros', label: 'Pre-adopción perros', icon: 'dog' },
+      { surveyId: 'pre-adopcion-gatos', page: 'encuestas-gatos', label: 'Pre-adopción gatos', icon: 'cat' },
+      { surveyId: 'pre-acogida', page: 'encuestas-acogida', label: 'Solicitudes de acogida', icon: 'home' }
+    ];
+    return defs.map(d => {
+      const lista = (this.responses && this.responses[d.surveyId]) || [];
+      const count = lista.filter(r => r && this.getEstado(r.id, d.surveyId) !== 'descartada' && this._esHoy(r.fecha_creacion)).length;
+      return { ...d, count };
+    }).filter(d => d.count > 0);
+  },
+
+  _alertasRecordatorios() {
+    if (!this._puedeGestionarRecordatorios()) return [];
+    return (this.recordatorios || [])
+      .filter(r => r && !r.hecho)
+      .slice()
+      .sort((a, b) => this._compararRecordatorios(a, b));
+  },
+
+  _compararRecordatorios(a, b) {
+    const da = this._diasHasta(a && a.fecha);
+    const db = this._diasHasta(b && b.fecha);
+    if (da === null && db !== null) return 1;
+    if (da !== null && db === null) return -1;
+    if (da !== db) return (da ?? 0) - (db ?? 0);
+    return String((a && a.titulo) || '').localeCompare(String((b && b.titulo) || ''), 'es');
+  },
+
+  _recordatoriosUrgentes() {
+    return this._alertasRecordatorios().filter(r => {
+      const d = this._diasHasta(r.fecha);
+      return d !== null && d <= 0;
+    });
+  },
+
+  _scheduleTopbarAlerts() {
+    if (typeof document === 'undefined' || this._notifTimer) return;
+    this._notifTimer = setTimeout(() => {
+      this._notifTimer = null;
+      if (typeof this._renderTopbarAlerts === 'function') this._renderTopbarAlerts();
+    }, 50);
+  },
+
+  _renderTopbarAlerts() {
+    if (typeof document === 'undefined') return;
+    const wrap = document.getElementById('notif-wrap');
+    const btn = document.getElementById('notif-btn');
+    const panel = document.getElementById('notif-panel');
+    if (!wrap || !btn || !panel) return;
+    const visible = this._puedeVerEncuestasAlertas() || this._puedeGestionarRecordatorios();
+    wrap.hidden = !visible;
+    if (!visible) { this.closeNotifPanel(); return; }
+    const encuestas = this._alertasEncuestasHoy();
+    const recordatorios = this._alertasRecordatorios();
+    const totalEncuestas = encuestas.reduce((n, s) => n + s.count, 0);
+    const totalUrgentes = this._recordatoriosUrgentes().length;
+    const total = totalEncuestas + totalUrgentes;
+    const badge = document.getElementById('notif-badge');
+    if (badge) {
+      badge.hidden = total <= 0;
+      badge.textContent = total > 9 ? '9+' : String(total);
+    }
+    const etiqueta = total > 0 ? `Alertas, ${total} ${total === 1 ? 'pendiente' : 'pendientes'}` : 'Alertas';
+    btn.setAttribute('aria-label', etiqueta);
+    btn.title = etiqueta;
+    panel.setAttribute('aria-label', etiqueta);
+    panel.innerHTML = this._notifPanelHtml(encuestas, recordatorios);
+    this.injectIcons();
+  },
+
+  _notifPanelHtml(encuestas, recordatorios) {
+    const enc = encuestas || [];
+    const recs = recordatorios || [];
+    const totalEnc = enc.reduce((n, s) => n + s.count, 0);
+    const bloques = [];
+    if (enc.length) {
+      bloques.push(`<section class="notif-section">
+        <div class="notif-section-head"><span>Encuestas nuevas hoy</span><span class="notif-pill">${totalEnc}</span></div>
+        ${enc.map(s => `<button type="button" class="notif-item" data-action="notifGo" data-arg0="${this._esc(s.page)}">
+          <span class="notif-icon">${Icons[s.icon] || Icons.clipboard}</span>
+          <span class="notif-main"><span class="notif-title">${s.count} ${s.count === 1 ? 'nueva solicitud' : 'nuevas solicitudes'}</span><span class="notif-sub">${this._esc(s.label)} · hoy</span></span>
+          <span class="notif-chevron">${Icons.chevronRight}</span>
+        </button>`).join('')}
+      </section>`);
+    }
+    if (this._puedeGestionarRecordatorios()) {
+      const visibles = recs.slice(0, 4);
+      bloques.push(`<section class="notif-section">
+        <div class="notif-section-head"><span>Recordatorios</span><span class="notif-pill">${recs.length}</span></div>
+        ${visibles.length ? visibles.map(r => {
+          const e = this._estadoRecordatorio(r);
+          return `<div class="notif-reminder">
+            <button type="button" class="notif-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="Marcar como hecho" aria-label="Marcar ${this._esc(r.titulo || 'recordatorio')} como hecho">${Icons.check}</button>
+            <button type="button" class="notif-main notif-main--button" data-action="showRecordatorioForm" data-arg0="${this._esc(r.id)}">
+              <span class="notif-title">${this._esc(r.titulo || 'Recordatorio')}</span>
+              <span class="notif-sub">${this._esc(e.label)}${r.notas ? ' · ' + this._esc(r.notas) : ''}</span>
+            </button>
+          </div>`;
+        }).join('') : `<div class="notif-mini-empty">Sin recordatorios abiertos.</div>`}
+        <div class="notif-footer">
+          <button type="button" class="notif-footer-btn" data-action="openRecordatoriosManager">${Icons.calendar} Gestionar</button>
+          <button type="button" class="notif-footer-btn notif-footer-btn--primary" data-action="showRecordatorioForm">${Icons.plus} Nuevo</button>
+        </div>
+      </section>`);
+    }
+    if (!bloques.length) {
+      return `<div class="notif-empty">${Icons.checkCircle}<b>Todo al día</b><span>No hay encuestas nuevas ni recordatorios pendientes.</span></div>`;
+    }
+    return bloques.join('');
+  },
+
+  toggleNotifPanel() {
+    if (typeof document === 'undefined') return;
+    const panel = document.getElementById('notif-panel');
+    if (!panel) return;
+    if (!panel.hidden) { this.closeNotifPanel(); return; }
+    this._renderTopbarAlerts();
+    panel.hidden = false;
+    const btn = document.getElementById('notif-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  },
+
+  closeNotifPanel() {
+    if (typeof document === 'undefined') return;
+    const panel = document.getElementById('notif-panel');
+    if (panel) panel.hidden = true;
+    const btn = document.getElementById('notif-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  },
+
+  notifGo(page) {
+    this.closeNotifPanel();
+    if (page) location.hash = page;
+  },
+
+  openRecordatoriosManager() {
+    if (!this._puedeGestionarRecordatorios()) {
+      this.showSnackbar('Tu rol no tiene acceso a los recordatorios', 'warning');
+      return;
+    }
+    this.closeNotifPanel();
+    this.showInfoModal('Recordatorios', this._recordatoriosModalHtml());
+    const body = document.getElementById('info-body');
+    if (body) body.dataset.manager = 'recordatorios';
+    this.injectIcons();
+  },
+
+  _recordatoriosModalHtml() {
+    const abiertos = (this.recordatorios || [])
+      .filter(r => r && !r.hecho)
+      .slice()
+      .sort((a, b) => this._compararRecordatorios(a, b));
+    const hechos = (this.recordatorios || [])
+      .filter(r => r && r.hecho)
+      .slice()
+      .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || String(b.creado || '').localeCompare(String(a.creado || '')));
+    const puedeBorrar = this._puedeBorrarRecordatorios();
+    const fila = (r, hecho) => {
+      const e = hecho ? { label: 'Hecho' } : this._estadoRecordatorio(r);
+      const fecha = r.fecha ? this._fmtFecha(r.fecha) : 'Sin fecha';
+      const detalle = e.label === fecha ? fecha : e.label + ' · ' + fecha;
+      return `<div class="rec-row${hecho ? ' rec-row--done' : ''}">
+        <button type="button" class="rec-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="${hecho ? 'Reabrir' : 'Marcar como hecho'}" aria-label="${hecho ? 'Reabrir' : 'Marcar como hecho'}: ${this._esc(r.titulo || 'recordatorio')}">${hecho ? Icons.checkCircle : Icons.check}</button>
+        <div class="rec-main"><div class="rec-title">${this._esc(r.titulo || 'Recordatorio')}</div><div class="rec-sub">${this._esc(detalle)}${r.notas ? ' · ' + this._esc(r.notas) : ''}</div></div>
+        <button type="button" class="rec-action" data-action="showRecordatorioForm" data-arg0="${this._esc(r.id)}" title="Editar" aria-label="Editar ${this._esc(r.titulo || 'recordatorio')}">${Icons.pencil}</button>
+        ${puedeBorrar ? `<button type="button" class="rec-action rec-action--danger" data-action="deleteRecordatorio" data-arg0="${this._esc(r.id)}" title="Eliminar" aria-label="Eliminar ${this._esc(r.titulo || 'recordatorio')}">${Icons.trash}</button>` : ''}
+      </div>`;
+    };
+    return `<div class="rec-manager">
+      <div class="rec-manager-head">
+        <div class="rec-manager-count"><b>${abiertos.length}</b> ${abiertos.length === 1 ? 'abierto' : 'abiertos'}${hechos.length ? ` · ${hechos.length} ${hechos.length === 1 ? 'hecho' : 'hechos'}` : ''}</div>
+        <button type="button" class="btn btn-primary btn-sm" data-action="showRecordatorioForm">${Icons.plus} Nuevo</button>
+      </div>
+      <div class="rec-list">${abiertos.length ? abiertos.map(r => fila(r, false)).join('') : `<div class="rec-empty">${Icons.checkCircle}<span>No hay recordatorios abiertos.</span></div>`}</div>
+      ${hechos.length ? `<div class="rec-section-title">Hechos recientes</div><div class="rec-list">${hechos.slice(0, 10).map(r => fila(r, true)).join('')}</div>` : ''}
+      <p class="rec-note">${Icons.info} Los recordatorios son compartidos por el equipo y aparecen en la campana del panel.</p>
+    </div>`;
+  },
+
+  _refreshRecordatoriosUI() {
+    this._scheduleTopbarAlerts();
+    if (typeof document === 'undefined') return;
+    const home = document.getElementById('page-dashboard');
+    if (home && home.classList.contains('active')) {
+      try { this.renderDashboardHome(home); } catch (e) { /* la vista se repinta en el siguiente acceso */ }
+    }
+    const modal = document.getElementById('info-modal');
+    const body = document.getElementById('info-body');
+    if (modal && body && modal.style.display === 'flex' && body.dataset.manager === 'recordatorios') {
+      body.innerHTML = this._recordatoriosModalHtml();
+      this.injectIcons();
+      try { this.aplicarPermisosUI(); } catch (e) { /* permisos ya aplicados */ }
+    }
+  },
+
   // ==================== RECORDATORIOS ====================
   _diasHasta(fecha) {
     if (!fecha) return null;
@@ -3139,15 +3400,27 @@ const Dashboard = {
     if (d === null) return { label: 'Sin fecha', cls: '' };
     if (d < 0) return { label: 'Vencido', cls: 'descartada' };
     if (d === 0) return { label: 'Hoy', cls: 'en_proceso' };
+    // Más de dos meses: la fecha concreta se lee mejor que "En 400 días".
+    if (d > 60) return { label: this._fmtFecha(r.fecha), cls: '' };
     return { label: 'En ' + d + (d === 1 ? ' día' : ' días'), cls: '' };
   },
 
-  showRecordatorioForm() {
-    this.showFormModal('Nuevo recordatorio', `
+  showRecordatorioForm(id) {
+    const r = id ? this._byId(this.recordatorios, id) : null;
+    if (id && !r) {
+      this.showSnackbar('Recordatorio no encontrado. Recarga e inténtalo de nuevo.', 'warning');
+      return;
+    }
+    const editando = !!r;
+    const titulo = r ? r.titulo || '' : '';
+    const notas = r ? r.notas || '' : '';
+    const fecha = r ? (this._fechaDia(r.fecha) || this._fechaDia(new Date())) : this._fechaDia(new Date());
+    this.showFormModal(editando ? 'Editar recordatorio' : 'Nuevo recordatorio', `
       <form data-submit="saveRecordatorio">
-      <div class="form-group"><label for="rc-titulo">Título *</label><input type="text" id="rc-titulo" required placeholder="Ej: Vacuna anual Luna"></div>
-      <div class="form-row"><div class="form-group"><label for="rc-fecha">Fecha *</label><input type="date" id="rc-fecha" required value="${new Date().toISOString().slice(0, 10)}"></div>
-      <div class="form-group"><label for="rc-nota">Nota</label><input type="text" id="rc-nota" placeholder="Opcional"></div></div>
+      ${editando ? `<input type="hidden" id="rc-id" value="${this._esc(r.id)}">` : ''}
+      <div class="form-group"><label for="rc-titulo">Título *</label><input type="text" id="rc-titulo" required placeholder="Ej: Vacuna anual Luna" value="${this._esc(titulo)}"></div>
+      <div class="form-row"><div class="form-group"><label for="rc-fecha">Fecha *</label><input type="date" id="rc-fecha" required value="${this._esc(fecha)}"></div>
+      <div class="form-group"><label for="rc-nota">Nota</label><input type="text" id="rc-nota" placeholder="Opcional" value="${this._esc(notas)}"></div></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
       </form>`);
   },
@@ -3158,12 +3431,33 @@ const Dashboard = {
     if (!finGuardar) return;
     const titulo = document.getElementById('rc-titulo').value.trim();
     const fecha = document.getElementById('rc-fecha').value;
+    const notas = document.getElementById('rc-nota').value.trim();
     if (!titulo || !fecha) { this.showSnackbar('Completa título y fecha', 'warning'); finGuardar(); return; }
+    const idInput = document.getElementById('rc-id');
+    const id = idInput ? idInput.value : '';
+    if (id) {
+      const r = this._byId(this.recordatorios, id);
+      if (!r) {
+        this.showSnackbar('Recordatorio no encontrado. Recarga e inténtalo de nuevo.', 'warning');
+        finGuardar();
+        return;
+      }
+      r.titulo = titulo;
+      r.fecha = fecha;
+      r.notas = notas;
+      this.saveLocal();
+      await this._updateLocalYApi('recordatorios', r);
+      finGuardar();
+      this.closeFormModal();
+      this._refreshRecordatoriosUI();
+      this.showSnackbar('Recordatorio actualizado', 'success');
+      return;
+    }
     const row = {
       id: 'rec_' + Date.now().toString(36),
       titulo,
       fecha,
-      notas: document.getElementById('rc-nota').value.trim(),
+      notas,
       hecho: false,
       creado: new Date().toISOString()
     };
@@ -3172,7 +3466,7 @@ const Dashboard = {
     this._apiCreateRow(() => API.createRecordatorio(row), { m: 'createRecordatorio', a: [row] });
     finGuardar();
     this.closeFormModal();
-    this.renderDashboardHome(document.getElementById('page-dashboard'));
+    this._refreshRecordatoriosUI();
     this.showSnackbar('Recordatorio guardado', 'success');
   },
 
@@ -3185,24 +3479,28 @@ const Dashboard = {
       r.hecho = !r.hecho;
       this.saveLocal();
       await this._updateLocalYApi('recordatorios', r);
-      this.renderDashboardHome(document.getElementById('page-dashboard'));
+      this._refreshRecordatoriosUI();
     } finally {
       this._busyEnd(busyKey);
     }
   },
 
   async deleteRecordatorio(id) {
+    if (!this._puedeBorrarRecordatorios()) {
+      this.showSnackbar('Tu rol no puede eliminar recordatorios', 'warning');
+      return;
+    }
     const busyKey = 'del-rec:' + id;
     if (!this._busyStart(busyKey)) return;
     try {
-      if (!(await this._confirm('Eliminar este recordatorio?', 'Eliminar'))) return;
+      if (!(await this._confirm('¿Eliminar este recordatorio?', 'Eliminar'))) return;
       try {
         const res = await API.deleteRecordatorio(id);
         this._assertDeleted(res, 'El recordatorio');
       } catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
       this.recordatorios = (this.recordatorios || []).filter(x => x.id !== id);
       this.saveLocal();
-      this.renderDashboardHome(document.getElementById('page-dashboard'));
+      this._refreshRecordatoriosUI();
       this.showSnackbar('Recordatorio eliminado', 'success');
     } finally {
       this._busyEnd(busyKey);
@@ -3814,6 +4112,7 @@ const Dashboard = {
     if (!modal || !body) return;
     if (titleEl) titleEl.textContent = title || 'Detalle';
     body.innerHTML = html;
+    body.removeAttribute('data-manager');
     const opening = modal.style.display !== 'flex';
     if (opening) this._modalCaptureFocus('info-modal');
     if (opening) this._modalScrollLock(true);
@@ -3830,6 +4129,8 @@ const Dashboard = {
     if (!modal || modal.style.display === 'none') return;
     modal.style.display = 'none';
     modal.onclick = null;
+    const body = document.getElementById('info-body');
+    if (body) body.removeAttribute('data-manager');
     this._modalScrollLock(false);
     this._modalRemove('info-modal');
     this._modalRestoreFocus('info-modal');
@@ -11685,7 +11986,8 @@ if (typeof document !== 'undefined') {
     if (open('info-modal')) { Dashboard.closeInfoModal(); return; }
     if (open('form-modal')) { Dashboard.closeFormModal(); return; }
     if (open('tutorial-modal')) { Dashboard.closeTutorial(); return; }
-    if (open('profile-modal')) Dashboard.closeProfile();
+    if (open('profile-modal')) { Dashboard.closeProfile(); return; }
+    if (!document.getElementById('notif-panel')?.hidden) Dashboard.closeNotifPanel();
   });
 }
 

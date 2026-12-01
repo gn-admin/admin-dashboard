@@ -1,7 +1,7 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-11-24. Contratos y detalles: [`GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`PENDIENTES.md`](PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `PENDIENTES.md`.
+> Última actualización: 2026-12-01. Contratos y detalles: [`GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`PENDIENTES.md`](PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `PENDIENTES.md`.
 
 ## Estado en una frase
 
@@ -420,3 +420,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Verificación:** Playwright con login real y API interceptada en memoria (sin tocar la hoja): inicio claro (`gn_theme=null`), oscuro, recarga, vuelta a claro, `prefers-color-scheme: dark` sin preferencia sigue claro, login oscuro y persistencia tras cerrar sesión. 1440/768/390 sin desbordes; tabla y donut oscuros; modal dentro del viewport; auditoría de superficies claras en dashboard, encuestas, socios, reportes, actividad, acogidas, adopciones, animales, almacén, donaciones y web: **0**. `npm test` → **1056/1056**, `node --check` y `git diff --check` OK.
 - **SW:** `CACHE_NAME` en `gn-encuestas-v398`; `./js/theme.js` añadido a `STATIC_ASSETS`.
 - No se tocó backend, datos ni `main`; el visor público conserva su tema claro.
+
+## 2026-12-01 — Campana de alertas y gestión de recordatorios
+
+- **Campana (desktop/tablet):** icono en el topbar (`#notif-btn`) con badge que suma las encuestas recibidas hoy (perros, gatos y acogida; excluye descartadas) y los recordatorios vencidos o de hoy. El panel separa «Encuestas nuevas hoy» por formulario y «Recordatorios» abiertos, con acceso directo a cada encuesta, marcar hecho, editar y gestionar. Se oculta en móvil (`max-width: 767px`); no hay push, correo ni cron: se actualiza al cargar los datos y al refrescar.
+- **Gestión:** modal «Recordatorios» con alta, edición, marcar hecho/reabrir y borrado. Admin y coordinación borran; voluntariado crea y edita pero no borra; consulta y tesorería no ven la campana ni el gestor. No se cambió el backend: los endpoints ya existían.
+- **Correcciones de la revisión:** el diálogo de confirmación de borrado queda por encima del modal que lo abre (`#confirm-modal`, z-index 500; antes se abría detrás del gestor) y un recordatorio a más de 60 días muestra su fecha en vez de «En N días»; en el gestor no se duplica esa fecha. El badge se recalcula al cargar estados y al descartar o restaurar una encuesta; si otra persona ya borró el recordatorio, el lápiz avisa en vez de abrir un alta nueva.
+- **Verificación:** `node --check src/js/dashboard.js`; Playwright con API y auth simuladas (el login real ya se había comprobado) a 1440/768/390: badge 5, panel, alta/edición/hecho/borrado, voluntariado sin borrar, tesorería sin campana, móvil oculta y 0 errores de consola; `npm test` **1192/1192, 271 suites, 0 fallos**; `git diff --check` limpio. Capturas y script de la prueba en `test-results/` (ignorado por git).
+- **SW:** `CACHE_NAME` en `gn-encuestas-v428`.
+- **No se tocó** backend, `.gs`, datos ni `main`.
