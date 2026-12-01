@@ -448,3 +448,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Capturas/guion:** `test-results/verify-topbar.mjs` y `test-results/topbar-*.png` (ignorados por git).
 - **SW:** `CACHE_NAME` en `gn-encuestas-v430`.
 - No se tocó backend, `.gs`, datos ni `main`.
+
+## 2026-12-01 — Topbar móvil: alertas y «Más acciones»
+
+- **Corrección:** en móvil el topbar ahora muestra la campana de alertas y «Más acciones»; el botón de actualizar pasa al menú para no perder la acción.
+- **Verificación:** Playwright a 390×844: campana visible, actualizar oculto en el topbar y presente en el menú, menú abre/cierra, 0 errores de consola. `npm test` **1195/1195**.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v431`.
+- No se tocó backend, `.gs`, datos ni `main`.

@@ -13116,8 +13116,8 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
 .rec-note svg { flex: 0 0 auto; width: 14px; height: 14px; margin-top: 1px; }
 
 @media (max-width: 767px) {
-  /* La campana es una ayuda de escritorio; en móvil se mantiene la barra libre. */
-  .notif-wrap { display: none !important; }
+  /* En móvil el topbar queda con alertas y «Más acciones»; actualizar pasa al menú. */
+  #refresh-btn { display: none !important; }
   .rec-row { padding: 9px 10px; }
 }
 
@@ -13184,6 +13184,10 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
 html[data-theme="dark"] .theme-label--light { display: none; }
 html[data-theme="dark"] .theme-label--dark { display: inline; }
 
+.topbar-menu .mobile-refresh-btn {
+  display: none;
+}
+
 .topbar-menu .mobile-logout-btn {
   display: none;
   margin-top: 4px;
@@ -13204,5 +13208,6 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
     width: min(240px, calc(100vw - 24px));
   }
   .topbar-menu-item { min-height: 44px; font-size: 14px; }
+  .topbar-menu .mobile-refresh-btn { display: flex; }
   .topbar-menu .mobile-logout-btn { display: flex; }
 }

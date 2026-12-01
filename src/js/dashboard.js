@@ -363,6 +363,7 @@ const Dashboard = {
     set('mas-icon-acogidas', Icons.home);
     set('mas-icon-apadrinamientos', Icons.paw);
     set('refresh-btn', Icons.refresh);
+    set('mobile-refresh-btn-icon', Icons.refresh);
     set('tutorial-btn-icon', Icons.helpCircle);
     set('profile-btn', Icons.user);
     set('mas-icon-adopciones', Icons.fileText);
