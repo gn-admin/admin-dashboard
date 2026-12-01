@@ -527,4 +527,8 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Icono:** las notificaciones usan `assets/icons/icon-192.png` y el nuevo badge `assets/icons/badge-96.png`, con rutas absolutas contra el scope del service worker.
 - **Reenvío manual:** `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')` (gatos por defecto) lee la última fila y manda el aviso sin tocar la línea base; sirve para recuperar una respuesta que no llegó a notificarse.
 - **Tests:** `tests/push-backend.test.js` 19/19 (línea base sin aviso, aviso único sin repetición, resumen de varias, borrado de filas, nombre con columna del animal, `onFormSubmit` inmediato, formulario ajeno, modo formulario sin duplicar, instalación por formulario, respaldo por sondeo, reenvío manual y encuestas ocultas).
-- **Pendiente:** copiar `Push.gs` al proyecto de Apps Script, crear implementación nueva, ejecutar `instalarTriggerPushEncuestas()` y probar con una fila real (`enviarPushPruebaEncuesta()` antes para validar el enlace).
+## 2026-12-01 - Revisión de producción (frontend)
+
+- **Verificado en producción** (`https://gn-admin.github.io/admin-dashboard/`, commit `7296bb3`): el hash `#encuestas-gatos` se conserva sin sesión, el service worker activo es `gn-encuestas-v443`, el badge y el icono cargan (HTTP 200) y `app.js`/`sw.js` contienen `GN_NAVEGAR` y `_hashPendiente`. La única salida de consola es el aviso inofensivo de CSP `frame-ancestors` por `<meta>`.
+- **Menú colapsado en escritorio**: oculta el toggle de grupos, centra el icono, permite que los tooltips (hover y foco) salgan del contenedor y los muestra también con teclado.
+- **Pendiente operativo**: pegar `apps-script/Push.gs` en el proyecto, crear implementación nueva, ejecutar `instalarTriggerPushEncuestas()` y `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')`. Sin ese paso, las notificaciones de encuestas siguen usando la versión anterior.
