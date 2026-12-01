@@ -3141,9 +3141,13 @@ const Dashboard = {
 
   _diasEspera(fecha) {
     if (!fecha) return '—';
-    const t = new Date(String(fecha).replace(' ', 'T')).getTime();
-    if (isNaN(t)) return '—';
-    const d = Math.floor((Date.now() - t) / 86400000);
+    const m = String(fecha).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '—';
+    const t = new Date(+m[1], +m[2] - 1, +m[3]);
+    if (isNaN(t.getTime())) return '—';
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const d = Math.floor((hoy - t) / 86400000);
     return d <= 0 ? 'hoy' : (d === 1 ? '1 día' : d + ' días');
   },
 
@@ -4955,7 +4959,7 @@ const Dashboard = {
   },
 
   _hoyInput() {
-    return new Date().toISOString().slice(0, 10);
+    return this._fechaDia(new Date());
   },
 
   _adopcionFinalizada(p) {

@@ -462,3 +462,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Verificación:** Playwright con nota larga: sin desbordamiento en campana ni gestor; `npm test` **1195/1195**.
 - **SW:** `CACHE_NAME` en `gn-encuestas-v432`.
 - No se tocó backend, `.gs`, datos ni `main`.
+
+## 2026-12-01 — Corrección de fecha en recordatorios
+
+- **Causa:** Google Sheets convertía la fecha a Date; al serializar a JSON se desplazaba a UTC y podía cambiar de día.
+- **Corrección:** `readSheet` devuelve las fechas como texto en la zona horaria de la hoja; `_hoyInput()` y `_diasEspera()` usan fecha local.
+- **Verificación:** `npm test` **1195/1195**. Es necesario redesplegar el Apps Script.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v433`.
+- Cambios en backend (`.gs`) y frontend.
