@@ -13141,7 +13141,75 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
 @media (max-width: 767px) {
   /* En móvil el topbar queda con alertas y «Más acciones»; actualizar pasa al menú. */
   #refresh-btn { display: none !important; }
-  .rec-row { padding: 9px 10px; }
+
+  /* El panel se ancla al viewport, no a la campana: con 366 px de ancho
+     pegado a la derecha se salía por la izquierda. */
+  .notif-panel {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top, 0px) + 8px);
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: calc(100dvh - 56px - 60px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px);
+    padding: 8px;
+    border-radius: 16px;
+    z-index: 240;
+  }
+
+  .notif-section-head { padding: 10px 12px 6px; }
+  .notif-item { padding: 10px 12px; }
+  .notif-reminder { padding: 6px 8px; gap: 9px; }
+
+  .notif-title,
+  .notif-sub {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
+  .notif-check {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .notif-footer { padding: 8px 6px 4px; }
+  .notif-footer-btn { min-height: 44px; }
+
+  .rec-row { padding: 10px; gap: 8px; }
+  .rec-check {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+  }
+  .rec-action {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+  .rec-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .rec-author {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rec-manager-head .btn { min-height: 44px; }
+  #form-body form[data-submit="saveRecordatorio"] .form-actions .btn { min-height: 44px; }
+  .modal-close {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+  }
 }
 
 /* ===== MENÚ DE ACCIONES DEL TOPBAR ===== */

@@ -3385,7 +3385,8 @@ const Dashboard = {
     const puedeBorrar = this._puedeBorrarRecordatorios();
     const fila = (r, hecho) => {
       const e = hecho ? { label: 'Hecho' } : this._estadoRecordatorio(r);
-      const fecha = r.fecha ? this._fmtFecha(r.fecha) : 'Sin fecha';
+      const dia = this._fechaDia(r.fecha);
+      const fecha = dia ? this._fmtFecha(dia) : 'Sin fecha';
       const detalle = e.label === fecha ? fecha : e.label + ' · ' + fecha;
       return `<div class="rec-row${hecho ? ' rec-row--done' : ''}">
         <button type="button" class="rec-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="${hecho ? 'Reabrir' : 'Marcar como hecho'}" aria-label="${hecho ? 'Reabrir' : 'Marcar como hecho'}: ${this._esc(r.titulo || 'recordatorio')}">${hecho ? Icons.checkCircle : Icons.check}</button>
@@ -3446,7 +3447,7 @@ const Dashboard = {
     if (d < 0) return { label: 'Vencido', cls: 'descartada' };
     if (d === 0) return { label: 'Hoy', cls: 'en_proceso' };
     // Más de dos meses: la fecha concreta se lee mejor que "En 400 días".
-    if (d > 60) return { label: this._fmtFecha(r.fecha), cls: '' };
+    if (d > 60) return { label: this._fmtFecha(this._fechaDia(r.fecha)), cls: '' };
     return { label: 'En ' + d + (d === 1 ? ' día' : ' días'), cls: '' };
   },
 

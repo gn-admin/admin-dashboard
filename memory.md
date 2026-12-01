@@ -492,3 +492,19 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Payload:** data-only (`title`, `body`, `url`, `tag`) con prioridad alta; el SW pinta la notificación y el SDK de FCM no la duplica. `notificationclick` enfoca la app o abre la URL.
 - **SW:** `CACHE_NAME` en `gn-encuestas-v436`.
 - **Pendiente:** ejecutar el instalador una vez en Apps Script y comprobar el envío real tras configurar Firebase/VAPID.
+
+## 2026-12-01 — Adaptación móvil de alertas y recordatorios
+
+- **Panel de alertas:** en móvil se ancla al viewport (`position: fixed`, 10 px a cada lado) en vez de colgar de la campana; antes se salía 51 px por la izquierda a 390 px. Título y subtítulo admiten dos líneas.
+- **Objetivos táctiles:** check de alertas 40 px, pie 44 px; en el gestor el check 42 px, editar/borrar 40 px, cerrar y «Nuevo» 44 px, y Cancelar/Guardar del formulario 44 px. El autor se recorta a una línea.
+- **Fechas:** el gestor muestra solo el día (`En 1 día · 2026/12/02`), sin la hora `12:00 AM` que añadía `_fmtFecha` al serializar la hoja.
+- **Verificación:** medición en navegador real a 390×844 y 360×800 (panel dentro del viewport, sin scroll horizontal, táctiles 40–44 px, título largo a dos líneas) y a 768/1440 sin regresión. `npm test` **1199/1199, 276 suites**.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v439`.
+- No se tocó backend, `.gs`, datos ni `main`.
+
+## 2026-12-01 — VAPID key de FCM en local
+
+- **Config:** `PUSH_VAPID_KEY` ya escrita en `.env` local (87 caracteres, clave pública de FCM). `npm run build` regeneró `src/js/config.js` con `pushVapidKey` no vacío; no se sube al repo.
+- **Service worker:** `CACHE_NAME` a `gn-encuestas-v440` porque `config.js` está precacheado; sin subir versión, los clientes con la caché anterior seguirían con la clave vacía.
+- **Verificación:** con la caché limpia, `CONFIG.pushVapidKey` (87) llega al front y el SW activo es `v440`; para `sin_acceso` el botón sigue oculto (`rolPermitido=false`), `Push.soportado()` es `true` y no hay errores de push en consola. `npm test` **1199/1199, 276 suites**.
+- **Pendiente:** probar el envío real con un token de dispositivo y la configuración final de Apps Script.
