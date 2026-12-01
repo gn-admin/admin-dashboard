@@ -24,7 +24,7 @@ const Web = {
   eventos: [],
   resumen: null,
   error: '',
-  _filtros: { q: '', estado: '' },
+  _filtros: { q: '', estado: '', incompletas: false },
   _ultimoPreview: null,
   _mediaIgnorados: 0,
   _deployEstado: null,
@@ -43,6 +43,10 @@ const Web = {
   _orden: 'nombre',
   _seleccion: [],
   _aplicandoLote: false,
+  _guardando: {},
+  _undo: null,
+  _undoTimer: null,
+  _reqFiltro: 0,
 
   // ==================== LÓGICA PURA ====================
 
@@ -370,12 +374,28 @@ const Web = {
     else if (el && el.isConnected !== false) el.innerHTML = this._tabla();
   },
 
+  /** Parámetros del listado de animales: los filtros viajan al servidor para
+   *  que `total` y paginación cuenten las fichas filtradas de verdad. */
+  _paramsAnimales(page) {
+    const p = {
+      pageSize: Number(this.paginacionAnimales && this.paginacionAnimales.pageSize) || 500,
+      page: page || 1,
+      con_publicacion: 1,
+      orden: this._orden
+    };
+    const q = String(this._filtros.q || '').trim();
+    if (q) p.q = q;
+    if (this._filtros.estado) p.estado_publicacion = this._filtros.estado;
+    if (this._filtros.incompletas) p.incompletas = 1;
+    return p;
+  },
+
   async cargar() {
     this.error = '';
     this._req += 1;
     const [resumen, animales, eventos, grupos] = await Promise.allSettled([
       API.getWebResumen(),
-      API.getWebAnimales({ pageSize: this.paginacionAnimales.pageSize, page: 1, con_publicacion: 1, orden: this._orden }),
+      API.getWebAnimales(this._paramsAnimales(1)),
       API.getWebEventos(),
       typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
     ]);
@@ -451,10 +471,51 @@ const Web = {
     const t = (this.resumen && this.resumen.totales) || {};
     const pendientes = Number(t.incompletas) || 0;
     const retiradas = Number(t.retirados) || 0;
-    return `<span class="web-summary-pill is-live"><b>${Number(t.publicados) || 0}</b> visibles</span>
-          <span class="web-summary-pill"><b>${Number(t.borradores) || 0}</b> borradores</span>
-          <span class="web-summary-pill ${pendientes ? 'is-warn' : ''}"><b>${pendientes}</b> con pendientes</span>
-          ${retiradas ? `<span class="web-summary-pill"><b>${retiradas}</b> retiradas</span>` : ''}`;
+    // Cada píldora filtra el listado; la activa se vuelve a pulsar para quitarla.
+    const pill = (clave, n, texto, extra) => {
+      const activa = clave === 'incompletas' ? !!this._filtros.incompletas : this._filtros.estado === clave;
+      return `<button type="button" class="web-summary-pill ${extra || ''} ${activa ? 'is-active' : ''}" data-action="filtrarResumenWeb" data-arg0="${clave}" aria-pressed="${activa}">
+        <b>${n}</b> ${texto}</button>`;
+    };
+    return `${pill('publicado', Number(t.publicados) || 0, 'visibles', 'is-live')}
+          ${pill('borrador', Number(t.borradores) || 0, 'borradores')}
+          ${pill('incompletas', pendientes, 'con pendientes', pendientes ? 'is-warn' : '')}
+          ${retiradas ? pill('retirado', retiradas, 'retiradas') : ''}`;
+  },
+
+  /** Salud del contenido: chequeos que no se ven en la tabla, con acceso a la ficha. */
+  _saludHtml() {
+    const s = this.resumen && this.resumen.salud;
+    if (!s) return '';
+    const defs = [
+      ['huerfanas', 'Sin ficha de origen', 'Su animal o grupo ya no existe. Revisa la hoja de publicaciones.'],
+      ['slugs_duplicados', 'Slugs repetidos', 'Dos fichas comparten URL; solo una puede publicarse.'],
+      ['sin_portada', 'Sin portada', 'No se pueden publicar hasta añadir una imagen.'],
+      ['borradores_antiguos', 'Borradores parados', 'Sin tocar desde hace más de 60 días.']
+    ];
+    const total = defs.reduce((n, d) => n + (Number((s[d[0]] || {}).total) || 0), 0);
+    const bloques = defs.map(d => {
+      const check = s[d[0]] || {};
+      const n = Number(check.total) || 0;
+      if (!n) return '';
+      const items = check.items || [];
+      const lista = items.map(it => {
+        const titulo = this._esc(it.titulo || it.slug || 'Sin título');
+        const slug = it.slug ? ` <code>${this._esc(it.slug)}</code>` : '';
+        if (it.huerfana) return `<li><span title="Sin ficha de origen">${titulo}</span>${slug} <span class="web-sub">huérfana</span></li>`;
+        const tipo = it.tipo === 'animal_grupo' ? 'grupo' : (it.tipo === 'evento' || it.tipo === 'historia' ? 'evento' : 'animal');
+        return `<li><button type="button" class="web-salud-item" data-action="abrirSaludWeb" data-arg0="${tipo}" data-arg1="${this._esc(String(it.id || ''))}">${titulo}</button>${slug}</li>`;
+      }).join('');
+      return `<div class="web-salud-check">
+        <div class="web-salud-head"><b>${this._esc(d[1])}</b><span class="web-sub">${this._esc(d[2])}</span><span class="web-salud-n">${n}</span></div>
+        <ul class="web-salud-items">${lista}</ul>
+        ${n > items.length ? `<p class="web-sub">y ${n - items.length} más</p>` : ''}
+      </div>`;
+    }).join('');
+    return `<details class="web-salud" id="web-salud">
+      <summary><span class="web-salud-titulo">Salud del contenido</span><span class="web-salud-count ${total ? 'is-warn' : ''}">${total ? total + (total === 1 ? ' aviso' : ' avisos') : 'Todo en orden'}</span></summary>
+      <div class="web-salud-lista">${total ? bloques : '<p class="web-sub">Sin huérfanas, slugs repetidos, portadas que falten ni borradores parados.</p>'}</div>
+    </details>`;
   },
 
   _html() {
@@ -482,6 +543,7 @@ const Web = {
         <span class="web-meta-texto" id="web-meta-texto">${this._esc(this._metaHtml())}</span>
         <div id="web-deploy-estado" class="web-deploy-estado" aria-live="polite"></div>
       </div>
+      <div id="web-salud-host">${this._saludHtml()}</div>
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
         <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">, ${c.animal.total} ${c.animal.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
         <button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${c.grupo.total}</span><span class="sr-only">, ${c.grupo.total} ${c.grupo.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
@@ -802,8 +864,7 @@ const Web = {
     this._pintarBarraSel();
     const pedido = this._orden;
     try {
-      const pageSize = Number(this.paginacionAnimales && this.paginacionAnimales.pageSize) || 500;
-      const res = await API.getWebAnimales({ pageSize, page: 1, con_publicacion: 1, orden: pedido });
+      const res = await API.getWebAnimales(Object.assign(this._paramsAnimales(1), { orden: pedido }));
       if (this._orden !== pedido) return; // respuesta de un orden ya descartado
       this.animales = (res && res.data) || [];
       this.paginacionAnimales = (res && res.pagination) || Object.assign({}, this.paginacionAnimales, { page: 1, total: this.animales.length, totalPages: 1 });
@@ -850,6 +911,7 @@ const Web = {
     if (this.tab === 'animal') {
       const filas = this._ordenar(this.publicacionesAnimales(this.animales).filter(a => {
         if (this._filtros.estado && a.estado_publicacion !== this._filtros.estado) return false;
+        if (this._filtros.incompletas && !((a.completitud && a.completitud.faltan) || []).length) return false;
         return coincide((a.nombre || '') + ' ' + (a.titulo || '') + ' ' + (a.slug || '') + ' ' + (a.especie || ''));
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('animales publicados') : this._sinPublicaciones();
@@ -862,6 +924,7 @@ const Web = {
         // mostrar grupos con publicación o grupos obligatorios candidatos
         if (!g.publicacion_id && !g.grupo_obligatorio) return false;
         if (this._filtros.estado && (g.estado_publicacion || 'sin_publicar') !== this._filtros.estado) return false;
+        if (this._filtros.incompletas && !((g.completitud && g.completitud.faltan) || []).length) return false;
         return coincide((g.nombre || '') + ' ' + (g.titulo || '') + ' ' + (g.slug || '') + ' ' + (g.miembros_nombres || []).join(' '));
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('grupos') : this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
@@ -870,6 +933,7 @@ const Web = {
     }
     const filas = this._ordenar((this.eventos || []).filter(e => {
       if (this._filtros.estado && e.estado_publicacion !== this._filtros.estado) return false;
+      if (this._filtros.incompletas && !((e.completitud && e.completitud.faltan) || []).length) return false;
       return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || ''));
     }));
     if (!filas.length) return this._hayFiltros() ? this._sinResultados('eventos ni historias') : this._vacio('No hay eventos ni historias', 'Crea el primero con el botón "Nuevo evento/historia".', 'abrirEventoWeb', 'Nuevo evento/historia');
@@ -879,7 +943,8 @@ const Web = {
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
   _pieAnimales() {
-    if (this._hayFiltros()) return '';
+    // Con el filtro en servidor el total ya es el filtrado; sin eco, no se sabe.
+    if (this._hayFiltros() && !this._filtroServidor) return '';
     // Sin el eco del backend no se sabe si `total` cuenta solo las publicaciones:
     // mejor no enseñar contadores que enseñarlos falsos.
     if (!this._filtroServidor) return '';
@@ -896,9 +961,9 @@ const Web = {
   async cargarMasAnimales() {
     const pag = this.paginacionAnimales || {};
     const page = (Number(pag.page) || 1) + 1;
-    const pageSize = Number(pag.pageSize) || 500;
+          const pageSize = Number(pag.pageSize) || 500;
     try {
-      const res = await API.getWebAnimales({ pageSize, page, con_publicacion: 1, orden: this._orden });
+      const res = await API.getWebAnimales(Object.assign(this._paramsAnimales(page), { pageSize }));
       const vistos = {};
       (this.animales || []).forEach(a => { vistos[String(a.animal_id)] = true; });
       const nuevos = ((res && res.data) || []).filter(a => a && !vistos[String(a.animal_id)]);
@@ -922,7 +987,7 @@ const Web = {
       <td data-label="Animal">
         <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div>
       </td>
-      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}</td>
+      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${this._guardando['animal:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
         ${retirado
@@ -962,7 +1027,7 @@ const Web = {
         <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Tipo"><span class="chip-neutral">${this._esc(e.tipo === 'historia' ? 'Historia' : 'Evento')}</span></td>
-      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(e.estado_publicacion)}">${this._esc(this.estadoLabel(e.estado_publicacion))}</span></td>
+      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(e.estado_publicacion)}">${this._esc(this.estadoLabel(e.estado_publicacion))}</span>${this._guardando['evento:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
         ${retirado
@@ -1000,7 +1065,7 @@ const Web = {
         <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(g.nombre || '—')}</b>${g.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${Number(g.miembros_count) || 0} miembro${Number(g.miembros_count) === 1 ? '' : 's'}${g.slug ? ` · <code>${this._esc(g.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Miembros"><span class="web-sub">${this._esc(miembros.join(', ') || '—')}</span>${conflicto ? '<div class="web-sub">Hay publicaciones individuales publicadas: resuélvelas para publicar el grupo.</div>' : ''}</td>
-      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(g.estado_publicacion)}">${this._esc(this.estadoLabel(g.estado_publicacion))}</span>${estadoPublico ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(estadoPublico))}</div>` : ''}</td>
+      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(g.estado_publicacion)}">${this._esc(this.estadoLabel(g.estado_publicacion))}</span>${this._guardando['grupo:' + String(g.grupo_id)] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${estadoPublico ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(estadoPublico))}</div>` : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
         ${retirado
@@ -1084,6 +1149,7 @@ const Web = {
   cambiarTab(tab) {
     this.tab = (tab === 'evento' || tab === 'grupo') ? tab : 'animal';
     this._filtros.estado = '';
+    this._filtros.incompletas = false;
     this._seleccion = [];
     this._cancelarBusqueda();
     const finish = () => {
@@ -1120,10 +1186,57 @@ const Web = {
     this._cancelarBusqueda();
     this._buscarTimer = setTimeout(() => {
       this._buscarTimer = null;
-      const c = document.getElementById('web-lista');
-      if (c) c.innerHTML = this._tabla();
-      this._pintarBarraSel();
+      this._aplicarFiltros();
     }, 180);
+  },
+
+  /**
+   * Aplica los filtros: en animales van al servidor (q, estado e incompletas)
+   * para que la búsqueda y el total cubran todo el listado, no la página
+   * cargada. Grupos y eventos se filtran en cliente porque llegan completos.
+   */
+  _aplicarFiltros() {
+    this._cancelarBusqueda();
+    const sel = document.getElementById('web-estado');
+    if (sel) sel.value = this._filtros.estado;
+    const pills = document.getElementById('web-resumen-pills');
+    if (pills) pills.innerHTML = this._pillsHtml();
+    const c = document.getElementById('web-lista');
+    if (c) c.innerHTML = this._tabla();
+    this._pintarBarraSel();
+    if (this.tab === 'animal' && this._filtroServidor) return this._refrescarServidor();
+  },
+
+  /** Pide la página 1 con los filtros actuales y repinta con la respuesta. */
+  async _refrescarServidor() {
+    const pedido = ++this._reqFiltro;
+    const c = document.getElementById('web-lista');
+    if (c) c.setAttribute('aria-busy', 'true');
+    try {
+      const res = await API.getWebAnimales(this._paramsAnimales(1));
+      if (pedido !== this._reqFiltro) return;
+      this.animales = (res && res.data) || [];
+      this.paginacionAnimales = (res && res.pagination) || { page: 1, pageSize: 500, total: this.animales.length, totalPages: 1 };
+      if (res && res.filtro_con_publicacion === '1') this._filtroServidor = true;
+      this._renderPantalla();
+    } catch (err) {
+      if (pedido !== this._reqFiltro) return;
+      this._snackErr(err, 'No se pudo filtrar en el servidor; se muestra lo último cargado');
+      if (c) c.setAttribute('aria-busy', 'false');
+    }
+  },
+
+  /** Píldora del resumen: filtra por estado o por pendientes; repetir la quita. */
+  filtrarResumen(clave) {
+    if (clave === 'incompletas') {
+      this._filtros.incompletas = !this._filtros.incompletas;
+      if (this._filtros.incompletas) this._filtros.estado = '';
+    } else {
+      const estado = clave === 'publicado' || clave === 'borrador' || clave === 'retirado' ? clave : '';
+      this._filtros.estado = this._filtros.estado === estado ? '' : estado;
+      if (this._filtros.estado) this._filtros.incompletas = false;
+    }
+    this._aplicarFiltros();
   },
 
   _cancelarBusqueda() {
@@ -1135,21 +1248,21 @@ const Web = {
 
   filtrarEstado(estado) {
     this._filtros.estado = String(estado || '');
-    this._cancelarBusqueda();
-    const c = document.getElementById('web-lista');
-    if (c) c.innerHTML = this._tabla();
+    if (this._filtros.estado) this._filtros.incompletas = false;
+    this._aplicarFiltros();
   },
 
   /** ¿Hay búsqueda o estado aplicados? Distingue «sin datos» de «sin resultados». */
   _hayFiltros() {
-    return !!(String(this._filtros.q || '').trim() || this._filtros.estado);
+    return !!(String(this._filtros.q || '').trim() || this._filtros.estado || this._filtros.incompletas);
   },
 
   _sinResultados(tipo) {
     const q = String(this._filtros.q || '').trim();
     const estado = this._filtros.estado ? this.estadoLabel(this._filtros.estado).toLowerCase() : '';
     let detalle;
-    if (q && estado) detalle = `No hay ${tipo} que coincidan con «${q}» en estado «${estado}».`;
+    if (this._filtros.incompletas) detalle = q ? `No hay ${tipo} con pendientes que coincidan con «${q}».` : `No hay ${tipo} con pendientes.`;
+    else if (q && estado) detalle = `No hay ${tipo} que coincidan con «${q}» en estado «${estado}».`;
     else if (q) detalle = `No hay ${tipo} que coincidan con «${q}».`;
     else detalle = `No hay ${tipo} en estado «${estado}».`;
     return `<div class="empty-state empty-state-illustrated">
@@ -1164,14 +1277,23 @@ const Web = {
   limpiarFiltros() {
     this._filtros.q = '';
     this._filtros.estado = '';
+    this._filtros.incompletas = false;
     this._cancelarBusqueda();
     const el = document.getElementById('page-web');
     if (!el) return;
     el.innerHTML = this._html();
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
     this._pintarBarraSel();
+    if (this.tab === 'animal' && this._filtroServidor) this._refrescarServidor();
     const input = document.getElementById('web-buscar');
     if (input && typeof input.focus === 'function') input.focus();
+  },
+
+  /** Abre la ficha desde el panel de salud. Las huérfanas no tienen origen. */
+  abrirSalud(tipo, id) {
+    if (tipo === 'animal') return this.abrirAnimal(id);
+    if (tipo === 'grupo') return this.abrirGrupo(id);
+    return this.abrirEvento(id);
   },
 
   // ==================== NUEVA PUBLICACIÓN (selector) ====================
@@ -2479,15 +2601,7 @@ const Web = {
         return this.abrirGrupo(grupoId);
       }
     }
-    try {
-      const res = await API.setWebGrupoEstado(grupoId, estado);
-      const base = estado === 'publicado' ? 'Grupo publicado en la web' : 'Publicación del grupo ocultada';
-      const aviso = this.avisoDeploy(res, base);
-      this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
-    } catch (err) {
-      this._snackErr(err, 'No se pudo cambiar el estado del grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
-    }
+    return this._aplicarEstado('grupo', grupoId, estado, fila.nombre);
   },
 
   publicarGrupo(grupoId) { return this._cambiarEstadoGrupo(grupoId, 'publicado'); },
@@ -2577,47 +2691,100 @@ const Web = {
   },
 
   async cambiarEstado(tipo, identificador, estado) {
-    if (tipo === 'animal') {
-      const fila = (this.animales || []).find(a => String(a.animal_id) === String(identificador));
-      if (fila && !fila.publicacion_id) {
-        this._snack('Configura primero la publicación web de este animal', 'warning');
-        return this.abrirAnimal(identificador);
-      }
-      if (estado === 'publicado' && fila) {
-        const faltan = this._faltantesPublicacion(fila);
-        if (faltan.length) {
-          this._snack('Antes de publicar falta: ' + faltan.join(', '), 'warning');
-          return this.abrirAnimal(identificador);
-        }
-      }
-      try {
-        const res = await API.setWebAnimalEstado(identificador, estado);
-        const base = estado === 'publicado' ? 'Publicado en la web' : (estado === 'retirado' ? 'Publicación retirada' : 'Publicación ocultada');
-        const aviso = this.avisoDeploy(res, base);
-        this._snack(aviso.texto, aviso.tipo);
-        await this.recargar();
-      } catch (err) {
-        this._snackErr(err, 'No se pudo cambiar el estado: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
-      }
-      return;
+    const esAnimal = tipo === 'animal';
+    const fila = (esAnimal ? this.animales : this.eventos).find(x => String(esAnimal ? x.animal_id : x.id) === String(identificador));
+    if (!fila) { this._snack('Publicación no encontrada. Recarga la lista.', 'warning'); return; }
+    if (esAnimal && !fila.publicacion_id) {
+      this._snack('Configura primero la publicación web de este animal', 'warning');
+      return this.abrirAnimal(identificador);
     }
-    const fila = (this.eventos || []).find(e => String(e.id) === String(identificador));
-    if (estado === 'publicado' && fila) {
+    if (estado === 'publicado') {
       const faltan = this._faltantesPublicacion(fila);
       if (faltan.length) {
         this._snack('Antes de publicar falta: ' + faltan.join(', '), 'warning');
-        return this.abrirEvento(identificador);
+        return esAnimal ? this.abrirAnimal(identificador) : this.abrirEvento(identificador);
       }
     }
+    return this._aplicarEstado(tipo, identificador, estado, esAnimal ? fila.nombre : fila.titulo);
+  },
+
+  /**
+   * Acción optimista por fila: el estado se pinta antes de la respuesta y se
+   * revierte si el backend falla. El POST va sin overlay global y el éxito deja
+   * un «Deshacer» temporal que vuelve al estado anterior (también optimista).
+   */
+  async _aplicarEstado(tipo, id, estado, etiqueta) {
+    const clave = tipo + ':' + String(id);
+    if (this._guardando[clave]) return;
+    const lista = tipo === 'animal' ? this.animales : (tipo === 'grupo' ? this.grupos : this.eventos);
+    const campo = tipo === 'animal' ? 'animal_id' : (tipo === 'grupo' ? 'grupo_id' : 'id');
+    const fila = (lista || []).find(x => String(x[campo]) === String(id));
+    if (!fila) return;
+    const anterior = fila.estado_publicacion || 'borrador';
+    if (anterior === estado) return;
+    const api = tipo === 'animal' ? API.setWebAnimalEstado : (tipo === 'grupo' ? API.setWebGrupoEstado : API.setWebEventoEstado);
+    this._guardando[clave] = true;
+    fila.estado_publicacion = estado;
+    this._renderPantalla();
     try {
-      const res = await API.setWebEventoEstado(identificador, estado);
+      const res = await api.call(API, id, estado, { sinCarga: true });
       const base = estado === 'publicado' ? 'Publicado en la web' : (estado === 'retirado' ? 'Publicación retirada' : 'Publicación ocultada');
-      const aviso = this.avisoDeploy(res, base);
-      this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
+      this._mostrarUndo(this.avisoDeploy(res, base).texto, () => this._aplicarEstado(tipo, id, anterior, etiqueta));
+      this._refrescarResumen();
     } catch (err) {
+      fila.estado_publicacion = anterior;
       this._snackErr(err, 'No se pudo cambiar el estado: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      delete this._guardando[clave];
+      this._renderPantalla();
     }
+  },
+
+  /** Aviso flotante con acción (fuera de #page-web: el panel usa transform). */
+  _mostrarUndo(texto, accion) {
+    this._cerrarUndo();
+    let el = document.getElementById('web-undo');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'web-undo';
+      el.className = 'web-undo';
+      document.body.appendChild(el);
+    }
+    // Se anuncia sin robar el foco: la acción ya se ha pintado en la fila.
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.innerHTML = `<span class="web-undo-texto">${this._esc(texto)}</span>
+      <button type="button" class="btn btn-sm web-undo-btn" data-action="deshacerWeb">Deshacer</button>
+      <button type="button" class="web-undo-cerrar" data-action="cerrarUndoWeb" aria-label="Cerrar aviso">×</button>`;
+    el.hidden = false;
+    this._undo = accion || null;
+    this._undoTimer = setTimeout(() => this._cerrarUndo(), 8000);
+  },
+
+  _cerrarUndo() {
+    if (this._undoTimer) { clearTimeout(this._undoTimer); this._undoTimer = null; }
+    this._undo = null;
+    const el = document.getElementById('web-undo');
+    if (el) { el.hidden = true; el.innerHTML = ''; }
+  },
+
+  deshacer() {
+    const fn = this._undo;
+    this._cerrarUndo();
+    if (fn) fn();
+  },
+
+  /** Refresca píldoras y metadatos tras una acción sin recargar el listado. */
+  async _refrescarResumen() {
+    try {
+      const res = await API.getWebResumen();
+      if (!res || !res.data) return;
+      this.resumen = res.data;
+      const pills = document.getElementById('web-resumen-pills');
+      if (pills) pills.innerHTML = this._pillsHtml();
+      const meta = document.getElementById('web-meta-texto');
+      if (meta) meta.textContent = this._metaHtml();
+    } catch (e) { /* informativo: no bloquea la acción */ }
   },
 
   async archivar(id) {

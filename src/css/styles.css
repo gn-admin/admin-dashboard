@@ -8788,6 +8788,41 @@ body.modal-open { overflow: hidden; }
 .web-summary-pill.is-live b { color: #0f6b3f; }
 .web-summary-pill.is-warn { background: #fff4e5; border-color: #f3d3a7; color: #7a4a00; }
 .web-summary-pill.is-warn b { color: #7a4a00; }
+/* Desde el lote de filtros las píldoras son botones: reset de apariencia. */
+button.web-summary-pill { font: inherit; font-size: var(--text-xs, 0.75rem); cursor: pointer; }
+button.web-summary-pill:hover { border-color: #9fbfa9; }
+button.web-summary-pill:focus-visible { outline: 2px solid #2f855a; outline-offset: 2px; }
+.web-summary-pill.is-active { box-shadow: inset 0 0 0 2px currentColor; }
+
+/* Salud del contenido: panel plegable con chequeos accionables. */
+.web-salud { margin: 10px 0 12px; border: 1px solid var(--gray-200, #e5e7eb); border-radius: 12px; background: var(--surface); }
+.web-salud > summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none; font-size: var(--text-sm, .875rem); font-weight: 600; color: var(--gray-700, #374151); }
+.web-salud > summary::-webkit-details-marker { display: none; }
+.web-salud-titulo { font-weight: 600; }
+.web-salud-count { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #e6f4ea; color: #146c43; font-size: .72rem; }
+.web-salud-count.is-warn { background: #fff4e5; color: #7a4a00; }
+.web-salud-lista { padding: 0 14px 12px; border-top: 1px solid var(--gray-200, #e5e7eb); }
+.web-salud-check { padding: 10px 0; border-top: 1px dashed var(--gray-200, #e5e7eb); }
+.web-salud-check:first-child { border-top: 0; }
+.web-salud-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.web-salud-head b { font-size: .85rem; }
+.web-salud-head .web-sub { flex: 1 1 240px; }
+.web-salud-n { margin-left: auto; font-weight: 700; color: #7a4a00; }
+.web-salud-items { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.web-salud-items li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--gray-200, #e5e7eb); border-radius: 999px; font-size: .78rem; background: #fafafa; }
+.web-salud-item { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.web-guardando { color: var(--gray-500, #6b7280); font-style: italic; }
+
+/* Deshacer de las acciones optimistas: en body porque el panel usa transform. */
+.web-undo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px; background: #111827; color: #fff; box-shadow: 0 12px 32px rgba(0, 0, 0, .28); font-size: .85rem; }
+.web-undo[hidden] { display: none; }
+.web-undo-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-undo-btn { flex: 0 0 auto; background: #fff; border-color: #fff; color: #111827; }
+.web-undo-cerrar { padding: 0 2px; border: 0; background: transparent; color: #fff; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+@media (max-width: 720px) {
+  .web-undo { right: 12px; bottom: 84px; left: 12px; max-width: none; transform: none; }
+  .web-undo-texto { white-space: normal; }
+}
 .web-tabs {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
   margin: 0 0 12px; padding: 5px;
@@ -11369,6 +11404,12 @@ html[data-theme="dark"] .web-summary-pill.is-live { background: #14301f; border-
 html[data-theme="dark"] .web-summary-pill.is-live b { color: #7ce3a4; }
 html[data-theme="dark"] .web-summary-pill.is-warn { background: #3b2a10; border-color: #6a4a18; color: #fbbf24; }
 html[data-theme="dark"] .web-summary-pill.is-warn b { color: #fbbf24; }
+html[data-theme="dark"] .web-salud { background: #111b15; border-color: var(--ui-border-soft); }
+html[data-theme="dark"] .web-salud-count { background: #14301f; color: #7ce3a4; }
+html[data-theme="dark"] .web-salud-count.is-warn { background: #3b2a10; color: #fbbf24; }
+html[data-theme="dark"] .web-salud-items li { background: #0d1611; border-color: var(--ui-border-soft); }
+html[data-theme="dark"] .web-salud-lista,
+html[data-theme="dark"] .web-salud-check { border-color: var(--ui-border-soft); }
 html[data-theme="dark"] .web-list-head { background: linear-gradient(180deg, #111b15, #0d1611); border-bottom-color: var(--ui-border-soft); }
 html[data-theme="dark"] .web-list-count { background: #14301f; color: #7ce3a4; }
 html[data-theme="dark"] .web-chip-missing { background: #3b2a10; color: #fbbf24; }

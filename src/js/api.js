@@ -184,10 +184,13 @@ const API = {
     return this._resultado(res);
   },
 
-  async _post(endpoint, body = {}) {
+  async _post(endpoint, body = {}, opciones = {}) {
     const token = await Auth.getIdToken();
     const auth = this._authHeaders(token);
-    this._cargaInicio(endpoint);
+    // Las acciones optimistas pintan su propio estado por fila: el overlay
+    // global bloquearía la pantalla 2-6 s y anularía la ventaja.
+    const sinCarga = !!(opciones && opciones.sinCarga);
+    if (!sinCarga) this._cargaInicio(endpoint);
     try {
       const res = await this._fetch(`${CONFIG.apiUrl}?endpoint=${endpoint}&token=${token}`, {
         method: 'POST',
@@ -196,7 +199,7 @@ const API = {
       });
       return await this._resultado(res);
     } finally {
-      this._cargaFin();
+      if (!sinCarga) this._cargaFin();
     }
   },
 
@@ -370,7 +373,7 @@ const API = {
   async getWebAnimales(params = {}) { return this._get('web-animales', params); },
   async getWebAnimal(id) { return this._get('web-animales', { id }); },
   async saveWebAnimal(data) { return this._post('web-animales', data); },
-  async setWebAnimalEstado(animalId, estado) { return this._post('web-animales-estado', { animal_id: animalId, estado_publicacion: estado }); },
+  async setWebAnimalEstado(animalId, estado, opciones) { return this._post('web-animales-estado', { animal_id: animalId, estado_publicacion: estado }, opciones); },
   async deleteWebAnimal(animalId) { return this._post('web-animales', { animal_id: animalId, accion: 'eliminar' }); },
   async retirarWebAnimal(animalId) { return this._post('web-animales', { animal_id: animalId, accion: 'retirar' }); },
   async restaurarWebAnimal(animalId) { return this._post('web-animales', { animal_id: animalId, accion: 'restaurar' }); },
@@ -378,7 +381,7 @@ const API = {
   async getWebGrupos(params = {}) { return this._get('web-grupos', params); },
   async getWebGrupo(id) { return this._get('web-grupos', { id }); },
   async saveWebGrupo(data) { return this._post('web-grupos', data); },
-  async setWebGrupoEstado(grupoId, estado) { return this._post('web-grupos-estado', { grupo_id: grupoId, estado_publicacion: estado }); },
+  async setWebGrupoEstado(grupoId, estado, opciones) { return this._post('web-grupos-estado', { grupo_id: grupoId, estado_publicacion: estado }, opciones); },
   async deleteWebGrupo(grupoId) { return this._post('web-grupos', { grupo_id: grupoId, accion: 'eliminar' }); },
   async retirarWebGrupo(grupoId) { return this._post('web-grupos', { grupo_id: grupoId, accion: 'retirar' }); },
   async restaurarWebGrupo(grupoId) { return this._post('web-grupos', { grupo_id: grupoId, accion: 'restaurar' }); },
@@ -386,7 +389,7 @@ const API = {
   async getWebEventos(params = {}) { return this._get('web-eventos', params); },
   async getWebEvento(id) { return this._get('web-eventos', { id }); },
   async saveWebEvento(data) { return this._post('web-eventos', data); },
-  async setWebEventoEstado(id, estado) { return this._post('web-eventos-estado', { id, estado_publicacion: estado }); },
+  async setWebEventoEstado(id, estado, opciones) { return this._post('web-eventos-estado', { id, estado_publicacion: estado }, opciones); },
   async previewWebEvento(id) { return this._get('web-eventos-preview', { id }); },
   async deleteWebEvento(id) { return this._post('web-eventos', { id, accion: 'archivar' }); },
   async restaurarWebEvento(id) { return this._post('web-eventos', { id, accion: 'restaurar' }); },

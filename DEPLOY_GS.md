@@ -353,8 +353,15 @@ Usar datos de prueba identificables, nunca un animal o un apadrinamiento real. S
 - `webListarAnimales`:
   - `con_publicacion=1|0` filtra por `publicacion_id` **antes** de paginar y la respuesta incluye `filtro_con_publicacion` con el valor aplicado (`'1'`, `'0'` o `''`). Es el eco que autoriza al gestor a mostrar el pie «Mostrando X de Y» y el recuento del selector; sin él, el frontend oculta ambos.
   - `orden=nombre|estado|actualizado` ordena antes del `slice()`. Estado: publicado → borrador → oculto → retirado → sin publicar. Actualizado: más reciente primero. Un valor desconocido cae en `nombre`.
+  - `q` busca sin tildes ni mayúsculas y filtra **antes** de ordenar y paginar; `estado_publicacion` e `incompletas=1` hacen lo mismo. El total de `pagination` es el del listado ya filtrado.
   - La clave de nombre es la misma en cliente y servidor: minúsculas, sin diacríticos (NFD + `U+0300–U+036F`) y comparación simple, para que la «ñ» cuente como «n» y no haya saltos al cruzar de página.
 - `webResumen`: una sola lectura de la hoja `Animales` con índices, en lugar de `2 + P` lecturas y bucles `O(A×P)`.
+- `webResumen.salud`: cuatro chequeos sobre todas las publicaciones, con `{ total, items }` en cada uno y hasta 10 items por chequeo:
+  - `huerfanas`: publicaciones de animal/grupo cuyo origen ya no existe (item marcado, sin enlace a ficha).
+  - `slugs_duplicados`: dos o más publicaciones con el mismo slug normalizado.
+  - `sin_portada`: la validación devuelve `coverImage` en `faltan`.
+  - `borradores_antiguos`: en borrador y sin tocar desde hace más de 60 días.
+  Las retiradas no entran en ningún chequeo. Es informativo: no bloquea guardar ni publicar.
 - No cambia el contrato público ni el disparo del deploy (`_webAnotarDeploy` sigue viviendo en `Code.gs`).
 
 ### 9.2. Preflight local
@@ -393,12 +400,24 @@ El token va **solo** en `?token=`. Las lecturas se pueden hacer con `curl` o con
    - `orden=actualizado`: la primera fila es la de `actualizado_en` más reciente.
    - `orden=nombre`: las tildes y la «ñ» siguen la clave compartida («Ámbar, Ñandú, Nube»), no `localeCompare('es')`.
 
-5. **Gestor (`#web`).**
+5. **Búsqueda y filtros en servidor.**
+   - `q=nandu` devuelve «Ñandú» (sin tildes ni mayúsculas) y su `pagination.total` ya es el filtrado; `q=zzz` devuelve 0, no una página vacía de un total grande.
+   - `estado_publicacion=borrador` y `incompletas=1` filtran antes de paginar: con `pageSize=1`, páginas 1 y 2 deben ser fichas en borrador / incompletas, sin colarse ninguna completa.
+   - En el gestor, escribir en «Buscar» pide la página 1 al backend con `q` (180 ms de debounce) y las píldoras `visibles` / `borradores` / `con pendientes` / `retiradas` aplican su filtro; pulsar la activa lo quita y el pie «Mostrando X de Y» sigue apareciendo con filtros si el eco es `1`.
+
+6. **Salud del contenido.**
+   - `web-resumen` incluye `salud` con los cuatro chequeos (`huerfanas`, `slugs_duplicados`, `sin_portada`, `borradores_antiguos`), cada uno con `total` e `items`.
+   - Los totales cuadran con lo que enseña el gestor: una publicación huérfana en la hoja aparece en `huerfanas`, un borrador con `actualizado_en` de hace más de 60 días en `borradores_antiguos`, y una sin `coverImage` en `sin_portada`.
+   - En el gestor, «Salud del contenido» resume los avisos; al abrirlo, cada item normal abre su ficha y los huérfanos se muestran como texto (no son clicables). Con cero avisos debe decir «Todo en orden».
+   - Cambiar el estado de una fila desde el menú pinta el chip antes de la respuesta (sin overlay global), muestra «Guardando…» y luego la barra «Deshacer»; `role="status"` y `aria-live="polite"` están presentes. Si el backend falla, el chip vuelve al estado anterior.
+
+7. **Gestor (`#web`).**
    - La pestaña Animales muestra el pie solo con el eco; con la versión anterior, ni pie ni recuento (esperado).
    - Cambiar «Orden» a Estado y a Actualizado: repintado inmediato y, al responder el backend, se mantiene el orden; «Cargar más» lo conserva.
    - «Todas» marca/desmarca las visibles, queda indeterminate con selección parcial y el lote Publicar/Ocultar recarga sin perder el orden.
+   - Las píldoras muestran el filtro activo y el selector de estado se sincroniza con ellas.
    - Guardar una publicación no mueve el scroll ni vacía la lista; el selector se abre con esqueleto y luego con recuento.
-   - Oscuro y 390 px: sin desbordamiento horizontal y botones de 44 px.
+   - Oscuro y 390 px: sin desbordamiento horizontal, botones de 44 px y la barra de deshacer por encima de la navegación inferior.
    - Consola sin errores nuevos (el aviso de `frame-ancestors` en `<meta>` es conocido y no es de este lote).
 
 ### 9.5. Rollback
@@ -421,6 +440,10 @@ El token va **solo** en `?token=`. Las lecturas se pueden hacer con `curl` o con
 | `con_publicacion=0` | `filtro_con_publicacion=0`, total `<M>` |
 | Orden `estado` (págs. 1/2) | `<ESTADO_1>` / `<ESTADO_2>` |
 | Orden `actualizado` (primera fila) | `<SLUG_MAS_RECIENTE>` |
+| `q=nandu` | total `<Q>` (incluye «Ñandú») |
+| `incompletas=1` | total `<P>` y datas 1/2 incompletos |
+| `salud` | huérfanas `<H>` · duplicados `<D>` · sin portada `<S>` · parados `<B>` |
+| Píldoras y barra de deshacer | OK / fallo (con `role="status"`) |
 | Pie «Cargar más» | sí / no (según total) |
 | «Todas» y lote | OK / fallo |
 | Consola | sin errores nuevos |

@@ -1591,7 +1591,7 @@ detectado y para no mezclar refactors visuales con cambios de comportamiento.
 - **Verificado contra el código** (`src/js/web.js`, `src/js/dashboard.js`,
   `src/index.html`, `src/css/styles.css`) el 2026-11-18. Cuando una ficha lleva
   archivo y línea, la comprobación es de código; cuando lleva medidas, es del
-  navegador. Estado del service worker: v426 (actualizado el 2026-12-01).
+  navegador. Estado del service worker: v427 (actualizado el 2026-12-01).
 - **Regla mientras haya lógica en curso:** no se toca nada de esta lista salvo
   que sea una regresión (algo que se rompa y bloquee el uso).
 
@@ -1932,7 +1932,7 @@ Aplicado y verificado:
   error por pestaña con reintento; dedupe y token en la carga secundaria; modo
   oscuro del selector y menús; pintado inmediato al guardar; selector de orden
   a 44 px en móvil.
-- `CACHE_NAME` en `gn-encuestas-v426`.
+- `CACHE_NAME` en `gn-encuestas-v427`.
 
 Pendiente tras desplegar el `.gs` (todo lectura salvo el despliegue):
 
