@@ -4,7 +4,7 @@
 >
 > **Sin secretos:** aquí se usan `<DEPLOY_ID>`, `<VERSION>`, `<COMMIT>` y `<API_URL>`. Los valores reales viven en `.env`, en las propiedades del script o en `.internal-docs/`, nunca en este documento ni en capturas.
 >
-> **Runbook específico de esta entrega:** §8, cierre de apadrinamientos al registrar una baja. Preparado y **no ejecutado**.
+> **Runbooks específicos de esta entrega:** §8, cierre de apadrinamientos al registrar una baja; §9, lote del gestor Web (`con_publicacion`, orden en servidor y eco de contadores). Los dos preparados y **no ejecutados**.
 
 ## 1. Alcance y regla de oro
 
@@ -341,3 +341,89 @@ Usar datos de prueba identificables, nunca un animal o un apadrinamiento real. S
 | Resultado | PASS / ROLLBACK |
 
 > Este runbook **no se ha ejecutado**: no se ha desplegado `Code.gs`, no se ha creado ningún dato de prueba en producción y no se ha modificado Apps Script.
+
+## 9. Runbook específico — lote del gestor Web (filtro, orden y eco)
+
+> **Estado:** preparado y **no ejecutado**. Solo cambia `apps-script/WebPublicaciones.gs`; no toca `Code.gs`, `Auth.gs` ni `Config.gs`.
+>
+> **Objetivo:** que el listado filtre por publicación **antes** de paginar, que el orden (`nombre|estado|actualizado`) lo aplique el backend sobre todo el listado y que el gestor sepa cuándo puede fiarse de sus contadores.
+
+### 9.1. Qué entra en el lote
+
+- `webListarAnimales`:
+  - `con_publicacion=1|0` filtra por `publicacion_id` **antes** de paginar y la respuesta incluye `filtro_con_publicacion` con el valor aplicado (`'1'`, `'0'` o `''`). Es el eco que autoriza al gestor a mostrar el pie «Mostrando X de Y» y el recuento del selector; sin él, el frontend oculta ambos.
+  - `orden=nombre|estado|actualizado` ordena antes del `slice()`. Estado: publicado → borrador → oculto → retirado → sin publicar. Actualizado: más reciente primero. Un valor desconocido cae en `nombre`.
+  - La clave de nombre es la misma en cliente y servidor: minúsculas, sin diacríticos (NFD + `U+0300–U+036F`) y comparación simple, para que la «ñ» cuente como «n» y no haya saltos al cruzar de página.
+- `webResumen`: una sola lectura de la hoja `Animales` con índices, en lugar de `2 + P` lecturas y bucles `O(A×P)`.
+- No cambia el contrato público ni el disparo del deploy (`_webAnotarDeploy` sigue viviendo en `Code.gs`).
+
+### 9.2. Preflight local
+
+```bash
+npm test                       # 1164/1164 en verde
+git status --short             # sin cambios en apps-script/ sin commitear
+git rev-parse --short HEAD     # anotar <COMMIT>
+npm run build                  # regenera Config.gs desde .env (no imprime secretos)
+```
+
+### 9.3. Despliegue
+
+Seguir §3 con el mismo `<DEPLOY_ID>`. Basta con subir `WebPublicaciones.gs`; si el proyecto arrastra `Config.gs` regenerado, entra en la misma versión. Anotar versión y commit en `test-results/deploy.txt`.
+
+### 9.4. Comprobaciones posteriores (solo lectura)
+
+El token va **solo** en `?token=`. Las lecturas se pueden hacer con `curl` o con el gate de contrato; no se publica, guarda ni retira nada.
+
+1. **Eco del filtro (tabla).**
+   ```bash
+   curl -s "<API_URL>?endpoint=web-animales&token=<TOKEN>&con_publicacion=1&pageSize=1&page=1"
+   ```
+   - `filtro_con_publicacion` == `"1"`.
+   - `pagination.total` coincide con las publicaciones de animal que lista el gestor.
+   - `data[0].publicacion_id` no vacío.
+
+2. **Eco del filtro (selector).** El mismo GET con `con_publicacion=0`:
+   - `filtro_con_publicacion` == `"0"`; `pagination.total` == animales sin publicación.
+   - En el gestor, «Publicar animal» muestra ese recuento en la cabecera del selector.
+
+3. **Paginación real.** Con `pageSize=1`, pedir páginas 1 y 2 con `con_publicacion=1`: ambas filas deben tener `publicacion_id` y el total no cambia entre páginas. Con más publicaciones que el `pageSize` del gestor (500) aparece el pie «Mostrando 1 de N publicaciones» y «Cargar más»; con menos, no hay pie porque no queda nada pendiente.
+
+4. **Orden en servidor.** Con `pageSize=1`:
+   - `orden=estado`: página 1 `publicado`, página 2 `borrador`…, según los estados reales.
+   - `orden=actualizado`: la primera fila es la de `actualizado_en` más reciente.
+   - `orden=nombre`: las tildes y la «ñ» siguen la clave compartida («Ámbar, Ñandú, Nube»), no `localeCompare('es')`.
+
+5. **Gestor (`#web`).**
+   - La pestaña Animales muestra el pie solo con el eco; con la versión anterior, ni pie ni recuento (esperado).
+   - Cambiar «Orden» a Estado y a Actualizado: repintado inmediato y, al responder el backend, se mantiene el orden; «Cargar más» lo conserva.
+   - «Todas» marca/desmarca las visibles, queda indeterminate con selección parcial y el lote Publicar/Ocultar recarga sin perder el orden.
+   - Guardar una publicación no mueve el scroll ni vacía la lista; el selector se abre con esqueleto y luego con recuento.
+   - Oscuro y 390 px: sin desbordamiento horizontal y botones de 44 px.
+   - Consola sin errores nuevos (el aviso de `frame-ancestors` en `<meta>` es conocido y no es de este lote).
+
+### 9.5. Rollback
+
+1. Implementar de nuevo `<VERSION_ACTUAL>`.
+2. El frontend sigue funcionando con el backend anterior: `_filtroServidor` queda en `false`, así que **no enseña pie ni recuento del selector**; el filtro de publicación y el orden se aplican en cliente sobre la página cargada, con la misma clave de nombre. No hay migración de datos.
+3. Repetir 9.4.1–9.4.2 para confirmar que el eco desaparece de forma limpia y que la app no muestra contadores.
+
+### 9.6. Evidencia mínima
+
+| Campo | Valor |
+|---|---|
+| Fecha/hora | |
+| Responsable | |
+| Commit | `<COMMIT>` |
+| Versión anterior | `<VERSION_ACTUAL>` |
+| Versión nueva | `<VERSION_NUEVA>` |
+| ID de implementación | `<DEPLOY_ID>` |
+| `con_publicacion=1` | `filtro_con_publicacion=1`, total `<N>` |
+| `con_publicacion=0` | `filtro_con_publicacion=0`, total `<M>` |
+| Orden `estado` (págs. 1/2) | `<ESTADO_1>` / `<ESTADO_2>` |
+| Orden `actualizado` (primera fila) | `<SLUG_MAS_RECIENTE>` |
+| Pie «Cargar más» | sí / no (según total) |
+| «Todas» y lote | OK / fallo |
+| Consola | sin errores nuevos |
+| Resultado | PASS / ROLLBACK |
+
+> Este runbook **no se ha ejecutado**: el `.gs` del gestor Web sigue sin desplegar y no se ha tocado Apps Script.

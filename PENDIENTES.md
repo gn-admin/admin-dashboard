@@ -1578,7 +1578,7 @@ export function crearCanal({ baseUrl, dominio = '' }) {
 ## 7. UI/UX — backlog completo
 
 > **Origen:** `MEJORAS_UI_UX_PENDIENTES.md` (retirado el 2026-11-23). Texto completo, sin resumir.
-> **Estado actual:** backlog completo y congelado a propósito; no se ha aplicado. Se retoma después de cerrar la lógica del gestor, salvo regresiones que bloqueen el uso.
+> **Estado actual:** parcialmente aplicado. El lote de lógica del gestor Web (2026-12-01) resolvió A3, A4, A5 y F1; el resto sigue congelado hasta cerrar el despliegue del `.gs` y la verificación del lote (§7, «Lote del gestor Web»).
 
 ### Mejoras de UI/UX pendientes
 
@@ -1591,7 +1591,7 @@ detectado y para no mezclar refactors visuales con cambios de comportamiento.
 - **Verificado contra el código** (`src/js/web.js`, `src/js/dashboard.js`,
   `src/index.html`, `src/css/styles.css`) el 2026-11-18. Cuando una ficha lleva
   archivo y línea, la comprobación es de código; cuando lleva medidas, es del
-  navegador. Estado del service worker: v283.
+  navegador. Estado del service worker: v426 (actualizado el 2026-12-01).
 - **Regla mientras haya lógica en curso:** no se toca nada de esta lista salvo
   que sea una regresión (algo que se rompa y bloquee el uso).
 
@@ -1651,6 +1651,9 @@ Severidades:
   tabla pasa a tarjetas de dos columnas y las acciones a una rejilla de dos, con
   la última a ancho completo; a ≤720 px las tarjetas son de una columna. Se
   elimina la columna estrecha de ~152 px.
+- **Estado 2026-12-01:** además, en escritorio queda **una acción principal + menú
+  ⋮** con Ocultar/Publicar, Ver JSON, Ver ficha, Copiar enlace, Retirar y
+  Eliminar borrador; verificado a 1440 y 390 px.
 
 ##### A4 · Etiquetas del modo tarjeta a ancho fijo — S2 · coste S
 
@@ -1660,9 +1663,11 @@ Severidades:
 - **Propuesta:** etiqueta encima del valor (lista de dos líneas) o
   `flex: 0 1 auto` con `min-width: 30%`.
 - **Estado 2026-11-23:** en el gestor web la etiqueta baja al 36 % en móvil y
-  los chips de completitud se agrupan en `.web-chips` con `flex-wrap`, así que
-  «Portada» y «Meta descripción» ya no se parten dentro del chip; los valores
-  largos siguen pudiendo ocupar varias líneas.
+  los chips de completitud se agrupaban en `.web-chips` con `flex-wrap`; los
+  valores largos siguen pudiendo ocupar varias líneas.
+- **Estado 2026-12-01:** la completitud es una sola marca («Completa» o
+  «2 pendientes») con el detalle en el `title`, así que el ancho ya no depende
+  del número de campos; `.web-chips` se retiró.
 
 ##### A5 · Estadísticas del gestor ocupan casi dos pantallas — S2 · coste S
 
@@ -1676,6 +1681,9 @@ Severidades:
   ocupan 219 px en dos columnas (antes casi dos pantallas), con icono de 34 px y
   sin subtítulo; la lista sigue quedando por debajo del primer scroll. Queda
   valorar la fila horizontal o el chip compacto.
+- **Estado 2026-12-01:** resuelto: las seis tarjetas se sustituyen por las
+  píldoras de la cabecera (visibles, borradores, pendientes, retiradas) y una
+  línea de metadatos («Actualizado hace N min · …»), sin `.web-stat`.
 
 ##### A6 · Preview del JSON con mucho scroll vertical — S2 · coste S/M
 
@@ -1804,6 +1812,9 @@ Severidades:
 - **Evidencia:** 0 apariciones de `prefers-color-scheme` y de `data-theme`.
 - **Propuesta:** decidir si se quiere. Si sí, hay que tokenizar los colores en
   crudo (hay muchos `rgb()` y hex sueltos en `styles.css`) y añadir un selector.
+- **Estado 2026-12-01:** el panel ya tiene tema claro/oscuro (`data-theme`,
+  `#theme-toggle`) y el gestor overrides propios; queda la consolidación de
+  tokens sueltos (E2).
 
 ##### E2 · `styles.css` con 8.422 líneas y parches por fase — S3 · coste L
 
@@ -1832,6 +1843,10 @@ Severidades:
   instrumentación); durante ese rato se ve estructura sin datos.
 - **Propuesta:** esqueleto específico de tabla (existe `.page-skeleton`),
   `aria-busy` en el contenedor mientras carga y aviso si pasa de 3 s.
+- **Estado 2026-12-01:** aplicado: esqueleto de tabla con `aria-busy`, pintado
+  inmediato de la estructura antes del `await` y recarga sin esqueleto (conserva
+  scroll y filas). Medido en local con la cuenta de pruebas; falta repetirlo en
+  frío contra producción tras desplegar el `.gs`.
 
 ##### F2 · Sin control de cambios sin guardar — S3 · coste M
 
@@ -1886,10 +1901,68 @@ Severidades:
 
 ---
 
+#### Lote del gestor Web — 2026-12-01 (aplicado; pendiente de desplegar)
+
+Primera pasada de la «lógica y funcionalidad» que iba antes que este backlog.
+Entregado en `main` y verificado en local (**1164 tests**); el `.gs` **sigue sin
+desplegar**: mientras tanto el backend ignora `con_publicacion` y `orden`, y el
+gestor cae al filtrado/orden en cliente sin enseñar contadores. Runbook y
+comprobaciones: `DEPLOY_GS.md` §9.
+
+Aplicado y verificado:
+
+- **Paginación real de animales**: `webListarAnimales` filtra por
+  `con_publicacion` antes de paginar y devuelve el eco `filtro_con_publicacion`;
+  el gestor pide 500 por página, ofrece «Cargar más» y solo muestra «Mostrando X
+  de Y» cuando el backend confirma el filtro.
+- **Selector bajo demanda**: los animales sin publicación se piden al abrir el
+  selector, con esqueleto; el recuento aparece solo si el backend lo confirma.
+- **Orden en servidor**: `orden=nombre|estado|actualizado` se aplica antes de
+  paginar. Cliente y backend comparten la clave de nombre (minúsculas, sin
+  diacríticos → la «ñ» cuenta como «n»), así que no hay saltos al cruzar de
+  página; el test de paridad fija «Ámbar, Ñandú, Nube» en ambos lados.
+- **Selección múltiple**: casilla por fila, «Todas» en la cabecera (con estado
+  parcial), Publicar/Ocultar en lote con recuento de fallos; la selección se
+  limpia al cambiar de pestaña o recargar.
+- **webResumen**: una sola lectura de `Animales` con índices en vez de `2 + P`
+  lecturas y bucles `O(A×P)`.
+- **UI**: resumen en píldoras + línea de metadatos; slug bajo el nombre y una
+  sola marca de completitud; acción principal + menú ⋮; buscador con debounce y
+  sin tildes; «sin datos» distinto de «sin resultados» con «Limpiar filtros»;
+  error por pestaña con reintento; dedupe y token en la carga secundaria; modo
+  oscuro del selector y menús; pintado inmediato al guardar; selector de orden
+  a 44 px en móvil.
+- `CACHE_NAME` en `gn-encuestas-v426`.
+
+Pendiente tras desplegar el `.gs` (todo lectura salvo el despliegue):
+
+- [ ] `GET …?endpoint=web-animales&con_publicacion=1&pageSize=1` devuelve
+      `filtro_con_publicacion: "1"` y un `pagination.total` que coincide con las
+      publicaciones visibles.
+- [ ] `con_publicacion=0` devuelve `"0"` y el total de animales sin
+      publicación; el selector muestra ese recuento.
+- [ ] Páginas 1 y 2 con `pageSize=1` tienen `publicacion_id` no vacío (no se
+      cuela ninguna fila sin publicar).
+- [ ] `orden=estado` reparte las páginas en el orden publicado → borrador →
+      oculto → retirado; `orden=actualizado` pone primero la ficha más reciente;
+      `orden=nombre` coloca «Ámbar, Ñandú, Nube».
+- [ ] Con más de 500 publicaciones aparece «Mostrando 1 de N publicaciones» y
+      «Cargar más» conserva el orden; con menos, no hay pie (no queda nada).
+- [ ] «Todas» marca las visibles, deja indeterminate con selección parcial y el
+      lote Publicar/Ocultar recarga sin perder el orden.
+- [ ] Guardar una publicación no mueve el scroll; sin errores nuevos de consola;
+      oscuro y 390 px sin desbordamiento.
+- [ ] Rollback en frío: con la versión anterior el gestor no muestra pie ni
+      recuento, filtra y ordena en cliente, sin errores.
+
+Queda del backlog original (no tocado en este lote): A1 (medir el scroll y
+valorar índice pegajoso o pasos), A2 (sombra del pie pegajoso), A6 (preview
+plegable), A7 (pie del modal), B1–B4, C1–C3, D1, D3, E2–E3, F2, G1–G2 y H1–H2.
+
 #### Lo que queda fuera de este documento
 
-- **Lógica y funcionalidad** (filtros nuevos, acciones en lote, flujos de
-  grupos): va antes que todo esto, por decisión del equipo.
+- **Lógica y funcionalidad**: entregada en el lote del 2026-12-01 (§7, «Lote del
+  gestor Web»); queda desplegar el `.gs` y pasar su checklist.
 - **El port al proyecto `main`**: entrega externa, ver §4 de este documento.
 - **Pruebas con lector de pantalla real** (NVDA/VoiceOver): no se han hecho; lo
   comprobado es el árbol de accesibilidad y medidas del DOM. Conviene una pasada
@@ -1899,8 +1972,11 @@ Severidades:
 
 1. **A1–A2 + B1–B3** (formulario: altura, pie pegajoso, errores asociados).
 2. **B4 + C1–C2** (confirmaciones: dos fugas, `alertdialog`, foco anidado).
-3. **A3–A7, D1–D3** (tablas, preview, tarjetas y feedback de carga).
-4. **E1–E3** (tema y consolidación de CSS), al final porque toca todo.
+3. **A6–A7, D1–D3** (preview, pie del modal, tarjetas y feedback de carga).
+4. **E2–E3** (consolidación de CSS), al final porque toca todo.
+
+> A3, A4, A5, E1 y F1 ya quedaron resueltos (ver el estado de cada ficha y el
+> lote del gestor Web de arriba).
 
 ## 8. Documentos absorbidos y cobertura
 
