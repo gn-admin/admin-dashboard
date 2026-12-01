@@ -363,7 +363,7 @@ const Dashboard = {
     set('mas-icon-acogidas', Icons.home);
     set('mas-icon-apadrinamientos', Icons.paw);
     set('refresh-btn', Icons.refresh);
-    set('tutorial-btn', Icons.helpCircle);
+    set('tutorial-btn-icon', Icons.helpCircle);
     set('profile-btn', Icons.user);
     set('mas-icon-adopciones', Icons.fileText);
     set('mas-icon-socios', Icons.users);
@@ -732,6 +732,7 @@ const Dashboard = {
       if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI();
     }
     if (typeof this.closeNotifPanel === 'function') this.closeNotifPanel();
+    if (typeof this.closeTopbarMenu === 'function') this.closeTopbarMenu();
   },
 
   updateUserUI() {
@@ -1392,6 +1393,13 @@ const Dashboard = {
       const panel = document.getElementById('notif-panel');
       if (!wrap || !panel || panel.hidden) return;
       if (!wrap.contains(e.target)) this.closeNotifPanel();
+    });
+    // El menú de acciones se cierra al elegir una opción o al pulsar fuera.
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('topbar-menu-wrap');
+      const panel = document.getElementById('topbar-menu');
+      if (!wrap || !panel || panel.hidden) return;
+      if (!wrap.contains(e.target) || e.target.closest('.topbar-menu-item')) this.closeTopbarMenu();
     });
     // Puntos del gráfico: la CSP bloquea onmouseenter/onfocus inline, así que el
     // tooltip se engancha por delegación (ratón y teclado).
@@ -2939,7 +2947,7 @@ const Dashboard = {
         const action = canToggleRecordatorio ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="toggleRecordatorio" data-arg0="${this._esc(it.ref.id)}">Hecho</button>` : `<span class="dash-action-wait">${this._esc(e.label)}</span>`;
         return `<div class="dash-action">
           <span class="dash-action-icon orange">${Icons.clock}</span>
-          <span class="dash-action-main"><span class="dash-action-title">${this._esc(it.titulo)}</span><span class="dash-action-sub">Vencimiento · ${this._esc(e.label)}</span></span>
+          <span class="dash-action-main"><span class="dash-action-title">${this._esc(it.titulo)}</span><span class="dash-action-sub">Vencimiento · ${this._esc(e.label)} · ${this._esc(this._autorRecordatorio(it.ref))}</span></span>
           ${action}
         </div>`;
       }
@@ -3118,7 +3126,7 @@ const Dashboard = {
     return items.map(it => {
       if (it.kind === 'vencimiento') {
         const e = this._estadoRecordatorio({ fecha: it.fecha, hecho: false });
-        return `<tr><td>${this._esc(it.titulo)}<div style="font-size:var(--text-xs);color:var(--gray-500)">Vencimiento</div></td><td><span class="estado-badge ${e.cls}">${e.label}</span></td><td style="white-space:nowrap"><button type="button" class="btn btn-outline-green btn-sm" data-action="toggleRecordatorio" data-arg0="${this._esc(it.ref.id)}">Hecho</button></td></tr>`;
+        return `<tr><td>${this._esc(it.titulo)}<div style="font-size:var(--text-xs);color:var(--gray-500)">Vencimiento · ${this._esc(this._autorRecordatorio(it.ref))}</div></td><td><span class="estado-badge ${e.cls}">${e.label}</span></td><td style="white-space:nowrap"><button type="button" class="btn btn-outline-green btn-sm" data-action="toggleRecordatorio" data-arg0="${this._esc(it.ref.id)}">Hecho</button></td></tr>`;
       }
       return `<tr style="cursor:pointer" data-action="openCuestionarioEnPagina" data-arg0="${it.surveyId}" data-arg1="${it.id}"><td>${this._esc(it.nombre)}<div style="font-size:var(--text-xs);color:var(--gray-500)">${this._esc(it.survey)}</div></td><td><span class="estado-badge ${this._estadoCls(it.estado)}">${this._estadoLabel(it.estado)}</span></td><td>${this._diasEspera(it.fecha)}</td></tr>`;
     }).join('');
@@ -3282,7 +3290,7 @@ const Dashboard = {
             <button type="button" class="notif-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="Marcar como hecho" aria-label="Marcar ${this._esc(r.titulo || 'recordatorio')} como hecho">${Icons.check}</button>
             <button type="button" class="notif-main notif-main--button" data-action="showRecordatorioForm" data-arg0="${this._esc(r.id)}">
               <span class="notif-title">${this._esc(r.titulo || 'Recordatorio')}</span>
-              <span class="notif-sub">${this._esc(e.label)}${r.notas ? ' · ' + this._esc(r.notas) : ''}</span>
+              <span class="notif-sub">${this._esc(e.label)} · ${this._esc(this._autorRecordatorio(r))}${r.notas ? ' · ' + this._esc(r.notas) : ''}</span>
             </button>
           </div>`;
         }).join('') : `<div class="notif-mini-empty">Sin recordatorios abiertos.</div>`}
@@ -3303,6 +3311,7 @@ const Dashboard = {
     const panel = document.getElementById('notif-panel');
     if (!panel) return;
     if (!panel.hidden) { this.closeNotifPanel(); return; }
+    if (typeof this.closeTopbarMenu === 'function') this.closeTopbarMenu();
     this._renderTopbarAlerts();
     panel.hidden = false;
     const btn = document.getElementById('notif-btn');
@@ -3315,6 +3324,28 @@ const Dashboard = {
     if (panel) panel.hidden = true;
     const btn = document.getElementById('notif-btn');
     if (btn) btn.setAttribute('aria-expanded', 'false');
+  },
+
+  toggleTopbarMenu() {
+    if (typeof document === 'undefined') return;
+    const panel = document.getElementById('topbar-menu');
+    if (!panel) return;
+    if (!panel.hidden) { this.closeTopbarMenu(); return; }
+    this.closeNotifPanel();
+    panel.hidden = false;
+    const btn = document.getElementById('topbar-menu-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  },
+
+  closeTopbarMenu(restoreFocus) {
+    if (typeof document === 'undefined') return;
+    const panel = document.getElementById('topbar-menu');
+    if (panel) panel.hidden = true;
+    const btn = document.getElementById('topbar-menu-btn');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) btn.focus();
+    }
   },
 
   notifGo(page) {
@@ -3350,7 +3381,7 @@ const Dashboard = {
       const detalle = e.label === fecha ? fecha : e.label + ' · ' + fecha;
       return `<div class="rec-row${hecho ? ' rec-row--done' : ''}">
         <button type="button" class="rec-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="${hecho ? 'Reabrir' : 'Marcar como hecho'}" aria-label="${hecho ? 'Reabrir' : 'Marcar como hecho'}: ${this._esc(r.titulo || 'recordatorio')}">${hecho ? Icons.checkCircle : Icons.check}</button>
-        <div class="rec-main"><div class="rec-title">${this._esc(r.titulo || 'Recordatorio')}</div><div class="rec-sub">${this._esc(detalle)}${r.notas ? ' · ' + this._esc(r.notas) : ''}</div></div>
+        <div class="rec-main"><div class="rec-title">${this._esc(r.titulo || 'Recordatorio')}</div><div class="rec-sub">${this._esc(detalle)}${r.notas ? ' · ' + this._esc(r.notas) : ''}</div><div class="rec-author">${this._esc(this._autorRecordatorio(r))}</div></div>
         <button type="button" class="rec-action" data-action="showRecordatorioForm" data-arg0="${this._esc(r.id)}" title="Editar" aria-label="Editar ${this._esc(r.titulo || 'recordatorio')}">${Icons.pencil}</button>
         ${puedeBorrar ? `<button type="button" class="rec-action rec-action--danger" data-action="deleteRecordatorio" data-arg0="${this._esc(r.id)}" title="Eliminar" aria-label="Eliminar ${this._esc(r.titulo || 'recordatorio')}">${Icons.trash}</button>` : ''}
       </div>`;
@@ -3393,6 +3424,12 @@ const Dashboard = {
     return Math.round((t - hoy) / 86400000);
   },
 
+  _autorRecordatorio(r) {
+    const autor = r && (r.creado_por || r.creador || r.autor);
+    const limpio = String(autor == null ? '' : autor).trim();
+    return limpio ? 'Creado por ' + limpio : 'Autor no registrado';
+  },
+
   _estadoRecordatorio(r) {
     if (!r) return { label: '—', cls: '' };
     if (r.hecho) return { label: 'Hecho', cls: 'aprobada' };
@@ -3425,6 +3462,18 @@ const Dashboard = {
       </form>`);
   },
 
+  _nuevoRecordatorio(titulo, fecha, notas) {
+    return {
+      id: 'rec_' + Date.now().toString(36),
+      titulo,
+      fecha,
+      notas,
+      hecho: false,
+      creado: new Date().toISOString(),
+      creado_por: this._usuarioActual()
+    };
+  },
+
   async saveRecordatorio(e) {
     e.preventDefault();
     const finGuardar = this._guardando(e.target);
@@ -3453,14 +3502,7 @@ const Dashboard = {
       this.showSnackbar('Recordatorio actualizado', 'success');
       return;
     }
-    const row = {
-      id: 'rec_' + Date.now().toString(36),
-      titulo,
-      fecha,
-      notas,
-      hecho: false,
-      creado: new Date().toISOString()
-    };
+    const row = this._nuevoRecordatorio(titulo, fecha, notas);
     this.recordatorios.push(row);
     this.saveLocal();
     this._apiCreateRow(() => API.createRecordatorio(row), { m: 'createRecordatorio', a: [row] });
@@ -11987,7 +12029,8 @@ if (typeof document !== 'undefined') {
     if (open('form-modal')) { Dashboard.closeFormModal(); return; }
     if (open('tutorial-modal')) { Dashboard.closeTutorial(); return; }
     if (open('profile-modal')) { Dashboard.closeProfile(); return; }
-    if (!document.getElementById('notif-panel')?.hidden) Dashboard.closeNotifPanel();
+    if (!document.getElementById('notif-panel')?.hidden) { Dashboard.closeNotifPanel(); return; }
+    if (!document.getElementById('topbar-menu')?.hidden) Dashboard.closeTopbarMenu(true);
   });
 }
 

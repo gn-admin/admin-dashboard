@@ -18,7 +18,7 @@ const Pwa = {
 
     const icon = (typeof Icons !== 'undefined' && Icons.download) || '';
     const setIcon = id => { const el = document.getElementById(id); if (el) el.innerHTML = icon; };
-    setIcon('pwa-install-btn');
+    setIcon('pwa-install-btn-icon');
     setIcon('pwa-login-install-icon');
 
     window.addEventListener('beforeinstallprompt', e => {

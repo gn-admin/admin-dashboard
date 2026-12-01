@@ -319,18 +319,36 @@
             </button>
             <div class="notif-panel" id="notif-panel" role="dialog" aria-label="Alertas del panel" hidden></div>
           </div>
-          <button type="button" id="theme-toggle" class="btn-icon theme-toggle" title="Activar modo oscuro" aria-label="Activar modo oscuro" aria-pressed="false">
-            <svg class="theme-icon theme-icon--moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            <svg class="theme-icon theme-icon--sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
-          </button>
-          <button type="button" id="pwa-install-btn" class="btn-icon pwa-install-btn" title="Instalar app" aria-label="Instalar app" style="display:none"></button>
           <button type="button" id="refresh-btn" class="btn-icon" title="Actualizar datos" aria-label="Actualizar datos" data-action="refreshData"></button>
-          <button type="button" id="tutorial-btn" class="btn-icon tutorial-btn" title="Guia de procesos" aria-label="Guia de procesos" data-action="showTutorial"></button>
           <span class="pending-sync-badge" style="display:none"></span>
           <span class="topbar-user-name" id="topbar-user-name"></span>
-          <button type="button" id="mobile-logout-btn" class="btn-icon mobile-logout-btn" title="Cerrar sesión" aria-label="Cerrar sesión">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          </button>
+          <div class="topbar-menu-wrap" id="topbar-menu-wrap">
+            <button type="button" id="topbar-menu-btn" class="btn-icon" title="Más acciones" aria-label="Más acciones" aria-haspopup="menu" aria-expanded="false" aria-controls="topbar-menu" data-action="toggleTopbarMenu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+            </button>
+            <div class="topbar-menu" id="topbar-menu" role="menu" aria-label="Más acciones" hidden>
+              <button type="button" id="theme-toggle" class="topbar-menu-item theme-toggle" role="menuitem" title="Activar modo oscuro" aria-label="Activar modo oscuro" aria-pressed="false">
+                <span class="topbar-menu-icon" aria-hidden="true">
+                  <svg class="theme-icon theme-icon--moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                  <svg class="theme-icon theme-icon--sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+                </span>
+                <span class="topbar-menu-text theme-label--light">Modo oscuro</span>
+                <span class="topbar-menu-text theme-label--dark">Modo claro</span>
+              </button>
+              <button type="button" id="tutorial-btn" class="topbar-menu-item tutorial-btn" role="menuitem" title="Guía de procesos" aria-label="Guía de procesos" data-action="showTutorial">
+                <span class="topbar-menu-icon" id="tutorial-btn-icon" aria-hidden="true"></span>
+                <span class="topbar-menu-text">Guía de procesos</span>
+              </button>
+              <button type="button" id="pwa-install-btn" class="topbar-menu-item pwa-install-btn" role="menuitem" title="Instalar app" aria-label="Instalar app" style="display:none">
+                <span class="topbar-menu-icon" id="pwa-install-btn-icon" aria-hidden="true"></span>
+                <span class="topbar-menu-text">Instalar app</span>
+              </button>
+              <button type="button" id="mobile-logout-btn" class="topbar-menu-item topbar-menu-item--danger mobile-logout-btn" role="menuitem" title="Cerrar sesión" aria-label="Cerrar sesión">
+                <span class="topbar-menu-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+                <span class="topbar-menu-text">Cerrar sesión</span>
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 

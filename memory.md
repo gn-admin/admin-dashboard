@@ -429,3 +429,22 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Verificación:** `node --check src/js/dashboard.js`; Playwright con API y auth simuladas (el login real ya se había comprobado) a 1440/768/390: badge 5, panel, alta/edición/hecho/borrado, voluntariado sin borrar, tesorería sin campana, móvil oculta y 0 errores de consola; `npm test` **1192/1192, 271 suites, 0 fallos**; `git diff --check` limpio. Capturas y script de la prueba en `test-results/` (ignorado por git).
 - **SW:** `CACHE_NAME` en `gn-encuestas-v428`.
 - **No se tocó** backend, `.gs`, datos ni `main`.
+
+## 2026-12-01 — Topbar compacto con menú de acciones
+
+- **Topbar:** en escritorio/tablet quedan alertas, actualizar y «Más acciones»; en móvil, actualizar y «Más acciones». El perfil sigue a la izquierda. El menú agrupa tema claro/oscuro, guía de procesos, instalar app (cuando el navegador lo permite) y cerrar sesión (solo móvil; en escritorio/tablet sigue en la barra lateral).
+- **Comportamiento:** `aria-expanded` en el botón, cierre al elegir una opción, al pulsar fuera o con Escape, y apertura excluyente con el panel de alertas. Se conservan los IDs de tema, PWA, tutorial y logout.
+- **Verificación:** `node --check` de dashboard/pwa/sw; `npm test` **1192/1192, 271 suites, 0 fallos**; `git diff --check` limpio. Sin revisión visual en navegador en este turno.
+- **SW:** `CACHE_NAME` en `gn-encuestas-v429`.
+- No se tocó backend, `.gs`, datos ni `main`.
+
+## 2026-12-01 — Revisión del topbar y autor de recordatorios
+
+- **Revisión visual:** Playwright con Firebase y API interceptadas en memoria a 1440×900, 768×1024 y 390×844, en claro y oscuro. Once comprobaciones por cada uno de los seis casos: controles por ancho, altura del topbar, sin desbordes, menú dentro del viewport y bajo el topbar, tema y guía, objetivos táctiles de 44 px, cierre de sesión solo en móvil, perfil visible, etiqueta del tema, Escape con retorno de foco y exclusividad con la campana. 0 fallos y 0 errores de consola.
+- **Correcciones:** el menú se solapaba 4 px con el borde inferior del topbar en escritorio/tablet (`top: calc(100% + 10px)`); pasa a 20 px. «Cerrar sesión» medía 42 px en móvil; sube a 44 px.
+- **Autor de recordatorios:** los nuevos guardan `creado_por` con `Dashboard._usuarioActual()`; campana, gestor, cola de acción y tabla de vencimientos muestran «Creado por …». Los registros anteriores muestran «Autor no registrado». Editar, marcar hecho o reabrir conserva el autor.
+- **Backend:** sin cambios. `appendToSheet`/`updateSheetRow` añaden la columna nueva al guardar la primera fila; no hace falta desplegar `.gs`.
+- **Tests:** 3 nuevos en `tests/dashboard.test.js` (menú del topbar; alta con autor; autor en campana y gestor, incluido el caso antiguo). `node --check` de dashboard/pwa/sw y `npm test` → **1195/1195, 273 suites, 0 fallos**; `git diff --check` limpio.
+- **Capturas/guion:** `test-results/verify-topbar.mjs` y `test-results/topbar-*.png` (ignorados por git).
+- **SW:** `CACHE_NAME` en `gn-encuestas-v430`.
+- No se tocó backend, `.gs`, datos ni `main`.
