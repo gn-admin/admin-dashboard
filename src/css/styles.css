@@ -3123,6 +3123,97 @@ select.form-input {
   -webkit-backdrop-filter: none;
 }
 
+/* La guía «Ir al contrato» no debe dejar el título bajo la barra fija. */
+.contrato-seccion {
+  scroll-margin-top: 84px;
+}
+
+/* Elección de cómo formalizar el contrato dentro de la fase de Contrato. */
+.contrato-eleccion {
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.contrato-eleccion-title {
+  width: 100%;
+  margin: 0 0 2px;
+  padding: 0;
+  color: var(--gray-700);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.contrato-eleccion-hint {
+  margin: 0 0 4px;
+  color: var(--gray-500);
+  font-size: var(--text-xs);
+}
+
+.contrato-eleccion-opcion {
+  gap: 12px;
+}
+
+.contrato-eleccion .decision-option {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--gray-50);
+  transition: border-color var(--transition-base), background var(--transition-base), box-shadow var(--transition-base);
+}
+
+.contrato-eleccion .decision-option:hover {
+  border-color: var(--primary);
+  background: var(--primary-lighter);
+}
+
+.contrato-eleccion .decision-option:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.contrato-eleccion .decision-option:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-lighter);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.contrato-eleccion .decision-option input {
+  accent-color: var(--primary);
+}
+
+.contrato-eleccion-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .contrato-eleccion-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+html[data-theme="dark"] .contrato-eleccion-title {
+  color: var(--ui-ink);
+}
+
+html[data-theme="dark"] .contrato-eleccion .decision-option {
+  background: #0f1a13;
+}
+
+html[data-theme="dark"] .contrato-eleccion .decision-option:hover,
+html[data-theme="dark"] .contrato-eleccion .decision-option:has(input:checked) {
+  border-color: #2f8f58;
+  background: #14301f;
+  box-shadow: inset 0 0 0 1px #2f8f58;
+}
+
 /* Subida manual del contrato firmado en PDF: no exige firma ni datos. */
 .contrato-pdf-drop {
   display: flex;

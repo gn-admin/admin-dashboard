@@ -720,7 +720,7 @@ const Dashboard = {
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
         showPruebaForm: 'adopciones', savePrueba: 'adopciones',
         showContratoForm: 'adopciones', saveContrato: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones',
-        showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones',
+        showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', continuarContrato: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
@@ -9760,7 +9760,7 @@ const Dashboard = {
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoIdentidad" data-arg0="${p.id}">${Icons.pencil} Foto / nombre</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="anularContrato" data-arg0="${p.id}">${Icons.xCircle} Anular firma</button>
         </div>`);
-    return `<div class="detail-section"><div class="detail-section-title">${Icons.fileText} Contrato de adopcion</div>
+    return `<div class="detail-section contrato-seccion" id="contrato-${p.id}"><div class="detail-section-title">${Icons.fileText} Contrato de adopcion</div>
       ${firmado ? `
         <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge aprobada">Contrato firmado</span>${soloPdf ? ' · PDF subido' : ''} · ${this._fmtFecha(contrato.fecha)}</div></div>
         <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(contrato.f1_nombre) || '—'}${contrato.f1_email ? ` · ${this._esc(contrato.f1_email)}` : ''}</div></div>
@@ -9770,8 +9770,16 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">${soloPdf ? 'PDF firmado' : 'PDF firmado (escaneado)'}</div><div class="detail-answer">${pdfFirmado}</div></div>
         ${accionesFirmado}`
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'}</div></div>
-        ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Puedes continuar con nuestro protocolo o cerrar el caso y ceder la contratación.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
-        ${cerrado ? '' : `<div style="padding:0 16px 4px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button><button type="button" class="btn btn-outline-green btn-sm" data-action="showSubirContratoForm" data-arg0="${p.id}">${Icons.upload} Subir contrato firmado (PDF)</button></div><div class="detail-section-note" style="margin:0 16px 16px">Si el contrato ya está firmado en papel o lo aporta el Ayuntamiento, súbelo: no hace falta rellenar los datos ni firmar en pantalla.</div>`}`}
+        ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Si la contratación la asume el Ayuntamiento, ciérrala aquí. Si seguís con nuestro protocolo, elige abajo cómo formalizar el contrato.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
+        ${cerrado ? '' : (adelantado
+          ? `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button></div>`
+          : `<fieldset class="contrato-eleccion" id="contrato-eleccion-${p.id}">
+              <legend class="contrato-eleccion-title">¿Cómo quieres formalizar el contrato?</legend>
+              <p class="contrato-eleccion-hint">Elige una opción y pulsa Continuar.</p>
+              <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="pdf"><span><b>Subir el PDF ya firmado</b><small>Contrato en papel o aportado por el Ayuntamiento. No hay que rellenar datos ni firmar en pantalla.</small></span></label>
+              <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="crear" checked><span><b>Crear y firmar ahora</b><small>Se rellenan los datos del contrato y se firma en pantalla.</small></span></label>
+              <div class="contrato-eleccion-actions"><button type="button" class="btn btn-primary btn-sm" data-action="continuarContrato" data-arg0="${p.id}">${Icons.arrowRight} Continuar</button></div>
+            </fieldset>`)}`}
     </div>`;
   },
 
@@ -10595,7 +10603,7 @@ const Dashboard = {
   _faseGuia(p, contrato) {
     const fase = p && p.fase;
     if (fase === 'Contrato') {
-      if (!contrato) return { tono: 'warning', title: 'Firma pendiente', text: 'El contrato es obligatorio para continuar. Fírmalo en la sección Contrato.', cta: 'contrato', ctaLabel: 'Firmar contrato' };
+      if (!contrato) return { tono: 'warning', title: 'Firma pendiente', text: 'Elige en la sección Contrato si subes el PDF ya firmado o creas el contrato ahora.', cta: 'contratoOpciones', ctaLabel: 'Ir al contrato' };
       // El PDF subido ya es el documento firmado: no se ofrece generar ni
       // enviar un contrato nuevo con datos que quizá no se rellenaron.
       if (this._contratoPdfSubido(contrato)) {
@@ -10625,7 +10633,7 @@ const Dashboard = {
   },
 
   _faseCtaAction(cta) {
-    const map = { contrato: 'showContratoForm', entrega: 'showEntregaForm', prueba: 'showPruebaForm', seguimiento: 'showSeguimientoForm', email: 'showContratoEmailForm' };
+    const map = { contrato: 'showContratoForm', contratoOpciones: 'irAContrato', entrega: 'showEntregaForm', prueba: 'showPruebaForm', seguimiento: 'showSeguimientoForm', email: 'showContratoEmailForm' };
     return map[cta] || 'viewAdopcion';
   },
 
@@ -11266,6 +11274,13 @@ const Dashboard = {
     };
   },
 
+  continuarContrato(adopcionId) {
+    const box = document.getElementById('contrato-eleccion-' + adopcionId);
+    const elegida = box ? box.querySelector('input[name="contrato-formalizar"]:checked') : null;
+    if (elegida && elegida.value === 'pdf') this.showSubirContratoForm(adopcionId);
+    else this.showContratoForm(adopcionId);
+  },
+
   showSubirContratoForm(adopcionId) {
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
@@ -11453,6 +11468,11 @@ const Dashboard = {
   _contratoImporte(valor, porDefecto) {
     const n = parseFloat(String(valor == null ? '' : valor).replace(',', '.'));
     return Number.isFinite(n) && n >= 0 ? n : porDefecto;
+  },
+
+  irAContrato(id) {
+    const el = document.getElementById('contrato-' + id);
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
 
   showContratoForm(adopcionId) {
