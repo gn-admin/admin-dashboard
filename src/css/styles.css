@@ -8775,6 +8775,9 @@ body.pwa-modal-open {
   border-radius: 12px;
   background: var(--surface);
 }
+.animal-picker-list[hidden] {
+  display: none;
+}
 
 .animal-picker-option {
   display: flex;

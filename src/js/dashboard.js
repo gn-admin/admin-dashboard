@@ -5045,10 +5045,10 @@ const Dashboard = {
     const animalPickerHtml = totalOpciones ? `
         <div class="animal-picker" data-picker-key="${selKey}">
           <div class="animal-picker-search">${Icons.search}
-            <input type="search" id="asg-animal-buscar-${selKey}" class="form-input" placeholder="Buscar por nombre, raza, especie o camada" autocomplete="off" aria-label="Buscar animal disponible" aria-controls="asg-animal-opciones-${selKey}" data-input="filtrarAnimalAsignacion" data-picker-key="${selKey}">
+            <input type="search" id="asg-animal-buscar-${selKey}" class="form-input" placeholder="Buscar por nombre, raza, especie o camada" autocomplete="off" aria-label="Buscar animal disponible" aria-controls="asg-animal-opciones-${selKey}" aria-expanded="false" data-input="filtrarAnimalAsignacion" data-focus="abrirPickerAnimalAsignacion" data-action="abrirPickerAnimalAsignacion" data-arg0="${selKey}" data-picker-key="${selKey}">
           </div>
           <input type="hidden" id="asg-animal-${selKey}" value="">
-          <div class="animal-picker-list" id="asg-animal-opciones-${selKey}" role="listbox" aria-label="Animales disponibles">
+          <div class="animal-picker-list" id="asg-animal-opciones-${selKey}" role="listbox" aria-label="Animales disponibles" hidden>
             ${opcionesAnimal.map(o => `<button type="button" class="animal-picker-option" role="option" aria-selected="false" data-action="elegirAnimalAsignacion" data-arg0="${surveyId}" data-arg1="${responseId}" data-arg2="${this._esc(o.value)}" data-buscar="${this._esc(String(o.label).toLowerCase())}"><span class="animal-picker-option-label">${this._esc(o.label)}</span><span class="animal-picker-option-check" aria-hidden="true">${Icons.check}</span></button>`).join('')}
           </div>
           <div class="animal-picker-empty" hidden>Sin coincidencias. Prueba con otro nombre, raza o camada.</div>
@@ -5068,6 +5068,26 @@ const Dashboard = {
 
   // Marca el animal elegido sin cerrar la lista: se ve la selección y se
   // puede cambiar sin volver a buscar.
+  abrirPickerAnimalAsignacion(inputOrKey) {
+    let selKey = '';
+    let input = null;
+    if (typeof inputOrKey === 'string') {
+      selKey = inputOrKey;
+      input = (typeof document !== 'undefined') ? document.getElementById('asg-animal-buscar-' + selKey) : null;
+    } else if (inputOrKey && inputOrKey.dataset) {
+      input = inputOrKey;
+      selKey = input.dataset.pickerKey || '';
+    } else if (typeof document !== 'undefined' && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.pickerKey) {
+      input = document.activeElement;
+      selKey = input.dataset.pickerKey;
+    }
+    const lista = (typeof document !== 'undefined') ? document.getElementById('asg-animal-opciones-' + selKey) : null;
+    if (lista) lista.hidden = false;
+    const buscador = input && (typeof input.getAttribute === 'function') ? input : ((typeof document !== 'undefined') ? document.getElementById('asg-animal-buscar-' + selKey) : null);
+    if (buscador) buscador.setAttribute('aria-expanded', 'true');
+    this.filtrarAnimalAsignacion(buscador || input);
+  },
+
   elegirAnimalAsignacion(surveyId, responseId, value) {
     const selKey = surveyId + '-' + responseId;
     const hidden = document.getElementById('asg-animal-' + selKey);
@@ -5083,18 +5103,23 @@ const Dashboard = {
     });
     const elegido = document.getElementById('asg-animal-elegido-' + selKey);
     if (elegido) elegido.textContent = etiqueta || 'Ningún animal elegido';
-    // Se mantiene el filtro: la opcion marcada sigue a la vista y no se pierde
-    // la busqueda que se acaba de escribir.
+    // Se vuelve a plegar al elegir, conservando la búsqueda y la selección.
+    if (lista) lista.hidden = true;
+    const buscador = document.getElementById('asg-animal-buscar-' + selKey);
+    if (buscador) buscador.setAttribute('aria-expanded', 'false');
   },
 
   // Filtro sin mayúsculas ni tildes: «canela» encuentra «Canela» y «camada»
   // sigue encontrando «Camada Luna».
   filtrarAnimalAsignacion(input) {
     if (!input) return;
-    const selKey = input.dataset.pickerKey || '';
+    const selKey = (input.dataset && input.dataset.pickerKey) || '';
     const lista = document.getElementById('asg-animal-opciones-' + selKey);
     if (!lista) return;
-    const q = this._normBusqueda(input.value.trim());
+    lista.hidden = false;
+    const buscador = input && input.getAttribute ? input : document.getElementById('asg-animal-buscar-' + selKey);
+    if (buscador) buscador.setAttribute('aria-expanded', 'true');
+    const q = this._normBusqueda(buscador ? buscador.value.trim() : (input ? String(input.value || '').trim() : ''));
     let visibles = 0;
     lista.querySelectorAll('.animal-picker-option').forEach(op => {
       const coincide = !q || this._normBusqueda(op.getAttribute('data-buscar') || '').includes(q);
