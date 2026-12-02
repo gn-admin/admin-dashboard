@@ -184,7 +184,7 @@ const Dashboard = {
       // que un lote de 12 tarda más que las 12 llamadas en paralelo: se piden
       // en lotes de 4 lanzados a la vez (12 listas = 3 ejecuciones, ~4 s).
       const lotes = [];
-      for (let i = 0; i < agrupables.length; i += 4) lotes.push(agrupables.slice(i, i + 4));
+      for (let i = 0; i < agrupables.length; i += 5) lotes.push(agrupables.slice(i, i + 5));
       const promesa = (async () => {
         try {
           const respuestas = await Promise.all(lotes.map(lote => API.getListas(lote)));
@@ -249,14 +249,11 @@ const Dashboard = {
         this._surveyIds().forEach(sid => this._loadResponses(sid).catch(() => {}));
       }).catch(() => {});
     }
-    // No se precargan las 12 listas al entrar: competían por el cupo de
-    // conexiones del navegador (6 por host) con lo que el home necesita pintar.
-    // Cada pantalla carga lo suyo al abrirse (cache + deduplicación) y
-    // `refreshData` fuerza red cuando hace falta. Solo se adelanta `grupos`,
-    // que es lo único que necesita Animales y no llega con el home.
-    if (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('animales')) {
-      this._precargaDiferida(['grupos']);
-    }
+    // No se precargan listas al entrar: competían por el cupo de conexiones
+    // del navegador (6 por host) con lo que el home necesita pintar. Cada
+    // pantalla carga lo suyo al abrirse (cache + deduplicación) y `refreshData`
+    // fuerza red cuando hace falta. `grupos`, `documentos`, `contratos`,
+    // `candidaturas` y `seguimientos` solo se piden en sus páginas.
   },
 
   // Calienta listas secundarias cuando el navegador está libre, de una en una,
@@ -2385,7 +2382,9 @@ const Dashboard = {
     if (puede('donaciones')) keys.push('gastos', 'donaciones');
     if (puede('almacen')) keys.push('inventario');
     if (puede('socios')) keys.push('socios');
-    if (puede('adopciones')) keys.push('contratos', 'candidaturas', 'adopciones', 'seguimientos');
+    // `contratos`, `candidaturas` y `seguimientos` solo los usan las páginas de
+    // adopciones y acogidas: se cargan al abrirlas, no en el arranque.
+    if (puede('adopciones')) keys.push('adopciones');
     if (puede('acogidas') || puede('acogidas-activas')) keys.push('acogidas');
     if (puede('actividad')) keys.push('actividad');
     if (keys.length) await this._ensureListas(keys, force);
@@ -2430,7 +2429,9 @@ const Dashboard = {
     const apadActivos = (this.apadrinamientos || []).filter(p => p.estado === 'activo');
     const apadEuros = this._totalAportes(this.apadrinamientos);
     const solNuevas = this._cuentaMes(activas, r => r.fecha_creacion);
-    const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
+    // Los casos de adopción ya vienen en el lote del home; los contratos se
+    // cargan al abrir Adopciones, así que el KPI no depende de ellos.
+    const adopMes = this._cuentaMes(this.adopciones, p => p.fecha);
     const donMes = this._sumaMes(this.donaciones, d => d.fecha, d => d.importe);
     const gastoMes = this._sumaMes(this.gastos, g => g.fecha, g => g.importe);
     const balance = donMes.cur - gastoMes.cur;
@@ -2748,7 +2749,7 @@ const Dashboard = {
     const familiasLibres = (this.familias || []).filter(f => f.capacidad === 'Libre').length;
     const tareas = (this.recordatorios || []).filter(r => !r.hecho);
     const vencidos = tareas.filter(r => (this._diasHasta(r.fecha) ?? 99) < 0).length;
-    const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
+    const adopMes = this._cuentaMes(this.adopciones, p => p.fecha);
     const prioridad = [...animales.filter(a => this._esPrioritario(a)), ...enAcogida];
     const avisosAdopcion = this._adopcionAvisos(5);
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
