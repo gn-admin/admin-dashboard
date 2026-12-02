@@ -4014,12 +4014,39 @@ const Dashboard = {
 
   _idsSeleccionados(surveyId) { return Array.from(this._selDe(surveyId)); },
 
+  _modoSeleccionActivo(surveyId) {
+    this._modoSeleccion = this._modoSeleccion || {};
+    return !!this._modoSeleccion[surveyId];
+  },
+
+  // La seleccion multiple es un modo aparte: por defecto el listado sirve para
+  // abrir fichas y no muestra casillas. «Cambiar estado» lo enciende y saca la
+  // barra de acciones en lote; al apagarlo se limpia la seleccion.
+  toggleModoSeleccion(btn, surveyId) {
+    const activo = !this._modoSeleccionActivo(surveyId);
+    this._modoSeleccion[surveyId] = activo;
+    if (!activo) this._selDe(surveyId).clear();
+    if (typeof document !== 'undefined') {
+      const bar = document.getElementById('bulk-bar-' + surveyId);
+      if (bar) bar.hidden = !activo;
+      const lista = document.getElementById('response-list-' + surveyId);
+      if (lista) lista.classList.toggle('is-selecting', activo);
+      const boton = (btn && btn.isConnected) ? btn : document.querySelector('[data-action="toggleModoSeleccion"][data-arg0="' + surveyId + '"]');
+      if (boton) {
+        boton.classList.toggle('is-active', activo);
+        boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        boton.innerHTML = Icons.check + (activo ? ' Cancelar' : ' Cambiar estado');
+      }
+    }
+    this._pintarSeleccion(surveyId);
+  },
+
   _bulkBarHtml(surveyId) {
     // Misma puerta que el botón de la ficha: la lista negra solo la escribe un
     // admin (Code.gs la marca adminOnly).
     const puedeBlacklist = typeof this._rolActual === 'function' && this._rolActual() === 'admin';
-    return `<div class="bulk-bar is-empty" id="bulk-bar-${surveyId}">
-      <span class="bulk-hint">Marca solicitudes para actuar en lote</span>
+    return `<div class="bulk-bar is-empty" id="bulk-bar-${surveyId}"${this._modoSeleccionActivo(surveyId) ? '' : ' hidden'}>
+      <span class="bulk-hint">Ninguna seleccionada</span>
       <span class="bulk-count" aria-live="polite">0 seleccionadas</span>
       <button type="button" class="btn btn-sm btn-outline-green bulk-all" data-action="selectAllResponses" data-pass="el" data-arg0="${surveyId}">Seleccionar todas</button>
       <div class="bulk-actions">
@@ -4101,6 +4128,8 @@ const Dashboard = {
     }
     const fallos = ids.length - ok;
     this._selDe(surveyId).clear();
+    // Tras una accion en lote se vuelve al listado normal.
+    if (this._modoSeleccion) this._modoSeleccion[surveyId] = false;
     this._repintarListaEncuesta(surveyId);
     this.showSnackbar(ok + (ok === 1 ? ' solicitud descartada' : ' solicitudes descartadas') + (fallos ? ' · ' + fallos + ' con error' : ''), fallos ? 'warning' : 'success');
   },
@@ -4143,9 +4172,9 @@ const Dashboard = {
           ]
         })}
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onEncuestaSearchInput" data-survey="${surveyId}"></div><div class="filter-row"><select aria-label="Filtrar por estado" data-change="onEncuestaFilterChange" data-cpass="el" data-survey="${surveyId}"><option value="">Todos</option><option value="pendiente">Pendientes</option><option value="en_proceso">En proceso</option><option value="aprobada">Aprobadas</option><option value="descartada">Descartadas</option></select></div></div>
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar</button></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><div class="list-header-actions"><button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar</button></div></div>
         ${this._bulkBarHtml(surveyId)}
-        <div class="response-list" id="response-list-${surveyId}">${this._renderResponseList(responses,surveyId)}</div>
+        <div class="response-list${this._modoSeleccionActivo(surveyId) ? ' is-selecting' : ''}" id="response-list-${surveyId}">${this._renderResponseList(responses,surveyId)}</div>
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(document.getElementById('response-list-' + surveyId));
@@ -4217,15 +4246,26 @@ const Dashboard = {
     const sections=this._buildSections(r,surveyId);
     const e=this.getEstado(r.id, surveyId);
     const devolucionBanner = e==='descartada' ? this._devolucionSolicitudBanner(surveyId, responseId) : '';
+    // La nota del paso a En proceso se ve arriba, para decidir si aprobar sin
+    // tener que bajar a la linea temporal; ya aprobada, deja a la vista la
+    // ultima nota (por ejemplo, la de la asignacion).
+    const notasSolicitud = this._notasDe(surveyId + '::' + responseId);
+    const ultimaNota = (e === 'en_proceso' || e === 'aprobada') && notasSolicitud.length ? notasSolicitud[notasSolicitud.length - 1] : null;
+    const notaDestacada = ultimaNota ? `<div class="solicitud-nota-destacada${e === 'en_proceso' ? ' is-decision' : ''}">
+        <div class="solicitud-nota-cabecera"><span class="solicitud-nota-etiqueta">${e === 'en_proceso' ? 'Última nota · revisar antes de aprobar' : 'Última nota de la solicitud'}</span><span class="solicitud-nota-meta">${this._esc(ultimaNota.autor || 'Nota anterior')}${ultimaNota.fecha ? ' · ' + this._fmtFecha(ultimaNota.fecha) : ''}</span></div>
+        <div class="solicitud-nota-texto">${this._esc(ultimaNota.texto)}</div>
+      </div>` : '';
     const pageMap={'pre-adopcion-perros':'encuestas-perros','pre-adopcion-gatos':'encuestas-gatos','pre-acogida':'encuestas-acogida'};
     const pageId=pageMap[surveyId]||surveyId;
     const cands=this._candidaturasDe(surveyId, responseId);
+    const asig = cands.length ? !!cands[0].animal_id : false;
     const blacklistBtn = typeof this._btnListaNegraSolicitud === 'function' ? this._btnListaNegraSolicitud(surveyId, r.id, !!blMatch) : '';
     const candCls={en_lista:'',elegido:'aprobada',descartado:'descartada'};
     const actionButtons = e==='descartada'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.check} Restaurar</button>`
       : e==='aprobada'
-        ? `<button type="button" class="btn btn-sm btn-outline-green" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} Reabrir</button>
+        ? `${!asig ? `<button type="button" class="btn btn-primary btn-sm" data-action="showAssignForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Asignar animal</button>` : ''}
+           <button type="button" class="btn btn-sm btn-outline-green" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} Reabrir</button>
            <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
         : e==='en_proceso'
           ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarEncuesta" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Aprobar</button>
@@ -4234,8 +4274,6 @@ const Dashboard = {
           : `<button type="button" class="btn btn-primary btn-sm" data-action="showEnProcesoForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.arrowRight} En proceso</button>
              <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`;
     const candHtml = cands.length ? `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${Icons.users} Candidaturas</div>${cands.map(c=>`<div class="detail-field"><div class="detail-question">${c.tipo==='acogida'?'Acogida':'Adopción'}</div><div class="detail-answer">${c.animal_id?`${this._esc(this._animalName(c.animal_id))} · `:''}<span class="estado-badge ${candCls[c.estado]||''}">${c.estado==='en_lista'?'En lista':c.estado}</span> · desde ${c.fecha ? this._fmtFecha(c.fecha) : '—'}</div></div>`).join('')}</div>` : '';
-    const asig = cands.length ? !!cands[0].animal_id : false;
-    const assignBox = e==='aprobada' && !asig ? `<div class="detail-section"><div class="detail-section-title">${Icons.arrowRight} Asignar animal${cands[0]&&cands[0].tipo==='acogida'?' y familia':''}</div><div id="assign-box-${responseId}" style="min-height:70px"><div class="page-loader"><div class="spinner"></div><p>Cargando animales...</p></div></div></div>` : '';
     const surveyName = ((this.surveys || []).find(s => s.id === surveyId) || {}).name || surveyId;
     const iniciales = this._esc(((r.nombre || '')[0] || '') + ((r.apellidos || '')[0] || '')) || '?';
     this._showDetail(pageId, (r.nombre||'')+' '+(r.apellidos||''), `
@@ -4253,18 +4291,16 @@ const Dashboard = {
       </div>
       <div class="detail-actions-wrap">
         ${actionButtons}
-        <button type="button" class="btn btn-sm detail-actions-note" data-action="showNotaRapidaForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.pencil} Nota</button>
         ${blacklistBtn}
         <button type="button" class="btn btn-sm detail-actions-pdf" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
       </div>
       ${blBanner}
       ${devolucionBanner}
+      ${notaDestacada}
       ${e==='aprobada'?`<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span>${asig?'Solicitud aprobada · Animal asignado: '+this._esc(this._animalName(cands[0].animal_id))+'.':'Solicitud aprobada: asigna un animal para continuar.'}</span></div>`:''}
-      ${assignBox}
       ${this._seccionesHtml(sections)}
       ${candHtml}
       ${this._notasFichaHtml(surveyId, r.id)}`, detailKey);
-    if (e==='aprobada' && !asig) this._renderAssignForm(surveyId, responseId);
   },
 
   // HTML de las secciones de un cuestionario, ya escapeado. El PDF escapa por
@@ -4933,6 +4969,19 @@ const Dashboard = {
     setTimeout(() => clearInterval(iv), 6000);
   },
 
+  // La asignacion vive en un modal: la ficha queda limpia y el formulario no
+  // empuja el cuestionario hacia abajo.
+  async showAssignForm(surveyId, responseId) {
+    const r = (this.responses[surveyId] || []).find(x => x.id === responseId);
+    if (!r) { this.showSnackbar('Solicitud no encontrada', 'warning'); return; }
+    if (this.getEstado(responseId, surveyId) !== 'aprobada') { this.showSnackbar('La solicitud no esta aprobada', 'warning'); return; }
+    const cands = this._candidaturasDe(surveyId, responseId);
+    if (cands.length && cands[0].animal_id) { this.showSnackbar('Ya hay un animal asignado', 'warning'); return; }
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    this.showFormModal('Asignar animal' + (nombre ? ' · ' + nombre : ''), `<div id="assign-box-${responseId}" class="assign-modal-body"><div class="page-loader"><div class="spinner"></div><p>Cargando animales...</p></div></div>`);
+    await this._renderAssignForm(surveyId, responseId);
+  },
+
   async _renderAssignForm(surveyId, responseId) {
     try {
       await Promise.all([
@@ -5002,9 +5051,11 @@ const Dashboard = {
       <div class="detail-field"><div class="detail-question">Animal disponible</div>${animalPickerHtml}</div>
       <div class="detail-field"><div class="detail-question">Fecha de inicio del caso</div><input type="date" id="asg-fecha-${selKey}" class="form-input" value="${this._hoyInput()}"></div>
       ${needsFam ? `<div class="detail-field"><div class="detail-question">Familia de acogida</div><select id="asg-familia-${selKey}" class="form-input">${fams.length ? fams.map(f=>`<option value="${f.id}">${this._esc(f.nombre)}${f.ubicacion?' · '+this._esc(f.ubicacion):''}</option>`).join('') : `<option value="">(Sin familias libres)</option>`}</select></div>` : ''}
-      <div style="padding:12px 0 0;border-top:1px solid var(--gray-100);margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary btn-sm" ${totalOpciones?'':'disabled'} data-action="asignarCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.checkCircle} Asignar animal</button>
+      <div class="detail-field"><div class="detail-question">Nota de la asignación</div><textarea id="asg-nota-${selKey}" class="form-input" rows="3" placeholder="Entrega, acuerdo con la familia, observaciones..."></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Opcional: quedará en las notas de la solicitud con la fecha de inicio.</div></div>
+      <div class="form-actions">
         ${needsFam ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="crearFamiliaCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.plus} Crear familia</button>` : ''}
+        <button type="button" class="btn btn-sm" data-action="closeFormModal">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" ${totalOpciones?'':'disabled'} data-action="asignarCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.checkCircle} Asignar animal</button>
       </div>`;
   },
 
@@ -5100,6 +5151,11 @@ const Dashboard = {
     c.estado = 'elegido';
     this.saveLocal();
     await this._updateLocalYApi('candidaturas', c);
+    // La nota de la asignacion entra en la linea temporal con la fecha de
+    // inicio, y la ficha ya aprobada la muestra arriba.
+    const notaAsignacion = (document.getElementById('asg-nota-' + selKey)?.value || '').trim();
+    if (notaAsignacion) await this.agregarNota(surveyId, responseId, notaAsignacion, fechaInicio);
+    this.closeFormModal();
     this.viewDetail(surveyId, responseId);
     this._regLog(c.tipo === 'acogida' ? 'acogida' : 'adopcion', (c.tipo === 'acogida' ? 'Caso de acogida' : 'Candidato asignado') + ': ' + a.nombre + (c.tipo === 'acogida' && familiaId ? ' a familia' : ''), 'candidatura', c.id);
     this.showSnackbar('Candidato asignado. Caso creado.', 'success');
@@ -5334,36 +5390,6 @@ const Dashboard = {
     const key = kind + '::' + id;
     const lista = this._notasDe(key).filter(n => String(n.id) !== String(notaId));
     return this._notasPersistir(key, lista);
-  },
-
-  // Nota suelta desde la barra de acciones de la ficha: evita bajar hasta la
-  // linea temporal del final solo para apuntar una llamada o una visita.
-  showNotaRapidaForm(kind, id) {
-    const r = (this.responses[kind] || []).find(x => x.id === id);
-    const nombre = r ? ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() : '';
-    this.showFormModal('Añadir nota' + (nombre ? ' · ' + nombre : ''), `
-      <form data-submit="guardarNotaRapida" data-sarg0="${this._esc(kind)}" data-sarg1="${this._esc(id)}">
-        <div class="form-group"><label for="nr-fecha">Fecha de la nota *</label><input type="date" id="nr-fecha" value="${this._hoyInput()}" required></div>
-        <div class="form-group"><label for="nr-nota">Nota *</label><textarea id="nr-nota" rows="4" placeholder="Llamada, visita, acuerdo..." required></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Se guarda con tu usuario y la fecha indicada.</div></div>
-        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar nota</button></div>
-      </form>`);
-  },
-
-  async guardarNotaRapida(e, kind, id) {
-    e.preventDefault();
-    const finGuardar = this._guardando(e.target);
-    if (!finGuardar) return;
-    const fecha = (document.getElementById('nr-fecha')?.value || '').trim() || this._hoyInput();
-    const texto = document.getElementById('nr-nota')?.value || '';
-    if (!String(texto).trim()) { finGuardar(); document.getElementById('nr-nota')?.focus(); return; }
-    const ok = await this.agregarNota(kind, id, texto, fecha);
-    finGuardar();
-    if (!ok) return;
-    this.closeFormModal();
-    this._notasRepintar(kind, id, 'main');
-    const panel = document.getElementById(this._notasCtxId(kind, id, 'main'));
-    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    this.showSnackbar('Nota añadida', 'success');
   },
 
   _notasCtxId(kind, id, ctx) {

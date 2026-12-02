@@ -242,6 +242,7 @@ async saveBulkBlacklist(e, surveyId) {
   if (ok) this.saveLocal();
   this.closeFormModal();
   if (typeof this._selDe === 'function') this._selDe(surveyId).clear();
+  if (this._modoSeleccion) this._modoSeleccion[surveyId] = false;
   if (typeof this._repintarListaEncuesta === 'function') this._repintarListaEncuesta(surveyId);
   if (ok) this._regLog('blacklist', 'Anadidos a lista negra desde solicitudes: ' + ok + (notas ? ' · ' + notas : ''), 'blacklist', '');
   const extra = (fallos ? ' · ' + fallos + ' con error' : '') + (omitidas ? ' · ' + omitidas + ' omitidas' : '');

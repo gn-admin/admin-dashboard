@@ -1619,6 +1619,11 @@ body {
   display: none;
 }
 
+/* Sin selección no queda una fila vacía de acciones en móvil. */
+.bulk-bar.is-empty .bulk-actions {
+  display: none;
+}
+
 .bulk-clear {
   background: transparent;
   border: 0;
@@ -1711,6 +1716,75 @@ body {
   background: var(--primary-lighter);
 }
 
+/* Sin modo selección el listado es para abrir fichas: la casilla y su raíl no
+   se pintan. «Cambiar estado» enciende el modo y entonces aparecen. */
+.response-list:not(.is-selecting) .response-select-wrap {
+  display: none;
+}
+
+.bulk-bar[hidden] {
+  display: none;
+}
+
+.seleccion-toggle.is-active {
+  background: var(--primary-lighter);
+  border-color: var(--primary);
+  color: var(--primary-hover);
+}
+
+.response-list.is-selecting .response-select-wrap {
+  display: flex;
+}
+
+/* Última nota a la vista en la ficha: en En proceso sirve para decidir si
+   aprobar; ya aprobada, deja a la vista la nota de la asignación. */
+.solicitud-nota-destacada {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.solicitud-nota-destacada.is-decision {
+  border-color: var(--primary);
+  border-left-color: var(--primary-hover);
+  background: var(--primary-lighter);
+}
+
+.solicitud-nota-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+.solicitud-nota-etiqueta {
+  color: var(--primary-hover);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.solicitud-nota-meta {
+  color: var(--gray-500);
+  font-size: var(--text-xs);
+}
+
+.solicitud-nota-texto {
+  color: var(--gray-800);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.assign-modal-body {
+  min-height: 80px;
+}
+
 @media (max-width: 639px) {
   .detail-actions-pdf {
     margin-left: 0;
@@ -1726,7 +1800,9 @@ body {
     row-gap: 8px;
   }
   .bulk-hint {
-    flex-basis: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--text-xs);
   }
   /* Dos filas: contador + seleccionar todas, y las tres acciones en una línea.
      Objetivos táctiles de 40 px: en móvil los btn-sm se quedan cortos. */
@@ -8174,20 +8250,6 @@ body.pwa-modal-open {
   color: var(--gray-800);
 }
 
-/* Nota rápida: es una acción auxiliar, mismo peso que el PDF y no roja ni
-   verde para no competir con el cambio de estado. */
-.detail-actions-note {
-  background: var(--surface);
-  border-color: var(--border-color);
-  color: var(--gray-600);
-}
-
-.detail-actions-note:hover:not(:disabled) {
-  background: var(--gray-50);
-  border-color: var(--gray-300);
-  color: var(--gray-800);
-}
-
 /* Selector de animal con buscador en la asignación. */
 .animal-picker {
   display: flex;
@@ -11760,18 +11822,36 @@ html[data-theme="dark"] .detail-actions-pdf:hover:not(:disabled) {
   background: var(--surface-muted);
   color: var(--ui-ink);
 }
-html[data-theme="dark"] .detail-actions-note {
-  border-color: var(--ui-border);
-  color: var(--ui-muted);
-}
-html[data-theme="dark"] .detail-actions-note:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--ui-ink);
-}
 html[data-theme="dark"] .animal-picker-option.is-selected {
   border-color: #2f8f58;
   background: #14301f;
   color: var(--ui-ink);
+}
+html[data-theme="dark"] .seleccion-toggle.is-active {
+  border-color: #2f8f58;
+  background: #14301f;
+  color: #7ce3a4;
+}
+html[data-theme="dark"] .solicitud-nota-destacada,
+html[data-theme="dark"] .solicitud-nota-destacada.is-decision {
+  border-color: var(--ui-border);
+  border-left-color: #2f8f58;
+  background: var(--surface);
+}
+html[data-theme="dark"] .solicitud-nota-etiqueta {
+  color: #7ce3a4;
+}
+
+/* Los campos de la ficha usaban --white fijo: en oscuro el texto claro se
+   quedaba sobre blanco. */
+html[data-theme="dark"] .detail-field {
+  background: var(--surface);
+  border-color: var(--surface-border);
+}
+html[data-theme="dark"] .detail-question {
+  background: var(--surface-muted);
+  border-bottom-color: var(--ui-border);
+  color: var(--ui-muted);
 }
 html[data-theme="dark"] .form-actions { border-top-color: var(--ui-border-soft); }
 
