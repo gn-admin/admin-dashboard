@@ -499,6 +499,14 @@ const Dashboard = {
     return this._rolActual() === 'sin_acceso';
   },
 
+  // `estados` y `notas` los deniega el backend a tesorería (y a sin_acceso).
+  // Pedirlos igualmente era una ejecución de Apps Script perdida en cada
+  // arranque y en cada refresco; se corta aquí, que es el único punto de carga.
+  _puedeLeerEstadosNotas() {
+    const rol = this._rolActual();
+    return rol !== 'sin_acceso' && rol !== 'tesoreria';
+  },
+
   puedeAccederPagina(page) {
     const p = String(page || 'dashboard');
     if (p === 'redes') return false;
@@ -1026,6 +1034,7 @@ const Dashboard = {
 
   async loadEstados(force) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return this.states || {};
+    if (typeof this._puedeLeerEstadosNotas === 'function' && !this._puedeLeerEstadosNotas()) return this.states || {};
     if (this._loaded.estados && !force) return this.states;
     if (this._loading.estados) {
       if (this._cached.estados && !force) return this.states;
@@ -1055,6 +1064,7 @@ const Dashboard = {
 
   async loadNotas(force) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return this.notes || {};
+    if (typeof this._puedeLeerEstadosNotas === 'function' && !this._puedeLeerEstadosNotas()) return this.notes || {};
     if (this._loaded.notas && !force) return this.notes;
     if (this._loading.notas) {
       if (this._cached.notas && !force) return this.notes;
