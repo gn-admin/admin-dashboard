@@ -244,25 +244,8 @@ const Dashboard = {
     this.loadNotas().catch(() => {});
     const puedeEncuestas = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('encuestas') : true;
     if (puedeEncuestas) this._cargarEncuestas().catch(() => {});
-    // No se precargan listas al entrar: competían por el cupo de conexiones
-    // del navegador (6 por host) con lo que el home necesita pintar. Cada
-    // pantalla carga lo suyo al abrirse (cache + deduplicación) y `refreshData`
-    // fuerza red cuando hace falta. `grupos`, `documentos`, `candidaturas` y
-    // `seguimientos` solo se piden en sus páginas; `contratos` se queda porque
-    // alimenta el KPI «Adopciones mes».
-  },
-
-  // Calienta listas secundarias cuando el navegador está libre, de una en una,
-  // para no competir con el primer pintado ni encolar llamadas a Apps Script.
-  _precargaDiferida(keys) {
-    const lista = this._listasPermitidas(keys || []);
-    if (!lista.length) return;
-    const arrancar = () => {
-      if (typeof App !== 'undefined' && App.currentPage && App.currentPage !== 'dashboard') return;
-      lista.reduce((p, k) => p.then(() => this._ensureListas([k]).catch(() => {})), Promise.resolve());
-    };
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(arrancar, { timeout: 4000 });
-    else setTimeout(arrancar, 2000);
+    // Sin precarga de listas: cada pantalla pide lo suyo al abrirse y
+    // `refreshData` fuerza red cuando se pulsa actualizar.
   },
 
   // Refresco manual para varias personas trabajando a la vez. Fuerza red y
@@ -1135,13 +1118,12 @@ const Dashboard = {
         this._cacheSet('responses', this.responses);
         this._cached.responses = true;
         this._loaded.encuestasDatos = true;
-        this._encuestasMarcarAgrupadas(true);
         this._scheduleTopbarAlerts();
         return true;
       } catch (err) {
         // Despliegue antiguo (sin `encuestas-datos`) o fallo puntual: no se
         // insiste en esta sesión y se sigue por el camino de siempre.
-        this._encuestasMarcarAgrupadas(false);
+        this._encuestasMarcarFallback();
         return false;
       }
     })();
@@ -1151,14 +1133,14 @@ const Dashboard = {
     return load;
   },
 
-  // Memoria de sesión, igual que `listas`: si el `.gs` desplegado aún no tiene
-  // el endpoint, no se repite la llamada fallida en cada carga.
+  // Memoria de sesión: si el `.gs` desplegado aún no tiene el endpoint, la
+  // llamada fallida no se repite en cada carga de esta pestaña.
   _encuestasAgrupadasDisponibles() {
     try { return sessionStorage.getItem('gn_encuestas_bundle') !== '0'; } catch { return true; }
   },
 
-  _encuestasMarcarAgrupadas(ok) {
-    try { sessionStorage.setItem('gn_encuestas_bundle', ok ? '1' : '0'); } catch {}
+  _encuestasMarcarFallback() {
+    try { sessionStorage.setItem('gn_encuestas_bundle', '0'); } catch {}
   },
 
   async _cargarEncuestas(force) {
@@ -2419,13 +2401,11 @@ const Dashboard = {
     // rol. Así consulta no pide endpoints que el backend le deniega y tesorería
     // no espera encuestas que no va a mostrar.
     const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : true);
-    const rol = typeof this._rolActual === 'function' ? this._rolActual() : '';
-    // Todo lo secundario va en una sola llamada agrupada: antes eran hasta 12
-    // ejecuciones de Apps Script para pintar widgets que no bloquean el home.
-    // Recordatorios y apadrinamientos son datos de gestión: consulta y
-    // tesorería no los muestran, así que tampoco se piden por ellos.
+    // Las listas secundarias van en una sola llamada agrupada. Las reglas de
+    // rol (recordatorios fuera de consulta/tesorería, etc.) viven solo en
+    // `_puedeCargarListaKey`, que es lo que filtra `_ensureListas`.
     const keys = [];
-    if (puede('animales') && rol !== 'consulta' && rol !== 'tesoreria') {
+    if (puede('animales')) {
       keys.push('recordatorios');
       if (puede('socios')) keys.push('apadrinamientos');
     }
