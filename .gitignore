@@ -68,3 +68,9 @@ datos/
 test-results/
 e2e/
 videotutorial/
+
+# Tests y scripts auxiliares: solo locales, no se suben al repo
+tests/
+scripts/*
+!scripts/gen-config.js
+!scripts/prerender-publico.js
