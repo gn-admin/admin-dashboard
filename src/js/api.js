@@ -235,7 +235,13 @@ const API = {
   // Animales (CRUD)
   async getAnimales() { return this._get('animales'); },
   // Varias listas en una sola ejecución de Apps Script (arranque del panel).
-  async getListas(keys) { return this._get('listas', { keys: (keys || []).join(',') }); },
+  async getListas(keys) {
+    const lista = keys || [];
+    // Un lote grande (el home pide 10 hojas en una ejecución) se acerca al
+    // timeout de lectura: mismo trato que `inicio`, más margen y sin reintento.
+    const opciones = lista.length > 5 ? { timeoutMs: 25000, intentos: 1 } : undefined;
+    return this._get('listas', { keys: lista.join(',') }, opciones);
+  },
 
   // Perfil + primer lote de listas (y extras como estados/notas/encuestas) en
   // una sola ejecución de Apps Script.

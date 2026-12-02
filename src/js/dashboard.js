@@ -188,11 +188,12 @@ const Dashboard = {
         await enCurso.promesa;
         return;
       }
-      // Dentro de una ejecución las hojas se leen en serie (~1 s cada una), así
-      // que un lote de 12 tarda más que las 12 llamadas en paralelo: se piden
-      // en lotes de 4 lanzados a la vez (12 listas = 3 ejecuciones, ~4 s).
+      // Dentro de una ejecución las hojas se leen en serie (~1 s cada una). El
+      // home pide 10 listas secundarias y antes iban en dos ejecuciones de 5 en
+      // paralelo; ahora van en una sola (el backend admite 20 claves). Por
+      // encima de 10 se trocea para no acercarse al límite de ejecución.
       const lotes = [];
-      for (let i = 0; i < agrupables.length; i += 5) lotes.push(agrupables.slice(i, i + 5));
+      for (let i = 0; i < agrupables.length; i += 10) lotes.push(agrupables.slice(i, i + 10));
       const promesa = (async () => {
         try {
           const respuestas = await Promise.all(lotes.map(lote => API.getListas(lote)));
