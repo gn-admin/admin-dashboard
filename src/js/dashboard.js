@@ -169,11 +169,9 @@ const Dashboard = {
       actividad: () => API.getActividad()
     };
     const allowed = (this._listasPermitidas(keys) || []).filter(k => !!fns[k]);
-    // El primer pintado del home tras el login fuerza refresco justo después de
-    // que `inicio` haya traído animales/familias: volver a pedirlas costaba una
-    // ejecución para devolver los mismos datos de hace un segundo.
-    const frescasDelArranque = this._arranqueListasEn && (Date.now() - this._arranqueListasEn) < 8000;
-    const faltan = allowed.filter(k => (force && !(frescasDelArranque && this._loaded[k])) || !this._loaded[k]);
+    // El primer pintado del home fuerza refresco justo después de que `inicio`
+    // haya traído estas listas: la marca de un solo uso evita repetirlas.
+    const faltan = allowed.filter(k => (force && !(this._loaded[k] && this._frescaDeArranque(k))) || !this._loaded[k]);
     if (!faltan.length) return;
     // Una ejecución de Apps Script cuesta 2-4 s: si faltan varias listas se
     // piden en una sola llamada (`listas`), que el backend autoriza clave a
@@ -252,13 +250,21 @@ const Dashboard = {
     const soloPerfil = () => API.getUserProfile();
     if (typeof API === 'undefined' || typeof API.getInicio !== 'function' || !this._arranqueAgrupadoDisponible()) return soloPerfil();
     const keys = ['animales', 'familias'];
+    const extras = [];
+    if (typeof this._puedeLeerEstadosNotas !== 'function' || this._puedeLeerEstadosNotas()) extras.push('estados', 'notas');
+    if (typeof this._puedeLeerEncuestas !== 'function' || this._puedeLeerEncuestas()) extras.push('encuestas-datos');
     const pedir = (async () => {
       try {
-        const res = await API.getInicio(keys);
+        const res = await API.getInicio(keys, extras);
         if (!res || !res.role) throw new Error('inicio sin perfil');
         const data = res.data || {};
-        keys.forEach(k => { if (Array.isArray(data[k])) this._aplicarLista(k, data[k]); });
-        this._arranqueListasEn = Date.now();
+        const frescas = [];
+        keys.forEach(k => { if (Array.isArray(data[k])) { this._aplicarLista(k, data[k]); frescas.push(k); } });
+        const mas = res.extras || {};
+        if (mas.estados && typeof mas.estados === 'object') { this._aplicarEstados(mas.estados); frescas.push('estados'); }
+        if (mas.notas && typeof mas.notas === 'object') { this._aplicarNotas(mas.notas); frescas.push('notas'); }
+        if (mas['encuestas-datos'] && this._aplicarEncuestasDatos(mas['encuestas-datos'])) frescas.push('encuestas');
+        this._frescasDelArranque = new Set(frescas);
         this._marcarArranque(true);
         return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email };
       } catch (err) {
@@ -1101,6 +1107,7 @@ const Dashboard = {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return this.states || {};
     if (typeof this._puedeLeerEstadosNotas === 'function' && !this._puedeLeerEstadosNotas()) return this.states || {};
     if (this._loaded.estados && !force) return this.states;
+    if (force && this._loaded.estados && this._frescaDeArranque('estados')) return this.states;
     if (this._loading.estados) {
       if (this._cached.estados && !force) return this.states;
       return this._loading.estados;
@@ -1108,15 +1115,7 @@ const Dashboard = {
     // La cache local vale aunque este vacia: una lista sin registros tambien
     // es un dato valido y no debe obligar a esperar ~2 s en cada visita.
     const hasCache = this._cached.estados === true && !!this.states;
-    const load = (async () => {
-      const res = await API.getEstados();
-      this.states = res.data || {};
-      this._cacheSet('estados', this.states);
-      this._cached.estados = true;
-      this._loaded.estados = true;
-      this._scheduleTopbarAlerts();
-      return this.states;
-    })();
+    const load = (async () => this._aplicarEstados((await API.getEstados()).data))();
     this._loading.estados = load;
     const done = () => { if (this._loading.estados === load) this._loading.estados = null; };
     load.then(done, done);
@@ -1131,19 +1130,13 @@ const Dashboard = {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return this.notes || {};
     if (typeof this._puedeLeerEstadosNotas === 'function' && !this._puedeLeerEstadosNotas()) return this.notes || {};
     if (this._loaded.notas && !force) return this.notes;
+    if (force && this._loaded.notas && this._frescaDeArranque('notas')) return this.notes;
     if (this._loading.notas) {
       if (this._cached.notas && !force) return this.notes;
       return this._loading.notas;
     }
     const hasCache = this._cached.notas === true && !!this.notes;
-    const load = (async () => {
-      const res = await API.getNotas();
-      this.notes = res.data || {};
-      this._cacheSet('notas', this.notes);
-      this._cached.notas = true;
-      this._loaded.notas = true;
-      return this.notes;
-    })();
+    const load = (async () => this._aplicarNotas((await API.getNotas()).data))();
     this._loading.notas = load;
     const done = () => { if (this._loading.notas === load) this._loading.notas = null; };
     load.then(done, done);
@@ -1157,6 +1150,33 @@ const Dashboard = {
   // Encuestas + respuestas de todas en una sola ejecución de Apps Script. El
   // arranque pedía `surveys` y una `responses` por encuesta: hasta 4 llamadas
   // para unos contadores.
+  _aplicarEstados(estados) {
+    this.states = estados || {};
+    this._cacheSet('estados', this.states);
+    this._cached.estados = true;
+    this._loaded.estados = true;
+    this._scheduleTopbarAlerts();
+    return this.states;
+  },
+
+  _aplicarNotas(notas) {
+    this.notes = notas || {};
+    this._cacheSet('notas', this.notes);
+    this._cached.notas = true;
+    this._loaded.notas = true;
+    return this.notes;
+  },
+
+  // Marca de un solo uso: lo que trajo `inicio` no se repite en el primer
+  // refresco forzado (el del primer pintado). En cuanto ese refresco pasa, la
+  // marca queda consumida y un refresco manual vuelve a pedir red.
+  _frescaDeArranque(k) {
+    const set = this._frescasDelArranque;
+    if (!set || !set.has(k)) return false;
+    set.delete(k);
+    return true;
+  },
+
   async _loadEncuestasDatos(force) {
     if (typeof Auth !== 'undefined' && !Auth.currentUser) return false;
     if (typeof this._puedeLeerEncuestas === 'function' && !this._puedeLeerEncuestas()) return false;
@@ -1165,22 +1185,7 @@ const Dashboard = {
     if (this._loading.encuestasDatos) return this._loading.encuestasDatos;
     const load = (async () => {
       try {
-        const res = await API.getEncuestasDatos();
-        const surveys = res && Array.isArray(res.surveys) ? res.surveys : null;
-        const responses = (res && res.responses) || null;
-        if (!surveys || !responses) throw new Error('respuesta incompleta');
-        this.surveys = surveys;
-        this._cacheSet('surveys', this.surveys);
-        this._cached.surveys = true;
-        this._loaded.surveys = true;
-        Object.keys(responses).forEach(sid => {
-          this.responses[sid] = (responses[sid] || []).map(r => ({ ...r, _surveyId: sid }));
-          this._loaded['responses_' + sid] = true;
-        });
-        this._cacheSet('responses', this.responses);
-        this._cached.responses = true;
-        this._loaded.encuestasDatos = true;
-        this._scheduleTopbarAlerts();
+        if (!this._aplicarEncuestasDatos(await API.getEncuestasDatos())) throw new Error('respuesta incompleta');
         return true;
       } catch (err) {
         // Despliegue antiguo (sin `encuestas-datos`) o fallo puntual: no se
@@ -1193,6 +1198,25 @@ const Dashboard = {
     const done = () => { if (this._loading.encuestasDatos === load) this._loading.encuestasDatos = null; };
     load.then(done, done);
     return load;
+  },
+
+  _aplicarEncuestasDatos(res) {
+    const surveys = res && Array.isArray(res.surveys) ? res.surveys : null;
+    const responses = (res && res.responses) || null;
+    if (!surveys || !responses) return false;
+    this.surveys = surveys;
+    this._cacheSet('surveys', this.surveys);
+    this._cached.surveys = true;
+    this._loaded.surveys = true;
+    Object.keys(responses).forEach(sid => {
+      this.responses[sid] = (responses[sid] || []).map(r => ({ ...r, _surveyId: sid }));
+      this._loaded['responses_' + sid] = true;
+    });
+    this._cacheSet('responses', this.responses);
+    this._cached.responses = true;
+    this._loaded.encuestasDatos = true;
+    this._scheduleTopbarAlerts();
+    return true;
   },
 
   // Memoria de sesión: si el `.gs` desplegado aún no tiene el endpoint, la
@@ -1210,6 +1234,7 @@ const Dashboard = {
   // para que el arranque y el home no la pidan dos veces.
   _cargarEncuestas(force) {
     if (this._loading.encuestas) return this._loading.encuestas;
+    if (force && this._loaded.encuestasDatos && this._frescaDeArranque('encuestas')) return Promise.resolve();
     const load = (async () => {
       if (await this._loadEncuestasDatos(force)) return;
       await this._loadSurveys(force);

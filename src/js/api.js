@@ -219,8 +219,13 @@ const API = {
   // Varias listas en una sola ejecución de Apps Script (arranque del panel).
   async getListas(keys) { return this._get('listas', { keys: (keys || []).join(',') }); },
 
-  // Perfil + primer lote de listas en una sola ejecución de Apps Script.
-  async getInicio(keys) { return this._get('inicio', { keys: (keys || []).join(',') }); },
+  // Perfil + primer lote de listas (y extras como estados/notas/encuestas) en
+  // una sola ejecución de Apps Script.
+  async getInicio(keys, extras) {
+    const params = { keys: (keys || []).join(',') };
+    if (extras && extras.length) params.extras = extras.join(',');
+    return this._get('inicio', params);
+  },
   async createAnimal(data) { return this._post('animales', data); },
   async updateAnimal(id, data) { const r = await this._post('update-animal', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
   async deleteAnimal(id) { return this._post('delete-animal', { id }); },
