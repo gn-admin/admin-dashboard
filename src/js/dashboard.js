@@ -1797,6 +1797,13 @@ const Dashboard = {
       if (!action || typeof this[action] !== 'function') return;
       try { this[action].call(this, el); } catch (err) { console.error('Input delegado fallido:', action, err); }
     });
+    document.addEventListener('focusin', (e) => {
+      const el = e.target.closest('[data-focus]');
+      if (!el) return;
+      const action = el.dataset.focus;
+      if (!action || typeof this[action] !== 'function') return;
+      try { this[action].call(this, el); } catch (err) { console.error('Focus delegado fallido:', action, err); }
+    });
     // El pegado en el editor visual se limpia: conserva negritas, listas y
     // enlaces, pero no estilos de Word ni etiquetas peligrosas.
     document.addEventListener('paste', (e) => {
@@ -9178,9 +9185,9 @@ const Dashboard = {
     const elegido = actual ? this._byId(this.animales, actual) : null;
     return hidden + `<div class="animal-picker" data-picker-key="adopcion">
       <div class="animal-picker-search">${Icons.search}
-        <input type="search" id="ad-animal-buscar" class="form-input" placeholder="Buscar por nombre, raza, especie o camada" autocomplete="off" aria-label="Buscar animal del sistema" aria-controls="ad-animal-opciones" data-input="filtrarAnimalAdopcion">
+        <input type="search" id="ad-animal-buscar" class="form-input" placeholder="Buscar por nombre, raza, especie o camada" autocomplete="off" aria-label="Buscar animal del sistema" aria-controls="ad-animal-opciones" aria-expanded="false" data-input="filtrarAnimalAdopcion" data-focus="abrirPickerAnimalAdopcion" data-action="abrirPickerAnimalAdopcion">
       </div>
-      <div class="animal-picker-list" id="ad-animal-opciones" role="listbox" aria-label="Animales disponibles">
+      <div class="animal-picker-list" id="ad-animal-opciones" role="listbox" aria-label="Animales disponibles" hidden>
         ${disp.map(a => { const on = String(a.id) === actual; return `<button type="button" class="animal-picker-option${on ? ' is-selected' : ''}" role="option" aria-selected="${on ? 'true' : 'false'}" data-action="elegirAnimalAdopcion" data-arg0="${this._esc(a.id)}" data-buscar="${this._esc(this._animalOpcionLabel(a).toLowerCase())}"><span class="animal-picker-option-label">${this._esc(this._animalOpcionLabel(a))}</span><span class="animal-picker-option-check" aria-hidden="true">${Icons.check}</span></button>`; }).join('')}
       </div>
       <div class="animal-picker-empty" hidden>Sin coincidencias. Prueba con otro nombre, raza o camada.</div>
@@ -9188,10 +9195,21 @@ const Dashboard = {
     </div>`;
   },
 
+  abrirPickerAnimalAdopcion(input) {
+    const lista = document.getElementById('ad-animal-opciones');
+    if (lista) lista.hidden = false;
+    const buscador = input || document.getElementById('ad-animal-buscar');
+    if (buscador) buscador.setAttribute('aria-expanded', 'true');
+    this.filtrarAnimalAdopcion(buscador);
+  },
+
   filtrarAnimalAdopcion(input) {
     const lista = document.getElementById('ad-animal-opciones');
     if (!lista) return;
-    const q = this._normBusqueda(input ? input.value.trim() : '');
+    lista.hidden = false;
+    const buscador = input && input.getAttribute ? input : document.getElementById('ad-animal-buscar');
+    if (buscador) buscador.setAttribute('aria-expanded', 'true');
+    const q = this._normBusqueda(buscador ? buscador.value.trim() : (input ? String(input.value || '').trim() : ''));
     let visibles = 0;
     lista.querySelectorAll('.animal-picker-option').forEach(op => {
       const coincide = !q || this._normBusqueda(op.getAttribute('data-buscar') || '').includes(q);
@@ -9219,6 +9237,9 @@ const Dashboard = {
     }
     const elegido = document.getElementById('ad-animal-elegido');
     if (elegido) elegido.textContent = 'Vinculado: ' + a.nombre;
+    if (lista) lista.hidden = true;
+    const buscador = document.getElementById('ad-animal-buscar');
+    if (buscador) buscador.setAttribute('aria-expanded', 'false');
     const continuar = document.querySelector('[data-action="abrirAdopcionConCuestionario"]');
     if (continuar) continuar.disabled = false;
   },
