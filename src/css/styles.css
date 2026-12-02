@@ -1547,6 +1547,52 @@ body {
   gap: 12px;
 }
 
+/* Selección múltiple de solicitudes (descartar / lista negra en lote) */
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 4px 0 10px;
+  background: var(--gray-50);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
+.bulk-count {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.response-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.response-row > .response-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.response-select-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 20px;
+  cursor: pointer;
+}
+
+.response-select {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
 .response-card {
   background: var(--white);
   border-radius: var(--radius-lg);

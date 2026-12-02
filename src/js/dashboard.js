@@ -3967,9 +3967,114 @@ const Dashboard = {
     </div>`;
   },
 
+  // ==================== SELECCIÓN MÚLTIPLE DE SOLICITUDES ====================
+  // Descartar o mandar a lista negra varias solicitudes de una vez. La
+  // selección vive por encuesta y sobrevive al filtrado/repintado del listado.
+  _selDe(surveyId) {
+    this._selEncuestas = this._selEncuestas || {};
+    if (!(this._selEncuestas[surveyId] instanceof Set)) this._selEncuestas[surveyId] = new Set();
+    return this._selEncuestas[surveyId];
+  },
+
+  _idsSeleccionados(surveyId) { return Array.from(this._selDe(surveyId)); },
+
+  _bulkBarHtml(surveyId) {
+    // Misma puerta que el botón de la ficha: la lista negra solo la escribe un
+    // admin (Code.gs la marca adminOnly).
+    const puedeBlacklist = typeof this._rolActual === 'function' && this._rolActual() === 'admin';
+    return `<div class="bulk-bar" id="bulk-bar-${surveyId}">
+      <span class="bulk-count" aria-live="polite">0 seleccionadas</span>
+      <button type="button" class="btn btn-sm btn-outline-green" data-action="selectAllResponses" data-pass="el" data-arg0="${surveyId}">Seleccionar todas</button>
+      <button type="button" class="btn btn-sm btn-danger" data-action="bulkDescartar" data-pass="el" data-arg0="${surveyId}" data-bulk="1" disabled>${Icons.xCircle} Descartar</button>
+      ${puedeBlacklist ? `<button type="button" class="btn btn-sm btn-danger" data-action="bulkListaNegra" data-pass="el" data-arg0="${surveyId}" data-bulk="1" disabled>${Icons.ban} Lista negra</button>` : ''}
+      <button type="button" class="btn btn-sm" data-action="clearSelection" data-pass="el" data-arg0="${surveyId}" data-bulk="1" disabled>Limpiar</button>
+    </div>`;
+  },
+
+  onResponseSelect(el) {
+    if (!el || !el.dataset) return;
+    const surveyId = el.dataset.csurvey;
+    const id = el.dataset.cid;
+    if (!surveyId || !id) return;
+    const set = this._selDe(surveyId);
+    if (el.checked) set.add(String(id)); else set.delete(String(id));
+    this._updateBulkBar(surveyId);
+  },
+
+  selectAllResponses(btn, surveyId) {
+    const set = this._selDe(surveyId);
+    const visibles = (this._visiblesEncuesta && this._visiblesEncuesta[surveyId]) || [];
+    const todos = visibles.length > 0 && visibles.every(id => set.has(String(id)));
+    if (todos) set.clear(); else visibles.forEach(id => set.add(String(id)));
+    this._pintarSeleccion(surveyId);
+  },
+
+  clearSelection(btn, surveyId) {
+    this._selDe(surveyId).clear();
+    this._pintarSeleccion(surveyId);
+  },
+
+  _pintarSeleccion(surveyId) {
+    const set = this._selDe(surveyId);
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('.response-select[data-csurvey="' + surveyId + '"]').forEach(chk => {
+        chk.checked = set.has(String(chk.dataset.cid));
+      });
+    }
+    this._updateBulkBar(surveyId);
+  },
+
+  _updateBulkBar(surveyId) {
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById('bulk-bar-' + surveyId);
+    if (!bar) return;
+    const set = this._selDe(surveyId);
+    const n = set.size;
+    const count = bar.querySelector('.bulk-count');
+    if (count) count.textContent = n + (n === 1 ? ' seleccionada' : ' seleccionadas');
+    bar.querySelectorAll('[data-bulk]').forEach(b => { b.disabled = n === 0; });
+    const todas = bar.querySelector('[data-action="selectAllResponses"]');
+    if (todas) {
+      const visibles = (this._visiblesEncuesta && this._visiblesEncuesta[surveyId]) || [];
+      const todos = visibles.length > 0 && visibles.every(id => set.has(String(id)));
+      todas.textContent = todos ? 'Quitar selección' : 'Seleccionar todas';
+    }
+  },
+
+  async bulkDescartar(btn, surveyId) {
+    const ids = this._idsSeleccionados(surveyId);
+    if (!ids.length) { this.showSnackbar('Selecciona al menos una solicitud', 'warning'); return; }
+    const fin = this._btnBusy(btn, 'Descartando...');
+    let ok = 0;
+    try {
+      // Cada solicitud es una fila de `estados`: el endpoint no tiene lote.
+      // setEstado ya pinta de forma optimista y revierte la que falle.
+      const res = await Promise.all(ids.map(id => this.setEstado(id, 'descartada', surveyId)));
+      ok = res.filter(Boolean).length;
+    } finally {
+      fin();
+    }
+    const fallos = ids.length - ok;
+    this._selDe(surveyId).clear();
+    this._repintarListaEncuesta(surveyId);
+    this.showSnackbar(ok + (ok === 1 ? ' solicitud descartada' : ' solicitudes descartadas') + (fallos ? ' · ' + fallos + ' con error' : ''), fallos ? 'warning' : 'success');
+  },
+
+  _repintarListaEncuesta(surveyId) {
+    this._pintarSeleccion(surveyId);
+    if (typeof document === 'undefined') return;
+    const page = this._encuestaPage(surveyId);
+    const cont = document.getElementById('page-' + page);
+    if (cont && cont.querySelector('.response-list')) { this.renderEncuesta(cont, surveyId).catch(() => {}); }
+  },
+
   async renderEncuesta(el, surveyId) {
     await Promise.all([this._loadSurveys(), this._loadResponses(surveyId), this.loadEstados()]);
     const responses = this._sortEncuestas((this.responses[surveyId]||[]).filter(r=>!this.checkBlacklist(r.nombre,r.email)));
+    this._selEncuestas = this._selEncuestas || {};
+    this._selEncuestas[surveyId] = new Set();
+    this._visiblesEncuesta = this._visiblesEncuesta || {};
+    this._visiblesEncuesta[surveyId] = responses.map(r => String(r.id));
     this._shown[surveyId] = 20;
     const meta = {
       'pre-adopcion-perros': { eyebrow: 'Pre-adopción', title: 'Solicitudes · Perros' },
@@ -3994,10 +4099,12 @@ const Dashboard = {
         })}
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onEncuestaSearchInput" data-survey="${surveyId}"></div><div class="filter-row"><select aria-label="Filtrar por estado" data-change="onEncuestaFilterChange" data-cpass="el" data-survey="${surveyId}"><option value="">Todos</option><option value="pendiente">Pendientes</option><option value="en_proceso">En proceso</option><option value="aprobada">Aprobadas</option><option value="descartada">Descartadas</option></select></div></div>
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar</button></div>
+        ${this._bulkBarHtml(surveyId)}
         <div class="response-list" id="response-list-${surveyId}">${this._renderResponseList(responses,surveyId)}</div>
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(document.getElementById('response-list-' + surveyId));
+    this._updateBulkBar(surveyId);
   },
 
   filterEncuesta(container, surveyId) {
@@ -4008,7 +4115,10 @@ const Dashboard = {
     let r = this._sortEncuestas((this.responses[surveyId]||[]).filter(x=>!this.checkBlacklist(x.nombre,x.email)));
     if (s) r = r.filter(x=>((x.nombre||'')+' '+(x.apellidos||'')+' '+(x.email||'')).toLowerCase().includes(s));
     if (st) r = r.filter(x=>this.getEstado(x.id, surveyId)===st);
+    this._visiblesEncuesta = this._visiblesEncuesta || {};
+    this._visiblesEncuesta[surveyId] = r.map(x => String(x.id));
     c.innerHTML = this._renderResponseList(r,surveyId, (s||st) ? 'Sin resultados' : undefined);
+    this._updateBulkBar(surveyId);
   },
 
   loadMore(surveyId) {
@@ -4039,7 +4149,8 @@ const Dashboard = {
 
   _renderResponseCards(responses, surveyId, emptyMsg) {
     if(!responses.length) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.clipboard+'</div><h3>'+(emptyMsg||'No hay solicitudes')+'</h3></div>';
-    return responses.map(r=>{const i=this._esc((r.nombre?.[0]||'')+(r.apellidos?.[0]||''));const d=r.fecha_creacion?this._fmtFecha(r.fecha_creacion):'';const e=this.getEstado(r.id, surveyId);const l=this._estadoLabel(e);const cls=this._estadoCls(e);return`<div class="response-card" data-solicitud="${e}" role="button" tabindex="0" data-card="${surveyId}::${r.id}" data-action="viewDetail" data-arg0="${surveyId}" data-arg1="${r.id}"><div class="response-card-header"><div class="response-avatar">${i}</div><div class="response-info"><div class="response-name">${this._esc(r.nombre||'')} ${this._esc(r.apellidos||'')} <span class="estado-badge ${cls}">${l}</span></div><div class="response-email">${this._esc(r.email||'')}</div></div><div class="response-date">${d}</div></div></div>`;}).join('');
+    const sel = this._selDe(surveyId);
+    return responses.map(r=>{const i=this._esc((r.nombre?.[0]||'')+(r.apellidos?.[0]||''));const d=r.fecha_creacion?this._fmtFecha(r.fecha_creacion):'';const e=this.getEstado(r.id, surveyId);const l=this._estadoLabel(e);const cls=this._estadoCls(e);const nombre=((r.nombre||'')+' '+(r.apellidos||'')).trim();return`<div class="response-row"><label class="response-select-wrap" title="Seleccionar"><input type="checkbox" class="response-select" aria-label="Seleccionar solicitud de ${this._esc(nombre||'esta persona')}" data-change="onResponseSelect" data-csurvey="${surveyId}" data-cid="${this._esc(String(r.id))}"${sel.has(String(r.id))?' checked':''}></label><div class="response-card" data-solicitud="${e}" role="button" tabindex="0" data-card="${surveyId}::${r.id}" data-action="viewDetail" data-arg0="${surveyId}" data-arg1="${r.id}"><div class="response-card-header"><div class="response-avatar">${i}</div><div class="response-info"><div class="response-name">${this._esc(r.nombre||'')} ${this._esc(r.apellidos||'')} <span class="estado-badge ${cls}">${l}</span></div><div class="response-email">${this._esc(r.email||'')}</div></div><div class="response-date">${d}</div></div></div></div>`;}).join('');
   },
 
   async viewDetail(surveyId, responseId, opts) {

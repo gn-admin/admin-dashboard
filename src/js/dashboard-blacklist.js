@@ -157,6 +157,97 @@ async saveBlacklistFromSolicitud(e, surveyId, responseId) {
   }
 },
 
+// ==================== LISTA NEGRA MÚLTIPLE ====================
+// Desde el listado de solicitudes se pueden seleccionar varias y mandarlas a
+// la lista negra con un mismo motivo. No hay endpoint de lote: una ejecución
+// por persona, y las que no se pueden registrar se cuentan como omitidas.
+bulkListaNegra(btn, surveyId) {
+  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  const ids = typeof this._idsSeleccionados === 'function' ? this._idsSeleccionados(surveyId) : [];
+  if (!ids.length) { this.showSnackbar('Selecciona al menos una solicitud', 'warning'); return; }
+  const titulo = 'Anadir a lista negra · ' + ids.length + (ids.length === 1 ? ' solicitud' : ' solicitudes');
+  this.showFormModal(titulo, this._bulkBlacklistFormHTML(surveyId, ids));
+},
+
+_bulkBlacklistFormHTML(surveyId, ids) {
+  const personas = (ids || []).map(id => (this.responses[surveyId] || []).find(x => String(x.id) === String(id))).filter(Boolean);
+  const validas = personas.filter(r => String(r.nombre || '').trim() && String(r.apellidos || '').trim());
+  const omitidas = personas.length - validas.length;
+  const ya = validas.filter(r => this._blacklistMatch(r)).length;
+  const nuevas = validas.length - ya;
+  const avisos = [];
+  if (ya) avisos.push(ya + (ya === 1 ? ' ya esta en la lista' : ' ya estan en la lista'));
+  if (omitidas) avisos.push(omitidas + ' sin nombre o apellidos');
+  return `<div class="alert-item danger" style="margin-bottom:14px">${Icons.ban} <span>Se anadiran <b>${nuevas}</b> ${nuevas === 1 ? 'persona' : 'personas'} a la <b>lista negra</b> y dejaran de aparecer en los listados.</span></div>
+    ${avisos.length ? `<div class="alert-item info" style="margin-bottom:14px">${Icons.alertTriangle || Icons.info || ''} <span>${this._esc(avisos.join(' · '))}.</span></div>` : ''}
+    <form data-submit="saveBulkBlacklist" data-sarg0="${this._esc(surveyId)}">
+      <div class="form-group"><label for="blb-motivo">Motivo *</label><select id="blb-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option>${m}</option>`).join('')}</select></div>
+      <div class="form-group"><label for="blb-notas">Notas</label><textarea id="blb-notas" rows="2" placeholder="Detalles comunes a todo el lote (opcional)"></textarea></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger"${nuevas ? '' : ' disabled'}>Anadir ${nuevas || ''} a lista negra</button></div>
+    </form>`;
+},
+
+_bulkBlacklistItems(surveyId, ids, motivo, notas) {
+  const items = [];
+  let omitidas = 0;
+  (ids || []).forEach(id => {
+    const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(id));
+    if (!r) { omitidas++; return; }
+    const nombre = String(r.nombre || '').trim();
+    const apellidos = String(r.apellidos || '').trim();
+    if (!nombre || !apellidos) { omitidas++; return; }
+    if (this._blacklistMatch(r)) { omitidas++; return; }
+    items.push({
+      id: 'bl_' + Date.now().toString(36) + '_' + items.length,
+      nombre, apellidos,
+      email: String(r.email || '').trim(),
+      telefono: String(r.telefono || '').trim(),
+      motivo,
+      notas: String(notas || '').trim(),
+      origen: 'manual',
+      fecha: new Date().toISOString()
+    });
+  });
+  return { items, omitidas };
+},
+
+async saveBulkBlacklist(e, surveyId) {
+  e.preventDefault();
+  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  const finGuardar = this._guardando(e.target);
+  if (!finGuardar) return;
+  const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+  const motivo = val('blb-motivo');
+  const notas = val('blb-notas');
+  if (!motivo) { this.showSnackbar('Elige un motivo', 'warning'); finGuardar(); return; }
+  const ids = typeof this._idsSeleccionados === 'function' ? this._idsSeleccionados(surveyId) : [];
+  const { items, omitidas } = this._bulkBlacklistItems(surveyId, ids, motivo, notas);
+  if (!items.length) { this.showSnackbar('No hay solicitudes validas en la seleccion', 'warning'); finGuardar(); return; }
+  // En serie: cada persona es una escritura en la hoja y no hay lote en el
+  // backend. Si una falla, las anteriores ya quedaron guardadas.
+  let ok = 0;
+  let fallos = 0;
+  for (const item of items) {
+    try {
+      await API.createBlacklist(item);
+      this.blacklist = Array.isArray(this.blacklist) ? this.blacklist : [];
+      this.blacklist.push(item);
+      ok++;
+    } catch (err) {
+      fallos++;
+      console.error('Error createBlacklist (lote):', err);
+    }
+  }
+  finGuardar();
+  if (ok) this.saveLocal();
+  this.closeFormModal();
+  if (typeof this._selDe === 'function') this._selDe(surveyId).clear();
+  if (typeof this._repintarListaEncuesta === 'function') this._repintarListaEncuesta(surveyId);
+  if (ok) this._regLog('blacklist', 'Anadidos a lista negra desde solicitudes: ' + ok + (notas ? ' · ' + notas : ''), 'blacklist', '');
+  const extra = (fallos ? ' · ' + fallos + ' con error' : '') + (omitidas ? ' · ' + omitidas + ' omitidas' : '');
+  this.showSnackbar(ok + ' anadidas a la lista negra' + extra, (fallos || omitidas || !ok) ? 'warning' : 'success');
+},
+
 async saveBlacklistItem(e, id) {
   e.preventDefault();
   const finGuardar = this._guardando(e.target);
