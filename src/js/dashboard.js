@@ -511,6 +511,14 @@ const Dashboard = {
     return rol !== 'sin_acceso' && rol !== 'tesoreria';
   },
 
+  // `encuestas-datos` sustituye a `surveys` + `responses`, y el backend se lo
+  // niega a tesorería aunque esos dos endpoints sueltos sí los pueda leer. Si
+  // algún día lo pide otra pantalla, se corta aquí en vez de pagar un 403.
+  _puedeLeerEncuestas() {
+    const rol = this._rolActual();
+    return rol !== 'sin_acceso' && rol !== 'tesoreria';
+  },
+
   puedeAccederPagina(page) {
     const p = String(page || 'dashboard');
     if (p === 'redes') return false;
@@ -1098,6 +1106,7 @@ const Dashboard = {
   // para unos contadores.
   async _loadEncuestasDatos(force) {
     if (typeof Auth !== 'undefined' && !Auth.currentUser) return false;
+    if (typeof this._puedeLeerEncuestas === 'function' && !this._puedeLeerEncuestas()) return false;
     if (this._loaded.encuestasDatos && !force) return true;
     if (typeof API === 'undefined' || typeof API.getEncuestasDatos !== 'function' || !this._encuestasAgrupadasDisponibles()) return false;
     if (this._loading.encuestasDatos) return this._loading.encuestasDatos;
