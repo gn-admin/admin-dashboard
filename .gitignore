@@ -57,3 +57,19 @@ test-results/
 
 # Videotutorial: material de grabación (no versionar)
 videotutorial/
+
+# Artefactos de workflow y capturas (no versionar)
+.archify/
+capturas/
+local/
+screenshot*.png
+video-check.png
+screenshot-panel.png
+# Zip de apps-script (contiene Config.gs con secretos)
+apps-script.zip
+# Backups y datos locales
+backups/
+datos/
+test-results/
+e2e/
+videotutorial/
