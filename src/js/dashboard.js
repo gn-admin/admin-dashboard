@@ -268,7 +268,10 @@ const Dashboard = {
         this._marcarArranque(true);
         return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email };
       } catch (err) {
-        this._marcarArranque(false);
+        // Un timeout no condena la sesión: el backend puede ir lento y el
+        // arranque agrupado sigue valiendo la pena en la próxima carga. Solo se
+        // deja de intentar si el endpoint responde mal (despliegue antiguo).
+        if (!(err && err.code === 'TIMEOUT_RED')) this._marcarArranque(false);
         return soloPerfil();
       }
     })();
@@ -371,6 +374,9 @@ const Dashboard = {
       return;
     }
     const token = ++this._pageToken;
+    // Salir del dashboard cierra la marca del arranque: si se vuelve más tarde,
+    // el home pide red como siempre.
+    if (page !== 'dashboard') this._consumirArranque();
     const pages = {
       dashboard: () => this.renderDashboardHome(el),
       encuestas: () => this.renderEncuestasHub(el),
@@ -1170,9 +1176,9 @@ const Dashboard = {
   },
 
   // Marca del primer pintado: lo que trajo `inicio` no se repite en los
-  // refrescos forzados de ese primer pintado. La consume el primer tier1 con el
-  // perfil ya resuelto o cualquier refresco manual (`refreshData`), no cada
-  // carga por separado: el primer pintado fuerza varias veces.
+  // refrescos forzados mientras dure. La consumen dos cosas explícitas: el
+  // refresco manual (`refreshData`) y salir del dashboard; no cada carga por
+  // separado, porque el primer pintado fuerza varias veces.
   _frescaDeArranque(k) {
     const set = this._frescasDelArranque;
     return !!(set && set.has(k));
@@ -2412,7 +2418,6 @@ const Dashboard = {
       el.innerHTML = this._pageSkeleton('dashboard');
       await this._refreshHomeTier1(true);
       this._paintHome(el);
-      this._consumirArranqueTrasPintar();
       // Los datos secundarios llegan despues y repintan la home.
       this._refreshHomeTier2(true).then(() => {
         if (document.getElementById('page-dashboard')?.classList.contains('active')) this._paintHome(el);
@@ -2423,16 +2428,6 @@ const Dashboard = {
     this._refreshHome().then(() => {
       if (document.getElementById('page-dashboard')?.classList.contains('active')) this._paintHome(el);
     }).catch(() => {});
-    this._consumirArranqueTrasPintar();
-  },
-
-  // La marca del arranque vive hasta que el home pinta: los refrescos forzados
-  // de ese primer pintado la comparten, y en cuanto hay pintado deja de valer.
-  _consumirArranqueTrasPintar() {
-    if (!this._frescasDelArranque) return;
-    const fin = () => this._consumirArranque();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fin);
-    else setTimeout(fin, 0);
   },
 
   _homeDataReady() {

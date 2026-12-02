@@ -14,23 +14,26 @@ const API = {
   _tiemposRed: { lectura: 20000, escritura: 45000, espera: 800, intentos: 2 },
 
   async _fetch(url, opts = {}) {
-    const escribe = String(opts.method || 'GET').toUpperCase() !== 'GET';
-    const limite = escribe ? this._tiemposRed.escritura : this._tiemposRed.lectura;
+    // Permiten afinar por llamada: `inicio` junta varias hojas en una ejecución
+    // y no debe reintentarse (un reintento duplicaría el coste de un timeout).
+    const { timeoutMs, intentos: intentosLlamada, ...opciones } = opts;
+    const escribe = String(opciones.method || 'GET').toUpperCase() !== 'GET';
+    const limite = timeoutMs || (escribe ? this._tiemposRed.escritura : this._tiemposRed.lectura);
     // `intentos` solo aplica a las lecturas: las escrituras se envían una vez.
-    const intentos = escribe ? 1 : this._tiemposRed.intentos;
+    const intentos = escribe ? 1 : (intentosLlamada || this._tiemposRed.intentos);
     let ultimo = null;
     for (let intento = 1; intento <= intentos; intento++) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), limite);
       // Se respeta la señal del llamador cuando la hay.
       let senal = ctrl.signal;
-      if (opts.signal) {
+      if (opciones.signal) {
         senal = (typeof AbortSignal !== 'undefined' && AbortSignal.any)
-          ? AbortSignal.any([opts.signal, ctrl.signal])
-          : opts.signal;
+          ? AbortSignal.any([opciones.signal, ctrl.signal])
+          : opciones.signal;
       }
       try {
-        return await fetch(url, { ...opts, signal: senal });
+        return await fetch(url, { ...opciones, signal: senal });
       } catch (err) {
         ultimo = err;
         // Un guardado que falla por red o se agota puede haber llegado al
@@ -175,11 +178,11 @@ const API = {
 
   // Compatibilidad: token en query (`?token=`). Si CONFIG.useAuthorizationHeader=true,
   // se añade también Authorization (requiere backend con preflight CORS correcto).
-  async _get(endpoint, params = {}) {
+  async _get(endpoint, params = {}, opciones) {
     const token = await Auth.getIdToken();
     const qs = new URLSearchParams({ endpoint, ...params, token }).toString();
     const auth = this._authHeaders(token);
-    const opts = Object.keys(auth).length ? { headers: auth } : undefined;
+    const opts = Object.assign({}, opciones, Object.keys(auth).length ? { headers: auth } : {});
     const res = await this._fetch(`${CONFIG.apiUrl}?${qs}`, opts);
     return this._resultado(res);
   },
@@ -221,10 +224,13 @@ const API = {
 
   // Perfil + primer lote de listas (y extras como estados/notas/encuestas) en
   // una sola ejecución de Apps Script.
+  // Una sola ejecución con varias hojas dentro puede tardar; se le da más
+  // margen y **un intento**: reintentar un timeout duplicaría el coste y el
+  // fallback ya cubre el arranque con los endpoints sueltos.
   async getInicio(keys, extras) {
     const params = { keys: (keys || []).join(',') };
     if (extras && extras.length) params.extras = extras.join(',');
-    return this._get('inicio', params);
+    return this._get('inicio', params, { timeoutMs: 25000, intentos: 1 });
   },
   async createAnimal(data) { return this._post('animales', data); },
   async updateAnimal(id, data) { const r = await this._post('update-animal', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
