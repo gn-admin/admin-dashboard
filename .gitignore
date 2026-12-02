@@ -32,15 +32,10 @@ src/publicaciones/
 src/sitemap.xml
 src/robots.txt
 
-# Backend Apps Script: solo se versionan las fuentes del gestor web (sin secretos).
-# Config.gs y el resto (Auth, Roles, Backup...) contienen datos reales.
+# Backend Apps Script: NADA se versiona. Todos los .gs tratan datos sensibles.
 apps-script/*
-!apps-script/Code.gs
-!apps-script/WebPublicaciones.gs
-# Reset operativo: lo llama el endpoint admin `reset-datos` y no lleva secretos.
-!apps-script/ResetDatos.gs
-# Push: sin IDs ni claves; usa CONFIG y Script Properties.
-!apps-script/Push.gs
+*.gs
+scripts/*.gs
 
 # Temporary
 *.tmp
