@@ -2293,6 +2293,7 @@ body {
 
 /* Un botón que abre el selector de archivo no es una etiqueta de campo. */
 .detail-field label.btn {
+  color: var(--primary-hover);
   letter-spacing: normal;
   text-transform: none;
 }
