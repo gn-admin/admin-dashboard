@@ -187,6 +187,17 @@ const API = {
     return this._resultado(res);
   },
 
+  // Tras escribir, los datos que dejó `inicio` en memoria dejan de ser frescos.
+  // API no importa Dashboard (scripts clásicos): se avisa por global y, si no
+  // está (tests, otras páginas), no pasa nada.
+  _invalidarArranque() {
+    try {
+      if (typeof Dashboard !== 'undefined' && Dashboard && typeof Dashboard._consumirArranque === 'function') {
+        Dashboard._consumirArranque();
+      }
+    } catch (e) { /* la escritura ya se hizo: invalidar es best-effort */ }
+  },
+
   async _post(endpoint, body = {}, opciones = {}) {
     const token = await Auth.getIdToken();
     const auth = this._authHeaders(token);
@@ -200,7 +211,11 @@ const API = {
         headers: { 'Content-Type': 'text/plain;charset=utf-8', ...auth },
         body: JSON.stringify(body)
       });
-      return await this._resultado(res);
+      const datos = await this._resultado(res);
+      // Solo un guardado con éxito: si el POST falla, no cambió nada y la marca
+      // sigue valiendo.
+      this._invalidarArranque();
+      return datos;
     } finally {
       if (!sinCarga) this._cargaFin();
     }
