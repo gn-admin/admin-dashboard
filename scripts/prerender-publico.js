@@ -185,7 +185,6 @@ function validarSalida(salida) {
   if (!sitemap || sitemap.indexOf('<urlset') === -1) errores.push('sitemap.xml sin <urlset>');
   if (!sitemap || sitemap.indexOf('<url>') === -1) errores.push('sitemap.xml sin ninguna URL');
   if (!robots || robots.indexOf('User-agent') === -1) errores.push('robots.txt sin User-agent');
-  if (!robots || robots.indexOf('Sitemap:') === -1) errores.push('robots.txt sin línea Sitemap:');
   if (sitemap) {
     const urls = (sitemap.match(/<url>/g) || []).length;
     const esperadas = 1 + (salida.paginas || []).filter(p => !p.retirada && !p.redirect).length;
@@ -197,16 +196,10 @@ function validarSalida(salida) {
 }
 
 function robotsTxt(base) {
-  const limpia = String(base).replace(/\/+$/, '');
-  let dir = '';
-  try { dir = new URL(limpia).pathname.replace(/\/+$/, ''); } catch (e) { dir = ''; }
-  // Las rutas Allow son más largas que el Disallow general, así que ganan.
+  // El gestor es privado: no se indexa nada.
   return [
     'User-agent: *',
-    'Allow: ' + dir + '/publico.html',
-    'Allow: ' + dir + '/publicaciones/',
-    'Disallow: ' + dir + '/',
-    'Sitemap: ' + limpia + '/sitemap.xml',
+    'Disallow: /',
     ''
   ].join('\n');
 }
