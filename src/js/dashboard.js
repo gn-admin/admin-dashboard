@@ -178,16 +178,28 @@ const Dashboard = {
         await enCurso.promesa;
         return;
       }
+      // Dentro de una ejecución las hojas se leen en serie (~1 s cada una), así
+      // que un lote de 12 tarda más que las 12 llamadas en paralelo: se piden
+      // en lotes de 4 lanzados a la vez (12 listas = 3 ejecuciones, ~4 s).
+      const lotes = [];
+      for (let i = 0; i < agrupables.length; i += 4) lotes.push(agrupables.slice(i, i + 4));
       const promesa = (async () => {
         try {
-          const res = await API.getListas(agrupables);
-          const data = (res && res.data) || {};
-          const traidas = agrupables.filter(k => Array.isArray(data[k]));
+          const respuestas = await Promise.all(lotes.map(lote => API.getListas(lote)));
+          const traidas = [];
+          const denegadas = [];
+          respuestas.forEach((res, i) => {
+            const data = (res && res.data) || {};
+            lotes[i].forEach(k => {
+              if (!Array.isArray(data[k])) return;
+              traidas.push(k);
+              this._aplicarLista(k, data[k]);
+            });
+            if (Array.isArray(res && res.denegadas)) denegadas.push(...res.denegadas);
+          });
           if (!traidas.length) throw new Error('respuesta sin listas');
           this._marcarListasAgrupadas(true);
-          traidas.forEach(k => this._aplicarLista(k, data[k]));
           // Denegadas por rol o sin configurar: no se reintentan sueltas.
-          const denegadas = Array.isArray(res && res.denegadas) ? res.denegadas : [];
           const resto = faltan.filter(k => traidas.indexOf(k) === -1 && denegadas.indexOf(k) === -1);
           await Promise.all(resto.map(k => this._loadListBestEffort(k, fns[k], force)));
         } catch (err) {
