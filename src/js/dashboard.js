@@ -1143,10 +1143,20 @@ const Dashboard = {
     try { sessionStorage.setItem('gn_encuestas_bundle', '0'); } catch {}
   },
 
-  async _cargarEncuestas(force) {
-    if (await this._loadEncuestasDatos(force)) return;
-    await this._loadSurveys(force);
-    await Promise.all(this._surveyIds().map(sid => this._loadResponses(sid, force)));
+  // Punto único de carga de encuestas: lote si el backend lo tiene, y si no
+  // `surveys` + una `responses` por encuesta. Comparte la operación en curso
+  // para que el arranque y el home no la pidan dos veces.
+  _cargarEncuestas(force) {
+    if (this._loading.encuestas) return this._loading.encuestas;
+    const load = (async () => {
+      if (await this._loadEncuestasDatos(force)) return;
+      await this._loadSurveys(force);
+      await Promise.all(this._surveyIds().map(sid => this._loadResponses(sid, force)));
+    })();
+    this._loading.encuestas = load;
+    const done = () => { if (this._loading.encuestas === load) this._loading.encuestas = null; };
+    load.then(done, done);
+    return load;
   },
 
   async _loadSurveys(force) {
@@ -2374,18 +2384,18 @@ const Dashboard = {
 
   async _refreshHomeTier1(force) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
-    // Datos criticos para pintar el home: encuestas, estados, animales,
-    // familias y respuestas. Todo sale en paralelo: las respuestas usan los
-    // ids conocidos, asi el primer pintado no espera una segunda ronda.
-    // `_puedePrecargar` usa el rol cacheado solo antes de resolver el perfil.
+    // Datos criticos para pintar el home: encuestas, estados, animales y
+    // familias. Todo sale en paralelo. `_puedePrecargar` usa el rol cacheado
+    // solo antes de resolver el perfil.
     const puede = (p) => (typeof this._puedePrecargar === 'function' ? this._puedePrecargar(p) : true);
     const puedeEncuestas = puede('encuestas');
     const puedeAcogidas = puede('acogidas');
     const jobs = [];
     if (puedeEncuestas) {
       jobs.push(this.loadEstados(force).catch(() => {}));
-      jobs.push(this._loadSurveys(force));
-      jobs.push(...this._surveyIds().map(sid => this._loadResponses(sid, force).catch(() => {})));
+      // Misma ruta que `_startBackgroundLoads`: una sola llamada si el backend
+      // tiene `encuestas-datos`, y compartida si las dos coinciden.
+      jobs.push(this._cargarEncuestas(force).catch(() => {}));
     }
     // animales y familias son lo único que el home pinta de estas dos hojas:
     // van juntas en una sola ejecución.
