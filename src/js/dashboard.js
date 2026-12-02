@@ -3982,12 +3982,15 @@ const Dashboard = {
     // Misma puerta que el botón de la ficha: la lista negra solo la escribe un
     // admin (Code.gs la marca adminOnly).
     const puedeBlacklist = typeof this._rolActual === 'function' && this._rolActual() === 'admin';
-    return `<div class="bulk-bar" id="bulk-bar-${surveyId}">
+    return `<div class="bulk-bar is-empty" id="bulk-bar-${surveyId}">
+      <span class="bulk-hint">Marca solicitudes para actuar en lote</span>
       <span class="bulk-count" aria-live="polite">0 seleccionadas</span>
-      <button type="button" class="btn btn-sm btn-outline-green" data-action="selectAllResponses" data-pass="el" data-arg0="${surveyId}">Seleccionar todas</button>
-      <button type="button" class="btn btn-sm btn-danger" data-action="bulkDescartar" data-pass="el" data-arg0="${surveyId}" data-bulk="1" disabled>${Icons.xCircle} Descartar</button>
-      ${puedeBlacklist ? `<button type="button" class="btn btn-sm btn-danger" data-action="bulkListaNegra" data-pass="el" data-arg0="${surveyId}" data-bulk="1" disabled>${Icons.ban} Lista negra</button>` : ''}
-      <button type="button" class="btn btn-sm" data-action="clearSelection" data-pass="el" data-arg0="${surveyId}" data-bulk="1" disabled>Limpiar</button>
+      <button type="button" class="btn btn-sm btn-outline-green bulk-all" data-action="selectAllResponses" data-pass="el" data-arg0="${surveyId}">Seleccionar todas</button>
+      <div class="bulk-actions">
+        <button type="button" class="btn btn-sm btn-outline-danger" data-action="bulkDescartar" data-pass="el" data-arg0="${surveyId}" data-bulk="1">${Icons.xCircle} Descartar</button>
+        ${puedeBlacklist ? `<button type="button" class="btn btn-sm btn-danger" data-action="bulkListaNegra" data-pass="el" data-arg0="${surveyId}" data-bulk="1">${Icons.ban} Lista negra</button>` : ''}
+        <button type="button" class="btn btn-sm bulk-clear" data-action="clearSelection" data-pass="el" data-arg0="${surveyId}" data-bulk="1" aria-label="Limpiar selección">${Icons.x} Limpiar</button>
+      </div>
     </div>`;
   },
 
@@ -3998,7 +4001,9 @@ const Dashboard = {
     if (!surveyId || !id) return;
     const set = this._selDe(surveyId);
     if (el.checked) set.add(String(id)); else set.delete(String(id));
-    this._updateBulkBar(surveyId);
+    // Repinta casillas y filas: el clic puede venir de una fila concreta, pero
+    // el estado se mantiene en un solo sitio y así no se desincroniza.
+    this._pintarSeleccion(surveyId);
   },
 
   selectAllResponses(btn, surveyId) {
@@ -4018,7 +4023,10 @@ const Dashboard = {
     const set = this._selDe(surveyId);
     if (typeof document !== 'undefined') {
       document.querySelectorAll('.response-select[data-csurvey="' + surveyId + '"]').forEach(chk => {
-        chk.checked = set.has(String(chk.dataset.cid));
+        const marcada = set.has(String(chk.dataset.cid));
+        chk.checked = marcada;
+        const fila = chk.closest('.response-row');
+        if (fila) fila.classList.toggle('is-selected', marcada);
       });
     }
     this._updateBulkBar(surveyId);
@@ -4030,6 +4038,7 @@ const Dashboard = {
     if (!bar) return;
     const set = this._selDe(surveyId);
     const n = set.size;
+    bar.classList.toggle('is-empty', n === 0);
     const count = bar.querySelector('.bulk-count');
     if (count) count.textContent = n + (n === 1 ? ' seleccionada' : ' seleccionadas');
     bar.querySelectorAll('[data-bulk]').forEach(b => { b.disabled = n === 0; });
@@ -4150,7 +4159,7 @@ const Dashboard = {
   _renderResponseCards(responses, surveyId, emptyMsg) {
     if(!responses.length) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.clipboard+'</div><h3>'+(emptyMsg||'No hay solicitudes')+'</h3></div>';
     const sel = this._selDe(surveyId);
-    return responses.map(r=>{const i=this._esc((r.nombre?.[0]||'')+(r.apellidos?.[0]||''));const d=r.fecha_creacion?this._fmtFecha(r.fecha_creacion):'';const e=this.getEstado(r.id, surveyId);const l=this._estadoLabel(e);const cls=this._estadoCls(e);const nombre=((r.nombre||'')+' '+(r.apellidos||'')).trim();return`<div class="response-row"><label class="response-select-wrap" title="Seleccionar"><input type="checkbox" class="response-select" aria-label="Seleccionar solicitud de ${this._esc(nombre||'esta persona')}" data-change="onResponseSelect" data-csurvey="${surveyId}" data-cid="${this._esc(String(r.id))}"${sel.has(String(r.id))?' checked':''}></label><div class="response-card" data-solicitud="${e}" role="button" tabindex="0" data-card="${surveyId}::${r.id}" data-action="viewDetail" data-arg0="${surveyId}" data-arg1="${r.id}"><div class="response-card-header"><div class="response-avatar">${i}</div><div class="response-info"><div class="response-name">${this._esc(r.nombre||'')} ${this._esc(r.apellidos||'')} <span class="estado-badge ${cls}">${l}</span></div><div class="response-email">${this._esc(r.email||'')}</div></div><div class="response-date">${d}</div></div></div></div>`;}).join('');
+    return responses.map(r=>{const i=this._esc((r.nombre?.[0]||'')+(r.apellidos?.[0]||''));const d=r.fecha_creacion?this._fmtFecha(r.fecha_creacion):'';const e=this.getEstado(r.id, surveyId);const l=this._estadoLabel(e);const cls=this._estadoCls(e);const nombre=((r.nombre||'')+' '+(r.apellidos||'')).trim();return`<div class="response-row${sel.has(String(r.id))?' is-selected':''}"><label class="response-select-wrap" title="Seleccionar"><input type="checkbox" class="response-select" aria-label="Seleccionar solicitud de ${this._esc(nombre||'esta persona')}" data-change="onResponseSelect" data-csurvey="${surveyId}" data-cid="${this._esc(String(r.id))}"${sel.has(String(r.id))?' checked':''}></label><div class="response-card" data-solicitud="${e}" role="button" tabindex="0" data-card="${surveyId}::${r.id}" data-action="viewDetail" data-arg0="${surveyId}" data-arg1="${r.id}"><div class="response-card-header"><div class="response-avatar">${i}</div><div class="response-info"><div class="response-name">${this._esc(r.nombre||'')} ${this._esc(r.apellidos||'')} <span class="estado-badge ${cls}">${l}</span></div><div class="response-email">${this._esc(r.email||'')}</div></div><div class="response-date">${d}</div></div></div></div>`;}).join('');
   },
 
   async viewDetail(surveyId, responseId, opts) {
@@ -4181,13 +4190,13 @@ const Dashboard = {
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.check} Restaurar</button>`
       : e==='aprobada'
         ? `<button type="button" class="btn btn-sm btn-outline-green" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} Reabrir</button>
-           <button type="button" class="btn btn-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
+           <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
         : e==='en_proceso'
           ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarEncuesta" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Aprobar</button>
              <button type="button" class="btn btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="pendiente" data-arg2="${surveyId}">${Icons.arrowRight} Pendiente</button>
-             <button type="button" class="btn btn-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
+             <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
           : `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} En proceso</button>
-             <button type="button" class="btn btn-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`;
+             <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`;
     const candHtml = cands.length ? `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${Icons.users} Candidaturas</div>${cands.map(c=>`<div class="detail-field"><div class="detail-question">${c.tipo==='acogida'?'Acogida':'Adopción'}</div><div class="detail-answer">${c.animal_id?`${this._esc(this._animalName(c.animal_id))} · `:''}<span class="estado-badge ${candCls[c.estado]||''}">${c.estado==='en_lista'?'En lista':c.estado}</span> · desde ${c.fecha ? this._fmtFecha(c.fecha) : '—'}</div></div>`).join('')}</div>` : '';
     const asig = cands.length ? !!cands[0].animal_id : false;
     const assignBox = e==='aprobada' && !asig ? `<div class="detail-section"><div class="detail-section-title">${Icons.arrowRight} Asignar animal${cands[0]&&cands[0].tipo==='acogida'?' y familia':''}</div><div id="assign-box-${responseId}" style="min-height:70px"><div class="page-loader"><div class="spinner"></div><p>Cargando animales...</p></div></div></div>` : '';
@@ -4207,9 +4216,9 @@ const Dashboard = {
         </div>
       </div>
       <div class="detail-actions-wrap">
-        <button type="button" class="btn btn-primary btn-sm" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
         ${actionButtons}
         ${blacklistBtn}
+        <button type="button" class="btn btn-sm detail-actions-pdf" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
       </div>
       ${blBanner}
       ${devolucionBanner}
@@ -4866,7 +4875,7 @@ const Dashboard = {
       ${this._seccionesHtml(sections)}
       ${this._notasFichaHtml(surveyId, r.id, { readonly: true, ctx: 'modal' })}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-        <button type="button" class="btn btn-primary btn-sm" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
+        <button type="button" class="btn btn-sm" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="openCuestionarioEnPagina" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.arrowRight} Abrir en Encuestas</button>
         ${blacklistBtn}
       </div>`);

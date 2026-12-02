@@ -656,6 +656,20 @@ body {
   border-color: var(--primary-dark);
 }
 
+/* Variante de contorno para acciones destructivas reversibles (descartar):
+   el rojo sólido se reserva para lo que no se deshace (lista negra). */
+.btn-outline-danger {
+  background: transparent;
+  color: var(--danger-hover);
+  border: 1.5px solid var(--danger-hover);
+}
+
+.btn-outline-danger:hover:not(:disabled) {
+  background: var(--danger-light);
+  color: #8e2b20;
+  border-color: #8e2b20;
+}
+
 /* Blanco sobre --danger (#e74c3c) da 3,8:1: se usa el rojo oscuro del mismo
    familia (5,4:1) y uno aun mas oscuro en el hover (6,6:1). */
 .btn-danger {
@@ -1547,50 +1561,197 @@ body {
   gap: 12px;
 }
 
-/* Selección múltiple de solicitudes (descartar / lista negra en lote) */
+/* Selección múltiple de solicitudes (descartar / lista negra en lote).
+   La casilla va en un raíl pegado a la tarjeta: con dos columnas, una casilla
+   suelta en el hueco entre columnas se lee como si fuera de la tarjeta vecina. */
 .bulk-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   margin: 4px 0 10px;
-  background: var(--gray-50);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--ui-border, var(--border-color));
+  border-radius: 14px;
+}
+
+.bulk-hint {
+  flex: 1 1 auto;
+  font-size: var(--text-sm);
+  color: var(--gray-500);
+}
+
+.bulk-bar:not(.is-empty) .bulk-hint {
+  display: none;
 }
 
 .bulk-count {
-  margin-right: auto;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--primary-lighter);
+  border: 1px solid var(--primary-light);
+  color: var(--primary-dark);
   font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--gray-700);
+  font-weight: 700;
+}
+
+.bulk-bar:not(.is-empty) .bulk-count {
+  display: inline-flex;
+}
+
+.bulk-all {
+  margin-left: auto;
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Sin selección solo queda «Seleccionar todas»: nada de botones rojos
+   apagados que no hacen nada. */
+.bulk-bar.is-empty [data-bulk] {
+  display: none;
+}
+
+.bulk-clear {
+  background: transparent;
+  border: 0;
+  color: var(--gray-500);
+  padding: 6px 8px;
+}
+
+.bulk-clear:hover:not(:disabled) {
+  background: var(--gray-100);
+  color: var(--gray-800);
 }
 
 .response-row {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: stretch;
 }
 
 .response-row > .response-card {
   flex: 1;
   min-width: 0;
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
 }
 
 .response-select-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: 20px;
+  flex: 0 0 44px;
+  width: 44px;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-right: 0;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
   cursor: pointer;
+  transition: background var(--transition-base), border-color var(--transition-base);
 }
 
+.response-select-wrap:hover {
+  background: var(--gray-50);
+}
+
+/* Casilla propia: la nativa se pinta blanca en tema oscuro (aparece un
+   cuadrado blanco por fila) y no respeta el radio del diseño. */
 .response-select {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
   width: 18px;
   height: 18px;
-  accent-color: var(--primary);
+  border: 1.5px solid var(--gray-400);
+  border-radius: 5px;
+  background: var(--surface);
   cursor: pointer;
+  transition: background var(--transition-base), border-color var(--transition-base);
+}
+
+.response-select:hover {
+  border-color: var(--primary-hover);
+}
+
+.response-select:checked {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.response-select:checked::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 4px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.response-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.response-row.is-selected .response-select-wrap {
+  background: var(--primary-lighter);
+  border-color: var(--primary);
+}
+
+.response-row.is-selected > .response-card {
+  border-color: var(--primary);
+  background: var(--primary-lighter);
+}
+
+@media (max-width: 639px) {
+  .detail-actions-pdf {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .bulk-bar {
+    padding: 8px 10px;
+    row-gap: 8px;
+  }
+  .bulk-hint {
+    flex-basis: 100%;
+  }
+  /* Dos filas: contador + seleccionar todas, y las tres acciones en una línea.
+     Objetivos táctiles de 40 px: en móvil los btn-sm se quedan cortos. */
+  .bulk-all {
+    margin-left: auto;
+    min-height: 40px;
+  }
+  .bulk-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .bulk-actions .btn {
+    min-height: 40px;
+    padding: 8px 4px;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+    gap: 4px;
+  }
+  .response-select-wrap {
+    flex-basis: 40px;
+    width: 40px;
+  }
+  /* La fecha completa no cabe con la casilla: la ficha ya la muestra. */
+  .response-row .response-date {
+    display: none;
+  }
 }
 
 .response-card {
@@ -7991,7 +8152,23 @@ body.pwa-modal-open {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  align-items: center;
   margin-bottom: 16px;
+}
+
+/* El PDF es una salida, no la acción principal: se va al extremo derecho y
+   no compite en verde con Aprobar / En proceso. */
+.detail-actions-pdf {
+  margin-left: auto;
+  background: var(--surface);
+  border-color: var(--border-color);
+  color: var(--gray-600);
+}
+
+.detail-actions-pdf:hover:not(:disabled) {
+  background: var(--gray-50);
+  border-color: var(--gray-300);
+  color: var(--gray-800);
 }
 
 .detail-actions-inline--danger {
@@ -11392,6 +11569,37 @@ html[data-theme="dark"] .form-group input[type="file"]::file-selector-button:hov
 html[data-theme="dark"] .filter-row select { background: var(--surface); }
 html[data-theme="dark"] .btn-outline-green { color: #7ce3a4; border-color: #2f8f58; }
 html[data-theme="dark"] .btn-outline-green:hover:not(:disabled) { background: #14301f; color: #dcf7e6; border-color: #7ce3a4; }
+html[data-theme="dark"] .btn-outline-danger { color: #ff9b90; border-color: #b03a2e; }
+html[data-theme="dark"] .btn-outline-danger:hover:not(:disabled) { background: #2a1512; color: #ffd0c9; border-color: #ff9b90; }
+
+/* Selección de solicitudes en oscuro: --white y --primary-lighter no cambian
+   con el tema, así que la barra y la fila marcada se pintan con los tokens
+   de superficie del tema. */
+html[data-theme="dark"] .response-select-wrap:hover {
+  background: var(--surface-muted);
+}
+html[data-theme="dark"] .response-row.is-selected .response-select-wrap,
+html[data-theme="dark"] .response-row.is-selected > .response-card {
+  background: #14301f;
+  border-color: #2f8f58;
+}
+html[data-theme="dark"] .bulk-count {
+  background: #14301f;
+  border-color: #2f8f58;
+  color: #7ce3a4;
+}
+html[data-theme="dark"] .bulk-clear:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--ui-ink);
+}
+html[data-theme="dark"] .detail-actions-pdf {
+  border-color: var(--ui-border);
+  color: var(--ui-muted);
+}
+html[data-theme="dark"] .detail-actions-pdf:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--ui-ink);
+}
 html[data-theme="dark"] .form-actions { border-top-color: var(--ui-border-soft); }
 
 /* --- Modales --- */
