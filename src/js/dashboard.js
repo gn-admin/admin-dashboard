@@ -243,17 +243,13 @@ const Dashboard = {
     this.loadEstados().catch(() => {});
     this.loadNotas().catch(() => {});
     const puedeEncuestas = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('encuestas') : true;
-    if (puedeEncuestas) {
-      this._loadSurveys().then(() => {
-        if ((this._pageToken !== token) && typeof App === 'undefined') return;
-        this._surveyIds().forEach(sid => this._loadResponses(sid).catch(() => {}));
-      }).catch(() => {});
-    }
+    if (puedeEncuestas) this._cargarEncuestas().catch(() => {});
     // No se precargan listas al entrar: competían por el cupo de conexiones
     // del navegador (6 por host) con lo que el home necesita pintar. Cada
     // pantalla carga lo suyo al abrirse (cache + deduplicación) y `refreshData`
-    // fuerza red cuando hace falta. `grupos`, `documentos`, `contratos`,
-    // `candidaturas` y `seguimientos` solo se piden en sus páginas.
+    // fuerza red cuando hace falta. `grupos`, `documentos`, `candidaturas` y
+    // `seguimientos` solo se piden en sus páginas; `contratos` se queda porque
+    // alimenta el KPI «Adopciones mes».
   },
 
   // Calienta listas secundarias cuando el navegador está libre, de una en una,
@@ -295,11 +291,8 @@ const Dashboard = {
           'donaciones', 'seguimientos', 'documentos', 'inventario', 'grupos', 'actividad', 'historialFasesAdopcion'
         ], true)
       ];
-      if (puedeEncuestas) jobs.push(this._loadSurveys(true));
       await Promise.all(jobs);
-      if (puedeEncuestas) {
-        await Promise.all(this._surveyIds().map(sid => this._loadResponses(sid, true)));
-      }
+      if (puedeEncuestas) await this._cargarEncuestas(true);
       const page = (typeof App !== 'undefined' && App.currentPage) || 'dashboard';
       if (typeof App !== 'undefined') {
         App.currentPage = null;
@@ -1115,6 +1108,63 @@ const Dashboard = {
       return this.notes;
     }
     return load;
+  },
+
+  // Encuestas + respuestas de todas en una sola ejecución de Apps Script. El
+  // arranque pedía `surveys` y una `responses` por encuesta: hasta 4 llamadas
+  // para unos contadores.
+  async _loadEncuestasDatos(force) {
+    if (typeof Auth !== 'undefined' && !Auth.currentUser) return false;
+    if (this._loaded.encuestasDatos && !force) return true;
+    if (typeof API === 'undefined' || typeof API.getEncuestasDatos !== 'function' || !this._encuestasAgrupadasDisponibles()) return false;
+    if (this._loading.encuestasDatos) return this._loading.encuestasDatos;
+    const load = (async () => {
+      try {
+        const res = await API.getEncuestasDatos();
+        const surveys = res && Array.isArray(res.surveys) ? res.surveys : null;
+        const responses = (res && res.responses) || null;
+        if (!surveys || !responses) throw new Error('respuesta incompleta');
+        this.surveys = surveys;
+        this._cacheSet('surveys', this.surveys);
+        this._cached.surveys = true;
+        this._loaded.surveys = true;
+        Object.keys(responses).forEach(sid => {
+          this.responses[sid] = (responses[sid] || []).map(r => ({ ...r, _surveyId: sid }));
+          this._loaded['responses_' + sid] = true;
+        });
+        this._cacheSet('responses', this.responses);
+        this._cached.responses = true;
+        this._loaded.encuestasDatos = true;
+        this._encuestasMarcarAgrupadas(true);
+        this._scheduleTopbarAlerts();
+        return true;
+      } catch (err) {
+        // Despliegue antiguo (sin `encuestas-datos`) o fallo puntual: no se
+        // insiste en esta sesión y se sigue por el camino de siempre.
+        this._encuestasMarcarAgrupadas(false);
+        return false;
+      }
+    })();
+    this._loading.encuestasDatos = load;
+    const done = () => { if (this._loading.encuestasDatos === load) this._loading.encuestasDatos = null; };
+    load.then(done, done);
+    return load;
+  },
+
+  // Memoria de sesión, igual que `listas`: si el `.gs` desplegado aún no tiene
+  // el endpoint, no se repite la llamada fallida en cada carga.
+  _encuestasAgrupadasDisponibles() {
+    try { return sessionStorage.getItem('gn_encuestas_bundle') !== '0'; } catch { return true; }
+  },
+
+  _encuestasMarcarAgrupadas(ok) {
+    try { sessionStorage.setItem('gn_encuestas_bundle', ok ? '1' : '0'); } catch {}
+  },
+
+  async _cargarEncuestas(force) {
+    if (await this._loadEncuestasDatos(force)) return;
+    await this._loadSurveys(force);
+    await Promise.all(this._surveyIds().map(sid => this._loadResponses(sid, force)));
   },
 
   async _loadSurveys(force) {
@@ -2382,9 +2432,10 @@ const Dashboard = {
     if (puede('donaciones')) keys.push('gastos', 'donaciones');
     if (puede('almacen')) keys.push('inventario');
     if (puede('socios')) keys.push('socios');
-    // `contratos`, `candidaturas` y `seguimientos` solo los usan las páginas de
-    // adopciones y acogidas: se cargan al abrirlas, no en el arranque.
-    if (puede('adopciones')) keys.push('adopciones');
+    // `contratos` se queda porque alimenta el KPI «Adopciones mes» del home;
+    // `candidaturas` y `seguimientos` solo los usan las páginas de adopciones y
+    // acogidas, así que se cargan al abrirlas.
+    if (puede('adopciones')) keys.push('contratos', 'adopciones');
     if (puede('acogidas') || puede('acogidas-activas')) keys.push('acogidas');
     if (puede('actividad')) keys.push('actividad');
     if (keys.length) await this._ensureListas(keys, force);
@@ -2429,9 +2480,7 @@ const Dashboard = {
     const apadActivos = (this.apadrinamientos || []).filter(p => p.estado === 'activo');
     const apadEuros = this._totalAportes(this.apadrinamientos);
     const solNuevas = this._cuentaMes(activas, r => r.fecha_creacion);
-    // Los casos de adopción ya vienen en el lote del home; los contratos se
-    // cargan al abrir Adopciones, así que el KPI no depende de ellos.
-    const adopMes = this._cuentaMes(this.adopciones, p => p.fecha);
+    const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
     const donMes = this._sumaMes(this.donaciones, d => d.fecha, d => d.importe);
     const gastoMes = this._sumaMes(this.gastos, g => g.fecha, g => g.importe);
     const balance = donMes.cur - gastoMes.cur;
@@ -2749,7 +2798,7 @@ const Dashboard = {
     const familiasLibres = (this.familias || []).filter(f => f.capacidad === 'Libre').length;
     const tareas = (this.recordatorios || []).filter(r => !r.hecho);
     const vencidos = tareas.filter(r => (this._diasHasta(r.fecha) ?? 99) < 0).length;
-    const adopMes = this._cuentaMes(this.adopciones, p => p.fecha);
+    const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
     const prioridad = [...animales.filter(a => this._esPrioritario(a)), ...enAcogida];
     const avisosAdopcion = this._adopcionAvisos(5);
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);

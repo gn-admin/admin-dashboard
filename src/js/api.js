@@ -205,6 +205,8 @@ const API = {
 
   // Encuestas (RU)
   async getSurveys() { return this._get('surveys'); },
+  // Encuestas + respuestas de todas en una sola ejecución (arranque).
+  async getEncuestasDatos() { return this._get('encuestas-datos'); },
   async getResponses(surveyId) { return this._get('responses', { id: surveyId }); },
   async getUserProfile() { return this._get('user-profile'); },
 
