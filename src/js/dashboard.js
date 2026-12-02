@@ -142,6 +142,12 @@ const Dashboard = {
 
   // Asegura listas en memoria (best-effort: nunca lanza; usa caché si ya están).
   async _ensureListas(keys, force) {
+    // Al arrancar, el primer lote viaja con el perfil (`inicio`). Si esa llamada
+    // está en vuelo, se espera a que aplique sus listas en vez de pedirlas otra
+    // vez: el home pinta antes del perfil y si no, duplicaba animales/familias.
+    if (!force && this._arranqueEnCurso) {
+      try { await this._arranqueEnCurso; } catch (e) {}
+    }
     const fns = {
       candidaturas: () => API.getCandidaturas(),
       acogidas: () => API.getAcogidas(),
@@ -242,16 +248,25 @@ const Dashboard = {
     const soloPerfil = () => API.getUserProfile();
     if (typeof API === 'undefined' || typeof API.getInicio !== 'function' || !this._arranqueAgrupadoDisponible()) return soloPerfil();
     const keys = ['animales', 'familias'];
+    const pedir = (async () => {
+      try {
+        const res = await API.getInicio(keys);
+        if (!res || !res.role) throw new Error('inicio sin perfil');
+        const data = res.data || {};
+        keys.forEach(k => { if (Array.isArray(data[k])) this._aplicarLista(k, data[k]); });
+        this._marcarArranque(true);
+        return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email };
+      } catch (err) {
+        this._marcarArranque(false);
+        return soloPerfil();
+      }
+    })();
+    // `_ensureListas` lo espera antes de pedir nada (ver allí).
+    this._arranqueEnCurso = pedir;
     try {
-      const res = await API.getInicio(keys);
-      if (!res || !res.role) throw new Error('inicio sin perfil');
-      const data = res.data || {};
-      keys.forEach(k => { if (Array.isArray(data[k])) this._aplicarLista(k, data[k]); });
-      this._marcarArranque(true);
-      return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email };
-    } catch (err) {
-      this._marcarArranque(false);
-      return soloPerfil();
+      return await pedir;
+    } finally {
+      if (this._arranqueEnCurso === pedir) this._arranqueEnCurso = null;
     }
   },
 
