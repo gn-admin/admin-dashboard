@@ -311,6 +311,8 @@ const Dashboard = {
   // vuelve a pintar la pagina actual sin recargar la PWA.
   async refreshData() {
     if (this._refreshing) return;
+    // Refresco manual: pide red aunque `inicio` acabe de traer los datos.
+    this._consumirArranque();
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) {
       this.showSnackbar && this.showSnackbar('Tu cuenta no tiene acceso autorizado.', 'warning');
       return;
@@ -1167,14 +1169,17 @@ const Dashboard = {
     return this.notes;
   },
 
-  // Marca de un solo uso: lo que trajo `inicio` no se repite en el primer
-  // refresco forzado (el del primer pintado). En cuanto ese refresco pasa, la
-  // marca queda consumida y un refresco manual vuelve a pedir red.
+  // Marca del primer pintado: lo que trajo `inicio` no se repite en los
+  // refrescos forzados de ese primer pintado. La consume el primer tier1 con el
+  // perfil ya resuelto o cualquier refresco manual (`refreshData`), no cada
+  // carga por separado: el primer pintado fuerza varias veces.
   _frescaDeArranque(k) {
     const set = this._frescasDelArranque;
-    if (!set || !set.has(k)) return false;
-    set.delete(k);
-    return true;
+    return !!(set && set.has(k));
+  },
+
+  _consumirArranque() {
+    this._frescasDelArranque = null;
   },
 
   async _loadEncuestasDatos(force) {
@@ -2407,6 +2412,7 @@ const Dashboard = {
       el.innerHTML = this._pageSkeleton('dashboard');
       await this._refreshHomeTier1(true);
       this._paintHome(el);
+      this._consumirArranqueTrasPintar();
       // Los datos secundarios llegan despues y repintan la home.
       this._refreshHomeTier2(true).then(() => {
         if (document.getElementById('page-dashboard')?.classList.contains('active')) this._paintHome(el);
@@ -2417,6 +2423,16 @@ const Dashboard = {
     this._refreshHome().then(() => {
       if (document.getElementById('page-dashboard')?.classList.contains('active')) this._paintHome(el);
     }).catch(() => {});
+    this._consumirArranqueTrasPintar();
+  },
+
+  // La marca del arranque vive hasta que el home pinta: los refrescos forzados
+  // de ese primer pintado la comparten, y en cuanto hay pintado deja de valer.
+  _consumirArranqueTrasPintar() {
+    if (!this._frescasDelArranque) return;
+    const fin = () => this._consumirArranque();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fin);
+    else setTimeout(fin, 0);
   },
 
   _homeDataReady() {
