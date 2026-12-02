@@ -1785,12 +1785,233 @@ body {
   min-height: 80px;
 }
 
+/* Alta de adopción: pregunta previa, buscador de cuestionarios y elección de
+   animal. */
+.adopcion-paso {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adopcion-paso-intro {
+  margin: 0;
+  color: var(--gray-600);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.adopcion-eleccion {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.adopcion-opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 0;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-base), background var(--transition-base), box-shadow var(--transition-base);
+}
+
+.adopcion-opcion:hover {
+  border-color: var(--primary);
+  background: var(--primary-lighter);
+}
+
+.adopcion-opcion:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.adopcion-opcion-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--primary-lighter);
+  color: var(--primary-hover);
+}
+
+.adopcion-opcion-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.adopcion-opcion-title {
+  color: var(--gray-900);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.adopcion-opcion-text {
+  color: var(--gray-500);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.adopcion-cuestionarios {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adopcion-buscador {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.adopcion-buscador svg {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--gray-400);
+  pointer-events: none;
+}
+
+.adopcion-buscador .form-input {
+  padding-left: 36px;
+}
+
+.adopcion-animal-campo {
+  margin-bottom: 16px;
+}
+
+/* El selector general de .form-group fuerza 12px; aquí el buscador lleva icono. */
+#ad-animal-buscar {
+  padding-left: 36px;
+}
+
+.adopcion-animal-paso .animal-picker-list {
+  max-height: 36vh;
+}
+
+.adopcion-cuestionarios-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.adopcion-cuestionarios-count {
+  padding: 0 2px;
+  color: var(--gray-500);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.adopcion-cuestionario {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adopcion-cuestionario:hover {
+  border-color: var(--primary);
+  background: var(--primary-lighter);
+}
+
+.adopcion-cuestionario:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.adopcion-cuestionario-avatar {
+  display: inline-flex;
+  flex: 0 0 34px;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--primary-lighter);
+  color: var(--primary-hover);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+
+.adopcion-cuestionario-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.adopcion-cuestionario-nombre {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--gray-800);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.adopcion-cuestionario-meta {
+  overflow: hidden;
+  color: var(--gray-500);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adopcion-cuestionario-go {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--gray-400);
+}
+
+.adopcion-cuestionarios-vacio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px dashed var(--border-color);
+  border-radius: 12px;
+  color: var(--gray-500);
+  font-size: var(--text-sm);
+}
+
 @media (max-width: 639px) {
   .detail-actions-pdf {
     margin-left: 0;
   }
   .animal-picker-list {
     max-height: 46vh;
+  }
+  .adopcion-eleccion {
+    grid-template-columns: 1fr;
+  }
+  .adopcion-opcion {
+    min-height: 0;
+  }
+  .adopcion-cuestionarios-lista {
+    max-height: 40vh;
   }
 }
 
@@ -11839,6 +12060,26 @@ html[data-theme="dark"] .solicitud-nota-destacada.is-decision {
   background: var(--surface);
 }
 html[data-theme="dark"] .solicitud-nota-etiqueta {
+  color: #7ce3a4;
+}
+html[data-theme="dark"] .adopcion-opcion,
+html[data-theme="dark"] .adopcion-cuestionario {
+  border-color: var(--ui-border);
+  background: var(--surface);
+  color: var(--ui-ink);
+}
+html[data-theme="dark"] .adopcion-opcion:hover,
+html[data-theme="dark"] .adopcion-cuestionario:hover {
+  border-color: #2f8f58;
+  background: #14301f;
+}
+html[data-theme="dark"] .adopcion-opcion-title,
+html[data-theme="dark"] .adopcion-cuestionario-nombre {
+  color: var(--ui-ink);
+}
+html[data-theme="dark"] .adopcion-opcion-icon,
+html[data-theme="dark"] .adopcion-cuestionario-avatar {
+  background: #14301f;
   color: #7ce3a4;
 }
 

@@ -711,6 +711,8 @@ const Dashboard = {
         showFamiliaForm: 'acogidas', showFamiliaFormById: 'acogidas', saveFamilia: 'acogidas', deleteFamilia: 'acogidas',
         showAcogidaForm: 'acogidas', saveAcogida: 'acogidas', showCerrarAcogidaForm: 'acogidas', guardarCierreAcogida: 'acogidas', showActivarAcogidaForm: 'acogidas', guardarActivacionAcogida: 'acogidas', crearFamiliaCandidatura: 'acogidas', showSeguimientoAcogidaForm: 'acogidas', guardarSeguimientoAcogida: 'acogidas',
         showAdopcionForm: 'adopciones', showAdopcionFormById: 'adopciones', saveAdopcion: 'adopciones',
+        showNuevaAdopcionPaso1: 'adopciones', showAdopcionCuestionarios: 'adopciones', elegirCuestionarioAdopcion: 'adopciones',
+        showAdopcionAnimalPaso: 'adopciones', elegirAnimalAdopcion: 'adopciones', abrirAdopcionConCuestionario: 'adopciones', showAdopcionManual: 'adopciones',
         showSeguimientoForm: 'adopciones', saveSeguimiento: 'adopciones', deleteSeguimiento: 'adopciones',
         showAvanzarFaseForm: 'adopciones', showRetrocederFaseForm: 'adopciones', showDevolucionForm: 'adopciones', anularCaso: 'adopciones', showAnularCasoForm: 'adopciones',
         guardarAvanceFase: 'adopciones', guardarRetrocesoFase: 'adopciones', guardarDevolucion: 'adopciones', guardarAnulacionCaso: 'adopciones',
@@ -5003,10 +5005,7 @@ const Dashboard = {
     const needsFam = c.tipo === 'acogida';
     // En acogida los grupos obligatorios se asignan como unidad indivisible:
     // solo se listan grupos cuyos miembros estén todos disponibles.
-    // Nombre y detalle del animal sin separadores vacios ("Gato · )" cuando
-    // la raza no esta rellenada).
-    const etiquetaAnimal = (a) => (this._esPrioritario(a) ? 'URGENTE · ' : '') + a.nombre + ' (' + ([a.especie, a.raza].filter(Boolean).join(' · ') || 'Sin datos') + ')';
-    let opcionesAnimal = disp.map(a => ({ value: a.id, label: etiquetaAnimal(a) }));
+    let opcionesAnimal = disp.map(a => ({ value: a.id, label: this._animalOpcionLabel(a) }));
     if (needsFam) {
       const grupos = new Map();
       disp.forEach(a => {
@@ -5028,7 +5027,7 @@ const Dashboard = {
       disp.forEach(a => {
         const gid = String(a.grupo_id || a.grupo || '').trim();
         const enOblig = gid && this.animales.some(x => String(x.grupo_id || x.grupo) === gid && x.grupo_obligatorio);
-        if (!enOblig) lista.push({ value: a.id, label: etiquetaAnimal(a) });
+        if (!enOblig) lista.push({ value: a.id, label: this._animalOpcionLabel(a) });
       });
       if (lista.length) opcionesAnimal = lista;
     }
@@ -5087,11 +5086,10 @@ const Dashboard = {
     const selKey = input.dataset.pickerKey || '';
     const lista = document.getElementById('asg-animal-opciones-' + selKey);
     if (!lista) return;
-    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const q = norm(input.value.trim());
+    const q = this._normBusqueda(input.value.trim());
     let visibles = 0;
     lista.querySelectorAll('.animal-picker-option').forEach(op => {
-      const coincide = !q || norm(op.getAttribute('data-buscar') || '').includes(q);
+      const coincide = !q || this._normBusqueda(op.getAttribute('data-buscar') || '').includes(q);
       op.hidden = !coincide;
       if (coincide) visibles++;
     });
@@ -9014,7 +9012,7 @@ const Dashboard = {
         this._screenPill(activos.length, 'activos')
       ];
     const accion = modo === 'activos'
-      ? `<button type="button" class="btn btn-primary btn-sm" data-action="showAdopcionForm">${Icons.plus} Nueva</button>`
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="showNuevaAdopcionPaso1">${Icons.plus} Nueva</button>`
       : `<a class="btn btn-outline-green btn-sm" href="#adopciones-activas">Ver activos ${Icons.arrowRight}</a>`;
     el.innerHTML = `
       <div class="page-list-container">
@@ -9050,23 +9048,239 @@ const Dashboard = {
     </div>`;
   },
 
-  async showAdopcionForm(data) {
-    const isEdit = !!data;
+  // Alta guiada: primero se pregunta si la persona ya rellenó un cuestionario.
+  // Con cuestionario se reutilizan sus datos y solo hay que elegir animal; sin
+  // él se abre el formulario en blanco con el animal vinculable por buscador.
+  showNuevaAdopcionPaso1() {
+    this.showFormModal('Nueva adopción', `
+      <div class="adopcion-paso">
+        <p class="adopcion-paso-intro">¿La persona adoptante ya rellenó el cuestionario de pre-adopción?</p>
+        <div class="adopcion-eleccion">
+          <button type="button" class="adopcion-opcion" data-action="showAdopcionCuestionarios">
+            <span class="adopcion-opcion-icon">${Icons.clipboard}</span>
+            <span class="adopcion-opcion-title">Sí, tiene cuestionario</span>
+            <span class="adopcion-opcion-text">Búscalo por nombre o email, elige el animal y el formulario se rellena con sus datos.</span>
+          </button>
+          <button type="button" class="adopcion-opcion" data-action="showAdopcionManual">
+            <span class="adopcion-opcion-icon">${Icons.pencil}</span>
+            <span class="adopcion-opcion-title">No, rellenar a mano</span>
+            <span class="adopcion-opcion-text">Abre el formulario en blanco para una persona que no está en los cuestionarios.</span>
+          </button>
+        </div>
+      </div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button></div>`);
+  },
+
+  async showAdopcionCuestionarios() {
+    await Promise.all([
+      this._loadResponses('pre-adopcion-perros'),
+      this._loadResponses('pre-adopcion-gatos')
+    ]).catch(() => {});
+    this.showFormModal('Buscar cuestionario', `
+      <div class="adopcion-cuestionarios">
+        <div class="adopcion-buscador">${Icons.search}
+          <input type="search" id="adop-cuestionario-buscar" class="form-input" placeholder="Buscar por nombre o email" autocomplete="off" aria-label="Buscar cuestionario por nombre o email" aria-controls="adop-cuestionarios-lista" data-input="filtrarCuestionariosAdopcion">
+        </div>
+        <div class="adopcion-cuestionarios-lista" id="adop-cuestionarios-lista">${this._cuestionariosAdopcionHtml('')}</div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="showNuevaAdopcionPaso1">Volver</button>
+        <button type="button" class="btn btn-sm" data-action="closeFormModal">Cancelar</button>
+      </div>`);
+  },
+
+  _normBusqueda(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  },
+
+  _cuestionariosAdopcionHtml(q) {
+    const etiquetas = { 'pre-adopcion-perros': 'Pre-adopción perros', 'pre-adopcion-gatos': 'Pre-adopción gatos' };
+    const peso = { aprobada: 0, en_proceso: 1, pendiente: 2, descartada: 3 };
+    const qn = this._normBusqueda(q);
+    const filas = [];
+    Object.keys(etiquetas).forEach(sid => {
+      (this.responses[sid] || []).forEach(r => {
+        const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+        const email = String(r.email || '').trim();
+        if (!nombre && !email) return;
+        if (qn && !this._normBusqueda(nombre + ' ' + email).includes(qn)) return;
+        filas.push({ sid, etiqueta: etiquetas[sid], r, nombre, email, estado: this.getEstado(r.id, sid) });
+      });
+    });
+    filas.sort((a, b) => (peso[a.estado] ?? 9) - (peso[b.estado] ?? 9) || (Date.parse(b.r.fecha_creacion || '') || 0) - (Date.parse(a.r.fecha_creacion || '') || 0));
+    if (!filas.length) {
+      return `<div class="adopcion-cuestionarios-vacio">${Icons.search}<span>${qn ? 'Ningún cuestionario coincide con la búsqueda.' : 'No hay cuestionarios cargados.'}</span></div>`;
+    }
+    return `<div class="adopcion-cuestionarios-count">${filas.length} cuestionario${filas.length === 1 ? '' : 's'}</div>` + filas.map(f => {
+      const inicial = (f.nombre.charAt(0) || '?').toUpperCase();
+      return `<button type="button" class="adopcion-cuestionario" data-action="elegirCuestionarioAdopcion" data-arg0="${this._esc(f.sid)}" data-arg1="${this._esc(String(f.r.id))}">
+        <span class="adopcion-cuestionario-avatar" aria-hidden="true">${this._esc(inicial)}</span>
+        <span class="adopcion-cuestionario-info">
+          <span class="adopcion-cuestionario-nombre">${this._esc(f.nombre || '(sin nombre)')} <span class="estado-badge ${this._estadoCls(f.estado)}">${this._estadoLabel(f.estado)}</span></span>
+          <span class="adopcion-cuestionario-meta">${this._esc(f.email || 'Sin email')} · ${this._esc(f.etiqueta)}${f.r.fecha_creacion ? ' · ' + this._fmtFecha(f.r.fecha_creacion) : ''}</span>
+        </span>
+        <span class="adopcion-cuestionario-go" aria-hidden="true">${Icons.chevronRight}</span>
+      </button>`;
+    }).join('');
+  },
+
+  filtrarCuestionariosAdopcion(input) {
+    const lista = document.getElementById('adop-cuestionarios-lista');
+    if (!lista) return;
+    lista.innerHTML = this._cuestionariosAdopcionHtml(input ? input.value : '');
+  },
+
+  elegirCuestionarioAdopcion(surveyId, responseId) {
+    const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+    if (!r) { this.showSnackbar('Cuestionario no encontrado', 'warning'); return; }
+    this._adopcionSolicitud = { surveyId, responseId: r.id };
+    this.showAdopcionAnimalPaso();
+  },
+
+  async showAdopcionAnimalPaso() {
+    const sol = this._adopcionSolicitud;
+    if (!sol) { this.showAdopcionCuestionarios(); return; }
+    await this._ensureListas(['animales']).catch(() => {});
+    const r = (this.responses[sol.surveyId] || []).find(x => String(x.id) === String(sol.responseId));
+    if (!r) { this.showAdopcionCuestionarios(); return; }
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    this.showFormModal('Elegir animal' + (nombre ? ' · ' + nombre : ''), `
+      <p class="adopcion-paso-intro"><b>${this._esc(nombre || 'Solicitud')}</b>${r.email ? ' · ' + this._esc(r.email) : ''}<br>Cuestionario de pre-adopción. Elige el animal que se lleva.</p>
+      <div class="adopcion-animal-paso">${this._adopcionAnimalPickerHtml()}</div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="showAdopcionCuestionarios">Volver</button>
+        <button type="button" class="btn btn-primary" data-action="abrirAdopcionConCuestionario" disabled>Continuar</button>
+      </div>`);
+  },
+
+  _animalOpcionLabel(a) {
+    const detalle = [a.especie, a.raza].filter(Boolean).join(' · ') || 'Sin datos';
+    return (this._esPrioritario(a) ? 'URGENTE · ' : '') + a.nombre + ' (' + detalle + ')';
+  },
+
+  // Picker reutilizado en el alta de adopción: animal disponible (o el ya
+  // vinculado al editar), con buscador por nombre, raza, especie o camada.
+  _adopcionAnimalPickerHtml(data) {
+    const actual = String(data?.animal_id || '');
+    const disp = this._ordenaUrgentes((this.animales || []).filter(a => a.estado === 'disponible' || String(a.id) === actual));
+    const hidden = `<input type="hidden" id="ad-animal-id" value="${this._esc(actual)}">`;
+    if (!disp.length) {
+      return hidden + `<div class="animal-picker-vacio">${Icons.info || ''}<span>No hay animales disponibles para vincular. Puedes escribir el nombre a mano.</span></div>`;
+    }
+    const elegido = actual ? this._byId(this.animales, actual) : null;
+    return hidden + `<div class="animal-picker" data-picker-key="adopcion">
+      <div class="animal-picker-search">${Icons.search}
+        <input type="search" id="ad-animal-buscar" class="form-input" placeholder="Buscar por nombre, raza, especie o camada" autocomplete="off" aria-label="Buscar animal del sistema" aria-controls="ad-animal-opciones" data-input="filtrarAnimalAdopcion">
+      </div>
+      <div class="animal-picker-list" id="ad-animal-opciones" role="listbox" aria-label="Animales disponibles">
+        ${disp.map(a => { const on = String(a.id) === actual; return `<button type="button" class="animal-picker-option${on ? ' is-selected' : ''}" role="option" aria-selected="${on ? 'true' : 'false'}" data-action="elegirAnimalAdopcion" data-arg0="${this._esc(a.id)}" data-buscar="${this._esc(this._animalOpcionLabel(a).toLowerCase())}"><span class="animal-picker-option-label">${this._esc(this._animalOpcionLabel(a))}</span><span class="animal-picker-option-check" aria-hidden="true">${Icons.check}</span></button>`; }).join('')}
+      </div>
+      <div class="animal-picker-empty" hidden>Sin coincidencias. Prueba con otro nombre, raza o camada.</div>
+      <div class="animal-picker-foot"><span class="animal-picker-elegido" id="ad-animal-elegido">${elegido ? 'Vinculado: ' + this._esc(elegido.nombre) : 'Ningún animal vinculado'}</span><span>${disp.length} disponibles</span></div>
+    </div>`;
+  },
+
+  filtrarAnimalAdopcion(input) {
+    const lista = document.getElementById('ad-animal-opciones');
+    if (!lista) return;
+    const q = this._normBusqueda(input ? input.value.trim() : '');
+    let visibles = 0;
+    lista.querySelectorAll('.animal-picker-option').forEach(op => {
+      const coincide = !q || this._normBusqueda(op.getAttribute('data-buscar') || '').includes(q);
+      op.hidden = !coincide;
+      if (coincide) visibles++;
+    });
+    const vacio = lista.parentElement.querySelector('.animal-picker-empty');
+    if (vacio) vacio.hidden = visibles > 0;
+  },
+
+  elegirAnimalAdopcion(value) {
+    const a = this._byId(this.animales, value);
+    if (!a) return;
+    const hidden = document.getElementById('ad-animal-id');
+    if (hidden) hidden.value = a.id;
+    const texto = document.getElementById('ad-animal');
+    if (texto) texto.value = a.nombre;
+    const lista = document.getElementById('ad-animal-opciones');
+    if (lista) {
+      lista.querySelectorAll('.animal-picker-option').forEach(op => {
+        const on = String(op.getAttribute('data-arg0')) === String(a.id);
+        op.classList.toggle('is-selected', on);
+        op.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    const elegido = document.getElementById('ad-animal-elegido');
+    if (elegido) elegido.textContent = 'Vinculado: ' + a.nombre;
+    const continuar = document.querySelector('[data-action="abrirAdopcionConCuestionario"]');
+    if (continuar) continuar.disabled = false;
+  },
+
+  // Si se escribe otro nombre a mano, deja de estar vinculado al animal elegido.
+  onAnimalAdopcionTexto(input) {
+    const hidden = document.getElementById('ad-animal-id');
+    if (!hidden || !hidden.value || !input) return;
+    const a = this._byId(this.animales, hidden.value);
+    if (a && input.value.trim() === a.nombre) return;
+    hidden.value = '';
+    const lista = document.getElementById('ad-animal-opciones');
+    if (lista) lista.querySelectorAll('.animal-picker-option').forEach(op => { op.classList.remove('is-selected'); op.setAttribute('aria-selected', 'false'); });
+    const elegido = document.getElementById('ad-animal-elegido');
+    if (elegido) elegido.textContent = 'Ningún animal vinculado';
+  },
+
+  async abrirAdopcionConCuestionario() {
+    const sol = this._adopcionSolicitud;
+    if (!sol) { this.showAdopcionCuestionarios(); return; }
+    const animalId = (document.getElementById('ad-animal-id')?.value || '').trim();
+    if (!animalId) { this.showSnackbar('Elige un animal para continuar', 'warning'); return; }
+    const r = (this.responses[sol.surveyId] || []).find(x => String(x.id) === String(sol.responseId));
+    if (!r) { this.showSnackbar('Cuestionario no encontrado', 'warning'); return; }
+    const a = this._byId(this.animales, animalId);
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    this._adopcionSolicitud = null;
+    this.closeFormModal();
+    await this.showAdopcionForm({
+      adoptante: nombre,
+      email: r.email || '',
+      telefono: r.telefono || '',
+      animal: a ? a.nombre : '',
+      animal_id: animalId,
+      fecha: this._hoyInput(),
+      fase: this._fasesAdopcion()[0]
+    }, false);
+    const cont = document.getElementById('adopciones-form-container');
+    if (cont) cont.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+
+  async showAdopcionManual() {
+    this._adopcionSolicitud = null;
+    this.closeFormModal();
+    await this.showAdopcionForm(null);
+    const cont = document.getElementById('adopciones-form-container');
+    if (cont) cont.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const adoptante = document.getElementById('ad-adoptante');
+    if (adoptante) adoptante.focus();
+  },
+
+  async showAdopcionForm(data, editMode) {
+    // editMode permite prellenar el alta desde un cuestionario sin que el
+    // formulario se trate como edición (título y guardado).
+    const isEdit = editMode === undefined ? !!data : !!editMode;
     const fases = this._fasesAdopcion();
     await this._ensureListas(['animales']);
-    this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopcion</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
-      <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max (Labrador)"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
-      <div class="form-group"><label for="ad-animal-id">Vincular animal (reserva estado)</label><select id="ad-animal-id" data-change="_vincularAnimalTexto"><option value="">Sin vincular (solo texto)</option>${this._ordenaUrgentes(this.animales).map(a=>`<option value="${this._esc(a.id)}" ${String(data?.animal_id||'')===String(a.id)?'selected':''}>${this._esPrioritario(a)?'URGENTE · ':''}${this._esc(a.nombre)} · ${this._esc(a.especie||'')}</option>`).join('')}</select></div>
-      <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Telefono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>
+    this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopción</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
+      <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max" data-input="onAnimalAdopcionTexto"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
+      <div class="form-group adopcion-animal-campo"><label for="ad-animal-buscar">Animal del sistema</label>${this._adopcionAnimalPickerHtml(data)}<div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:6px">Al elegirlo se vincula y reserva su estado; si no está en el sistema, deja el nombre escrito a mano.</div></div>
+      <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Teléfono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>
       <div class="form-row"><div class="form-group"><label for="ad-fecha">Fecha de inicio</label><input type="date" id="ad-fecha" value="${this._esc(data?.fecha || this._hoyInput())}"></div><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${data?.fase===f?'selected':''}>${f}</option>`).join('')}</select></div></div>
-      <div class="form-group"><label for="ad-estado">Estado</label><input type="text" id="ad-estado" value="${this._esc(data?.estado||'')}" placeholder="Descripcion del estado actual"></div>
+      <div class="form-group"><label for="ad-estado">Estado</label><input type="text" id="ad-estado" value="${this._esc(data?.estado||'')}" placeholder="Descripción del estado actual"></div>
       <div class="form-group"><label for="ad-notas">Notas</label><textarea id="ad-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="adopciones-activas">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
     </form></div>`);
   },
 
   showAdopcionFormById(id) {
-    if (!id) { this.showAdopcionForm(null); return; }
+    if (!id) { this.showNuevaAdopcionPaso1(); return; }
     const data = this._byId(this.adopciones, id);
     if (!data) { this.showSnackbar('Caso no encontrado (id ' + id + '). Recarga la lista.', 'warning'); return; }
     this.showAdopcionForm(data);
@@ -9113,14 +9327,6 @@ const Dashboard = {
     if (isEdit) this.viewAdopcion(id, { page: 'adopciones-activas' });
     else this.renderAdopciones(document.getElementById('page-adopciones-activas'));
     this.showSnackbar(isEdit ? 'Adopcion actualizada' : 'Adopcion creada', 'success');
-  },
-
-  _vincularAnimalTexto() {
-    const sel = document.getElementById('ad-animal-id');
-    const t = document.getElementById('ad-animal');
-    if (!sel || !t || t.value.trim()) return;
-    const o = sel.options[sel.selectedIndex];
-    if (o && sel.value) t.value = o.text.split(' · ')[0];
   },
 
   // Reserva/libera animal para casos (idempotente y seguro ante ausencias).
