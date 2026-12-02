@@ -720,6 +720,7 @@ const Dashboard = {
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
         showPruebaForm: 'adopciones', savePrueba: 'adopciones',
         showContratoForm: 'adopciones', saveContrato: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones',
+        showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
@@ -8823,6 +8824,13 @@ const Dashboard = {
   descargarContratoAcogida(id) {
     const c = this._byId(this.acogidas, id);
     if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
+    // Igual que en adopción: si el contrato tiene un PDF firmado, se descarga
+    // ese archivo en vez de regenerar el documento.
+    const conPdf = this._contratoAcogidaDe(id);
+    if (conPdf && (conPdf.pdf_file_id || conPdf.pdf_url)) {
+      this._descargarPdfContrato(conPdf, this._nombrePdfContrato(c.animal, conPdf.familia || c.familia, conPdf.fecha || this._hoyInput()));
+      return;
+    }
     if (typeof PdfExport === 'undefined' || typeof PdfExport.exportContratoAcogida !== 'function') {
       this.showSnackbar('No se pudo preparar el PDF del contrato.', 'warning');
       return;
@@ -9720,18 +9728,23 @@ const Dashboard = {
     }
     const o = opts || {};
     const firmado = !!contrato;
+    const soloPdf = firmado && this._contratoPdfSubido(contrato);
     const adelantado = this._faseIdx(p.fase) < this._faseIdx('Contrato');
     const cerrado = !!o.cerrado;
-    const emails = firmado ? this._contratoEmails(p) : [];
+    const emails = (firmado && !soloPdf) ? this._contratoEmails(p) : [];
     const pdfUrl = firmado ? String(contrato.pdf_url || '') : '';
     const pdfFirmado = firmado ? `<div class="detail-actions-inline">
           ${pdfUrl
             ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(pdfUrl)}" target="_blank" rel="noopener noreferrer">${Icons.eye} Abrir PDF firmado</a>`
             : '<span class="chip-pending">Sin PDF escaneado</span>'}
-          ${cerrado ? '' : `<label class="btn btn-outline-green btn-sm">${Icons.fileText} ${pdfUrl ? 'Cambiar PDF firmado' : 'Adjuntar PDF firmado'}<input type="file" accept="application/pdf" data-change="subirPdfFirmado" data-cpass="el" data-carg0="${this._esc(contrato.id)}" hidden></label>`}
+          ${cerrado ? '' : `<label class="btn btn-outline-green btn-sm">${Icons.upload} ${pdfUrl ? 'Cambiar PDF firmado' : 'Adjuntar PDF firmado'}<input type="file" accept="application/pdf" data-change="subirPdfFirmado" data-cpass="el" data-carg0="${this._esc(contrato.id)}" hidden></label>`}
           <span class="detail-section-note" style="margin:0">El papel firmado se guarda privado en Drive; solo se enlaza desde aquí.</span>
         </div>` : '';
-    const accionesFirmado = cerrado ? `
+    const accionesFirmado = soloPdf ? `
+        <div class="detail-actions-inline">
+          <button type="button" class="btn btn-primary btn-sm" data-action="descargarContrato" data-arg0="${p.id}">${Icons.download} Descargar contrato</button>
+          ${cerrado ? '' : `<button type="button" class="btn btn-danger btn-sm" data-action="anularContrato" data-arg0="${p.id}">${Icons.xCircle} Anular firma</button>`}
+        </div>` : (cerrado ? `
         <div class="detail-actions-inline">
           <button type="button" class="btn btn-primary btn-sm" data-action="descargarContrato" data-arg0="${p.id}">${Icons.download} Descargar contrato</button>
           <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarTerminosAdopcion" data-arg0="${p.id}">${Icons.download} Descargar estipulaciones</button>
@@ -9746,18 +9759,19 @@ const Dashboard = {
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showTerminosAdopcion" data-arg0="${p.id}">${Icons.fileText} Ver estipulaciones</button>
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoIdentidad" data-arg0="${p.id}">${Icons.pencil} Foto / nombre</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="anularContrato" data-arg0="${p.id}">${Icons.xCircle} Anular firma</button>
-        </div>`;
+        </div>`);
     return `<div class="detail-section"><div class="detail-section-title">${Icons.fileText} Contrato de adopcion</div>
       ${firmado ? `
-        <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge aprobada">Contrato firmado</span> · ${this._fmtFecha(contrato.fecha)}</div></div>
+        <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge aprobada">Contrato firmado</span>${soloPdf ? ' · PDF subido' : ''} · ${this._fmtFecha(contrato.fecha)}</div></div>
         <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(contrato.f1_nombre) || '—'}${contrato.f1_email ? ` · ${this._esc(contrato.f1_email)}` : ''}</div></div>
-        ${this._contratoTutor(contrato) ? `<div class="detail-field"><div class="detail-question">Tutor / persona de apoyo</div><div class="detail-answer">${this._esc(contrato.f2_nombre)}${contrato.f2_email ? ` · ${this._esc(contrato.f2_email)}` : ''}</div></div>` : ''}
+        ${(soloPdf || !this._contratoTutor(contrato)) ? '' : `<div class="detail-field"><div class="detail-question">Tutor / persona de apoyo</div><div class="detail-answer">${this._esc(contrato.f2_nombre)}${contrato.f2_email ? ` · ${this._esc(contrato.f2_email)}` : ''}</div></div>`}
         ${emails.length ? `<div class="detail-field"><div class="detail-question">Email del contrato</div><div class="detail-answer">${emails.map(e => this._esc(e.label)).join(' · ')}</div></div>` : ''}
-        <div class="detail-field"><div class="detail-question">PDF firmado (escaneado)</div><div class="detail-answer">${pdfFirmado}</div></div>
+        ${soloPdf ? `<div class="detail-field"><div class="detail-question">Documento</div><div class="detail-answer">Contrato firmado en papel o aportado por el Ayuntamiento. Los datos están en el PDF: este caso no genera un contrato desde la aplicación.</div></div>` : ''}
+        <div class="detail-field"><div class="detail-question">${soloPdf ? 'PDF firmado' : 'PDF firmado (escaneado)'}</div><div class="detail-answer">${pdfFirmado}</div></div>
         ${accionesFirmado}`
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'}</div></div>
         ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Puedes continuar con nuestro protocolo o cerrar el caso y ceder la contratación.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
-        ${cerrado ? '' : `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button></div>`}`}
+        ${cerrado ? '' : `<div style="padding:0 16px 4px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button><button type="button" class="btn btn-outline-green btn-sm" data-action="showSubirContratoForm" data-arg0="${p.id}">${Icons.upload} Subir contrato firmado (PDF)</button></div><div class="detail-section-note" style="margin:0 16px 16px">Si el contrato ya está firmado en papel o lo aporta el Ayuntamiento, súbelo: no hace falta rellenar los datos ni firmar en pantalla.</div>`}`}
     </div>`;
   },
 
@@ -10581,9 +10595,13 @@ const Dashboard = {
   _faseGuia(p, contrato) {
     const fase = p && p.fase;
     if (fase === 'Contrato') {
-      return contrato
-        ? { tono: 'success', title: 'Contrato firmado', text: 'Documento listo. Puedes enviarlo por email o avanzar a Entrega.', cta: 'email', ctaLabel: 'Enviar por email' }
-        : { tono: 'warning', title: 'Firma pendiente', text: 'El contrato es obligatorio para continuar. Fírmalo en la sección Contrato.', cta: 'contrato', ctaLabel: 'Firmar contrato' };
+      if (!contrato) return { tono: 'warning', title: 'Firma pendiente', text: 'El contrato es obligatorio para continuar. Fírmalo en la sección Contrato.', cta: 'contrato', ctaLabel: 'Firmar contrato' };
+      // El PDF subido ya es el documento firmado: no se ofrece generar ni
+      // enviar un contrato nuevo con datos que quizá no se rellenaron.
+      if (this._contratoPdfSubido(contrato)) {
+        return { tono: 'success', title: 'Contrato firmado', text: 'PDF firmado subido. Puedes avanzar a Entrega cuando quieras.' };
+      }
+      return { tono: 'success', title: 'Contrato firmado', text: 'Documento listo. Puedes enviarlo por email o avanzar a Entrega.', cta: 'email', ctaLabel: 'Enviar por email' };
     }
     if (fase === 'Entrega') {
       const faltan = this._entregaFaltantes(p);
@@ -11210,6 +11228,216 @@ const Dashboard = {
     return this._contratosAdopcion().find(c => c.adopcion_id === adopcionId);
   },
 
+  // Contrato que existe solo como PDF firmado subido a mano: no se rellenó la
+  // firma ni los datos, así que no se puede regenerar ni enviar por email.
+  _contratoPdfSubido(c) {
+    return !!(c && c.pdf_file_id && !c.f1_firma && !c.datos_json);
+  },
+
+  // Nombre legible y estable para el PDF: «Animal - Persona - fecha.pdf».
+  _nombrePdfContrato(animal, persona, fecha) {
+    const limpia = (s, max) => String(s || '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[.\s]+|[.\s]+$/g, '')
+      .slice(0, max)
+      .trim();
+    const a = limpia(animal, 40) || 'Animal';
+    const p = limpia(persona, 60) || 'Persona';
+    const f = /^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')) ? fecha : this._hoyInput();
+    return a + ' - ' + p + ' - ' + f + '.pdf';
+  },
+
+  _filaContratoPdf(p, opts) {
+    const o = opts || {};
+    return {
+      id: 'ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      adopcion_id: p.id,
+      animal_id: p.animal_id || null,
+      animal: p.animal || '',
+      f1_nombre: p.adoptante || '',
+      f1_email: p.email || '',
+      f1_telefono: p.telefono || '',
+      fecha: o.fecha || this._hoyInput(),
+      pdf_url: o.pdf_url || '',
+      pdf_file_id: o.pdf_file_id || '',
+      estado: 'firmado',
+      creado: new Date().toISOString()
+    };
+  },
+
+  showSubirContratoForm(adopcionId) {
+    const p = this._byId(this.adopciones, adopcionId);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    if (this._contratoDeAdopcion(adopcionId)) {
+      this.showSnackbar('Este caso ya tiene un contrato. Cambia el PDF desde la ficha del contrato.', 'warning');
+      return;
+    }
+    const hoy = this._hoyInput();
+    const nombre = this._nombrePdfContrato(p.animal, p.adoptante, hoy);
+    this.showFormModal('Subir contrato firmado', `
+      <form data-submit="guardarContratoPdf" data-sarg0="${this._esc(adopcionId)}">
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Sube el contrato ya firmado. Es la opción para contratos firmados en papel o aportados por el Ayuntamiento: no hace falta rellenar la ficha ni firmar en pantalla.</span></div>
+        <label class="contrato-pdf-drop" for="ct-pdf-file">
+          <span class="contrato-pdf-drop-icon">${Icons.upload}</span>
+          <span class="contrato-pdf-drop-title">Selecciona el PDF firmado</span>
+          <span class="contrato-pdf-drop-hint">PDF · máximo 10 MB · se guarda privado en Drive</span>
+          <input type="file" id="ct-pdf-file" class="contrato-pdf-input" accept="application/pdf,.pdf" required data-change="previsualizarContratoPdf" data-cpass="el">
+        </label>
+        <div class="contrato-pdf-filename" id="ct-pdf-filename" hidden></div>
+        <div class="form-row">
+          <div class="form-group"><label for="ct-pdf-fecha">Fecha del contrato *</label><input type="date" id="ct-pdf-fecha" value="${hoy}" required data-change="_actualizarNombrePdfContrato" data-cpass="el" data-carg0="${this._esc(adopcionId)}"></div>
+        </div>
+        <div class="contrato-pdf-name-box">
+          <span class="contrato-pdf-name-label">Se guardará como</span>
+          <code class="contrato-pdf-name" id="ct-pdf-nombre">${this._esc(nombre)}</code>
+          <span class="contrato-pdf-name-hint">Carpeta privada «Contratos» de Drive. Este PDF será el que se descargue desde el caso.</span>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">${Icons.upload} Guardar contrato</button>
+        </div>
+      </form>`);
+  },
+
+  _actualizarNombrePdfContrato(input, adopcionId) {
+    const p = this._byId(this.adopciones, adopcionId);
+    const el = document.getElementById('ct-pdf-nombre');
+    if (!p || !el) return;
+    el.textContent = this._nombrePdfContrato(p.animal, p.adoptante, (input && input.value) || this._hoyInput());
+  },
+
+  previsualizarContratoPdf(input) {
+    const file = (input && input.files && input.files[0]) || null;
+    const box = document.getElementById('ct-pdf-filename');
+    if (!box) return;
+    if (!file) { box.hidden = true; box.innerHTML = ''; return; }
+    const esPdf = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
+    if (!esPdf) {
+      input.value = ''; box.hidden = true; box.innerHTML = '';
+      this.showSnackbar('Adjunta el contrato en PDF', 'warning');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      input.value = ''; box.hidden = true; box.innerHTML = '';
+      this.showSnackbar('El PDF supera el máximo de 10 MB', 'warning');
+      return;
+    }
+    const kb = file.size / 1024;
+    const peso = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
+    box.hidden = false;
+    box.innerHTML = `${Icons.fileText}<span class="contrato-pdf-filename-info"><b>${this._esc(file.name || 'contrato.pdf')}</b><small>${peso}</small></span><button type="button" class="btn-icon" data-action="quitarContratoPdf" aria-label="Quitar el archivo">${Icons.x}</button>`;
+  },
+
+  quitarContratoPdf() {
+    const input = document.getElementById('ct-pdf-file');
+    if (input) input.value = '';
+    const box = document.getElementById('ct-pdf-filename');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  },
+
+  // Alta de un contrato solo con el PDF firmado. No pasa por la firma en
+  // pantalla ni exige foto: el documento es el que se descarga después.
+  async guardarContratoPdf(e, adopcionId) {
+    e.preventDefault();
+    const p = this._byId(this.adopciones, adopcionId);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    if (this._contratoDeAdopcion(adopcionId)) {
+      this.showSnackbar('Este caso ya tiene un contrato. Cambia el PDF desde la ficha del contrato.', 'warning');
+      return;
+    }
+    const input = document.getElementById('ct-pdf-file');
+    const file = (input && input.files && input.files[0]) || null;
+    if (!file) { this.showSnackbar('Selecciona el PDF firmado', 'warning'); return; }
+    const esPdf = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
+    if (!esPdf) { this.showSnackbar('Adjunta el contrato en PDF', 'warning'); return; }
+    if (file.size > 10 * 1024 * 1024) { this.showSnackbar('El PDF supera el máximo de 10 MB', 'warning'); return; }
+    const fecha = ((document.getElementById('ct-pdf-fecha') || {}).value || '').trim() || this._hoyInput();
+    const nombre = this._nombrePdfContrato(p.animal, p.adoptante, fecha);
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const key = 'contrato-pdf:' + adopcionId;
+    if (!this._busyStart(key)) { finGuardar(); return; }
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || '').replace(/^data:[^,]*,/, ''));
+        r.onerror = () => reject(new Error('No se pudo leer el PDF'));
+        r.readAsDataURL(file);
+      });
+      const res = await API.uploadContratoPdf(base64, nombre, 'application/pdf');
+      const datos = (res && res.data) || {};
+      if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
+      const fila = this._filaContratoPdf(p, { fecha, pdf_url: datos.webViewLink || '', pdf_file_id: datos.fileId });
+      if (!this.contratos) this.contratos = [];
+      this.contratos.push(fila);
+      this.saveLocal();
+      this._cacheSet('contratos', this.contratos);
+      await this._apiCreateRow(() => API.createContrato(fila), { m: 'createContrato', a: [fila] });
+      p.estado = 'Contrato firmado';
+      p.estado_firma = 'firmado';
+      try { await API.updateAdopcion(adopcionId, { estado: 'Contrato firmado', estado_firma: 'firmado' }); } catch (err) { /* local */ }
+      const a = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
+      if (a && a.estado !== 'adoptado') {
+        a.estado = 'adoptado';
+        await this._updateLocalYApi('animales', a);
+        await this._cerrarAcogidasPorAdopcion(p, a);
+      }
+      if (a) await this._cerrarApadrinamientosDeAnimal(a.id, 'animal adoptado');
+      this._regLog('contrato', 'Contrato firmado subido en PDF para ' + (p.animal || ''), 'contrato', fila.id);
+      this.closeFormModal();
+      this.viewAdopcion(adopcionId);
+      this.showSnackbar('Contrato guardado: se descargará el PDF subido', 'success');
+    } catch (err) {
+      this._snackErr(err, 'No se pudo guardar el contrato: ' + this._errMsg(err));
+    } finally {
+      this._busyEnd(key);
+      finGuardar();
+    }
+  },
+
+  _descargarBase64(datos, nombre) {
+    const bin = atob(datos.base64 || '');
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: datos.mime || 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre || datos.nombre || 'contrato.pdf';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { if (a.parentNode) document.body.removeChild(a); URL.revokeObjectURL(url); }, 30000);
+  },
+
+  // Descarga el PDF privado del contrato: primero por el endpoint autenticado
+  // (saca el file_id de la fila) y, si el backend aún no lo soporta, por el
+  // enlace de descarga de Drive de la cuenta con acceso.
+  async _descargarPdfContrato(c, nombre) {
+    const nombreFinal = nombre || this._nombrePdfContrato(c && c.animal, (c && (c.f1_nombre || c.familia)) || '', c && c.fecha);
+    if (!c || !c.pdf_file_id) {
+      if (c && c.pdf_url) { window.open(c.pdf_url, '_blank', 'noopener'); return; }
+      throw new Error('El contrato no tiene PDF adjunto');
+    }
+    try {
+      const res = await API.getDocumentoArchivo('contrato', c.id);
+      const d = (res && res.data) || {};
+      if (!d.base64) throw new Error((res && res.error) || 'El servidor no devolvió el archivo');
+      this._descargarBase64(d, d.nombre || nombreFinal);
+    } catch (err) {
+      const url = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(c.pdf_file_id);
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { if (a.parentNode) document.body.removeChild(a); }, 1000);
+      this.showSnackbar('Abriendo el PDF firmado desde Drive', 'warning');
+    }
+  },
+
   _contratoSolicitudDatos(p) {
     const sol = this._parseSolicitud(p && p.solicitud_id);
     if (!sol) return {};
@@ -11706,6 +11934,12 @@ const Dashboard = {
     await this._ensureListas(['contratos', 'animales']);
     const c = this._contratoDeAdopcion(adopcionId);
     if (!c) { this.showSnackbar('No hay contrato firmado', 'warning'); return; }
+    // Si hay un PDF firmado (subido a mano o escaneado), es el documento que
+    // se descarga: no se regenera con datos que pueden estar vacíos.
+    if (c.pdf_file_id || c.pdf_url) {
+      await this._descargarPdfContrato(c, this._nombrePdfContrato(c.animal, c.f1_nombre, c.fecha));
+      return;
+    }
     if (!(await this._asegurarFotoContrato(c, adopcionId))) {
       this.showSnackbar('Este contrato no tiene foto del animal. Añádela con Foto / nombre antes de descargarlo.', 'warning');
       return;
@@ -11735,7 +11969,7 @@ const Dashboard = {
         r.onerror = () => reject(new Error('No se pudo leer el archivo'));
         r.readAsDataURL(file);
       });
-      const nombre = 'contrato_firmado_' + String(contratoId).replace(/[^a-z0-9_-]+/gi, '_') + '.pdf';
+      const nombre = this._nombrePdfContrato(contrato.animal, contrato.f1_nombre || contrato.familia, contrato.fecha || this._hoyInput());
       const res = await API.uploadContratoPdf(base64, nombre);
       const datos = (res && res.data) || {};
       if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
