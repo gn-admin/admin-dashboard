@@ -532,3 +532,15 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Verificado en producción** (`https://gn-admin.github.io/admin-dashboard/`, commit `7296bb3`): el hash `#encuestas-gatos` se conserva sin sesión, el service worker activo es `gn-encuestas-v443`, el badge y el icono cargan (HTTP 200) y `app.js`/`sw.js` contienen `GN_NAVEGAR` y `_hashPendiente`. La única salida de consola es el aviso inofensivo de CSP `frame-ancestors` por `<meta>`.
 - **Menú colapsado en escritorio**: oculta el toggle de grupos, centra el icono, permite que los tooltips (hover y foco) salgan del contenedor y los muestra también con teclado.
 - **Pendiente operativo**: pegar `apps-script/Push.gs` en el proyecto, crear implementación nueva, ejecutar `instalarTriggerPushEncuestas()` y `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')`. Sin ese paso, las notificaciones de encuestas siguen usando la versión anterior.
+
+## 2026-12-02 - Auditoría end-to-end de producción y correcciones de UI
+
+- **Alcance:** revisión completa con Chromium real a 1440/768/390 px contra producción (visor público y panel autenticado) más comprobaciones locales con caché limpia. Evidencias en `local/ux-report/report.json` (36/36) y `local/ux-report-auth/report.json` (57/57); sin overflow, imágenes rotas ni errores de consola salvo el aviso CSP de `frame-ancestors`.
+- **Arranque del panel:** `Dashboard.loadPage` esperaba al perfil (~2,3 s) antes de pintar nada; ahora pinta el esqueleto al entrar y espera después. Medido: esqueleto a ~1 s (antes la zona quedaba en blanco hasta ~5 s) y primer contenido a ~7,3 s en frío, con el coste real en las 19 llamadas paralelas de la primera tanda.
+- **Navegación temprana:** pulsar una sección justo tras el login rebotaba al dashboard porque el rol provisional es `consulta`. `App.navigateTo` espera al perfil, descarta navegaciones superadas (`_navToken`) y decide con el rol real.
+- **Gestor web:** mientras llega `web-resumen` ya no pinta `0 visibles / 0 borradores` (que parecía un canal vacío) ni el aviso «Todavía no hay nada visible»; muestra `…` y «Cargando datos de la web». Con datos reales: 1 visible, 75 borradores, 76 animales.
+- **Accesibilidad:** el login pasa a `<main>` (landmark único) y el verde del visor sube de `#158a43` (4,41:1) a `#127f3e` (5,08:1). Lighthouse local: accesibilidad 1,00 en login y visor público, best-practices y SEO 1,00.
+- **Objetivos táctiles:** mínimo medido 32 px (enlaces del sidebar) y 36 px (topbar); WCAG 2.2 AA exige 24×24, así que cumplen. Solo el `skip-link` queda fuera de pantalla por diseño.
+- **Móvil:** bottom-nav de 60 px con `padding-bottom` 24 px; el último contenido queda 40 px por encima de la barra al final del scroll. Modo oscuro sin overflow en dashboard, animales y web.
+- **Tests:** `npm test` **1217/1217, 278 suites** (+2: pills/aviso durante la carga y esqueleto antes del perfil). `CACHE_NAME` a `gn-encuestas-v445`.
+- **Pendiente:** subida real de media y push de extremo a extremo (requieren escritura/permiso real), `API_TOKEN` para `smoke:contract`, y reducir la primera tanda del dashboard (ver `PENDIENTES.md` §0.5).

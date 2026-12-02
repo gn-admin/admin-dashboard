@@ -126,6 +126,26 @@ npm run smoke:contract -- --json \
 - [ ] **Reenvío de la respuesta de gatos de hoy:** ejecutar `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')` tras el despliegue de GAS.
 - [ ] Verificar hoja `Suscripciones` en BBDD y que no se cree `GN Push` en la raíz de Drive. Ver [`PUSH_SETUP.md`](PUSH_SETUP.md) §6 y [`DEPLOY_GS.md`](DEPLOY_GS.md) §10.
 
+## 0.5 Auditoría end-to-end de producción (2026-12-02)
+
+> Revisión con navegador real (Chromium) a 1440/768/390 px contra `https://gn-admin.github.io/admin-dashboard/`, más pruebas locales con la caché limpia. **Lo verificado queda cerrado**; abajo solo lo que sigue abierto.
+
+**Verificado y cerrado**
+
+- **UI/UX:** 36/36 comprobaciones del visor público y 57/57 del panel (17 páginas, 3 anchos) sin overflow, imágenes rotas ni errores de consola. Login 0,9–1,4 s; menú «Más» y bottom-nav sin tapar contenido (hueco final de 40 px, `padding-bottom` 24 px + nav 60 px). Sidebar colapsado en tablet = comportamiento intencional.
+- **Accesibilidad (Lighthouse, local):** login **1,00**, visor público **1,00**, best-practices y SEO 1,00. Los dos fallos anteriores (contraste del verde `#158a43` 4,41:1 y `landmark-one-main` en el login) están corregidos y desplegados.
+- **Objetivos táctiles:** mínimo medido 32 px de alto (sidebar) y 36 px en topbar; WCAG 2.2 AA pide 24×24. No hay objetivos pequeños fuera del `skip-link`.
+- **Service worker:** activo `gn-encuestas-v445`, controla el panel; el visor público no registra SW a propósito (la PWA es solo el panel).
+- **Canal público:** `publicaciones/index.json`, `sitemap.xml`, `robots.txt` y las fichas responden 200; canónica e `h1` correctos en fichas (el `publico.html` del sitemap no lleva `h1` ni canónica estática a propósito: es el SPA, su canónica son las fichas).
+
+**Abierto**
+
+- [ ] **Arranque del dashboard (S2, coste M).** En frío son ~7,3 s hasta el primer contenido: perfil (~2,3 s) + 19 llamadas en paralelo a Apps Script (~3,8 s) + 12 de segunda tanda. Ya no hay pantalla en blanco (el esqueleto pinta a los ~1 s), pero el coste real está en el número de endpoints por visita. Siguiente paso: reducir la primera tanda a lo que pinta el home (encuestas/estados/animales) y mover el resto a demanda; evitar tocar `.gs` si no es imprescindible.
+- [ ] **Subida real de foto/documento/vídeo** a `DRIVE_ANIMALES_FOLDER_ID/Animales/<Nombre - ID>/{fotos,videos,documentos}` y su visualización en la ficha. No ejecutada para no escribir en producción; requiere autorización expresa y un animal de prueba.
+- [ ] **Push real de extremo a extremo** (suscripción FCM válida, permiso concedido y clic que abre la encuesta). En headless no se puede suscribir: solo están verificados código, tests y el contrato del SW.
+- [ ] `npm run smoke:contract` sigue sin poder ejecutarse: falta `API_TOKEN` en `.env` local (solo hay `API_URL`).
+- [ ] Lighthouse en producción (no solo local) tras el deploy de `3d60a65`, para confirmar las mismas puntuaciones con el `sw` real.
+
 ## 1. Verificación F0–F5 en producción
 
 > **Origen:** `CHECKLIST_PRODUCCION_F0_F5.md` (retirado el 2026-11-23). Texto completo, sin resumir.
@@ -2034,3 +2054,4 @@ Estos documentos se consolidaron aquí y se retiraron del árbol de trabajo. Su 
 **Se mantienen:** `AGENTS.md` (reglas), `README.md` (arranque), `memory.md` (entregado) y `GESTOR_WEB_PLAN_Y_ENDPOINTS.md` (contrato de referencia).
 
 > Este documento no sustituye a `.internal-docs/`: los IDs, credenciales y detalles operativos sensibles siguen ahí.
+
