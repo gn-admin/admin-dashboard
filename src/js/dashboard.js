@@ -162,8 +162,43 @@ const Dashboard = {
       grupos: () => API.getGrupos(),
       actividad: () => API.getActividad()
     };
-    const allowed = this._listasPermitidas(keys);
-    await Promise.all((allowed || []).map(k => (fns[k] ? this._loadListBestEffort(k, fns[k], force) : null)));
+    const allowed = (this._listasPermitidas(keys) || []).filter(k => !!fns[k]);
+    const faltan = allowed.filter(k => force || !this._loaded[k]);
+    if (!faltan.length) return;
+    // Una ejecución de Apps Script cuesta 2-4 s: si faltan varias listas se
+    // piden en una sola llamada (`listas`), que el backend autoriza clave a
+    // clave con la misma tabla que cada endpoint suelto.
+    const agrupables = faltan.filter(k => !this._loading[k]);
+    if (agrupables.length > 1 && typeof API !== 'undefined' && typeof API.getListas === 'function' && this._listasAgrupadasDisponibles()) {
+      try {
+        const res = await API.getListas(agrupables);
+        const data = (res && res.data) || {};
+        const traidas = agrupables.filter(k => Array.isArray(data[k]));
+        if (!traidas.length) throw new Error('respuesta sin listas');
+        this._marcarListasAgrupadas(true);
+        traidas.forEach(k => this._aplicarLista(k, data[k]));
+        // Denegadas por rol o sin configurar: no se reintentan sueltas.
+        const denegadas = Array.isArray(res && res.denegadas) ? res.denegadas : [];
+        const resto = faltan.filter(k => traidas.indexOf(k) === -1 && denegadas.indexOf(k) === -1);
+        await Promise.all(resto.map(k => this._loadListBestEffort(k, fns[k], force)));
+        return;
+      } catch (err) {
+        // Despliegue antiguo (sin `listas`) o fallo puntual: no se insiste en
+        // esta sesión y se sigue por el camino de siempre.
+        this._marcarListasAgrupadas(false);
+      }
+    }
+    await Promise.all(faltan.map(k => this._loadListBestEffort(k, fns[k], force)));
+  },
+
+  // Memoria de sesión: si el backend desplegado todavía no tiene `listas`, no
+  // se repite la llamada fallida en cada carga. Se reintenta en una pestaña nueva.
+  _listasAgrupadasDisponibles() {
+    try { return sessionStorage.getItem('gn_listas_bundle') !== '0'; } catch { return true; }
+  },
+
+  _marcarListasAgrupadas(ok) {
+    try { sessionStorage.setItem('gn_listas_bundle', ok ? '1' : '0'); } catch {}
   },
 
   async _startBackgroundLoads() {
@@ -1145,21 +1180,7 @@ const Dashboard = {
     const hasCache = this._cached[key] === true && Array.isArray(this[key]);
     const load = (async () => {
       const res = await apiFn();
-      const remote = res.data || [];
-      const ids = new Set(remote.map(r => String(r.id)));
-      const pendingIds = this._pendingLocalIds(key);
-      const localOnly = (this[key] || []).filter(l =>
-        l && l.id !== undefined && l.id !== null && l.id !== '' &&
-        !ids.has(String(l.id)) && pendingIds.has(String(l.id))
-      );
-      this[key] = remote.concat(localOnly);
-      this._cacheSet(key, this[key]);
-      this._cached[key] = true;
-      const sinId = (this[key] || []).filter(r => !r || r.id === undefined || r.id === null || r.id === '');
-      if (sinId.length) console.warn('Registros sin id en ' + key + ': ' + sinId.length + ' (no se pueden editar; revisa la cabecera id en la hoja)');
-      this._loaded[key] = true;
-      if (key === 'recordatorios') this._scheduleTopbarAlerts();
-      return this[key];
+      return this._aplicarLista(key, res.data || []);
     })();
     this._loading[key] = load;
     const done = () => { if (this._loading[key] === load) this._loading[key] = null; };
@@ -1169,6 +1190,26 @@ const Dashboard = {
       return this[key];
     }
     return load;
+  },
+
+  // Vuelca una lista ya descargada (suelta o dentro de `listas`) conservando
+  // los registros locales pendientes de sincronizar.
+  _aplicarLista(key, remote) {
+    const filas = Array.isArray(remote) ? remote : [];
+    const ids = new Set(filas.map(r => String(r.id)));
+    const pendingIds = this._pendingLocalIds(key);
+    const localOnly = (this[key] || []).filter(l =>
+      l && l.id !== undefined && l.id !== null && l.id !== '' &&
+      !ids.has(String(l.id)) && pendingIds.has(String(l.id))
+    );
+    this[key] = filas.concat(localOnly);
+    this._cacheSet(key, this[key]);
+    this._cached[key] = true;
+    const sinId = (this[key] || []).filter(r => !r || r.id === undefined || r.id === null || r.id === '');
+    if (sinId.length) console.warn('Registros sin id en ' + key + ': ' + sinId.length + ' (no se pueden editar; revisa la cabecera id en la hoja)');
+    this._loaded[key] = true;
+    if (key === 'recordatorios') this._scheduleTopbarAlerts();
+    return this[key];
   },
 
   _bgRefresh(promise, key) {
@@ -2276,12 +2317,12 @@ const Dashboard = {
       jobs.push(this._loadSurveys(force));
       jobs.push(...this._surveyIds().map(sid => this._loadResponses(sid, force).catch(() => {})));
     }
-    if (puede('animales')) {
-      jobs.push(this._loadList('animales', () => API.getAnimales(), force).catch(() => {}));
-    }
-    if (puedeAcogidas) {
-      jobs.push(this._loadList('familias', () => API.getFamilias(), force).catch(() => {}));
-    }
+    // animales y familias son lo único que el home pinta de estas dos hojas:
+    // van juntas en una sola ejecución.
+    const listasHome = [];
+    if (puede('animales')) listasHome.push('animales');
+    if (puedeAcogidas) listasHome.push('familias');
+    if (listasHome.length) jobs.push(this._ensureListas(listasHome, force));
     await Promise.all(jobs);
   },
   async _refreshHomeTier2(force) {
@@ -2291,24 +2332,22 @@ const Dashboard = {
     // no espera encuestas que no va a mostrar.
     const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : true);
     const rol = typeof this._rolActual === 'function' ? this._rolActual() : '';
-    const jobs = [];
+    // Todo lo secundario va en una sola llamada agrupada: antes eran hasta 12
+    // ejecuciones de Apps Script para pintar widgets que no bloquean el home.
     // Recordatorios y apadrinamientos son datos de gestión: consulta y
     // tesorería no los muestran, así que tampoco se piden por ellos.
+    const keys = [];
     if (puede('animales') && rol !== 'consulta' && rol !== 'tesoreria') {
-      jobs.push(this._loadListBestEffort('recordatorios', () => API.getRecordatorios(), force));
-      if (puede('socios')) jobs.push(this._loadListBestEffort('apadrinamientos', () => API.getApadrinamientos(), force));
+      keys.push('recordatorios');
+      if (puede('socios')) keys.push('apadrinamientos');
     }
-    if (puede('donaciones')) jobs.push(this._loadListBestEffort('gastos', () => API.getGastos(), force));
-    if (puede('donaciones')) jobs.push(this._loadListBestEffort('donaciones', () => API.getDonaciones(), force));
-    if (puede('almacen')) jobs.push(this._loadListBestEffort('inventario', () => API.getInventario(), force));
-    if (puede('socios')) jobs.push(this._loadListBestEffort('socios', () => API.getSocios(), force));
-    if (puede('adopciones')) jobs.push(this._loadListBestEffort('contratos', () => API.getContratos(), force));
-    const listas = [];
-    if (puede('adopciones')) listas.push('candidaturas', 'adopciones', 'seguimientos');
-    if (puede('acogidas') || puede('acogidas-activas')) listas.push('acogidas');
-    if (listas.length) jobs.push(this._ensureListas(listas, force));
-    if (puede('actividad')) jobs.push(this._loadListBestEffort('actividad', () => API.getActividad(), force));
-    await Promise.all(jobs);
+    if (puede('donaciones')) keys.push('gastos', 'donaciones');
+    if (puede('almacen')) keys.push('inventario');
+    if (puede('socios')) keys.push('socios');
+    if (puede('adopciones')) keys.push('contratos', 'candidaturas', 'adopciones', 'seguimientos');
+    if (puede('acogidas') || puede('acogidas-activas')) keys.push('acogidas');
+    if (puede('actividad')) keys.push('actividad');
+    if (keys.length) await this._ensureListas(keys, force);
   },
   async _refreshHome(force) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;

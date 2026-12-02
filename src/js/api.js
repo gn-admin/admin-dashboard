@@ -214,6 +214,8 @@ const API = {
 
   // Animales (CRUD)
   async getAnimales() { return this._get('animales'); },
+  // Varias listas en una sola ejecución de Apps Script (arranque del panel).
+  async getListas(keys) { return this._get('listas', { keys: (keys || []).join(',') }); },
   async createAnimal(data) { return this._post('animales', data); },
   async updateAnimal(id, data) { const r = await this._post('update-animal', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
   async deleteAnimal(id) { return this._post('delete-animal', { id }); },
