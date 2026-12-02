@@ -28,7 +28,7 @@ const Dashboard = {
     // y el nombre llega en segundo plano. Si falla, la app sigue usable.
     const _fetchProfile = async () => {
       try {
-        const user = await API.getUserProfile();
+        const user = await this._cargarArranque();
         this.userProfile = user;
         this._profileResolved = true;
         this._guardarRolCacheado(this._rolActual());
@@ -49,7 +49,7 @@ const Dashboard = {
         if (typeof Auth !== 'undefined' && Auth.currentUser) {
           try {
             await new Promise(r => setTimeout(r, 1500));
-            const user = await API.getUserProfile();
+            const user = await this._cargarArranque();
             this.userProfile = user;
             this._profileResolved = true;
             this._guardarRolCacheado(this._rolActual());
@@ -230,6 +230,39 @@ const Dashboard = {
 
   _marcarListasAgrupadas(ok) {
     try { sessionStorage.setItem('gn_listas_bundle', ok ? '1' : '0'); } catch {}
+  },
+
+  // Perfil + primer lote de listas en una sola ejecución: el home no espera dos
+  // viajes de 2-4 s para sus contadores. El lote es fijo y el backend autoriza
+  // clave a clave (`denegadas`), así que no hay que adivinar el rol antes de
+  // tenerlo; una clave denegada no cuesta ninguna ejecución extra.
+  // Si el `.gs` desplegado aún no tiene `inicio`, se sigue por el perfil de
+  // siempre sin repetir el intento en esta pestaña.
+  async _cargarArranque() {
+    const soloPerfil = () => API.getUserProfile();
+    if (typeof API === 'undefined' || typeof API.getInicio !== 'function' || !this._arranqueAgrupadoDisponible()) return soloPerfil();
+    const keys = ['animales', 'familias'];
+    try {
+      const res = await API.getInicio(keys);
+      if (!res || !res.role) throw new Error('inicio sin perfil');
+      const data = res.data || {};
+      keys.forEach(k => { if (Array.isArray(data[k])) this._aplicarLista(k, data[k]); });
+      this._marcarArranque(true);
+      return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email };
+    } catch (err) {
+      this._marcarArranque(false);
+      return soloPerfil();
+    }
+  },
+
+  // Memoria de sesión: un despliegue antiguo del `.gs` no paga el fallo en cada
+  // carga de esta pestaña.
+  _arranqueAgrupadoDisponible() {
+    try { return sessionStorage.getItem('gn_inicio_bundle') !== '0'; } catch { return true; }
+  },
+
+  _marcarArranque(ok) {
+    try { sessionStorage.setItem('gn_inicio_bundle', ok ? '1' : '0'); } catch {}
   },
 
   async _startBackgroundLoads() {
