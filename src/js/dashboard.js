@@ -169,7 +169,11 @@ const Dashboard = {
       actividad: () => API.getActividad()
     };
     const allowed = (this._listasPermitidas(keys) || []).filter(k => !!fns[k]);
-    const faltan = allowed.filter(k => force || !this._loaded[k]);
+    // El primer pintado del home tras el login fuerza refresco justo después de
+    // que `inicio` haya traído animales/familias: volver a pedirlas costaba una
+    // ejecución para devolver los mismos datos de hace un segundo.
+    const frescasDelArranque = this._arranqueListasEn && (Date.now() - this._arranqueListasEn) < 8000;
+    const faltan = allowed.filter(k => (force && !(frescasDelArranque && this._loaded[k])) || !this._loaded[k]);
     if (!faltan.length) return;
     // Una ejecución de Apps Script cuesta 2-4 s: si faltan varias listas se
     // piden en una sola llamada (`listas`), que el backend autoriza clave a
@@ -254,6 +258,7 @@ const Dashboard = {
         if (!res || !res.role) throw new Error('inicio sin perfil');
         const data = res.data || {};
         keys.forEach(k => { if (Array.isArray(data[k])) this._aplicarLista(k, data[k]); });
+        this._arranqueListasEn = Date.now();
         this._marcarArranque(true);
         return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email };
       } catch (err) {
