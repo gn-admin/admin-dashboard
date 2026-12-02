@@ -14,6 +14,9 @@ const Dashboard = {
   async init() {
     this.loadLocal();
     this._hydrateCache();
+    // Rol del último inicio correcto: con él se adelantan las lecturas del
+    // home mientras llega el perfil (ver `_precargarHome`).
+    try { this._rolCacheado = String(localStorage.getItem('gn_rol') || '').toLowerCase(); } catch { this._rolCacheado = ''; }
     this._renderTopbarAlerts();
     this.injectIcons();
     this._initActionDelegation();
@@ -28,6 +31,7 @@ const Dashboard = {
         const user = await API.getUserProfile();
         this.userProfile = user;
         this._profileResolved = true;
+        this._guardarRolCacheado(this._rolActual());
         this.updateUserUI();
         const actual = (location.hash || '').replace('#', '') || 'dashboard';
         if (!this.puedeAccederPagina(actual)) {
@@ -48,6 +52,7 @@ const Dashboard = {
             const user = await API.getUserProfile();
             this.userProfile = user;
             this._profileResolved = true;
+            this._guardarRolCacheado(this._rolActual());
             this.updateUserUI();
             const actual = (location.hash || '').replace('#', '') || 'dashboard';
             if (!this.puedeAccederPagina(actual)) location.hash = this.primeraPaginaPermitida();
@@ -64,6 +69,10 @@ const Dashboard = {
       }
     };
     this._profilePromise = _fetchProfile();
+    // El perfil tarda ~1,5-2 s y hasta ahora todo lo demás lo esperaba en
+    // serie. Las lecturas del home no dependen de él, así que se adelantan en
+    // paralelo; el backend sigue autorizando cada llamada.
+    this._precargarHome();
     this.hideLoading();
     // Cargas diferidas: se condicionan por permisos cuando el perfil esté resuelto
     this._startBackgroundLoads();
@@ -174,8 +183,27 @@ const Dashboard = {
         this._surveyIds().forEach(sid => this._loadResponses(sid).catch(() => {}));
       }).catch(() => {});
     }
-    const preload = this._listasPermitidas(['candidaturas', 'acogidas', 'contratos', 'adopciones', 'blacklist', 'apadrinamientos', 'gastos', 'recordatorios', 'donaciones', 'seguimientos', 'documentos', 'grupos']);
-    if (preload.length) this._ensureListas(preload).catch(() => {});
+    // No se precargan las 12 listas al entrar: competían por el cupo de
+    // conexiones del navegador (6 por host) con lo que el home necesita pintar.
+    // Cada pantalla carga lo suyo al abrirse (cache + deduplicación) y
+    // `refreshData` fuerza red cuando hace falta. Solo se adelanta `grupos`,
+    // que es lo único que necesita Animales y no llega con el home.
+    if (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('animales')) {
+      this._precargaDiferida(['grupos']);
+    }
+  },
+
+  // Calienta listas secundarias cuando el navegador está libre, de una en una,
+  // para no competir con el primer pintado ni encolar llamadas a Apps Script.
+  _precargaDiferida(keys) {
+    const lista = this._listasPermitidas(keys || []);
+    if (!lista.length) return;
+    const arrancar = () => {
+      if (typeof App !== 'undefined' && App.currentPage && App.currentPage !== 'dashboard') return;
+      lista.reduce((p, k) => p.then(() => this._ensureListas([k]).catch(() => {})), Promise.resolve());
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(arrancar, { timeout: 4000 });
+    else setTimeout(arrancar, 2000);
   },
 
   // Refresco manual para varias personas trabajando a la vez. Fuerza red y
@@ -681,7 +709,12 @@ const Dashboard = {
   setUser(uid) {
     const id = String(uid || '');
     if (this._userUid === id) return false;
+    // En el primer arranque con sesión (recarga) NO se borra el rol cacheado:
+    // es lo que permite adelantar las lecturas del home. Solo se invalida si
+    // de verdad cambia la cuenta o hay logout.
+    const cambioDeCuenta = !!this._userUid || !id;
     this.resetUserState();
+    if (cambioDeCuenta) this._limpiarRolCacheado();
     this._userUid = id;
     return true;
   },
@@ -738,6 +771,32 @@ const Dashboard = {
     }
     if (typeof this.closeNotifPanel === 'function') this.closeNotifPanel();
     if (typeof this.closeTopbarMenu === 'function') this.closeTopbarMenu();
+  },
+
+  // Rol del último inicio correcto. Solo sirve para adelantar lecturas antes
+  // de que llegue el perfil; nunca decide qué se pinta ni qué menús se ven.
+  _limpiarRolCacheado() {
+    this._rolCacheado = '';
+    try { localStorage.removeItem('gn_rol'); } catch {}
+  },
+
+  _guardarRolCacheado(rol) {
+    const r = String(rol || '').toLowerCase().trim();
+    if (!r) return;
+    this._rolCacheado = r;
+    try { localStorage.setItem('gn_rol', r); } catch {}
+  },
+
+  // Permiso para adelantar una lectura antes de resolver el perfil. Con rol
+  // cacheado aplica la misma tabla que la UI; sin caché (primer login en este
+  // dispositivo) solo `animales`, que pueden leer todos los roles.
+  _puedePrecargar(page) {
+    if (this._profileResolved) return this.puedeAccederPagina(page);
+    const p = String(page || '');
+    if (!this._rolCacheado) return p === 'animales' || p === 'dashboard';
+    const permitidas = this._paginasPorRol[this._rolCacheado];
+    if (permitidas === '*') return true;
+    return Array.isArray(permitidas) && permitidas.includes(p);
   },
 
   updateUserUI() {
@@ -2194,20 +2253,30 @@ const Dashboard = {
     return token ? token.charAt(0).toUpperCase() + token.slice(1) : '';
   },
 
+  // Adelanta la red del home sin esperar al perfil (ver `init`). Si el rol
+  // real resulta distinto, `loadPage` completa lo que falte al resolverlo.
+  _precargarHome() {
+    if (typeof Auth === 'undefined' || !Auth.currentUser) return;
+    if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
+    this._refreshHomeTier1(false).catch(() => {});
+  },
+
   async _refreshHomeTier1(force) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
     // Datos criticos para pintar el home: encuestas, estados, animales,
     // familias y respuestas. Todo sale en paralelo: las respuestas usan los
     // ids conocidos, asi el primer pintado no espera una segunda ronda.
-    const puedeEncuestas = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('encuestas') : true;
-    const puedeAcogidas = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('acogidas') : true;
+    // `_puedePrecargar` usa el rol cacheado solo antes de resolver el perfil.
+    const puede = (p) => (typeof this._puedePrecargar === 'function' ? this._puedePrecargar(p) : true);
+    const puedeEncuestas = puede('encuestas');
+    const puedeAcogidas = puede('acogidas');
     const jobs = [];
     if (puedeEncuestas) {
       jobs.push(this.loadEstados(force).catch(() => {}));
       jobs.push(this._loadSurveys(force));
       jobs.push(...this._surveyIds().map(sid => this._loadResponses(sid, force).catch(() => {})));
     }
-    if (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('animales')) {
+    if (puede('animales')) {
       jobs.push(this._loadList('animales', () => API.getAnimales(), force).catch(() => {}));
     }
     if (puedeAcogidas) {

@@ -140,7 +140,8 @@ npm run smoke:contract -- --json \
 
 **Abierto**
 
-- [ ] **Arranque del dashboard (S2, coste M).** En frío son ~7,3 s hasta el primer contenido: perfil (~2,3 s) + 19 llamadas en paralelo a Apps Script (~3,8 s) + 12 de segunda tanda. Ya no hay pantalla en blanco (el esqueleto pinta a los ~1 s), pero el coste real está en el número de endpoints por visita. Siguiente paso: reducir la primera tanda a lo que pinta el home (encuestas/estados/animales) y mover el resto a demanda; evitar tocar `.gs` si no es imprescindible.
+- [x] **Arranque del dashboard reducido (2026-12-02).** Se eliminó la precarga de 12 listas al entrar; las lecturas del home salen en paralelo con el perfil usando el rol del último inicio correcto (gn_rol, solo para adelantar lecturas; el backend sigue autorizando y el rol real se aplica al resolver el perfil). grupos se calienta en diferido. Medido en local (cache limpia, sin SW): ~5,7 s a contenido / 18 peticiones en los primeros 5 s (antes ~12 s / 33). En recarga con caché: esqueleto ~0,6 s, contenido ~4,5 s (las respuestas no se persisten por seguridad). Falta confirmar la mejora en producción con el SW real.
+
 - [ ] **Subida real de foto/documento/vídeo** a `DRIVE_ANIMALES_FOLDER_ID/Animales/<Nombre - ID>/{fotos,videos,documentos}` y su visualización en la ficha. No ejecutada para no escribir en producción; requiere autorización expresa y un animal de prueba.
 - [ ] **Push real de extremo a extremo** (suscripción FCM válida, permiso concedido y clic que abre la encuesta). En headless no se puede suscribir: solo están verificados código, tests y el contrato del SW.
 - [ ] `npm run smoke:contract` sigue sin poder ejecutarse: falta `API_TOKEN` en `.env` local (solo hay `API_URL`).

@@ -543,4 +543,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Objetivos táctiles:** mínimo medido 32 px (enlaces del sidebar) y 36 px (topbar); WCAG 2.2 AA exige 24×24, así que cumplen. Solo el `skip-link` queda fuera de pantalla por diseño.
 - **Móvil:** bottom-nav de 60 px con `padding-bottom` 24 px; el último contenido queda 40 px por encima de la barra al final del scroll. Modo oscuro sin overflow en dashboard, animales y web.
 - **Tests:** `npm test` **1217/1217, 278 suites** (+2: pills/aviso durante la carga y esqueleto antes del perfil). `CACHE_NAME` a `gn-encuestas-v445`.
-- **Pendiente:** subida real de media y push de extremo a extremo (requieren escritura/permiso real), `API_TOKEN` para `smoke:contract`, y reducir la primera tanda del dashboard (ver `PENDIENTES.md` §0.5).
+- **Pendiente:** subida real de media y push de extremo a extremo (requieren escritura/permiso real), API_TOKEN para smoke:contract, y confirmar en producción la mejora del arranque del dashboard.
+
+## 2026-12-02 - Arranque del dashboard: menos peticiones en la primera tanda
+
+- **Problema:** tras el login el home lanzaba 12 listas de precarga + perfil + encuestas/estados/animales/respuestas en paralelo (33 peticiones, ~12 s a contenido en frio).
+- **Cambio:** se elimina la precarga masiva de `_startBackgroundLoads`; el home adelanta solo sus lecturas criticas en paralelo con `user-profile` (`_precargarHome`/`_refreshHomeTier1` con `_puedePrecargar`). El rol del ultimo inicio correcto se guarda en `gn_rol` solo para decidir que lecturas adelantar antes de resolver el perfil; nunca otorga permisos de UI, el backend sigue autorizando cada endpoint y al resolver el perfil se aplica el rol real. Se invalida en cambio de cuenta/logout. `grupos` se calienta en diferido (`requestIdleCallback`, una lista a la vez) y solo si la persona sigue en dashboard.
+- **Medicion local (cache limpia, sin SW):** ~5,7 s a contenido / 18 peticiones en los primeros 5 s. Recarga con cache: esqueleto ~0,6 s, contenido ~4,5 s (las respuestas no se persisten por seguridad, `_cacheSoloMemoria`).
+- **Tests:** `npm test` **1220/1220, 279 suites** (+3: rol cacheado, permiso real manda, invalidacion en cambio de cuenta). `CACHE_NAME` `gn-encuestas-v446`.
+- **Pendiente:** confirmar la mejora en produccion tras el deploy; la siguiente palanca es reducir coste/latencia de los endpoints del home en GAS, no en el front.
