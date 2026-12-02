@@ -174,7 +174,9 @@ const Dashboard = {
       // la petición en curso para no pagar dos ejecuciones del Web App.
       const clave = agrupables.slice().sort().join(',');
       const enCurso = this._listasBundleEnCurso;
-      if (!force && enCurso && enCurso.clave === clave) {
+      // Vale también para un refresco forzado: si el mismo lote salió hace un
+      // instante, sus datos son igual de frescos que los de una petición nueva.
+      if (enCurso && enCurso.clave === clave) {
         await enCurso.promesa;
         return;
       }
