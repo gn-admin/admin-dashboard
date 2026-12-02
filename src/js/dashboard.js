@@ -1497,6 +1497,42 @@ const Dashboard = {
     }
   },
 
+  // Pasar a En proceso pidiendo fecha y nota en el momento, en vez de cambiar
+  // el estado y luego recorrer la ficha hasta el panel de notas.
+  showEnProcesoForm(surveyId, responseId) {
+    const r = (this.responses[surveyId] || []).find(x => x.id === responseId);
+    if (!r) { this.showSnackbar('Solicitud no encontrada', 'warning'); return; }
+    const estado = this.getEstado(responseId, surveyId);
+    if (estado === 'en_proceso') return;
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    this.showFormModal('Poner en proceso' + (nombre ? ' · ' + nombre : ''), `
+      <form data-submit="guardarEnProceso" data-sarg0="${this._esc(surveyId)}" data-sarg1="${this._esc(responseId)}">
+        <div class="form-group"><label>Estado</label>
+          <div class="estado-cambio"><span class="estado-badge ${this._estadoCls(estado)}">${this._estadoLabel(estado)}</span><span class="estado-cambio-flecha" aria-hidden="true">${Icons.arrowRight}</span><span class="estado-badge en_proceso">En proceso</span></div>
+        </div>
+        <div class="form-group"><label for="ep-fecha">Fecha de la nota *</label><input type="date" id="ep-fecha" value="${this._hoyInput()}" required></div>
+        <div class="form-group"><label for="ep-nota">Nota</label><textarea id="ep-nota" rows="4" placeholder="Llamada hecha, visita acordada, documentación recibida..."></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Opcional. Se guarda con tu usuario y la fecha indicada; después la ficha queda lista para aprobar.</div></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar y poner en proceso</button></div>
+      </form>`);
+  },
+
+  async guardarEnProceso(e, surveyId, responseId) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const fecha = (document.getElementById('ep-fecha')?.value || '').trim() || this._hoyInput();
+    const nota = (document.getElementById('ep-nota')?.value || '').trim();
+    const ok = await this.setEstado(responseId, 'en_proceso', surveyId);
+    if (!ok) { finGuardar(); return; }
+    // La nota va después del estado: si falla, el cambio ya está hecho y el
+    // aviso de error lo muestra _notasPersistir.
+    const notaOk = nota ? await this.agregarNota(surveyId, responseId, nota, fecha) : false;
+    finGuardar();
+    this.closeFormModal();
+    this.viewDetail(surveyId, responseId);
+    this.showSnackbar(nota && notaOk ? 'Solicitud en proceso, con nota' : 'Solicitud en proceso', 'success');
+  },
+
   // ==================== CANDIDATURAS / FLUJO COMPLETO ====================
 
   _candidaturasDe(surveyId, id) {
@@ -4195,7 +4231,7 @@ const Dashboard = {
           ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarEncuesta" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Aprobar</button>
              <button type="button" class="btn btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="pendiente" data-arg2="${surveyId}">${Icons.arrowRight} Pendiente</button>
              <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
-          : `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} En proceso</button>
+          : `<button type="button" class="btn btn-primary btn-sm" data-action="showEnProcesoForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.arrowRight} En proceso</button>
              <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`;
     const candHtml = cands.length ? `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${Icons.users} Candidaturas</div>${cands.map(c=>`<div class="detail-field"><div class="detail-question">${c.tipo==='acogida'?'Acogida':'Adopción'}</div><div class="detail-answer">${c.animal_id?`${this._esc(this._animalName(c.animal_id))} · `:''}<span class="estado-badge ${candCls[c.estado]||''}">${c.estado==='en_lista'?'En lista':c.estado}</span> · desde ${c.fecha ? this._fmtFecha(c.fecha) : '—'}</div></div>`).join('')}</div>` : '';
     const asig = cands.length ? !!cands[0].animal_id : false;
@@ -4217,6 +4253,7 @@ const Dashboard = {
       </div>
       <div class="detail-actions-wrap">
         ${actionButtons}
+        <button type="button" class="btn btn-sm detail-actions-note" data-action="showNotaRapidaForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.pencil} Nota</button>
         ${blacklistBtn}
         <button type="button" class="btn btn-sm detail-actions-pdf" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
       </div>
@@ -4917,7 +4954,10 @@ const Dashboard = {
     const needsFam = c.tipo === 'acogida';
     // En acogida los grupos obligatorios se asignan como unidad indivisible:
     // solo se listan grupos cuyos miembros estén todos disponibles.
-    let opcionesAnimal = disp.map(a => ({ value: a.id, label: (this._esPrioritario(a) ? 'URGENTE · ' : '') + a.nombre + ' (' + a.especie + ' · ' + a.raza + ')' }));
+    // Nombre y detalle del animal sin separadores vacios ("Gato · )" cuando
+    // la raza no esta rellenada).
+    const etiquetaAnimal = (a) => (this._esPrioritario(a) ? 'URGENTE · ' : '') + a.nombre + ' (' + ([a.especie, a.raza].filter(Boolean).join(' · ') || 'Sin datos') + ')';
+    let opcionesAnimal = disp.map(a => ({ value: a.id, label: etiquetaAnimal(a) }));
     if (needsFam) {
       const grupos = new Map();
       disp.forEach(a => {
@@ -4939,27 +4979,85 @@ const Dashboard = {
       disp.forEach(a => {
         const gid = String(a.grupo_id || a.grupo || '').trim();
         const enOblig = gid && this.animales.some(x => String(x.grupo_id || x.grupo) === gid && x.grupo_obligatorio);
-        if (!enOblig) lista.push({ value: a.id, label: (this._esPrioritario(a) ? 'URGENTE · ' : '') + a.nombre + ' (' + a.especie + ' · ' + a.raza + ')' });
+        if (!enOblig) lista.push({ value: a.id, label: etiquetaAnimal(a) });
       });
       if (lista.length) opcionesAnimal = lista;
     }
+    const totalOpciones = opcionesAnimal.length;
+    // Selector con buscador: con decenas de animales el select plano obligaba
+    // a recorrer la lista entera para encontrar uno concreto.
+    const animalPickerHtml = totalOpciones ? `
+        <div class="animal-picker" data-picker-key="${selKey}">
+          <div class="animal-picker-search">${Icons.search}
+            <input type="search" id="asg-animal-buscar-${selKey}" class="form-input" placeholder="Buscar por nombre, raza, especie o camada" autocomplete="off" aria-label="Buscar animal disponible" aria-controls="asg-animal-opciones-${selKey}" data-input="filtrarAnimalAsignacion" data-picker-key="${selKey}">
+          </div>
+          <input type="hidden" id="asg-animal-${selKey}" value="">
+          <div class="animal-picker-list" id="asg-animal-opciones-${selKey}" role="listbox" aria-label="Animales disponibles">
+            ${opcionesAnimal.map(o => `<button type="button" class="animal-picker-option" role="option" aria-selected="false" data-action="elegirAnimalAsignacion" data-arg0="${surveyId}" data-arg1="${responseId}" data-arg2="${this._esc(o.value)}" data-buscar="${this._esc(String(o.label).toLowerCase())}"><span class="animal-picker-option-label">${this._esc(o.label)}</span><span class="animal-picker-option-check" aria-hidden="true">${Icons.check}</span></button>`).join('')}
+          </div>
+          <div class="animal-picker-empty" hidden>Sin coincidencias. Prueba con otro nombre, raza o camada.</div>
+          <div class="animal-picker-foot"><span class="animal-picker-elegido" id="asg-animal-elegido-${selKey}">Ningún animal elegido</span><span>${totalOpciones} disponibles</span></div>
+        </div>` : `<div class="animal-picker-vacio">${Icons.info || ''}<span>No hay animales disponibles ahora mismo.</span></div>`;
     box.innerHTML = `
-      <div class="detail-field"><div class="detail-question">Animal disponible</div>
-        <select id="asg-animal-${selKey}" class="form-input">${opcionesAnimal.length ? opcionesAnimal.map(o=>`<option value="${o.value}">${this._esc(o.label)}</option>`).join('') : `<option value="">(Sin animales disponibles)</option>`}</select>
-      </div>
+      <div class="detail-field"><div class="detail-question">Animal disponible</div>${animalPickerHtml}</div>
       <div class="detail-field"><div class="detail-question">Fecha de inicio del caso</div><input type="date" id="asg-fecha-${selKey}" class="form-input" value="${this._hoyInput()}"></div>
       ${needsFam ? `<div class="detail-field"><div class="detail-question">Familia de acogida</div><select id="asg-familia-${selKey}" class="form-input">${fams.length ? fams.map(f=>`<option value="${f.id}">${this._esc(f.nombre)}${f.ubicacion?' · '+this._esc(f.ubicacion):''}</option>`).join('') : `<option value="">(Sin familias libres)</option>`}</select></div>` : ''}
       <div style="padding:12px 0 0;border-top:1px solid var(--gray-100);margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary btn-sm" ${opcionesAnimal.length?'':'disabled'} data-action="asignarCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.checkCircle} Asignar animal</button>
+        <button type="button" class="btn btn-primary btn-sm" ${totalOpciones?'':'disabled'} data-action="asignarCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.checkCircle} Asignar animal</button>
         ${needsFam ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="crearFamiliaCandidatura" data-arg0="${surveyId}" data-arg1="${responseId}">${Icons.plus} Crear familia</button>` : ''}
       </div>`;
+  },
+
+  // Marca el animal elegido sin cerrar la lista: se ve la selección y se
+  // puede cambiar sin volver a buscar.
+  elegirAnimalAsignacion(surveyId, responseId, value) {
+    const selKey = surveyId + '-' + responseId;
+    const hidden = document.getElementById('asg-animal-' + selKey);
+    const lista = document.getElementById('asg-animal-opciones-' + selKey);
+    if (!hidden || !lista) return;
+    hidden.value = value;
+    let etiqueta = '';
+    lista.querySelectorAll('.animal-picker-option').forEach(op => {
+      const on = op.getAttribute('data-arg2') === String(value);
+      op.classList.toggle('is-selected', on);
+      op.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) etiqueta = (op.querySelector('.animal-picker-option-label')?.textContent || '').trim();
+    });
+    const elegido = document.getElementById('asg-animal-elegido-' + selKey);
+    if (elegido) elegido.textContent = etiqueta || 'Ningún animal elegido';
+    // Se mantiene el filtro: la opcion marcada sigue a la vista y no se pierde
+    // la busqueda que se acaba de escribir.
+  },
+
+  // Filtro sin mayúsculas ni tildes: «canela» encuentra «Canela» y «camada»
+  // sigue encontrando «Camada Luna».
+  filtrarAnimalAsignacion(input) {
+    if (!input) return;
+    const selKey = input.dataset.pickerKey || '';
+    const lista = document.getElementById('asg-animal-opciones-' + selKey);
+    if (!lista) return;
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const q = norm(input.value.trim());
+    let visibles = 0;
+    lista.querySelectorAll('.animal-picker-option').forEach(op => {
+      const coincide = !q || norm(op.getAttribute('data-buscar') || '').includes(q);
+      op.hidden = !coincide;
+      if (coincide) visibles++;
+    });
+    const vacio = lista.parentElement.querySelector('.animal-picker-empty');
+    if (vacio) vacio.hidden = visibles > 0;
   },
 
   async crearFamiliaCandidatura(surveyId, responseId) {
     const selKey = surveyId + '-' + responseId;
     const sel = document.getElementById('asg-animal-' + selKey);
     const a = sel ? this.animales.find(x => x.id === sel.value) : null;
-    const count = a ? (String(a.grupo_id || a.grupo || '').trim() && a.grupo_obligatorio ? this.animales.filter(x => String(x.grupo_id || x.grupo) === String(a.grupo_id || a.grupo)).length : 1) : 1;
+    if (!a) {
+      this.showSnackbar('Elige primero el animal o la camada', 'warning');
+      document.getElementById('asg-animal-buscar-' + selKey)?.focus();
+      return;
+    }
+    const count = String(a.grupo_id || a.grupo || '').trim() && a.grupo_obligatorio ? this.animales.filter(x => String(x.grupo_id || x.grupo) === String(a.grupo_id || a.grupo)).length : 1;
     const fam = await this._autoFamiliaDeEncuesta(surveyId, responseId, { minCapacity: count });
     if (fam) {
       await this._loadList('familias', () => API.getFamilias());
@@ -4982,7 +5080,11 @@ const Dashboard = {
     const selKey = surveyId + '-' + responseId;
     const animalSel = document.getElementById('asg-animal-' + selKey);
     const a = animalSel ? this.animales.find(x => x.id === animalSel.value) : null;
-    if (!a) { this.showSnackbar('Selecciona un animal', 'warning'); return; }
+    if (!a) {
+      this.showSnackbar('Busca y selecciona un animal', 'warning');
+      document.getElementById('asg-animal-buscar-' + selKey)?.focus();
+      return;
+    }
     let familiaId = null;
     if (c.tipo === 'acogida') {
       const fs = document.getElementById('asg-familia-' + selKey);
@@ -5214,7 +5316,7 @@ const Dashboard = {
     }
   },
 
-  async agregarNota(kind, id, texto) {
+  async agregarNota(kind, id, texto, fecha) {
     const limpio = String(texto == null ? '' : texto).trim();
     if (!limpio) return false;
     const key = kind + '::' + id;
@@ -5223,7 +5325,7 @@ const Dashboard = {
       id: 'n_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       texto: limpio,
       autor: this._usuarioActual(),
-      fecha: new Date().toISOString()
+      fecha: this._fechaEventoISO(fecha)
     });
     return this._notasPersistir(key, lista);
   },
@@ -5232,6 +5334,36 @@ const Dashboard = {
     const key = kind + '::' + id;
     const lista = this._notasDe(key).filter(n => String(n.id) !== String(notaId));
     return this._notasPersistir(key, lista);
+  },
+
+  // Nota suelta desde la barra de acciones de la ficha: evita bajar hasta la
+  // linea temporal del final solo para apuntar una llamada o una visita.
+  showNotaRapidaForm(kind, id) {
+    const r = (this.responses[kind] || []).find(x => x.id === id);
+    const nombre = r ? ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() : '';
+    this.showFormModal('Añadir nota' + (nombre ? ' · ' + nombre : ''), `
+      <form data-submit="guardarNotaRapida" data-sarg0="${this._esc(kind)}" data-sarg1="${this._esc(id)}">
+        <div class="form-group"><label for="nr-fecha">Fecha de la nota *</label><input type="date" id="nr-fecha" value="${this._hoyInput()}" required></div>
+        <div class="form-group"><label for="nr-nota">Nota *</label><textarea id="nr-nota" rows="4" placeholder="Llamada, visita, acuerdo..." required></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Se guarda con tu usuario y la fecha indicada.</div></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar nota</button></div>
+      </form>`);
+  },
+
+  async guardarNotaRapida(e, kind, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const fecha = (document.getElementById('nr-fecha')?.value || '').trim() || this._hoyInput();
+    const texto = document.getElementById('nr-nota')?.value || '';
+    if (!String(texto).trim()) { finGuardar(); document.getElementById('nr-nota')?.focus(); return; }
+    const ok = await this.agregarNota(kind, id, texto, fecha);
+    finGuardar();
+    if (!ok) return;
+    this.closeFormModal();
+    this._notasRepintar(kind, id, 'main');
+    const panel = document.getElementById(this._notasCtxId(kind, id, 'main'));
+    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    this.showSnackbar('Nota añadida', 'success');
   },
 
   _notasCtxId(kind, id, ctx) {

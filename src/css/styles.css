@@ -1715,6 +1715,9 @@ body {
   .detail-actions-pdf {
     margin-left: 0;
   }
+  .animal-picker-list {
+    max-height: 46vh;
+  }
 }
 
 @media (max-width: 599px) {
@@ -8171,6 +8174,163 @@ body.pwa-modal-open {
   color: var(--gray-800);
 }
 
+/* Nota rápida: es una acción auxiliar, mismo peso que el PDF y no roja ni
+   verde para no competir con el cambio de estado. */
+.detail-actions-note {
+  background: var(--surface);
+  border-color: var(--border-color);
+  color: var(--gray-600);
+}
+
+.detail-actions-note:hover:not(:disabled) {
+  background: var(--gray-50);
+  border-color: var(--gray-300);
+  color: var(--gray-800);
+}
+
+/* Selector de animal con buscador en la asignación. */
+.animal-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.animal-picker-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.animal-picker-search svg {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--gray-400);
+  pointer-events: none;
+}
+
+.animal-picker-search .form-input {
+  padding-left: 36px;
+}
+
+.animal-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.animal-picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-color);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.animal-picker-option[hidden] {
+  display: none;
+}
+
+.animal-picker-option-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.animal-picker-option:hover {
+  background: var(--surface-muted);
+}
+
+.animal-picker-option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.animal-picker-option-check {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--primary);
+  opacity: 0;
+}
+
+.animal-picker-option-check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.animal-picker-option.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-lighter);
+  color: var(--gray-900);
+  font-weight: 600;
+}
+
+.animal-picker-option.is-selected .animal-picker-option-check {
+  opacity: 1;
+}
+
+.animal-picker-empty {
+  padding: 4px 2px;
+  color: var(--gray-500);
+  font-size: var(--text-sm);
+}
+
+.animal-picker-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--gray-500);
+  font-size: var(--text-xs);
+}
+
+.animal-picker-elegido {
+  color: var(--gray-700);
+  font-weight: 600;
+}
+
+.animal-picker-vacio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-color);
+  border-radius: 10px;
+  color: var(--gray-500);
+  font-size: var(--text-sm);
+}
+
+.estado-cambio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.estado-cambio-flecha {
+  display: inline-flex;
+  color: var(--gray-400);
+}
+
+.estado-cambio-flecha svg {
+  width: 16px;
+  height: 16px;
+}
+
 .detail-actions-inline--danger {
   border-top: 1px solid var(--surface-border);
   padding-top: 14px;
@@ -11598,6 +11758,19 @@ html[data-theme="dark"] .detail-actions-pdf {
 }
 html[data-theme="dark"] .detail-actions-pdf:hover:not(:disabled) {
   background: var(--surface-muted);
+  color: var(--ui-ink);
+}
+html[data-theme="dark"] .detail-actions-note {
+  border-color: var(--ui-border);
+  color: var(--ui-muted);
+}
+html[data-theme="dark"] .detail-actions-note:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--ui-ink);
+}
+html[data-theme="dark"] .animal-picker-option.is-selected {
+  border-color: #2f8f58;
+  background: #14301f;
   color: var(--ui-ink);
 }
 html[data-theme="dark"] .form-actions { border-top-color: var(--ui-border-soft); }
