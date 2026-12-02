@@ -170,23 +170,40 @@ const Dashboard = {
     // clave con la misma tabla que cada endpoint suelto.
     const agrupables = faltan.filter(k => !this._loading[k]);
     if (agrupables.length > 1 && typeof API !== 'undefined' && typeof API.getListas === 'function' && this._listasAgrupadasDisponibles()) {
-      try {
-        const res = await API.getListas(agrupables);
-        const data = (res && res.data) || {};
-        const traidas = agrupables.filter(k => Array.isArray(data[k]));
-        if (!traidas.length) throw new Error('respuesta sin listas');
-        this._marcarListasAgrupadas(true);
-        traidas.forEach(k => this._aplicarLista(k, data[k]));
-        // Denegadas por rol o sin configurar: no se reintentan sueltas.
-        const denegadas = Array.isArray(res && res.denegadas) ? res.denegadas : [];
-        const resto = faltan.filter(k => traidas.indexOf(k) === -1 && denegadas.indexOf(k) === -1);
-        await Promise.all(resto.map(k => this._loadListBestEffort(k, fns[k], force)));
+      // El home y un refresco pueden pedir el mismo lote a la vez: se comparte
+      // la petición en curso para no pagar dos ejecuciones del Web App.
+      const clave = agrupables.slice().sort().join(',');
+      const enCurso = this._listasBundleEnCurso;
+      if (!force && enCurso && enCurso.clave === clave) {
+        await enCurso.promesa;
         return;
-      } catch (err) {
-        // Despliegue antiguo (sin `listas`) o fallo puntual: no se insiste en
-        // esta sesión y se sigue por el camino de siempre.
-        this._marcarListasAgrupadas(false);
       }
+      const promesa = (async () => {
+        try {
+          const res = await API.getListas(agrupables);
+          const data = (res && res.data) || {};
+          const traidas = agrupables.filter(k => Array.isArray(data[k]));
+          if (!traidas.length) throw new Error('respuesta sin listas');
+          this._marcarListasAgrupadas(true);
+          traidas.forEach(k => this._aplicarLista(k, data[k]));
+          // Denegadas por rol o sin configurar: no se reintentan sueltas.
+          const denegadas = Array.isArray(res && res.denegadas) ? res.denegadas : [];
+          const resto = faltan.filter(k => traidas.indexOf(k) === -1 && denegadas.indexOf(k) === -1);
+          await Promise.all(resto.map(k => this._loadListBestEffort(k, fns[k], force)));
+        } catch (err) {
+          // Despliegue antiguo (sin `listas`) o fallo puntual: no se insiste en
+          // esta sesión y se sigue por el camino de siempre.
+          this._marcarListasAgrupadas(false);
+          await Promise.all(faltan.map(k => this._loadListBestEffort(k, fns[k], force)));
+        }
+      })();
+      this._listasBundleEnCurso = { clave, promesa };
+      try {
+        await promesa;
+      } finally {
+        if (this._listasBundleEnCurso && this._listasBundleEnCurso.promesa === promesa) this._listasBundleEnCurso = null;
+      }
+      return;
     }
     await Promise.all(faltan.map(k => this._loadListBestEffort(k, fns[k], force)));
   },
