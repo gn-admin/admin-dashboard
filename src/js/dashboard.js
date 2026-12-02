@@ -229,8 +229,12 @@ const Dashboard = {
   async loadPage(page) {
     const el = document.getElementById('page-' + page);
     if (!el) return;
-    // Fase 4: esperar perfil/rol cuando hay sesión para aplicar permisos reales
+    // Fase 4: esperar perfil/rol cuando hay sesión para aplicar permisos reales.
+    // El esqueleto se pinta antes de esperar: el perfil tarda 2-4 s y, si no,
+    // la zona de contenido se queda en blanco todo ese rato tras el login.
     if (typeof Auth !== 'undefined' && Auth.currentUser && this._profilePromise && !this._profileResolved) {
+      el.innerHTML = this._pageSkeleton(page);
+      el.setAttribute('aria-busy', 'true');
       try { await this._profilePromise; } catch {}
     }
     if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina(page)) {

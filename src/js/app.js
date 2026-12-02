@@ -1,6 +1,7 @@
 const App = {
   currentPage: null,
   _hashPendiente: null,
+  _navToken: 0,
 
   init() {
     if (typeof Pwa !== 'undefined') Pwa.init();
@@ -118,8 +119,19 @@ const App = {
     return mas.includes(p) ? 'mas' : '';
   },
 
-  navigateTo(page) {
-    if (typeof Dashboard !== 'undefined' && typeof Dashboard.puedeAccederPagina === 'function' && !Dashboard.puedeAccederPagina(page)) {
+  async navigateTo(page) {
+    // Cada navegación invalida las esperas anteriores: si el usuario pulsa otra
+    // sección mientras se resuelve el perfil, manda la última pulsación.
+    const token = ++this._navToken;
+    const puede = typeof Dashboard !== 'undefined' && typeof Dashboard.puedeAccederPagina === 'function';
+    // Mientras el perfil aún se está resolviendo el rol provisional es
+    // 'consulta': denegar aquí rebotaba al dashboard a quien pulsaba una
+    // sección justo después de entrar. Esperamos al perfil y decidimos luego.
+    if (puede && !Dashboard.puedeAccederPagina(page) && Dashboard._profileResolved === false && Dashboard._profilePromise) {
+      try { await Dashboard._profilePromise; } catch {}
+      if (token !== this._navToken) return;
+    }
+    if (puede && !Dashboard.puedeAccederPagina(page)) {
       const fallback = (typeof Dashboard.primeraPaginaPermitida === 'function') ? Dashboard.primeraPaginaPermitida() : 'dashboard';
       if (page !== fallback) { location.hash = fallback; return; }
       page = fallback;

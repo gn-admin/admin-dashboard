@@ -474,15 +474,19 @@ const Web = {
     const t = (this.resumen && this.resumen.totales) || {};
     const pendientes = Number(t.incompletas) || 0;
     const retiradas = Number(t.retirados) || 0;
+    // Mientras llega el resumen no se pintan ceros: parecería que el canal se
+    // ha vaciado. Se mantiene la estructura con puntos suspensivos.
+    const cargando = this._cargando && !this.resumen;
+    const num = v => cargando ? '…' : (Number(v) || 0);
     // Cada píldora filtra el listado; la activa se vuelve a pulsar para quitarla.
     const pill = (clave, n, texto, extra) => {
       const activa = clave === 'incompletas' ? !!this._filtros.incompletas : this._filtros.estado === clave;
       return `<button type="button" class="web-summary-pill ${extra || ''} ${activa ? 'is-active' : ''}" data-action="filtrarResumenWeb" data-arg0="${clave}" aria-pressed="${activa}">
         <b>${n}</b> ${texto}</button>`;
     };
-    return `${pill('publicado', Number(t.publicados) || 0, 'visibles', 'is-live')}
-          ${pill('borrador', Number(t.borradores) || 0, 'borradores')}
-          ${pill('incompletas', pendientes, 'con pendientes', pendientes ? 'is-warn' : '')}
+    return `${pill('publicado', num(t.publicados), 'visibles', 'is-live')}
+          ${pill('borrador', num(t.borradores), 'borradores')}
+          ${pill('incompletas', num(pendientes), 'con pendientes', pendientes ? 'is-warn' : '')}
           ${retiradas ? pill('retirado', retiradas, 'retiradas') : ''}`;
   },
 
@@ -544,7 +548,9 @@ const Web = {
         <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="loadPage" data-arg0="web">Reintentar</button>
       </div>`;
     }
-    const c = this._contadoresTab();
+    const c = this._cargando
+      ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' } }
+      : this._contadoresTab();
     return `<div class="page-list-container">
       <section class="web-page-head">
         <div class="web-page-copy">
@@ -669,6 +675,8 @@ const Web = {
   /** Aviso cuando nada está visible en la web: explica el siguiente paso. */
   _avisoPublicados() {
     const t = (this.resumen && this.resumen.totales) || {};
+    // Sin resumen todavía no se sabe si hay publicaciones: no avisar en falso.
+    if (this._cargando && !this.resumen) return '';
     if (Number(t.publicados) > 0) return '';
     return `<div class="web-aviso"><span aria-hidden="true">ℹ️</span><span>Todavía no hay nada visible en la web. Pulsa <b>Publicar animal</b> para elegir un animal (o crea un <b>evento/historia</b> desde su pestaña) y publica para que aparezca en <a href="publico.html" target="_blank" rel="noopener">la web pública</a>.</span></div>`;
   },
@@ -695,6 +703,7 @@ const Web = {
   /** Línea única de metadatos: frescura y recuentos secundarios sin tarjetas. */
   _metaHtml() {
     const t = (this.resumen && this.resumen.totales) || {};
+    if (this._cargando && !this.resumen) return 'Cargando datos de la web…';
     const partes = [];
     const edad = this._haceCuanto(this.resumen && this.resumen.generado_en);
     partes.push(edad ? 'Actualizado ' + edad : 'Sin actualizar');
