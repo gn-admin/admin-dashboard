@@ -2638,6 +2638,7 @@ const Dashboard = {
     const showAnimales = puede('animales');
     const showAcogidas = puede('acogidas') || puede('acogidas-activas');
     const showSocios = puede('socios');
+    const showVoluntarios = puede('voluntarios');
     const showDonaciones = puede('donaciones');
     const showAlmacen = puede('almacen');
     const showReportes = puede('reportes');
@@ -2660,6 +2661,21 @@ const Dashboard = {
     const balance = donMes.cur - gastoMes.cur;
     const cuotasPend = (this.socios || []).filter(s => (this._cuotaEstado(s) || {}).label === 'Pendiente').length;
     const vencidos = (this.recordatorios || []).filter(r => !r.hecho && (this._diasHasta(r.fecha) ?? 99) < 0).length;
+    const sociosTodos = Array.isArray(this.socios) ? this.socios : [];
+    const socioEst = s => (typeof this._socioEstado === 'function') ? this._socioEstado(s) : (s.activo ? 'ACTIVO' : 'BAJA');
+    const sociosActivos = sociosTodos.filter(s => socioEst(s) === 'ACTIVO').length;
+    const sociosSolicitudes = sociosTodos.filter(s => socioEst(s) === 'SOLICITUD').length;
+    const vols = Array.isArray(this.voluntarios) ? this.voluntarios : [];
+    const volEst = v => String(v.estado || '').toUpperCase();
+    const volsActivos = vols.filter(v => volEst(v) === 'ACTIVO').length;
+    const volsCurso = vols.filter(v => ['PENDIENTE_CURSO','CURSO_PENDIENTE_VALIDACION'].includes(volEst(v))).length;
+    const volsCompromiso = vols.filter(v => ['PENDIENTE_COMPROMISO','COMPROMISO_PENDIENTE_VALIDACION'].includes(volEst(v))).length;
+    let volsSolicitudesPend = 0;
+    if (showVoluntarios) {
+      const f1 = (this.responses?.['voluntariado-solicitud'] || []).filter(r => !this.checkBlacklist(r.nombre, r.email));
+      const estF1 = r => this.getEstado(r.id, 'voluntariado-solicitud') || 'pendiente';
+      volsSolicitudesPend = f1.filter(r => estF1(r) === 'pendiente').length;
+    }
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fechaHoy = this._fechaCorta(new Date(), false);
     const serie = showEncuestas ? this._serieSolicitudes() : [];
