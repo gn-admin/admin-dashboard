@@ -525,6 +525,7 @@ const Dashboard = {
     set('profile-btn', Icons.user);
     set('mas-icon-adopciones', Icons.fileText);
     set('mas-icon-socios', Icons.users);
+    set('mas-icon-voluntarios', Icons.heart || Icons.users);
     set('sidebar-icon-socios', Icons.users);
     set('mas-icon-reportes', Icons.barChart);
     set('mas-icon-actividad', Icons.activity);
@@ -3558,6 +3559,16 @@ const Dashboard = {
     }).join('');
   },
 
+  _summaryBarRows(rows) {
+    const max = Math.max(...rows.map(r => r.n || 0), 1);
+    return `<div style="display:flex;flex-direction:column;gap:10px">${rows.map(r => `
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:120px;min-width:0;font-size:.78rem;color:var(--gray-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this._esc(r.label)}</div>
+        <div style="flex:1;background:var(--gray-100);border-radius:6px;height:22px;overflow:hidden"><div style="width:${Math.max(r.n ? 4 : 0, Math.round((r.n||0)/max*100))}%;background:${r.color || 'var(--primary)'};height:100%;border-radius:6px;transition:width .3s"></div></div>
+        <div style="width:34px;text-align:right;font-weight:800;color:var(--gray-800)">${r.n || 0}</div>
+      </div>`).join('')}</div>`;
+  },
+
   _funnelAdopcion() {
     const stages = this._funnelStages();
     const max = Math.max(...stages.map(s => s[1]), 1);
@@ -3623,13 +3634,15 @@ const Dashboard = {
   },
 
   _alertasEncuestasHoy() {
-    if (!this._puedeVerEncuestasAlertas()) return [];
+    const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
+    const canEnc = this._puedeVerEncuestasAlertas();
     const defs = [
-      { surveyId: 'pre-adopcion-perros', page: 'encuestas-perros', label: 'Pre-adopción perros', icon: 'dog' },
-      { surveyId: 'pre-adopcion-gatos', page: 'encuestas-gatos', label: 'Pre-adopción gatos', icon: 'cat' },
-      { surveyId: 'pre-acogida', page: 'encuestas-acogida', label: 'Solicitudes de acogida', icon: 'home' }
+      { surveyId: 'pre-adopcion-perros', page: 'encuestas-perros', label: 'Pre-adopción perros', icon: 'dog', ok: canEnc },
+      { surveyId: 'pre-adopcion-gatos', page: 'encuestas-gatos', label: 'Pre-adopción gatos', icon: 'cat', ok: canEnc },
+      { surveyId: 'pre-acogida', page: 'encuestas-acogida', label: 'Solicitudes de acogida', icon: 'home', ok: canEnc },
+      { surveyId: 'voluntariado-solicitud', page: 'voluntarios-solicitudes', label: 'Solicitudes de voluntariado', icon: 'users', ok: puede('voluntarios') }
     ];
-    return defs.map(d => {
+    return defs.filter(d => d.ok).map(d => {
       const lista = (this.responses && this.responses[d.surveyId]) || [];
       const count = lista.filter(r => r && this.getEstado(r.id, d.surveyId) !== 'descartada' && this._esHoy(r.fecha_creacion)).length;
       return { ...d, count };
@@ -3685,8 +3698,8 @@ const Dashboard = {
     const btn = document.getElementById('notif-btn');
     const panel = document.getElementById('notif-panel');
     if (!wrap || !btn || !panel) return;
-    const puedeSocios = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('socios') : false;
-    const visible = this._puedeVerEncuestasAlertas() || this._puedeGestionarRecordatorios() || puedeSocios;
+    const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
+    const visible = this._puedeVerEncuestasAlertas() || this._puedeGestionarRecordatorios() || puede('socios') || puede('voluntarios');
     wrap.hidden = !visible;
     if (!visible) { this.closeNotifPanel(); return; }
     const encuestas = this._alertasEncuestasHoy();
@@ -12873,6 +12886,15 @@ const Dashboard = {
       const ultimas = todos.filter(s => estadoDe(s) === 'SOLICITUD')
         .slice().sort((a,b)=>String(b.fecha_solicitud||b.fecha_registro||b.fecha_creacion||'').localeCompare(String(a.fecha_solicitud||a.fecha_registro||a.fecha_creacion||'')))
         .slice(0, 6);
+      const rechazados = todos.filter(s => estadoDe(s) === 'RECHAZADO').length;
+      const bajas = todos.filter(s => estadoDe(s) === 'BAJA').length;
+      const recientes = todos.slice().sort((a,b)=>String(b.fecha_alta||b.fecha_solicitud||b.fecha_registro||b.fecha_creacion||'').localeCompare(String(a.fecha_alta||a.fecha_solicitud||a.fecha_registro||a.fecha_creacion||''))).slice(0, 5);
+      const distBars = this._summaryBarRows([
+        { label: 'Solicitudes', n: solicitudes, color: '#f59e0b' },
+        { label: 'Activos', n: activos, color: '#16a34a' },
+        { label: 'Rechazados', n: rechazados, color: '#ef4444' },
+        { label: 'Bajas', n: bajas, color: '#6b7280' }
+      ]);
       const quick = [
         { href:'#socios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar y aprobar solicitudes', n: solicitudes, tone: solicitudes ? 'warn' : '' },
         { href:'#socios-activos', icon: Icons.checkCircle, label:'Activos', desc:'Altas manuales y gestión de socios', n: activos, tone: 'ok' },
@@ -12897,24 +12919,33 @@ const Dashboard = {
             </a>
             <a class="stat-card screen-stat" href="#socios-historico" style="text-decoration:none;color:inherit">
               <div class="stat-card-icon green">${Icons.clock}</div>
-              <div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">Rechazados y bajas</div></div>
+              <div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">${rechazados} rechazados · ${bajas} bajas</div></div>
             </a>
           </div>
-          <div class="card" style="margin-bottom:20px">
-            <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
-            <div class="card-body" style="padding:16px">
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
-                ${quick.map(q => `
-                  <a href="${q.href}" style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white);transition:all .15s ease">
-                    <span style="width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
-                    <span style="min-width:0;flex:1">
-                      <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.tone==='warn'?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
-                      <span style="display:block;font-size:.82rem;color:var(--gray-500);margin-top:2px">${this._esc(q.desc)}</span>
-                    </span>
-                  </a>`).join('')}
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-bottom:20px">
+            <div class="card">
+              <div class="card-header"><h3 style="margin:0">Distribución</h3></div>
+              <div class="card-body" style="padding:16px">${distBars}</div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
+              <div class="card-body" style="padding:16px">
+                <div style="display:grid;grid-template-columns:1fr;gap:10px">
+                  ${quick.map(q => `
+                    <a href="${q.href}" style="display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white)">
+                      <span style="width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
+                      <span style="min-width:0;flex:1">
+                        <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.tone==='warn'?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
+                        <span style="display:block;font-size:.8rem;color:var(--gray-500);margin-top:1px">${this._esc(q.desc)}</span>
+                      </span>
+                      <span style="color:var(--gray-400)">${Icons.chevronRight}</span>
+                    </a>`).join('')}
+                </div>
               </div>
             </div>
           </div>
+
           <div class="card">
             <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
               <div><h3 style="margin:0">Solicitudes recientes</h3><div style="font-size:.82rem;color:var(--gray-500);margin-top:2px">Últimas solicitudes pendientes de revisión</div></div>
@@ -13300,17 +13331,29 @@ const Dashboard = {
     const historicoN = cuentaGlobal('RECHAZADO') + cuentaGlobal('BAJA');
     if (!grupoDef) {
       let form1Pend = 0, form1Total = 0;
+      let form1Recientes = [];
       try {
         await Promise.all([this._loadResponses('voluntariado-solicitud'), this.loadEstados()]);
         const f1 = (this.responses['voluntariado-solicitud'] || []).filter(r => !this.checkBlacklist(r.nombre, r.email));
         const estF1 = r => this.getEstado(r.id, 'voluntariado-solicitud') || 'pendiente';
         form1Total = f1.filter(r => estF1(r) !== 'descartada').length;
         form1Pend = f1.filter(r => estF1(r) === 'pendiente').length;
+        form1Recientes = f1.filter(r => estF1(r) === 'pendiente')
+          .slice().sort((a,b)=>String(b.fecha_creacion||'').localeCompare(String(a.fecha_creacion||''))).slice(0, 5);
       } catch (_) {}
+      const cursoPend = cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('CURSO_PENDIENTE_VALIDACION');
+      const compPend = cuentaGlobal('PENDIENTE_COMPROMISO') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
+      const distBars = this._summaryBarRows([
+        { label: 'Solicitudes Form 1', n: form1Pend, color: '#f59e0b' },
+        { label: 'Curso', n: cursoPend, color: '#3b82f6' },
+        { label: 'Compromiso', n: compPend, color: '#8b5cf6' },
+        { label: 'Activos', n: activos, color: '#16a34a' },
+        { label: 'Histórico', n: historicoN, color: '#6b7280' }
+      ]);
       const quick = [
         { href:'#voluntarios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar solicitudes del formulario', n: form1Pend, warn: form1Pend>0 },
-        { href:'#voluntarios-curso', icon: Icons.activity, label:'Curso', desc:'Seguimiento y validación del curso', n: cuentaGlobal('PENDIENTE_CURSO')+cuentaGlobal('CURSO_PENDIENTE_VALIDACION') },
-        { href:'#voluntarios-compromiso', icon: Icons.checkCircle, label:'Compromiso', desc:'Documentos y validación final', n: cuentaGlobal('PENDIENTE_COMPROMISO')+cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION') },
+        { href:'#voluntarios-curso', icon: Icons.activity, label:'Curso', desc:'Seguimiento y validación del curso', n: cursoPend },
+        { href:'#voluntarios-compromiso', icon: Icons.checkCircle, label:'Compromiso', desc:'Documentos y validación final', n: compPend },
         { href:'#voluntarios-activos', icon: Icons.users, label:'Activos', desc:'Voluntariado con alta completada', n: activos },
         { href:'#voluntarios-historico', icon: Icons.clock, label:'Histórico', desc:'Rechazados y bajas', n: historicoN }
       ];
@@ -13324,23 +13367,45 @@ const Dashboard = {
           })}
           <div class="stats-grid" style="margin-bottom:20px">
             <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${form1Total}</div><div class="stat-card-change">${form1Pend} pendientes de revisar</div></div></a>
-            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('CURSO_PENDIENTE_VALIDACION')}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></a>
-            <a class="stat-card screen-stat screen-stat--blue" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${cuentaGlobal('PENDIENTE_COMPROMISO') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
+            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cursoPend}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></a>
+            <a class="stat-card screen-stat screen-stat--blue" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${compPend}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
           </div>
-          <div class="card" style="margin-bottom:20px">
-            <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
-            <div class="card-body" style="padding:16px">
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
-                ${quick.map(q => `
-                  <a href="${q.href}" style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white)">
-                    <span style="width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
-                    <span style="min-width:0;flex:1">
-                      <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.warn?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
-                      <span style="display:block;font-size:.82rem;color:var(--gray-500);margin-top:2px">${this._esc(q.desc)}</span>
-                    </span>
-                  </a>`).join('')}
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-bottom:20px">
+            <div class="card">
+              <div class="card-header"><h3 style="margin:0">Embudo de voluntariado</h3></div>
+              <div class="card-body" style="padding:16px">${distBars}</div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
+              <div class="card-body" style="padding:16px">
+                <div style="display:grid;grid-template-columns:1fr;gap:10px">
+                  ${quick.map(q => `
+                    <a href="${q.href}" style="display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white)">
+                      <span style="width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
+                      <span style="min-width:0;flex:1">
+                        <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.warn?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
+                        <span style="display:block;font-size:.8rem;color:var(--gray-500);margin-top:1px">${this._esc(q.desc)}</span>
+                      </span>
+                      <span style="color:var(--gray-400)">${Icons.chevronRight}</span>
+                    </a>`).join('')}
+                </div>
               </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <div><h3 style="margin:0">Solicitudes recientes (Form 1)</h3><div style="font-size:.82rem;color:var(--gray-500);margin-top:2px">Solicitudes pendientes de revisar</div></div>
+              <a href="#voluntarios-solicitudes" class="btn btn-outline-green btn-sm">Ver todas</a>
+            </div>
+            <div class="card-body-flush">
+              ${form1Recientes.length ? `<table class="data-table"><thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${form1Recientes.map(r => {
+                const nombre = ((r.nombre||'') + ' ' + (r.apellidos||'')).trim() || '—';
+                const fecha = r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : '—';
+                return `<tr role="button" tabindex="0" data-action="notifGo" data-arg0="voluntarios-solicitudes" style="cursor:pointer"><td data-label="Nombre"><span style="font-weight:600">${this._esc(nombre)}</span></td><td data-label="Email">${this._esc(r.email || '—')}</td><td data-label="Fecha">${this._esc(fecha)}</td><td data-label="Estado"><span class="estado-badge pendiente">Pendiente</span></td></tr>`;
+              }).join('')}</tbody></table>` : '<div class="table-empty" style="padding:24px">No hay solicitudes pendientes.</div>'}
             </div>
           </div>
         </div>
