@@ -152,6 +152,18 @@ const backendConfig = `var CONFIG = {
   // Teléfono que aparece en los contratos y en los correos. Vacío = no se pinta.
   CONTACTO_TELEFONO: '${env('CONTACTO_TELEFONO', '')}',
   PUBLIC_WEB_BASE_URL: '${env('PUBLIC_WEB_BASE_URL', 'https://gn-admin.github.io/admin-dashboard')}',
+  // Web pública externa (proyecto main) para el alta de voluntariado.
+  PUBLIC_WEB_VOLUNTARIOS_URL: '${env('PUBLIC_WEB_VOLUNTARIOS_URL', 'https://gn-admin.github.io/main')}',
+  // Onboarding de voluntariado: versión vigente y caducidad del enlace.
+  VOLUNTARIADO_VERSION_FORMACION: '${env('VOLUNTARIADO_VERSION_FORMACION', 'v2026.1')}',
+  VOLUNTARIADO_TOKEN_DIAS: ${env('VOLUNTARIADO_TOKEN_DIAS', '15')},
+  VOLUNTARIADO_FORM2_ID: '${env('VOLUNTARIADO_FORM2_ID', '')}',
+  VOLUNTARIADO_FORM2_BASE_URL: '${env('VOLUNTARIADO_FORM2_BASE_URL', '')}',
+  VOLUNTARIADO_FORM2_TOKEN_ENTRY: '${env('VOLUNTARIADO_FORM2_TOKEN_ENTRY', '')}',
+  VOLUNTARIADO_FORM2_EMAIL_ENTRY: '${env('VOLUNTARIADO_FORM2_EMAIL_ENTRY', '')}',
+  // Hoja de respuestas del Form 2 (opcional): procesa altas sin trigger ni webhook.
+  VOLUNTARIADO_FORM2_SHEET_ID: '${env('VOLUNTARIADO_FORM2_SHEET_ID', '')}',
+  VOLUNTARIADO_FORM2_SHEET_TAB: '${env('VOLUNTARIADO_FORM2_SHEET_TAB', 'Respuestas de formulario 1')}',
   ROLES: { ADMIN: 'admin', USER: 'usuario', COORDINADOR: 'coordinador', VOLUNTARIO: 'voluntario', TESORERIA: 'tesoreria', CONSULTA: 'consulta' },
   MAX_UPLOAD_BYTES: ${env('MAX_UPLOAD_BYTES', String(5 * 1024 * 1024))},
   BACKUP_EMAIL: '${env('BACKUP_EMAIL', 'PON_AQUI_EL_EMAIL_DESTINO@example.com')}',
@@ -189,6 +201,7 @@ const backendConfig = `var CONFIG = {
     familias: { sheetId: '${env('SHEET_FAMILIAS_ID')}', sheetName: '${env('SHEET_FAMILIAS_TAB', 'Familias')}' },
     adopciones: { sheetId: '${env('SHEET_ADOPCIONES_ID')}', sheetName: '${env('SHEET_ADOPCIONES_TAB', 'Adopciones')}' },
     socios: { sheetId: '${env('SHEET_SOCIOS_ID')}', sheetName: '${env('SHEET_SOCIOS_TAB', 'Socios')}' },
+    voluntarios: { sheetId: '${env('SHEET_VOLUNTARIOS_ID')}', sheetName: '${env('SHEET_VOLUNTARIOS_TAB', 'Voluntarios')}' },
     blacklist: { sheetId: '${env('SHEET_BLACKLIST_ID')}', sheetName: '${env('SHEET_BLACKLIST_TAB', 'Blacklist')}' },
     actividad: { sheetId: '${env('SHEET_ACTIVIDAD_ID')}', sheetName: '${env('SHEET_ACTIVIDAD_TAB', 'Actividad')}' },
     candidaturas: { sheetId: '${env('SHEET_CANDIDATURAS_ID')}', sheetName: '${env('SHEET_CANDIDATURAS_TAB', 'Candidaturas')}' },

@@ -115,7 +115,7 @@ const App = {
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
     if (p.indexOf('adopciones') === 0 || p.indexOf('acogidas') === 0 || p.indexOf('apadrinamientos') === 0) return 'mas';
-    const mas = ['socios', 'blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
+    const mas = ['socios', 'voluntarios', 'blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
     return mas.includes(p) ? 'mas' : '';
   },
 
@@ -192,6 +192,7 @@ const App = {
         'adopciones-historicas': 'Adopciones Históricas',
         'adopciones-anuladas': 'Adopciones Anuladas',
         socios: 'Socios / Voluntarios',
+        voluntarios: 'Voluntariado',
         blacklist: 'Lista Negra',
         reportes: 'Reportes y actividad',
         actividad: 'Registro de actividad',

@@ -335,6 +335,17 @@ const API = {
   async updateHistorialFaseAdopcion(id, data) { const r = await this._post('update-historial-fase-adopcion', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
   async deleteHistorialFaseAdopcion(id) { return this._post('delete-historial-fase-adopcion', { id }); },
 
+  // Voluntariado (onboarding legal). El supertoken y los documentos se
+  // gestionan en Voluntarios.gs; aquí solo se consume el CRUD interno.
+  async getVoluntarios() { return this._get('voluntarios'); },
+  async createVoluntario(data) { return this._post('voluntarios', data); },
+  async updateVoluntario(id, data) { const r = await this._post('update-voluntario', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
+  async deleteVoluntario(id) { return this._post('delete-voluntario', { id }); },
+  async aprobarVoluntario(id, data) { return this._post('voluntarios-aprobar', { id, ...(data || {}) }); },
+  async confirmarVoluntario(id) { return this._post('voluntarios-confirmar', { id }); },
+  async rechazarVoluntario(id, motivo) { return this._post('voluntarios-rechazar', { id, motivo: motivo || '' }); },
+  async bajaVoluntario(id, motivo) { return this._post('voluntarios-baja', { id, motivo: motivo || '' }); },
+
   // Socios (CRUD)
   async getSocios() { return this._get('socios'); },
   async createSocio(data) { return this._post('socios', data); },
@@ -363,7 +374,7 @@ const API = {
   async getDocumentos() { return this._get('documentos'); },
   async createDocumento(data) { return this._post('documentos', data); },
   // Archivo privado (documento del animal o factura): `origen` = documento | gasto.
-  async getDocumentoArchivo(origen, id) { return this._get('documento-archivo', { origen, id }); },
+  async getDocumentoArchivo(origen, id, tipo) { return this._get('documento-archivo', tipo ? { origen, id, tipo } : { origen, id }); },
   async uploadDocumento(base64, nombre, mimeType, tipo, animalId, animalNombre) {
     // Validacion de tamano en frontend (max 5MB aprox. -> ~6.800.000 chars base64)
     if (base64 && base64.length > 6800000) {
