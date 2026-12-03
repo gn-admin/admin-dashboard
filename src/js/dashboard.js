@@ -13360,7 +13360,7 @@ const Dashboard = {
       const cursoPend = cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('CURSO_PENDIENTE_VALIDACION');
       const compPend = cuentaGlobal('PENDIENTE_COMPROMISO') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
       const distBars = this._summaryBarRows([
-        { label: 'Solicitudes Form 1', n: form1Pend, color: '#f59e0b' },
+        { label: 'Solicitudes', n: form1Pend, color: '#f59e0b' },
         { label: 'Curso', n: cursoPend, color: '#3b82f6' },
         { label: 'Compromiso', n: compPend, color: '#8b5cf6' },
         { label: 'Activos', n: activos, color: '#16a34a' },
@@ -13413,7 +13413,7 @@ const Dashboard = {
 
           <div class="card">
             <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-              <div><h3 style="margin:0">Solicitudes recientes (Form 1)</h3><div style="font-size:.82rem;color:var(--gray-500);margin-top:2px">Solicitudes pendientes de revisar</div></div>
+              <div><h3 style="margin:0">Solicitudes recientes</h3><div style="font-size:.82rem;color:var(--gray-500);margin-top:2px">Solicitudes pendientes de revisar</div></div>
               <a href="#voluntarios-solicitudes" class="btn btn-outline-green btn-sm">Ver todas</a>
             </div>
             <div class="card-body-flush">
