@@ -3338,9 +3338,14 @@ const Dashboard = {
     const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : true);
     const puedeEdit = (m) => (typeof this.puedeEditar === 'function' ? this.puedeEditar(m) : true);
     const canVerEncuestas = puede('encuestas') || puede('encuestas-perros') || puede('encuestas-gatos') || puede('encuestas-acogida');
+    const canVerSocios = puede('socios');
     const canToggleRecordatorio = puedeEdit('reportes') || puedeEdit('actividad');
     let items = this._accionItems(6);
-    if (!canVerEncuestas) items = items.filter(it => it.kind === 'vencimiento');
+    items = items.filter(it => {
+      if (it.kind === 'vencimiento') return true;
+      if (it.kind === 'socio_solicitud') return canVerSocios;
+      return canVerEncuestas;
+    });
     if (!items.length) return `<div class="dash-action-empty">No hay acciones pendientes para tu rol.</div>`;
     return items.map(it => {
       if (it.kind === 'vencimiento') {
@@ -3350,6 +3355,14 @@ const Dashboard = {
           <span class="dash-action-icon orange">${Icons.clock}</span>
           <span class="dash-action-main"><span class="dash-action-title">${this._esc(it.titulo)}</span><span class="dash-action-sub">Vencimiento · ${this._esc(e.label)} · ${this._esc(this._autorRecordatorio(it.ref))}</span></span>
           ${action}
+        </div>`;
+      }
+      if (it.kind === 'socio_solicitud') {
+        return `<div class="dash-action" role="button" tabindex="0" aria-label="Abrir solicitud de socio de ${this._esc(it.nombre || 'socio')}" data-action="notifGo" data-arg0="socios-solicitudes">
+          <span class="dash-action-icon">${Icons.users}</span>
+          <span class="dash-action-main"><span class="dash-action-title">${this._esc(it.nombre)}</span><span class="dash-action-sub">${this._esc(it.survey)}</span></span>
+          <span class="dash-action-meta"><span class="estado-badge pendiente">Pendiente</span><span class="dash-action-wait">${this._diasEspera(it.fecha)}</span></span>
+          <span class="dash-action-chevron">${Icons.chevronRight}</span>
         </div>`;
       }
       if (!canVerEncuestas) return '';
@@ -3509,6 +3522,15 @@ const Dashboard = {
       if (e !== 'pendiente' && e !== 'en_proceso') return;
       items.push({ kind: 'solicitud', fecha: r.fecha_creacion || '', nombre: (((r.nombre || '') + ' ' + (r.apellidos || '')).trim()), survey: s.name, surveyId: s.id, id: r.id, estado: e });
     }));
+    const puedeSocios = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('socios') : true;
+    if (puedeSocios) {
+      const estadoDe = (s) => (typeof this._socioEstado === 'function') ? this._socioEstado(s) : String(s?.estado || (s?.activo ? 'ACTIVO' : 'BAJA')).toUpperCase();
+      (this.socios || []).forEach(s => {
+        if (estadoDe(s) !== 'SOLICITUD') return;
+        const fecha = s.fecha_solicitud || s.fecha_registro || s.fecha_creacion || s.fecha_alta || '';
+        items.push({ kind: 'socio_solicitud', fecha, nombre: s.nombre || 'Solicitud de socio', survey: 'Solicitud de socio', id: s.id, estado: 'pendiente' });
+      });
+    }
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
     const t0 = hoy.getTime();
@@ -3528,6 +3550,9 @@ const Dashboard = {
       if (it.kind === 'vencimiento') {
         const e = this._estadoRecordatorio({ fecha: it.fecha, hecho: false });
         return `<tr><td>${this._esc(it.titulo)}<div style="font-size:var(--text-xs);color:var(--gray-500)">Vencimiento · ${this._esc(this._autorRecordatorio(it.ref))}</div></td><td><span class="estado-badge ${e.cls}">${e.label}</span></td><td style="white-space:nowrap"><button type="button" class="btn btn-outline-green btn-sm" data-action="toggleRecordatorio" data-arg0="${this._esc(it.ref.id)}">Hecho</button></td></tr>`;
+      }
+      if (it.kind === 'socio_solicitud') {
+        return `<tr style="cursor:pointer" data-action="notifGo" data-arg0="socios-solicitudes"><td>${this._esc(it.nombre)}<div style="font-size:var(--text-xs);color:var(--gray-500)">${this._esc(it.survey)}</div></td><td><span class="estado-badge pendiente">Pendiente</span></td><td>${this._diasEspera(it.fecha)}</td></tr>`;
       }
       return `<tr style="cursor:pointer" data-action="openCuestionarioEnPagina" data-arg0="${it.surveyId}" data-arg1="${it.id}"><td>${this._esc(it.nombre)}<div style="font-size:var(--text-xs);color:var(--gray-500)">${this._esc(it.survey)}</div></td><td><span class="estado-badge ${this._estadoCls(it.estado)}">${this._estadoLabel(it.estado)}</span></td><td>${this._diasEspera(it.fecha)}</td></tr>`;
     }).join('');
@@ -3611,6 +3636,17 @@ const Dashboard = {
     }).filter(d => d.count > 0);
   },
 
+  _alertasSociosHoy() {
+    const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
+    if (!puede('socios')) return [];
+    const estadoDe = (s) => (typeof this._socioEstado === 'function') ? this._socioEstado(s) : String(s?.estado || (s?.activo ? 'ACTIVO' : 'BAJA')).toUpperCase();
+    const fechaDe = (s) => s?.fecha_solicitud || s?.fecha_registro || s?.fecha_creacion || s?.fecha_alta || '';
+    const pendientes = (this.socios || []).filter(s => estadoDe(s) === 'SOLICITUD');
+    const hoy = pendientes.filter(s => this._esHoy(fechaDe(s))).length;
+    if (!pendientes.length) return [];
+    return [{ page: 'socios-solicitudes', label: 'Solicitudes de socio', icon: 'users', count: hoy, pending: pendientes.length }];
+  },
+
   _alertasRecordatorios() {
     if (!this._puedeGestionarRecordatorios()) return [];
     return (this.recordatorios || [])
@@ -3649,14 +3685,17 @@ const Dashboard = {
     const btn = document.getElementById('notif-btn');
     const panel = document.getElementById('notif-panel');
     if (!wrap || !btn || !panel) return;
-    const visible = this._puedeVerEncuestasAlertas() || this._puedeGestionarRecordatorios();
+    const puedeSocios = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('socios') : false;
+    const visible = this._puedeVerEncuestasAlertas() || this._puedeGestionarRecordatorios() || puedeSocios;
     wrap.hidden = !visible;
     if (!visible) { this.closeNotifPanel(); return; }
     const encuestas = this._alertasEncuestasHoy();
+    const sociosAlertas = this._alertasSociosHoy();
     const recordatorios = this._alertasRecordatorios();
     const totalEncuestas = encuestas.reduce((n, s) => n + s.count, 0);
+    const totalSociosPend = sociosAlertas.reduce((n, s) => n + (s.pending || 0), 0);
     const totalUrgentes = this._recordatoriosUrgentes().length;
-    const total = totalEncuestas + totalUrgentes;
+    const total = totalEncuestas + totalSociosPend + totalUrgentes;
     const badge = document.getElementById('notif-badge');
     if (badge) {
       badge.hidden = total <= 0;
@@ -3666,14 +3705,16 @@ const Dashboard = {
     btn.setAttribute('aria-label', etiqueta);
     btn.title = etiqueta;
     panel.setAttribute('aria-label', etiqueta);
-    panel.innerHTML = this._notifPanelHtml(encuestas, recordatorios);
+    panel.innerHTML = this._notifPanelHtml(encuestas, recordatorios, sociosAlertas);
     this.injectIcons();
   },
 
-  _notifPanelHtml(encuestas, recordatorios) {
+  _notifPanelHtml(encuestas, recordatorios, sociosAlertas) {
     const enc = encuestas || [];
     const recs = recordatorios || [];
+    const socios = sociosAlertas || [];
     const totalEnc = enc.reduce((n, s) => n + s.count, 0);
+    const totalSociosPend = socios.reduce((n, s) => n + (s.pending || 0), 0);
     const bloques = [];
     if (enc.length) {
       bloques.push(`<section class="notif-section">
@@ -3683,6 +3724,22 @@ const Dashboard = {
           <span class="notif-main"><span class="notif-title">${s.count} ${s.count === 1 ? 'nueva solicitud' : 'nuevas solicitudes'}</span><span class="notif-sub">${this._esc(s.label)} · hoy</span></span>
           <span class="notif-chevron">${Icons.chevronRight}</span>
         </button>`).join('')}
+      </section>`);
+    }
+    if (socios.length) {
+      bloques.push(`<section class="notif-section">
+        <div class="notif-section-head"><span>Solicitudes de socios</span><span class="notif-pill">${totalSociosPend}</span></div>
+        ${socios.map(s => {
+          const n = s.count || 0;
+          const pend = s.pending || 0;
+          const title = n > 0 ? (n + ' ' + (n === 1 ? 'nueva solicitud' : 'nuevas solicitudes')) : (pend + ' ' + (pend === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'));
+          const sub = n > 0 ? (this._esc(s.label) + ' · hoy') : (this._esc(s.label) + ' · pendientes de revisar');
+          return `<button type="button" class="notif-item" data-action="notifGo" data-arg0="${this._esc(s.page)}">
+          <span class="notif-icon">${Icons[s.icon] || Icons.users}</span>
+          <span class="notif-main"><span class="notif-title">${title}</span><span class="notif-sub">${sub}</span></span>
+          <span class="notif-chevron">${Icons.chevronRight}</span>
+        </button>`;
+        }).join('')}
       </section>`);
     }
     if (this._puedeGestionarRecordatorios()) {
@@ -3707,7 +3764,7 @@ const Dashboard = {
       </section>`);
     }
     if (!bloques.length) {
-      return `<div class="notif-empty">${Icons.checkCircle}<b>Todo al día</b><span>No hay encuestas nuevas ni recordatorios pendientes.</span></div>`;
+      return `<div class="notif-empty">${Icons.checkCircle}<b>Todo al día</b><span>No hay solicitudes nuevas ni recordatorios pendientes.</span></div>`;
     }
     return bloques.join('');
   },
