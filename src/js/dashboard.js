@@ -3539,15 +3539,6 @@ const Dashboard = {
       if (e !== 'pendiente' && e !== 'en_proceso') return;
       items.push({ kind: 'solicitud', fecha: r.fecha_creacion || '', nombre: (((r.nombre || '') + ' ' + (r.apellidos || '')).trim()), survey: s.name, surveyId: s.id, id: r.id, estado: e });
     }));
-    const puedeSocios = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('socios') : true;
-    if (puedeSocios) {
-      const estadoDe = (s) => (typeof this._socioEstado === 'function') ? this._socioEstado(s) : String(s?.estado || (s?.activo ? 'ACTIVO' : 'BAJA')).toUpperCase();
-      (this.socios || []).forEach(s => {
-        if (estadoDe(s) !== 'SOLICITUD') return;
-        const fecha = s.fecha_solicitud || s.fecha_registro || s.fecha_creacion || s.fecha_alta || '';
-        items.push({ kind: 'socio_solicitud', fecha, nombre: s.nombre || 'Solicitud de socio', survey: 'Solicitud de socio', id: s.id, estado: 'pendiente' });
-      });
-    }
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
     const t0 = hoy.getTime();
