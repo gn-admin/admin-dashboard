@@ -3936,6 +3936,9 @@ const Dashboard = {
     const totalProceso = stats.reduce((n, s) => n + s.enProceso.length, 0);
     const totalAprobadas = stats.reduce((n, s) => n + s.aprobadas.length, 0);
     const nuevas7 = all.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d <= 7; }).length;
+    // Acceso directo a Descartes desde el hub: en movil el menu lateral no
+    // existe y esta es la unica puerta a las descartadas.
+    const totalDescartadas = stats.reduce((n, s) => n + s.list.filter(r => this.getEstado(r.id, s.surveyId) === 'descartada').length, 0);
     const series = stats.map(s => ({
       ...s,
       buckets: this._seriePorFecha(s.list, r => r.fecha_creacion)
@@ -3978,6 +3981,15 @@ const Dashboard = {
           this._screenPill(nuevas7, 'nuevas esta semana')
         ]
       })}
+      ${this.puedeAccederPagina('encuestas-descartadas') ? `<a class="hub-descartes" href="#encuestas-descartadas" aria-label="Abrir Descartes, ${totalDescartadas} ${totalDescartadas === 1 ? 'solicitud descartada' : 'solicitudes descartadas'}">
+        <span class="dash-action-icon">${Icons.trash}</span>
+        <span class="dash-action-main">
+          <span class="dash-action-title">Descartes</span>
+          <span class="dash-action-sub">Recupera descartadas por error</span>
+        </span>
+        <span class="hub-descartes-count">${totalDescartadas}<small>${totalDescartadas === 1 ? 'descartada' : 'descartadas'}</small></span>
+        <span class="dash-action-chevron">${Icons.chevronRight}</span>
+      </a>` : ''}
       <div class="dash-kpis">
         <div class="dash-kpi dash-kpi--static">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.clipboard}</span><span class="dash-delta flat">3 encuestas</span></span>

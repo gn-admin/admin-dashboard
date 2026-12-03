@@ -14394,3 +14394,57 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Acceso a Descartes desde el hub de Encuestas: en movil no hay menú lateral,
+   así que esta tarjeta es la puerta a las solicitudes descartadas. */
+.hub-descartes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+  border: 1px solid var(--ui-border, var(--border-color));
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--transition-base), border-color var(--transition-base);
+}
+.hub-descartes:hover {
+  background: var(--gray-50);
+  border-color: var(--gray-300);
+}
+.hub-descartes:focus-visible {
+  outline: 2px solid var(--primary-hover);
+  outline-offset: 2px;
+}
+.hub-descartes-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--primary-lighter);
+  color: var(--primary-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.hub-descartes-count small {
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+@media (max-width: 599px) {
+  .hub-descartes { padding: 10px 12px; gap: 10px; }
+  .hub-descartes .dash-action-sub { font-size: 11px; }
+}
+
+@media (max-width: 599px) {
+  /* El subtítulo de la tarjeta de Descartes cabe en dos lineas sin recortarse. */
+  .hub-descartes .dash-action-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.3;
+  }
+}
