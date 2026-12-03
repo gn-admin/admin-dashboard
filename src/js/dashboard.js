@@ -12815,38 +12815,62 @@ const Dashboard = {
     if (!grupoDef) {
       const ultimas = todos.filter(s => estadoDe(s) === 'SOLICITUD')
         .slice().sort((a,b)=>String(b.fecha_solicitud||b.fecha_registro||b.fecha_creacion||'').localeCompare(String(a.fecha_solicitud||a.fecha_registro||a.fecha_creacion||'')))
-        .slice(0, 5);
+        .slice(0, 6);
+      const quick = [
+        { href:'#socios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar y aprobar solicitudes', n: solicitudes, tone: solicitudes ? 'warn' : '' },
+        { href:'#socios-activos', icon: Icons.checkCircle, label:'Activos', desc:'Altas manuales y gestión de socios', n: activos, tone: 'ok' },
+        { href:'#socios-historico', icon: Icons.clock, label:'Histórico', desc:'Rechazados y bajas', n: historico, tone: '' }
+      ];
       el.innerHTML = `
         <div class="page-list-container">
           ${this._screenHead({
             eyebrow: 'Personas',
             title: 'Socios',
-            sub: 'Resumen de solicitudes, altas y bajas de socios. Gestiona cada fase desde sus accesos directos.',
+            sub: 'Gestiona solicitudes, altas, bajas e información de socios desde un único flujo.',
             pills: [this._screenPill(solicitudes, 'solicitudes', solicitudes ? 'warn' : 'live'), this._screenPill(activos, 'activos', activos ? 'live' : ''), this._screenPill(historico, 'histórico')]
           })}
-          <div class="stats-grid" style="margin-bottom:16px">
-            <div class="stat-card screen-stat"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudes}</div><div class="stat-card-change">Pendientes de revisión</div></div></div>
-            <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Socios dados de alta</div></div></div>
-            <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.clock}</div><div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">Rechazados y bajas</div></div></div>
+          <div class="stats-grid" style="margin-bottom:20px">
+            <a class="stat-card screen-stat" href="#socios-solicitudes" style="text-decoration:none;color:inherit">
+              <div class="stat-card-icon orange">${Icons.fileText}</div>
+              <div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudes}</div><div class="stat-card-change">Pendientes de revisión</div></div>
+            </a>
+            <a class="stat-card screen-stat screen-stat--blue" href="#socios-activos" style="text-decoration:none;color:inherit">
+              <div class="stat-card-icon blue">${Icons.checkCircle}</div>
+              <div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Socios dados de alta</div></div>
+            </a>
+            <a class="stat-card screen-stat" href="#socios-historico" style="text-decoration:none;color:inherit">
+              <div class="stat-card-icon green">${Icons.clock}</div>
+              <div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">Rechazados y bajas</div></div>
+            </a>
           </div>
-          <div class="card" style="margin-bottom:16px">
-            <div class="card-body" style="padding:14px 16px">
-              <div style="font-weight:700;margin-bottom:10px;color:var(--gray-800)">Accesos directos</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <a href="#socios-solicitudes" class="btn btn-outline-green btn-sm">Solicitudes ${solicitudes ? `<span class="estado-badge pendiente" style="margin-left:4px">${solicitudes}</span>` : ''}</a>
-                <a href="#socios-activos" class="btn btn-outline-green btn-sm">Activos</a>
-                <a href="#socios-historico" class="btn btn-outline-green btn-sm">Histórico</a>
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
+            <div class="card-body" style="padding:16px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+                ${quick.map(q => `
+                  <a href="${q.href}" style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white);transition:all .15s ease">
+                    <span style="width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
+                    <span style="min-width:0;flex:1">
+                      <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.tone==='warn'?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
+                      <span style="display:block;font-size:.82rem;color:var(--gray-500);margin-top:2px">${this._esc(q.desc)}</span>
+                    </span>
+                  </a>`).join('')}
               </div>
             </div>
           </div>
-          <div class="card"><div class="card-body">
-            <div style="font-weight:700;margin-bottom:12px;color:var(--gray-800)">Solicitudes recientes</div>
-            ${ultimas.length ? `<table class="data-table"><thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${ultimas.map(s => {
-              const info = this._socioEstadoInfo(estadoDe(s));
-              const fecha = this._fmtFecha(s.fecha_solicitud || s.fecha_registro || s.fecha_creacion || '');
-              return `<tr role="button" tabindex="0" data-action="viewSocio" data-arg0="${this._esc(s.id)}" style="cursor:pointer"><td data-label="Nombre"><span style="font-weight:600">${this._esc(s.nombre || '—')}</span></td><td data-label="Email">${this._esc(s.email || '—')}</td><td data-label="Fecha">${this._esc(fecha || '—')}</td><td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td></tr>`;
-            }).join('')}</tbody></table>` : '<div class="table-empty">No hay solicitudes pendientes.</div>'}
-          </div></div>
+          <div class="card">
+            <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <div><h3 style="margin:0">Solicitudes recientes</h3><div style="font-size:.82rem;color:var(--gray-500);margin-top:2px">Últimas solicitudes pendientes de revisión</div></div>
+              <a href="#socios-solicitudes" class="btn btn-outline-green btn-sm">Ver todas</a>
+            </div>
+            <div class="card-body-flush">
+              ${ultimas.length ? `<table class="data-table"><thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${ultimas.map(s => {
+                const info = this._socioEstadoInfo(estadoDe(s));
+                const fecha = this._fmtFecha(s.fecha_solicitud || s.fecha_registro || s.fecha_creacion || '');
+                return `<tr role="button" tabindex="0" data-action="viewSocio" data-arg0="${this._esc(s.id)}" style="cursor:pointer"><td data-label="Nombre"><span style="font-weight:600">${this._esc(s.nombre || '—')}</span></td><td data-label="Email">${this._esc(s.email || '—')}</td><td data-label="Fecha">${this._esc(fecha || '—')}</td><td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td></tr>`;
+              }).join('')}</tbody></table>` : '<div class="table-empty" style="padding:24px">No hay solicitudes pendientes.</div>'}
+            </div>
+          </div>
         </div>
         <div class="page-detail-container"></div>`;
       this.injectIcons();
@@ -12872,8 +12896,7 @@ const Dashboard = {
       const info = this._socioEstadoInfo(est);
       const fecha = this._fmtFecha(s.fecha_solicitud || s.fecha_registro || s.fecha_alta || s.fecha_creacion || '');
       return `<tr role="button" tabindex="0" data-action="viewSocio" data-arg0="${this._esc(s.id)}" style="cursor:pointer">
-        <td data-label="Nombre"><span style="font-weight:600">${this._esc(s.nombre || '—')}</span></td>
-        <td data-label="Email">${this._esc(s.email || '—')}</td>
+        <td data-label="Nombre"><div style="display:flex;align-items:center;gap:10px"><span style="width:34px;height:34px;border-radius:50%;background:var(--gray-100);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.82rem;flex-shrink:0">${this._esc(this._inicialesNombre(s.nombre))}</span><span style="min-width:0"><span style="display:block;font-weight:600;color:var(--gray-900)">${this._esc(s.nombre || '—')}</span><span style="display:block;font-size:.78rem;color:var(--gray-500)">${this._esc(s.email || 'Sin email')}</span></span></div></td>
         <td data-label="Teléfono">${this._esc(s.telefono || '—')}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td>
         <td data-label="Fecha">${this._esc(fecha || '—')}</td>
@@ -12899,9 +12922,9 @@ const Dashboard = {
         </div>
         <div id="socios-form-container"></div>
         <div class="card"><div class="card-body-flush"><table class="data-table">
-          <thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Teléfono</th><th scope="col">Estado</th><th scope="col">Fecha</th></tr></thead>
-          <tbody>${filas || `<tr><td colspan="5" class="table-empty">No hay registros en esta sección.</td></tr>`}
-            <tr data-role="socios-no-results" style="display:none"><td colspan="5"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
+          <thead><tr><th scope="col">Socio</th><th scope="col">Teléfono</th><th scope="col">Estado</th><th scope="col">Fecha</th></tr></thead>
+          <tbody>${filas || `<tr><td colspan="4" class="table-empty">No hay registros en esta sección.</td></tr>`}
+            <tr data-role="socios-no-results" style="display:none"><td colspan="4"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
           </tbody>
         </table></div></div>
       </div>
@@ -13227,29 +13250,39 @@ const Dashboard = {
         form1Total = f1.filter(r => estF1(r) !== 'descartada').length;
         form1Pend = f1.filter(r => estF1(r) === 'pendiente').length;
       } catch (_) {}
+      const quick = [
+        { href:'#voluntarios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar solicitudes del formulario', n: form1Pend, warn: form1Pend>0 },
+        { href:'#voluntarios-curso', icon: Icons.activity, label:'Curso', desc:'Seguimiento y validación del curso', n: cuentaGlobal('PENDIENTE_CURSO')+cuentaGlobal('CURSO_PENDIENTE_VALIDACION') },
+        { href:'#voluntarios-compromiso', icon: Icons.checkCircle, label:'Compromiso', desc:'Documentos y validación final', n: cuentaGlobal('PENDIENTE_COMPROMISO')+cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION') },
+        { href:'#voluntarios-activos', icon: Icons.users, label:'Activos', desc:'Voluntariado con alta completada', n: activos },
+        { href:'#voluntarios-historico', icon: Icons.clock, label:'Histórico', desc:'Rechazados y bajas', n: historicoN }
+      ];
       el.innerHTML = `
         <div class="page-list-container">
           ${this._screenHead({
             eyebrow: 'Personas',
             title: 'Voluntarios',
-            sub: 'Resumen del proceso de voluntariado: solicitudes, curso, compromiso, activos e histórico.',
+            sub: 'Controla el proceso completo: solicitud, curso, compromiso, alta e histórico.',
             pills: [this._screenPill(form1Pend, 'solicitudes pendientes', form1Pend ? 'warn' : 'live'), this._screenPill(activos, 'activos', activos ? 'live' : ''), this._screenPill(historicoN, 'histórico')]
           })}
-          <div class="stats-grid" style="margin-bottom:16px">
-            <div class="stat-card screen-stat"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${form1Total}</div><div class="stat-card-change">${form1Pend} pendientes de revisar</div></div></div>
-            <div class="stat-card screen-stat screen-stat--amber"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('CURSO_PENDIENTE_VALIDACION')}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></div>
-            <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${cuentaGlobal('PENDIENTE_COMPROMISO') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></div>
-            <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></div>
+          <div class="stats-grid" style="margin-bottom:20px">
+            <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${form1Total}</div><div class="stat-card-change">${form1Pend} pendientes de revisar</div></div></a>
+            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('CURSO_PENDIENTE_VALIDACION')}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></a>
+            <a class="stat-card screen-stat screen-stat--blue" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${cuentaGlobal('PENDIENTE_COMPROMISO') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
+            <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
           </div>
-          <div class="card" style="margin-bottom:16px">
-            <div class="card-body" style="padding:14px 16px">
-              <div style="font-weight:700;margin-bottom:10px;color:var(--gray-800)">Accesos directos</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <a href="#voluntarios-solicitudes" class="btn btn-outline-green btn-sm">Solicitudes ${form1Pend ? `<span class="estado-badge pendiente" style="margin-left:4px">${form1Pend}</span>` : ''}</a>
-                <a href="#voluntarios-curso" class="btn btn-outline-green btn-sm">Curso</a>
-                <a href="#voluntarios-compromiso" class="btn btn-outline-green btn-sm">Compromiso</a>
-                <a href="#voluntarios-activos" class="btn btn-outline-green btn-sm">Activos</a>
-                <a href="#voluntarios-historico" class="btn btn-outline-green btn-sm">Histórico</a>
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
+            <div class="card-body" style="padding:16px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+                ${quick.map(q => `
+                  <a href="${q.href}" style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white)">
+                    <span style="width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
+                    <span style="min-width:0;flex:1">
+                      <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.warn?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
+                      <span style="display:block;font-size:.82rem;color:var(--gray-500);margin-top:2px">${this._esc(q.desc)}</span>
+                    </span>
+                  </a>`).join('')}
               </div>
             </div>
           </div>
