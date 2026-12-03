@@ -14337,3 +14337,15 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
   .descarte-row .response-card-header { flex-wrap: wrap; }
   .descarte-restaurar { margin-left: 0; }
 }
+
+/* Descartes: «Restaurar múltiples» es ancho y a 390 px no cabe junto al
+   contador en la misma línea; la cabecera envuelve y el botón pasa abajo. */
+@media (max-width: 600px) {
+  #page-encuestas-descartadas .screen-list-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  #page-encuestas-descartadas .screen-list-head .list-header-actions {
+    flex: 0 0 auto;
+  }
+}

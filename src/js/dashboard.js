@@ -4262,9 +4262,9 @@ const Dashboard = {
             </select>
           </div>
         </div>
-        <div class="list-header screen-list-head"><span class="response-count" id="descartes-count" aria-live="polite" aria-atomic="true">${this._textoCuentaDescartes(visibles.length)}</span></div>
+        <div class="list-header screen-list-head"><span class="response-count" id="descartes-count" aria-live="polite" aria-atomic="true">${this._textoCuentaDescartes(visibles.length)}</span><div class="list-header-actions"><button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoDescartesSel ? ' is-active' : ''}" data-action="toggleModoSeleccionDescartes" data-pass="el" aria-pressed="${this._modoDescartesSel ? 'true' : 'false'}">${Icons.check} ${this._modoDescartesSel ? 'Cancelar' : 'Restaurar múltiples'}</button></div></div>
         ${this._descartesBulkHtml()}
-        <div class="response-list is-selecting" id="descartes-list">${this._renderDescartesCards(visibles)}</div>
+        <div class="response-list${this._modoDescartesSel ? ' is-selecting' : ''}" id="descartes-list">${this._renderDescartesCards(visibles)}</div>
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(document.getElementById('descartes-list'));
@@ -4272,6 +4272,28 @@ const Dashboard = {
   },
 
   _descartesKey(r) { return r._surveyId + '::' + r.id; },
+
+  // Igual que en las encuestas, la seleccion multiple es un modo aparte: por
+  // defecto el listado sirve para abrir fichas y no muestra casillas.
+  // «Restaurar múltiples» lo enciende y saca la barra con Restaurar/Limpiar.
+  toggleModoSeleccionDescartes(btn) {
+    this._modoDescartesSel = !this._modoDescartesSel;
+    const activo = !!this._modoDescartesSel;
+    if (!activo) this._selDescartes = new Set();
+    if (typeof document !== 'undefined') {
+      const bar = document.getElementById('descartes-bulk');
+      if (bar) bar.hidden = !activo;
+      const lista = document.getElementById('descartes-list');
+      if (lista) lista.classList.toggle('is-selecting', activo);
+      const boton = (btn && btn.isConnected) ? btn : document.querySelector('[data-action="toggleModoSeleccionDescartes"]');
+      if (boton) {
+        boton.classList.toggle('is-active', activo);
+        boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        boton.innerHTML = Icons.check + (activo ? ' Cancelar' : ' Restaurar múltiples');
+      }
+    }
+    this._pintarSeleccionDescartes();
+  },
 
   _nombreCompleto(r) { return ((r.nombre || '') + ' ' + (r.apellidos || '')).trim(); },
 
@@ -4329,7 +4351,7 @@ const Dashboard = {
   },
 
   _descartesBulkHtml() {
-    return `<div class="bulk-bar is-empty" id="descartes-bulk">
+    return `<div class="bulk-bar is-empty" id="descartes-bulk"${this._modoDescartesSel ? '' : ' hidden'}>
       <span class="bulk-hint">Ninguna seleccionada</span>
       <span class="bulk-count" aria-live="polite">0 seleccionadas</span>
       <button type="button" class="btn btn-sm btn-outline-green bulk-all" data-action="selectAllDescartes">Seleccionar todas</button>
@@ -4479,6 +4501,8 @@ const Dashboard = {
       fin();
     }
     this._selDescartes.clear();
+    // Tras una accion en lote se vuelve al listado normal, como en encuestas.
+    this._modoDescartesSel = false;
     const fallos = claves.length - ok;
     const el = document.getElementById('page-encuestas-descartadas');
     if (el) await this.renderDescartes(el);
