@@ -258,17 +258,43 @@
           </div>
         </div>
 
-        <div class="sidebar-group" data-group="socios-voluntarios">
+        <div class="sidebar-group" data-group="socios">
           <div class="sidebar-group-head">
-            <a class="sidebar-link sidebar-link--parent" data-page="socios" data-tooltip="Socios / Voluntarios" href="#socios">
+            <a class="sidebar-link sidebar-link--parent" data-page="socios" data-tooltip="Socios" href="#socios">
               <span class="sidebar-link-icon"></span>
-              <span class="sidebar-link-text">Socios / Voluntarios</span>
+              <span class="sidebar-link-text">Socios</span>
             </a>
-            <button type="button" class="sidebar-group-toggle" data-group-toggle="socios-voluntarios" aria-expanded="true" aria-controls="sidebar-group-socios-voluntarios" aria-label="Mostrar u ocultar socios y voluntariado">
+            <button type="button" class="sidebar-group-toggle" data-group-toggle="socios" aria-expanded="true" aria-controls="sidebar-group-socios" aria-label="Mostrar u ocultar socios">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
           </div>
-          <div class="sidebar-group-items" id="sidebar-group-socios-voluntarios">
+          <div class="sidebar-group-items" id="sidebar-group-socios">
+            <a class="sidebar-link sidebar-link--child" data-page="socios-solicitudes" data-tooltip="Solicitudes de socios" href="#socios-solicitudes">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Solicitudes</span>
+            </a>
+            <a class="sidebar-link sidebar-link--child" data-page="socios-activos" data-tooltip="Socios activos" href="#socios-activos">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Activos</span>
+            </a>
+            <a class="sidebar-link sidebar-link--child" data-page="socios-historico" data-tooltip="Histórico de socios" href="#socios-historico">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Histórico</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="sidebar-group" data-group="voluntarios">
+          <div class="sidebar-group-head">
+            <a class="sidebar-link sidebar-link--parent" data-page="voluntarios" data-tooltip="Voluntarios" href="#voluntarios">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Voluntarios</span>
+            </a>
+            <button type="button" class="sidebar-group-toggle" data-group-toggle="voluntarios" aria-expanded="true" aria-controls="sidebar-group-voluntarios" aria-label="Mostrar u ocultar voluntarios">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <div class="sidebar-group-items" id="sidebar-group-voluntarios">
             <a class="sidebar-link sidebar-link--child" data-page="voluntarios-solicitudes" data-tooltip="Solicitudes de voluntariado" href="#voluntarios-solicitudes">
               <span class="sidebar-link-icon"></span>
               <span class="sidebar-link-text">Solicitudes</span>
@@ -414,6 +440,9 @@
         <div id="page-adopciones-historicas" class="page"></div>
         <div id="page-adopciones-anuladas" class="page"></div>
         <div id="page-socios" class="page"></div>
+        <div id="page-socios-solicitudes" class="page"></div>
+        <div id="page-socios-activos" class="page"></div>
+        <div id="page-socios-historico" class="page"></div>
         <div id="page-voluntarios" class="page"></div>
         <div id="page-voluntarios-solicitudes" class="page"></div>
         <div id="page-voluntarios-curso" class="page"></div>
@@ -465,7 +494,10 @@
         <span class="mas-menu-icon" id="mas-icon-apadrinamientos"></span>Apadrinamientos
       </a>
       <a class="mas-menu-item" role="menuitem" data-page="socios" href="#socios">
-        <span class="mas-menu-icon" id="mas-icon-socios"></span>Socios / Voluntarios
+        <span class="mas-menu-icon" id="mas-icon-socios"></span>Socios
+      </a>
+      <a class="mas-menu-item" role="menuitem" data-page="voluntarios" href="#voluntarios">
+        <span class="mas-menu-icon" id="mas-icon-voluntarios"></span>Voluntarios
       </a>
       <div class="mas-menu-sep">Herramientas</div>
       <a class="mas-menu-item" role="menuitem" data-page="blacklist" href="#blacklist">
