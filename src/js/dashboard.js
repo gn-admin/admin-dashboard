@@ -13568,13 +13568,14 @@ const Dashboard = {
     const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
     if (!r) { this.showSnackbar('Solicitud no encontrada. Recarga la lista.', 'warning'); return; }
     const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
-    this._renderForm('voluntarios', `<div class="form-card" style="margin-bottom:16px"><h3>Aprobar solicitud e iniciar curso</h3>
+    const pageId = this._voluntariosPageId();
+    this._renderForm(pageId, `<div class="form-card" style="margin-bottom:16px"><h3>Aprobar solicitud e iniciar curso</h3>
       <form data-submit="saveAprobarVoluntarioDesdeRespuesta" data-sarg0="${this._esc(responseId)}">
         <p style="margin-top:0;color:var(--gray-600)">Se crearA� la ficha de voluntariado (si no existe) y se generarA� el enlace privado de curso. La solicitud quedarA� marcada como aprobada.</p>
         <div class="form-row"><div class="form-group"><label>Nombre</label><input type="text" value="${this._esc(nombre)}" disabled></div><div class="form-group"><label>Email</label><input type="text" value="${this._esc(r.email || '')}" disabled></div></div>
         <div class="form-row"><div class="form-group"><label for="vol-apr-dni">DNI/NIE *</label><input type="text" id="vol-apr-dni" value="${this._esc(r.dni || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirA� en la web para validar el enlace.</p></div><div class="form-group"><label for="vol-apr-seccion">SecciA3n asignada</label><input type="text" id="vol-apr-seccion" placeholder="Ej: Perros"></div></div>
         <div class="form-group"><label for="vol-apr-area">A?rea de actividad</label><input type="text" id="vol-apr-area" placeholder="Ej: Paseos"></div>
-        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="voluntarios">Cancelar</button><button type="submit" class="btn btn-primary">Aprobar y generar enlace</button></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${pageId}">Cancelar</button><button type="submit" class="btn btn-primary">Aprobar y generar enlace</button></div>
       </form></div>`);
   },
 
@@ -13610,11 +13611,11 @@ const Dashboard = {
       const v = this._byId(this.voluntarios, d.id);
       if (v) Object.assign(v, { estado: d.estado || 'PENDIENTE_CURSO', token_expira_en: d.token_expira_en || '', fase_enlace: 'curso' });
       this._ultimoEnlaceVoluntario = { id: d.id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
-      this.cancelForm('voluntarios');
+      this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
       this.showInfoModal('Enlace de curso generado', this._enlaceVoluntarioHtml(v || { email: r.email, nombre: ((r.nombre||'')+' '+(r.apellidos||'')).trim() }, d.url || '', d.token_expira_en || '', 'curso'));
     } else {
-      this.cancelForm('voluntarios');
+      this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
     }
     this.showSnackbar('Solicitud aprobada. Enlace de curso generado.', 'success');
