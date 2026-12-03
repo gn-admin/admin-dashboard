@@ -2612,7 +2612,12 @@ const Dashboard = {
     if (puede('adopciones')) keys.push('contratos', 'adopciones');
     if (puede('acogidas') || puede('acogidas-activas')) keys.push('acogidas');
     if (puede('actividad')) keys.push('actividad');
-    if (keys.length) await this._ensureListas(keys, force);
+    const tareas = [];
+    if (keys.length) tareas.push(this._ensureListas(keys, force));
+    if (puede('voluntarios')) {
+      tareas.push(Promise.all([this._loadResponses('voluntariado-solicitud'), this.loadEstados()]).catch(() => {}));
+    }
+    if (tareas.length) await Promise.all(tareas);
   },
   async _refreshHome(force) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
@@ -2646,7 +2651,7 @@ const Dashboard = {
     const showWeb = puede('web');
     const showTesoreriaPanel = showDonaciones || showAlmacen || (isAdmin && (showDonaciones || showAlmacen || showReportes));
 
-    const all = Object.values(this.responses || {}).flat();
+    const all = Object.entries(this.responses || {}).filter(([k]) => k !== 'voluntariado-solicitud').flatMap(([,v]) => v || []);
     const activas = all.filter(r => this.getEstado(r.id, r._surveyId) !== 'descartada');
     const pendientes = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'pendiente').length;
     const enProceso = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'en_proceso').length;
@@ -3189,7 +3194,7 @@ const Dashboard = {
 
   // Serie de solicitudes de los ultimos 12 meses (sin descartadas).
   _serieSolicitudes() {
-    const activas = Object.values(this.responses || {}).flat().filter(r =>
+    const activas = Object.entries(this.responses || {}).filter(([k]) => k !== 'voluntariado-solicitud').flatMap(([,v]) => v || []).filter(r =>
       this.getEstado(r.id, r._surveyId) !== 'descartada'
     );
     return this._seriePorFecha(activas, r => r.fecha_creacion);
@@ -3295,7 +3300,7 @@ const Dashboard = {
 
   // Etapas del embudo (compartidas por el donut y por _funnelAdopcion).
   _funnelStages() {
-    const acts = Object.values(this.responses).flat().filter(r => this.getEstado(r.id, r._surveyId) !== 'descartada');
+    const acts = Object.entries(this.responses || {}).filter(([k]) => k !== 'voluntariado-solicitud').flatMap(([,v]) => v || []).filter(r => this.getEstado(r.id, r._surveyId) !== 'descartada');
     const st = (e) => acts.filter(r => this.getEstado(r.id, r._surveyId) === e).length;
     return [
       ['Pendientes', st('pendiente'), '#9aa0a6'],
@@ -3323,11 +3328,14 @@ const Dashboard = {
 
   _recentItems(max) {
     const all = [];
-    this.surveys.forEach(s => (this.responses[s.id] || []).forEach(r => {
-      // Las descartadas solo se ven en la pantalla Descartes.
-      if (this.getEstado(r.id, s.id) === 'descartada') return;
-      all.push({ ...r, _survey: s.name, _surveyId: s.id });
-    }));
+    this.surveys.forEach(s => {
+      if (s.id === 'voluntariado-solicitud') return;
+      (this.responses[s.id] || []).forEach(r => {
+        // Las descartadas solo se ven en la pantalla Descartes.
+        if (this.getEstado(r.id, s.id) === 'descartada') return;
+        all.push({ ...r, _survey: s.name, _surveyId: s.id });
+      });
+    });
     all.sort((a, b) => (b.fecha_creacion || '').localeCompare(a.fecha_creacion || ''));
     return all.slice(0, max || 5);
   },
@@ -3534,11 +3542,14 @@ const Dashboard = {
       if (r.hecho) return;
       items.push({ kind: 'vencimiento', fecha: r.fecha || '', titulo: r.titulo || 'Recordatorio', ref: r });
     });
-    (this.surveys || []).forEach(s => (this.responses[s.id] || []).forEach(r => {
-      const e = this.getEstado(r.id, s.id);
-      if (e !== 'pendiente' && e !== 'en_proceso') return;
-      items.push({ kind: 'solicitud', fecha: r.fecha_creacion || '', nombre: (((r.nombre || '') + ' ' + (r.apellidos || '')).trim()), survey: s.name, surveyId: s.id, id: r.id, estado: e });
-    }));
+    (this.surveys || []).forEach(s => {
+      if (s.id === 'voluntariado-solicitud') return;
+      (this.responses[s.id] || []).forEach(r => {
+        const e = this.getEstado(r.id, s.id);
+        if (e !== 'pendiente' && e !== 'en_proceso') return;
+        items.push({ kind: 'solicitud', fecha: r.fecha_creacion || '', nombre: (((r.nombre || '') + ' ' + (r.apellidos || '')).trim()), survey: s.name, surveyId: s.id, id: r.id, estado: e });
+      });
+    });
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
     const t0 = hoy.getTime();
