@@ -4347,7 +4347,7 @@ const Dashboard = {
 
   _textoCuentaDescartes(n) {
     const total = (this._descartes || []).length;
-    return n === total ? total + ' solicitudes descartadas' : n + ' de ' + total + ' solicitudes descartadas';
+    return n === total ? total + ' descartadas' : n + ' de ' + total + ' descartadas';
   },
 
   _descartesBulkHtml() {
@@ -4363,7 +4363,12 @@ const Dashboard = {
   },
 
   _renderDescartesCards(items) {
-    if (!items.length) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">' + Icons.trash + '</div><h3>No hay solicitudes descartadas</h3></div>';
+    if (!items.length) {
+      const f = this._descartesFiltros || {};
+      const hayFiltros = !!(f.texto || f.surveyId || f.desde || f.hasta);
+      if (hayFiltros) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">' + Icons.search + '</div><h3>Sin resultados</h3><p>No hay descartadas que coincidan con estos filtros.</p><button type="button" class="btn btn-outline-green btn-sm" style="margin-top:12px" data-action="limpiarFiltrosDescartes">Limpiar filtros</button></div>';
+      return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">' + Icons.trash + '</div><h3>No hay solicitudes descartadas</h3></div>';
+    }
     const sel = this._selDescartes instanceof Set ? this._selDescartes : new Set();
     return items.map(r => {
       const i = this._esc((r.nombre?.[0] || '') + (r.apellidos?.[0] || ''));
@@ -4397,6 +4402,12 @@ const Dashboard = {
       this._descartesFiltros.texto = el.value || '';
       this._refrescarDescartes();
     });
+  },
+
+  limpiarFiltrosDescartes() {
+    this._descartesFiltros = { texto: '', surveyId: '', desde: '', hasta: '', orden: 'recientes' };
+    const el = document.getElementById('page-encuestas-descartadas');
+    if (el) this.renderDescartes(el).catch(() => {});
   },
 
   onDescartesFilterChange(el) {

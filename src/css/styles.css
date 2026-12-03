@@ -14347,5 +14347,50 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
   }
   #page-encuestas-descartadas .screen-list-head .list-header-actions {
     flex: 0 0 auto;
+    width: auto;
+  }
+}
+
+/* Descartes: la tarjeta da el ancho al nombre y el botón Restaurar baja a
+   una fila propia; el listado puede ir a dos columnas, así que el botón nunca
+   compite con el nombre, el email y la fecha. */
+#page-encuestas-descartadas .descarte-row .response-card-header {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 10px;
+  align-items: center;
+}
+#page-encuestas-descartadas .descarte-row .response-avatar {
+  grid-column: 1;
+  grid-row: 1;
+}
+#page-encuestas-descartadas .descarte-row .response-info {
+  grid-column: 2;
+  grid-row: 1;
+}
+#page-encuestas-descartadas .descarte-row .response-date {
+  grid-column: 3;
+  grid-row: 1;
+  margin-left: 0;
+}
+#page-encuestas-descartadas .descarte-row .descarte-restaurar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-left: 0;
+  justify-self: end;
+}
+
+@media (max-width: 599px) {
+  #page-encuestas-descartadas .descarte-row .response-card-header {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  #page-encuestas-descartadas .descarte-row .response-date { display: none; }
+  #page-encuestas-descartadas .descarte-row .descarte-restaurar {
+    justify-self: stretch;
+    min-height: 40px;
+  }
+  #descartes-bulk .bulk-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
