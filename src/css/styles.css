@@ -14314,3 +14314,12 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
   .topbar-menu .mobile-refresh-btn { display: flex; }
   .topbar-menu .mobile-logout-btn { display: flex; }
 }
+
+/* Descartes: recuperacion de solicitudes descartadas. */
+.descarte-row > .response-card { border-radius: var(--radius-lg); }
+.descarte-row .response-card-header { gap: 12px; }
+.descarte-restaurar { flex-shrink: 0; margin-left: 8px; }
+@media (max-width: 767px) {
+  .descarte-row .response-card-header { flex-wrap: wrap; }
+  .descarte-restaurar { margin-left: 0; }
+}

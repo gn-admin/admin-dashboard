@@ -177,6 +177,7 @@ const App = {
         'encuestas-perros': 'Pre-adopción Perros',
         'encuestas-gatos': 'Pre-adopción Gatos',
         'encuestas-acogida': 'Solicitudes de Acogida',
+        'encuestas-descartadas': 'Descartes',
         animales: 'Animales',
         acogidas: 'Acogidas',
         'acogidas-familias': 'Familias de Acogida',

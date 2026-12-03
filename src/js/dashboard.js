@@ -384,6 +384,7 @@ const Dashboard = {
       'encuestas-perros': () => this.renderEncuesta(el, 'pre-adopcion-perros'),
       'encuestas-gatos': () => this.renderEncuesta(el, 'pre-adopcion-gatos'),
       'encuestas-acogida': () => this.renderEncuesta(el, 'pre-acogida'),
+      'encuestas-descartadas': () => this.renderDescartes(el),
       animales: () => this.renderAnimales(el),
       acogidas: () => this.renderAcogidasHub(el),
       'acogidas-familias': () => this.renderAcogidas(el),
@@ -516,7 +517,7 @@ const Dashboard = {
     set('mas-icon-blacklist', Icons.ban);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.trash, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -557,7 +558,7 @@ const Dashboard = {
 
   _paginasPorRol: {
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','blacklist','reportes','actividad','web'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','blacklist','reportes','actividad','web'],
     voluntario: ['dashboard','animales','reportes','actividad'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
@@ -685,7 +686,7 @@ const Dashboard = {
       const hash = String(location.hash || '#dashboard').replace('#','');
       const pageToMod = {
         dashboard: 'dashboard',
-        encuestas: 'encuestas', 'encuestas-perros': 'encuestas', 'encuestas-gatos': 'encuestas', 'encuestas-acogida': 'encuestas',
+        encuestas: 'encuestas', 'encuestas-perros': 'encuestas', 'encuestas-gatos': 'encuestas', 'encuestas-acogida': 'encuestas', 'encuestas-descartadas': 'encuestas',
         animales: 'animales', grupos: 'animales',
         acogidas: 'acogidas', 'acogidas-familias': 'acogidas', 'acogidas-activas': 'acogidas', 'acogidas-historicas': 'acogidas', 'acogidas-anuladas': 'acogidas',
         adopciones: 'adopciones', 'adopciones-activas': 'adopciones', 'adopciones-historicas': 'adopciones', 'adopciones-anuladas': 'adopciones',
@@ -2457,6 +2458,9 @@ const Dashboard = {
     } else if (detailEl) {
       detailEl.classList.remove('active'); detailEl.innerHTML = ''; detailEl._prevHTML = null; detailEl.dataset.detailKey = '';
     }
+    // Al volver del detalle en Descartes se repinta el listado: una solicitud
+    // restaurada desde la ficha ya no debe seguir apareciendo como descartada.
+    if (pageId === 'encuestas-descartadas') this.renderDescartes(page).catch(() => {});
   },
 
   // ==================== DASHBOARD HOME ====================
@@ -3250,7 +3254,11 @@ const Dashboard = {
 
   _recentItems(max) {
     const all = [];
-    this.surveys.forEach(s => (this.responses[s.id] || []).forEach(r => all.push({ ...r, _survey: s.name, _surveyId: s.id })));
+    this.surveys.forEach(s => (this.responses[s.id] || []).forEach(r => {
+      // Las descartadas solo se ven en la pantalla Descartes.
+      if (this.getEstado(r.id, s.id) === 'descartada') return;
+      all.push({ ...r, _survey: s.name, _surveyId: s.id });
+    }));
     all.sort((a, b) => (b.fecha_creacion || '').localeCompare(a.fecha_creacion || ''));
     return all.slice(0, max || 5);
   },
@@ -4147,6 +4155,8 @@ const Dashboard = {
   _repintarListaEncuesta(surveyId) {
     this._pintarSeleccion(surveyId);
     if (typeof document === 'undefined') return;
+    const desc = document.getElementById('page-encuestas-descartadas');
+    if (desc && desc.classList.contains('active')) { this.renderDescartes(desc).catch(() => {}); return; }
     const page = this._encuestaPage(surveyId);
     const cont = document.getElementById('page-' + page);
     if (cont && cont.querySelector('.response-list')) { this.renderEncuesta(cont, surveyId).catch(() => {}); }
@@ -4154,7 +4164,9 @@ const Dashboard = {
 
   async renderEncuesta(el, surveyId) {
     await Promise.all([this._loadSurveys(), this._loadResponses(surveyId), this.loadEstados()]);
-    const responses = this._sortEncuestas((this.responses[surveyId]||[]).filter(r=>!this.checkBlacklist(r.nombre,r.email)));
+    const responses = this._sortEncuestas((this.responses[surveyId]||[])
+      .filter(r=>!this.checkBlacklist(r.nombre,r.email))
+      .filter(r=>this.getEstado(r.id, surveyId)!=='descartada'));
     this._selEncuestas = this._selEncuestas || {};
     this._selEncuestas[surveyId] = new Set();
     this._visiblesEncuesta = this._visiblesEncuesta || {};
@@ -4181,7 +4193,7 @@ const Dashboard = {
             this._screenPill(aprobadasEnc, 'aprobadas')
           ]
         })}
-        <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onEncuestaSearchInput" data-survey="${surveyId}"></div><div class="filter-row"><select aria-label="Filtrar por estado" data-change="onEncuestaFilterChange" data-cpass="el" data-survey="${surveyId}"><option value="">Todos</option><option value="pendiente">Pendientes</option><option value="en_proceso">En proceso</option><option value="aprobada">Aprobadas</option><option value="descartada">Descartadas</option></select></div></div>
+        <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onEncuestaSearchInput" data-survey="${surveyId}"></div><div class="filter-row"><select aria-label="Filtrar por estado" data-change="onEncuestaFilterChange" data-cpass="el" data-survey="${surveyId}"><option value="">Todos</option><option value="pendiente">Pendientes</option><option value="en_proceso">En proceso</option><option value="aprobada">Aprobadas</option></select></div></div>
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><div class="list-header-actions"><button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar</button></div></div>
         ${this._bulkBarHtml(surveyId)}
         <div class="response-list${this._modoSeleccionActivo(surveyId) ? ' is-selecting' : ''}" id="response-list-${surveyId}">${this._renderResponseList(responses,surveyId)}</div>
@@ -4191,12 +4203,117 @@ const Dashboard = {
     this._updateBulkBar(surveyId);
   },
 
+  // ==================== DESCARTES ====================
+  // Las solicitudes descartadas no salen en los listados normales: se recogen
+  // aqui para poder recuperarlas si se descartaron por error.
+  async renderDescartes(el) {
+    await Promise.all([
+      this._loadSurveys(),
+      this._loadResponses('pre-adopcion-perros'),
+      this._loadResponses('pre-adopcion-gatos'),
+      this._loadResponses('pre-acogida'),
+      this.loadEstados()
+    ]);
+    const defs = [
+      { surveyId: 'pre-adopcion-perros', short: 'Perros', icon: Icons.dog },
+      { surveyId: 'pre-adopcion-gatos', short: 'Gatos', icon: Icons.cat },
+      { surveyId: 'pre-acogida', short: 'Acogida', icon: Icons.home }
+    ];
+    const items = [];
+    defs.forEach(d => {
+      (this.responses[d.surveyId] || []).forEach(r => {
+        if (this.getEstado(r.id, d.surveyId) !== 'descartada') return;
+        items.push({ ...r, _surveyId: d.surveyId, _surveyShort: d.short });
+      });
+    });
+    this._descartes = this._sortEncuestas(items);
+    const lista = this._descartes;
+    el.innerHTML = `
+      <div class="page-list-container">
+        ${this._screenHead({
+          eyebrow: 'Encuestas',
+          title: 'Descartes',
+          sub: 'Solicitudes descartadas de las tres encuestas. Si se descartó alguna por error, puedes abrirla y restaurarla.',
+          pills: [
+            this._screenPill(lista.length, 'descartadas'),
+            ...defs.map(d => this._screenPill(lista.filter(r => r._surveyId === d.surveyId).length, d.short.toLowerCase()))
+          ]
+        })}
+        <div class="filters-bar screen-toolbar">
+          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onDescartesSearchInput"></div>
+          <div class="filter-row"><select aria-label="Filtrar por encuesta" data-change="onDescartesFilterChange"><option value="">Todas las encuestas</option>${defs.map(d => `<option value="${d.surveyId}">${this._esc(d.short)}</option>`).join('')}</select></div>
+        </div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${lista.length} solicitudes descartadas</span></div>
+        <div class="response-list" id="descartes-list">${this._renderDescartesCards(lista)}</div>
+      </div>
+      <div class="page-detail-container"></div>`;
+    this._animaListado(document.getElementById('descartes-list'));
+  },
+
+  _renderDescartesCards(items) {
+    if (!items.length) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">' + Icons.trash + '</div><h3>No hay solicitudes descartadas</h3></div>';
+    return items.map(r => {
+      const i = this._esc((r.nombre?.[0] || '') + (r.apellidos?.[0] || ''));
+      const d = r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : '';
+      const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+      return `<div class="response-row descarte-row">
+        <div class="response-card" data-solicitud="descartada" role="button" tabindex="0" aria-label="Abrir solicitud descartada de ${this._esc(nombre || 'esta persona')}" data-action="viewDescartesDetail" data-arg0="${r._surveyId}" data-arg1="${r.id}">
+          <div class="response-card-header">
+            <div class="response-avatar">${i}</div>
+            <div class="response-info">
+              <div class="response-name">${this._esc(r.nombre || '')} ${this._esc(r.apellidos || '')} <span class="estado-badge descartada">${this._estadoLabel('descartada')}</span> <span class="chip-neutral">${this._esc(r._surveyShort)}</span></div>
+              <div class="response-email">${this._esc(r.email || '')}</div>
+            </div>
+            <div class="response-date">${d}</div>
+            <button type="button" class="btn btn-sm btn-outline-green descarte-restaurar" data-action="restaurarEncuesta" data-arg0="${r._surveyId}" data-arg1="${r.id}">${Icons.refresh} Restaurar</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  },
+
+  viewDescartesDetail(surveyId, responseId) {
+    this.viewDetail(surveyId, responseId, { pageId: 'encuestas-descartadas' });
+  },
+
+  async restaurarEncuesta(surveyId, id) {
+    this.showLoading();
+    const ok = await this.setEstado(id, 'en_proceso', surveyId);
+    this.hideLoading();
+    if (!ok) return false;
+    this.showSnackbar('Solicitud restaurada: vuelve a estar en proceso', 'success');
+    const el = document.getElementById('page-encuestas-descartadas');
+    if (el) await this.renderDescartes(el);
+    return true;
+  },
+
+  onDescartesSearchInput(el) {
+    this._debounceFilter(el, () => this.filterDescartes(el.closest('.page')));
+  },
+
+  onDescartesFilterChange(el) {
+    this.filterDescartes(el.closest('.page'));
+  },
+
+  filterDescartes(container) {
+    const s = container?.querySelector('.search-box input')?.value?.toLowerCase() || '';
+    const sid = container?.querySelector('.filter-row select')?.value || '';
+    const c = document.getElementById('descartes-list');
+    if (!c) return;
+    let r = this._sortEncuestas(this._descartes || []);
+    if (s) r = r.filter(x => ((x.nombre || '') + ' ' + (x.apellidos || '') + ' ' + (x.email || '')).toLowerCase().includes(s));
+    if (sid) r = r.filter(x => x._surveyId === sid);
+    c.innerHTML = this._renderDescartesCards(r);
+  },
+
   filterEncuesta(container, surveyId) {
     const s = container?.querySelector('.search-box input')?.value?.toLowerCase() || '';
     const st = container?.querySelector('.filter-row select')?.value || '';
     const c = document.getElementById('response-list-'+surveyId);
     if (!c) return;
-    let r = this._sortEncuestas((this.responses[surveyId]||[]).filter(x=>!this.checkBlacklist(x.nombre,x.email)));
+    let r = this._sortEncuestas((this.responses[surveyId]||[])
+      .filter(x=>!this.checkBlacklist(x.nombre,x.email))
+      .filter(x=>this.getEstado(x.id, surveyId)!=='descartada'));
     if (s) r = r.filter(x=>((x.nombre||'')+' '+(x.apellidos||'')+' '+(x.email||'')).toLowerCase().includes(s));
     if (st) r = r.filter(x=>this.getEstado(x.id, surveyId)===st);
     this._visiblesEncuesta = this._visiblesEncuesta || {};
@@ -4239,6 +4356,10 @@ const Dashboard = {
 
   async viewDetail(surveyId, responseId, opts) {
     const detailKey = 'solicitud:' + surveyId + '::' + responseId;
+    // La ficha puede abrirse desde su listado normal o desde Descartes; el
+    // pageId decide en que pagina se pinta el detalle.
+    const pageMap={'pre-adopcion-perros':'encuestas-perros','pre-adopcion-gatos':'encuestas-gatos','pre-acogida':'encuestas-acogida'};
+    const pageId=(opts && opts.pageId) || pageMap[surveyId] || surveyId;
     const faltan = ['candidaturas', 'animales', 'blacklist'].filter(k => !this._loaded[k]);
     // La devolución vive en la fila de adopción: para pintar su motivo en la
     // solicitud hay que tener esa lista cargada (se repinta al llegar).
@@ -4246,7 +4367,7 @@ const Dashboard = {
     if (faltan.length && !(opts && opts.ready)) {
       // La ficha se pinta al instante; si faltan listas, se completan detras.
       this._ensureListas(faltan).then(() => {
-        if (this._detailVigente(this._encuestaPage(surveyId), detailKey)) this.viewDetail(surveyId, responseId, { ready: true });
+        if (this._detailVigente(pageId, detailKey)) this.viewDetail(surveyId, responseId, { ready: true, pageId });
       }).catch(() => {});
     }
     const r=(this.responses[surveyId]||[]).find(x=>x.id===responseId);
@@ -4265,8 +4386,6 @@ const Dashboard = {
         <div class="solicitud-nota-cabecera"><span class="solicitud-nota-etiqueta">${e === 'en_proceso' ? 'Última nota · revisar antes de aprobar' : 'Última nota de la solicitud'}</span><span class="solicitud-nota-meta">${this._esc(ultimaNota.autor || 'Nota anterior')}${ultimaNota.fecha ? ' · ' + this._fmtFecha(ultimaNota.fecha) : ''}</span></div>
         <div class="solicitud-nota-texto">${this._esc(ultimaNota.texto)}</div>
       </div>` : '';
-    const pageMap={'pre-adopcion-perros':'encuestas-perros','pre-adopcion-gatos':'encuestas-gatos','pre-acogida':'encuestas-acogida'};
-    const pageId=pageMap[surveyId]||surveyId;
     const cands=this._candidaturasDe(surveyId, responseId);
     const asig = cands.length ? !!cands[0].animal_id : false;
     const blacklistBtn = typeof this._btnListaNegraSolicitud === 'function' ? this._btnListaNegraSolicitud(surveyId, r.id, !!blMatch) : '';
