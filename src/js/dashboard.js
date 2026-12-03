@@ -740,7 +740,7 @@ const Dashboard = {
         showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', continuarContrato: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios',
         showVoluntarioForm: 'voluntarios', showVoluntarioFormById: 'voluntarios', saveVoluntario: 'voluntarios', deleteVoluntario: 'voluntarios',
-        showAprobarVoluntarioForm: 'voluntarios', saveAprobarVoluntario: 'voluntarios',
+        showAprobarVoluntarioForm: 'voluntarios', saveAprobarVoluntario: 'voluntarios', aprobarVoluntarioDesdeRespuesta: 'voluntarios', saveAprobarVoluntarioDesdeRespuesta: 'voluntarios', descartarVoluntarioRespuesta: 'voluntarios',
         confirmarVoluntario: 'voluntarios', showRechazarVoluntarioForm: 'voluntarios', saveRechazoVoluntario: 'voluntarios',
         showBajaVoluntarioForm: 'voluntarios', saveBajaVoluntario: 'voluntarios', copiarTextoVoluntario: 'voluntarios',
         verEnlaceVoluntario: 'voluntarios', nuevaSolicitudVoluntario: 'voluntarios', sincronizarForm1Voluntarios: 'voluntarios',
@@ -13194,6 +13194,7 @@ const Dashboard = {
       this._currentVoluntarioSearch = '';
     }
     this._voluntariosGrupo = grupoPedido;
+    if (grupoPedido === 'solicitudes') return this._renderVoluntariosSolicitudes(el, grupoDef);
     await this._loadList('voluntarios', () => API.getVoluntarios());
     const todos = Array.isArray(this.voluntarios) ? this.voluntarios : [];
     const estadoDe = v => String(v.estado || '').toUpperCase();
@@ -13256,7 +13257,7 @@ const Dashboard = {
           <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Documentos por validar</div><div class="stat-card-value">${porValidar}</div><div class="stat-card-change">Subidos por la persona</div></div></div>
           <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></div>
         </div>
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline-green btn-sm" data-action="sincronizarForm1Voluntarios" title="Importa las respuestas nuevas del cuestionario de solicitud">${Icons.refresh} Importar cuestionario</button><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button></div></div>
         <div class="filters-bar screen-toolbar">
           <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar por nombre, email, DNI o sección" placeholder="Buscar por nombre, email, DNI o sección..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput"></div>
           <div class="filter-row"><select aria-label="Filtrar por estado del voluntariado" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
@@ -13271,6 +13272,70 @@ const Dashboard = {
         </table></div></div>
       </div>
       <div class="page-detail-container"></div>`;
+  },
+
+  async _renderVoluntariosSolicitudes(el, grupoDef) {
+    const surveyId = 'voluntariado-solicitud';
+    await Promise.all([this._loadResponses(surveyId), this.loadEstados()]);
+    const todos = (this.responses[surveyId] || [])
+      .filter(r => !this.checkBlacklist(r.nombre, r.email))
+      .slice().sort((a, b) => String(b.fecha_creacion || '').localeCompare(String(a.fecha_creacion || '')));
+    const estadoDe = r => this.getEstado(r.id, surveyId) || 'pendiente';
+    const base = todos.filter(r => estadoDe(r) !== 'descartada');
+    const cuenta = e => base.filter(r => estadoDe(r) === e).length;
+    const pendientes = cuenta('pendiente');
+    const enProceso = cuenta('en_proceso');
+    const aprobadas = cuenta('aprobada');
+    const pedido = this._currentVoluntarioFilter || 'all';
+    const etiquetas = [['all','Todos',base.length],['pendiente','Pendientes',pendientes],['en_proceso','En proceso',enProceso],['aprobada','Aprobadas',aprobadas]];
+    const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
+    this._currentVoluntarioFilter = f;
+    let visibles = f === 'all' ? base : base.filter(r => estadoDe(r) === f);
+    const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
+    if (q) visibles = visibles.filter(r => [r.nombre, r.apellidos, r.email, r.dni, r.telefono, r.ciudad, r.domicilio, r.localidad].join(' ').toLowerCase().includes(q));
+    const filas = visibles.map(r => {
+      const est = estadoDe(r);
+      const cls = est === 'aprobada' ? 'elegida' : (est === 'en_proceso' ? 'revision' : 'pendiente');
+      const label = est === 'aprobada' ? 'Aprobada' : (est === 'en_proceso' ? 'En proceso' : 'Pendiente');
+      const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || '—';
+      const fecha = r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : '—';
+      const acciones = est !== 'aprobada'
+        ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarVoluntarioDesdeRespuesta" data-arg0="${this._esc(r.id)}">Aprobar</button>
+           <button type="button" class="btn btn-outline-danger btn-sm" data-action="descartarVoluntarioRespuesta" data-arg0="${this._esc(r.id)}">Descartar</button>`
+        : '<span style="color:var(--gray-500);font-size:.82rem">Aprobada</span>';
+      return `<tr>
+        <td data-label="Nombre"><span style="font-weight:600">${this._esc(nombre)}</span></td>
+        <td data-label="Email">${this._esc(r.email || '—')}</td>
+        <td data-label="DNI">${this._esc(r.dni || '—')}</td>
+        <td data-label="Fecha">${this._esc(fecha)}</td>
+        <td data-label="Estado"><span class="estado-badge voluntario-estado ${cls}">${this._esc(label)}</span></td>
+        <td data-label="Acciones"><div style="display:flex;gap:6px;flex-wrap:wrap">${acciones}</div></td>
+      </tr>`;
+    }).join('');
+    el.innerHTML = `
+      <div class="page-list-container">
+        ${this._screenHead({
+          eyebrow: 'Personas',
+          title: 'Voluntariado · Solicitudes',
+          sub: 'Solicitudes recibidas del cuestionario (lectura directa). Aprueba para iniciar el curso o descarta si no procede.',
+          pills: [this._screenPill(base.length,'solicitudes'), this._screenPill(pendientes,'pendientes',pendientes?'warn':'live'), this._screenPill(aprobadas,'aprobadas')]
+        })}
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span></div>
+        <div class="filters-bar screen-toolbar">
+          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar por nombre, email o DNI" placeholder="Buscar por nombre, email o DNI..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput"></div>
+          <div class="filter-row"><select aria-label="Filtrar por estado" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
+            ${etiquetas.map(([v,t,n]) => `<option value="${v}" ${f===v?'selected':''}>${this._esc(t)} (${n})</option>`).join('')}
+          </select></div>
+        </div>
+        <div class="card"><div class="card-body-flush"><table class="data-table">
+          <thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">DNI</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+          <tbody>${filas || '<tr><td colspan="6" class="table-empty">No hay solicitudes pendientes.</td></tr>'}
+            <tr data-role="voluntarios-no-results" style="display:none"><td colspan="6"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
+          </tbody>
+        </table></div></div>
+      </div>
+      <div class="page-detail-container"></div>`;
+    this.injectIcons();
   },
 
   onVoluntariosSearchInput(input) {
@@ -13496,6 +13561,74 @@ const Dashboard = {
     this.viewVoluntario(id);
     this.showInfoModal('Enlace de curso generado', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'curso'));
     this.showSnackbar('Enlace de curso generado', 'success');
+  },
+
+  async aprobarVoluntarioDesdeRespuesta(responseId) {
+    const surveyId = 'voluntariado-solicitud';
+    const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+    if (!r) { this.showSnackbar('Solicitud no encontrada. Recarga la lista.', 'warning'); return; }
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    this._renderForm('voluntarios', `<div class="form-card" style="margin-bottom:16px"><h3>Aprobar solicitud e iniciar curso</h3>
+      <form data-submit="saveAprobarVoluntarioDesdeRespuesta" data-sarg0="${this._esc(responseId)}">
+        <p style="margin-top:0;color:var(--gray-600)">Se crearA� la ficha de voluntariado (si no existe) y se generarA� el enlace privado de curso. La solicitud quedarA� marcada como aprobada.</p>
+        <div class="form-row"><div class="form-group"><label>Nombre</label><input type="text" value="${this._esc(nombre)}" disabled></div><div class="form-group"><label>Email</label><input type="text" value="${this._esc(r.email || '')}" disabled></div></div>
+        <div class="form-row"><div class="form-group"><label for="vol-apr-dni">DNI/NIE *</label><input type="text" id="vol-apr-dni" value="${this._esc(r.dni || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirA� en la web para validar el enlace.</p></div><div class="form-group"><label for="vol-apr-seccion">SecciA3n asignada</label><input type="text" id="vol-apr-seccion" placeholder="Ej: Perros"></div></div>
+        <div class="form-group"><label for="vol-apr-area">A?rea de actividad</label><input type="text" id="vol-apr-area" placeholder="Ej: Paseos"></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="voluntarios">Cancelar</button><button type="submit" class="btn btn-primary">Aprobar y generar enlace</button></div>
+      </form></div>`);
+  },
+
+  async saveAprobarVoluntarioDesdeRespuesta(e, responseId) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const surveyId = 'voluntariado-solicitud';
+    const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+    if (!r) { this.showSnackbar('Solicitud no encontrada', 'warning'); finGuardar(); return; }
+    const data = {
+      response_id: responseId,
+      nombre: r.nombre || '',
+      apellidos: r.apellidos || '',
+      email: r.email || '',
+      dni_nie: (document.getElementById('vol-apr-dni')?.value || '').trim(),
+      telefono: r.telefono || '',
+      fecha_nacimiento: r.fecha_nacimiento || '',
+      localidad: r.ciudad || r.domicilio || '',
+      seccion_asignada: (document.getElementById('vol-apr-seccion')?.value || '').trim(),
+      area_actividad: (document.getElementById('vol-apr-area')?.value || '').trim(),
+      fecha_solicitud: r.fecha_creacion || ''
+    };
+    if (!data.dni_nie) { this.showSnackbar('El DNI/NIE es obligatorio para generar el enlace', 'warning'); finGuardar(); return; }
+    let res;
+    try { res = await API.aprobarVoluntarioDesdeForm1(data); }
+    catch (err) { finGuardar(); this._snackErr(err, 'No se pudo aprobar la solicitud'); return; }
+    finGuardar();
+    const d = (res && res.data) || {};
+    await this.setEstado(responseId, 'aprobada', surveyId);
+    if (d.id) {
+      await this._loadList('voluntarios', () => API.getVoluntarios(), true).catch(() => {});
+      const v = this._byId(this.voluntarios, d.id);
+      if (v) Object.assign(v, { estado: d.estado || 'PENDIENTE_CURSO', token_expira_en: d.token_expira_en || '', fase_enlace: 'curso' });
+      this._ultimoEnlaceVoluntario = { id: d.id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
+      this.cancelForm('voluntarios');
+      await this.renderVoluntarios(this._voluntariosEl());
+      this.showInfoModal('Enlace de curso generado', this._enlaceVoluntarioHtml(v || { email: r.email, nombre: ((r.nombre||'')+' '+(r.apellidos||'')).trim() }, d.url || '', d.token_expira_en || '', 'curso'));
+    } else {
+      this.cancelForm('voluntarios');
+      await this.renderVoluntarios(this._voluntariosEl());
+    }
+    this.showSnackbar('Solicitud aprobada. Enlace de curso generado.', 'success');
+  },
+
+  async descartarVoluntarioRespuesta(responseId) {
+    const surveyId = 'voluntariado-solicitud';
+    const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+    const nombre = r ? (((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || r.email || 'esta solicitud') : 'esta solicitud';
+    if (!(await this._confirm('¿Descartar la solicitud de ' + nombre + '? Ya no se mostrará en el listado.', 'Descartar solicitud', 'Descartar'))) return;
+    const ok = await this.setEstado(responseId, 'descartada', surveyId);
+    if (!ok) { this.showSnackbar('No se pudo descartar la solicitud', 'error'); return; }
+    await this.renderVoluntarios(this._voluntariosEl());
+    this.showSnackbar('Solicitud descartada', 'success');
   },
 
   _enlaceVoluntarioHtml(v, url, expira, fase) {

@@ -345,6 +345,7 @@ const API = {
   async updateVoluntario(id, data) { const r = await this._post('update-voluntario', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
   async deleteVoluntario(id) { return this._post('delete-voluntario', { id }); },
   async aprobarVoluntario(id, data) { return this._post('voluntarios-aprobar', { id, ...(data || {}) }); },
+  async aprobarVoluntarioDesdeForm1(data) { return this._post('voluntarios-aprobar-form1', data || {}); },
   async validarCursoVoluntario(id) { return this._post('voluntarios-validar-curso', { id }); },
   async validarCompromisoVoluntario(id) { return this._post('voluntarios-validar-compromiso', { id }); },
   async solicitarDocumentoVoluntario(id, tipo) { return this._post('voluntarios-solicitar-documento', { id, tipo }); },
