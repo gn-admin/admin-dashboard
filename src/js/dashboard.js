@@ -12776,6 +12776,19 @@ const Dashboard = {
           <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">${this.socios.length - activos} inactivos</div></div></div>
           <div class="stat-card screen-stat screen-stat--amber"><div class="stat-card-icon orange">${Icons.calendar}</div><div class="stat-card-info"><div class="stat-card-label">Areas</div><div class="stat-card-value">${areas.length}</div><div class="stat-card-change">Áreas con voluntariado</div></div></div>
         </div>
+        ${typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('voluntarios') ? '' : `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-body" style="padding:14px 16px">
+            <div style="font-weight:700;margin-bottom:10px;color:var(--gray-800)">Accesos directos de voluntariado</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a href="#voluntarios-solicitudes" class="btn btn-outline-green btn-sm">Solicitudes</a>
+              <a href="#voluntarios-curso" class="btn btn-outline-green btn-sm">Curso</a>
+              <a href="#voluntarios-compromiso" class="btn btn-outline-green btn-sm">Compromiso</a>
+              <a href="#voluntarios-activos" class="btn btn-outline-green btn-sm">Activos</a>
+              <a href="#voluntarios-historico" class="btn btn-outline-green btn-sm">Histórico</a>
+            </div>
+          </div>
+        </div>`}
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} registros</span><button type="button" class="btn btn-primary btn-sm" data-action="showSocioForm">${Icons.plus} Nuevo</button></div>
       <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar por nombre, email o área" placeholder="Buscar por nombre, email o area..." value="${this._esc(this._currentSocioSearch||'')}" data-input="onSociosSearchInput"></div><div class="filter-row">
         <select aria-label="Filtrar por tipo de socio" data-change="onSocioTipoFilterChange" data-cpass="el">
