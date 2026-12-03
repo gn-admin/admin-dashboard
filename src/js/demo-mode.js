@@ -43,7 +43,8 @@
   var api = (typeof API !== 'undefined') ? API : window.API;
   var metodos = [
     'getVoluntarios', 'createVoluntario', 'updateVoluntario', 'deleteVoluntario',
-    'aprobarVoluntario', 'confirmarVoluntario', 'rechazarVoluntario', 'bajaVoluntario',
+    'aprobarVoluntario', 'validarCursoVoluntario', 'validarCompromisoVoluntario',
+    'solicitarDocumentoVoluntario', 'sincronizarForm1Voluntarios', 'confirmarVoluntario', 'rechazarVoluntario', 'bajaVoluntario',
     'getDocumentoArchivo'
   ];
   if (fake && api) {

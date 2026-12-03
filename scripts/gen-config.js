@@ -156,14 +156,14 @@ const backendConfig = `var CONFIG = {
   PUBLIC_WEB_VOLUNTARIOS_URL: '${env('PUBLIC_WEB_VOLUNTARIOS_URL', 'https://gn-admin.github.io/main')}',
   // Onboarding de voluntariado: versión vigente y caducidad del enlace.
   VOLUNTARIADO_VERSION_FORMACION: '${env('VOLUNTARIADO_VERSION_FORMACION', 'v2026.1')}',
+  // Compatibilidad con el Voluntarios.gs anterior: la fuente canónica es
+  // CONFIG.surveys['voluntariado-solicitud']. Se mantienen para poder pegar
+  // este Config.gs antes de actualizar el resto de ficheros .gs.
+  VOLUNTARIADO_FORM1_SHEET_ID: '${env('VOLUNTARIADO_FORM1_SHEET_ID', '')}',
+  VOLUNTARIADO_FORM1_SHEET_TAB: '${env('VOLUNTARIADO_FORM1_SHEET_TAB', 'Respuestas de formulario 1')}',
   VOLUNTARIADO_TOKEN_DIAS: ${env('VOLUNTARIADO_TOKEN_DIAS', '15')},
-  VOLUNTARIADO_FORM2_ID: '${env('VOLUNTARIADO_FORM2_ID', '')}',
-  VOLUNTARIADO_FORM2_BASE_URL: '${env('VOLUNTARIADO_FORM2_BASE_URL', '')}',
-  VOLUNTARIADO_FORM2_TOKEN_ENTRY: '${env('VOLUNTARIADO_FORM2_TOKEN_ENTRY', '')}',
-  VOLUNTARIADO_FORM2_EMAIL_ENTRY: '${env('VOLUNTARIADO_FORM2_EMAIL_ENTRY', '')}',
-  // Hoja de respuestas del Form 2 (opcional): procesa altas sin trigger ni webhook.
-  VOLUNTARIADO_FORM2_SHEET_ID: '${env('VOLUNTARIADO_FORM2_SHEET_ID', '')}',
-  VOLUNTARIADO_FORM2_SHEET_TAB: '${env('VOLUNTARIADO_FORM2_SHEET_TAB', 'Respuestas de formulario 1')}',
+  VOLUNTARIADO_CURSO_PDF_URL: '${env('VOLUNTARIADO_CURSO_PDF_URL', '')}',
+  VOLUNTARIADO_COMPROMISO_PDF_URL: '${env('VOLUNTARIADO_COMPROMISO_PDF_URL', '')}',
   ROLES: { ADMIN: 'admin', USER: 'usuario', COORDINADOR: 'coordinador', VOLUNTARIO: 'voluntario', TESORERIA: 'tesoreria', CONSULTA: 'consulta' },
   MAX_UPLOAD_BYTES: ${env('MAX_UPLOAD_BYTES', String(5 * 1024 * 1024))},
   BACKUP_EMAIL: '${env('BACKUP_EMAIL', 'PON_AQUI_EL_EMAIL_DESTINO@example.com')}',
@@ -173,6 +173,16 @@ const backendConfig = `var CONFIG = {
   ADMIN_EMAILS: ${JSON.stringify(envLista('ADMIN_EMAILS'))},
 
   surveys: {
+    // Cuestionario de solicitud (Form 1): Google Form cuyas respuestas crean
+    // solicitudes en Voluntarios. No se lista en Encuestas para no exponer
+    // DNI y datos personales; ResetDatos la protege igual que al resto.
+    'voluntariado-solicitud': {
+      name: 'Cuestionario de solicitud de voluntariado',
+      formId: '${env('FORM_VOLUNTARIADO_ID', '')}',
+      sheetId: '${env('VOLUNTARIADO_FORM1_SHEET_ID', '')}',
+      sheetName: '${env('VOLUNTARIADO_FORM1_SHEET_TAB', 'Respuestas de formulario 1')}',
+      visible: false
+    },
     'pre-adopcion-perros': {
       name: 'Encuesta Pre-Adopcion Perros',
       formId: '${env('FORM_PERROS_ID')}',

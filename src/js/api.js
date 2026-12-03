@@ -82,6 +82,9 @@ const API = {
       e.status = st;
       e.detail = data.detail || '';
       e.code = data.code;
+      // Un warning puede traer el resultado parcial (p. ej. importación con
+      // filas erróneas); la UI decide si lo muestra sin perder lo ya hecho.
+      e.data = data.data || null;
       throw e;
     }
     return data;
@@ -342,6 +345,10 @@ const API = {
   async updateVoluntario(id, data) { const r = await this._post('update-voluntario', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
   async deleteVoluntario(id) { return this._post('delete-voluntario', { id }); },
   async aprobarVoluntario(id, data) { return this._post('voluntarios-aprobar', { id, ...(data || {}) }); },
+  async validarCursoVoluntario(id) { return this._post('voluntarios-validar-curso', { id }); },
+  async validarCompromisoVoluntario(id) { return this._post('voluntarios-validar-compromiso', { id }); },
+  async solicitarDocumentoVoluntario(id, tipo) { return this._post('voluntarios-solicitar-documento', { id, tipo }); },
+  async sincronizarForm1Voluntarios(dryRun) { return this._post('voluntarios-sincronizar-form1', dryRun ? { dry_run: true } : {}); },
   async confirmarVoluntario(id) { return this._post('voluntarios-confirmar', { id }); },
   async rechazarVoluntario(id, motivo) { return this._post('voluntarios-rechazar', { id, motivo: motivo || '' }); },
   async bajaVoluntario(id, motivo) { return this._post('voluntarios-baja', { id, motivo: motivo || '' }); },

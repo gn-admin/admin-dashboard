@@ -2142,6 +2142,43 @@ body {
 /* Los estados del voluntariado son frases: no se capitaliza cada palabra. */
 .estado-badge.voluntario-estado { text-transform: none; }
 
+/* Progreso del alta: solicitud → curso → compromiso → activo. */
+.voluntario-fases { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.voluntario-fase {
+  flex: 1 1 140px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--gray-500);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.voluntario-fase span {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: .75rem;
+}
+.voluntario-fase.done { border-color: var(--primary); color: var(--primary); }
+.voluntario-fase.done span { background: var(--primary); color: #fff; }
+.voluntario-fase.active {
+  border-color: var(--primary);
+  background: var(--primary-light, #e8f5ee);
+  color: var(--primary);
+}
+.voluntario-fase.active span { background: var(--primary); color: #fff; }
+.voluntario-fases--cancelado .voluntario-fase { opacity: .55; }
+
 .estado-badge.pendiente {
   background: var(--warning-light);
   color: var(--warning);
@@ -14462,7 +14499,7 @@ html.voluntariado-solo-demo [data-page="voluntarios"] { display: none !important
   position: fixed;
   right: 12px;
   bottom: 12px;
-  z-index: 600;
+  z-index: 400;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
