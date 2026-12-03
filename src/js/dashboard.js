@@ -4229,7 +4229,7 @@ const Dashboard = {
         items.push({ ...r, _surveyId: d.surveyId, _surveyShort: d.short });
       });
     });
-    this._descartes = this._sortEncuestas(items);
+    this._descartes = items.slice().sort((a, b) => this._fechaDescartesTs(b.fecha_creacion) - this._fechaDescartesTs(a.fecha_creacion));
     this._selDescartes = this._selDescartes instanceof Set ? this._selDescartes : new Set();
     // Tras restaurar, las claves que ya no son descartadas dejan de contar.
     const existentes = new Set(this._descartes.map(r => this._descartesKey(r)));
@@ -4251,7 +4251,7 @@ const Dashboard = {
         <div class="filters-bar screen-toolbar">
           <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre, email o encuesta" placeholder="Buscar nombre o email..." value="${this._esc(f.texto || '')}" data-input="onDescartesSearchInput"></div>
           <div class="filter-row">
-            <select aria-label="Filtrar por encuesta" data-change="onDescartesFilterChange" data-campo="surveyId"><option value="">Todas las encuestas</option>${defs.map(d => `<option value="${d.surveyId}"${f.surveyId === d.surveyId ? ' selected' : ''}>${this._esc(d.short)}</option>`).join('')}</select>
+            <select aria-label="Filtrar por encuesta" data-change="onDescartesFilterChange" data-campo="surveyId"><option value="">Todas</option>${defs.map(d => `<option value="${d.surveyId}"${f.surveyId === d.surveyId ? ' selected' : ''}>${this._esc(d.short)}</option>`).join('')}</select>
             <input type="date" aria-label="Desde" title="Recibidas desde" data-change="onDescartesFilterChange" data-campo="desde" value="${this._esc(f.desde || '')}">
             <input type="date" aria-label="Hasta" title="Recibidas hasta" data-change="onDescartesFilterChange" data-campo="hasta" value="${this._esc(f.hasta || '')}">
             <select aria-label="Ordenar" data-change="onDescartesFilterChange" data-campo="orden">
@@ -4278,15 +4278,34 @@ const Dashboard = {
   _fechaDescartesISO(f) {
     // Las respuestas llegan como 2026/11/27 09:40 AM (año primero, con barras).
     const s = String(f || '');
-    const m = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+    const m = s.match(/^([0-9]{4})[/-]([0-9]{1,2})[/-]([0-9]{1,2})(?:[ T]([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))? *([AaPp][Mm])?)?/);
     if (m) return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
     const p = this._partesFecha(s);
     return p ? p.y + '-' + String(p.m + 1).padStart(2, '0') + '-' + String(p.d).padStart(2, '0') : '';
   },
 
+  _fechaDescartesTs(f) {
+    // Timestamp real de la solicitud. El formato 2026/11/27 09:40 AM no lo
+    // entiende Date.parse; se parsea a mano (fecha + hora + AM/PM).
+    const s = String(f || '');
+    const m = s.match(/^([0-9]{4})[/-]([0-9]{1,2})[/-]([0-9]{1,2})(?:[ T]([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))? *([AaPp][Mm])?)?/);
+    if (m) {
+      let h = +(m[4] || 0);
+      const mi = +(m[5] || 0), se = +(m[6] || 0);
+      const ap = (m[7] || '').toUpperCase();
+      if (ap === 'PM' && h < 12) h += 12;
+      if (ap === 'AM' && h === 12) h = 0;
+      return Date.UTC(+m[1], +m[2] - 1, +m[3], h, mi, se);
+    }
+    const p = this._partesFecha(s);
+    return p ? Date.UTC(p.y, p.m, p.d) : 0;
+  },
+
   _aplicarFiltrosDescartes(f) {
     const filtros = f || this._descartesFiltros || {};
-    let r = this._sortEncuestas(this._descartes || []);
+    // Orden real por fecha de la solicitud: el formato 2026/11/27 09:40 AM no
+    // lo entiende Date.parse, asi que se compara el timestamp ya normalizado.
+    let r = (this._descartes || []).slice().sort((a, b) => this._fechaDescartesTs(b.fecha_creacion) - this._fechaDescartesTs(a.fecha_creacion));
     const s = String(filtros.texto || '').toLowerCase().trim();
     if (s) {
       r = r.filter(x => {
@@ -4445,13 +4464,17 @@ const Dashboard = {
     const fin = this._btnBusy(btn, 'Restaurando...');
     let ok = 0;
     try {
-      // Cada solicitud es una fila de `estados`: se restaura una a una en
-      // paralelo y setEstado revierte sola la que falle.
-      const res = await Promise.all(claves.map(k => {
-        const i = k.lastIndexOf('::');
-        return this.setEstado(k.slice(i + 2), 'en_proceso', k.slice(0, i));
-      }));
-      ok = res.filter(Boolean).length;
+      // Cada solicitud es una fila de `estados`: una ejecucion de Apps Script
+      // por fila. Se restauran en tandas de 5 para no lanzar 100+ a la vez;
+      // setEstado revierte sola la que falle.
+      const TANDA = 5;
+      for (let i = 0; i < claves.length; i += TANDA) {
+        const res = await Promise.all(claves.slice(i, i + TANDA).map(k => {
+          const sep = k.lastIndexOf('::');
+          return this.setEstado(k.slice(sep + 2), 'en_proceso', k.slice(0, sep));
+        }));
+        ok += res.filter(Boolean).length;
+      }
     } finally {
       fin();
     }
