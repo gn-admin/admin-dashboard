@@ -4205,7 +4205,10 @@ const Dashboard = {
 
   // ==================== DESCARTES ====================
   // Las solicitudes descartadas no salen en los listados normales: se recogen
-  // aqui para poder recuperarlas si se descartaron por error.
+  // aqui para poder recuperarlas si se descartaron por error. Se pueden filtrar
+  // y restaurar de una en una o varias a la vez.
+  _descartesFiltros: { texto: '', surveyId: '', desde: '', hasta: '', orden: 'recientes' },
+
   async renderDescartes(el) {
     await Promise.all([
       this._loadSurveys(),
@@ -4227,36 +4230,108 @@ const Dashboard = {
       });
     });
     this._descartes = this._sortEncuestas(items);
-    const lista = this._descartes;
+    this._selDescartes = this._selDescartes instanceof Set ? this._selDescartes : new Set();
+    // Tras restaurar, las claves que ya no son descartadas dejan de contar.
+    const existentes = new Set(this._descartes.map(r => this._descartesKey(r)));
+    Array.from(this._selDescartes).forEach(k => { if (!existentes.has(k)) this._selDescartes.delete(k); });
+    const f = this._descartesFiltros;
+    const visibles = this._aplicarFiltrosDescartes(f);
+    this._descartesVisibles = visibles.map(r => this._descartesKey(r));
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({
           eyebrow: 'Encuestas',
           title: 'Descartes',
-          sub: 'Solicitudes descartadas de las tres encuestas. Si se descartó alguna por error, puedes abrirla y restaurarla.',
+          sub: 'Solicitudes descartadas de las tres encuestas. Si se descartó alguna por error, puedes abrirla, restaurarla o seleccionar varias y restaurarlas a la vez.',
           pills: [
-            this._screenPill(lista.length, 'descartadas'),
-            ...defs.map(d => this._screenPill(lista.filter(r => r._surveyId === d.surveyId).length, d.short.toLowerCase()))
+            this._screenPill(this._descartes.length, 'descartadas'),
+            ...defs.map(d => this._screenPill(this._descartes.filter(r => r._surveyId === d.surveyId).length, d.short.toLowerCase()))
           ]
         })}
         <div class="filters-bar screen-toolbar">
-          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onDescartesSearchInput"></div>
-          <div class="filter-row"><select aria-label="Filtrar por encuesta" data-change="onDescartesFilterChange"><option value="">Todas las encuestas</option>${defs.map(d => `<option value="${d.surveyId}">${this._esc(d.short)}</option>`).join('')}</select></div>
+          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre, email o encuesta" placeholder="Buscar nombre o email..." value="${this._esc(f.texto || '')}" data-input="onDescartesSearchInput"></div>
+          <div class="filter-row">
+            <select aria-label="Filtrar por encuesta" data-change="onDescartesFilterChange" data-campo="surveyId"><option value="">Todas las encuestas</option>${defs.map(d => `<option value="${d.surveyId}"${f.surveyId === d.surveyId ? ' selected' : ''}>${this._esc(d.short)}</option>`).join('')}</select>
+            <input type="date" aria-label="Desde" title="Recibidas desde" data-change="onDescartesFilterChange" data-campo="desde" value="${this._esc(f.desde || '')}">
+            <input type="date" aria-label="Hasta" title="Recibidas hasta" data-change="onDescartesFilterChange" data-campo="hasta" value="${this._esc(f.hasta || '')}">
+            <select aria-label="Ordenar" data-change="onDescartesFilterChange" data-campo="orden">
+              <option value="recientes"${f.orden === 'recientes' ? ' selected' : ''}>Más recientes</option>
+              <option value="antiguas"${f.orden === 'antiguas' ? ' selected' : ''}>Más antiguas</option>
+              <option value="nombre"${f.orden === 'nombre' ? ' selected' : ''}>Nombre A-Z</option>
+              <option value="nombre-desc"${f.orden === 'nombre-desc' ? ' selected' : ''}>Nombre Z-A</option>
+            </select>
+          </div>
         </div>
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${lista.length} solicitudes descartadas</span></div>
-        <div class="response-list" id="descartes-list">${this._renderDescartesCards(lista)}</div>
+        <div class="list-header screen-list-head"><span class="response-count" id="descartes-count" aria-live="polite" aria-atomic="true">${this._textoCuentaDescartes(visibles.length)}</span></div>
+        ${this._descartesBulkHtml()}
+        <div class="response-list is-selecting" id="descartes-list">${this._renderDescartesCards(visibles)}</div>
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(document.getElementById('descartes-list'));
+    this._updateDescartesBulk();
+  },
+
+  _descartesKey(r) { return r._surveyId + '::' + r.id; },
+
+  _nombreCompleto(r) { return ((r.nombre || '') + ' ' + (r.apellidos || '')).trim(); },
+
+  _fechaDescartesISO(f) {
+    // Las respuestas llegan como 2026/11/27 09:40 AM (año primero, con barras).
+    const s = String(f || '');
+    const m = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+    if (m) return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
+    const p = this._partesFecha(s);
+    return p ? p.y + '-' + String(p.m + 1).padStart(2, '0') + '-' + String(p.d).padStart(2, '0') : '';
+  },
+
+  _aplicarFiltrosDescartes(f) {
+    const filtros = f || this._descartesFiltros || {};
+    let r = this._sortEncuestas(this._descartes || []);
+    const s = String(filtros.texto || '').toLowerCase().trim();
+    if (s) {
+      r = r.filter(x => {
+        const encuesta = (x._surveyShort || '') + ' ' + (x._surveyId || '');
+        return (this._nombreCompleto(x) + ' ' + (x.email || '') + ' ' + encuesta).toLowerCase().includes(s);
+      });
+    }
+    if (filtros.surveyId) r = r.filter(x => x._surveyId === filtros.surveyId);
+    if (filtros.desde) r = r.filter(x => { const d = this._fechaDescartesISO(x.fecha_creacion); return !!d && d >= filtros.desde; });
+    if (filtros.hasta) r = r.filter(x => { const d = this._fechaDescartesISO(x.fecha_creacion); return !!d && d <= filtros.hasta; });
+    const orden = filtros.orden || 'recientes';
+    if (orden === 'antiguas') r = r.slice().reverse();
+    if (orden === 'nombre') r = r.slice().sort((a, b) => this._nombreCompleto(a).localeCompare(this._nombreCompleto(b), 'es', { sensitivity: 'base' }));
+    if (orden === 'nombre-desc') r = r.slice().sort((a, b) => this._nombreCompleto(b).localeCompare(this._nombreCompleto(a), 'es', { sensitivity: 'base' }));
+    return r;
+  },
+
+  _textoCuentaDescartes(n) {
+    const total = (this._descartes || []).length;
+    return n === total ? total + ' solicitudes descartadas' : n + ' de ' + total + ' solicitudes descartadas';
+  },
+
+  _descartesBulkHtml() {
+    return `<div class="bulk-bar is-empty" id="descartes-bulk">
+      <span class="bulk-hint">Ninguna seleccionada</span>
+      <span class="bulk-count" aria-live="polite">0 seleccionadas</span>
+      <button type="button" class="btn btn-sm btn-outline-green bulk-all" data-action="selectAllDescartes">Seleccionar todas</button>
+      <div class="bulk-actions">
+        <button type="button" class="btn btn-sm btn-outline-green" data-pass="el" data-action="restaurarSeleccionadas" data-bulk="1">${Icons.refresh} Restaurar</button>
+        <button type="button" class="btn btn-sm bulk-clear" data-action="clearSelectionDescartes" data-bulk="1" aria-label="Limpiar selección">${Icons.x} Limpiar</button>
+      </div>
+    </div>`;
   },
 
   _renderDescartesCards(items) {
     if (!items.length) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">' + Icons.trash + '</div><h3>No hay solicitudes descartadas</h3></div>';
+    const sel = this._selDescartes instanceof Set ? this._selDescartes : new Set();
     return items.map(r => {
       const i = this._esc((r.nombre?.[0] || '') + (r.apellidos?.[0] || ''));
       const d = r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : '';
-      const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
-      return `<div class="response-row descarte-row">
+      const nombre = this._nombreCompleto(r);
+      const key = this._descartesKey(r);
+      const marcada = sel.has(key);
+      return `<div class="response-row descarte-row${marcada ? ' is-selected' : ''}">
+        <label class="response-select-wrap" title="Seleccionar"><input type="checkbox" class="response-select" aria-label="Seleccionar solicitud de ${this._esc(nombre || 'esta persona')}" data-change="onDescarteSelect" data-csurvey="${r._surveyId}" data-cid="${r.id}"${marcada ? ' checked' : ''}></label>
         <div class="response-card" data-solicitud="descartada" role="button" tabindex="0" aria-label="Abrir solicitud descartada de ${this._esc(nombre || 'esta persona')}" data-action="viewDescartesDetail" data-arg0="${r._surveyId}" data-arg1="${r.id}">
           <div class="response-card-header">
             <div class="response-avatar">${i}</div>
@@ -4276,6 +4351,83 @@ const Dashboard = {
     this.viewDetail(surveyId, responseId, { pageId: 'encuestas-descartadas' });
   },
 
+  onDescartesSearchInput(el) {
+    this._debounceFilter(el, () => {
+      this._descartesFiltros.texto = el.value || '';
+      this._refrescarDescartes();
+    });
+  },
+
+  onDescartesFilterChange(el) {
+    const campo = el.dataset.campo;
+    if (!campo) return;
+    this._descartesFiltros[campo] = el.value || '';
+    this._refrescarDescartes();
+  },
+
+  _refrescarDescartes() {
+    if (typeof document === 'undefined') return;
+    const visibles = this._aplicarFiltrosDescartes(this._descartesFiltros);
+    this._descartesVisibles = visibles.map(r => this._descartesKey(r));
+    const c = document.getElementById('descartes-list');
+    if (c) c.innerHTML = this._renderDescartesCards(visibles);
+    const count = document.getElementById('descartes-count');
+    if (count) count.textContent = this._textoCuentaDescartes(visibles.length);
+    this._updateDescartesBulk();
+  },
+
+  onDescarteSelect(el) {
+    if (!el || !el.dataset || !el.dataset.csurvey || !el.dataset.cid) return;
+    this._selDescartes = this._selDescartes instanceof Set ? this._selDescartes : new Set();
+    const key = el.dataset.csurvey + '::' + el.dataset.cid;
+    if (el.checked) this._selDescartes.add(key); else this._selDescartes.delete(key);
+    this._pintarSeleccionDescartes();
+  },
+
+  selectAllDescartes() {
+    this._selDescartes = this._selDescartes instanceof Set ? this._selDescartes : new Set();
+    const visibles = this._descartesVisibles || [];
+    const todos = visibles.length > 0 && visibles.every(k => this._selDescartes.has(k));
+    if (todos) visibles.forEach(k => this._selDescartes.delete(k));
+    else visibles.forEach(k => this._selDescartes.add(k));
+    this._pintarSeleccionDescartes();
+  },
+
+  clearSelectionDescartes() {
+    if (this._selDescartes) this._selDescartes.clear();
+    this._pintarSeleccionDescartes();
+  },
+
+  _pintarSeleccionDescartes() {
+    if (typeof document === 'undefined') return;
+    const sel = this._selDescartes instanceof Set ? this._selDescartes : new Set();
+    document.querySelectorAll('#descartes-list .response-select').forEach(chk => {
+      const key = chk.dataset.csurvey + '::' + chk.dataset.cid;
+      const marcada = sel.has(key);
+      chk.checked = marcada;
+      const fila = chk.closest('.response-row');
+      if (fila) fila.classList.toggle('is-selected', marcada);
+    });
+    this._updateDescartesBulk();
+  },
+
+  _updateDescartesBulk() {
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById('descartes-bulk');
+    if (!bar) return;
+    const set = this._selDescartes instanceof Set ? this._selDescartes : new Set();
+    const n = set.size;
+    bar.classList.toggle('is-empty', n === 0);
+    const count = bar.querySelector('.bulk-count');
+    if (count) count.textContent = n + (n === 1 ? ' seleccionada' : ' seleccionadas');
+    bar.querySelectorAll('[data-bulk]').forEach(b => { b.disabled = n === 0; });
+    const todas = bar.querySelector('[data-action="selectAllDescartes"]');
+    if (todas) {
+      const visibles = this._descartesVisibles || [];
+      todas.textContent = visibles.length > 0 && visibles.every(k => set.has(k)) ? 'Quitar selección' : 'Seleccionar todas';
+    }
+  },
+
   async restaurarEncuesta(surveyId, id) {
     this.showLoading();
     const ok = await this.setEstado(id, 'en_proceso', surveyId);
@@ -4287,23 +4439,27 @@ const Dashboard = {
     return true;
   },
 
-  onDescartesSearchInput(el) {
-    this._debounceFilter(el, () => this.filterDescartes(el.closest('.page')));
-  },
-
-  onDescartesFilterChange(el) {
-    this.filterDescartes(el.closest('.page'));
-  },
-
-  filterDescartes(container) {
-    const s = container?.querySelector('.search-box input')?.value?.toLowerCase() || '';
-    const sid = container?.querySelector('.filter-row select')?.value || '';
-    const c = document.getElementById('descartes-list');
-    if (!c) return;
-    let r = this._sortEncuestas(this._descartes || []);
-    if (s) r = r.filter(x => ((x.nombre || '') + ' ' + (x.apellidos || '') + ' ' + (x.email || '')).toLowerCase().includes(s));
-    if (sid) r = r.filter(x => x._surveyId === sid);
-    c.innerHTML = this._renderDescartesCards(r);
+  async restaurarSeleccionadas(btn) {
+    const claves = Array.from(this._selDescartes || []);
+    if (!claves.length) { this.showSnackbar('Selecciona al menos una solicitud', 'warning'); return; }
+    const fin = this._btnBusy(btn, 'Restaurando...');
+    let ok = 0;
+    try {
+      // Cada solicitud es una fila de `estados`: se restaura una a una en
+      // paralelo y setEstado revierte sola la que falle.
+      const res = await Promise.all(claves.map(k => {
+        const i = k.lastIndexOf('::');
+        return this.setEstado(k.slice(i + 2), 'en_proceso', k.slice(0, i));
+      }));
+      ok = res.filter(Boolean).length;
+    } finally {
+      fin();
+    }
+    this._selDescartes.clear();
+    const fallos = claves.length - ok;
+    const el = document.getElementById('page-encuestas-descartadas');
+    if (el) await this.renderDescartes(el);
+    this.showSnackbar(ok + (ok === 1 ? ' solicitud restaurada' : ' solicitudes restauradas') + (fallos ? ' · ' + fallos + ' con error' : ''), fallos ? 'warning' : 'success');
   },
 
   filterEncuesta(container, surveyId) {
