@@ -22,17 +22,6 @@
   } catch (e) { activo = false; }
 
   if (!activo) {
-    // TEMPORAL: el backend de Voluntariado aún no está desplegado. Hasta que
-    // lo esté, la sección solo se abre con `?demo=1`; el resto del gestor no
-    // cambia. Al desplegar el backend, quitar este bloque y la regla CSS
-    // `html.voluntariado-solo-demo`.
-    try {
-      document.documentElement.classList.add('voluntariado-solo-demo');
-      if (location.hash === '#voluntarios') location.hash = 'dashboard';
-      window.addEventListener('hashchange', function () {
-        if (location.hash === '#voluntarios') location.hash = 'dashboard';
-      });
-    } catch (e) {}
     window.DemoMode = { activo: function () { return false; }, salir: function () {} };
     return;
   }

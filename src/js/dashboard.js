@@ -401,7 +401,12 @@ const Dashboard = {
       'adopciones-historicas': () => this.renderAdopciones(el),
       'adopciones-anuladas': () => this.renderAdopciones(el),
       socios: () => this.renderSocios(el),
-      voluntarios: () => this.renderVoluntarios(el),
+      voluntarios: () => this.renderVoluntarios(el, null),
+      'voluntarios-solicitudes': () => this.renderVoluntarios(el, 'solicitudes'),
+      'voluntarios-curso': () => this.renderVoluntarios(el, 'curso'),
+      'voluntarios-compromiso': () => this.renderVoluntarios(el, 'compromiso'),
+      'voluntarios-activos': () => this.renderVoluntarios(el, 'activos'),
+      'voluntarios-historico': () => this.renderVoluntarios(el, 'historico'),
       blacklist: () => this.renderBlacklist(el),
       reportes: () => this.renderReportes(el),
       actividad: () => this.renderActividad(el),
@@ -450,6 +455,11 @@ const Dashboard = {
       web: 'Cargando publicaciones',
       socios: 'Cargando socios',
       voluntarios: 'Cargando voluntariado',
+      'voluntarios-solicitudes': 'Cargando solicitudes de voluntariado',
+      'voluntarios-curso': 'Cargando curso de voluntariado',
+      'voluntarios-compromiso': 'Cargando compromiso de voluntariado',
+      'voluntarios-activos': 'Cargando voluntariado activo',
+      'voluntarios-historico': 'Cargando histórico de voluntariado',
       reportes: 'Cargando reportes'
     }[page] || 'Cargando contenido';
     if (page === 'web') {
@@ -522,7 +532,7 @@ const Dashboard = {
     set('mas-icon-blacklist', Icons.ban);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.trash, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.trash, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-curso': Icons.fileText, 'voluntarios-compromiso': Icons.checkCircle, 'voluntarios-activos': Icons.activity, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -603,7 +613,7 @@ const Dashboard = {
     if (allow.indexOf(p) !== -1) return true;
     // Los subitems heredan el permiso de su area: quien puede entrar en
     // Adopciones/Acogidas/Encuestas puede abrir sus listados filtrados.
-    const areas = ['encuestas', 'adopciones', 'acogidas', 'apadrinamientos'];
+    const areas = ['encuestas', 'adopciones', 'acogidas', 'apadrinamientos', 'voluntarios'];
     return areas.some(a => p.indexOf(a + '-') === 0 && allow.indexOf(a) !== -1);
   },
 
@@ -697,6 +707,7 @@ const Dashboard = {
         adopciones: 'adopciones', 'adopciones-activas': 'adopciones', 'adopciones-historicas': 'adopciones', 'adopciones-anuladas': 'adopciones',
         apadrinamientos: 'apadrinamientos', 'apadrinamientos-pagos': 'apadrinamientos', 'apadrinamientos-historico': 'apadrinamientos',
         socios: 'socios',
+        voluntarios: 'voluntarios', 'voluntarios-solicitudes': 'voluntarios', 'voluntarios-curso': 'voluntarios', 'voluntarios-compromiso': 'voluntarios', 'voluntarios-activos': 'voluntarios', 'voluntarios-historico': 'voluntarios',
         blacklist: 'blacklist',
         donaciones: 'donaciones',
         almacen: 'almacen',
@@ -2477,7 +2488,9 @@ const Dashboard = {
     if (pageId === 'encuestas-descartadas') this.renderDescartes(page).catch(() => {});
     // Voluntariado muta la ficha en memoria (aprobar, confirmar, rechazar, baja):
     // al volver se repinta la lista cacheada para refrescar estado y contadores.
-    if (pageId === 'voluntarios' && typeof this.renderVoluntarios === 'function') this.renderVoluntarios(page);
+    if (pageId.indexOf('voluntarios') === 0 && typeof this.renderVoluntarios === 'function') {
+      this.renderVoluntarios(page, pageId === 'voluntarios' ? undefined : pageId.slice('voluntarios-'.length));
+    }
   },
 
   // ==================== DASHBOARD HOME ====================
@@ -13081,6 +13094,49 @@ const Dashboard = {
     return mapa[e] || { label: e || 'Sin estado', cls: '', desc: '' };
   },
 
+  // Subitems del menú de Voluntariado: cada uno acota la misma lista a una
+  // fase del alta. Las claves coinciden con `#voluntarios-<clave>`.
+  _voluntariosGrupos() {
+    return {
+      solicitudes: {
+        titulo: 'Solicitudes',
+        sub: 'Solicitudes recibidas del cuestionario. Apruébalas para abrir el curso.',
+        estados: ['SOLICITUD']
+      },
+      curso: {
+        titulo: 'Curso',
+        sub: 'Fase de curso: enlace enviado o documento pendiente de validar.',
+        estados: ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION']
+      },
+      compromiso: {
+        titulo: 'Compromiso',
+        sub: 'Fase de compromiso: enlace enviado o documento pendiente de validar.',
+        estados: ['PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION']
+      },
+      activos: {
+        titulo: 'Activos',
+        sub: 'Voluntariado con el alta completada y el compromiso validado.',
+        estados: ['ACTIVO']
+      },
+      historico: {
+        titulo: 'Histórico',
+        sub: 'Solicitudes rechazadas y bajas; se conservan como historial.',
+        estados: ['RECHAZADO', 'BAJA']
+      }
+    };
+  },
+
+  // Contenedor activo de Voluntariado: la vista completa del menú o la fase
+  // abierta (`#page-voluntarios-<grupo>`). Las repintadas tras una acción y el
+  // filtro deben escribir en el contenedor que se está viendo.
+  _voluntariosPageId() {
+    return this._voluntariosGrupo ? 'voluntarios-' + this._voluntariosGrupo : 'voluntarios';
+  },
+
+  _voluntariosEl() {
+    return document.getElementById('page-' + this._voluntariosPageId()) || document.getElementById('page-voluntarios');
+  },
+
   _voluntarioSeccion(v) {
     return [v && v.seccion_asignada, v && v.area_actividad].filter(Boolean).join(' · ') || '—';
   },
@@ -13123,32 +13179,51 @@ const Dashboard = {
       'Si necesitas ayuda, responde a este mensaje.\n\nGracias por sumarte.';
   },
 
-  async renderVoluntarios(el) {
+  async renderVoluntarios(el, grupo) {
     if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('voluntarios')) {
       this._sinPermisoPage(el); this.injectIcons(); return;
     }
+    // El menú lateral abre esta misma pantalla acotada a una fase. `null` es
+    // la vista completa; `undefined` conserva la fase actual para las
+    // repintadas después de guardar, validar, rechazar o dar de baja.
+    const grupos = this._voluntariosGrupos();
+    const grupoPedido = grupo === undefined ? (this._voluntariosGrupo || '') : (grupo || '');
+    const grupoDef = grupos[grupoPedido] || null;
+    if (grupoPedido !== (this._voluntariosGrupo || '')) {
+      this._currentVoluntarioFilter = 'all';
+      this._currentVoluntarioSearch = '';
+    }
+    this._voluntariosGrupo = grupoPedido;
     await this._loadList('voluntarios', () => API.getVoluntarios());
     const todos = Array.isArray(this.voluntarios) ? this.voluntarios : [];
     const estadoDe = v => String(v.estado || '').toUpperCase();
-    const cuenta = e => todos.filter(v => estadoDe(v) === e).length;
-    const solicitudes = cuenta('SOLICITUD');
-    const esperando = cuenta('PENDIENTE_CURSO') + cuenta('PENDIENTE_COMPROMISO');
-    const porValidar = cuenta('CURSO_PENDIENTE_VALIDACION') + cuenta('COMPROMISO_PENDIENTE_VALIDACION');
-    const activos = cuenta('ACTIVO');
-    const pendientes = esperando + porValidar;
-    const etiquetas = [
-      ['all', 'Todos', todos.length],
-      ['SOLICITUD', 'Solicitudes', solicitudes],
-      ['PENDIENTE_CURSO', 'Pendientes de curso', cuenta('PENDIENTE_CURSO')],
-      ['CURSO_PENDIENTE_VALIDACION', 'Curso por validar', cuenta('CURSO_PENDIENTE_VALIDACION')],
-      ['PENDIENTE_COMPROMISO', 'Pendientes de compromiso', cuenta('PENDIENTE_COMPROMISO')],
-      ['COMPROMISO_PENDIENTE_VALIDACION', 'Compromiso por validar', cuenta('COMPROMISO_PENDIENTE_VALIDACION')],
-      ['ACTIVO', 'Activos', activos],
-      ['RECHAZADO', 'Rechazados', cuenta('RECHAZADO')],
-      ['BAJA', 'Bajas', cuenta('BAJA')]
+    const base = grupoDef ? todos.filter(v => grupoDef.estados.indexOf(estadoDe(v)) !== -1) : todos;
+    const cuentaGlobal = e => todos.filter(v => estadoDe(v) === e).length;
+    const cuenta = e => base.filter(v => estadoDe(v) === e).length;
+    const solicitudes = cuentaGlobal('SOLICITUD');
+    const esperando = cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('PENDIENTE_COMPROMISO');
+    const porValidar = cuentaGlobal('CURSO_PENDIENTE_VALIDACION') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
+    const activos = cuentaGlobal('ACTIVO');
+    const pendientes = base.filter(v => ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION'].indexOf(estadoDe(v)) !== -1).length;
+    const definiciones = [
+      ['SOLICITUD', 'Solicitudes'],
+      ['PENDIENTE_CURSO', 'Pendientes de curso'],
+      ['CURSO_PENDIENTE_VALIDACION', 'Curso por validar'],
+      ['PENDIENTE_COMPROMISO', 'Pendientes de compromiso'],
+      ['COMPROMISO_PENDIENTE_VALIDACION', 'Compromiso por validar'],
+      ['ACTIVO', 'Activos'],
+      ['RECHAZADO', 'Rechazados'],
+      ['BAJA', 'Bajas']
     ];
-    const f = this._currentVoluntarioFilter || 'all';
-    let visibles = f === 'all' ? todos : todos.filter(v => estadoDe(v) === f);
+    const visiblesEstados = grupoDef
+      ? definiciones.filter(([valor]) => grupoDef.estados.indexOf(valor) !== -1)
+      : definiciones;
+    const etiquetas = [['all', 'Todos', base.length]]
+      .concat(visiblesEstados.map(([valor, texto]) => [valor, texto, cuenta(valor)]));
+    const pedido = this._currentVoluntarioFilter || 'all';
+    const f = etiquetas.some(([valor]) => valor === pedido) ? pedido : 'all';
+    this._currentVoluntarioFilter = f;
+    let visibles = f === 'all' ? base : base.filter(v => estadoDe(v) === f);
     const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
     if (q) visibles = visibles.filter(v => [v.nombre, v.email, v.seccion_asignada, v.area_actividad, v.dni_nie].join(' ').toLowerCase().includes(q));
     const filas = visibles.map(v => {
@@ -13167,10 +13242,10 @@ const Dashboard = {
       <div class="page-list-container">
         ${this._screenHead({
           eyebrow: 'Personas',
-          title: 'Voluntariado',
-          sub: 'Captación, curso y compromiso. Cada fase tiene su enlace privado y su documento firmado; aquí se revisan y se validan.',
+          title: grupoDef ? 'Voluntariado · ' + grupoDef.titulo : 'Voluntariado',
+          sub: grupoDef ? grupoDef.sub : 'Captación, curso y compromiso. Cada fase tiene su enlace privado y su documento firmado; aquí se revisan y se validan.',
           pills: [
-            this._screenPill(todos.length, 'fichas'),
+            this._screenPill(base.length, 'fichas'),
             this._screenPill(pendientes, 'pendientes', pendientes ? 'warn' : 'live'),
             this._screenPill(activos, 'activos')
           ]
@@ -13190,7 +13265,7 @@ const Dashboard = {
         </div>
         <div class="card"><div class="card-body-flush"><table class="data-table">
           <thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Sección / área</th><th scope="col">Estado</th><th scope="col">Documento</th><th scope="col">Alta</th></tr></thead>
-          <tbody>${filas || `<tr><td colspan="6" class="table-empty">Aún no hay personas voluntarias. Crea una ficha o revisa las solicitudes.</td></tr>`}
+          <tbody>${filas || `<tr><td colspan="6" class="table-empty">${grupoDef ? 'No hay fichas en esta fase.' : 'Aún no hay personas voluntarias. Crea una ficha o revisa las solicitudes.'}</td></tr>`}
             <tr data-role="voluntarios-no-results" style="display:none"><td colspan="6"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
           </tbody>
         </table></div></div>
@@ -13208,7 +13283,7 @@ const Dashboard = {
   filterVoluntarios(input) {
     const q = String(input && input.value || '').toLowerCase().trim();
     this._currentVoluntarioSearch = q;
-    const page = document.getElementById('page-voluntarios');
+    const page = this._voluntariosEl();
     const cont = page && page.querySelector('.page-list-container');
     if (!cont) return;
     let visibles = 0;
@@ -13225,7 +13300,8 @@ const Dashboard = {
 
   onVoluntarioEstadoFilterChange(el) {
     this._currentVoluntarioFilter = (el && el.value) || 'all';
-    this.renderVoluntarios(document.getElementById('page-voluntarios'));
+    const cont = el && el.closest ? el.closest('.page') : null;
+    this.renderVoluntarios(cont || this._voluntariosEl());
   },
 
   showVoluntarioForm(data) {
@@ -13286,7 +13362,7 @@ const Dashboard = {
         this.showSnackbar(err.message, 'warning');
         await this._loadList('voluntarios', () => API.getVoluntarios(), true).catch(() => {});
         this.cancelForm('voluntarios');
-        if (isEdit) this.viewVoluntario(id); else this.renderVoluntarios(document.getElementById('page-voluntarios'));
+        if (isEdit) this.viewVoluntario(id); else this.renderVoluntarios(this._voluntariosEl());
         return;
       }
       this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
@@ -13295,7 +13371,7 @@ const Dashboard = {
     finGuardar();
     this.cancelForm('voluntarios');
     if (isEdit) this.viewVoluntario(id);
-    else this.renderVoluntarios(document.getElementById('page-voluntarios'));
+    else this.renderVoluntarios(this._voluntariosEl());
     this.showSnackbar(isEdit ? 'Ficha actualizada' : 'Ficha creada', 'success');
   },
 
@@ -13342,7 +13418,7 @@ const Dashboard = {
     const enlaceFase = v.token_alta
       ? `${faseActual === 'compromiso' ? 'Compromiso' : 'Curso'} · ${v.token_expira_en ? 'caduca el ' + this._esc(this._fmtFecha(v.token_expira_en)) : 'activo'}`
       : 'Sin enlace';
-    this._showDetail('voluntarios', v.nombre || 'Voluntario/a', `
+    this._showDetail(this._voluntariosPageId(), v.nombre || 'Voluntario/a', `
       <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
         ${acciones.join('')}
         <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
@@ -13638,7 +13714,7 @@ const Dashboard = {
         const errores = (d.detalle || []).filter(x => x && x.estado === 'error').slice(0, 8);
         this.showInfoModal('Importación con incidencias', `<p style="margin-top:0">Revisa estas filas del cuestionario; las demás se han procesado.</p><ul>${errores.map(x => `<li>Fila ${this._esc(x.fila)}: ${this._esc(x.error || 'error')}</li>`).join('')}</ul>`);
       }
-      await this.renderVoluntarios(document.getElementById('page-voluntarios'));
+      await this.renderVoluntarios(this._voluntariosEl());
     } finally {
       this._busyEnd(busyKey);
     }
@@ -13653,8 +13729,8 @@ const Dashboard = {
       catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
       this.voluntarios = (this.voluntarios || []).filter(v => String(v.id) !== String(id));
       this._ultimoEnlaceVoluntario = null;
-      this._hideDetail('voluntarios');
-      this.renderVoluntarios(document.getElementById('page-voluntarios'));
+      this._hideDetail(this._voluntariosPageId());
+      this.renderVoluntarios(this._voluntariosEl());
       this.showSnackbar('Ficha eliminada', 'success');
     } finally {
       this._busyEnd(busyKey);

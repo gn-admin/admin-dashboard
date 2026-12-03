@@ -14489,10 +14489,6 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
   }
 }
 
-/* TEMPORAL: mientras el backend de Voluntariado no esté desplegado, la
-   sección solo se muestra en modo demo (`?demo=1`). */
-html.voluntariado-solo-demo [data-page="voluntarios"] { display: none !important; }
-
 /* Modo demo del gestor: aviso fijo, por encima de la navegación y por debajo
    de modales y toasts. */
 .demo-mode-banner {
