@@ -522,7 +522,7 @@ const Dashboard = {
     set('profile-btn', Icons.user);
     set('mas-icon-adopciones', Icons.fileText);
     set('mas-icon-socios', Icons.users);
-    set('mas-icon-voluntarios', Icons.users);
+    set('sidebar-icon-socios', Icons.users);
     set('mas-icon-reportes', Icons.barChart);
     set('mas-icon-actividad', Icons.activity);
     set('mas-icon-redes', Icons.eye);

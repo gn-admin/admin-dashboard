@@ -14522,3 +14522,8 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
 @media (max-width: 767px) {
   .demo-mode-banner { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+
+
+/* Subitems en el menú Más móvil */
+.mas-menu-item--sub { padding-left: 2.6rem; font-size: .92rem; color: var(--gray-700); }
+.mas-menu-item--sub .mas-menu-icon { width: 18px; height: 18px; opacity: .7; }

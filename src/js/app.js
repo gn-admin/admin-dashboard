@@ -163,7 +163,7 @@ const App = {
         if (active) l.setAttribute('aria-current', 'page');
         else l.removeAttribute('aria-current');
       });
-      const masParent = p => p.indexOf('adopciones') === 0 ? 'adopciones' : (p.indexOf('acogidas') === 0 ? 'acogidas' : (p.indexOf('apadrinamientos') === 0 ? 'apadrinamientos' : (p.indexOf('voluntarios') === 0 ? 'voluntarios' : p)));
+      const masParent = p => p.indexOf('adopciones') === 0 ? 'adopciones' : (p.indexOf('acogidas') === 0 ? 'acogidas' : (p.indexOf('apadrinamientos') === 0 ? 'apadrinamientos' : p));
       const masPage = masParent(page);
       document.querySelectorAll('.mas-menu-item').forEach(i => {
         const active = i.dataset.page === masPage;
