@@ -14854,6 +14854,26 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
   color: var(--gray-900);
   overflow-wrap: anywhere;
 }
+
+.qr-result-dato {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: .86rem;
+}
+.qr-result-dato-label {
+  font-weight: 700;
+  color: var(--gray-500);
+  flex-shrink: 0;
+}
+.qr-result-dato-value {
+  font-weight: 700;
+  color: var(--gray-900);
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+}
 .qr-result-estado {
   display: flex;
   align-items: center;

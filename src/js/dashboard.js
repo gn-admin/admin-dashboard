@@ -14713,6 +14713,8 @@ const Dashboard = {
       ? (typeof this._socioEstadoInfo === 'function' ? this._socioEstadoInfo(res.estado).label : res.estado)
       : (typeof this._voluntarioEstadoInfo === 'function' ? this._voluntarioEstadoInfo(res.estado).label : res.estado);
     const activo = !!res.activo;
+    const dni = String((p && (p.dni_nie || p.dni || p.nif)) || '').trim();
+    const nombre = String((p && p.nombre) || '').trim() || 'Sin nombre';
     this._qrEstado(activo ? 'Carnet valido y activo.' : 'Carnet valido, pero no esta activo.', activo ? 'ok' : 'warning');
     const ficha = res.tipo === 'socio'
       ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="qrAbrirFicha" data-arg0="socio" data-arg1="${this._esc(p.id)}">${Icons.eye} Ver ficha</button>`
@@ -14721,7 +14723,8 @@ const Dashboard = {
       <div class="qr-result-icon">${activo ? Icons.checkCircle : Icons.alertTriangle}</div>
       <div class="qr-result-info">
         <div class="qr-result-tipo">${tipoLabel}</div>
-        <div class="qr-result-nombre">${this._esc(p.nombre || 'Sin nombre')}</div>
+        <div class="qr-result-nombre">${this._esc(nombre)}</div>
+        <div class="qr-result-dato"><span class="qr-result-dato-label">DNI/NIE</span><span class="qr-result-dato-value">${dni ? this._esc(dni) : 'No disponible'}</span></div>
         <div class="qr-result-estado"><span class="estado-badge ${activo ? 'aprobada' : 'descartada'}">${this._esc(estadoLabel)}</span><span class="qr-result-activo">${activo ? 'Activo' : 'No activo'}</span></div>
         <code class="qr-result-id">${this._esc(p.carnet_id || p.id || '')}</code>
       </div>
