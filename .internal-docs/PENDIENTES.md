@@ -1,7 +1,7 @@
 # Pendientes — Grupo Nebak (admin-dashboard y `main`)
 
 > **Documento único de trabajo pendiente.** Lo entregado y verificado está en [`memory.md`](memory.md); el contrato del canal y del gestor, en [`GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](GESTOR_WEB_PLAN_Y_ENDPOINTS.md).
-> **Última actualización:** 2026-12-03.
+> **Última actualización:** 2026-12-04.
 > **Contenido íntegro, sin resumir:** las secciones 1, 2, 3, 4 y 7 reproducen completos `CHECKLIST_PRODUCCION_F0_F5.md`, `PLAN_SEGURIDAD.md` + `PRUEBAS_POR_ROL_D6.md`, `REQUISITOS_WEB_CANAL_PUBLICO.md`, `TRANSFERIR_A_MAIN.md` y `MEJORAS_UI_UX_PENDIENTES.md`. La sección 5 conserva el estado operativo completo de contratos y la 6 las decisiones abiertas. Los `[x]` se mantienen como contexto verificado; los `[ ]` son el trabajo pendiente.
 > **Sin secretos:** URLs de ejecución, tokens, IDs de hojas y claves viven en `.internal-docs/` o en el entorno, nunca aquí.
 
@@ -149,36 +149,44 @@ npm run smoke:contract -- --json \
 - [ ] `npm run smoke:contract` sigue sin poder ejecutarse: falta `API_TOKEN` en `.env` local (solo hay `API_URL`).
 - [ ] Lighthouse en producción (no solo local) tras el deploy de `3d60a65`, para confirmar las mismas puntuaciones con el `sw` real.
 
-## 0.6 Voluntariado — estado verificado (2026-12-03)
+## 0.6 Voluntariado — estado verificado (2026-12-04, prod)
 
-> Código cerrado y probado en local; **nada de esta entrega está desplegado todavía**. El plan vive en el artifact «Plan: onboarding legal de voluntariado» (última revisión).
+> Ciclo del Form 1 y **subida manual desde el gestor** desplegados y verificados en producción. El frontend de GitHub Pages todavía no incluye el botón manual; el gestor local sí (v522). Capítulo 10 del videotutorial grabado con datos reales. Plan: artifact «Plan: onboarding legal de voluntariado».
 
-**Hecho y comprobado en local**
+**Hecho y verificado**
 
 - [x] Form 1 como único formulario: eliminados Form 2, webhook, trigger de Form 2 y sus columnas (`form2_response_id`, `webhook_recibido_at`, `webhook_payload_hash`) de `Voluntarios.gs`, `Code.gs`, `Config.gs`, `gen-config.js`, `.env`, gestor, demo y tests.
-- [x] Endpoints públicos: `GET alta-voluntariado-estado`, `GET alta-voluntariado-validar`, `POST alta-voluntariado-subir-documento`; sin `alta-voluntariado-webhook`.
-- [x] Pantallas de curso y compromiso en `main/alta-voluntariado/` (proyecto externo; no se toca desde este repo): estado → DNI → subida, con PDF de la fase y sin segunda subida. Enlace del gestor con barra final.
+- [x] Endpoints públicos: `GET alta-voluntariado-estado`, `GET alta-voluntariado-validar`, `POST alta-voluntariado-subir-documento`; sin `alta-voluntariado-webhook` (sin referencias en `.gs`).
+- [x] Pantallas de curso y compromiso en `main/alta-voluntariado/` (proyecto externo): estado → DNI → subida, con PDF de la fase y sin segunda subida. Enlace del gestor con barra final.
 - [x] Idempotencia del Form 1: `form1_response_id` acumula ids, `LockService` compartido entre trigger y sincronización, DNI manda sobre email y una sola lectura de `Voluntarios` por lote.
-- [x] `CONFIG.surveys['voluntariado-solicitud']` con `visible: false` (protege el DNI en Encuestas y push); `handleGetResponses` rechaza encuestas no visibles; claves legacy `VOLUNTARIADO_FORM1_*` conservadas como puente.
-- [x] Menú del gestor: grupo `Voluntariado` con cinco subitems (`Solicitudes`, `Curso`, `Compromiso`, `Activos`, `Histórico`), rutas `#voluntarios-*`, contenedores `#page-voluntarios-*`, filtro y ficha dentro de la fase activa y permiso heredado del área `voluntarios`. El grupo se oculta fuera de `?demo=1` mientras el backend no esté desplegado.
-- [x] Web pública (`main`): `hazte-socio` y el chat de Nebi envían al Form 1 oficial; retirado el formulario EmailJS duplicado de voluntariado. La pantalla `alta-voluntariado/` (CSP `form-action 'none'`, `main.css?v=15`) usa el contrato real de subida (`t`, `dni`, `tipo`, `archivo_base64`, `mime_type`).
-- [x] Verificación Playwright: menú y cinco fases con título, filtro, filas y enlace activo; filtro y ficha dentro de la fase; plegado; modo no-demo; móvil 390 sin overflow. En `main`: CTA y chat al Form 1, tres fases, sin formulario duplicado, responsive 1440/768/390 y consola limpia; alta guiada con estado → DNI → subida simulada (una sola subida, error sin token, sin overflow).
-- [x] Tests: voluntariado backend **22/22**, rutas y subitems de frontend en verde, suite completa **1425 tests (1424 pass, 1 skip, 0 fail)**; `main` **79/79**; `check-links` 41 HTML sin roturas; sintaxis `.gs`/JS OK; `git diff --check` limpio.
+- [x] `CONFIG.surveys['voluntariado-solicitud']` con `visible: false`; `handleGetResponses` lo permite solo a usuarios autenticados con permiso `voluntarios/ver` (lectura directa del gestor). Claves legacy `VOLUNTARIADO_FORM1_*` conservadas como puente.
+- [x] Menú del gestor: un solo menú principal `Socios / Voluntarios` con los cinco subitems (`Solicitudes`, `Curso`, `Compromiso`, `Activos`, `Histórico`), rutas `#voluntarios-* `, filtro/ficha por fase y permiso heredado. Visible en desktop, tablet y móvil. Sin ocultación temporal `voluntariado-solo-demo`.
+- [x] Web pública (`main`, `ade524a`): `hazte-socio` y chat Nebi envían al Form 1 oficial; retirado formulario EmailJS duplicado. `alta-voluntariado/` con CSP `form-action 'none'`, contrato real de subida.
+- [x] **Solicitudes en lectura directa** (2026-12-03, prod): `_renderVoluntariosSolicitudes` lee `getResponses('voluntariado-solicitud')` + `estados`; descartar marca `descartada` (oculta, no toca Excel/Form 1); aprobar crea/reutiliza ficha en `Voluntarios`, genera enlace de curso y marca `aprobada`. Sin “Importar cuestionario”. Frontend `7ff6e22` + fix `b3a3570`.
+- [x] **Backend desplegado** por el usuario: `Code.gs`, `Voluntarios.gs` (incluye `voluntariosAprobarDesdeForm1` y fix HMAC `_voluntariosHmac_` con clave `byte[]`). `VOLUNTARIOS_SECRET` añadido en Script Properties.
+- [x] **E2E producción verificado (Playwright)**: login, lectura directa solicitudes, aprobar desde Form 1, enlace curso, subida pública curso, validar curso, enlace compromiso, subida pública compromiso, validar compromiso, estado **ACTIVO**. La dedupe por DNI reutilizó ficha existente (correcto). Capturas en `test-results/e2e-voluntariado-prod/`.
+- [x] **Documentos privados en Drive**: subida de voluntariado sin `setSharing` público (`Voluntarios.gs`); el gestor los abre por API autenticada (`abrirDocumento`/blob). Verificado en ficha ACTIVO.
+- [x] Solicitudes de prueba descartadas en UI: `voluntario.trigger.20261203@example.com`, `voluntario.prueba.20261203@example.com`. La solicitud E2E queda Aprobada; la ficha reutilizada quedó ACTIVO (dato de prueba).
 
-**Pendiente de publicación (no requiere Apps Script)**
+**Subida manual desde el gestor (2026-12-04)**
 
-- [ ] Commit y push de los cambios de `admin-dashboard` (menú/subitems) y de `main` (`hazte-socio`, chat y `alta-voluntariado/`); hoy todo está solo en local.
-- [ ] Tras desplegar el backend, retirar la ocultación temporal `html.voluntariado-solo-demo` (y la redirección de `demo-mode.js`) para que el menú salga sin `?demo=1`.
+- [x] `POST voluntarios-subir-documento-gestor` autenticado (`voluntarios/editar`), privado en `Voluntarios/<id>`, con sustitución del documento anterior y paso a `*_PENDIENTE_VALIDACION`; auditado.
+- [x] Control «Subir a mano» / «Sustituir a mano» en la ficha, solo en las cuatro fases que admiten documento; demo de Voluntariado retirado y tests actualizados. `CACHE_NAME` v522.
+- [x] Tests locales: backend 46/46 (incluye vacío, tipo no permitido, tamaño y fase incorrecta), rutas 14/14 y frontend 25/25. Antes de retirar el demo: `npm test` 1446/1447; después: **1435 (1434 pass, 1 skip, 0 fail)**.
+- [x] **E2E de API (2026-12-04):** `e2e/voluntariado-real.e2e.mjs` pasa completo contra el Web App publicado, incluida la subida manual, la sustitución por imagen y la limpieza de las fichas temporales.
+- [x] **E2E de interfaz (2026-12-04):** `e2e/voluntariado-ui-local.e2e.mjs` pasa con el gestor local contra el backend real: subir curso a mano, sustituirlo, validar curso, subir compromiso a mano y activar. Sin errores de JavaScript.
+- [ ] **Frontend:** desplegar este repo para que GitHub Pages sirva el botón «Subir a mano» (sigue en v508; local v522). Para grabar con `npm run dev` ya está listo.
+- [x] **Capítulo 10 grabado (2026-12-04):** `videotutorial/gn-tutorial-10-voluntariado.mp4` (197,15 s), guion, voz, SRT y copia en `curso-v1/`. Dos fichas TUT creadas y eliminadas; sin errores de página. `npm test` 1435 (1434 pass, 1 skip).
 
-**Pendiente (requiere Apps Script y la hoja real)**
+**Pendiente (solo decisión de limpieza)**
 
-- [ ] Pegar `Config.gs`, `Voluntarios.gs` y `Code.gs`; crear una **nueva versión** del Web App.
-- [ ] Ejecutar `diagnosticarForm1Voluntarios()` y revisar cabeceras/columnas de la hoja del Form 1.
-- [ ] Ejecutar `sincronizarForm1Voluntarios({ dry_run: true })`, después la sincronización real y `instalarTriggerVoluntariosForm1()`; repetir para comprobar que no duplica.
-- [ ] Probar el flujo completo con una respuesta real y los dos enlaces: estado sin DNI, DNI incorrecto, DNI correcto, subida, segunda subida (409), validación de curso, enlace de compromiso y `ACTIVO`.
-- [ ] Verificar que los documentos quedan privados en Drive y que el gestor los ve.
-- [ ] Comprobar que `alta-voluntariado-webhook` ya no responde y que no queda ninguna referencia a Form 2.
-- [ ] Actualizar `memory.md` solo cuando todo lo anterior esté verificado en producción.
+- [x] **Diagnóstico Form 1 (2026-12-04):** `diagnosticarForm1Voluntarios()` ejecutado; `ok:true`, `configurado:true`, 12 campos mapeados, `faltan:[]`, `pendientes:0`, `reutilizables:0`, `activos:0`. Hoja con 3 respuestas antes de la prueba.
+- [x] **Sincronización y trigger (2026-12-04):** dry-run y sincronización real por el endpoint autenticado: 3 filas, 3 omitidas por ya procesadas, 0 creadas/reutilizadas; repetida dos veces, idempotente. `instalarTriggerVoluntariosForm1()` ejecutado; un solo trigger `onFormSubmitVoluntariosForm1` (última ejecución 3 dic).
+- [x] **Prueba limpia con DNI nuevo (2026-12-04):** Form 1 enviado por la URL pública; ficha nueva (no reutilizada) en `SOLICITUD`; aprobación → `PENDIENTE_CURSO`; curso subido → `CURSO_PENDIENTE_VALIDACION`; validado → `PENDIENTE_COMPROMISO`; compromiso subido → `COMPROMISO_PENDIENTE_VALIDACION`; validado → **`ACTIVO`** con `fecha_alta:2026-12-04`. Los enlaces funcionaron aunque `email_enviado:false` (MailApp sin autorizar).
+- [x] **Drive privado (2026-12-04):** comprobados los cuatro PDF de curso/compromiso de las dos fichas de prueba en el diálogo de compartir; todos con **Acceso general: Restringido** y «Solo los usuarios con acceso pueden abrir el enlace». Sin enlace público.
+- [ ] **Limpieza de datos de prueba (decisión pendiente):** las dos fichas TUT del capítulo 10 ya se borraron; quedan dos fichas ACTIVO —`TUT Voluntario Alta Limpia` (prueba limpia) y `Prueba Voluntariado Produccion` (reutilizada por dedupe)— y dos solicitudes de prueba aprobadas (la nueva y la E2E previa). No se borran ni se dan de baja sin autorización.
+- [x] **`memory.md` actualizado (2026-12-04)** con el cierre operativo verificado.
+- [x] **Temporales retirados:** `TmpSincroForm1b.gs` eliminado del proyecto Apps Script (verificado tras recargar) y scripts locales `tmp-*.mjs` borrados.
 
 ## 1. Verificación F0–F5 en producción
 

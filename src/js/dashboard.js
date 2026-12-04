@@ -747,6 +747,7 @@ const Dashboard = {
         showAprobarVoluntarioForm: 'voluntarios', saveAprobarVoluntario: 'voluntarios', aprobarVoluntarioDesdeRespuesta: 'voluntarios', saveAprobarVoluntarioDesdeRespuesta: 'voluntarios', descartarVoluntarioRespuesta: 'voluntarios',
         confirmarVoluntario: 'voluntarios', showRechazarVoluntarioForm: 'voluntarios', saveRechazoVoluntario: 'voluntarios',
         showBajaVoluntarioForm: 'voluntarios', saveBajaVoluntario: 'voluntarios', copiarTextoVoluntario: 'voluntarios',
+        reenviarEmailVoluntario: 'voluntarios', copiarEnlaceVoluntario: 'voluntarios',
         verEnlaceVoluntario: 'voluntarios', nuevaSolicitudVoluntario: 'voluntarios', sincronizarForm1Voluntarios: 'voluntarios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
@@ -12924,9 +12925,9 @@ const Dashboard = {
             eyebrow: 'Personas',
             title: 'Socios',
             sub: 'Gestiona solicitudes, altas, bajas e información de socios desde un único flujo.',
-            pills: [this._screenPill(solicitudes, 'solicitudes', solicitudes ? 'warn' : 'live'), this._screenPill(activos, 'activos', activos ? 'live' : ''), this._screenPill(historico, 'histórico')]
+            pills: [this._screenPill(solicitudes, solicitudes === 1 ? 'solicitud' : 'solicitudes', solicitudes ? 'warn' : 'live'), this._screenPill(activos, activos === 1 ? 'activo' : 'activos', activos ? 'live' : ''), this._screenPill(historico, 'histórico')]
           })}
-          <div class="stats-grid" style="margin-bottom:20px">
+          <div class="stats-grid screen-stats" style="margin-bottom:20px">
             <a class="stat-card screen-stat" href="#socios-solicitudes" style="text-decoration:none;color:inherit">
               <div class="stat-card-icon orange">${Icons.fileText}</div>
               <div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudes}</div><div class="stat-card-change">Pendientes de revisión</div></div>
@@ -12937,7 +12938,7 @@ const Dashboard = {
             </a>
             <a class="stat-card screen-stat" href="#socios-historico" style="text-decoration:none;color:inherit">
               <div class="stat-card-icon green">${Icons.clock}</div>
-              <div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">${rechazados} rechazados · ${bajas} bajas</div></div>
+              <div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">${rechazados} ${rechazados === 1 ? 'rechazado' : 'rechazados'} · ${bajas} ${bajas === 1 ? 'baja' : 'bajas'}</div></div>
             </a>
           </div>
 
@@ -13002,7 +13003,7 @@ const Dashboard = {
       const info = this._socioEstadoInfo(est);
       const fecha = this._fmtFecha(s.fecha_solicitud || s.fecha_registro || s.fecha_alta || s.fecha_creacion || '');
       return `<tr role="button" tabindex="0" data-action="viewSocio" data-arg0="${this._esc(s.id)}" style="cursor:pointer">
-        <td data-label="Nombre"><div style="display:flex;align-items:center;gap:10px"><span style="width:34px;height:34px;border-radius:50%;background:var(--gray-100);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.82rem;flex-shrink:0">${this._esc(this._inicialesNombre(s.nombre))}</span><span style="min-width:0"><span style="display:block;font-weight:600;color:var(--gray-900)">${this._esc(s.nombre || '—')}</span><span style="display:block;font-size:.78rem;color:var(--gray-500)">${this._esc(s.email || 'Sin email')}</span></span></div></td>
+        <td class="personas-name-cell" data-label="Nombre"><div style="display:flex;align-items:center;gap:10px"><span style="width:34px;height:34px;border-radius:50%;background:var(--gray-100);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.82rem;flex-shrink:0">${this._esc(this._inicialesNombre(s.nombre))}</span><span style="min-width:0"><span style="display:block;font-weight:600;color:var(--gray-900)">${this._esc(s.nombre || '—')}</span><span style="display:block;font-size:.78rem;color:var(--gray-500)">${this._esc(s.email || 'Sin email')}</span></span></div></td>
         <td data-label="Teléfono">${this._esc(s.telefono || '—')}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td>
         <td data-label="Fecha">${this._esc(fecha || '—')}</td>
@@ -13142,22 +13143,22 @@ const Dashboard = {
     if (puedeEditar && (est === 'BAJA' || est === 'RECHAZADO')) acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reactivarSocio" data-arg0="${s.id}">Reactivar</button>`);
     if (puedeEditar) acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showSocioFormById" data-arg0="${s.id}">${Icons.pencil} Editar</button>`);
     this._showDetail(this._sociosPageId(), s.nombre || 'Socio', `
-      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+      <div class="detail-actions-wrap personas-detail-actions">
         ${acciones.join('')}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋯</summary><div class="action-menu-list">
+        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
           <button type="button" class="btn btn-sm" style="background:var(--gray-900);color:var(--white)" data-action="showCarnet" data-arg0="${s.id}">${Icons.download} Ver Carnet</button>
           ${this._rolActual() === "admin" ? `<button type="button" class="btn btn-danger btn-sm" data-action="deleteSocio" data-arg0="${s.id}">${Icons.trash} Eliminar</button>` : ''}
         </div></details>
       </div>
-      <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+      <div class="personas-hero">
         ${fotoHero}
-        <div style="flex:1;min-width:180px">
+        <div class="personas-hero-info" style="flex:1;min-width:180px">
           <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(s.nombre)}</div>
           <div class="animal-card-pills" style="margin:4px 0">
             <span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>
             ${cuotaEstado ? `<span class="estado-badge ${cuotaEstado.cls}">${cuotaEstado.label}</span>` : ''}
           </div>
-          <div style="font-size:.82rem;color:var(--gray-500)">${this._esc(s.email||'')}${s.telefono?` &middot; ${this._esc(s.telefono)}`:''}</div>
+          <div class="personas-contacto" style="font-size:.82rem;color:var(--gray-500)">${this._esc(s.email||'')}${s.telefono?`<span class="personas-contacto-tel">${this._esc(s.telefono)}</span>`:''}</div>
         </div>
       </div>
       <div class="detail-section detail-section--fields"><div class="detail-section-title">Información del socio</div>
@@ -13281,6 +13282,25 @@ const Dashboard = {
     return [v && v.seccion_asignada, v && v.area_actividad].filter(Boolean).join(' · ') || '—';
   },
 
+  // Una ficha creada por el trigger del Form 1 y la respuesta original
+  // representan a la misma persona. Se comparan el id de respuesta y, como
+  // respaldo, email + DNI; así la vista de Solicitudes no la pinta dos veces.
+  _voluntarioCoincideRespuesta(v, r) {
+    if (!v || !r) return false;
+    const ids = String(v.form1_response_id || '').toLowerCase().trim();
+    const rid = String(r.id || '').toLowerCase().trim();
+    if (rid && ids && (ids.split(/\s+/).indexOf(rid) !== -1 || ids.indexOf('form1:' + rid) !== -1)) return true;
+    const email = s => String(s || '').trim().toLowerCase();
+    const dni = s => String(s || '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+    const ve = email(v.email), re = email(r.email);
+    const vd = dni(v.dni_nie), rd = dni(r.dni);
+    if (ve && re && ve === re) {
+      if (vd && rd) return vd === rd;
+      return !vd && !rd;
+    }
+    return false;
+  },
+
   _voluntarioFasesHtml(estado) {
     const e = String(estado || '').toUpperCase();
     const paso = e === 'ACTIVO' ? 3 : (e === 'PENDIENTE_CURSO' || e === 'CURSO_PENDIENTE_VALIDACION' ? 1 : (e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION' ? 2 : 0));
@@ -13293,6 +13313,14 @@ const Dashboard = {
     }).join('')}</div>`;
   },
 
+  _voluntarioPuedeSubirDocumento(estado, tipo) {
+    const e = String(estado || '').toUpperCase();
+    if (String(tipo || '').toLowerCase() === 'compromiso') {
+      return e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION';
+    }
+    return e === 'PENDIENTE_CURSO' || e === 'CURSO_PENDIENTE_VALIDACION';
+  },
+
   _voluntarioDocumentoResumen(v) {
     if (!v) return '—';
     if (v.compromiso_validado_at) return 'Compromiso validado';
@@ -13300,6 +13328,50 @@ const Dashboard = {
     if (v.curso_validado_at) return 'Curso validado';
     if (v.file_id_doc_formacion) return 'Curso subido' + (v.curso_doc_subido_at ? ' · ' + this._fmtFecha(v.curso_doc_subido_at) : '');
     return '—';
+  },
+
+  // Fase cuyo enlace sigue vivo. Sirve tanto para las acciones del listado
+  // como para la ficha; no incluye ACTIVO ni los estados sin enlace.
+  _voluntarioFaseEnlace(v) {
+    const e = String(v && v.estado || '').toUpperCase();
+    if (e === 'PENDIENTE_CURSO' || e === 'CURSO_PENDIENTE_VALIDACION') return 'curso';
+    if (e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION') return 'compromiso';
+    return '';
+  },
+
+  // Una solicitud sigue abierta mientras no se haya aprobado, descartado ni
+  // finalizado. Es la única que debe aparecer en Voluntariado · Solicitudes.
+  _voluntarioSolicitudAbierta(estado) {
+    const e = String(estado || 'pendiente').toLowerCase();
+    return e === 'pendiente' || e === 'en_proceso';
+  },
+
+  _voluntarioEnlaceAccionesHtml(v) {
+    const fase = this._voluntarioFaseEnlace(v);
+    if (!fase || !v || !v.id) return '';
+    const etiqueta = fase === 'compromiso' ? 'compromiso' : 'curso';
+    const id = this._esc(v.id);
+    return `<span class="personas-link-actions">` +
+      `<button type="button" class="btn btn-outline-green btn-sm" data-action="reenviarEmailVoluntario" data-arg0="${id}" data-arg1="${fase}" title="Reenviar por email el enlace de ${etiqueta}">${Icons.mail} Reenviar email</button>` +
+      `<button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceVoluntario" data-arg0="${id}" data-arg1="${fase}" title="Copiar el enlace de ${etiqueta} para enviarlo a mano">${Icons.clipboard} Copiar enlace</button>` +
+      `</span>`;
+  },
+
+  _voluntarioEnvioEstadoHtml(d) {
+    if (!d || d.email_enviado === undefined) return '';
+    if (d.email_enviado) {
+      return `<p style="margin:0 0 10px;padding:9px 12px;border-radius:8px;background:var(--green-50,#ecfdf5);color:var(--green-800,#166534);font-size:.84rem">Email enviado${d.email_to ? ' a <b>' + this._esc(d.email_to) + '</b>' : ''}.</p>`;
+    }
+    return `<p style="margin:0 0 10px;padding:9px 12px;border-radius:8px;background:var(--amber-50,#fffbeb);color:var(--amber-800,#92400e);font-size:.84rem">No se pudo enviar el email${d.email_error ? ': ' + this._esc(d.email_error) : ''}. Copia el enlace para enviarlo a mano.</p>`;
+  },
+
+  _voluntarioResultadoEnvio(d, emailFallback) {
+    const to = (d && d.email_to) || emailFallback || '';
+    if (!d || d.email_enviado === undefined) {
+      return { ok: null, texto: 'Enlace generado. Comprueba el envío del email antes de cerrar.' };
+    }
+    if (d.email_enviado) return { ok: true, texto: 'Email enviado' + (to ? ' a ' + to : '') + '.' };
+    return { ok: false, texto: 'No se pudo enviar el email' + (d.email_error ? ': ' + d.email_error : '') + '. Copia el enlace para enviarlo a mano.' };
   },
 
   _voluntarioMensajeAlta(v, url, expira, fase) {
@@ -13341,35 +13413,55 @@ const Dashboard = {
     const base = grupoDef ? todos.filter(v => grupoDef.estados.indexOf(estadoDe(v)) !== -1) : todos;
     const cuentaGlobal = e => todos.filter(v => estadoDe(v) === e).length;
     const cuenta = e => base.filter(v => estadoDe(v) === e).length;
-    const solicitudes = cuentaGlobal('SOLICITUD');
     const esperando = cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('PENDIENTE_COMPROMISO');
     const porValidar = cuentaGlobal('CURSO_PENDIENTE_VALIDACION') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
     const activos = cuentaGlobal('ACTIVO');
     const pendientes = base.filter(v => ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION'].indexOf(estadoDe(v)) !== -1).length;
     const historicoN = cuentaGlobal('RECHAZADO') + cuentaGlobal('BAJA');
     if (!grupoDef) {
-      let form1Pend = 0, form1Total = 0;
-      let form1Recientes = [];
+      let form1 = [];
       try {
         await Promise.all([this._loadResponses('voluntariado-solicitud'), this.loadEstados()]);
-        const f1 = (this.responses['voluntariado-solicitud'] || []).filter(r => !this.checkBlacklist(r.nombre, r.email));
-        const estF1 = r => this.getEstado(r.id, 'voluntariado-solicitud') || 'pendiente';
-        form1Total = f1.filter(r => estF1(r) !== 'descartada').length;
-        form1Pend = f1.filter(r => estF1(r) === 'pendiente').length;
-        form1Recientes = f1.filter(r => estF1(r) === 'pendiente')
-          .slice().sort((a,b)=>String(b.fecha_creacion||'').localeCompare(String(a.fecha_creacion||''))).slice(0, 5);
+        form1 = (this.responses['voluntariado-solicitud'] || [])
+          .filter(r => !this.checkBlacklist(r.nombre, r.email))
+          .filter(r => (this.getEstado(r.id, 'voluntariado-solicitud') || 'pendiente') !== 'descartada');
       } catch (_) {}
+      const estF1 = r => this.getEstado(r.id, 'voluntariado-solicitud') || 'pendiente';
+      // Una ficha manual nace en SOLICITUD. Las creadas por el trigger del
+      // Form 1 ya están representadas por su respuesta y no se duplican aquí.
+      const manualesSolicitud = todos.filter(v => estadoDe(v) === 'SOLICITUD' && !form1.some(r => this._voluntarioCoincideRespuesta(v, r)));
+      const form1Pend = form1.filter(r => estF1(r) === 'pendiente').length;
+      const solicitudesPendientes = form1Pend + manualesSolicitud.length;
+      const desgloseSolicitudes = (() => {
+        const partes = [];
+        if (form1Pend) partes.push(form1Pend + ' del formulario');
+        if (manualesSolicitud.length) partes.push(manualesSolicitud.length + (manualesSolicitud.length === 1 ? ' manual' : ' manuales'));
+        return partes.length ? partes.join(' · ') : 'Sin solicitudes pendientes';
+      })();
+      const recientesSolicitud = form1.filter(r => estF1(r) === 'pendiente').map(r => ({
+        origen: 'form',
+        id: r.id,
+        nombre: ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || '—',
+        email: r.email || '',
+        fecha: r.fecha_creacion || ''
+      })).concat(manualesSolicitud.map(v => ({
+        origen: 'manual',
+        id: v.id,
+        nombre: v.nombre || '—',
+        email: v.email || '',
+        fecha: v.fecha_solicitud || ''
+      }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''))).slice(0, 5);
       const cursoPend = cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('CURSO_PENDIENTE_VALIDACION');
       const compPend = cuentaGlobal('PENDIENTE_COMPROMISO') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
       const distBars = this._summaryBarRows([
-        { label: 'Solicitudes', n: form1Pend, color: '#f59e0b' },
+        { label: 'Solicitudes', n: solicitudesPendientes, color: '#f59e0b' },
         { label: 'Curso', n: cursoPend, color: '#3b82f6' },
         { label: 'Compromiso', n: compPend, color: '#8b5cf6' },
         { label: 'Activos', n: activos, color: '#16a34a' },
         { label: 'Histórico', n: historicoN, color: '#6b7280' }
       ]);
       const quick = [
-        { href:'#voluntarios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar solicitudes del formulario', n: form1Pend, warn: form1Pend>0 },
+        { href:'#voluntarios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar formulario y altas manuales', n: solicitudesPendientes, warn: solicitudesPendientes>0 },
         { href:'#voluntarios-curso', icon: Icons.activity, label:'Curso', desc:'Seguimiento y validación del curso', n: cursoPend },
         { href:'#voluntarios-compromiso', icon: Icons.checkCircle, label:'Compromiso', desc:'Documentos y validación final', n: compPend },
         { href:'#voluntarios-activos', icon: Icons.users, label:'Activos', desc:'Voluntariado con alta completada', n: activos },
@@ -13381,10 +13473,10 @@ const Dashboard = {
             eyebrow: 'Personas',
             title: 'Voluntarios',
             sub: 'Controla el proceso completo: solicitud, curso, compromiso, alta e histórico.',
-            pills: [this._screenPill(form1Pend, 'solicitudes pendientes', form1Pend ? 'warn' : 'live'), this._screenPill(activos, 'activos', activos ? 'live' : ''), this._screenPill(historicoN, 'histórico')]
+            pills: [this._screenPill(solicitudesPendientes, solicitudesPendientes === 1 ? 'solicitud pendiente' : 'solicitudes pendientes', solicitudesPendientes ? 'warn' : 'live'), this._screenPill(activos, activos === 1 ? 'activo' : 'activos', activos ? 'live' : ''), this._screenPill(historicoN, 'histórico')]
           })}
-          <div class="stats-grid" style="margin-bottom:20px">
-            <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${form1Total}</div><div class="stat-card-change">${form1Pend} pendientes de revisar</div></div></a>
+          <div class="stats-grid screen-stats" style="margin-bottom:20px">
+            <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>
             <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cursoPend}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat screen-stat--blue" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${compPend}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
@@ -13419,10 +13511,11 @@ const Dashboard = {
               <a href="#voluntarios-solicitudes" class="btn btn-outline-green btn-sm">Ver todas</a>
             </div>
             <div class="card-body-flush">
-              ${form1Recientes.length ? `<table class="data-table"><thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${form1Recientes.map(r => {
-                const nombre = ((r.nombre||'') + ' ' + (r.apellidos||'')).trim() || '—';
-                const fecha = r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : '—';
-                return `<tr role="button" tabindex="0" data-action="notifGo" data-arg0="voluntarios-solicitudes" style="cursor:pointer"><td data-label="Nombre"><span style="font-weight:600">${this._esc(nombre)}</span></td><td data-label="Email">${this._esc(r.email || '—')}</td><td data-label="Fecha">${this._esc(fecha)}</td><td data-label="Estado"><span class="estado-badge pendiente">Pendiente</span></td></tr>`;
+              ${recientesSolicitud.length ? `<table class="data-table"><thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Fecha</th><th scope="col">Origen</th><th scope="col">Estado</th></tr></thead><tbody>${recientesSolicitud.map(it => {
+                const manual = it.origen === 'manual';
+                const fecha = it.fecha ? this._fmtFecha(it.fecha) : '—';
+                const origen = manual ? '<span class="estado-badge en_proceso" style="font-size:.68rem">Manual</span>' : '<span class="estado-badge elegida" style="font-size:.68rem">Formulario</span>';
+                return `<tr role="button" tabindex="0" data-action="${manual ? 'viewVoluntario' : 'notifGo'}" data-arg0="${this._esc(manual ? it.id : 'voluntarios-solicitudes')}" style="cursor:pointer"><td data-label="Nombre"><span style="font-weight:600">${this._esc(it.nombre)}</span></td><td data-label="Email">${this._esc(it.email || '—')}</td><td data-label="Fecha">${this._esc(fecha)}</td><td data-label="Origen">${origen}</td><td data-label="Estado"><span class="estado-badge pendiente">Pendiente</span></td></tr>`;
               }).join('')}</tbody></table>` : '<div class="table-empty" style="padding:24px">No hay solicitudes pendientes.</div>'}
             </div>
           </div>
@@ -13451,25 +13544,36 @@ const Dashboard = {
     let visibles = f === 'all' ? base : base.filter(v => estadoDe(v) === f);
     const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
     if (q) visibles = visibles.filter(v => [v.nombre, v.email, v.seccion_asignada, v.area_actividad, v.dni_nie].join(' ').toLowerCase().includes(q));
+    // La columna de acciones solo tiene sentido en curso y compromiso; en
+    // activos o histórico no se añade una columna vacía.
+    const conEnlace = grupoDef.estados.some(e => !!this._voluntarioFaseEnlace({ estado: e }));
     const filas = visibles.map(v => {
       const info = this._voluntarioEstadoInfo(v.estado);
       const alta = v.fecha_alta ? this._fmtFecha(v.fecha_alta) : (v.token_expira_en ? 'Enlace hasta ' + this._fmtFecha(v.token_expira_en) : '—');
-      return `<tr role="button" tabindex="0" data-action="viewVoluntario" data-arg0="${this._esc(v.id)}" style="cursor:pointer">
+      const enlaceAcciones = this._voluntarioEnlaceAccionesHtml(v);
+      const busqueda = this._esc([v.nombre, v.email, this._voluntarioSeccion(v), v.dni_nie, info.label].join(' '));
+      return `<tr role="button" tabindex="0" data-action="viewVoluntario" data-vol-row="1" data-vol-search="${busqueda}" data-arg0="${this._esc(v.id)}" style="cursor:pointer">
         <td data-label="Nombre"><span style="font-weight:600">${this._esc(v.nombre)}</span>${v.recurrente ? ' <span class="estado-badge elegida" title="Mismo DNI con otra ficha">Recurrente</span>' : ''}</td>
         <td data-label="Email">${this._esc(v.email || '—')}</td>
         <td data-label="Sección">${this._esc(this._voluntarioSeccion(v))}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td>
         <td data-label="Documento">${this._esc(this._voluntarioDocumentoResumen(v))}</td>
+        ${conEnlace ? `<td class="personas-actions-cell" data-label="Enlace">${enlaceAcciones || '—'}</td>` : ''}
         <td data-label="Alta">${this._esc(alta)}</td>
       </tr>`;
     }).join('');
+    const porValidarBase = base.filter(v => ['CURSO_PENDIENTE_VALIDACION', 'COMPROMISO_PENDIENTE_VALIDACION'].indexOf(estadoDe(v)) !== -1).length;
+    const pillsGrupo = [this._screenPill(base.length, base.length === 1 ? 'ficha' : 'fichas')];
+    if (pendientes) pillsGrupo.push(this._screenPill(pendientes, pendientes === 1 ? 'pendiente' : 'pendientes', 'warn'));
+    if (porValidarBase) pillsGrupo.push(this._screenPill(porValidarBase, 'por validar'));
+    if (grupoDef.estados.length === 1 && grupoDef.estados[0] === 'ACTIVO') pillsGrupo.push(this._screenPill(activos, activos === 1 ? 'activo' : 'activos'));
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({
           eyebrow: 'Personas',
           title: 'Voluntarios · ' + grupoDef.titulo,
           sub: grupoDef.sub,
-          pills: [this._screenPill(base.length, 'fichas'), this._screenPill(pendientes, 'pendientes', pendientes ? 'warn' : 'live'), this._screenPill(activos, 'activos')]
+          pills: pillsGrupo
         })}
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button></div></div>
         <div class="filters-bar screen-toolbar">
@@ -13479,9 +13583,9 @@ const Dashboard = {
           </select></div>
         </div>
         <div class="card"><div class="card-body-flush"><table class="data-table">
-          <thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Sección / Área</th><th scope="col">Estado</th><th scope="col">Documento</th><th scope="col">Alta</th></tr></thead>
-          <tbody>${filas || `<tr><td colspan="6" class="table-empty">No hay fichas en esta fase.</td></tr>`}
-            <tr data-role="voluntarios-no-results" style="display:none"><td colspan="6"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
+          <thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Sección / Área</th><th scope="col">Estado</th><th scope="col">Documento</th>${conEnlace ? '<th scope="col">Enlace</th>' : ''}<th scope="col">Alta</th></tr></thead>
+          <tbody>${filas || `<tr><td colspan="${conEnlace ? 7 : 6}" class="table-empty">No hay fichas en esta fase.</td></tr>`}
+            <tr data-role="voluntarios-no-results" style="display:none"><td colspan="${conEnlace ? 7 : 6}"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
           </tbody>
         </table></div></div>
       </div>
@@ -13492,50 +13596,89 @@ const Dashboard = {
   async _renderVoluntariosSolicitudes(el, grupoDef) {
     const surveyId = 'voluntariado-solicitud';
     await Promise.all([this._loadResponses(surveyId), this.loadEstados()]);
-    const todos = (this.responses[surveyId] || [])
-      .filter(r => !this.checkBlacklist(r.nombre, r.email))
-      .slice().sort((a, b) => String(b.fecha_creacion || '').localeCompare(String(a.fecha_creacion || '')));
-    const estadoDe = r => this.getEstado(r.id, surveyId) || 'pendiente';
-    const base = todos.filter(r => estadoDe(r) !== 'descartada');
-    const cuenta = e => base.filter(r => estadoDe(r) === e).length;
+    try { await this._loadList('voluntarios', () => API.getVoluntarios()); } catch (_) {}
+    const estadoDeForm = r => this.getEstado(r.id, surveyId) || 'pendiente';
+    const respuestas = (this.responses[surveyId] || []).filter(r => !this.checkBlacklist(r.nombre, r.email));
+    // Solo se listan solicitudes abiertas; las aprobadas ya viven en Curso y
+    // las descartadas/finalizadas en su histórico. La deduplicación de altas
+    // manuales sí mira también las respuestas aprobadas para no repetirlas.
+    const form1 = respuestas.filter(r => this._voluntarioSolicitudAbierta(estadoDeForm(r)));
+    const respuestasParaDedupe = respuestas.filter(r => estadoDeForm(r) !== 'descartada');
+    const manuales = (Array.isArray(this.voluntarios) ? this.voluntarios : [])
+      .filter(v => String(v.estado || '').toUpperCase() === 'SOLICITUD')
+      .filter(v => !respuestasParaDedupe.some(r => this._voluntarioCoincideRespuesta(v, r)));
+    const base = form1.map(r => ({
+      origen: 'form',
+      id: r.id,
+      nombre: ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || '—',
+      email: r.email || '',
+      dni: r.dni || '',
+      fecha: r.fecha_creacion || '',
+      estado: estadoDeForm(r),
+      raw: r
+    })).concat(manuales.map(v => ({
+      origen: 'manual',
+      id: v.id,
+      nombre: v.nombre || '—',
+      email: v.email || '',
+      dni: v.dni_nie || '',
+      fecha: v.fecha_solicitud || '',
+      estado: 'pendiente',
+      raw: v
+    }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    const cuenta = e => base.filter(i => i.estado === e).length;
     const pendientes = cuenta('pendiente');
     const enProceso = cuenta('en_proceso');
-    const aprobadas = cuenta('aprobada');
     const pedido = this._currentVoluntarioFilter || 'all';
-    const etiquetas = [['all','Todos',base.length],['pendiente','Pendientes',pendientes],['en_proceso','En proceso',enProceso],['aprobada','Aprobadas',aprobadas]];
+    const etiquetas = [['all','Todos',base.length],['pendiente','Pendientes',pendientes],['en_proceso','En proceso',enProceso]];
     const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
     this._currentVoluntarioFilter = f;
-    let visibles = f === 'all' ? base : base.filter(r => estadoDe(r) === f);
+    let visibles = f === 'all' ? base : base.filter(i => i.estado === f);
     const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
-    if (q) visibles = visibles.filter(r => [r.nombre, r.apellidos, r.email, r.dni, r.telefono, r.ciudad, r.domicilio, r.localidad].join(' ').toLowerCase().includes(q));
-    const filas = visibles.map(r => {
-      const est = estadoDe(r);
-      const cls = est === 'aprobada' ? 'elegida' : (est === 'en_proceso' ? 'revision' : 'pendiente');
-      const label = est === 'aprobada' ? 'Aprobada' : (est === 'en_proceso' ? 'En proceso' : 'Pendiente');
-      const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || '—';
-      const fecha = r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : '—';
-      const acciones = est !== 'aprobada'
-        ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarVoluntarioDesdeRespuesta" data-arg0="${this._esc(r.id)}">Aprobar</button>
-           <button type="button" class="btn btn-outline-danger btn-sm" data-action="descartarVoluntarioRespuesta" data-arg0="${this._esc(r.id)}">Descartar</button>`
-        : '<span style="color:var(--gray-500);font-size:.82rem">Aprobada</span>';
-      return `<tr>
-        <td data-label="Nombre"><span style="font-weight:600">${this._esc(nombre)}</span></td>
-        <td data-label="Email">${this._esc(r.email || '—')}</td>
-        <td data-label="DNI">${this._esc(r.dni || '—')}</td>
+    if (q) visibles = visibles.filter(i => [i.nombre, i.email, i.dni].join(' ').toLowerCase().includes(q));
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
+    const filas = visibles.map(i => {
+      const est = i.estado;
+      const cls = est === 'en_proceso' ? 'revision' : 'pendiente';
+      const label = est === 'en_proceso' ? 'En proceso' : 'Pendiente';
+      const fecha = i.fecha ? this._fmtFecha(i.fecha) : '—';
+      const origen = i.origen === 'manual'
+        ? '<span class="estado-badge en_proceso" title="Alta manual" style="font-size:.68rem">Manual</span>'
+        : '<span class="estado-badge elegida" title="Respuesta del cuestionario" style="font-size:.68rem">Formulario</span>';
+      let acciones = '';
+      if (i.origen === 'form') {
+        const ver = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioSolicitud" data-arg0="${this._esc(i.id)}">${Icons.eye} Ver solicitud</button>`;
+        acciones = puedeEditar
+          ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarVoluntarioDesdeRespuesta" data-arg0="${this._esc(i.id)}">Aprobar</button>${ver}
+             <button type="button" class="btn btn-outline-danger btn-sm" data-action="descartarVoluntarioRespuesta" data-arg0="${this._esc(i.id)}">Descartar</button>`
+          : ver;
+      } else {
+        acciones = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntario" data-arg0="${this._esc(i.id)}">Ver ficha</button>`;
+        if (puedeEditar) {
+          acciones = `<button type="button" class="btn btn-primary btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(i.id)}">Aprobar</button>` + acciones +
+            `<button type="button" class="btn btn-outline-danger btn-sm" data-action="showRechazarVoluntarioForm" data-arg0="${this._esc(i.id)}">Rechazar</button>`;
+        }
+      }
+      const nAcciones = puedeEditar ? 3 : 1;
+      const accionesCls = nAcciones === 3 ? ' personas-row-actions--3' : (nAcciones === 1 ? ' personas-row-actions--1' : '');
+      return `<tr data-vol-row="1" data-vol-search="${this._esc([i.nombre, i.email, i.dni].join(' '))}">
+        <td class="personas-name-cell" data-label="Nombre"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:600">${this._esc(i.nombre)}</span>${origen}</div></td>
+        <td class="personas-email-cell" data-label="Email">${this._esc(i.email || '—')}</td>
+        <td data-label="DNI">${this._esc(i.dni || '—')}${i.origen === 'manual' && !i.dni ? ' <span class="estado-badge pendiente" style="font-size:.66rem">Falta DNI</span>' : ''}</td>
         <td data-label="Fecha">${this._esc(fecha)}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${cls}">${this._esc(label)}</span></td>
-        <td data-label="Acciones"><div style="display:flex;gap:6px;flex-wrap:wrap">${acciones}</div></td>
+        <td class="personas-actions-cell" data-label="Acciones"><div class="personas-row-actions${accionesCls}">${acciones}</div></td>
       </tr>`;
     }).join('');
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({
           eyebrow: 'Personas',
-          title: 'Voluntariado · Solicitudes',
-          sub: 'Solicitudes recibidas del cuestionario (lectura directa). Aprueba para iniciar el curso o descarta si no procede.',
-          pills: [this._screenPill(base.length,'solicitudes'), this._screenPill(pendientes,'pendientes',pendientes?'warn':'live'), this._screenPill(aprobadas,'aprobadas')]
+          title: 'Voluntarios · Solicitudes',
+          sub: 'Solicitudes abiertas del formulario y altas manuales pendientes. Aprueba para iniciar el curso o descarta si no procede.',
+          pills: [this._screenPill(base.length, base.length === 1 ? 'solicitud' : 'solicitudes'), this._screenPill(pendientes, pendientes === 1 ? 'pendiente' : 'pendientes', pendientes ? 'warn' : 'live')].concat(enProceso ? [this._screenPill(enProceso, 'en proceso')] : [])
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span>${puedeEditar ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nueva solicitud</button></div>` : ''}</div>
         <div class="filters-bar screen-toolbar">
           <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar por nombre, email o DNI" placeholder="Buscar por nombre, email o DNI..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput"></div>
           <div class="filter-row"><select aria-label="Filtrar por estado" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
@@ -13567,8 +13710,9 @@ const Dashboard = {
     const cont = page && page.querySelector('.page-list-container');
     if (!cont) return;
     let visibles = 0;
-    cont.querySelectorAll('.data-table tbody tr[data-action="viewVoluntario"]').forEach(tr => {
-      const ok = !q || (tr.textContent || '').toLowerCase().includes(q);
+    cont.querySelectorAll('.data-table tbody tr[data-vol-row], .data-table tbody tr[data-action="viewVoluntario"]').forEach(tr => {
+      const texto = tr.dataset.volSearch !== undefined ? tr.dataset.volSearch : (tr.textContent || '');
+      const ok = !q || String(texto).toLowerCase().includes(q);
       tr.style.display = ok ? '' : 'none';
       if (ok) visibles++;
     });
@@ -13660,12 +13804,13 @@ const Dashboard = {
     if (!v) { this.showSnackbar('Ficha no encontrada (id ' + id + '). Recarga la lista.', 'warning'); return; }
     const info = this._voluntarioEstadoInfo(v.estado);
     const estado = String(v.estado || '').toUpperCase();
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
     const recurrente = v.recurrente ? '<span class="estado-badge elegida">Recurrente</span>' : '';
     const acciones = [];
     const rechazar = `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRechazarVoluntarioForm" data-arg0="${this._esc(v.id)}">Rechazar</button>`;
     if (estado === 'SOLICITUD') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Aprobar e iniciar curso</button>`);
     if (estado === 'PENDIENTE_CURSO') {
-      acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="curso">${Icons.refresh} Reenviar enlace de curso</button>`);
+      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}" title="Regenerar el enlace y permitir corregir el DNI">${Icons.refresh} Regenerar enlace de curso</button>`);
       acciones.push(rechazar);
     }
     if (estado === 'CURSO_PENDIENTE_VALIDACION') {
@@ -13674,7 +13819,7 @@ const Dashboard = {
       acciones.push(rechazar);
     }
     if (estado === 'PENDIENTE_COMPROMISO') {
-      acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Reenviar enlace de compromiso</button>`);
+      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
       acciones.push(rechazar);
     }
     if (estado === 'COMPROMISO_PENDIENTE_VALIDACION') {
@@ -13684,33 +13829,43 @@ const Dashboard = {
     }
     if (estado === 'ACTIVO') acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
     if (estado === 'BAJA' || estado === 'RECHAZADO') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="nuevaSolicitudVoluntario" data-arg0="${this._esc(v.id)}">${Icons.plus} Nueva solicitud</button>`);
+    const accionesEnlace = this._voluntarioEnlaceAccionesHtml(v);
+    if (accionesEnlace) acciones.push(accionesEnlace);
     acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showVoluntarioFormById" data-arg0="${this._esc(v.id)}">${Icons.pencil} Editar</button>`);
     const faseActual = String(v.fase_enlace || '').toLowerCase() === 'compromiso' || estado === 'PENDIENTE_COMPROMISO' || estado === 'COMPROMISO_PENDIENTE_VALIDACION' ? 'compromiso' : 'curso';
     const enlaceSesion = this._ultimoEnlaceVoluntario && String(this._ultimoEnlaceVoluntario.id) === String(v.id)
       ? `<div class="detail-section"><div class="detail-section-title">Enlace de ${this._ultimoEnlaceVoluntario.fase === 'compromiso' ? 'compromiso' : 'curso'}</div><p style="margin-top:0">Generado en esta sesión${this._ultimoEnlaceVoluntario.expira ? `; caduca el ${this._esc(this._fmtFecha(this._ultimoEnlaceVoluntario.expira))}` : ''}.</p><button type="button" class="btn btn-primary btn-sm" data-action="verEnlaceVoluntario" data-arg0="${this._esc(v.id)}">Ver mensaje y enlace</button></div>`
       : '';
     const doc = (tipo, etiqueta, fileId, subidoEn, validadoEn) => {
+      const puedeSubir = puedeEditar && this._voluntarioPuedeSubirDocumento(estado, tipo);
+      const subir = puedeSubir
+        ? `<label class="btn btn-outline-green btn-sm" style="margin-top:8px">${Icons.upload} ${fileId ? 'Sustituir a mano' : 'Subir a mano'}<input type="file" accept="application/pdf,image/*" data-change="subirDocumentoVoluntarioManual" data-cpass="el" data-carg0="${this._esc(v.id)}" data-carg1="${tipo}" hidden></label>`
+        : '';
+      const abrir = fileId
+        ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="voluntario" data-arg1="${this._esc(v.id)}" data-arg2="${tipo}">${Icons.download} Abrir documento</button>`
+        : '';
       const detalle = fileId
-        ? `<div style="font-size:.8rem;color:var(--gray-500);margin-top:6px">Subido${subidoEn ? ' el ' + this._esc(this._fmtFecha(subidoEn)) : ''} · ${validadoEn ? 'validado el ' + this._esc(this._fmtFecha(validadoEn)) : 'pendiente de validación'}</div><button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="voluntario" data-arg1="${this._esc(v.id)}" data-arg2="${tipo}">${Icons.download} Abrir documento</button>`
-        : '<span style="color:var(--gray-500)">Sin subir</span>';
-      return `<div class="detail-field"><div class="detail-question">${etiqueta}</div><div class="detail-answer">${detalle}</div></div>`;
+        ? `<div style="font-size:.8rem;color:var(--gray-500);margin-top:6px">Subido${subidoEn ? ' el ' + this._esc(this._fmtFecha(subidoEn)) : ''} · ${validadoEn ? 'validado el ' + this._esc(this._fmtFecha(validadoEn)) : 'pendiente de validación'}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${abrir}${subir}</div>`
+        : `<span style="color:var(--gray-500)">Sin subir</span>${subir ? `<div style="margin-top:8px">${subir}</div>` : ''}`;
+      const nota = puedeSubir ? '<div style="font-size:.75rem;color:var(--gray-400);margin-top:6px">Si te lo han enviado por email o WhatsApp, puedes subirlo tú.</div>' : '';
+      return `<div class="detail-field"><div class="detail-question">${etiqueta}</div><div class="detail-answer">${detalle}${nota}</div></div>`;
     };
     const enlaceFase = v.token_alta
       ? `${faseActual === 'compromiso' ? 'Compromiso' : 'Curso'} · ${v.token_expira_en ? 'caduca el ' + this._esc(this._fmtFecha(v.token_expira_en)) : 'activo'}`
       : 'Sin enlace';
     this._showDetail(this._voluntariosPageId(), v.nombre || 'Voluntario/a', `
-      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+      <div class="detail-actions-wrap personas-detail-actions">
         ${acciones.join('')}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
+        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
           <button type="button" class="btn btn-danger btn-sm" data-action="deleteVoluntario" data-arg0="${this._esc(v.id)}">${Icons.trash} Eliminar</button>
         </div></details>
       </div>
-      <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+      <div class="personas-hero">
         <div style="width:64px;height:64px;border-radius:50%;background:var(--gray-100);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:var(--primary);flex-shrink:0">${this._esc(this._inicialesNombre(v.nombre))}</div>
-        <div style="flex:1;min-width:200px">
+        <div class="personas-hero-info" style="flex:1;min-width:200px">
           <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(v.nombre)}</div>
           <div class="animal-card-pills" style="margin:4px 0"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>${recurrente}</div>
-          <div style="font-size:.82rem;color:var(--gray-500)">${this._esc(v.email || '')}${v.telefono ? ` &middot; ${this._esc(v.telefono)}` : ''}</div>
+          <div class="personas-contacto" style="font-size:.82rem;color:var(--gray-500)">${this._esc(v.email || '')}${v.telefono ? `<span class="personas-contacto-tel">${this._esc(v.telefono)}</span>` : ''}</div>
           <div style="font-size:.82rem;color:var(--gray-500);margin-top:4px">${this._esc(info.desc)}</div>
         </div>
       </div>
@@ -13745,7 +13900,7 @@ const Dashboard = {
     const v = this._byId(this.voluntarios, id);
     if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
     const regenerar = String(v.estado || '').toUpperCase() === 'PENDIENTE_CURSO';
-    this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${regenerar ? 'Reenviar enlace de curso' : 'Aprobar e iniciar curso'}</h3>
+    this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${regenerar ? 'Regenerar enlace de curso' : 'Aprobar e iniciar curso'}</h3>
       <form data-submit="saveAprobarVoluntario" data-sarg0="${this._esc(id)}">
         <p style="margin-top:0;color:var(--gray-600)">Se generará un enlace privado para la fase de curso, con caducidad. Si ya había uno, dejará de funcionar.</p>
         <div class="form-row"><div class="form-group"><label for="vol-ap-dni">DNI/NIE *</label><input type="text" id="vol-ap-dni" value="${this._esc(v.dni_nie || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p></div><div class="form-group"><label for="vol-ap-seccion">Sección asignada</label><input type="text" id="vol-ap-seccion" value="${this._esc(v.seccion_asignada || '')}" placeholder="Ej: Perros"></div></div>
@@ -13772,10 +13927,120 @@ const Dashboard = {
     const v = this._byId(this.voluntarios, id);
     if (v) Object.assign(v, { estado: d.estado || 'PENDIENTE_CURSO', dni_nie: data.dni_nie, seccion_asignada: data.seccion_asignada, area_actividad: data.area_actividad, token_expira_en: d.token_expira_en || '', token_alta: v.token_alta || 'activo', fase_enlace: 'curso' });
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
+    const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '');
     this.cancelForm(this._voluntariosPageId());
     this.viewVoluntario(id);
-    this.showInfoModal('Enlace de curso generado', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'curso'));
-    this.showSnackbar('Enlace de curso generado', 'success');
+    this.showInfoModal('Solicitud aprobada · enlace de curso', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'curso', d));
+    this.showSnackbar(aviso.ok === false ? 'Solicitud aprobada, pero ' + aviso.texto : 'Solicitud aprobada. ' + aviso.texto, aviso.ok === false ? 'warning' : 'success');
+  },
+
+  _voluntarioSolicitudClave(k) {
+    return String(k || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  },
+
+  _voluntarioSolicitudCampo(r, ...claves) {
+    if (!r) return '';
+    const reales = Object.keys(r);
+    for (const clave of claves) {
+      const buscada = this._voluntarioSolicitudClave(clave);
+      const real = reales.find(k => this._voluntarioSolicitudClave(k) === buscada);
+      const valor = real !== undefined ? r[real] : undefined;
+      if (valor !== undefined && valor !== null && String(valor).trim() !== '') return String(valor).trim();
+    }
+    return '';
+  },
+
+  // Ficha legible de una respuesta del Form 1. Los campos normalizados que el
+  // backend ya reconoce se muestran con etiquetas cortas; el resto de columnas
+  // del formulario se conserva para no perder ninguna respuesta nueva.
+  _buildVoluntarioSolicitudSections(r) {
+    r = r || {};
+    const campo = (...claves) => this._voluntarioSolicitudCampo(r, ...claves);
+    const fila = (label, value) => {
+      const v = value === undefined || value === null ? '' : String(value).trim();
+      return v ? { label, value: v } : null;
+    };
+    const nombre = [r.nombre, r.apellidos].filter(Boolean).join(' ').trim();
+    const nacimiento = campo('fecha_nacimiento', 'Fecha de Nacimiento');
+    const solicitud = campo('fecha_creacion', 'fecha_solicitud');
+    const datos = [
+      fila('Nombre completo', nombre),
+      fila('Email', campo('email', 'Dirección de correo electrónico', 'Direccion de correo electronico')),
+      fila('DNI/NIE', campo('dni', 'DNI')),
+      fila('Teléfono / WhatsApp', campo('Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono')),
+      fila('Fecha de nacimiento', nacimiento ? this._fmtFecha(nacimiento) : ''),
+      fila('Localidad / municipio', campo('Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad')),
+      fila('Domicilio', campo('domicilio', 'Domicilio')),
+      fila('Código postal', campo('codigo_postal', 'Código Postal', 'Codigo Postal')),
+      fila('Fecha de la solicitud', solicitud ? this._fmtFecha(solicitud) : '')
+    ].filter(Boolean);
+    const respuestas = [
+      fila('Área o tipo de actividad', campo('¿En qué área o tipo de actividad te gustaría colaborar?', 'area_actividad')),
+      fila('Disponibilidad habitual', campo('¿Cuál es tu disponibilidad habitual?', 'disponibilidad_horaria')),
+      fila('Motivación y experiencia previa', campo('¿Por qué te gustaría hacer voluntariado con nosotros o qué experiencia previa te gustaría aportar?', 'descripcion_actividades')),
+      fila('Consentimiento de privacidad', campo('Consentimiento de privacidad', 'consentimiento_privacidad'))
+    ].filter(Boolean);
+    const vistos = new Set([
+      '_row', 'id', '_survey', '_surveyId',
+      'Marca temporal', 'Marca de tiempo', 'Timestamp',
+      'Dirección de correo electrónico', 'Direccion de correo electronico', 'Correo',
+      'Nombre', 'Apellido(s)', 'Apellidos', 'nombre', 'apellidos', 'email',
+      'DNI', 'dni', 'Fecha de Nacimiento', 'fecha_nacimiento',
+      'Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono',
+      'Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad',
+      'domicilio', 'Domicilio', 'codigo_postal', 'Código Postal', 'Codigo Postal',
+      '¿En qué área o tipo de actividad te gustaría colaborar?', 'area_actividad',
+      '¿Cuál es tu disponibilidad habitual?', 'disponibilidad_horaria',
+      '¿Por qué te gustaría hacer voluntariado con nosotros o qué experiencia previa te gustaría aportar?', 'descripcion_actividades',
+      'Consentimiento de privacidad', 'consentimiento_privacidad',
+      'fecha_creacion', 'fecha_solicitud'
+    ]);
+    const vistosNormalizados = new Set(Array.from(vistos).map(k => this._voluntarioSolicitudClave(k)));
+    Object.keys(r).forEach(k => {
+      if (k.charAt(0) === '_' || vistosNormalizados.has(this._voluntarioSolicitudClave(k))) return;
+      const val = r[k];
+      if (val === undefined || val === null || String(val).trim() === '') return;
+      respuestas.push({ label: k, value: String(val).trim() });
+    });
+    const secciones = [];
+    if (datos.length) secciones.push({ title: 'Datos de contacto', fields: datos });
+    if (respuestas.length) secciones.push({ title: 'Respuestas del formulario', fields: respuestas });
+    return secciones;
+  },
+
+  async viewVoluntarioSolicitud(responseId) {
+    const surveyId = 'voluntariado-solicitud';
+    const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+    if (!r) { this.showSnackbar('Solicitud no encontrada. Recarga la lista.', 'warning'); return; }
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || 'Solicitud de voluntariado';
+    const iniciales = this._esc(((r.nombre || '')[0] || '') + ((r.apellidos || '')[0] || '')) || '?';
+    const est = this.getEstado(r.id, surveyId) || 'pendiente';
+    const label = est === 'en_proceso' ? 'En proceso' : 'Pendiente';
+    const cls = est === 'en_proceso' ? 'revision' : 'pendiente';
+    const email = this._voluntarioSolicitudCampo(r, 'email', 'Dirección de correo electrónico', 'Direccion de correo electronico');
+    const telefono = this._voluntarioSolicitudCampo(r, 'Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono');
+    const fecha = this._voluntarioSolicitudCampo(r, 'fecha_creacion', 'fecha_solicitud');
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
+    const acciones = puedeEditar
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarVoluntarioDesdeRespuesta" data-arg0="${this._esc(r.id)}">${Icons.checkCircle} Aprobar y generar enlace</button>
+         <button type="button" class="btn btn-outline-danger btn-sm" data-action="descartarVoluntarioRespuesta" data-arg0="${this._esc(r.id)}">${Icons.xCircle} Descartar</button>`
+      : `<span class="chip-neutral">Solo lectura</span>`;
+    this._showDetail(this._voluntariosPageId(), nombre, `
+      <div class="responder-hero solicitud-hero">
+        <div class="response-avatar solicitud-avatar" aria-hidden="true">${iniciales}</div>
+        <div class="responder-hero-info">
+          <div class="responder-hero-title">${this._esc(nombre)}</div>
+          <div class="responder-hero-sub solicitud-contacto">
+            ${email ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Email</span>${this._esc(email)}</span>` : ''}
+            ${telefono ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Teléfono</span>${this._esc(telefono)}</span>` : ''}
+            ${fecha ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Recibida</span>${this._fmtFecha(fecha)}</span>` : ''}
+          </div>
+          <div class="animal-card-pills solicitud-hero-pills"><span class="estado-badge voluntario-estado ${cls}">${this._esc(label)}</span><span class="chip-neutral">Formulario de voluntariado</span></div>
+        </div>
+      </div>
+      <div class="detail-actions-wrap">${acciones}</div>
+      ${this._seccionesHtml(this._buildVoluntarioSolicitudSections(r))}
+    `, 'voluntario-solicitud:' + r.id);
   },
 
   async aprobarVoluntarioDesdeRespuesta(responseId) {
@@ -13786,10 +14051,10 @@ const Dashboard = {
     const pageId = this._voluntariosPageId();
     this._renderForm(pageId, `<div class="form-card" style="margin-bottom:16px"><h3>Aprobar solicitud e iniciar curso</h3>
       <form data-submit="saveAprobarVoluntarioDesdeRespuesta" data-sarg0="${this._esc(responseId)}">
-        <p style="margin-top:0;color:var(--gray-600)">Se crearA� la ficha de voluntariado (si no existe) y se generarA� el enlace privado de curso. La solicitud quedarA� marcada como aprobada.</p>
+        <p style="margin-top:0;color:var(--gray-600)">Se creará la ficha de voluntariado (si no existe) y se generará el enlace privado de curso. La solicitud quedará marcada como aprobada.</p>
         <div class="form-row"><div class="form-group"><label>Nombre</label><input type="text" value="${this._esc(nombre)}" disabled></div><div class="form-group"><label>Email</label><input type="text" value="${this._esc(r.email || '')}" disabled></div></div>
-        <div class="form-row"><div class="form-group"><label for="vol-apr-dni">DNI/NIE *</label><input type="text" id="vol-apr-dni" value="${this._esc(r.dni || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirA� en la web para validar el enlace.</p></div><div class="form-group"><label for="vol-apr-seccion">SecciA3n asignada</label><input type="text" id="vol-apr-seccion" placeholder="Ej: Perros"></div></div>
-        <div class="form-group"><label for="vol-apr-area">A?rea de actividad</label><input type="text" id="vol-apr-area" placeholder="Ej: Paseos"></div>
+        <div class="form-row"><div class="form-group"><label for="vol-apr-dni">DNI/NIE *</label><input type="text" id="vol-apr-dni" value="${this._esc(r.dni || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p></div><div class="form-group"><label for="vol-apr-seccion">Sección asignada</label><input type="text" id="vol-apr-seccion" placeholder="Ej: Perros"></div></div>
+        <div class="form-group"><label for="vol-apr-area">Área de actividad</label><input type="text" id="vol-apr-area" placeholder="Ej: Paseos"></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${pageId}">Cancelar</button><button type="submit" class="btn btn-primary">Aprobar y generar enlace</button></div>
       </form></div>`);
   },
@@ -13807,9 +14072,9 @@ const Dashboard = {
       apellidos: r.apellidos || '',
       email: r.email || '',
       dni_nie: (document.getElementById('vol-apr-dni')?.value || '').trim(),
-      telefono: r.telefono || '',
+      telefono: this._voluntarioSolicitudCampo(r, 'Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono'),
       fecha_nacimiento: r.fecha_nacimiento || '',
-      localidad: r.ciudad || r.domicilio || '',
+      localidad: this._voluntarioSolicitudCampo(r, 'Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad', 'domicilio'),
       seccion_asignada: (document.getElementById('vol-apr-seccion')?.value || '').trim(),
       area_actividad: (document.getElementById('vol-apr-area')?.value || '').trim(),
       fecha_solicitud: r.fecha_creacion || ''
@@ -13828,12 +14093,13 @@ const Dashboard = {
       this._ultimoEnlaceVoluntario = { id: d.id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
       this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
-      this.showInfoModal('Enlace de curso generado', this._enlaceVoluntarioHtml(v || { email: r.email, nombre: ((r.nombre||'')+' '+(r.apellidos||'')).trim() }, d.url || '', d.token_expira_en || '', 'curso'));
+      this.showInfoModal('Solicitud aprobada · enlace de curso', this._enlaceVoluntarioHtml(v || { email: r.email, nombre: ((r.nombre||'')+' '+(r.apellidos||'')).trim() }, d.url || '', d.token_expira_en || '', 'curso', d));
     } else {
       this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
     }
-    this.showSnackbar('Solicitud aprobada. Enlace de curso generado.', 'success');
+    const aviso = this._voluntarioResultadoEnvio(d, r.email || '');
+    this.showSnackbar(aviso.ok === false ? 'Solicitud aprobada, pero ' + aviso.texto : 'Solicitud aprobada. ' + aviso.texto, aviso.ok === false ? 'warning' : 'success');
   },
 
   async descartarVoluntarioRespuesta(responseId) {
@@ -13847,13 +14113,13 @@ const Dashboard = {
     this.showSnackbar('Solicitud descartada', 'success');
   },
 
-  _enlaceVoluntarioHtml(v, url, expira, fase) {
+  _enlaceVoluntarioHtml(v, url, expira, fase, envio) {
     const mensaje = this._voluntarioMensajeAlta(v, url, expira, fase);
     const cuerpo = encodeURIComponent(mensaje);
     const esCompromiso = String(fase || '').toLowerCase() === 'compromiso';
     const asunto = encodeURIComponent((esCompromiso ? 'Compromiso de voluntariado' : 'Curso de voluntariado') + ' · Grupo Nebak');
     const wa = 'https://wa.me/?text=' + cuerpo;
-    return `<p style="margin-top:0">Copia el mensaje y envíalo a <b>${this._esc(v.email || 'la persona')}</b>. El enlace es personal: incluye su DNI firmado y caduca.</p>
+    return `${this._voluntarioEnvioEstadoHtml(envio)}<p style="margin-top:0">Copia el mensaje y envíalo a <b>${this._esc(v.email || 'la persona')}</b>. El enlace es personal: incluye su DNI firmado y caduca.</p>
       <textarea id="vol-enlace-texto" readonly rows="9" style="width:100%;font-family:monospace;font-size:.8rem;padding:10px;border:1px solid var(--gray-200);border-radius:8px">${this._esc(mensaje)}</textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <button type="button" class="btn btn-primary btn-sm" data-action="copiarTextoVoluntario">Copiar mensaje</button>
@@ -13867,6 +14133,69 @@ const Dashboard = {
     const e = this._ultimoEnlaceVoluntario;
     if (!e || String(e.id) !== String(id)) { this.showSnackbar('Genera el enlace para verlo aquí', 'warning'); return; }
     this.showInfoModal('Enlace de ' + (e.fase === 'compromiso' ? 'compromiso' : 'curso'), this._enlaceVoluntarioHtml(this._byId(this.voluntarios, id) || {}, e.url, e.expira, e.fase));
+  },
+
+  _copiarAlPortapapeles(texto) {
+    return new Promise(resolve => {
+      const legacy = () => {
+        let ta = null;
+        try {
+          ta = document.createElement('textarea');
+          ta.value = String(texto || '');
+          ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand && document.execCommand('copy');
+          if (ta.parentNode) ta.parentNode.removeChild(ta);
+          resolve(!!ok);
+        } catch (err) {
+          if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+          resolve(false);
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(texto || '')).then(() => resolve(true)).catch(legacy);
+      } else legacy();
+    });
+  },
+
+  async reenviarEmailVoluntario(id, tipo) {
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    const fase = String(tipo || this._voluntarioFaseEnlace(v) || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
+    let res;
+    try { res = await API.enlaceVoluntario(id, fase, true); }
+    catch (err) { this._snackErr(err, 'No se pudo enviar el email'); return; }
+    const d = (res && res.data) || {};
+    if (d.token_expira_en) v.token_expira_en = d.token_expira_en;
+    if (d.fase) v.fase_enlace = d.fase;
+    if (d.renovado) v.token_alta = 'activo';
+    this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
+    if (d.email_enviado) {
+      this.showSnackbar('Email de ' + fase + ' enviado a ' + (d.email_to || v.email || 'la persona'), 'success');
+      return;
+    }
+    this.showInfoModal('Enlace de ' + fase, this._enlaceVoluntarioHtml(v, d.url || '', d.token_expira_en || '', fase, d));
+    this.showSnackbar('No se pudo enviar el email. Copia el enlace y envíalo a mano.', 'warning');
+  },
+
+  async copiarEnlaceVoluntario(id, tipo) {
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    const fase = String(tipo || this._voluntarioFaseEnlace(v) || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
+    let res;
+    try { res = await API.enlaceVoluntario(id, fase, false); }
+    catch (err) { this._snackErr(err, 'No se pudo obtener el enlace'); return; }
+    const d = (res && res.data) || {};
+    if (!d.url) { this.showSnackbar('El backend no devolvió el enlace', 'warning'); return; }
+    if (d.token_expira_en) v.token_expira_en = d.token_expira_en;
+    if (d.fase) v.fase_enlace = d.fase;
+    if (d.renovado) v.token_alta = 'activo';
+    this._ultimoEnlaceVoluntario = { id, url: d.url, expira: d.token_expira_en || '', fase };
+    const copiado = await this._copiarAlPortapapeles(d.url);
+    this.showInfoModal('Enlace de ' + fase, this._enlaceVoluntarioHtml(v, d.url, d.token_expira_en || '', fase, d));
+    this.showSnackbar(copiado ? 'Enlace de ' + fase + ' copiado' : 'No se pudo copiar automáticamente; usa el mensaje del cuadro', copiado ? 'success' : 'warning');
   },
 
   copiarTextoVoluntario() {
@@ -13897,9 +14226,10 @@ const Dashboard = {
       token_expira_en: d.token_expira_en || ''
     });
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'compromiso' };
+    const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '');
     this.viewVoluntario(id);
-    this.showInfoModal('Curso validado · enlace de compromiso', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'compromiso'));
-    this.showSnackbar('Curso validado; envía el enlace de compromiso', 'success');
+    this.showInfoModal('Curso validado · enlace de compromiso', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'compromiso', d));
+    this.showSnackbar(aviso.ok === false ? 'Curso validado, pero ' + aviso.texto : 'Curso validado. ' + aviso.texto, aviso.ok === false ? 'warning' : 'success');
   },
 
   async validarCompromisoVoluntario(id) {
@@ -13959,6 +14289,65 @@ const Dashboard = {
     this.viewVoluntario(id);
     this.showInfoModal('Enlace de ' + etiqueta + ' generado', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', fase));
     this.showSnackbar(fileId ? 'Documento archivado; enlace nuevo generado' : 'Enlace de ' + etiqueta + ' generado', 'success');
+  },
+
+  async subirDocumentoVoluntarioManual(input, id, tipo) {
+    const file = (input && input.files && input.files[0]) || null;
+    if (input) input.value = '';
+    if (!file) return;
+    const fase = String(tipo || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    const esPdf = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
+    const esImagen = /^image\//i.test(file.type || '') || /\.(jpe?g|png|webp)$/i.test(file.name || '');
+    if (!esPdf && !esImagen) { this.showSnackbar('Adjunta el documento en PDF o una imagen', 'warning'); return; }
+    if (file.size > 5 * 1024 * 1024) { this.showSnackbar('El archivo supera el máximo de 5 MB', 'warning'); return; }
+    const actual = fase === 'compromiso' ? v.file_id_doc_compromiso : v.file_id_doc_formacion;
+    if (actual) {
+      const ok = await this._confirm(
+        'Ya hay un documento de ' + fase + ' subido. ¿Sustituirlo? El anterior se archivará.',
+        'Sustituir documento',
+        'Sustituir'
+      );
+      if (!ok) return;
+    }
+    const key = 'vol-doc:' + id + ':' + fase;
+    if (!this._busyStart(key)) return;
+    this.showLoading();
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || '').replace(/^data:[^,]*,/, ''));
+        r.onerror = () => reject(new Error('No se pudo leer el archivo'));
+        r.readAsDataURL(file);
+      });
+      const res = await API.subirDocumentoVoluntarioGestor(id, fase, base64, file.name || (fase + '.pdf'), file.type || 'application/pdf');
+      const d = (res && res.data) || {};
+      if (!d.fileId) throw new Error(d.error || 'El servidor no devolvió el archivo');
+      const ahora = d.subido_en || new Date().toISOString();
+      if (fase === 'compromiso') {
+        Object.assign(v, {
+          estado: d.estado || 'COMPROMISO_PENDIENTE_VALIDACION',
+          file_id_doc_compromiso: d.fileId,
+          url_doc_compromiso_firmado: d.url || v.url_doc_compromiso_firmado || '',
+          compromiso_doc_subido_at: ahora
+        });
+      } else {
+        Object.assign(v, {
+          estado: d.estado || 'CURSO_PENDIENTE_VALIDACION',
+          file_id_doc_formacion: d.fileId,
+          url_doc_formacion_firmado: d.url || v.url_doc_formacion_firmado || '',
+          curso_doc_subido_at: ahora
+        });
+      }
+      this.viewVoluntario(id);
+      this.showSnackbar(fase === 'compromiso' ? 'Documento de compromiso subido' : 'Documento de curso subido', 'success');
+    } catch (err) {
+      this._snackErr(err, 'No se pudo subir el documento: ' + this._errMsg(err));
+    } finally {
+      this.hideLoading();
+      this._busyEnd(key);
+    }
   },
 
   showRechazarVoluntarioForm(id) {

@@ -346,9 +346,20 @@ const API = {
   async deleteVoluntario(id) { return this._post('delete-voluntario', { id }); },
   async aprobarVoluntario(id, data) { return this._post('voluntarios-aprobar', { id, ...(data || {}) }); },
   async aprobarVoluntarioDesdeForm1(data) { return this._post('voluntarios-aprobar-form1', data || {}); },
+  // Recupera el enlace actual y, si se pide, lo envía por email. No archiva
+  // documentos ni cambia de fase; solo renueva el token si había caducado.
+  async enlaceVoluntario(id, tipo, enviar) { return this._post('voluntarios-enlace', { id, tipo, enviar: !!enviar }); },
   async validarCursoVoluntario(id) { return this._post('voluntarios-validar-curso', { id }); },
   async validarCompromisoVoluntario(id) { return this._post('voluntarios-validar-compromiso', { id }); },
   async solicitarDocumentoVoluntario(id, tipo) { return this._post('voluntarios-solicitar-documento', { id, tipo }); },
+  // Subida manual desde el gestor (documento recibido por email/WhatsApp).
+  // Se guarda privado en Drive y deja la ficha pendiente de validación.
+  async subirDocumentoVoluntarioGestor(id, tipo, base64, nombre, mimeType) {
+    if (base64 && base64.length > 6800000) {
+      throw new Error('El archivo supera el tamaño máximo permitido (5MB)');
+    }
+    return this._post('voluntarios-subir-documento-gestor', { id, tipo, archivo_base64: base64, nombre, mime_type: mimeType || 'application/pdf' });
+  },
   async sincronizarForm1Voluntarios(dryRun) { return this._post('voluntarios-sincronizar-form1', dryRun ? { dry_run: true } : {}); },
   async confirmarVoluntario(id) { return this._post('voluntarios-confirmar', { id }); },
   async rechazarVoluntario(id, motivo) { return this._post('voluntarios-rechazar', { id, motivo: motivo || '' }); },
