@@ -166,6 +166,7 @@ const Dashboard = {
       familias: () => API.getFamilias(),
       adopciones: () => API.getAdopciones(),
       socios: () => API.getSocios(),
+      voluntarios: () => API.getVoluntarios(),
       blacklist: () => API.getBlacklist(),
       grupos: () => API.getGrupos(),
       actividad: () => API.getActividad()
@@ -14460,13 +14461,33 @@ const Dashboard = {
   async _qrResolverCodigo(codigo) {
     const code = this._qrNormalizarCodigo(codigo);
     if (!code) return null;
+    this._qrUltimaCargaFallida = false;
     const puedeSocios = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('socios');
     const puedeVol = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('voluntarios');
-    const claves = [];
-    if (puedeSocios && !(this._loaded && this._loaded.socios)) claves.push('socios');
-    if (puedeVol && !(this._loaded && this._loaded.voluntarios)) claves.push('voluntarios');
-    if (claves.length && typeof this._ensureListas === 'function') {
-      try { await this._ensureListas(claves, true); } catch (err) { /* best-effort */ }
+    const cargas = [];
+    if (puedeSocios && !(this._loaded && this._loaded.socios)) {
+      cargas.push((typeof this._ensureListas === 'function'
+        ? this._ensureListas(['socios'], true)
+        : Promise.resolve()).catch(() => { this._qrUltimaCargaFallida = true; }));
+    }
+    if (puedeVol && !(this._loaded && this._loaded.voluntarios)) {
+      // Carga directa: la página de voluntarios usa _loadList y _ensureListas
+      // puede no traerla en despliegues antiguos del bundle.
+      const cargarVol = async () => {
+        if (typeof this._loadList === 'function' && typeof API !== 'undefined' && API.getVoluntarios) {
+          await this._loadList('voluntarios', () => API.getVoluntarios(), true);
+          return;
+        }
+        if (typeof this._ensureListas === 'function') {
+          await this._ensureListas(['voluntarios'], true);
+        }
+      };
+      cargas.push(cargarVol().catch(() => { this._qrUltimaCargaFallida = true; }));
+    }
+    if (cargas.length) await Promise.all(cargas);
+    // Si aun no hay datos cargados (fallo de red), no confundir con "no existe".
+    if ((puedeSocios && !(this._loaded && this._loaded.socios)) || (puedeVol && !(this._loaded && this._loaded.voluntarios))) {
+      this._qrUltimaCargaFallida = true;
     }
     return this._qrBuscarEnListas(code,
       puedeSocios ? (this.socios || []) : [],
@@ -14683,18 +14704,33 @@ const Dashboard = {
     this._qrDetenerCamara();
     this._qrEstado(opts && opts.manual ? 'Buscando el carnet...' : 'QR confirmado. Comprobando el carnet...', 'ok');
     let res = null;
-    try { res = await this._qrResolverCodigo(codigo); } catch (err) { res = null; }
+    let errCarga = false;
+    try { res = await this._qrResolverCodigo(codigo); errCarga = !!this._qrUltimaCargaFallida; }
+    catch (err) { res = null; errCarga = true; }
     this._qrResolviendo = false;
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       try { navigator.vibrate(80); } catch (e) { /* ignore */ }
     }
-    this._qrMostrarResultado(res, codigo);
+    this._qrMostrarResultado(res, codigo, { cargaFallida: errCarga && !res });
   },
 
-  _qrMostrarResultado(res, codigo) {
+  _qrMostrarResultado(res, codigo, opts) {
     const cont = document.getElementById('qr-resultado');
     if (!cont) return;
     if (!res) {
+      if (opts && opts.cargaFallida) {
+        this._qrEstado('No se pudieron cargar los datos.', 'warning');
+        cont.innerHTML = `<div class="qr-result-card qr-result-card--warning">
+          <div class="qr-result-icon">${Icons.alertTriangle}</div>
+          <div class="qr-result-info">
+            <div class="qr-result-nombre">No se pudo comprobar el carnet</div>
+            <p>No se han podido cargar los datos de socios/voluntarios. Revisa la conexión y vuelve a intentarlo.</p>
+            <code class="qr-result-id">${this._esc(codigo || '')}</code>
+          </div>
+        </div>
+        <div class="qr-result-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="qrEscanearOtro">Reintentar</button></div>`;
+        return;
+      }
       this._qrEstado('Carnet no encontrado.', 'error');
       cont.innerHTML = `<div class="qr-result-card qr-result-card--error">
         <div class="qr-result-icon">${Icons.alertTriangle}</div>
