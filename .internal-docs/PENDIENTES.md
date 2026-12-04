@@ -184,7 +184,7 @@ npm run smoke:contract -- --json \
 - [x] Pasada UI/UX de Socios y Voluntariado: hubs, listados con avatar y sin email duplicado, ficha por secciones y formularios agrupados; CSS `personas-*`, 2×2 hasta 1199 px y `prefers-reduced-motion`.
 - [x] `npm test` **1549 (1548 pass, 1 skip, 0 fail)**; `tests/diseno.test.js` 49/49; revisión en demo a 1280/768/375/320 sin overflow.
 - [x] **Backend:** la implementación activa sirve la **versión 158** y su `Code.gs`, `Voluntarios.gs`, `WebPublicaciones.gs` y `Push.gs` coinciden con los locales; no se tocaron `Config.gs`, `Auth.gs`, `Roles.gs` ni `DataFilter.gs`.
-- [x] **Frontend v527:** commits de v526 y de caché en `main`; GitHub Pages sirve v527. Botón QR visible, modal y cámara operativos, consulta manual con «Carnet no encontrado», y hubs/listados de Socios y Voluntariado sin errores de consola ni overflow.
+- [x] **Frontend v527:** commits de v526 y de caché en `main`; GitHub Pages sirve v527. Botón QR visible, modal y cámara operativos, consulta manual con «Carnet no encontrado», y hubs/listados de Socios y Voluntariado sin errores de consola ni overflow. Verificado también a 375×812 y 320×568 con Playwright: QR visible y modal operativo en ambos anchos; cámara no validada en headless.
 - [x] **Capítulo 10 grabado (2026-12-04):** `videotutorial/gn-tutorial-10-voluntariado.mp4` (197,15 s), guion, voz, SRT y copia en `curso-v1/`. Dos fichas TUT creadas y eliminadas; sin errores de página. `npm test` 1435 (1434 pass, 1 skip).
 
 **Pendiente (solo decisión de limpieza)**
