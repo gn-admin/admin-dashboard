@@ -175,7 +175,7 @@ npm run smoke:contract -- --json \
 - [x] Tests locales: backend 46/46 (incluye vacío, tipo no permitido, tamaño y fase incorrecta), rutas 14/14 y frontend 25/25. Antes de retirar el demo: `npm test` 1446/1447; después: **1435 (1434 pass, 1 skip, 0 fail)**.
 - [x] **E2E de API (2026-12-04):** `e2e/voluntariado-real.e2e.mjs` pasa completo contra el Web App publicado, incluida la subida manual, la sustitución por imagen y la limpieza de las fichas temporales.
 - [x] **E2E de interfaz (2026-12-04):** `e2e/voluntariado-ui-local.e2e.mjs` pasa con el gestor local contra el backend real: subir curso a mano, sustituirlo, validar curso, subir compromiso a mano y activar. Sin errores de JavaScript.
-- [ ] **Frontend:** desplegar este repo para que GitHub Pages sirva el botón «Subir a mano» (sigue en v508; local v522). Para grabar con `npm run dev` ya está listo.
+- [x] **Frontend desplegado (2026-12-04):** GitHub Pages sirve el botón «Subir a mano» (v522, commit 70018f4; hoy v524 con el carnet QR, commit d301859). Antes estaba en v508.
 - [x] **Capítulo 10 grabado (2026-12-04):** `videotutorial/gn-tutorial-10-voluntariado.mp4` (197,15 s), guion, voz, SRT y copia en `curso-v1/`. Dos fichas TUT creadas y eliminadas; sin errores de página. `npm test` 1435 (1434 pass, 1 skip).
 
 **Pendiente (solo decisión de limpieza)**
