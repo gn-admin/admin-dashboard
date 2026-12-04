@@ -1,6 +1,6 @@
 # Despliegue del lote `.gs` y rollback
 
-> **Estado:** preparado y **no ejecutado**. El lote actual ya está desplegado; este runbook sirve para repetir el despliegue con seguridad, verificar el contrato y volver a la versión anterior si el gate falla.
+> **Estado (2026-12-04):** el lote actual está desplegado en la **versión 158**; su contenido coincide con `Code.gs`, `Voluntarios.gs`, `WebPublicaciones.gs` y `Push.gs` locales. No se creó versión nueva porque no había cambios de contenido. Las comprobaciones funcionales y el gate siguen pendientes de token. Este runbook sirve para repetir el despliegue con seguridad, verificar el contrato y volver a la versión anterior si el gate falla.
 >
 > **Sin secretos:** aquí se usan `<DEPLOY_ID>`, `<VERSION>`, `<COMMIT>` y `<API_URL>`. Los valores reales viven en `.env`, en las propiedades del script o en `.internal-docs/`, nunca en este documento ni en capturas.
 >

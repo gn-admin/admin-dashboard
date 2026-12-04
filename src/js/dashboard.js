@@ -12941,7 +12941,7 @@ const Dashboard = {
             pills: [this._screenPill(solicitudes, solicitudes === 1 ? 'solicitud' : 'solicitudes', solicitudes ? 'warn' : 'live'), this._screenPill(activos, activos === 1 ? 'activo' : 'activos', activos ? 'live' : ''), this._screenPill(historico, 'histórico')]
           })}
           <div class="stats-grid screen-stats" style="margin-bottom:20px">
-            <a class="stat-card screen-stat" href="#socios-solicitudes" style="text-decoration:none;color:inherit">
+            <a class="stat-card screen-stat screen-stat--amber" href="#socios-solicitudes" style="text-decoration:none;color:inherit">
               <div class="stat-card-icon orange">${Icons.fileText}</div>
               <div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudes}</div><div class="stat-card-change">Pendientes de revisión</div></div>
             </a>
@@ -12949,13 +12949,13 @@ const Dashboard = {
               <div class="stat-card-icon blue">${Icons.checkCircle}</div>
               <div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Socios dados de alta</div></div>
             </a>
-            <a class="stat-card screen-stat" href="#socios-historico" style="text-decoration:none;color:inherit">
-              <div class="stat-card-icon green">${Icons.clock}</div>
+            <a class="stat-card screen-stat screen-stat--gray" href="#socios-historico" style="text-decoration:none;color:inherit">
+              <div class="stat-card-icon">${Icons.clock}</div>
               <div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">${rechazados} ${rechazados === 1 ? 'rechazado' : 'rechazados'} · ${bajas} ${bajas === 1 ? 'baja' : 'bajas'}</div></div>
             </a>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-bottom:20px">
+          <div class="personas-hub">
             <div class="card">
               <div class="card-header"><h3 style="margin:0">Distribución</h3></div>
               <div class="card-body" style="padding:16px">${distBars}</div>
@@ -12963,15 +12963,15 @@ const Dashboard = {
             <div class="card">
               <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
               <div class="card-body" style="padding:16px">
-                <div style="display:grid;grid-template-columns:1fr;gap:10px">
+                <div class="personas-quick">
                   ${quick.map(q => `
-                    <a href="${q.href}" style="display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white)">
-                      <span style="width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
-                      <span style="min-width:0;flex:1">
-                        <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.tone==='warn'?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
-                        <span style="display:block;font-size:.8rem;color:var(--gray-500);margin-top:1px">${this._esc(q.desc)}</span>
+                    <a href="${q.href}" class="personas-quick-link">
+                      <span class="personas-quick-icon" aria-hidden="true">${q.icon}</span>
+                      <span class="personas-quick-text">
+                        <span class="personas-quick-title">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.tone==='warn'?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
+                        <span class="personas-quick-desc">${this._esc(q.desc)}</span>
                       </span>
-                      <span style="color:var(--gray-400)">${Icons.chevronRight}</span>
+                      <span class="personas-quick-arrow" aria-hidden="true">${Icons.chevronRight}</span>
                     </a>`).join('')}
                 </div>
               </div>
@@ -12983,12 +12983,12 @@ const Dashboard = {
               <div><h3 style="margin:0">Solicitudes recientes</h3><div style="font-size:.82rem;color:var(--gray-500);margin-top:2px">Últimas solicitudes pendientes de revisión</div></div>
               <a href="#socios-solicitudes" class="btn btn-outline-green btn-sm">Ver todas</a>
             </div>
-            <div class="card-body-flush">
-              ${ultimas.length ? `<table class="data-table"><thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${ultimas.map(s => {
+                          <div class="card-body-flush">
+              ${ultimas.length ? `<table class="data-table personas-table"><thead><tr><th scope="col">Solicitante</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${ultimas.map(s => {
                 const info = this._socioEstadoInfo(estadoDe(s));
                 const fecha = this._fmtFecha(s.fecha_solicitud || s.fecha_registro || s.fecha_creacion || '');
-                return `<tr role="button" tabindex="0" data-action="viewSocio" data-arg0="${this._esc(s.id)}" style="cursor:pointer"><td data-label="Nombre"><span style="font-weight:600">${this._esc(s.nombre || '—')}</span></td><td data-label="Email">${this._esc(s.email || '—')}</td><td data-label="Fecha">${this._esc(fecha || '—')}</td><td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td></tr>`;
-              }).join('')}</tbody></table>` : '<div class="table-empty" style="padding:24px">No hay solicitudes pendientes.</div>'}
+                return `<tr role="button" tabindex="0" data-action="viewSocio" data-arg0="${this._esc(s.id)}" style="cursor:pointer"><td class="personas-name-cell" data-label="Solicitante"><div class="personas-name-cell-inner"><span class="personas-avatar personas-avatar--sm" aria-hidden="true">${this._esc(this._inicialesNombre(s.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(s.nombre || '—')}</span><span class="personas-name-sub">${this._esc(s.email || 'Sin email')}</span></span></div></td><td data-label="Fecha">${this._esc(fecha || '—')}</td><td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td></tr>`;
+              }).join('')}</tbody></table>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin solicitudes pendientes</h3><p>Cuando alguien solicite el alta, aparecerá aquí para revisarla.</p><a class="btn btn-outline-green btn-sm" href="#socios-activos">Ver socios activos</a></div>`}
             </div>
           </div>
         </div>
@@ -13011,12 +13011,13 @@ const Dashboard = {
     visibles = visibles.slice().sort((a,b)=>String(b.fecha_solicitud||b.fecha_registro||b.fecha_creacion||'').localeCompare(String(a.fecha_solicitud||a.fecha_registro||a.fecha_creacion||'')));
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('socios');
     const nuevaLbl = grupoPedido === 'solicitudes' ? 'Nueva solicitud' : 'Nuevo socio';
+    const sinResultados = base.length > 0 && visibles.length === 0;
     const filas = visibles.map(s => {
       const est = estadoDe(s);
       const info = this._socioEstadoInfo(est);
       const fecha = this._fmtFecha(s.fecha_solicitud || s.fecha_registro || s.fecha_alta || s.fecha_creacion || '');
       return `<tr role="button" tabindex="0" data-action="viewSocio" data-arg0="${this._esc(s.id)}" style="cursor:pointer">
-        <td class="personas-name-cell" data-label="Nombre"><div style="display:flex;align-items:center;gap:10px"><span style="width:34px;height:34px;border-radius:50%;background:var(--gray-100);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.82rem;flex-shrink:0">${this._esc(this._inicialesNombre(s.nombre))}</span><span style="min-width:0"><span style="display:block;font-weight:600;color:var(--gray-900)">${this._esc(s.nombre || '—')}</span><span style="display:block;font-size:.78rem;color:var(--gray-500)">${this._esc(s.email || 'Sin email')}</span></span></div></td>
+        <td class="personas-name-cell" data-label="Nombre"><div class="personas-name-cell-inner"><span class="personas-avatar" aria-hidden="true">${this._esc(this._inicialesNombre(s.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(s.nombre || '—')}</span><span class="personas-name-sub">${this._esc(s.email || 'Sin email')}</span></span></div></td>
         <td data-label="Teléfono">${this._esc(s.telefono || '—')}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td>
         <td data-label="Fecha">${this._esc(fecha || '—')}</td>
@@ -13035,16 +13036,16 @@ const Dashboard = {
           ${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showSocioForm" data-arg0="" data-arg1="${this._esc(grupoPedido)}">${Icons.plus} ${nuevaLbl}</button>` : ''}
         </div>
         <div class="filters-bar screen-toolbar">
-          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar por nombre, email o DNI" placeholder="Buscar por nombre, email o DNI..." value="${this._esc(this._currentSocioSearch || '')}" data-input="onSociosSearchInput"></div>
+          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Buscar por nombre, email o DNI" placeholder="Buscar por nombre, email o DNI..." value="${this._esc(this._currentSocioSearch || '')}" data-input="onSociosSearchInput" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
           <div class="filter-row"><select aria-label="Filtrar por estado" data-change="onSocioEstadoFilterChange" data-cpass="el">
             ${etiquetas.map(([v,t,n]) => `<option value="${v}" ${f===v?'selected':''}>${this._esc(t)} (${n})</option>`).join('')}
           </select></div>
         </div>
         <div id="socios-form-container"></div>
-        <div class="card"><div class="card-body-flush"><table class="data-table">
+        <div class="card"><div class="card-body-flush"><table class="data-table personas-table">
           <thead><tr><th scope="col">Socio</th><th scope="col">Teléfono</th><th scope="col">Estado</th><th scope="col">Fecha</th></tr></thead>
-          <tbody>${filas || `<tr><td colspan="4" class="table-empty">No hay registros en esta sección.</td></tr>`}
-            <tr data-role="socios-no-results" style="display:none"><td colspan="4"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
+          <tbody>${filas}${!base.length ? `<tr><td colspan="4"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin socios en esta sección</h3><p>Todavía no hay registros que mostrar aquí.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showSocioForm" data-arg0="" data-arg1="${this._esc(grupoPedido)}">${Icons.plus} ${nuevaLbl}</button>` : ''}</div></td></tr>` : ''}
+            <tr data-role="socios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="4"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetSociosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
       </div>
@@ -13054,15 +13055,21 @@ const Dashboard = {
 
   onSociosSearchInput(input) { this._debounceFilter(input, () => { this._currentSocioSearch = String(input && input.value || ''); this.filterSocios(input); }); },
   onSocioEstadoFilterChange(el) { this._currentSocioFilter = (el && el.value) || 'all'; this.renderSocios(this._sociosEl(), undefined); },
+  resetSociosFiltros() {
+    this._currentSocioFilter = 'all';
+    this._currentSocioSearch = '';
+    this.renderSocios(this._sociosEl(), undefined);
+  },
   filterSocios(input) {
     const q = String(input?.value || '').toLowerCase().trim();
     this._currentSocioSearch = q;
     const cont = this._sociosEl()?.querySelector('.page-list-container');
     if (!cont) return;
     let visibles = 0;
-    cont.querySelectorAll('.data-table tbody tr[data-action="viewSocio"]').forEach(tr => { const ok = !q || (tr.textContent || '').toLowerCase().includes(q); tr.style.display = ok ? '' : 'none'; if (ok) visibles++; });
+    const filas = cont.querySelectorAll('.data-table tbody tr[data-action="viewSocio"]');
+    filas.forEach(tr => { const ok = !q || (tr.textContent || '').toLowerCase().includes(q); tr.style.display = ok ? '' : 'none'; if (ok) visibles++; });
     const vacio = cont.querySelector('[data-role="socios-no-results"]');
-    if (vacio) vacio.style.display = (q && visibles === 0) ? '' : 'none';
+    if (vacio) vacio.style.display = (q && visibles === 0 && filas.length) ? '' : 'none';
     const count = cont.querySelector('.response-count');
     if (count) count.textContent = visibles + (visibles === 1 ? ' registro' : ' registros');
   },
@@ -13073,11 +13080,18 @@ const Dashboard = {
     const estadoActual = isEdit ? this._socioEstado(data) : (g === 'solicitudes' ? 'SOLICITUD' : 'ACTIVO');
     const fotoPreview = data?.foto ? `<img src="${this._esc(data.foto)}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--primary);margin-bottom:8px;display:block">` : '';
     this._renderForm(this._sociosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar socio' : (estadoActual === 'SOLICITUD' ? 'Nueva solicitud de socio' : 'Nuevo socio')}</h3><form data-submit="saveSocio" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}" data-sarg2="${this._esc(g)}">
-      <div class="form-group"><label for="so-foto">Foto</label>${fotoPreview}<input type="file" id="so-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="so-foto-preview"><div id="so-foto-preview"></div></div>
-      <div class="form-row"><div class="form-group"><label for="so-nombre">Nombre *</label><input type="text" id="so-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="so-email">Email</label><input type="email" id="so-email" value="${this._esc(data?.email||'')}"></div></div>
-      <div class="form-row"><div class="form-group"><label for="so-telefono">Teléfono</label><input type="text" id="so-telefono" value="${this._esc(data?.telefono||'')}"></div><div class="form-group"><label for="so-dni">DNI/NIE</label><input type="text" id="so-dni" value="${this._esc(data?.dni||data?.dni_nie||'')}"></div></div>
-      <div class="form-row"><div class="form-group"><label for="so-cuota">Cuota (€/año)</label><input type="text" id="so-cuota" value="${this._esc(data?.cuota||'')}" placeholder="Ej: 30"></div><div class="form-group"><label for="so-ultimo-pago">Último pago</label><input type="date" id="so-ultimo-pago" value="${this._esc(data?.ultimo_pago||'')}"></div></div>
-      <div class="form-group"><label for="so-notas">Notas</label><textarea id="so-notas" rows="3" placeholder="Notas sobre el socio">${this._esc(data?.notas||data?.anotacion||'')}</textarea></div>
+      <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
+        <div class="form-group"><label for="so-foto">Foto</label>${fotoPreview}<input type="file" id="so-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="so-foto-preview"><p class="personas-form-hint">Opcional. Se recorta a un tamaño cuadrado para el carnet.</p><div id="so-foto-preview"></div></div>
+        <div class="form-row"><div class="form-group"><label for="so-nombre">Nombre *</label><input type="text" id="so-nombre" value="${this._esc(data?.nombre||'')}" autocomplete="name" required></div><div class="form-group"><label for="so-email">Email</label><input type="email" id="so-email" value="${this._esc(data?.email||'')}" autocomplete="email" inputmode="email"></div></div>
+        <div class="form-row"><div class="form-group"><label for="so-telefono">Teléfono</label><input type="text" id="so-telefono" value="${this._esc(data?.telefono||'')}" autocomplete="tel" inputmode="tel"></div><div class="form-group"><label for="so-dni">DNI/NIE</label><input type="text" id="so-dni" value="${this._esc(data?.dni||data?.dni_nie||'')}" autocomplete="off" autocapitalize="characters" spellcheck="false"></div></div>
+      </div>
+      <div class="personas-form-section"><div class="personas-form-section-title">Membresía</div>
+        <div class="form-row"><div class="form-group"><label for="so-cuota">Cuota (€/año)</label><input type="text" id="so-cuota" value="${this._esc(data?.cuota||'')}" placeholder="Ej: 30" inputmode="decimal"></div><div class="form-group"><label for="so-ultimo-pago">Último pago</label><input type="date" id="so-ultimo-pago" value="${this._esc(data?.ultimo_pago||'')}"></div></div>
+        <p class="personas-form-hint">${estadoActual === 'SOLICITUD' ? 'Se guardará como solicitud pendiente de revisión.' : (estadoActual === 'ACTIVO' ? 'Se guardará como socio activo.' : 'El estado se conserva al editar la ficha.')}</p>
+      </div>
+      <div class="personas-form-section"><div class="personas-form-section-title">Notas</div>
+        <div class="form-group"><label for="so-notas">Notas</label><textarea id="so-notas" rows="3" placeholder="Notas sobre el socio">${this._esc(data?.notas||data?.anotacion||'')}</textarea></div>
+      </div>
       <input type="hidden" id="so-estado" value="${this._esc(estadoActual)}">
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._sociosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
     </form></div>`);
@@ -13145,8 +13159,8 @@ const Dashboard = {
     const est = this._socioEstado(s);
     const info = this._socioEstadoInfo(est);
     const fotoHero = s.foto
-      ? `<img src="${this._esc(s.foto)}" alt="${this._esc(s.nombre)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--primary);flex-shrink:0" loading="lazy" decoding="async">`
-      : `<div style="width:72px;height:72px;border-radius:50%;background:var(--gray-100);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:var(--primary);flex-shrink:0">${this._esc(this._inicialesNombre(s.nombre))}</div>`;
+      ? `<img src="${this._esc(s.foto)}" alt="${this._esc(s.nombre)}" class="personas-avatar personas-avatar--lg" style="object-fit:cover;display:block;border:1px solid var(--gray-200)" loading="lazy" decoding="async">`
+      : `<div class="personas-avatar personas-avatar--lg" aria-hidden="true">${this._esc(this._inicialesNombre(s.nombre))}</div>`;
     const cuotaEstado = typeof this._cuotaEstado === 'function' ? this._cuotaEstado(s) : null;
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('socios');
     const acciones = [];
@@ -13174,18 +13188,23 @@ const Dashboard = {
           <div class="personas-contacto" style="font-size:.82rem;color:var(--gray-500)">${this._esc(s.email||'')}${s.telefono?`<span class="personas-contacto-tel">${this._esc(s.telefono)}</span>`:''}</div>
         </div>
       </div>
-      <div class="detail-section detail-section--fields"><div class="detail-section-title">Información del socio</div>
+      <div class="detail-section detail-section--fields"><div class="detail-section-title">Contacto</div>
         <div class="detail-field"><div class="detail-question">Nombre</div><div class="detail-answer">${this._esc(s.nombre||'—')}</div></div>
         <div class="detail-field"><div class="detail-question">Email</div><div class="detail-answer">${this._esc(s.email||'—')}</div></div>
         <div class="detail-field"><div class="detail-question">Teléfono</div><div class="detail-answer">${this._esc(s.telefono||'—')}</div></div>
         <div class="detail-field"><div class="detail-question">DNI/NIE</div><div class="detail-answer">${this._esc(s.dni||s.dni_nie||'—')}</div></div>
+      </div>
+      <div class="detail-section detail-section--fields"><div class="detail-section-title">Membresía</div>
         <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></div></div>
         <div class="detail-field"><div class="detail-question">Cuota</div><div class="detail-answer">${this._esc(s.cuota||'—')}${s.cuota ? ' €/año' : ''}</div></div>
         <div class="detail-field"><div class="detail-question">Último pago</div><div class="detail-answer">${s.ultimo_pago ? this._fmtFecha(s.ultimo_pago) : '—'}</div></div>
+        <div class="detail-field"><div class="detail-question">ID Carnet</div><div class="detail-answer" style="font-family:monospace;font-size:13px">${this._esc(s.carnet_id||'Sin generar')}</div></div>
+      </div>
+      <div class="detail-section detail-section--fields"><div class="detail-section-title">Fechas</div>
+        <div class="detail-field"><div class="detail-question">Fecha registro</div><div class="detail-answer">${s.fecha_registro ? this._fmtFecha(s.fecha_registro) : '—'}</div></div>
         <div class="detail-field"><div class="detail-question">Fecha solicitud</div><div class="detail-answer">${s.fecha_solicitud ? this._fmtFecha(s.fecha_solicitud) : '—'}</div></div>
         <div class="detail-field"><div class="detail-question">Fecha alta</div><div class="detail-answer">${s.fecha_alta ? this._fmtFecha(s.fecha_alta) : '—'}</div></div>
         <div class="detail-field"><div class="detail-question">Fecha baja</div><div class="detail-answer">${s.fecha_baja ? this._fmtFecha(s.fecha_baja) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">ID Carnet</div><div class="detail-answer" style="font-family:monospace;font-size:13px">${this._esc(s.carnet_id||'Sin generar')}</div></div>
       </div>
       <div class="detail-section"><div class="detail-section-title">Notas</div>
         <div class="detail-field"><div class="detail-answer">${(s.notas || s.anotacion) ? this._esc(s.notas || s.anotacion).replace(/\n/g,'<br>') : '—'}</div></div>
@@ -13488,14 +13507,14 @@ const Dashboard = {
             sub: 'Controla el proceso completo: solicitud, curso, compromiso, alta e histórico.',
             pills: [this._screenPill(solicitudesPendientes, solicitudesPendientes === 1 ? 'solicitud pendiente' : 'solicitudes pendientes', solicitudesPendientes ? 'warn' : 'live'), this._screenPill(activos, activos === 1 ? 'activo' : 'activos', activos ? 'live' : ''), this._screenPill(historicoN, 'histórico')]
           })}
-          <div class="stats-grid screen-stats" style="margin-bottom:20px">
+          <div class="stats-grid screen-stats screen-stats--4" style="margin-bottom:20px">
             <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>
             <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cursoPend}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat screen-stat--blue" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${compPend}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-bottom:20px">
+          <div class="personas-hub">
             <div class="card">
               <div class="card-header"><h3 style="margin:0">Embudo de voluntariado</h3></div>
               <div class="card-body" style="padding:16px">${distBars}</div>
@@ -13503,15 +13522,15 @@ const Dashboard = {
             <div class="card">
               <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
               <div class="card-body" style="padding:16px">
-                <div style="display:grid;grid-template-columns:1fr;gap:10px">
+                <div class="personas-quick">
                   ${quick.map(q => `
-                    <a href="${q.href}" style="display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--gray-200);border-radius:12px;text-decoration:none;color:inherit;background:var(--white)">
-                      <span style="width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--gray-50);color:var(--primary);flex-shrink:0">${q.icon}</span>
-                      <span style="min-width:0;flex:1">
-                        <span style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gray-900)">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.warn?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
-                        <span style="display:block;font-size:.8rem;color:var(--gray-500);margin-top:1px">${this._esc(q.desc)}</span>
+                    <a href="${q.href}" class="personas-quick-link">
+                      <span class="personas-quick-icon" aria-hidden="true">${q.icon}</span>
+                      <span class="personas-quick-text">
+                        <span class="personas-quick-title">${this._esc(q.label)} ${q.n ? `<span class="estado-badge ${q.warn?'pendiente':'en_proceso'}" style="font-size:.72rem">${q.n}</span>` : ''}</span>
+                        <span class="personas-quick-desc">${this._esc(q.desc)}</span>
                       </span>
-                      <span style="color:var(--gray-400)">${Icons.chevronRight}</span>
+                      <span class="personas-quick-arrow" aria-hidden="true">${Icons.chevronRight}</span>
                     </a>`).join('')}
                 </div>
               </div>
@@ -13524,12 +13543,12 @@ const Dashboard = {
               <a href="#voluntarios-solicitudes" class="btn btn-outline-green btn-sm">Ver todas</a>
             </div>
             <div class="card-body-flush">
-              ${recientesSolicitud.length ? `<table class="data-table"><thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Fecha</th><th scope="col">Origen</th><th scope="col">Estado</th></tr></thead><tbody>${recientesSolicitud.map(it => {
+              ${recientesSolicitud.length ? `<table class="data-table personas-table"><thead><tr><th scope="col">Solicitante</th><th scope="col">Fecha</th><th scope="col">Origen</th><th scope="col">Estado</th></tr></thead><tbody>${recientesSolicitud.map(it => {
                 const manual = it.origen === 'manual';
                 const fecha = it.fecha ? this._fmtFecha(it.fecha) : '—';
                 const origen = manual ? '<span class="estado-badge en_proceso" style="font-size:.68rem">Manual</span>' : '<span class="estado-badge elegida" style="font-size:.68rem">Formulario</span>';
-                return `<tr role="button" tabindex="0" data-action="${manual ? 'viewVoluntario' : 'notifGo'}" data-arg0="${this._esc(manual ? it.id : 'voluntarios-solicitudes')}" style="cursor:pointer"><td data-label="Nombre"><span style="font-weight:600">${this._esc(it.nombre)}</span></td><td data-label="Email">${this._esc(it.email || '—')}</td><td data-label="Fecha">${this._esc(fecha)}</td><td data-label="Origen">${origen}</td><td data-label="Estado"><span class="estado-badge pendiente">Pendiente</span></td></tr>`;
-              }).join('')}</tbody></table>` : '<div class="table-empty" style="padding:24px">No hay solicitudes pendientes.</div>'}
+                return `<tr role="button" tabindex="0" data-action="${manual ? 'viewVoluntario' : 'notifGo'}" data-arg0="${this._esc(manual ? it.id : 'voluntarios-solicitudes')}" style="cursor:pointer"><td class="personas-name-cell" data-label="Solicitante"><div class="personas-name-cell-inner"><span class="personas-avatar personas-avatar--sm" aria-hidden="true">${this._esc(this._inicialesNombre(it.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(it.nombre)}</span><span class="personas-name-sub">${this._esc(it.email || 'Sin email')}</span></span></div></td><td data-label="Fecha">${this._esc(fecha)}</td><td data-label="Origen">${origen}</td><td data-label="Estado"><span class="estado-badge pendiente">Pendiente</span></td></tr>`;
+              }).join('')}</tbody></table>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin solicitudes pendientes</h3><p>Las altas del formulario y las manuales aparecerán aquí para revisarlas.</p><a class="btn btn-outline-green btn-sm" href="#voluntarios-curso">Ver fase de curso</a></div>`}
             </div>
           </div>
         </div>
@@ -13566,8 +13585,7 @@ const Dashboard = {
       const enlaceAcciones = this._voluntarioEnlaceAccionesHtml(v);
       const busqueda = this._esc([v.nombre, v.email, this._voluntarioSeccion(v), v.dni_nie, info.label].join(' '));
       return `<tr role="button" tabindex="0" data-action="viewVoluntario" data-vol-row="1" data-vol-search="${busqueda}" data-arg0="${this._esc(v.id)}" style="cursor:pointer">
-        <td data-label="Nombre"><span style="font-weight:600">${this._esc(v.nombre)}</span>${v.recurrente ? ' <span class="estado-badge elegida" title="Mismo DNI con otra ficha">Recurrente</span>' : ''}</td>
-        <td data-label="Email">${this._esc(v.email || '—')}</td>
+        <td class="personas-name-cell" data-label="Nombre"><div class="personas-name-cell-inner"><span class="personas-avatar" aria-hidden="true">${this._esc(this._inicialesNombre(v.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(v.nombre)}</span><span class="personas-name-sub">${this._esc(v.email || 'Sin email')}${v.recurrente ? ' · Recurrente' : ''}</span></span></div></td>
         <td data-label="Sección">${this._esc(this._voluntarioSeccion(v))}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></td>
         <td data-label="Documento">${this._esc(this._voluntarioDocumentoResumen(v))}</td>
@@ -13576,6 +13594,9 @@ const Dashboard = {
       </tr>`;
     }).join('');
     const porValidarBase = base.filter(v => ['CURSO_PENDIENTE_VALIDACION', 'COMPROMISO_PENDIENTE_VALIDACION'].indexOf(estadoDe(v)) !== -1).length;
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
+    const puedeCrear = puedeEditar && grupoPedido !== 'historico';
+    const sinResultados = base.length > 0 && visibles.length === 0;
     const pillsGrupo = [this._screenPill(base.length, base.length === 1 ? 'ficha' : 'fichas')];
     if (pendientes) pillsGrupo.push(this._screenPill(pendientes, pendientes === 1 ? 'pendiente' : 'pendientes', 'warn'));
     if (porValidarBase) pillsGrupo.push(this._screenPill(porValidarBase, 'por validar'));
@@ -13588,17 +13609,17 @@ const Dashboard = {
           sub: grupoDef.sub,
           pills: pillsGrupo
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span>${puedeCrear ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button></div>` : ''}</div>
         <div class="filters-bar screen-toolbar">
-          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar por nombre, email, DNI o sección" placeholder="Buscar por nombre, email, DNI o sección..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput"></div>
+          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Buscar por nombre, email, DNI o sección" placeholder="Buscar por nombre, email, DNI o sección..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
           <div class="filter-row"><select aria-label="Filtrar por estado del voluntariado" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
             ${etiquetas.map(([valor, texto, n]) => `<option value="${valor}" ${f === valor ? 'selected' : ''}>${this._esc(texto)} (${n})</option>`).join('')}
           </select></div>
         </div>
-        <div class="card"><div class="card-body-flush"><table class="data-table">
-          <thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">Sección / Área</th><th scope="col">Estado</th><th scope="col">Documento</th>${conEnlace ? '<th scope="col">Enlace</th>' : ''}<th scope="col">Alta</th></tr></thead>
-          <tbody>${filas || `<tr><td colspan="${conEnlace ? 7 : 6}" class="table-empty">No hay fichas en esta fase.</td></tr>`}
-            <tr data-role="voluntarios-no-results" style="display:none"><td colspan="${conEnlace ? 7 : 6}"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
+        <div class="card"><div class="card-body-flush"><table class="data-table personas-table">
+          <thead><tr><th scope="col">Voluntario/a</th><th scope="col">Sección / Área</th><th scope="col">Estado</th><th scope="col">Documento</th>${conEnlace ? '<th scope="col">Enlace</th>' : ''}<th scope="col">Alta</th></tr></thead>
+          <tbody>${filas}${!base.length ? `<tr><td colspan="${conEnlace ? 6 : 5}"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin fichas en esta fase</h3><p>Cuando haya personas en este punto del proceso aparecerán aquí.</p>${puedeCrear ? `<button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button>` : ''}</div></td></tr>` : ''}
+            <tr data-role="voluntarios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="${conEnlace ? 6 : 5}"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
       </div>
@@ -13675,8 +13696,7 @@ const Dashboard = {
       const nAcciones = puedeEditar ? 3 : 1;
       const accionesCls = nAcciones === 3 ? ' personas-row-actions--3' : (nAcciones === 1 ? ' personas-row-actions--1' : '');
       return `<tr data-vol-row="1" data-vol-search="${this._esc([i.nombre, i.email, i.dni].join(' '))}">
-        <td class="personas-name-cell" data-label="Nombre"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:600">${this._esc(i.nombre)}</span>${origen}</div></td>
-        <td class="personas-email-cell" data-label="Email">${this._esc(i.email || '—')}</td>
+        <td class="personas-name-cell" data-label="Nombre"><div class="personas-name-cell-inner"><span class="personas-avatar" aria-hidden="true">${this._esc(this._inicialesNombre(i.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(i.nombre)}</span><span class="personas-name-sub">${this._esc(i.email || 'Sin email')}</span></span></div><div style="margin-top:6px">${origen}</div></td>
         <td data-label="DNI">${this._esc(i.dni || '—')}${i.origen === 'manual' && !i.dni ? ' <span class="estado-badge pendiente" style="font-size:.66rem">Falta DNI</span>' : ''}</td>
         <td data-label="Fecha">${this._esc(fecha)}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${cls}">${this._esc(label)}</span></td>
@@ -13693,15 +13713,15 @@ const Dashboard = {
         })}
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span>${puedeEditar ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nueva solicitud</button></div>` : ''}</div>
         <div class="filters-bar screen-toolbar">
-          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar por nombre, email o DNI" placeholder="Buscar por nombre, email o DNI..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput"></div>
+          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Buscar por nombre, email o DNI" placeholder="Buscar por nombre, email o DNI..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
           <div class="filter-row"><select aria-label="Filtrar por estado" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
             ${etiquetas.map(([v,t,n]) => `<option value="${v}" ${f===v?'selected':''}>${this._esc(t)} (${n})</option>`).join('')}
           </select></div>
         </div>
-        <div class="card"><div class="card-body-flush"><table class="data-table">
-          <thead><tr><th scope="col">Nombre</th><th scope="col">Email</th><th scope="col">DNI</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
-          <tbody>${filas || '<tr><td colspan="6" class="table-empty">No hay solicitudes pendientes.</td></tr>'}
-            <tr data-role="voluntarios-no-results" style="display:none"><td colspan="6"><div class="empty-state" role="status" style="padding:20px"><h3 style="margin:0">Sin resultados</h3><p style="margin:4px 0 0">Prueba con otro nombre, email o DNI.</p></div></td></tr>
+        <div class="card"><div class="card-body-flush"><table class="data-table personas-table">
+          <thead><tr><th scope="col">Solicitante</th><th scope="col">DNI</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+          <tbody>${filas}${!base.length ? `<tr><td colspan="5"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin solicitudes pendientes</h3><p>Las solicitudes abiertas del formulario y las altas manuales aparecerán aquí.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nueva solicitud</button>` : ''}</div></td></tr>` : ''}
+            <tr data-role="voluntarios-no-results" style="display:${base.length > 0 && visibles.length === 0 ? '' : 'none'}"><td colspan="5"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
       </div>
@@ -13723,14 +13743,15 @@ const Dashboard = {
     const cont = page && page.querySelector('.page-list-container');
     if (!cont) return;
     let visibles = 0;
-    cont.querySelectorAll('.data-table tbody tr[data-vol-row], .data-table tbody tr[data-action="viewVoluntario"]').forEach(tr => {
+    const filas = cont.querySelectorAll('.data-table tbody tr[data-vol-row], .data-table tbody tr[data-action="viewVoluntario"]');
+    filas.forEach(tr => {
       const texto = tr.dataset.volSearch !== undefined ? tr.dataset.volSearch : (tr.textContent || '');
       const ok = !q || String(texto).toLowerCase().includes(q);
       tr.style.display = ok ? '' : 'none';
       if (ok) visibles++;
     });
     const vacio = cont.querySelector('[data-role="voluntarios-no-results"]');
-    if (vacio) vacio.style.display = (q && visibles === 0) ? '' : 'none';
+    if (vacio) vacio.style.display = (q && visibles === 0 && filas.length) ? '' : 'none';
     const count = cont.querySelector('.response-count');
     if (count) count.textContent = visibles + (visibles === 1 ? ' registro' : ' registros');
   },
@@ -13741,18 +13762,30 @@ const Dashboard = {
     this.renderVoluntarios(cont || this._voluntariosEl());
   },
 
+  resetVoluntariosFiltros() {
+    this._currentVoluntarioFilter = 'all';
+    this._currentVoluntarioSearch = '';
+    this.renderVoluntarios(this._voluntariosEl(), undefined);
+  },
+
   showVoluntarioForm(data) {
     const isEdit = !!(data && data.id);
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar ficha de voluntariado' : 'Nueva ficha de voluntariado'}</h3>
       <form data-submit="saveVoluntario" data-sarg0="${isEdit ? 'true' : 'false'}" data-sarg1="${this._esc(data && data.id || '')}">
-        <div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(data && data.nombre || '')}" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(data && data.email || '')}" required></div></div>
-        <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(data && data.telefono || '')}"></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(data && data.dni_nie || '')}" placeholder="Ej: 12345678Z"><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
-        <div class="form-row"><div class="form-group"><label for="vol-seccion">Sección asignada</label><input type="text" id="vol-seccion" value="${this._esc(data && data.seccion_asignada || '')}" placeholder="Ej: Perros"></div><div class="form-group"><label for="vol-area">Área de actividad</label><input type="text" id="vol-area" value="${this._esc(data && data.area_actividad || '')}" placeholder="Ej: Paseos"></div></div>
-        <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(data && data.fecha_nacimiento || '')}"></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(data && data.localidad || '')}" placeholder="Ej: Irun"></div></div>
-        <div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(data && data.direccion_postal || '')}"></div>
-        <div class="form-group"><label for="vol-disponibilidad">Disponibilidad horaria</label><input type="text" id="vol-disponibilidad" value="${this._esc(data && data.disponibilidad_horaria || '')}" placeholder="Ej: tardes de lunes a jueves"></div>
-        <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3">${this._esc(data && data.descripcion_actividades || '')}</textarea></div>
-        <div class="form-group"><label for="vol-notas">Notas internas</label><textarea id="vol-notas" rows="3">${this._esc(data && data.notas || '')}</textarea></div>
+        <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
+          <div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(data && data.nombre || '')}" autocomplete="name" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(data && data.email || '')}" autocomplete="email" inputmode="email" required></div></div>
+          <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(data && data.telefono || '')}" autocomplete="tel" inputmode="tel"></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(data && data.dni_nie || '')}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
+          <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(data && data.fecha_nacimiento || '')}" autocomplete="bday"></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(data && data.localidad || '')}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
+          <div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(data && data.direccion_postal || '')}" autocomplete="street-address"></div>
+        </div>
+        <div class="personas-form-section"><div class="personas-form-section-title">Voluntariado</div>
+          <div class="form-row"><div class="form-group"><label for="vol-seccion">Sección asignada</label><input type="text" id="vol-seccion" value="${this._esc(data && data.seccion_asignada || '')}" placeholder="Ej: Perros"></div><div class="form-group"><label for="vol-area">Área de actividad</label><input type="text" id="vol-area" value="${this._esc(data && data.area_actividad || '')}" placeholder="Ej: Paseos"></div></div>
+          <div class="form-group"><label for="vol-disponibilidad">Disponibilidad horaria</label><input type="text" id="vol-disponibilidad" value="${this._esc(data && data.disponibilidad_horaria || '')}" placeholder="Ej: tardes de lunes a jueves"></div>
+          <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3">${this._esc(data && data.descripcion_actividades || '')}</textarea></div>
+        </div>
+        <div class="personas-form-section"><div class="personas-form-section-title">Notas internas</div>
+          <div class="form-group"><label for="vol-notas">Notas internas</label><textarea id="vol-notas" rows="3">${this._esc(data && data.notas || '')}</textarea></div>
+        </div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._voluntariosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
       </form></div>`);
   },
@@ -13874,7 +13907,7 @@ const Dashboard = {
         </div></details>
       </div>
       <div class="personas-hero">
-        <div style="width:64px;height:64px;border-radius:50%;background:var(--gray-100);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:var(--primary);flex-shrink:0">${this._esc(this._inicialesNombre(v.nombre))}</div>
+        <div class="personas-avatar personas-avatar--xl" aria-hidden="true">${this._esc(this._inicialesNombre(v.nombre))}</div>
         <div class="personas-hero-info" style="flex:1;min-width:200px">
           <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(v.nombre)}</div>
           <div class="animal-card-pills" style="margin:4px 0"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>${recurrente}</div>
@@ -14500,6 +14533,7 @@ const Dashboard = {
     if (typeof this._modalRemove === 'function') this._modalRemove('qr-modal');
     if (typeof this._modalRestoreFocus === 'function') this._modalRestoreFocus('qr-modal');
     this._qrResolviendo = false;
+    this._qrConfirmacion = null;
   },
 
   _qrEstado(texto, tipo) {
@@ -14526,6 +14560,7 @@ const Dashboard = {
 
   async _qrIniciarCamara() {
     this._qrDetenerCamara();
+    this._qrConfirmacion = null;
     const video = document.getElementById('qr-video');
     if (!video) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -14551,7 +14586,7 @@ const Dashboard = {
           : ['qr_code'];
         if (!formatos || formatos.indexOf('qr_code') === -1) throw new Error('sin qr_code');
         this._qrDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
-        this._qrTimer = setInterval(() => this._qrEscanearFrame(), 260);
+        this._qrTimer = setInterval(() => this._qrEscanearFrame(), 320);
         return;
       } catch (err) { this._qrDetector = null; }
     }
@@ -14560,7 +14595,7 @@ const Dashboard = {
       this._qrEstado('El escaner no esta disponible en este navegador. Escribe el codigo del carnet.', 'warning');
       return;
     }
-    this._qrTimer = setInterval(() => this._qrEscanearFrame(), 260);
+    this._qrTimer = setInterval(() => this._qrEscanearFrame(), 320);
   },
 
   _qrEscanearFrame() {
@@ -14571,7 +14606,7 @@ const Dashboard = {
     const fin = () => { this._qrEscaneando = false; };
     const detectado = (raw) => {
       fin();
-      if (raw) this._qrOnDetected(raw);
+      if (raw) this._qrProcesarDeteccion(raw);
     };
     if (this._qrDetector) {
       this._qrDetector.detect(video).then((codes) => {
@@ -14608,30 +14643,64 @@ const Dashboard = {
     return this._qrJsQR;
   },
 
-  async _qrOnDetected(raw) {
+  // Un QR puede leerse mal en un fotograma suelto. Antes de consultar el
+  // carnet se exige el mismo código varias veces en una ventana corta y se
+  // descartan lecturas que no tengan forma de identificador de carnet.
+  _qrCodigoValido(codigo) {
+    const code = this._qrNormalizarCodigo(codigo);
+    if (!code || code.length < 4 || code.length > 120) return false;
+    return /^[A-Z0-9._:-]+$/.test(code);
+  },
+
+  _qrProcesarDeteccion(raw) {
     if (this._qrResolviendo) return;
+    const codigo = this._qrNormalizarCodigo(raw);
+    if (!this._qrCodigoValido(codigo)) {
+      this._qrConfirmacion = null;
+      this._qrEstado('QR detectado, pero no parece un carnet. Acércalo y evita reflejos.', 'warning');
+      return;
+    }
+    const ahora = Date.now();
+    const conf = this._qrConfirmacion;
+    if (conf && conf.codigo === codigo && (ahora - conf.desde) <= 1500) {
+      conf.veces += 1;
+      if (conf.veces >= 3 && (ahora - conf.desde) >= 600) {
+        this._qrConfirmacion = null;
+        this._qrOnDetected(codigo, { confirmado: true });
+        return;
+      }
+    } else {
+      this._qrConfirmacion = { codigo, veces: 1, desde: ahora };
+    }
+    this._qrEstado('QR detectado. Mantén la cámara quieta para confirmarlo...', 'ok');
+  },
+
+  async _qrOnDetected(raw, opts) {
+    if (this._qrResolviendo) return;
+    const codigo = this._qrNormalizarCodigo(raw);
+    if (!codigo) return;
     this._qrResolviendo = true;
     this._qrDetenerCamara();
-    this._qrEstado('Codigo detectado. Buscando...', 'ok');
+    this._qrEstado(opts && opts.manual ? 'Buscando el carnet...' : 'QR confirmado. Comprobando el carnet...', 'ok');
     let res = null;
-    try { res = await this._qrResolverCodigo(raw); } catch (err) { res = null; }
+    try { res = await this._qrResolverCodigo(codigo); } catch (err) { res = null; }
     this._qrResolviendo = false;
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       try { navigator.vibrate(80); } catch (e) { /* ignore */ }
     }
-    this._qrMostrarResultado(res, raw);
+    this._qrMostrarResultado(res, codigo);
   },
 
   _qrMostrarResultado(res, codigo) {
     const cont = document.getElementById('qr-resultado');
     if (!cont) return;
     if (!res) {
-      this._qrEstado('Codigo no reconocido.', 'error');
+      this._qrEstado('Carnet no encontrado.', 'error');
       cont.innerHTML = `<div class="qr-result-card qr-result-card--error">
         <div class="qr-result-icon">${Icons.alertTriangle}</div>
         <div class="qr-result-info">
-          <div class="qr-result-nombre">QR no reconocido</div>
-          <p>No corresponde a ningun socio ni voluntario.</p>
+          <div class="qr-result-nombre">Carnet no encontrado</div>
+          <p>El QR se ha leído correctamente, pero no corresponde a ningún socio ni voluntario.</p>
           <code class="qr-result-id">${this._esc(codigo || '')}</code>
         </div>
       </div>
@@ -14664,12 +14733,15 @@ const Dashboard = {
     if (e && e.preventDefault) e.preventDefault();
     const input = document.getElementById('qr-manual');
     const valor = input ? input.value : '';
-    if (!this._qrNormalizarCodigo(valor)) { this._qrEstado('Escribe un codigo de carnet.', 'warning'); return; }
-    this._qrOnDetected(valor);
+    const codigo = this._qrNormalizarCodigo(valor);
+    if (!codigo) { this._qrEstado('Escribe un codigo de carnet.', 'warning'); return; }
+    if (!this._qrCodigoValido(codigo)) { this._qrEstado('El codigo no parece un carnet.', 'warning'); return; }
+    this._qrOnDetected(codigo, { manual: true });
   },
 
   qrEscanearOtro() {
     this._qrResolviendo = false;
+    this._qrConfirmacion = null;
     const cont = document.getElementById('qr-resultado');
     if (cont) cont.innerHTML = '';
     const input = document.getElementById('qr-manual');

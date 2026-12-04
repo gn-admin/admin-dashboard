@@ -122,7 +122,8 @@ npm run smoke:contract -- --json \
 
 - [x] Frontend desplegado en producción (`sw.js` v443, badge/icono, `GN_NAVEGAR` y destino guardado antes del login).
 - [x] `Push.gs` preparado: `onFormSubmit` por encuesta con respaldo por sondeo, sin recordatorios diarios; `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')` reenvía la última respuesta real.
-- [ ] **GAS manual:** copiar `apps-script/Push.gs` al proyecto, crear nueva implementación, ejecutar `instalarTriggerPushEncuestas()` y probar con `enviarPushPruebaEncuesta()`.
+- [x] **Código desplegado (2026-12-04):** `apps-script/Push.gs` coincide con el de la versión **158** que sirve la implementación activa; no se creó versión nueva.
+- [ ] **Triggers y prueba real:** ejecutar `instalarTriggerPushEncuestas()` y probar con `enviarPushPruebaEncuesta()`.
 - [ ] **Reenvío de la respuesta de gatos de hoy:** ejecutar `enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos')` tras el despliegue de GAS.
 - [ ] Verificar hoja `Suscripciones` en BBDD y que no se cree `GN Push` en la raíz de Drive. Ver [`PUSH_SETUP.md`](PUSH_SETUP.md) §6 y [`DEPLOY_GS.md`](DEPLOY_GS.md) §10.
 
@@ -175,7 +176,15 @@ npm run smoke:contract -- --json \
 - [x] Tests locales: backend 46/46 (incluye vacío, tipo no permitido, tamaño y fase incorrecta), rutas 14/14 y frontend 25/25. Antes de retirar el demo: `npm test` 1446/1447; después: **1435 (1434 pass, 1 skip, 0 fail)**.
 - [x] **E2E de API (2026-12-04):** `e2e/voluntariado-real.e2e.mjs` pasa completo contra el Web App publicado, incluida la subida manual, la sustitución por imagen y la limpieza de las fichas temporales.
 - [x] **E2E de interfaz (2026-12-04):** `e2e/voluntariado-ui-local.e2e.mjs` pasa con el gestor local contra el backend real: subir curso a mano, sustituirlo, validar curso, subir compromiso a mano y activar. Sin errores de JavaScript.
-- [x] **Frontend desplegado (2026-12-04):** GitHub Pages sirve el botón «Subir a mano» (v522, commit 70018f4; hoy v524 con el carnet QR, commit d301859). Antes estaba en v508.
+- [x] **Frontend desplegado (2026-12-04):** GitHub Pages sirve el botón «Subir a mano» y el carnet QR (v524, commit d301859); antes estaba en v508. El QR con confirmación de tres lecturas y la pasada UI/UX están en **v526**, commiteados con esta documentación y pendientes de push.
+
+**Carnet QR y UI/UX (2026-12-04)**
+
+- [x] Lector QR con confirmación de tres lecturas del mismo código (600–1500 ms), mensajes distintos para carnet inexistente y QR ajeno, reinicio al cerrar/reiniciar y escaneo a 320 ms. `tests/carnet-qr.test.js` 99/99.
+- [x] Pasada UI/UX de Socios y Voluntariado: hubs, listados con avatar y sin email duplicado, ficha por secciones y formularios agrupados; CSS `personas-*`, 2×2 hasta 1199 px y `prefers-reduced-motion`.
+- [x] `npm test` **1549 (1548 pass, 1 skip, 0 fail)**; `tests/diseno.test.js` 49/49; revisión en demo a 1280/768/375/320 sin overflow.
+- [x] **Backend:** la implementación activa sirve la **versión 158** y su `Code.gs`, `Voluntarios.gs`, `WebPublicaciones.gs` y `Push.gs` coinciden con los locales; no se tocaron `Config.gs`, `Auth.gs`, `Roles.gs` ni `DataFilter.gs`.
+- [ ] **Frontend v526:** push pendiente; GitHub Pages sigue en v524.
 - [x] **Capítulo 10 grabado (2026-12-04):** `videotutorial/gn-tutorial-10-voluntariado.mp4` (197,15 s), guion, voz, SRT y copia en `curso-v1/`. Dos fichas TUT creadas y eliminadas; sin errores de página. `npm test` 1435 (1434 pass, 1 skip).
 
 **Pendiente (solo decisión de limpieza)**
@@ -1648,11 +1657,11 @@ export function crearCanal({ baseUrl, dominio = '' }) {
 ## 7. UI/UX — backlog completo
 
 > **Origen:** `MEJORAS_UI_UX_PENDIENTES.md` (retirado el 2026-11-23). Texto completo, sin resumir.
-> **Estado actual:** parcialmente aplicado. El lote de lógica del gestor Web (2026-12-01) resolvió A3, A4, A5 y F1; el resto sigue congelado hasta cerrar el despliegue del `.gs` y la verificación del lote (§7, «Lote del gestor Web»).
+> **Estado actual:** parcialmente aplicado. El lote de lógica del gestor Web (2026-12-01) resolvió A3, A4, A5 y F1 y su `.gs` ya está en la versión **158** desplegada (2026-12-04); la pasada de Socios/Voluntariado (QR con confirmación y UI/UX, v526 local) se aplicó aparte. El resto del backlog sigue congelado y el frontend v526 está pendiente de push.
 
 ### Mejoras de UI/UX pendientes
 
-Backlog de interfaz y experiencia **congelado a propósito**: primero se cierra la
+Backlog de interfaz y experiencia **congelado a propósito** salvo la pasada de Socios/Voluntariado del 2026-12-04: primero se cierra la
 lógica del gestor, después se aplica esto de una vez. Sirve para no perder lo
 detectado y para no mezclar refactors visuales con cambios de comportamiento.
 
@@ -1975,10 +1984,10 @@ Severidades:
 
 Segunda pasada de la «lógica y funcionalidad» que iba antes que este backlog.
 Entregado en `main` y verificado en local (**1186 tests**, con revisión visual a
-1440/390 en claro y oscuro); el `.gs` **sigue sin desplegar**: mientras tanto el
-backend ignora `con_publicacion`, `orden`, `q` normalizado e `incompletas`, y no
-devuelve `salud`, así que el gestor cae al filtrado/orden en cliente, sin pie ni
-recuentos y sin panel de salud. Runbook y comprobaciones: `DEPLOY_GS.md` §9.
+1440/390 en claro y oscuro). El `.gs` **ya está desplegado**: la versión **158**,
+que sirve la implementación activa, coincide con `WebPublicaciones.gs` local
+(comprobado el 2026-12-04). Falta ejecutar la checklist funcional de abajo y el
+gate; runbook y comprobaciones: `DEPLOY_GS.md` §9.
 
 Aplicado y verificado:
 
@@ -2021,7 +2030,7 @@ Aplicado y verificado:
   y píldoras del resumen a 44 px en móvil.
 - `CACHE_NAME` en `gn-encuestas-v427`.
 
-Pendiente tras desplegar el `.gs` (todo lectura salvo el despliegue):
+Comprobaciones pendientes (el `.gs` ya está desplegado; no ejecutadas):
 
 - [ ] `GET …?endpoint=web-animales&con_publicacion=1&pageSize=1` devuelve
       `filtro_con_publicacion: "1"` y un `pagination.total` que coincide con las
@@ -2057,7 +2066,7 @@ plegable), A7 (pie del modal), B1–B4, C1–C3, D1, D3, E2–E3, F2, G1–G2 y 
 #### Lo que queda fuera de este documento
 
 - **Lógica y funcionalidad**: entregada en el lote del 2026-12-01 (§7, «Lote del
-  gestor Web»); queda desplegar el `.gs` y pasar su checklist.
+  gestor Web»); el `.gs` ya está desplegado (versión 158) y queda pasar su checklist.
 - **El port al proyecto `main`**: entrega externa, ver §4 de este documento.
 - **Pruebas con lector de pantalla real** (NVDA/VoiceOver): no se han hecho; lo
   comprobado es el árbol de accesibilidad y medidas del DOM. Conviene una pasada
