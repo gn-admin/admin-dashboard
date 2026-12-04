@@ -364,6 +364,14 @@ const API = {
   async confirmarVoluntario(id) { return this._post('voluntarios-confirmar', { id }); },
   async rechazarVoluntario(id, motivo) { return this._post('voluntarios-rechazar', { id, motivo: motivo || '' }); },
   async bajaVoluntario(id, motivo) { return this._post('voluntarios-baja', { id, motivo: motivo || '' }); },
+  // Envia por email el carnet generado en el navegador (PNG en base64). El
+  // backend guarda el identificador, adjunta la imagen y registra la auditoria.
+  async enviarCarnetVoluntario(id, pngBase64) {
+    if (pngBase64 && pngBase64.length > 5000000) {
+      throw new Error('La imagen del carnet es demasiado grande');
+    }
+    return this._post('voluntarios-enviar-carnet', { id, png_base64: pngBase64 });
+  },
 
   // Socios (CRUD)
   async getSocios() { return this._get('socios'); },

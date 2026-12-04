@@ -684,6 +684,15 @@ const Dashboard = {
       }
       sep.style.display = pending ? 'none' : (visible ? '' : 'none');
     });
+    // Lector QR: solo tiene sentido para quien puede consultar socios o
+    // voluntarios; el resto de roles no ve el boton en la topbar.
+    const qrBtn = document.getElementById('qr-scan-btn');
+    if (qrBtn) {
+      const okQr = !pending && (this.puedeAccederPagina('socios') || this.puedeAccederPagina('voluntarios'));
+      qrBtn.style.display = okQr ? '' : 'none';
+      if (!okQr) { qrBtn.setAttribute('aria-hidden', 'true'); qrBtn.setAttribute('tabindex', '-1'); }
+      else { qrBtn.removeAttribute('aria-hidden'); qrBtn.removeAttribute('tabindex'); }
+    }
     const bottomEncuestas = document.querySelector('.bottom-nav-item[data-page="encuestas"]');
     if (bottomEncuestas) {
       if (pending || !(puede('encuestas') || puede('encuestas-perros') || puede('encuestas-gatos') || puede('encuestas-acogida'))) {
@@ -748,6 +757,7 @@ const Dashboard = {
         confirmarVoluntario: 'voluntarios', showRechazarVoluntarioForm: 'voluntarios', saveRechazoVoluntario: 'voluntarios',
         showBajaVoluntarioForm: 'voluntarios', saveBajaVoluntario: 'voluntarios', copiarTextoVoluntario: 'voluntarios',
         reenviarEmailVoluntario: 'voluntarios', copiarEnlaceVoluntario: 'voluntarios',
+        showCarnetVoluntario: 'voluntarios', descargarCarnetVoluntario: 'voluntarios', enviarCarnetVoluntario: 'voluntarios',
         verEnlaceVoluntario: 'voluntarios', nuevaSolicitudVoluntario: 'voluntarios', sincronizarForm1Voluntarios: 'voluntarios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
@@ -1705,6 +1715,8 @@ const Dashboard = {
       'info-modal': () => this.closeInfoModal(),
       'profile-modal': () => this.closeProfile(),
       'tutorial-modal': () => this.closeTutorial(),
+      'carnet-modal': () => this.closeCarnetModal(),
+      'qr-modal': () => this.cerrarLectorQR(),
     };
     const fn = map[top];
     if (fn) { fn(); return true; }
@@ -1942,14 +1954,15 @@ const Dashboard = {
     this.showGrupoForm(gid);
   },
 
-  closeCarnetModal(el) {
-    const modal = el && el.closest ? (el.closest('.modal-overlay') || el.closest('.modal-box')) : null;
-    if (modal) modal.remove();
+  closeCarnetModal() {
+    if (typeof CarnetGenerator !== 'undefined' && CarnetGenerator.closeCarnetModal) {
+      return CarnetGenerator.closeCarnetModal();
+    }
   },
 
-  downloadCarnetById(id) {
+  downloadCarnetById(id, perfil) {
     if (typeof CarnetGenerator !== 'undefined' && CarnetGenerator.downloadCarnetById) {
-      return CarnetGenerator.downloadCarnetById(id);
+      return CarnetGenerator.downloadCarnetById(id, perfil);
     }
   },
 
@@ -13893,6 +13906,7 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">Enlace actual</div><div class="detail-answer">${this._esc(enlaceFase)}</div></div>
         <div class="detail-field"><div class="detail-question">Notas</div><div class="detail-answer">${v.notas ? this._esc(v.notas).replace(/\n/g, '<br>') : '—'}</div></div>
       </div>
+      ${this._voluntarioCarnetHtml(v)}
       ${enlaceSesion}`, 'voluntario:' + id);
   },
 
@@ -14248,12 +14262,429 @@ const Dashboard = {
       fase_enlace: ''
     });
     this._ultimoEnlaceVoluntario = null;
-    this.viewVoluntario(id);
-    this.showSnackbar('Compromiso validado: alta activa', 'success');
+    if (v) {
+      await this._asegurarCarnetVoluntario(v);
+      this.viewVoluntario(id);
+      this.showSnackbar('Compromiso validado: alta activa. Preparando el carnet...', 'success');
+      await this.enviarCarnetVoluntario(id, { auto: true, repintar: false });
+      this.viewVoluntario(id);
+    } else {
+      this.viewVoluntario(id);
+      this.showSnackbar('Compromiso validado: alta activa', 'success');
+    }
   },
 
   async confirmarVoluntario(id) {
     return this.validarCompromisoVoluntario(id);
+  },
+
+  _voluntarioEsActivo(v) {
+    return String((v && v.estado) || '').toUpperCase() === 'ACTIVO';
+  },
+
+  // Garantiza que el voluntario tenga un identificador opaco de carnet. Se
+  // persiste con el CRUD existente; si el backend aun no conoce las columnas,
+  // el carnet se puede ver y descargar igualmente en esta sesion.
+  async _asegurarCarnetVoluntario(v, opts) {
+    if (!v) return null;
+    const cambios = {};
+    if (!v.carnet_id) {
+      v.carnet_id = (typeof CarnetGenerator !== 'undefined' && CarnetGenerator.generateCarnetId)
+        ? CarnetGenerator.generateCarnetId('Voluntario')
+        : 'GN-VOLUNTARIO-' + new Date().getFullYear() + '-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+      cambios.carnet_id = v.carnet_id;
+    }
+    if (!v.carnet_emitido_en) {
+      v.carnet_emitido_en = new Date().toISOString();
+      cambios.carnet_emitido_en = v.carnet_emitido_en;
+    }
+    if (Object.keys(cambios).length && !(opts && opts.sinGuardar)) {
+      try {
+        const res = await API.updateVoluntario(v.id, cambios);
+        const d = (res && res.data) || {};
+        if (d.carnet_id) v.carnet_id = d.carnet_id;
+        if (d.carnet_emitido_en) v.carnet_emitido_en = d.carnet_emitido_en;
+      } catch (err) { /* se muestra igualmente con el ID de esta sesion */ }
+    }
+    return v;
+  },
+
+  async showCarnetVoluntario(id) {
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    await this._asegurarCarnetVoluntario(v);
+    if (typeof CarnetGenerator === 'undefined') { this.showSnackbar('No se pudo cargar el generador de carnets', 'error'); return; }
+    CarnetGenerator.showCarnetModal(v, { perfil: 'voluntario', activo: this._voluntarioEsActivo(v) });
+  },
+
+  async descargarCarnetVoluntario(id) {
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    await this._asegurarCarnetVoluntario(v);
+    if (typeof CarnetGenerator === 'undefined' || !CarnetGenerator.downloadCarnet) return;
+    await CarnetGenerator.downloadCarnet(v, { perfil: 'voluntario', activo: this._voluntarioEsActivo(v) });
+    this.showSnackbar('Carnet descargado', 'success');
+  },
+
+  async enviarCarnetVoluntario(id, opts) {
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return false; }
+    if (!this._voluntarioEsActivo(v)) { this.showSnackbar('Solo se puede enviar el carnet a un voluntario activo', 'warning'); return false; }
+    if (!v.email) { this.showSnackbar('La ficha no tiene email', 'warning'); return false; }
+    await this._asegurarCarnetVoluntario(v);
+    if (typeof CarnetGenerator === 'undefined' || !CarnetGenerator.carnetDataUrl) {
+      this.showSnackbar('No se pudo generar el carnet', 'error'); return false;
+    }
+    let dataUrl;
+    try {
+      dataUrl = await CarnetGenerator.carnetDataUrl(v, { perfil: 'voluntario', activo: true });
+    } catch (err) { this._snackErr(err, 'No se pudo generar el carnet'); return false; }
+    let res;
+    try { res = await API.enviarCarnetVoluntario(v.id, dataUrl); }
+    catch (err) {
+      const auto = !!(opts && opts.auto);
+      this.showInfoModal('Carnet de ' + (v.nombre || 'voluntario/a'), this._carnetVoluntarioFallbackHtml(v));
+      this.showSnackbar(auto ? 'Alta completada. No se pudo enviar el carnet automaticamente; descargalo y envialo por email.' : 'No se pudo enviar el carnet: ' + this._errMsg(err), 'warning');
+      return false;
+    }
+    const d = (res && res.data) || {};
+    if (d.email_enviado) {
+      v.carnet_enviado_email_en = d.enviado_en || new Date().toISOString();
+      if (d.carnet_id) v.carnet_id = d.carnet_id;
+      this.showSnackbar('Carnet enviado por email a ' + (d.email_to || v.email), 'success');
+      if (!(opts && opts.repintar === false)) this.viewVoluntario(v.id);
+      return true;
+    }
+    this.showInfoModal('Carnet de ' + (v.nombre || 'voluntario/a'), this._carnetVoluntarioFallbackHtml(v));
+    this.showSnackbar('No se pudo enviar el email del carnet. Descargalo y envialo a mano.', 'warning');
+    return false;
+  },
+
+  _carnetVoluntarioFallbackHtml(v) {
+    return `<p style="margin-top:0">No se pudo enviar el carnet por email. Puedes descargar la imagen y enviarla desde tu correo.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary btn-sm" data-action="descargarCarnetVoluntario" data-arg0="${this._esc(v.id)}">${Icons.download} Descargar PNG</button>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="showCarnetVoluntario" data-arg0="${this._esc(v.id)}">${Icons.eye} Ver carnet</button>
+      </div>`;
+  },
+
+  _voluntarioCarnetHtml(v) {
+    const activo = this._voluntarioEsActivo(v);
+    if (!activo && !v.carnet_id) return '';
+    const puede = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
+    const id = v.carnet_id || 'Se generara al activar';
+    const emitido = v.carnet_emitido_en ? this._fmtFecha(v.carnet_emitido_en) : '-';
+    const enviado = v.carnet_enviado_email_en ? this._fmtFecha(v.carnet_enviado_email_en) : 'No enviado';
+    const acciones = [];
+    if (puede) {
+      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showCarnetVoluntario" data-arg0="${this._esc(v.id)}">${Icons.eye} Ver carnet</button>`);
+      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="descargarCarnetVoluntario" data-arg0="${this._esc(v.id)}">${Icons.download} Descargar PNG</button>`);
+      if (activo) acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="enviarCarnetVoluntario" data-arg0="${this._esc(v.id)}">${Icons.mail} ${v.carnet_enviado_email_en ? 'Reenviar' : 'Enviar'} por email</button>`);
+    }
+    return `<div class="detail-section"><div class="detail-section-title">Carnet de voluntario/a</div>
+      <div class="detail-field"><div class="detail-question">ID del carnet</div><div class="detail-answer" style="font-family:monospace;font-size:13px">${this._esc(id)}</div></div>
+      <div class="detail-field"><div class="detail-question">Emitido</div><div class="detail-answer">${this._esc(emitido)}</div></div>
+      <div class="detail-field"><div class="detail-question">Ultimo envio por email</div><div class="detail-answer">${this._esc(enviado)}</div></div>
+      <div class="detail-actions-wrap" style="margin-top:8px">${acciones.join('')}</div>
+    </div>`;
+  },
+
+  // ==================== LECTOR QR DE CARNETS ====================
+  // Resuelve el codigo contra las listas ya cargadas del gestor. El QR solo
+  // lleva el identificador opaco del carnet; aqui se traduce a tipo y estado.
+  // No se expone ningun dato personal mas alla de lo que ya ve el gestor.
+
+  _qrNormalizarCodigo(valor) {
+    return String(valor == null ? '' : valor).trim().replace(/\s+/g, '').toUpperCase();
+  },
+
+  _qrBuscarEnListas(codigo, socios, voluntarios) {
+    const code = this._qrNormalizarCodigo(codigo);
+    if (!code) return null;
+    const coincide = (p) => {
+      if (!p) return false;
+      const carnet = this._qrNormalizarCodigo(p.carnet_id);
+      const id = this._qrNormalizarCodigo(p.id);
+      return (carnet && carnet === code) || (id && id === code);
+    };
+    const socio = (socios || []).find(coincide);
+    if (socio) {
+      const estado = typeof this._socioEstado === 'function' ? this._socioEstado(socio) : String(socio.estado || '').toUpperCase();
+      return { tipo: 'socio', persona: socio, estado, activo: String(estado).toUpperCase() === 'ACTIVO' };
+    }
+    const voluntario = (voluntarios || []).find(coincide);
+    if (voluntario) {
+      const estado = String(voluntario.estado || '').toUpperCase();
+      return { tipo: 'voluntario', persona: voluntario, estado, activo: estado === 'ACTIVO' };
+    }
+    return null;
+  },
+
+  async _qrResolverCodigo(codigo) {
+    const code = this._qrNormalizarCodigo(codigo);
+    if (!code) return null;
+    const puedeSocios = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('socios');
+    const puedeVol = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('voluntarios');
+    const claves = [];
+    if (puedeSocios && !(this._loaded && this._loaded.socios)) claves.push('socios');
+    if (puedeVol && !(this._loaded && this._loaded.voluntarios)) claves.push('voluntarios');
+    if (claves.length && typeof this._ensureListas === 'function') {
+      try { await this._ensureListas(claves, true); } catch (err) { /* best-effort */ }
+    }
+    return this._qrBuscarEnListas(code,
+      puedeSocios ? (this.socios || []) : [],
+      puedeVol ? (this.voluntarios || []) : []);
+  },
+
+  abrirLectorQR() {
+    const puedeSocios = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('socios');
+    const puedeVol = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('voluntarios');
+    if (!puedeSocios && !puedeVol) {
+      this.showSnackbar('Tu rol no puede consultar carnets', 'warning');
+      return;
+    }
+    this.cerrarLectorQR();
+    const modal = document.createElement('div');
+    modal.id = 'qr-modal';
+    modal.className = 'modal-overlay qr-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'qr-modal-title');
+    modal.innerHTML = `
+      <div class="modal-box qr-box">
+        <div class="modal-header">
+          <h3 id="qr-modal-title">Escanear carnet</h3>
+          <button type="button" class="btn-icon modal-close" title="Cerrar" aria-label="Cerrar lector QR" data-action="cerrarLectorQR">${typeof Icons !== 'undefined' && Icons.x ? Icons.x : '&times;'}</button>
+        </div>
+        <div class="modal-body qr-body">
+          <div class="qr-layout">
+            <div class="qr-camera-panel">
+              <div class="qr-video-wrap">
+                <video id="qr-video" class="qr-video" playsinline muted autoplay></video>
+                <div class="qr-frame" aria-hidden="true"></div>
+              </div>
+              <p id="qr-status" class="qr-status" role="status" aria-live="polite">Solicitando permiso de camara...</p>
+            </div>
+            <div class="qr-side-panel">
+              <form class="qr-manual" data-submit="qrResolverManual">
+                <label for="qr-manual">Introduce el codigo del carnet</label>
+                <div class="qr-manual-row">
+                  <input type="text" id="qr-manual" class="qr-manual-input" placeholder="GN-SOCIO-2026-..." autocomplete="off" spellcheck="false" />
+                  <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+                </div>
+                <p class="qr-hint">Tambien puedes escribir el ID que aparece bajo el QR.</p>
+              </form>
+              <div id="qr-resultado" class="qr-resultado" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) this.cerrarLectorQR(); });
+    if (typeof this._modalScrollLock === 'function') this._modalScrollLock(true);
+    if (typeof this._modalPush === 'function') this._modalPush('qr-modal');
+    if (typeof this._modalCaptureFocus === 'function') this._modalCaptureFocus('qr-modal');
+    if (typeof this._focusModal === 'function') this._focusModal(modal);
+    this._qrIniciarCamara();
+  },
+
+  cerrarLectorQR() {
+    this._qrDetenerCamara();
+    const modal = document.getElementById('qr-modal');
+    if (modal) modal.remove();
+    if (typeof this._modalScrollLock === 'function') this._modalScrollLock(false);
+    if (typeof this._modalRemove === 'function') this._modalRemove('qr-modal');
+    if (typeof this._modalRestoreFocus === 'function') this._modalRestoreFocus('qr-modal');
+    this._qrResolviendo = false;
+  },
+
+  _qrEstado(texto, tipo) {
+    const el = document.getElementById('qr-status');
+    if (!el) return;
+    el.textContent = texto;
+    el.className = 'qr-status' + (tipo ? ' qr-status--' + tipo : '');
+  },
+
+  _qrDetenerCamara() {
+    if (this._qrTimer) { clearInterval(this._qrTimer); this._qrTimer = null; }
+    if (this._qrStream && this._qrStream.getTracks) {
+      try { this._qrStream.getTracks().forEach(t => t.stop()); } catch (err) { /* ignore */ }
+    }
+    this._qrStream = null;
+    this._qrDetector = null;
+    this._qrEscaneando = false;
+    const video = document.getElementById('qr-video');
+    if (video) {
+      try { video.pause(); } catch (e) { /* ignore */ }
+      try { video.srcObject = null; } catch (e2) { /* ignore */ }
+    }
+  },
+
+  async _qrIniciarCamara() {
+    this._qrDetenerCamara();
+    const video = document.getElementById('qr-video');
+    if (!video) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      this._qrEstado('Este navegador no permite usar la camara. Escribe el codigo del carnet.', 'warning');
+      return;
+    }
+    try {
+      this._qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    } catch (err) {
+      this._qrEstado('No se pudo acceder a la camara. Revisa los permisos o escribe el codigo del carnet.', 'warning');
+      return;
+    }
+    if (!document.getElementById('qr-modal')) { this._qrDetenerCamara(); return; }
+    video.srcObject = this._qrStream;
+    try { await video.play(); } catch (err) { /* algunos navegadores requieren gesto */ }
+    this._qrEstado('Apunta al QR del carnet.', 'ok');
+
+    const soporta = typeof window !== 'undefined' && 'BarcodeDetector' in window;
+    if (soporta) {
+      try {
+        const formatos = typeof window.BarcodeDetector.getSupportedFormats === 'function'
+          ? await window.BarcodeDetector.getSupportedFormats()
+          : ['qr_code'];
+        if (!formatos || formatos.indexOf('qr_code') === -1) throw new Error('sin qr_code');
+        this._qrDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        this._qrTimer = setInterval(() => this._qrEscanearFrame(), 260);
+        return;
+      } catch (err) { this._qrDetector = null; }
+    }
+    const ok = await this._qrCargarJsQR();
+    if (!ok) {
+      this._qrEstado('El escaner no esta disponible en este navegador. Escribe el codigo del carnet.', 'warning');
+      return;
+    }
+    this._qrTimer = setInterval(() => this._qrEscanearFrame(), 260);
+  },
+
+  _qrEscanearFrame() {
+    if (this._qrEscaneando) return;
+    const video = document.getElementById('qr-video');
+    if (!video || !video.videoWidth) return;
+    this._qrEscaneando = true;
+    const fin = () => { this._qrEscaneando = false; };
+    const detectado = (raw) => {
+      fin();
+      if (raw) this._qrOnDetected(raw);
+    };
+    if (this._qrDetector) {
+      this._qrDetector.detect(video).then((codes) => {
+        if (codes && codes.length && codes[0].rawValue) detectado(codes[0].rawValue);
+        else fin();
+      }).catch(fin);
+      return;
+    }
+    if (typeof jsQR !== 'function') { fin(); return; }
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+      if (code && code.data) detectado(code.data);
+      else fin();
+    } catch (err) { fin(); }
+  },
+
+  async _qrCargarJsQR() {
+    if (typeof jsQR === 'function') return true;
+    if (this._qrJsQR) return this._qrJsQR;
+    this._qrJsQR = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+      s.async = true;
+      s.onload = () => resolve(typeof jsQR === 'function');
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+    return this._qrJsQR;
+  },
+
+  async _qrOnDetected(raw) {
+    if (this._qrResolviendo) return;
+    this._qrResolviendo = true;
+    this._qrDetenerCamara();
+    this._qrEstado('Codigo detectado. Buscando...', 'ok');
+    let res = null;
+    try { res = await this._qrResolverCodigo(raw); } catch (err) { res = null; }
+    this._qrResolviendo = false;
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate(80); } catch (e) { /* ignore */ }
+    }
+    this._qrMostrarResultado(res, raw);
+  },
+
+  _qrMostrarResultado(res, codigo) {
+    const cont = document.getElementById('qr-resultado');
+    if (!cont) return;
+    if (!res) {
+      this._qrEstado('Codigo no reconocido.', 'error');
+      cont.innerHTML = `<div class="qr-result-card qr-result-card--error">
+        <div class="qr-result-icon">${Icons.alertTriangle}</div>
+        <div class="qr-result-info">
+          <div class="qr-result-nombre">QR no reconocido</div>
+          <p>No corresponde a ningun socio ni voluntario.</p>
+          <code class="qr-result-id">${this._esc(codigo || '')}</code>
+        </div>
+      </div>
+      <div class="qr-result-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="qrEscanearOtro">Escanear otro</button></div>`;
+      return;
+    }
+    const p = res.persona || {};
+    const tipoLabel = res.tipo === 'socio' ? 'Socio' : 'Voluntario';
+    const estadoLabel = res.tipo === 'socio'
+      ? (typeof this._socioEstadoInfo === 'function' ? this._socioEstadoInfo(res.estado).label : res.estado)
+      : (typeof this._voluntarioEstadoInfo === 'function' ? this._voluntarioEstadoInfo(res.estado).label : res.estado);
+    const activo = !!res.activo;
+    this._qrEstado(activo ? 'Carnet valido y activo.' : 'Carnet valido, pero no esta activo.', activo ? 'ok' : 'warning');
+    const ficha = res.tipo === 'socio'
+      ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="qrAbrirFicha" data-arg0="socio" data-arg1="${this._esc(p.id)}">${Icons.eye} Ver ficha</button>`
+      : `<button type="button" class="btn btn-outline-green btn-sm" data-action="qrAbrirFicha" data-arg0="voluntario" data-arg1="${this._esc(p.id)}">${Icons.eye} Ver ficha</button>`;
+    cont.innerHTML = `<div class="qr-result-card ${activo ? 'qr-result-card--ok' : 'qr-result-card--warning'}">
+      <div class="qr-result-icon">${activo ? Icons.checkCircle : Icons.alertTriangle}</div>
+      <div class="qr-result-info">
+        <div class="qr-result-tipo">${tipoLabel}</div>
+        <div class="qr-result-nombre">${this._esc(p.nombre || 'Sin nombre')}</div>
+        <div class="qr-result-estado"><span class="estado-badge ${activo ? 'aprobada' : 'descartada'}">${this._esc(estadoLabel)}</span><span class="qr-result-activo">${activo ? 'Activo' : 'No activo'}</span></div>
+        <code class="qr-result-id">${this._esc(p.carnet_id || p.id || '')}</code>
+      </div>
+    </div>
+    <div class="qr-result-actions">${ficha}<button type="button" class="btn btn-outline-green btn-sm" data-action="qrEscanearOtro">Escanear otro</button></div>`;
+  },
+
+  qrResolverManual(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const input = document.getElementById('qr-manual');
+    const valor = input ? input.value : '';
+    if (!this._qrNormalizarCodigo(valor)) { this._qrEstado('Escribe un codigo de carnet.', 'warning'); return; }
+    this._qrOnDetected(valor);
+  },
+
+  qrEscanearOtro() {
+    this._qrResolviendo = false;
+    const cont = document.getElementById('qr-resultado');
+    if (cont) cont.innerHTML = '';
+    const input = document.getElementById('qr-manual');
+    if (input) input.value = '';
+    this._qrEstado('Apunta al QR del carnet.', 'ok');
+    this._qrIniciarCamara();
+  },
+
+  qrAbrirFicha(tipo, id) {
+    this.cerrarLectorQR();
+    if (tipo === 'socio') {
+      if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('socios')) { this.showSnackbar('Sin permiso para ver la ficha', 'warning'); return; }
+      location.hash = 'socios';
+      setTimeout(() => this.viewSocio(id), 80);
+    } else {
+      if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('voluntarios')) { this.showSnackbar('Sin permiso para ver la ficha', 'warning'); return; }
+      location.hash = 'voluntarios';
+      setTimeout(() => this.viewVoluntario(id), 80);
+    }
   },
 
   async solicitarDocumentoVoluntario(id, tipo) {
@@ -14895,6 +15326,8 @@ if (typeof document !== 'undefined') {
     if (open('form-modal')) { Dashboard.closeFormModal(); return; }
     if (open('tutorial-modal')) { Dashboard.closeTutorial(); return; }
     if (open('profile-modal')) { Dashboard.closeProfile(); return; }
+    if (document.querySelector('#carnet-modal')) { Dashboard.closeCarnetModal(); return; }
+    if (document.getElementById('qr-modal')) { Dashboard.cerrarLectorQR(); return; }
     if (!document.getElementById('notif-panel')?.hidden) { Dashboard.closeNotifPanel(); return; }
     if (!document.getElementById('topbar-menu')?.hidden) Dashboard.closeTopbarMenu(true);
   });

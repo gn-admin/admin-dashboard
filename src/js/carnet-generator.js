@@ -1,13 +1,54 @@
 const CarnetGenerator = {
   _qrReady: null,
+  _cache: {},
 
   generateCarnetId(area) {
-    const prefix = (area || 'SOC').toUpperCase().replace(/\s+/g,'').slice(0,10);
+    const prefix = (area || 'SOC').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'SOC';
     const year = new Date().getFullYear();
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let random = '';
     for (let i = 0; i < 8; i++) random += chars[Math.floor(Math.random() * chars.length)];
     return `GN-${prefix}-${year}-${random}`;
+  },
+
+  // Perfil del carnet. Los carnets antiguos de socio guardaban `tipo`; los
+  // nuevos pasan el perfil de forma explicita para no depender de ese campo.
+  perfilDe(persona, options) {
+    const opt = String((options && options.perfil) || '').toLowerCase();
+    if (opt === 'voluntario' || opt === 'voluntariado') return 'voluntario';
+    if (opt === 'socio') return 'socio';
+    const tipo = String((persona && (persona.perfil || persona.tipo)) || '').toLowerCase();
+    if (tipo.indexOf('volunt') !== -1) return 'voluntario';
+    if (tipo.indexOf('ambos') !== -1) return 'ambos';
+    return 'socio';
+  },
+
+  _perfilInfo(perfil) {
+    const mapa = {
+      socio: { etiqueta: 'SOCIO', color: '#1FC95B', suave: '#e8faf0', nombre: 'socio' },
+      voluntario: { etiqueta: 'VOLUNTARIADO', color: '#2563eb', suave: '#e8f0ff', nombre: 'voluntario' },
+      ambos: { etiqueta: 'SOCIO + VOLUNTARIADO', color: '#7c3aed', suave: '#f1ebff', nombre: 'socio y voluntario' }
+    };
+    return mapa[perfil] || mapa.socio;
+  },
+
+  estaActivo(persona, options) {
+    if (options && options.activo !== undefined) return !!options.activo;
+    if (persona && persona.activo !== undefined && persona.activo !== '') return !!persona.activo;
+    return String((persona && persona.estado) || '').toUpperCase() === 'ACTIVO';
+  },
+
+  textoQR(persona) {
+    return String((persona && (persona.carnet_id || persona.id)) || '').trim();
+  },
+
+  nombreArchivo(persona, perfil) {
+    const base = String((persona && persona.nombre) || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .toLowerCase();
+    return `carnet-${perfil || 'socio'}-${base || 'persona'}.png`;
   },
 
   async _ensureQRCode() {
@@ -24,8 +65,11 @@ const CarnetGenerator = {
     return this._qrReady;
   },
 
-  async generateCarnet(socio, options = {}) {
+  async generateCarnet(persona, options = {}) {
     await this._ensureQRCode();
+    const perfil = this.perfilDe(persona, options);
+    const info = this._perfilInfo(perfil);
+    const activo = this.estaActivo(persona, options);
     const width = options.width || 640;
     const height = options.height || 400;
     const canvas = document.createElement('canvas');
@@ -39,9 +83,7 @@ const CarnetGenerator = {
     ctx.fill();
 
     // Banda superior segun perfil: Socio (verde), Voluntariado (azul), Ambos (morado)
-    const perfil = socio.tipo === 'Ambos' ? 'SOCIO + VOLUNTARIADO' : (socio.tipo === 'Voluntario' ? 'VOLUNTARIADO' : 'SOCIO');
-    const perfilColor = socio.tipo === 'Ambos' ? '#7c3aed' : (socio.tipo === 'Voluntario' ? '#2563eb' : '#1FC95B');
-    ctx.fillStyle = perfilColor;
+    ctx.fillStyle = info.color;
     ctx.fillRect(0, 0, width, 70);
 
     // Logo texto
@@ -53,81 +95,94 @@ const CarnetGenerator = {
     ctx.fillText('Protectora de Animales', 20, 50);
 
     // Badge activo/inactivo
-    const badge = socio.activo ? 'ACTIVO' : 'INACTIVO';
-    const badgeColor = socio.activo ? '#0A431E' : '#DC2626';
+    const badge = activo ? 'ACTIVO' : 'INACTIVO';
+    const badgeColor = activo ? '#0A431E' : '#DC2626';
     ctx.fillStyle = badgeColor;
+    ctx.font = 'bold 11px Inter, Arial, sans-serif';
     const badgeW = ctx.measureText(badge).width + 16;
     this._roundRect(ctx, width - badgeW - 16, 20, badgeW, 28, 14);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 11px Inter, Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(badge, width - badgeW/2 - 16, 39);
+    ctx.fillText(badge, width - badgeW / 2 - 16, 39);
 
     // Sello de perfil a la izquierda del de activo
     ctx.font = 'bold 11px Inter, Arial, sans-serif';
-    const pw = ctx.measureText(perfil).width + 16;
+    const pw = ctx.measureText(info.etiqueta).width + 16;
     const px = width - badgeW - 16 - 8 - pw;
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     this._roundRect(ctx, px, 20, pw, 28, 14);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(perfil, px + pw/2, 39);
+    ctx.fillText(info.etiqueta, px + pw / 2, 39);
 
-    // Foto del socio (circular)
+    // Foto o avatar (circular)
     const fotoSize = 100;
     const fotoX = 30;
     const fotoY = 95;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(fotoX + fotoSize/2, fotoY + fotoSize/2, fotoSize/2, 0, Math.PI * 2);
+    ctx.arc(fotoX + fotoSize / 2, fotoY + fotoSize / 2, fotoSize / 2, 0, Math.PI * 2);
     ctx.closePath();
     ctx.clip();
-    if (socio.foto) {
+    if (persona && persona.foto) {
       const img = new Image();
-      await new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; img.src = socio.foto; });
+      await new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; img.src = persona.foto; });
       ctx.drawImage(img, fotoX, fotoY, fotoSize, fotoSize);
     } else {
-      ctx.fillStyle = '#e8faf0';
+      ctx.fillStyle = info.suave;
       ctx.fillRect(fotoX, fotoY, fotoSize, fotoSize);
-      ctx.fillStyle = '#1FC95B';
+      ctx.fillStyle = info.color;
       ctx.font = '36px Inter, Arial, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(socio.nombre ? socio.nombre.charAt(0) : '?', fotoX + fotoSize/2, fotoY + fotoSize/2 + 13);
+      ctx.fillText(persona && persona.nombre ? persona.nombre.charAt(0) : '?', fotoX + fotoSize / 2, fotoY + fotoSize / 2 + 13);
     }
     ctx.restore();
 
     // Borde circular de la foto
-    ctx.strokeStyle = '#1FC95B';
+    ctx.strokeStyle = info.color;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(fotoX + fotoSize/2, fotoY + fotoSize/2, fotoSize/2, 0, Math.PI * 2);
+    ctx.arc(fotoX + fotoSize / 2, fotoY + fotoSize / 2, fotoSize / 2, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Info del socio
+    // Datos de la persona
     const infoX = 155;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#191919';
     ctx.font = 'bold 20px Inter, Arial, sans-serif';
-    ctx.fillText(socio.nombre || 'Sin nombre', infoX, 115);
+    ctx.fillText((persona && persona.nombre) || 'Sin nombre', infoX, 115);
 
+    const esVoluntario = perfil === 'voluntario' || perfil === 'ambos';
+    const linea = (etiqueta, valor, y) => {
+      const texto = valor ? `${etiqueta}: ${valor}` : `${etiqueta}: -`;
+      ctx.fillText(this._recortarTexto(ctx, texto, width - infoX - 175), infoX, y);
+    };
     ctx.font = '13px Inter, Arial, sans-serif';
     ctx.fillStyle = '#666666';
-    ctx.fillText('Area: ' + (socio.area || 'Sin asignar'), infoX, 140);
-    ctx.fillText('Tipo: ' + (socio.tipo || 'Sin definir'), infoX, 160);
-    ctx.fillText('Email: ' + (socio.email || ''), infoX, 180);
-    ctx.fillText('Telefono: ' + (socio.telefono || ''), infoX, 200);
+    if (esVoluntario) {
+      linea('Seccion', (persona && persona.seccion_asignada) || '', 140);
+      linea('Area', (persona && persona.area_actividad) || '', 160);
+      linea('Email', (persona && persona.email) || '', 180);
+      linea('Telefono', (persona && persona.telefono) || '', 200);
+    } else {
+      linea('Alta', (persona && persona.fecha_alta) || '', 140);
+      linea('Area', (persona && persona.area) || '', 160);
+      linea('Email', (persona && persona.email) || '', 180);
+      linea('Telefono', (persona && persona.telefono) || '', 200);
+    }
 
     // QR Code
     const qrSize = 120;
     const qrX = width - qrSize - 30;
     const qrY = 100;
-    if (typeof QRCode !== 'undefined') {
+    const qrTexto = this.textoQR(persona);
+    if (typeof QRCode !== 'undefined' && qrTexto) {
       const qrDiv = document.createElement('div');
       qrDiv.style.display = 'none';
       document.body.appendChild(qrDiv);
       new QRCode(qrDiv, {
-        text: socio.carnet_id || socio.id,
+        text: qrTexto,
         width: qrSize,
         height: qrSize,
         colorDark: '#191919',
@@ -150,58 +205,102 @@ const CarnetGenerator = {
     ctx.fillStyle = '#191919';
     ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(socio.carnet_id || socio.id, qrX + qrSize/2, qrY + qrSize + 16);
+    ctx.fillText(this._recortarTexto(ctx, qrTexto, qrSize + 40), qrX + qrSize / 2, qrY + qrSize + 16);
 
     // Barra inferior
     ctx.fillStyle = '#191919';
     ctx.fillRect(0, height - 45, width, 45);
-    ctx.fillStyle = '#aff3c7';
+    ctx.fillStyle = perfil === 'voluntario' ? '#bfdbfe' : '#aff3c7';
     ctx.font = '11px Inter, Arial, sans-serif';
     ctx.textAlign = 'center';
     const hoy = (typeof Dashboard !== 'undefined' && Dashboard._fechaCorta)
       ? Dashboard._fechaCorta(new Date(), false)
       : new Date().toISOString().slice(0, 10).replace(/-/g, '/');
-    ctx.fillText('ID: ' + (socio.carnet_id || socio.id) + '  |  ' + hoy, width/2, height - 20);
+    ctx.fillText(`Carnet de ${info.nombre}  |  ID: ${qrTexto || '-'}  |  ${hoy}`, width / 2, height - 20);
 
     return canvas;
   },
 
-  async downloadCarnet(socio) {
-    const canvas = await this.generateCarnet(socio);
+  _recortarTexto(ctx, texto, maxAncho) {
+    let t = String(texto || '');
+    if (ctx.measureText(t).width <= maxAncho) return t;
+    while (t.length > 1 && ctx.measureText(t + '...').width > maxAncho) t = t.slice(0, -1);
+    return t + '...';
+  },
+
+  async carnetDataUrl(persona, options = {}) {
+    const canvas = await this.generateCarnet(persona, options);
+    return canvas.toDataURL('image/png');
+  },
+
+  async downloadCarnet(persona, options = {}) {
+    const perfil = this.perfilDe(persona, options);
+    const canvas = await this.generateCarnet(persona, options);
     const link = document.createElement('a');
-    link.download = `carnet-${(socio.nombre||'socio').replace(/\s+/g,'-')}.png`;
+    link.download = this.nombreArchivo(persona, perfil);
     link.href = canvas.toDataURL('image/png');
     link.click();
   },
 
-  async showCarnetModal(socio) {
-    const canvas = await this.generateCarnet(socio, { width: 640, height: 400 });
+  async showCarnetModal(persona, options = {}) {
+    const perfil = this.perfilDe(persona, options);
+    const info = this._perfilInfo(perfil);
+    const canvas = await this.generateCarnet(persona, { width: 640, height: 400, ...options });
     const dataUrl = canvas.toDataURL('image/png');
-    this._sociosCache = this._sociosCache || {};
-    this._sociosCache[socio.id] = socio;
-    const nombreSeguro = String(socio.nombre || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    this._cache[perfil + ':' + String(persona && persona.id)] = { persona, options: { ...options, perfil } };
+    const esc = (v) => String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const nombreSeguro = esc((persona && persona.nombre) || '');
+    const etiqueta = perfil === 'voluntario' ? 'voluntario/a' : (perfil === 'ambos' ? 'socio/a y voluntario/a' : 'socio/a');
+    const idSeguro = esc(String((persona && persona.id) || '').replace(/"/g, '&quot;'));
     const modal = document.createElement('div');
-    modal.className = 'modal-overlay active';
-    modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:10000;display:flex;align-items:center;justify-content:center';
+    modal.id = 'carnet-modal';
+    modal.className = 'modal-overlay carnet-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Carnet de ' + etiqueta);
     modal.innerHTML = `
-      <div style="background:#fff;border-radius:16px;padding:24px;max-width:700px;width:90%;text-align:center;position:relative">
-        <button data-action="closeCarnetModal" data-pass="el" style="position:absolute;top:12px;right:12px;background:none;border:none;font-size:24px;cursor:pointer;color:#666">&times;</button>
-        <h3 style="margin:0 0 16px;color:#191919">Carnet de ${nombreSeguro}</h3>
-        <img src="${dataUrl}" style="max-width:100%;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.15)" />
-        <div style="margin-top:16px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-          <button class="btn btn-primary" data-action="downloadCarnetById" data-arg0="${String(socio.id || '').replace(/"/g, '&quot;')}">${typeof Icons !== 'undefined' && Icons.download ? Icons.download : ''} Descargar PNG</button>
-          <button class="btn btn-outline-green" data-action="closeCarnetModal" data-pass="el">Cerrar</button>
+      <div class="modal-box carnet-modal-box">
+        <div class="modal-header">
+          <h3>Carnet de ${etiqueta} de ${nombreSeguro}</h3>
+          <button type="button" class="btn-icon modal-close" title="Cerrar" aria-label="Cerrar carnet" data-action="closeCarnetModal" data-pass="el">${typeof Icons !== 'undefined' && Icons.x ? Icons.x : '&times;'}</button>
         </div>
-      </div>
-    `;
+        <div class="modal-body carnet-modal-body">
+          <img class="carnet-preview" src="${dataUrl}" alt="Carnet de ${nombreSeguro}" />
+          <p class="carnet-aviso">El QR solo contiene el identificador del carnet. No incluye datos personales.</p>
+        </div>
+        <div class="modal-footer carnet-actions">
+          <button type="button" class="btn btn-primary" data-action="downloadCarnetById" data-arg0="${idSeguro}" data-arg1="${esc(perfil)}">${typeof Icons !== 'undefined' && Icons.download ? Icons.download : ''} Descargar PNG</button>
+          <button type="button" class="btn btn-outline-green" data-action="closeCarnetModal" data-pass="el">Cerrar</button>
+        </div>
+      </div>`;
     document.body.appendChild(modal);
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    modal.addEventListener('click', (e) => { if (e.target === modal) this.closeCarnetModal(); });
+    if (typeof Dashboard !== 'undefined') {
+      if (Dashboard._modalCaptureFocus) Dashboard._modalCaptureFocus('carnet-modal');
+      if (Dashboard._modalScrollLock) Dashboard._modalScrollLock(true);
+      if (Dashboard._modalPush) Dashboard._modalPush('carnet-modal');
+      if (Dashboard._focusModal) Dashboard._focusModal(modal);
+    }
+    return modal;
   },
 
-  downloadCarnetById(id) {
-    const socio = this._sociosCache && this._sociosCache[id];
-    if (!socio) return;
-    this.downloadCarnet(socio);
+  closeCarnetModal() {
+    const modal = document.getElementById('carnet-modal');
+    if (modal) modal.remove();
+    if (typeof Dashboard !== 'undefined') {
+      if (Dashboard._modalScrollLock) Dashboard._modalScrollLock(false);
+      if (Dashboard._modalRemove) Dashboard._modalRemove('carnet-modal');
+      if (Dashboard._modalRestoreFocus) Dashboard._modalRestoreFocus('carnet-modal');
+    }
+  },
+
+  downloadCarnetById(id, perfil) {
+    const clave = String(perfil || 'socio') + ':' + String(id);
+    const entrada = this._cache[clave] || this._cache['socio:' + String(id)] || this._cache['voluntario:' + String(id)];
+    if (!entrada) return;
+    return this.downloadCarnet(entrada.persona, entrada.options);
   },
 
   _roundRect(ctx, x, y, w, h, r) {
@@ -218,3 +317,5 @@ const CarnetGenerator = {
     ctx.closePath();
   }
 };
+
+if (typeof module !== 'undefined' && module.exports) module.exports = CarnetGenerator;
