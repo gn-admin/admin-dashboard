@@ -14,7 +14,7 @@ const CarnetGenerator = {
   // Perfil del carnet. Los carnets antiguos de socio guardaban `tipo`; los
   // nuevos pasan el perfil de forma explicita para no depender de ese campo.
   perfilDe(persona, options) {
-    const opt = String((options && options.perfil) || '').toLowerCase();
+    const opt = String((options && options.perfil) || '').trim().toLowerCase();
     if (opt === 'voluntario' || opt === 'voluntariado') return 'voluntario';
     if (opt === 'socio') return 'socio';
     const tipo = String((persona && (persona.perfil || persona.tipo)) || '').toLowerCase();
