@@ -14257,6 +14257,10 @@ const Dashboard = {
       estado: 'ACTIVO',
       fecha_alta: d.fecha_alta || new Date().toISOString().slice(0, 10),
       compromiso_validado_at: d.compromiso_validado_at || new Date().toISOString(),
+      // El backend emite el carnet en esta misma validación; se conserva para
+      // que el email y el PNG usen el identificador ya guardado.
+      carnet_id: d.carnet_id || v.carnet_id || '',
+      carnet_emitido_en: d.carnet_emitido_en || v.carnet_emitido_en || '',
       token_alta: '',
       token_expira_en: '',
       fase_enlace: ''
