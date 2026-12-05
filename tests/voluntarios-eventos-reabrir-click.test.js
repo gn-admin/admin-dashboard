@@ -1,44 +1,31 @@
 /**
  * Voluntariado · Eventos: clic en «Reabrir convocatoria».
  *
- * Renderiza la ficha real con `viewVoluntarioEvento` en Chromium y pulsa el
- * botón que genera `dashboard.js` (concretamente su icono SVG). Así se cubre
- * el clic delegado real y el modal real de confirmación, sin construir a mano
- * ni el botón ni el modal en el test.
+ * Carga el HTML real de `src/index.html` (sin sus scripts) para usar el modal
+ * de confirmación de producción, renderiza la ficha con `viewVoluntarioEvento`
+ * y pulsa el SVG del botón que genera `dashboard.js`. Así se cubren el clic
+ * delegado y el modal reales, sin copiar aquí ni el botón ni el modal.
  *
  * Si el navegador de Playwright no está instalado, la prueba se omite.
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const { chromium } = require('playwright');
 
 const EVENTO_ID = 'web-evento-1';
+const EVENTO = {
+  id: EVENTO_ID,
+  titulo: 'Limpieza del refugio',
+  estado_voluntariado: 'cerrado',
+  estado_publicacion: 'privado'
+};
 
-const HTML = `<!doctype html>
-<html lang="es">
-<body>
-  <div id="page-voluntarios-eventos">
-    <div class="page-list-container"></div>
-    <div class="page-detail-container"></div>
-  </div>
-
-  <!-- Marcado real de src/index.html -->
-  <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-title" id="confirm-modal" style="display:none">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 id="confirm-title">Confirmar</h3>
-      </div>
-      <div class="modal-body"><p id="confirm-message" style="margin:0"></p></div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-green btn-sm" id="confirm-cancel">Cancelar</button>
-        <button type="button" class="btn btn-danger btn-sm" id="confirm-ok">Confirmar</button>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
+const RAIZ = path.join(__dirname, '..');
+const HTML_INDEX = fs.readFileSync(path.join(RAIZ, 'src/index.html'), 'utf8')
+  .replace(/<script\b[\s\S]*?<\/script>/gi, '');
 
 describe('Voluntarios · Eventos · Reabrir convocatoria', () => {
   it('el botón real de la ficha abre el modal de confirmación', async (t) => {
@@ -51,40 +38,27 @@ describe('Voluntarios · Eventos · Reabrir convocatoria', () => {
     }
 
     try {
-      const page = await browser.newPage();
+      const context = await browser.newContext({ bypassCSP: true });
+      const page = await context.newPage();
       const errores = [];
       page.on('pageerror', (err) => errores.push(err));
 
-      await page.setContent(HTML, { waitUntil: 'domcontentloaded' });
-      await page.addScriptTag({ path: path.join(__dirname, '../src/js/icons.js') });
-      await page.addScriptTag({ path: path.join(__dirname, '../src/js/dashboard.js') });
+      await page.setContent(HTML_INDEX, { waitUntil: 'domcontentloaded' });
+      await page.evaluate(() => {
+        const pagina = document.getElementById('page-voluntarios-eventos');
+        pagina.classList.add('active');
+        pagina.innerHTML = '<div class="page-list-container"></div><div class="page-detail-container"></div>';
+      });
+      await page.addScriptTag({ path: path.join(RAIZ, 'src/js/icons.js') });
+      await page.addScriptTag({ path: path.join(RAIZ, 'src/js/dashboard.js') });
 
-      await page.evaluate(async (eventoId) => {
+      await page.evaluate(async ({ eventoId, evento }) => {
         window.__eventoPedido = null;
         window.__reabierto = false;
         window.API = {
           getVoluntarioEventoResumen: async (id) => {
             window.__eventoPedido = id;
-            return {
-              data: {
-                evento: {
-                  id: eventoId,
-                  titulo: 'Limpieza del refugio',
-                  estado_voluntariado: 'cerrado',
-                  estado_publicacion: 'privado',
-                  evento: { startDate: '2026-11-15', location: { name: 'Refugio' } },
-                  cerrado_en: '2026-11-16',
-                  cerrado_por: 'Equipo',
-                  cierre_tipo: 'manual',
-                  cierre_notas: 'Cierre de prueba',
-                  cierre_valoracion: 'Correcta',
-                  notas_voluntariado: 'Llevar guantes'
-                },
-                resumen: { inscritos: 2, asistieron: 1, no_asistieron: 0, cancelados: 0 },
-                cupo: { plazas: 3, ocupacion: 2, completo: false },
-                actividades: []
-              }
-            };
+            return { data: { evento, resumen: {}, cupo: {}, actividades: [] } };
           },
           reabrirVoluntarioEvento: async () => { window.__reabierto = true; }
         };
@@ -93,24 +67,21 @@ describe('Voluntarios · Eventos · Reabrir convocatoria', () => {
         Dashboard._cargarVoluntarioEventos = async () => [];
         Dashboard.puedeEditar = () => true;
         Dashboard.aplicarPermisosUI = () => {};
-        Dashboard.injectIcons = () => {};
-        Dashboard._actionDelegationInit = false;
         Dashboard._initActionDelegation();
 
         await Dashboard.viewVoluntarioEvento(eventoId);
-      }, EVENTO_ID);
+      }, { eventoId: EVENTO_ID, evento: EVENTO });
 
-      const boton = page.locator('[data-action="reabrirVoluntarioEvento"]');
+      const boton = page.locator('#page-voluntarios-eventos [data-action="reabrirVoluntarioEvento"]');
       await boton.waitFor({ state: 'visible' });
 
       assert.equal(await boton.getAttribute('data-arg0'), EVENTO_ID);
       assert.match(await boton.innerText(), /Reabrir convocatoria/);
-      assert.equal(await page.locator('[data-action="reabrirVoluntarioEvento"] svg').count(), 1,
-        'el botón real de la ficha debe incluir su icono SVG');
+      const icono = boton.locator('svg');
+      assert.equal(await icono.count(), 1, 'el botón debe incluir su icono SVG');
 
-      // El clic cae en el SVG, no directamente en el <button>: la delegación
-      // debe subir hasta el botón real generado por la ficha.
-      await page.locator('[data-action="reabrirVoluntarioEvento"] svg').click();
+      // El clic cae en el SVG: la delegación debe subir hasta el botón real.
+      await icono.click();
 
       const modal = page.locator('#confirm-modal');
       await modal.waitFor({ state: 'visible' });
