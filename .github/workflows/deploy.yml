@@ -34,6 +34,16 @@ jobs:
         with:
           node-version: 20
 
+      # Playwright es una devDependency: sin instalarla, la prueba de
+      # Voluntariado · Eventos no puede cargar su módulo.
+      - name: Instalar dependencias
+        run: npm ci
+
+      # El runner no trae Chromium. Se instala con sus dependencias de sistema
+      # para que la prueba de Playwright se ejecute y no se omita.
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+
       # Genera src/js/config.js a partir de las variables/secretos del repositorio.
       # Se pueden añadir como Repository variables o Secrets en:
       #   Settings -> Secrets and variables -> Actions
