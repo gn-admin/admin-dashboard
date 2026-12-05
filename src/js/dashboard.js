@@ -2698,8 +2698,7 @@ const Dashboard = {
     const vols = Array.isArray(this.voluntarios) ? this.voluntarios : [];
     const volEst = v => String(v.estado || '').toUpperCase();
     const volsActivos = vols.filter(v => volEst(v) === 'ACTIVO').length;
-    const volsCurso = vols.filter(v => ['PENDIENTE_CURSO','CURSO_PENDIENTE_VALIDACION'].includes(volEst(v))).length;
-    const volsCompromiso = vols.filter(v => ['PENDIENTE_COMPROMISO','COMPROMISO_PENDIENTE_VALIDACION'].includes(volEst(v))).length;
+    const volsFormacion = vols.filter(v => !!this._voluntarioFaseEnlace(v)).length;
     let volsSolicitudesPend = 0;
     if (showVoluntarios) {
       const f1 = (this.responses?.['voluntariado-solicitud'] || []).filter(r => !this.checkBlacklist(r.nombre, r.email));
@@ -2869,7 +2868,7 @@ const Dashboard = {
             <a class="dash-money-row" href="#socios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes de socio</span><span class="dash-money-value ${sociosSolicitudes ? 'dash-money-value--neg' : ''}">${sociosSolicitudes}</span></a>
             <div class="dash-money-row"><span class="dash-money-label">Cuotas pendientes</span><span class="dash-money-value ${cuotasPend ? 'dash-money-value--neg' : 'dash-money-value--pos'}">${cuotasPend}</span></div>` : ''}
             ${showVoluntarios ? `<a class="dash-money-row" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes voluntariado</span><span class="dash-money-value ${volsSolicitudesPend ? 'dash-money-value--neg' : ''}">${volsSolicitudesPend}</span></a>
-            <a class="dash-money-row" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en formación</span><span class="dash-money-value">${volsCurso + volsCompromiso}</span></a>
+            <a class="dash-money-row" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en formación</span><span class="dash-money-value">${volsFormacion}</span></a>
             <a class="dash-money-row" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios activos</span><span class="dash-money-value dash-money-value--pos">${volsActivos}</span></a>` : ''}
           </div>
         </section>` : ''}
@@ -13520,10 +13519,8 @@ const Dashboard = {
     const base = grupoDef ? todos.filter(v => grupoDef.estados.indexOf(estadoDe(v)) !== -1) : todos;
     const cuentaGlobal = e => todos.filter(v => estadoDe(v) === e).length;
     const cuenta = e => base.filter(v => estadoDe(v) === e).length;
-    const esperando = cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('PENDIENTE_COMPROMISO');
-    const porValidar = cuentaGlobal('CURSO_PENDIENTE_VALIDACION') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
     const activos = cuentaGlobal('ACTIVO');
-    const pendientes = base.filter(v => ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION'].indexOf(estadoDe(v)) !== -1).length;
+    const pendientes = base.filter(v => !!this._voluntarioFaseEnlace(v)).length;
     const historicoN = cuentaGlobal('RECHAZADO') + cuentaGlobal('BAJA');
     if (!grupoDef) {
       // Los eventos viven en el gestor web; su ausencia (backend sin la hoja)
@@ -13567,6 +13564,8 @@ const Dashboard = {
       }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''))).slice(0, 5);
       const cursoPend = cuentaGlobal('PENDIENTE_CURSO') + cuentaGlobal('CURSO_PENDIENTE_VALIDACION');
       const compPend = cuentaGlobal('PENDIENTE_COMPROMISO') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
+      const formacionPend = cursoPend + compPend;
+      const formacionPorValidar = cuentaGlobal('CURSO_PENDIENTE_VALIDACION') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION');
       const distBars = this._summaryBarRows([
         { label: 'Solicitudes', n: solicitudesPendientes, color: '#f59e0b' },
         { label: 'Curso', n: cursoPend, color: '#3b82f6' },
@@ -13576,7 +13575,7 @@ const Dashboard = {
       ]);
       const quick = [
         { href:'#voluntarios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar formulario y altas manuales', n: solicitudesPendientes, warn: solicitudesPendientes>0 },
-        { href:'#voluntarios-formacion', icon: Icons.activity, label:'Formación', desc:'Curso y compromiso: seguimiento y validación', n: cursoPend + compPend },
+        { href:'#voluntarios-formacion', icon: Icons.activity, label:'Formación', desc:'Curso y compromiso: seguimiento y validación', n: formacionPend },
         { href:'#voluntarios-activos', icon: Icons.users, label:'Activos', desc:'Voluntariado con alta completada', n: activos },
         { href:'#voluntarios-eventos', icon: Icons.calendar || Icons.fileText, label:'Eventos', desc:'Preinscripciones, asistencia y cierre', n: eventosAbiertos, warn: eventosPendientesCierre > 0 },
         { href:'#voluntarios-historico', icon: Icons.clock, label:'Histórico', desc:'Rechazados y bajas', n: historicoN }
@@ -13591,7 +13590,7 @@ const Dashboard = {
           })}
           <div class="stats-grid screen-stats screen-stats--4" style="margin-bottom:20px">
             <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>
-            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Formación</div><div class="stat-card-value">${cursoPend + compPend}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
+            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Formación</div><div class="stat-card-value">${formacionPend}</div><div class="stat-card-change">${formacionPorValidar} por validar</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-eventos" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.calendar || Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Eventos</div><div class="stat-card-value">${eventosAbiertos}</div><div class="stat-card-change">${eventosPendientesCierre ? eventosPendientesCierre + ' pendiente(s) de cierre' : (eventosProximos ? eventosProximos + ' próximo(s)' : 'Convocatorias abiertas')}</div></div></a>
           </div>

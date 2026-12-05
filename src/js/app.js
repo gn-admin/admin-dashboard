@@ -1,3 +1,12 @@
+// Rutas antiguas que conservan los enlaces guardados de curso y compromiso.
+const ALIAS_VOLUNTARIADO = {
+  'voluntarios-curso': 'voluntarios-formacion',
+  'voluntarios-compromiso': 'voluntarios-formacion'
+};
+
+// Subsecciones que comparten la pestaña «Más» en la navegación inferior.
+const GRUPOS_MAS = ['adopciones', 'acogidas', 'apadrinamientos', 'voluntarios', 'socios'];
+
 const App = {
   currentPage: null,
   _hashPendiente: null,
@@ -114,18 +123,14 @@ const App = {
     const p = String(page || '');
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
-    if (p.indexOf('adopciones') === 0 || p.indexOf('acogidas') === 0 || p.indexOf('apadrinamientos') === 0 || p.indexOf('voluntarios') === 0 || p.indexOf('socios') === 0) return 'mas';
-    const mas = ['socios', 'voluntarios', 'blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
+    if (GRUPOS_MAS.some(g => p.startsWith(g))) return 'mas';
+    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
     return mas.includes(p) ? 'mas' : '';
   },
 
   async navigateTo(page) {
-    // Rutas anteriores de Voluntariado: curso y compromiso comparten ahora
-    // una sola pantalla de formación.
-    const alias = {
-      'voluntarios-curso': 'voluntarios-formacion',
-      'voluntarios-compromiso': 'voluntarios-formacion'
-    }[page];
+    // Curso y compromiso comparten ahora una sola pantalla de formación.
+    const alias = ALIAS_VOLUNTARIADO[page];
     if (alias) { location.hash = alias; return; }
     // Cada navegación invalida las esperas anteriores: si el usuario pulsa otra
     // sección mientras se resuelve el perfil, manda la última pulsación.
@@ -170,7 +175,7 @@ const App = {
         if (active) l.setAttribute('aria-current', 'page');
         else l.removeAttribute('aria-current');
       });
-      const masParent = p => p.indexOf('adopciones') === 0 ? 'adopciones' : (p.indexOf('acogidas') === 0 ? 'acogidas' : (p.indexOf('apadrinamientos') === 0 ? 'apadrinamientos' : (p.indexOf('voluntarios') === 0 ? 'voluntarios' : (p.indexOf('socios') === 0 ? 'socios' : p))));
+      const masParent = p => GRUPOS_MAS.find(g => String(p || '').startsWith(g)) || p;
       const masPage = masParent(page);
       const masExacto = [...document.querySelectorAll('.mas-menu-item[data-page]')].some(i => i.dataset.page === page);
       document.querySelectorAll('.mas-menu-item').forEach(i => {
