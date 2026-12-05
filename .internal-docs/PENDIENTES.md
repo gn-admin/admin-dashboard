@@ -1,7 +1,7 @@
 # Pendientes — Grupo Nebak (admin-dashboard y `main`)
 
 > **Documento único de trabajo pendiente.** Lo entregado y verificado está en [`memory.md`](memory.md); el contrato del canal y del gestor, en [`GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](GESTOR_WEB_PLAN_Y_ENDPOINTS.md).
-> **Última actualización:** 2026-12-04.
+> **Última actualización:** 2026-12-05.
 > **Contenido íntegro, sin resumir:** las secciones 1, 2, 3, 4 y 7 reproducen completos `CHECKLIST_PRODUCCION_F0_F5.md`, `PLAN_SEGURIDAD.md` + `PRUEBAS_POR_ROL_D6.md`, `REQUISITOS_WEB_CANAL_PUBLICO.md`, `TRANSFERIR_A_MAIN.md` y `MEJORAS_UI_UX_PENDIENTES.md`. La sección 5 conserva el estado operativo completo de contratos y la 6 las decisiones abiertas. Los `[x]` se mantienen como contexto verificado; los `[ ]` son el trabajo pendiente.
 > **Sin secretos:** URLs de ejecución, tokens, IDs de hojas y claves viven en `.internal-docs/` o en el entorno, nunca aquí.
 
@@ -196,6 +196,29 @@ npm run smoke:contract -- --json \
 - [ ] **Limpieza de datos de prueba (decisión pendiente):** las dos fichas TUT del capítulo 10 ya se borraron; quedan dos fichas ACTIVO —`TUT Voluntario Alta Limpia` (prueba limpia) y `Prueba Voluntariado Produccion` (reutilizada por dedupe)— y dos solicitudes de prueba aprobadas (la nueva y la E2E previa). No se borran ni se dan de baja sin autorización.
 - [x] **`memory.md` actualizado (2026-12-04)** con el cierre operativo verificado.
 - [x] **Temporales retirados:** `TmpSincroForm1b.gs` eliminado del proyecto Apps Script (verificado tras recargar) y scripts locales `tmp-*.mjs` borrados.
+
+### Voluntariado · eventos y actividades (2026-12-05; backend publicado, frontend pendiente)
+
+> Plan `local/plan-voluntarios-actividades-archify.md` ejecutado (fases 1–4). El evento es la misma ficha de `WebPublicaciones` tipo `evento`; no hay un modelo paralelo. Los `.gs` están publicados y la implementación del Web App actualizada; el frontend v532 sigue sin publicar.
+
+- [x] Estado `privado` en `WebPublicaciones.gs` y en el gestor: selectores, filtros, badges y contadores; se comporta como no público.
+- [x] Campos de convocatoria en la ficha del evento y cierre (`abierto | completo | cerrado`, plazas, notas, notas/valoración de cierre). Cerrar bloquea preinscripciones; reabrir las recupera; `completo` solo avisa.
+- [x] Hoja `voluntario_actividades` y capa `VoluntarioActividades.gs`: preinscripción 1..N eventos, actividad interna, asistencia QR/manual idempotente, dedupe voluntario+evento, resumen y cupo.
+- [x] Endpoints `voluntario-*` y `voluntarios-reactivar`; permisos solo admin/coordinación y auditoría. Preinscribir no exige ACTIVO; registrar asistencia sí. No se borra historial.
+- [x] Cierre automático por fecha con `auto_cerrar=1` en el listado; conserva notas/valoración y permite reabrir.
+- [x] UI Voluntarios · Eventos (listado, filtros, crear sobre la ficha del evento, ficha con resumen, asignar, asistencia, cierre/reabrir) y ficha del voluntario con historial, alta en eventos, actividad interna y reactivación. Aprobación con selector 0..N eventos.
+- [x] QR con contexto de evento y modo general; no ACTIVO solo informa. Alertas de próximos, pendientes de cierre y cupo bajo en el panel existente.
+- [x] Form 1: el campo libre de evento va a `interes_evento_texto`; BAJA se anota y se reactiva sin ficha nueva; ficha en curso se completa sin duplicar.
+- [x] `SHEET_VOLUNTARIO_ACTIVIDADES_*` documentado en `.env.example`; por defecto usa el mismo documento que Voluntarios y la pestaña `VoluntarioActividades`.
+- [x] Revisión con ojos nuevos: helpers únicos para los campos de aprobación y la preinscripción posterior, contadores/filtros del listado, acciones coherentes con el estado del evento, botón QR bloqueado tras registrar y sin duplicar el registro general del día. Tests de contrato del router y de la API.
+- [x] `npm test` **1586 (1585 pass, 1 skip, 0 fail)**; `CACHE_NAME` **v532**. El QR cubre éxito (sin repetir) y error (rehabilita y permite reintentar).
+- [x] **Copiar a Apps Script** `VoluntarioActividades.gs` (nuevo), `Voluntarios.gs`, `WebPublicaciones.gs` y `Code.gs` (subidos; confirmado por el usuario).
+- [x] **Resubir `VoluntarioActividades.gs`** con el fix local del registro general del día (`voluntarioActividadesBuscarGeneralDia`) y **actualizar la implementación** del Web App (confirmado por el usuario).
+- [x] **Verificar `Config.gs` y hoja:** con sesión admin, `voluntario-actividades` responde `status: success` y 0 filas; eso confirma que `CONFIG.sheets.voluntarioActividades` está configurado y la pestaña es legible.
+- [ ] **Revisar las 15 cabeceras** de `VoluntarioActividades` visualmente (la lectura del endpoint ya funciona; no se inspeccionaron una a una).
+- [x] **Verificar endpoints:** `voluntario-actividades` y `voluntario-eventos` responden `success` en la implementación publicada, sin errores de consola. `voluntario-evento-resumen` devuelve 404 controlado («Evento no encontrado») con un ID inexistente; falta probarlo con un evento real.
+- [ ] **Publicar frontend v532** y probar en producción: crear evento privado, asignar, QR/manual, cierre automático/manual, reabrir y alertas. Hasta entonces la UI nueva no está en producción.
+- [ ] **Probar con cámara real** el QR desde la ficha del evento (en local/headless el permiso de cámara está denegado).
 
 ## 1. Verificación F0–F5 en producción
 

@@ -200,6 +200,7 @@ const App = {
         'voluntarios-curso': 'Voluntarios · Curso',
         'voluntarios-compromiso': 'Voluntarios · Compromiso',
         'voluntarios-activos': 'Voluntarios · Activos',
+        'voluntarios-eventos': 'Voluntarios · Eventos',
         'voluntarios-historico': 'Voluntarios · Histórico',
         blacklist: 'Lista Negra',
         reportes: 'Reportes y actividad',

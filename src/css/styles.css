@@ -14715,6 +14715,22 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
 .qr-body {
   padding: 16px;
 }
+.qr-contexto {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.qr-contexto--evento {
+  background: var(--primary-lighter);
+  color: var(--primary-dark);
+}
+.qr-contexto b {
+  font-weight: 700;
+}
 .qr-layout {
   display: grid;
   grid-template-columns: 1fr;

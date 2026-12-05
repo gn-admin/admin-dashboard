@@ -410,6 +410,7 @@ const Dashboard = {
       'voluntarios-curso': () => this.renderVoluntarios(el, 'curso'),
       'voluntarios-compromiso': () => this.renderVoluntarios(el, 'compromiso'),
       'voluntarios-activos': () => this.renderVoluntarios(el, 'activos'),
+      'voluntarios-eventos': () => this.renderVoluntarios(el, 'eventos'),
       'voluntarios-historico': () => this.renderVoluntarios(el, 'historico'),
       blacklist: () => this.renderBlacklist(el),
       reportes: () => this.renderReportes(el),
@@ -463,6 +464,7 @@ const Dashboard = {
       'voluntarios-curso': 'Cargando curso de voluntariado',
       'voluntarios-compromiso': 'Cargando compromiso de voluntariado',
       'voluntarios-activos': 'Cargando voluntariado activo',
+      'voluntarios-eventos': 'Cargando eventos de voluntariado',
       'voluntarios-historico': 'Cargando histórico de voluntariado',
       reportes: 'Cargando reportes'
     }[page] || 'Cargando contenido';
@@ -537,7 +539,7 @@ const Dashboard = {
     set('mas-icon-blacklist', Icons.ban);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.trash, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-curso': Icons.fileText, 'voluntarios-compromiso': Icons.checkCircle, 'voluntarios-activos': Icons.activity, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.trash, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-curso': Icons.fileText, 'voluntarios-compromiso': Icons.checkCircle, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -578,7 +580,7 @@ const Dashboard = {
 
   _paginasPorRol: {
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-curso','voluntarios-compromiso','voluntarios-activos','voluntarios-historico','blacklist','reportes','actividad','web'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-curso','voluntarios-compromiso','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web'],
     voluntario: ['dashboard','animales','reportes','actividad'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
@@ -721,7 +723,7 @@ const Dashboard = {
         adopciones: 'adopciones', 'adopciones-activas': 'adopciones', 'adopciones-historicas': 'adopciones', 'adopciones-anuladas': 'adopciones',
         apadrinamientos: 'apadrinamientos', 'apadrinamientos-pagos': 'apadrinamientos', 'apadrinamientos-historico': 'apadrinamientos',
         socios: 'socios', 'socios-solicitudes': 'socios', 'socios-activos': 'socios', 'socios-historico': 'socios',
-        voluntarios: 'voluntarios', 'voluntarios-solicitudes': 'voluntarios', 'voluntarios-curso': 'voluntarios', 'voluntarios-compromiso': 'voluntarios', 'voluntarios-activos': 'voluntarios', 'voluntarios-historico': 'voluntarios',
+        voluntarios: 'voluntarios', 'voluntarios-solicitudes': 'voluntarios', 'voluntarios-curso': 'voluntarios', 'voluntarios-compromiso': 'voluntarios', 'voluntarios-activos': 'voluntarios', 'voluntarios-eventos': 'voluntarios', 'voluntarios-historico': 'voluntarios',
         blacklist: 'blacklist',
         donaciones: 'donaciones',
         almacen: 'almacen',
@@ -760,10 +762,18 @@ const Dashboard = {
         reenviarEmailVoluntario: 'voluntarios', copiarEnlaceVoluntario: 'voluntarios',
         showCarnetVoluntario: 'voluntarios', descargarCarnetVoluntario: 'voluntarios', enviarCarnetVoluntario: 'voluntarios',
         verEnlaceVoluntario: 'voluntarios', nuevaSolicitudVoluntario: 'voluntarios', sincronizarForm1Voluntarios: 'voluntarios',
+        reactivarVoluntario: 'voluntarios',
+        viewVoluntarioEvento: 'voluntarios', showCerrarVoluntarioEventoForm: 'voluntarios', saveCerrarVoluntarioEvento: 'voluntarios',
+        reabrirVoluntarioEvento: 'voluntarios', setVoluntarioEventoEstado: 'voluntarios',
+        showAsignarVoluntarioEventoForm: 'voluntarios', saveAsignarVoluntarioEvento: 'voluntarios',
+        showAsignarEventosVoluntarioForm: 'voluntarios', saveAsignarEventosVoluntario: 'voluntarios',
+        showRegistrarAsistenciaVoluntarioForm: 'voluntarios', saveRegistrarAsistenciaVoluntario: 'voluntarios',
+        showActividadVoluntarioForm: 'voluntarios', saveActividadVoluntario: 'voluntarios',
+        setVoluntarioActividadEstado: 'voluntarios', recargarVoluntarioEventos: 'voluntarios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
-        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
+        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', abrirEventoVoluntariadoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
         showInventarioForm: 'almacen', saveInventario: 'almacen', deleteInventario: 'almacen',
@@ -3693,6 +3703,38 @@ const Dashboard = {
     return [{ page: 'socios-solicitudes', label: 'Solicitudes de socio', icon: 'users', count: hoy, pending: pendientes.length }];
   },
 
+  _puedeVerAlertasVoluntariado() {
+    return typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('voluntarios');
+  },
+
+  // Alertas de la convocatoria: próximos, pendientes de cierre y cupo bajo.
+  // Se calculan de la lista ya cargada; si no hay lista, se pide en segundo
+  // plano sin bloquear el arranque.
+  _alertasVoluntariado() {
+    if (!this._puedeVerAlertasVoluntariado()) return null;
+    if (!Array.isArray(this._voluntarioEventosLista)) return null;
+    const abiertos = this._voluntarioEventosLista.filter(ev => this._voluntarioEventoPuedeInscribir(ev));
+    const pendientes = abiertos.filter(ev => ev.pendiente_cierre);
+    const proximos = abiertos.filter(ev => ev.proximo);
+    const cupoBajo = proximos.filter(ev => {
+      const cupo = ev.cupo_voluntariado || {};
+      const plazas = Number(cupo.plazas);
+      if (cupo.plazas === '' || cupo.plazas === undefined || cupo.plazas === null || !isFinite(plazas) || plazas <= 0) return false;
+      return Number(cupo.restantes) <= 2;
+    });
+    return { pendientes, proximos, cupoBajo };
+  },
+
+  _ensureVoluntarioEventosAlertas() {
+    if (this._alertasVolIntentado || !this._puedeVerAlertasVoluntariado()) return;
+    this._alertasVolIntentado = true;
+    setTimeout(() => {
+      this._cargarVoluntarioEventos()
+        .then(() => { if (this._puedeVerAlertasVoluntariado()) this._renderTopbarAlerts(); })
+        .catch(() => {});
+    }, 900);
+  },
+
   _alertasRecordatorios() {
     if (!this._puedeGestionarRecordatorios()) return [];
     return (this.recordatorios || [])
@@ -3738,10 +3780,13 @@ const Dashboard = {
     const encuestas = this._alertasEncuestasHoy();
     const sociosAlertas = this._alertasSociosHoy();
     const recordatorios = this._alertasRecordatorios();
+    const voluntariado = this._alertasVoluntariado();
+    if (puede('voluntarios') && !Array.isArray(this._voluntarioEventosLista)) this._ensureVoluntarioEventosAlertas();
     const totalEncuestas = encuestas.reduce((n, s) => n + s.count, 0);
     const totalSociosPend = sociosAlertas.reduce((n, s) => n + (s.pending || 0), 0);
     const totalUrgentes = this._recordatoriosUrgentes().length;
-    const total = totalEncuestas + totalSociosPend + totalUrgentes;
+    const totalVol = voluntariado ? voluntariado.pendientes.length + voluntariado.cupoBajo.length : 0;
+    const total = totalEncuestas + totalSociosPend + totalUrgentes + totalVol;
     const badge = document.getElementById('notif-badge');
     if (badge) {
       badge.hidden = total <= 0;
@@ -3751,11 +3796,11 @@ const Dashboard = {
     btn.setAttribute('aria-label', etiqueta);
     btn.title = etiqueta;
     panel.setAttribute('aria-label', etiqueta);
-    panel.innerHTML = this._notifPanelHtml(encuestas, recordatorios, sociosAlertas);
+    panel.innerHTML = this._notifPanelHtml(encuestas, recordatorios, sociosAlertas, voluntariado);
     this.injectIcons();
   },
 
-  _notifPanelHtml(encuestas, recordatorios, sociosAlertas) {
+  _notifPanelHtml(encuestas, recordatorios, sociosAlertas, voluntariado) {
     const enc = encuestas || [];
     const recs = recordatorios || [];
     const socios = sociosAlertas || [];
@@ -3786,6 +3831,35 @@ const Dashboard = {
           <span class="notif-chevron">${Icons.chevronRight}</span>
         </button>`;
         }).join('')}
+      </section>`);
+    }
+    const vol = voluntariado || { pendientes: [], proximos: [], cupoBajo: [] };
+    const volItems = [];
+    if (vol.pendientes.length) {
+      volItems.push(`<button type="button" class="notif-item" data-action="notifGo" data-arg0="voluntarios-eventos">
+        <span class="notif-icon">${Icons.calendar || Icons.fileText}</span>
+        <span class="notif-main"><span class="notif-title">${vol.pendientes.length} ${vol.pendientes.length === 1 ? 'evento pendiente' : 'eventos pendientes'} de cierre</span><span class="notif-sub">Cierra la convocatoria y completa el resumen</span></span>
+        <span class="notif-chevron">${Icons.chevronRight}</span>
+      </button>`);
+    }
+    if (vol.proximos.length) {
+      volItems.push(`<button type="button" class="notif-item" data-action="notifGo" data-arg0="voluntarios-eventos">
+        <span class="notif-icon">${Icons.calendar || Icons.fileText}</span>
+        <span class="notif-main"><span class="notif-title">${vol.proximos.length} ${vol.proximos.length === 1 ? 'evento próximo' : 'eventos próximos'}</span><span class="notif-sub">Requieren voluntariado en los próximos 14 días</span></span>
+        <span class="notif-chevron">${Icons.chevronRight}</span>
+      </button>`);
+    }
+    if (vol.cupoBajo.length) {
+      volItems.push(`<button type="button" class="notif-item" data-action="notifGo" data-arg0="voluntarios-eventos">
+        <span class="notif-icon">${Icons.users}</span>
+        <span class="notif-main"><span class="notif-title">${vol.cupoBajo.length} con cupo bajo</span><span class="notif-sub">Quedan dos plazas o menos en un evento próximo</span></span>
+        <span class="notif-chevron">${Icons.chevronRight}</span>
+      </button>`);
+    }
+    if (volItems.length) {
+      bloques.push(`<section class="notif-section">
+        <div class="notif-section-head"><span>Voluntariado · eventos</span><span class="notif-pill">${vol.pendientes.length + vol.proximos.length}</span></div>
+        ${volItems.join('')}
       </section>`);
     }
     if (this._puedeGestionarRecordatorios()) {
@@ -13292,6 +13366,11 @@ const Dashboard = {
         sub: 'Voluntariado con el alta completada y el compromiso validado.',
         estados: ['ACTIVO']
       },
+      eventos: {
+        titulo: 'Eventos',
+        sub: 'Eventos que requieren voluntariado: preinscripciones, asistencia por QR o manual y cierre de convocatoria.',
+        estados: []
+      },
       historico: {
         titulo: 'Histórico',
         sub: 'Solicitudes rechazadas y bajas; se conservan como historial.',
@@ -13440,6 +13519,7 @@ const Dashboard = {
     }
     this._voluntariosGrupo = grupoPedido;
     if (grupoPedido === 'solicitudes') return this._renderVoluntariosSolicitudes(el, grupoDef);
+    if (grupoPedido === 'eventos') return this._renderVoluntarioEventos(el, grupoDef);
     await this._loadList('voluntarios', () => API.getVoluntarios());
     const todos = Array.isArray(this.voluntarios) ? this.voluntarios : [];
     const estadoDe = v => String(v.estado || '').toUpperCase();
@@ -13452,6 +13532,13 @@ const Dashboard = {
     const pendientes = base.filter(v => ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION'].indexOf(estadoDe(v)) !== -1).length;
     const historicoN = cuentaGlobal('RECHAZADO') + cuentaGlobal('BAJA');
     if (!grupoDef) {
+      // Los eventos viven en el gestor web; su ausencia (backend sin la hoja)
+      // no debe romper el embudo de voluntariado.
+      const eventosVol = await this._cargarVoluntarioEventos(true);
+      const eventosResumen = this._voluntarioEventosContadores(eventosVol);
+      const eventosAbiertos = eventosResumen.abiertos;
+      const eventosPendientesCierre = eventosResumen.pendientesCierre;
+      const eventosProximos = eventosResumen.proximos;
       let form1 = [];
       try {
         await Promise.all([this._loadResponses('voluntariado-solicitud'), this.loadEstados()]);
@@ -13498,6 +13585,7 @@ const Dashboard = {
         { href:'#voluntarios-curso', icon: Icons.activity, label:'Curso', desc:'Seguimiento y validación del curso', n: cursoPend },
         { href:'#voluntarios-compromiso', icon: Icons.checkCircle, label:'Compromiso', desc:'Documentos y validación final', n: compPend },
         { href:'#voluntarios-activos', icon: Icons.users, label:'Activos', desc:'Voluntariado con alta completada', n: activos },
+        { href:'#voluntarios-eventos', icon: Icons.calendar || Icons.fileText, label:'Eventos', desc:'Preinscripciones, asistencia y cierre', n: eventosAbiertos, warn: eventosPendientesCierre > 0 },
         { href:'#voluntarios-historico', icon: Icons.clock, label:'Histórico', desc:'Rechazados y bajas', n: historicoN }
       ];
       el.innerHTML = `
@@ -13513,6 +13601,7 @@ const Dashboard = {
             <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cursoPend}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat screen-stat--blue" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${compPend}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
+            <a class="stat-card screen-stat" href="#voluntarios-eventos" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.calendar || Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Eventos</div><div class="stat-card-value">${eventosAbiertos}</div><div class="stat-card-change">${eventosPendientesCierre ? eventosPendientesCierre + ' pendiente(s) de cierre' : (eventosProximos ? eventosProximos + ' próximo(s)' : 'Convocatorias abiertas')}</div></div></a>
           </div>
 
           <div class="personas-hub">
@@ -13754,7 +13843,11 @@ const Dashboard = {
     const vacio = cont.querySelector('[data-role="voluntarios-no-results"]');
     if (vacio) vacio.style.display = (q && visibles === 0 && filas.length) ? '' : 'none';
     const count = cont.querySelector('.response-count');
-    if (count) count.textContent = visibles + (visibles === 1 ? ' registro' : ' registros');
+    if (count) {
+      const esEventos = String(cont.getAttribute('data-grupo') || this._voluntariosGrupo || '') === 'eventos';
+      if (esEventos) count.textContent = visibles + (visibles === 1 ? ' evento' : ' eventos');
+      else count.textContent = visibles + (visibles === 1 ? ' registro' : ' registros');
+    }
   },
 
   onVoluntarioEstadoFilterChange(el) {
@@ -13849,6 +13942,14 @@ const Dashboard = {
   async viewVoluntario(id) {
     const v = this._byId(this.voluntarios, id);
     if (!v) { this.showSnackbar('Ficha no encontrada (id ' + id + '). Recarga la lista.', 'warning'); return; }
+    // Actividades y preinscripciones de esta persona (una ficha, N eventos).
+    // Si el backend aún no tiene la hoja, la ficha sigue abriéndose.
+    let actividades = [];
+    try {
+      const res = await API.getVoluntarioActividades({ voluntario_id: id });
+      actividades = Array.isArray(res && res.data) ? res.data : [];
+    } catch (_) { actividades = []; }
+    if (!this._voluntarioEventosLista) { try { await this._cargarVoluntarioEventos(); } catch (_) {} }
     const info = this._voluntarioEstadoInfo(v.estado);
     const estado = String(v.estado || '').toUpperCase();
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
@@ -13875,7 +13976,12 @@ const Dashboard = {
       acciones.push(rechazar);
     }
     if (estado === 'ACTIVO') acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
-    if (estado === 'BAJA' || estado === 'RECHAZADO') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="nuevaSolicitudVoluntario" data-arg0="${this._esc(v.id)}">${Icons.plus} Nueva solicitud</button>`);
+    if (estado === 'BAJA') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reactivarVoluntario" data-arg0="${this._esc(v.id)}">${Icons.refresh} Reactivar ficha</button>`);
+    if (estado === 'RECHAZADO') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="nuevaSolicitudVoluntario" data-arg0="${this._esc(v.id)}">${Icons.plus} Nueva solicitud</button>`);
+    if (['SOLICITUD', 'PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION', 'ACTIVO'].indexOf(estado) !== -1) {
+      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarEventosVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.calendar || Icons.fileText} Asignar a evento</button>`);
+    }
+    if (estado === 'ACTIVO') acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showActividadVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.plus} Registrar actividad</button>`);
     const accionesEnlace = this._voluntarioEnlaceAccionesHtml(v);
     if (accionesEnlace) acciones.push(accionesEnlace);
     acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showVoluntarioFormById" data-arg0="${this._esc(v.id)}">${Icons.pencil} Editar</button>`);
@@ -13900,6 +14006,17 @@ const Dashboard = {
     const enlaceFase = v.token_alta
       ? `${faseActual === 'compromiso' ? 'Compromiso' : 'Curso'} · ${v.token_expira_en ? 'caduca el ' + this._esc(this._fmtFecha(v.token_expira_en)) : 'activo'}`
       : 'Sin enlace';
+    const actividadesHtml = actividades.length
+      ? `<div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Evento / actividad</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${actividades.map(a => {
+          const est = this._voluntarioActividadEstadoInfo(a.estado);
+          const evId = String(a.publicacion_id || '');
+          const titulo = a.actividad_titulo || (a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento');
+          const nombre = evId
+            ? `<button type="button" data-action="viewVoluntarioEvento" data-arg0="${this._esc(evId)}" style="background:none;border:0;padding:0;color:var(--blue-700,#1d4ed8);cursor:pointer;text-align:left">${this._esc(titulo)}</button>`
+            : this._esc(titulo);
+          return `<tr><td data-label="Evento">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td></tr>`;
+        }).join('')}</tbody></table></div>`
+      : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos ni actividades</h3><p>Asigna a un evento o registra una actividad interna desde las acciones de la ficha.</p></div>`;
     this._showDetail(this._voluntariosPageId(), v.nombre || 'Voluntario/a', `
       <div class="detail-actions-wrap personas-detail-actions">
         ${acciones.join('')}
@@ -13933,26 +14050,565 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">Sección asignada</div><div class="detail-answer">${this._esc(v.seccion_asignada || '—')}</div></div>
         <div class="detail-field"><div class="detail-question">Área de actividad</div><div class="detail-answer">${this._esc(v.area_actividad || '—')}</div></div>
         <div class="detail-field"><div class="detail-question">Disponibilidad</div><div class="detail-answer">${this._esc(v.disponibilidad_horaria || '—')}</div></div>
+        <div class="detail-field"><div class="detail-question">Tipo de disponibilidad</div><div class="detail-answer">${this._esc(v.disponibilidad_tipo === 'evento_puntual' ? 'Eventos puntuales' : (v.disponibilidad_tipo === 'asociacion' ? 'Colaboración habitual' : '—'))}</div></div>
+        <div class="detail-field"><div class="detail-question">Interés en eventos</div><div class="detail-answer">${this._esc(v.interes_evento_texto || '—')}</div></div>
         <div class="detail-field"><div class="detail-question">Actividades</div><div class="detail-answer">${this._esc(v.descripcion_actividades || '—')}</div></div>
+        <div class="detail-field"><div class="detail-question">Origen del alta</div><div class="detail-answer">${this._esc(v.origen_tipo === 'formulario' ? 'Formulario' : 'Manual')}</div></div>
         <div class="detail-field"><div class="detail-question">Fecha de solicitud</div><div class="detail-answer">${v.fecha_solicitud ? this._fmtFecha(v.fecha_solicitud) : '—'}</div></div>
         <div class="detail-field"><div class="detail-question">Fecha de alta</div><div class="detail-answer">${v.fecha_alta ? this._fmtFecha(v.fecha_alta) : '—'}</div></div>
         <div class="detail-field"><div class="detail-question">Fecha de baja</div><div class="detail-answer">${v.fecha_baja ? this._fmtFecha(v.fecha_baja) : '—'}</div></div>
+        <div class="detail-field"><div class="detail-question">Motivo de baja</div><div class="detail-answer">${this._esc(v.motivo_baja || '—')}</div></div>
+        <div class="detail-field"><div class="detail-question">Curso completado</div><div class="detail-answer">${v.curso_completado_en ? this._fmtFecha(v.curso_completado_en) : '—'}</div></div>
+        <div class="detail-field"><div class="detail-question">Compromiso validado</div><div class="detail-answer">${v.compromiso_validado_en ? this._fmtFecha(v.compromiso_validado_en) : '—'}</div></div>
         <div class="detail-field"><div class="detail-question">Enlace actual</div><div class="detail-answer">${this._esc(enlaceFase)}</div></div>
         <div class="detail-field"><div class="detail-question">Notas</div><div class="detail-answer">${v.notas ? this._esc(v.notas).replace(/\n/g, '<br>') : '—'}</div></div>
       </div>
+      <div class="detail-section"><div class="detail-section-title">Eventos y actividades</div>${actividadesHtml}</div>
       ${this._voluntarioCarnetHtml(v)}
       ${enlaceSesion}`, 'voluntario:' + id);
   },
 
-  showAprobarVoluntarioForm(id) {
+  /* ==================== Voluntariado · eventos y actividades ==================== */
+
+  // El evento es la misma ficha del gestor web. Se cachea en memoria para no
+  // pedirlo en cada repintado; `force` refresca tras asignar o cerrar.
+  async _cargarVoluntarioEventos(force) {
+    if (this._voluntarioEventosLista && !force) return this._voluntarioEventosLista;
+    try {
+      const res = await API.getVoluntarioEventos({ voluntariado: 1, auto_cerrar: 1 });
+      this._voluntarioEventosLista = Array.isArray(res && res.data) ? res.data : [];
+      this._voluntarioEventosError = '';
+    } catch (err) {
+      this._voluntarioEventosLista = [];
+      this._voluntarioEventosError = (err && err.message) || 'No se pudieron cargar los eventos';
+    }
+    return this._voluntarioEventosLista;
+  },
+
+  _voluntarioEventoId(ev) {
+    return String((ev && (ev.id || ev.publicacion_id)) || '');
+  },
+
+  // Una preinscripción solo tiene sentido en eventos no retirados y con la
+  // convocatoria abierta o completa (completo avisa, no bloquea).
+  _voluntarioEventoPuedeInscribir(ev) {
+    if (!ev) return false;
+    if (String(ev.estado_publicacion || '').toLowerCase() === 'retirado') return false;
+    if (this._voluntarioEventoEsCerrado(ev)) return false;
+    return true;
+  },
+
+  _voluntarioEventoEsCerrado(ev) {
+    return String((ev && ev.estado_voluntariado) || '').toLowerCase() === 'cerrado';
+  },
+
+  _voluntarioEventosContadores(eventos) {
+    const lista = (Array.isArray(eventos) ? eventos : []).filter(Boolean);
+    return {
+      total: lista.length,
+      abiertos: lista.filter(ev => this._voluntarioEventoPuedeInscribir(ev)).length,
+      proximos: lista.filter(ev => ev.proximo).length,
+      pendientesCierre: lista.filter(ev => ev.pendiente_cierre).length,
+      cerrados: lista.filter(ev => this._voluntarioEventoEsCerrado(ev)).length
+    };
+  },
+
+  _voluntarioEventosFiltrar(eventos, filtro, q) {
+    const f = String(filtro || 'all');
+    const term = String(q || '').toLowerCase().trim();
+    let visibles = (Array.isArray(eventos) ? eventos : []).filter(Boolean).slice();
+    if (f === 'abiertos') visibles = visibles.filter(ev => this._voluntarioEventoPuedeInscribir(ev));
+    else if (f === 'proximos') visibles = visibles.filter(ev => ev.proximo);
+    else if (f === 'pendientes') visibles = visibles.filter(ev => ev.pendiente_cierre);
+    else if (f === 'cerrados') visibles = visibles.filter(ev => this._voluntarioEventoEsCerrado(ev));
+    if (term) {
+      visibles = visibles.filter(ev => [ev.titulo, ev.categoria, (ev.evento && (ev.evento.location || {}).name), this._voluntarioEventoFecha(ev)].join(' ').toLowerCase().includes(term));
+    }
+    return visibles;
+  },
+
+  _voluntarioEventosOpcionesHtml() {
+    const eventos = (this._voluntarioEventosLista || []).filter(ev => this._voluntarioEventoPuedeInscribir(ev));
+    if (!eventos.length) return '<option value="" disabled>No hay eventos abiertos</option>';
+    return eventos.map(ev => {
+      const cupo = ev.cupo_voluntariado || {};
+      const ocupacion = cupo.plazas === '' || cupo.plazas === undefined || cupo.plazas === null
+        ? ''
+        : ' · ' + Number(cupo.ocupacion || 0) + '/' + cupo.plazas + (cupo.completo ? ' completo' : '');
+      return `<option value="${this._esc(this._voluntarioEventoId(ev))}">${this._esc(ev.titulo || 'Evento')} · ${this._esc(this._voluntarioEventoFecha(ev))}${this._esc(ocupacion)}</option>`;
+    }).join('');
+  },
+
+  _voluntarioEventoFecha(ev) {
+    const e = (ev && (ev.evento || ev.event)) || {};
+    const ini = this._fmtFecha(e.startDate || e.date || ev.fecha_inicio || '');
+    const fin = this._fmtFecha(e.endDate || ev.fecha_fin || '');
+    const i = ini === '—' ? '' : ini;
+    const f = fin === '—' ? '' : fin;
+    if (!i && !f) return 'Sin fecha';
+    if (!f || f === i) return i || f;
+    return i + ' – ' + f;
+  },
+
+  _voluntarioEventoEstadoInfo(ev) {
+    const e = String((ev && ev.estado_voluntariado) || 'abierto').toLowerCase();
+    const mapa = {
+      abierto: { label: 'Abierta', cls: 'aprobada', desc: 'Admite nuevas preinscripciones.' },
+      completo: { label: 'Completo', cls: 'elegida', desc: 'Cupo cubierto: avisa, pero no bloquea nuevas preinscripciones.' },
+      cerrado: { label: 'Cerrada', cls: 'descartada', desc: 'No admite nuevas preinscripciones; conserva el historial y el resumen.' }
+    };
+    return mapa[e] || { label: e || 'Sin estado', cls: '', desc: '' };
+  },
+
+  _voluntarioActividadEstadoInfo(estado) {
+    const e = String(estado || '').toLowerCase();
+    const mapa = {
+      inscrito: { label: 'Inscrito/a', cls: 'pendiente' },
+      asistio: { label: 'Asistió', cls: 'aprobada' },
+      no_asistio: { label: 'No asistió', cls: 'descartada' },
+      cancelado: { label: 'Cancelado', cls: 'descartada' },
+      realizada: { label: 'Realizada', cls: 'aprobada' }
+    };
+    return mapa[e] || { label: e || '—', cls: '' };
+  },
+
+  _voluntarioEventoOcupacion(ev) {
+    const r = (ev && ev.resumen_voluntariado) || {};
+    const ocupacion = Number(r.ocupacion || 0);
+    const plazas = ev && ev.plazas_voluntarios;
+    if (plazas === '' || plazas === null || plazas === undefined) return String(ocupacion);
+    return ocupacion + ' / ' + plazas;
+  },
+
+  async _renderVoluntarioEventos(el, grupoDef) {
+    const eventos = await this._cargarVoluntarioEventos(true);
+    const error = this._voluntarioEventosError;
+    const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
+    const pedido = this._currentVoluntarioFilter || 'all';
+    const contadores = this._voluntarioEventosContadores(eventos);
+    const etiquetas = [
+      ['all', 'Todos', contadores.total],
+      ['abiertos', 'Abiertos', contadores.abiertos],
+      ['proximos', 'Próximos', contadores.proximos],
+      ['pendientes', 'Pendientes de cierre', contadores.pendientesCierre],
+      ['cerrados', 'Cerrados', contadores.cerrados]
+    ];
+    const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
+    this._currentVoluntarioFilter = f;
+    const visibles = this._voluntarioEventosFiltrar(eventos, f, q);
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
+    const filas = visibles.map(ev => {
+      const id = this._voluntarioEventoId(ev);
+      const info = this._voluntarioEventoEstadoInfo(ev);
+      const resumen = ev.resumen_voluntariado || {};
+      const avisos = [];
+      if (ev.pendiente_cierre) avisos.push('<span class="estado-badge pendiente" style="font-size:.68rem">Pendiente de cierre</span>');
+      if (ev.proximo) avisos.push('<span class="estado-badge elegida" style="font-size:.68rem">Próximo</span>');
+      if (ev.estado_publicacion === 'privado') avisos.push('<span class="estado-badge en_proceso" style="font-size:.68rem">Privado</span>');
+      const ocupacion = this._voluntarioEventoOcupacion(ev);
+      const busqueda = this._esc([ev.titulo, ev.categoria, this._voluntarioEventoFecha(ev), info.label].join(' '));
+      const acciones = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.eye} Ver</button>` +
+        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar ficha</button>` : '');
+      return `<tr data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}" style="cursor:pointer">
+        <td class="personas-name-cell" data-label="Evento"><div style="min-width:0"><span class="personas-name-main">${this._esc(ev.titulo || 'Evento sin título')}</span><span class="personas-name-sub">${this._esc(ev.categoria || 'Eventos')}${avisos.length ? ' · ' + avisos.join(' ') : ''}</span></div></td>
+        <td data-label="Fecha">${this._esc(this._voluntarioEventoFecha(ev))}</td>
+        <td data-label="Convocatoria"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span></td>
+        <td data-label="Voluntariado">${Number(resumen.inscritos || 0)} inscrito(s) · ${Number(resumen.asistieron || 0)} asistió · ${this._esc(ocupacion)} ocupación</td>
+        <td class="personas-actions-cell" data-label="Acciones"><div class="personas-row-actions">${acciones}</div></td>
+      </tr>`;
+    }).join('');
+    const sinResultados = eventos.length > 0 && visibles.length === 0;
+    el.innerHTML = `
+      <div class="page-list-container">
+        ${this._screenHead({
+          eyebrow: 'Voluntariado',
+          title: 'Voluntarios · Eventos',
+          sub: (grupoDef && grupoDef.sub) || 'Eventos que requieren voluntariado.',
+          pills: [this._screenPill(eventos.length, eventos.length === 1 ? 'evento' : 'eventos'), this._screenPill(contadores.pendientesCierre, contadores.pendientesCierre === 1 ? 'pendiente de cierre' : 'pendientes de cierre', contadores.pendientesCierre ? 'warn' : ''), this._screenPill(contadores.proximos, 'próximos', contadores.proximos ? 'live' : '')]
+        })}
+        <div class="list-header screen-list-head">
+          <span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'evento' : 'eventos'}</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarVoluntarioEventos">${Icons.refresh} Recargar</button>
+            ${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariadoWeb">${Icons.plus} Crear evento</button>` : ''}
+          </div>
+        </div>
+        ${error ? `<p class="web-sub" style="margin:0 0 12px;color:var(--amber-800,#92400e)">${this._esc(error)}</p>` : ''}
+        <div class="filters-bar screen-toolbar">
+          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Buscar evento" placeholder="Buscar evento" value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
+          <div class="filter-row"><select aria-label="Filtrar eventos" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
+            ${etiquetas.map(([v, t, n]) => `<option value="${v}" ${f === v ? 'selected' : ''}>${this._esc(t)} (${n})</option>`).join('')}
+          </select></div>
+        </div>
+        <div class="card"><div class="card-body-flush"><table class="data-table personas-table">
+          <thead><tr><th scope="col">Evento</th><th scope="col">Fecha</th><th scope="col">Convocatoria</th><th scope="col">Voluntariado</th><th scope="col">Acciones</th></tr></thead>
+          <tbody>${filas}${!eventos.length ? `<tr><td colspan="5"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos de voluntariado</h3><p>Crea un evento privado, marca «requiere voluntarios» y gestiona aquí sus preinscripciones y su asistencia.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariadoWeb">${Icons.plus} Crear evento</button>` : ''}</div></td></tr>` : ''}
+            <tr data-role="voluntarios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="5"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro título, categoría o fecha.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
+          </tbody>
+        </table></div></div>
+      </div>
+      <div class="page-detail-container"></div>`;
+    this.injectIcons();
+  },
+
+  recargarVoluntarioEventos() {
+    this._voluntarioEventosLista = null;
+    this.renderVoluntarios(this._voluntariosEl(), 'eventos');
+  },
+
+  async viewVoluntarioEvento(id) {
+    // La ficha necesita la lista de voluntarios para asignar y la de eventos
+    // para el botón de volver al listado con datos frescos.
+    await Promise.all([
+      Promise.resolve(this._loadList('voluntarios', () => API.getVoluntarios())).catch(() => []),
+      this._cargarVoluntarioEventos()
+    ]);
+    let data = null;
+    try {
+      const res = await API.getVoluntarioEventoResumen(id);
+      data = res && res.data;
+    } catch (err) {
+      this._snackErr(err, 'No se pudo abrir el evento');
+      return;
+    }
+    if (!data || !data.evento) { this.showSnackbar('Evento no encontrado', 'warning'); return; }
+    const ev = data.evento;
+    this._voluntarioEventoActual = ev;
+    const resumen = data.resumen || {};
+    const cupo = data.cupo || {};
+    const actividades = Array.isArray(data.actividades) ? data.actividades : [];
+    const info = this._voluntarioEventoEstadoInfo(ev);
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
+    const cerrado = this._voluntarioEventoEsCerrado(ev);
+    const retirado = String(ev.estado_publicacion || '').toLowerCase() === 'retirado';
+    const completo = String(ev.estado_voluntariado || 'abierto').toLowerCase() === 'completo';
+    const acciones = [];
+    if (puedeEditar) {
+      if (this._voluntarioEventoPuedeInscribir(ev)) {
+        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
+      }
+      if (!retirado) {
+        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Registrar asistencia</button>`);
+        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirLectorQR" data-arg0="${this._esc(id)}">${Icons.checkCircle} Escanear QR</button>`);
+      }
+      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar ficha</button>`);
+      if (cerrado) {
+        acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reabrirVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.refresh} Reabrir convocatoria</button>`);
+      } else {
+        acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Cerrar convocatoria</button>`);
+        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioEventoEstado" data-arg0="${this._esc(id)}" data-arg1="${completo ? 'abierto' : 'completo'}">${completo ? 'Marcar abierta' : 'Marcar completo'}</button>`);
+      }
+    }
+    const filas = actividades.map(a => {
+      const est = this._voluntarioActividadEstadoInfo(a.estado);
+      const accionesAct = puedeEditar && a.estado === 'inscrito'
+        ? `<span class="personas-row-actions">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="asistio">Marcar asistió</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="no_asistio">No asistió</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="cancelado">Cancelar</button>
+          </span>`
+        : '';
+      return `<tr><td data-label="Voluntario"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
+    }).join('');
+    const cierre = cerrado
+      ? `<div class="detail-section detail-section--fields"><div class="detail-section-title">Cierre de convocatoria</div>
+          <div class="detail-field"><div class="detail-question">Cerrada</div><div class="detail-answer">${ev.cerrado_en ? this._esc(this._fmtFecha(ev.cerrado_en)) : '—'}${ev.cerrado_por ? ' · ' + this._esc(ev.cerrado_por) : ''}</div></div>
+          <div class="detail-field"><div class="detail-question">Tipo</div><div class="detail-answer">${this._esc(ev.cierre_tipo || 'manual')}</div></div>
+          <div class="detail-field"><div class="detail-question">Notas de cierre</div><div class="detail-answer">${ev.cierre_notas ? this._esc(ev.cierre_notas).replace(/\n/g, '<br>') : '—'}</div></div>
+          <div class="detail-field"><div class="detail-question">Valoración</div><div class="detail-answer">${this._esc(ev.cierre_valoracion || '—')}</div></div>
+        </div>`
+      : '';
+    this._showDetail('voluntarios-eventos', ev.titulo || 'Evento', `
+      <div class="detail-actions-wrap personas-detail-actions">${acciones.join('')}</div>
+      <div class="personas-hero">
+        <div class="personas-avatar personas-avatar--xl" aria-hidden="true">${this._esc(this._inicialesNombre(ev.titulo))}</div>
+        <div class="personas-hero-info" style="flex:1;min-width:200px">
+          <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(ev.titulo || 'Evento')}</div>
+          <div class="animal-card-pills" style="margin:4px 0"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span><span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span></div>
+          <div style="font-size:.82rem;color:var(--gray-500)">${this._esc(this._voluntarioEventoFecha(ev))}${ev.evento && ev.evento.location && ev.evento.location.name ? ' · ' + this._esc(ev.evento.location.name) : ''}</div>
+          <div style="font-size:.82rem;color:var(--gray-500);margin-top:4px">${this._esc(info.desc)}</div>
+        </div>
+      </div>
+      <div class="detail-section detail-section--fields"><div class="detail-section-title">Resumen de la convocatoria</div>
+        <div class="detail-field"><div class="detail-question">Inscritos</div><div class="detail-answer">${Number(resumen.inscritos || 0)}</div></div>
+        <div class="detail-field"><div class="detail-question">Asistieron</div><div class="detail-answer">${Number(resumen.asistieron || 0)}</div></div>
+        <div class="detail-field"><div class="detail-question">No asistieron</div><div class="detail-answer">${Number(resumen.no_asistieron || 0)}</div></div>
+        <div class="detail-field"><div class="detail-question">Cancelados</div><div class="detail-answer">${Number(resumen.cancelados || 0)}</div></div>
+        <div class="detail-field"><div class="detail-question">Ocupación</div><div class="detail-answer">${cupo.plazas === '' || cupo.plazas === undefined ? Number(cupo.ocupacion || 0) + ' (sin límite)' : Number(cupo.ocupacion || 0) + ' / ' + cupo.plazas + (cupo.completo ? ' · completo' : '')}</div></div>
+        <div class="detail-field"><div class="detail-question">Notas de voluntariado</div><div class="detail-answer">${ev.notas_voluntariado ? this._esc(ev.notas_voluntariado).replace(/\n/g, '<br>') : '—'}</div></div>
+      </div>
+      ${cierre}
+      <div class="detail-section"><div class="detail-section-title">Preinscripciones y asistencia</div>
+        ${actividades.length ? `<div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin voluntarios asignados</h3><p>Asigna voluntarios o registra su asistencia cuando lleguen al evento.</p></div>`}
+      </div>`, 'voluntario-evento:' + id);
+  },
+
+  showAsignarVoluntarioEventoForm(id) {
+    const disponibles = (this.voluntarios || []).filter(v => ['RECHAZADO', 'BAJA'].indexOf(String(v.estado || '').toUpperCase()) === -1);
+    this._renderForm('voluntarios-eventos', `<div class="form-card" style="margin-bottom:16px"><h3>Asignar voluntarios al evento</h3>
+      <form data-submit="saveAsignarVoluntarioEvento" data-sarg0="${this._esc(id)}">
+        <p style="margin-top:0;color:var(--gray-600)">La preinscripción no confirma asistencia. Se puede asignar antes de completar el alta; el registro de asistencia exige que el voluntario esté ACTIVO.</p>
+        <div class="form-group"><label for="vol-ev-vols">Voluntarios/as</label>
+          <select id="vol-ev-vols" multiple size="12" style="width:100%">${disponibles.map(v => `<option value="${this._esc(v.id)}">${this._esc(v.nombre || '—')} · ${this._esc(String(v.estado || '').toUpperCase())}</option>`).join('')}</select>
+          <p class="personas-form-hint">Mantén pulsado Ctrl (o Cmd) para elegir varios.</p>
+        </div>
+        <div class="form-group"><label for="vol-ev-notas">Notas</label><textarea id="vol-ev-notas" rows="2" placeholder="Ej: llevar mesas"></textarea></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="voluntarios-eventos">Cancelar</button><button type="submit" class="btn btn-primary">Asignar</button></div>
+      </form></div>`);
+  },
+
+  async saveAsignarVoluntarioEvento(e, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const select = document.getElementById('vol-ev-vols');
+    const ids = select ? Array.from(select.selectedOptions || []).map(o => o.value).filter(Boolean) : [];
+    if (!ids.length) { this.showSnackbar('Elige al menos un voluntario', 'warning'); finGuardar(); return; }
+    const notas = (document.getElementById('vol-ev-notas')?.value || '').trim();
+    try {
+      await API.asignarVoluntarioEventos({ publicacion_id: id, voluntario_ids: ids, notas });
+    } catch (err) {
+      finGuardar();
+      this._snackErr(err, 'No se pudo asignar: ' + this._errMsg(err));
+      return;
+    }
+    finGuardar();
+    this._voluntarioEventosLista = null;
+    this.cancelForm('voluntarios-eventos');
+    await this.viewVoluntarioEvento(id);
+    this.showSnackbar(ids.length === 1 ? 'Voluntario asignado' : ids.length + ' voluntarios asignados', 'success');
+  },
+
+  showAsignarEventosVoluntarioForm(volId) {
+    const eventos = (this._voluntarioEventosLista || []).filter(ev => this._voluntarioEventoPuedeInscribir(ev));
+    this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>Asignar a eventos</h3>
+      <form data-submit="saveAsignarEventosVoluntario" data-sarg0="${this._esc(volId)}">
+        <p style="margin-top:0;color:var(--gray-600)">Se guarda como preinscripción («inscrito»), no como asistencia. Puedes asignar aunque el alta aún no esté completa.</p>
+        <div class="form-group"><label for="vol-evs">Eventos</label>
+          <select id="vol-evs" multiple size="10" style="width:100%">${eventos.map(ev => `<option value="${this._esc(this._voluntarioEventoId(ev))}">${this._esc(ev.titulo || 'Evento')} · ${this._esc(this._voluntarioEventoFecha(ev))}</option>`).join('')}</select>
+          ${eventos.length ? '<p class="personas-form-hint">Mantén pulsado Ctrl (o Cmd) para elegir varios.</p>' : '<p class="personas-form-hint">No hay eventos abiertos. Crea uno desde Voluntarios · Eventos.</p>'}
+        </div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._voluntariosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary" ${eventos.length ? '' : 'disabled'}>Asignar</button></div>
+      </form></div>`);
+  },
+
+  async saveAsignarEventosVoluntario(e, volId) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const select = document.getElementById('vol-evs');
+    const ids = select ? Array.from(select.selectedOptions || []).map(o => o.value).filter(Boolean) : [];
+    if (!ids.length) { this.showSnackbar('Elige al menos un evento', 'warning'); finGuardar(); return; }
+    try {
+      await API.asignarVoluntarioEventos({ voluntario_id: volId, publicacion_ids: ids });
+    } catch (err) {
+      finGuardar();
+      this._snackErr(err, 'No se pudo asignar a los eventos: ' + this._errMsg(err));
+      return;
+    }
+    finGuardar();
+    this._voluntarioEventosLista = null;
+    this.cancelForm(this._voluntariosPageId());
+    await this.viewVoluntario(volId);
+    this.showSnackbar(ids.length === 1 ? 'Asignado al evento' : 'Asignado a ' + ids.length + ' eventos', 'success');
+  },
+
+  showRegistrarAsistenciaVoluntarioForm(id) {
+    const activos = (this.voluntarios || []).filter(v => String(v.estado || '').toUpperCase() === 'ACTIVO');
+    this._renderForm('voluntarios-eventos', `<div class="form-card" style="margin-bottom:16px"><h3>Registrar asistencia</h3>
+      <form data-submit="saveRegistrarAsistenciaVoluntario" data-sarg0="${this._esc(id)}">
+        <p style="margin-top:0;color:var(--gray-600)">Solo se registra a voluntarios ACTIVO. Si ya estaba inscrito, pasa a «asistió»; si ya asistió, no se duplica.</p>
+        <div class="form-group"><label for="vol-as-vol">Voluntario/a *</label>
+          <select id="vol-as-vol" required>${activos.map(v => `<option value="${this._esc(v.id)}">${this._esc(v.nombre || '—')}</option>`).join('')}</select>
+          ${activos.length ? '' : '<p class="personas-form-hint">No hay voluntarios ACTIVO.</p>'}
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="vol-as-modo">Modo</label><select id="vol-as-modo"><option value="manual">Manual</option><option value="qr">QR</option></select></div>
+          <div class="form-group"><label for="vol-as-notas">Notas</label><input type="text" id="vol-as-notas" placeholder="Opcional"></div>
+        </div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="voluntarios-eventos">Cancelar</button><button type="submit" class="btn btn-primary" ${activos.length ? '' : 'disabled'}>Registrar</button></div>
+      </form></div>`);
+  },
+
+  async saveRegistrarAsistenciaVoluntario(e, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const voluntario_id = document.getElementById('vol-as-vol')?.value || '';
+    if (!voluntario_id) { this.showSnackbar('Elige un voluntario', 'warning'); finGuardar(); return; }
+    const data = {
+      voluntario_id,
+      publicacion_id: id,
+      modo_registro: document.getElementById('vol-as-modo')?.value || 'manual',
+      notas: (document.getElementById('vol-as-notas')?.value || '').trim()
+    };
+    try { await API.registrarAsistenciaVoluntario(data); }
+    catch (err) {
+      finGuardar();
+      this._snackErr(err, 'No se pudo registrar la asistencia: ' + this._errMsg(err));
+      return;
+    }
+    finGuardar();
+    this._voluntarioEventosLista = null;
+    this.cancelForm('voluntarios-eventos');
+    await this.viewVoluntarioEvento(id);
+    this.showSnackbar('Asistencia registrada', 'success');
+  },
+
+  showActividadVoluntarioForm(volId) {
+    this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>Registrar actividad interna</h3>
+      <form data-submit="saveActividadVoluntario" data-sarg0="${this._esc(volId)}">
+        <div class="form-group"><label for="vol-act-titulo">Descripción *</label><input type="text" id="vol-act-titulo" required placeholder="Ej: Paseo especial, traslado, feria"></div>
+        <div class="form-row">
+          <div class="form-group"><label for="vol-act-fecha">Fecha</label><input type="date" id="vol-act-fecha" value="${new Date().toISOString().slice(0, 10)}"></div>
+          <div class="form-group"><label for="vol-act-notas">Notas</label><input type="text" id="vol-act-notas" placeholder="Opcional"></div>
+        </div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._voluntariosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary">Guardar actividad</button></div>
+      </form></div>`);
+  },
+
+  async saveActividadVoluntario(e, volId) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const titulo = (document.getElementById('vol-act-titulo')?.value || '').trim();
+    if (!titulo) { this.showSnackbar('Describe la actividad', 'warning'); finGuardar(); return; }
+    try {
+      await API.crearActividadVoluntario({
+        voluntario_id: volId,
+        actividad_titulo: titulo,
+        actividad_fecha: document.getElementById('vol-act-fecha')?.value || '',
+        notas: (document.getElementById('vol-act-notas')?.value || '').trim()
+      });
+    } catch (err) {
+      finGuardar();
+      this._snackErr(err, 'No se pudo registrar la actividad: ' + this._errMsg(err));
+      return;
+    }
+    finGuardar();
+    this.cancelForm(this._voluntariosPageId());
+    await this.viewVoluntario(volId);
+    this.showSnackbar('Actividad registrada', 'success');
+  },
+
+  showCerrarVoluntarioEventoForm(id) {
+    const ev = (this._voluntarioEventosLista || []).find(e => this._voluntarioEventoId(e) === String(id)) || {};
+    this._renderForm('voluntarios-eventos', `<div class="form-card" style="margin-bottom:16px"><h3>Cerrar convocatoria</h3>
+      <form data-submit="saveCerrarVoluntarioEvento" data-sarg0="${this._esc(id)}">
+        <p style="margin-top:0;color:var(--gray-600)">Al cerrar se bloquean las nuevas preinscripciones, pero se conserva el historial y se puede reabrir. El resumen se calcula con las asistencias registradas.</p>
+        <div class="form-group"><label for="vol-cie-notas">Notas de cierre</label><textarea id="vol-cie-notas" rows="3">${this._esc(ev.cierre_notas || '')}</textarea></div>
+        <div class="form-group"><label for="vol-cie-valoracion">Valoración</label><input type="text" id="vol-cie-valoracion" value="${this._esc(ev.cierre_valoracion || '')}" placeholder="Ej: muy bien, repetir"></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="voluntarios-eventos">Cancelar</button><button type="submit" class="btn btn-primary">Cerrar convocatoria</button></div>
+      </form></div>`);
+  },
+
+  async saveCerrarVoluntarioEvento(e, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    try {
+      await API.cerrarVoluntarioEvento(id, {
+        cierre_notas: (document.getElementById('vol-cie-notas')?.value || '').trim(),
+        cierre_valoracion: (document.getElementById('vol-cie-valoracion')?.value || '').trim()
+      });
+    } catch (err) {
+      finGuardar();
+      this._snackErr(err, 'No se pudo cerrar la convocatoria: ' + this._errMsg(err));
+      return;
+    }
+    finGuardar();
+    this._voluntarioEventosLista = null;
+    this.cancelForm('voluntarios-eventos');
+    await this.viewVoluntarioEvento(id);
+    this.showSnackbar('Convocatoria cerrada', 'success');
+  },
+
+  async reabrirVoluntarioEvento(id) {
+    if (!(await this._confirm('¿Reabrir esta convocatoria? Volverá a admitir preinscripciones y conservará las notas de cierre.', 'Reabrir convocatoria', 'Reabrir'))) return;
+    try { await API.reabrirVoluntarioEvento(id, 'Reabierta desde el gestor'); }
+    catch (err) { this._snackErr(err, 'No se pudo reabrir: ' + this._errMsg(err)); return; }
+    this._voluntarioEventosLista = null;
+    await this.viewVoluntarioEvento(id);
+    this.showSnackbar('Convocatoria reabierta', 'success');
+  },
+
+  async setVoluntarioEventoEstado(id, estado) {
+    try { await API.setVoluntarioEventoEstado(id, estado); }
+    catch (err) { this._snackErr(err, 'No se pudo cambiar el estado: ' + this._errMsg(err)); return; }
+    this._voluntarioEventosLista = null;
+    await this.viewVoluntarioEvento(id);
+    this.showSnackbar(estado === 'completo' ? 'Convocatoria marcada como completa' : 'Convocatoria reabierta', 'success');
+  },
+
+  async setVoluntarioActividadEstado(id, evId, estado) {
+    try { await API.setVoluntarioActividadEstado(id, estado); }
+    catch (err) { this._snackErr(err, 'No se pudo cambiar el estado de la actividad: ' + this._errMsg(err)); return; }
+    this._voluntarioEventosLista = null;
+    if (evId) await this.viewVoluntarioEvento(evId);
+    this.showSnackbar('Actividad actualizada', 'success');
+  },
+
+  async reactivarVoluntario(id) {
+    if (!(await this._confirm('¿Reactivar esta ficha? Se conservará la misma persona y su historial.', 'Reactivar voluntario', 'Reactivar'))) return;
+    let res;
+    try { res = await API.reactivarVoluntario(id, { motivo: 'Reactivación desde el gestor' }); }
+    catch (err) { this._snackErr(err, 'No se pudo reactivar: ' + this._errMsg(err)); return; }
+    const v = this._byId(this.voluntarios, id);
+    if (v) Object.assign(v, { estado: (res && res.data && res.data.estado) || (res && res.directo ? 'ACTIVO' : 'SOLICITUD'), fecha_baja: '', motivo_baja: '' });
+    await this.viewVoluntario(id);
+    this.showSnackbar(res && res.directo ? 'Voluntario reactivado como ACTIVO' : 'Ficha reactivada: vuelve a la fase de solicitud', 'success');
+  },
+
+  _voluntarioEventosSeleccionados(selectId) {
+    if (typeof document === 'undefined' || !document.getElementById) return [];
+    const select = document.getElementById(selectId);
+    return select ? Array.from(select.selectedOptions || []).map(o => o.value).filter(Boolean) : [];
+  },
+
+  async _voluntarioPreinscribirEventos(voluntarioId, ids) {
+    if (!voluntarioId || !Array.isArray(ids) || !ids.length) return { texto: '', warning: false };
+    try {
+      const asig = await API.asignarVoluntarioEventos({ voluntario_id: voluntarioId, publicacion_ids: ids });
+      const d = (asig && asig.data) || {};
+      const nuevas = Number(d.creadas || 0);
+      const repetidas = Number(d.duplicadas || 0);
+      this._voluntarioEventosLista = null;
+      return { texto: nuevas ? ' Preinscrito en ' + nuevas + ' evento(s).' : (repetidas ? ' Ya estaba preinscrito en el evento.' : ''), warning: false };
+    } catch (err) {
+      return { texto: ' No se pudo preinscribir en los eventos: ' + this._errMsg(err), warning: true };
+    }
+  },
+
+  _voluntarioAvisoAprobacion(aviso, extra) {
+    const base = aviso && aviso.ok === false
+      ? 'Solicitud aprobada, pero ' + aviso.texto
+      : 'Solicitud aprobada. ' + ((aviso && aviso.texto) || '');
+    return {
+      texto: base + ((extra && extra.texto) || ''),
+      tipo: (aviso && aviso.ok === false) || (extra && extra.warning) ? 'warning' : 'success'
+    };
+  },
+
+  _voluntarioAprobacionCamposHtml(prefijo, datos) {
+    const p = prefijo || 'vol-ap';
+    const d = datos || {};
+    return `<div class="form-row"><div class="form-group"><label for="${p}-dni">DNI/NIE *</label><input type="text" id="${p}-dni" value="${this._esc(d.dni || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p></div><div class="form-group"><label for="${p}-seccion">Sección asignada</label><input type="text" id="${p}-seccion" value="${this._esc(d.seccion || '')}" placeholder="Ej: Perros"></div></div>
+      <div class="form-group"><label for="${p}-area">Área de actividad</label><input type="text" id="${p}-area" value="${this._esc(d.area || '')}" placeholder="Ej: Paseos"></div>
+      <div class="form-group"><label for="${p}-eventos">Preinscribir en eventos (opcional)</label>
+        <select id="${p}-eventos" multiple size="5" style="width:100%">${this._voluntarioEventosOpcionesHtml()}</select>
+        <p class="personas-form-hint">Se guarda como preinscripción; no confirma asistencia. El cupo avisa, no bloquea.</p>
+      </div>`;
+  },
+
+  async showAprobarVoluntarioForm(id) {
     const v = this._byId(this.voluntarios, id);
     if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    if (!this._voluntarioEventosLista) await this._cargarVoluntarioEventos();
     const regenerar = String(v.estado || '').toUpperCase() === 'PENDIENTE_CURSO';
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${regenerar ? 'Regenerar enlace de curso' : 'Aprobar e iniciar curso'}</h3>
       <form data-submit="saveAprobarVoluntario" data-sarg0="${this._esc(id)}">
         <p style="margin-top:0;color:var(--gray-600)">Se generará un enlace privado para la fase de curso, con caducidad. Si ya había uno, dejará de funcionar.</p>
-        <div class="form-row"><div class="form-group"><label for="vol-ap-dni">DNI/NIE *</label><input type="text" id="vol-ap-dni" value="${this._esc(v.dni_nie || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p></div><div class="form-group"><label for="vol-ap-seccion">Sección asignada</label><input type="text" id="vol-ap-seccion" value="${this._esc(v.seccion_asignada || '')}" placeholder="Ej: Perros"></div></div>
-        <div class="form-group"><label for="vol-ap-area">Área de actividad</label><input type="text" id="vol-ap-area" value="${this._esc(v.area_actividad || '')}" placeholder="Ej: Paseos"></div>
+        ${this._voluntarioAprobacionCamposHtml('vol-ap', { dni: v.dni_nie, seccion: v.seccion_asignada, area: v.area_actividad })}
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._voluntariosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary">Generar enlace</button></div>
       </form></div>`);
   },
@@ -13966,6 +14622,7 @@ const Dashboard = {
       seccion_asignada: (document.getElementById('vol-ap-seccion')?.value || '').trim(),
       area_actividad: (document.getElementById('vol-ap-area')?.value || '').trim()
     };
+    const eventosSel = this._voluntarioEventosSeleccionados('vol-ap-eventos');
     if (!data.dni_nie) { this.showSnackbar('El DNI/NIE es obligatorio para generar el enlace', 'warning'); finGuardar(); return; }
     let res;
     try { res = await API.aprobarVoluntario(id, data); }
@@ -13979,7 +14636,9 @@ const Dashboard = {
     this.cancelForm(this._voluntariosPageId());
     this.viewVoluntario(id);
     this.showInfoModal('Solicitud aprobada · enlace de curso', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'curso', d));
-    this.showSnackbar(aviso.ok === false ? 'Solicitud aprobada, pero ' + aviso.texto : 'Solicitud aprobada. ' + aviso.texto, aviso.ok === false ? 'warning' : 'success');
+    const extra = await this._voluntarioPreinscribirEventos(id, eventosSel);
+    const mensaje = this._voluntarioAvisoAprobacion(aviso, extra);
+    this.showSnackbar(mensaje.texto, mensaje.tipo);
   },
 
   _voluntarioSolicitudClave(k) {
@@ -14097,12 +14756,12 @@ const Dashboard = {
     if (!r) { this.showSnackbar('Solicitud no encontrada. Recarga la lista.', 'warning'); return; }
     const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
     const pageId = this._voluntariosPageId();
+    if (!this._voluntarioEventosLista) await this._cargarVoluntarioEventos();
     this._renderForm(pageId, `<div class="form-card" style="margin-bottom:16px"><h3>Aprobar solicitud e iniciar curso</h3>
       <form data-submit="saveAprobarVoluntarioDesdeRespuesta" data-sarg0="${this._esc(responseId)}">
         <p style="margin-top:0;color:var(--gray-600)">Se creará la ficha de voluntariado (si no existe) y se generará el enlace privado de curso. La solicitud quedará marcada como aprobada.</p>
         <div class="form-row"><div class="form-group"><label>Nombre</label><input type="text" value="${this._esc(nombre)}" disabled></div><div class="form-group"><label>Email</label><input type="text" value="${this._esc(r.email || '')}" disabled></div></div>
-        <div class="form-row"><div class="form-group"><label for="vol-apr-dni">DNI/NIE *</label><input type="text" id="vol-apr-dni" value="${this._esc(r.dni || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p></div><div class="form-group"><label for="vol-apr-seccion">Sección asignada</label><input type="text" id="vol-apr-seccion" placeholder="Ej: Perros"></div></div>
-        <div class="form-group"><label for="vol-apr-area">Área de actividad</label><input type="text" id="vol-apr-area" placeholder="Ej: Paseos"></div>
+        ${this._voluntarioAprobacionCamposHtml('vol-apr', { dni: this._voluntarioSolicitudCampo(r, 'dni', 'DNI') })}
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${pageId}">Cancelar</button><button type="submit" class="btn btn-primary">Aprobar y generar enlace</button></div>
       </form></div>`);
   },
@@ -14127,6 +14786,7 @@ const Dashboard = {
       area_actividad: (document.getElementById('vol-apr-area')?.value || '').trim(),
       fecha_solicitud: r.fecha_creacion || ''
     };
+    const eventosSel = this._voluntarioEventosSeleccionados('vol-apr-eventos');
     if (!data.dni_nie) { this.showSnackbar('El DNI/NIE es obligatorio para generar el enlace', 'warning'); finGuardar(); return; }
     let res;
     try { res = await API.aprobarVoluntarioDesdeForm1(data); }
@@ -14147,7 +14807,9 @@ const Dashboard = {
       await this.renderVoluntarios(this._voluntariosEl());
     }
     const aviso = this._voluntarioResultadoEnvio(d, r.email || '');
-    this.showSnackbar(aviso.ok === false ? 'Solicitud aprobada, pero ' + aviso.texto : 'Solicitud aprobada. ' + aviso.texto, aviso.ok === false ? 'warning' : 'success');
+    const extra = await this._voluntarioPreinscribirEventos(d.id, eventosSel);
+    const mensaje = this._voluntarioAvisoAprobacion(aviso, extra);
+    this.showSnackbar(mensaje.texto, mensaje.tipo);
   },
 
   async descartarVoluntarioRespuesta(responseId) {
@@ -14494,14 +15156,26 @@ const Dashboard = {
       puedeVol ? (this.voluntarios || []) : []);
   },
 
-  abrirLectorQR() {
+  abrirLectorQR(publicacionId) {
     const puedeSocios = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('socios');
     const puedeVol = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('voluntarios');
     if (!puedeSocios && !puedeVol) {
       this.showSnackbar('Tu rol no puede consultar carnets', 'warning');
       return;
     }
+    // Contexto opcional: desde la ficha de un evento, el QR registra la
+    // asistencia en esa convocatoria; desde la topbar es modo general.
+    const pid = typeof publicacionId === 'string' ? publicacionId : '';
+    const evento = pid
+      ? ((this._voluntarioEventosLista || []).find(e => this._voluntarioEventoId(e) === pid)
+        || (this._voluntarioEventoActual && this._voluntarioEventoId(this._voluntarioEventoActual) === pid ? this._voluntarioEventoActual : null))
+      : null;
+    // Cerrar el modal anterior primero: `cerrarLectorQR` limpia el contexto,
+    // así que el evento se asigna después para no perderlo.
+    this._qrEventoRefrescar = '';
     this.cerrarLectorQR();
+    this._qrEventoId = pid;
+    this._qrEventoTitulo = evento ? String(evento.titulo || '') : '';
     const modal = document.createElement('div');
     modal.id = 'qr-modal';
     modal.className = 'modal-overlay qr-modal';
@@ -14515,6 +15189,7 @@ const Dashboard = {
           <button type="button" class="btn-icon modal-close" title="Cerrar" aria-label="Cerrar lector QR" data-action="cerrarLectorQR">${typeof Icons !== 'undefined' && Icons.x ? Icons.x : '&times;'}</button>
         </div>
         <div class="modal-body qr-body">
+          <p class="qr-contexto ${this._qrEventoId ? 'qr-contexto--evento' : ''}">${this._qrEventoId ? `Evento: <b>${this._esc(this._qrEventoTitulo || 'convocatoria seleccionada')}</b> · la asistencia se registra en esta convocatoria.` : 'Modo general: la asistencia se registra como actividad del día, sin evento.'}</p>
           <div class="qr-layout">
             <div class="qr-camera-panel">
               <div class="qr-video-wrap">
@@ -14553,8 +15228,16 @@ const Dashboard = {
     if (typeof this._modalScrollLock === 'function') this._modalScrollLock(false);
     if (typeof this._modalRemove === 'function') this._modalRemove('qr-modal');
     if (typeof this._modalRestoreFocus === 'function') this._modalRestoreFocus('qr-modal');
+    const refrescar = this._qrEventoRefrescar;
     this._qrResolviendo = false;
     this._qrConfirmacion = null;
+    this._qrEventoId = '';
+    this._qrEventoTitulo = '';
+    this._qrRegistrando = false;
+    this._qrEventoRefrescar = '';
+    if (refrescar && String((typeof location !== 'undefined' && location.hash) || '').indexOf('#voluntarios-eventos') === 0) {
+      setTimeout(() => this.viewVoluntarioEvento(refrescar), 80);
+    }
   },
 
   _qrEstado(texto, tipo) {
@@ -14755,6 +15438,9 @@ const Dashboard = {
     const ficha = res.tipo === 'socio'
       ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="qrAbrirFicha" data-arg0="socio" data-arg1="${this._esc(p.id)}">${Icons.eye} Ver ficha</button>`
       : `<button type="button" class="btn btn-outline-green btn-sm" data-action="qrAbrirFicha" data-arg0="voluntario" data-arg1="${this._esc(p.id)}">${Icons.eye} Ver ficha</button>`;
+    const registrar = res.tipo === 'voluntario' && activo
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="qrRegistrarAsistencia" data-qr-registrar="1" data-arg0="${this._esc(p.id)}">${Icons.checkCircle} ${this._qrEventoId ? 'Registrar asistencia al evento' : 'Registrar actividad general'}</button>`
+      : '';
     cont.innerHTML = `<div class="qr-result-card ${activo ? 'qr-result-card--ok' : 'qr-result-card--warning'}">
       <div class="qr-result-icon">${activo ? Icons.checkCircle : Icons.alertTriangle}</div>
       <div class="qr-result-info">
@@ -14765,7 +15451,7 @@ const Dashboard = {
         <code class="qr-result-id">${this._esc(p.carnet_id || p.id || '')}</code>
       </div>
     </div>
-    <div class="qr-result-actions">${ficha}<button type="button" class="btn btn-outline-green btn-sm" data-action="qrEscanearOtro">Escanear otro</button></div>`;
+    <div class="qr-result-actions">${registrar}${ficha}<button type="button" class="btn btn-outline-green btn-sm" data-action="qrEscanearOtro">Escanear otro</button></div>`;
   },
 
   qrResolverManual(e) {
@@ -14800,6 +15486,68 @@ const Dashboard = {
       location.hash = 'voluntarios';
       setTimeout(() => this.viewVoluntario(id), 80);
     }
+  },
+
+  // Registro rápido desde el lector: el backend es idempotente y solo acepta
+  // voluntarios ACTIVO. Sin evento, se registra la actividad general del día.
+  async qrRegistrarAsistencia(volId) {
+    if (this._qrRegistrando) return;
+    const id = String(volId || '');
+    if (!id) return;
+    const btn = typeof document !== 'undefined' && document.querySelector
+      ? document.querySelector('#qr-resultado [data-qr-registrar="1"]')
+      : null;
+    if (btn && btn.disabled) return;
+    this._qrRegistrando = true;
+    const textoBoton = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      if (btn.setAttribute) btn.setAttribute('aria-busy', 'true');
+      btn.textContent = 'Registrando...';
+    }
+    const eventoId = this._qrEventoId || '';
+    this._qrEstado('Registrando asistencia...', 'ok');
+    let res;
+    try {
+      res = await API.registrarAsistenciaVoluntario({
+        voluntario_id: id,
+        publicacion_id: eventoId,
+        modo_registro: 'qr'
+      });
+    } catch (err) {
+      this._qrRegistrando = false;
+      if (btn) {
+        btn.disabled = false;
+        if (btn.removeAttribute) btn.removeAttribute('aria-busy');
+        btn.innerHTML = textoBoton;
+      }
+      this._qrEstado('No se pudo registrar la asistencia.', 'error');
+      this._snackErr(err, 'No se pudo registrar la asistencia: ' + this._errMsg(err));
+      return;
+    }
+    this._qrRegistrando = false;
+    const repetida = !!(res && res.duplicado);
+    const actualizada = !!(res && res.actualizada);
+    const mensaje = repetida
+      ? 'La asistencia ya estaba registrada; no se ha duplicado.'
+      : (actualizada ? 'Preinscripción confirmada como asistencia.' : 'Asistencia registrada.');
+    this._qrEstado('Asistencia registrada.', 'ok');
+    this._qrEventoRefrescar = eventoId;
+    this._voluntarioEventosLista = null;
+    if (btn) {
+      btn.disabled = true;
+      if (btn.removeAttribute) btn.removeAttribute('aria-busy');
+      const icono = (typeof Icons !== 'undefined' && Icons.checkCircle) || '✓';
+      btn.innerHTML = `${icono} ${repetida ? 'Ya registrada' : 'Asistencia registrada'}`;
+    }
+    const cont = typeof document !== 'undefined' && document.getElementById ? document.getElementById('qr-resultado') : null;
+    if (cont) {
+      cont.insertAdjacentHTML('beforeend', `<div class="qr-result-card qr-result-card--ok" style="margin-top:10px">
+        <div class="qr-result-icon">${Icons.checkCircle}</div>
+        <div class="qr-result-info"><div class="qr-result-nombre">Asistencia registrada</div><p>${this._esc(mensaje)}${eventoId ? ' Evento: ' + this._esc(this._qrEventoTitulo || 'convocatoria') + '.' : ' Registro general del día.'}</p></div>
+      </div>`);
+    }
+    this.showSnackbar(mensaje, 'success');
   },
 
   async solicitarDocumentoVoluntario(id, tipo) {

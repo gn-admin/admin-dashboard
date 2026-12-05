@@ -234,7 +234,7 @@ const Web = {
   },
 
   estadoLabel(estado) {
-    const m = { publicado: 'Publicado', borrador: 'Borrador', oculto: 'Oculto', retirado: 'Retirado', sin_publicar: 'Sin publicar' };
+    const m = { publicado: 'Publicado', borrador: 'Borrador', privado: 'Privado (interno)', oculto: 'Oculto', retirado: 'Retirado', sin_publicar: 'Sin publicar' };
     return m[estado] || 'Sin publicar';
   },
 
@@ -256,7 +256,7 @@ const Web = {
   },
 
   estadoCls(estado) {
-    const m = { publicado: 'aprobada', borrador: 'pendiente', oculto: 'descartada', retirado: 'descartada' };
+    const m = { publicado: 'aprobada', borrador: 'pendiente', privado: 'pendiente', oculto: 'descartada', retirado: 'descartada' };
     return m[estado] || '';
   },
 
@@ -474,6 +474,7 @@ const Web = {
     const t = (this.resumen && this.resumen.totales) || {};
     const pendientes = Number(t.incompletas) || 0;
     const retiradas = Number(t.retirados) || 0;
+    const privadas = Number(t.privados) || 0;
     // Mientras llega el resumen no se pintan ceros: parecería que el canal se
     // ha vaciado. Se mantiene la estructura con puntos suspensivos.
     const cargando = this._cargando && !this.resumen;
@@ -486,6 +487,7 @@ const Web = {
     };
     return `${pill('publicado', num(t.publicados), 'visibles', 'is-live')}
           ${pill('borrador', num(t.borradores), 'borradores')}
+          ${privadas ? pill('privado', privadas, 'privadas') : ''}
           ${pill('incompletas', num(pendientes), 'con pendientes', pendientes ? 'is-warn' : '')}
           ${retiradas ? pill('retirado', retiradas, 'retiradas') : ''}`;
   },
@@ -580,7 +582,7 @@ const Web = {
           <label for="web-estado">Estado</label>
           <select id="web-estado" aria-label="Filtrar por estado de publicación" data-change="onWebEstadoFilter" data-cpass="value">
             <option value="">Todos los estados</option>
-            ${['publicado', 'borrador', 'oculto', 'retirado'].map(e => `<option value="${e}" ${this._filtros.estado === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+            ${['publicado', 'borrador', 'privado', 'oculto', 'retirado'].map(e => `<option value="${e}" ${this._filtros.estado === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
           </select>
         </div>
         <div class="web-acciones">
@@ -684,7 +686,7 @@ const Web = {
   /** Contadores por pestaña: lo que lista cada una (no el total global del resumen). */
   _contadoresTab() {
     const cuenta = lista => {
-      const out = { total: 0, publicado: 0, borrador: 0, oculto: 0, retirado: 0 };
+      const out = { total: 0, publicado: 0, borrador: 0, privado: 0, oculto: 0, retirado: 0 };
       (lista || []).forEach(x => {
         if (!x) return;
         out.total += 1;
@@ -708,6 +710,7 @@ const Web = {
     const edad = this._haceCuanto(this.resumen && this.resumen.generado_en);
     partes.push(edad ? 'Actualizado ' + edad : 'Sin actualizar');
     const secundarios = [];
+    if (Number(t.privados)) secundarios.push(Number(t.privados) + ' privadas');
     if (Number(t.ocultos)) secundarios.push(Number(t.ocultos) + ' ocultas');
     if (Number(t.sin_publicar)) secundarios.push(Number(t.sin_publicar) + ' sin configurar');
     if (Number(t.sin_seo)) secundarios.push(Number(t.sin_seo) + ' sin SEO');
@@ -747,7 +750,7 @@ const Web = {
       if (na > nb) return 1;
       return 0;
     };
-    const peso = { publicado: 0, borrador: 1, oculto: 2, retirado: 3, sin_publicar: 4 };
+    const peso = { publicado: 0, borrador: 1, privado: 2, oculto: 3, retirado: 4, sin_publicar: 5 };
     const de = (x) => {
       const e = (x && x.estado_publicacion) || 'borrador';
       return peso[e] === undefined ? 9 : peso[e];
@@ -1256,7 +1259,7 @@ const Web = {
       this._filtros.incompletas = !this._filtros.incompletas;
       if (this._filtros.incompletas) this._filtros.estado = '';
     } else {
-      const estado = clave === 'publicado' || clave === 'borrador' || clave === 'retirado' ? clave : '';
+      const estado = clave === 'publicado' || clave === 'borrador' || clave === 'privado' || clave === 'retirado' ? clave : '';
       this._filtros.estado = this._filtros.estado === estado ? '' : estado;
       if (this._filtros.estado) this._filtros.incompletas = false;
     }
@@ -1541,7 +1544,7 @@ const Web = {
       <div class="form-row">
         <div class="form-group"><label for="web-estado-publicacion">Estado de publicación *</label>
           <select id="web-estado-publicacion" class="form-input">
-            ${['borrador', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+            ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
           </select></div>
         <div class="form-group"><label for="web-slug">Slug *</label>
           <input type="text" id="web-slug" class="form-input" value="${this._esc(d.slug || '')}" placeholder="luna-en-adopcion" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
@@ -2077,6 +2080,19 @@ const Web = {
     }
   },
 
+  // La misma ficha de evento del gestor web, precargada para una convocatoria
+  // interna de voluntariado: privada (no sale de la web), requiere voluntarios
+  // y con la convocatoria abierta.
+  abrirEventoVoluntariado() {
+    this._mostrarFormEvento({
+      tipo: 'evento',
+      categoria: 'Eventos',
+      estado_publicacion: 'privado',
+      requiere_voluntarios: true,
+      estado_voluntariado: 'abierto'
+    });
+  },
+
   _mostrarFormEvento(d, faltan) {
     const media = d.media || {};
     const seo = d.seo || {};
@@ -2103,7 +2119,7 @@ const Web = {
           </select></div>
         <div class="form-group"><label for="we-estado">Estado de publicación *</label>
           <select id="we-estado" class="form-input">
-            ${['borrador', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+            ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
           </select></div>
       </div>
       <div class="form-row">
@@ -2159,6 +2175,20 @@ const Web = {
             <div class="form-group"><label for="we-reg-url">URL de inscripción</label><input type="text" id="we-reg-url" class="form-input" value="${this._esc(reg.url || '')}"></div>
             <div class="form-group"><label for="we-reg-label">Texto del botón</label><input type="text" id="we-reg-label" class="form-input" value="${this._esc(reg.label || '')}"></div>
           </div>
+        </div>
+      </details>
+
+      <details class="detail-collapse" id="we-voluntariado-details"${d.tipo === 'historia' ? ' style="display:none"' : ''}><summary>${Icons.users} Voluntariado</summary>
+        <div class="detail-collapse-body">
+          <div class="form-row">
+            <div class="form-group"><label><input type="checkbox" id="we-req-vol" ${d.requiere_voluntarios ? 'checked' : ''}> Requiere voluntarios</label></div>
+            <div class="form-group"><label for="we-plazas-vol">Plazas de voluntariado</label><input type="number" min="0" step="1" id="we-plazas-vol" class="form-input" value="${d.plazas_voluntarios === '' || d.plazas_voluntarios === undefined || d.plazas_voluntarios === null ? '' : this._esc(d.plazas_voluntarios)}" placeholder="Sin límite"></div>
+            <div class="form-group"><label for="we-estado-vol">Convocatoria</label><select id="we-estado-vol" class="form-input">
+              ${[['abierto', 'Abierta'], ['completo', 'Completa (avisa, no bloquea)'], ['cerrado', 'Cerrada']].map(([v, t]) => `<option value="${v}" ${String(d.estado_voluntariado || 'abierto') === v ? 'selected' : ''}>${t}</option>`).join('')}
+            </select></div>
+          </div>
+          <div class="form-group"><label for="we-notas-vol">Notas internas de voluntariado</label><textarea id="we-notas-vol" class="form-input" rows="2" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc(d.notas_voluntariado || '')}</textarea></div>
+          <p class="web-nota">El estado «privado» mantiene la ficha fuera de la web pública. Estas convocatorias se gestionan en Voluntarios · Eventos. Al cerrar la convocatoria se conserva el historial y se puede reabrir.</p>
         </div>
       </details>
 
@@ -2278,7 +2308,14 @@ const Web = {
         organizer: { name: txt('we-org-name'), contactEmail: txt('we-org-email'), phone: txt('we-org-phone') },
         audience: this.parseLista(txt('we-audience')),
         registration: { required: checked('we-reg-required'), url: txt('we-reg-url'), label: txt('we-reg-label') }
-      }
+      },
+      // Convocatoria de voluntariado (solo eventos). El backend conserva los
+      // campos previos si no se envían, pero aquí viajan siempre para que el
+      // formulario sea la fuente de verdad.
+      requiere_voluntarios: tipo === 'evento' ? checked('we-req-vol') : false,
+      plazas_voluntarios: tipo !== 'evento' || txt('we-plazas-vol') === '' ? '' : Number(txt('we-plazas-vol')),
+      estado_voluntariado: tipo === 'evento' ? (txt('we-estado-vol') || 'abierto') : 'abierto',
+      notas_voluntariado: tipo === 'evento' ? txt('we-notas-vol') : ''
     };
     const ficha = this._leerFichaPresentacion('we-');
     if (ficha) data.ficha = ficha;
@@ -2300,6 +2337,15 @@ const Web = {
         ? 'Publicación guardada; se ignoraron ' + ignorados + ' enlace(s) de carpeta de Drive'
         : 'Publicación guardada');
       this._snack(aviso.texto, aviso.tipo || (ignorados ? 'warning' : undefined));
+      // Guardar desde Voluntarios · Eventos debe refrescar esa pantalla; el
+      // modal vive fuera de la página y no dispara su repintado.
+      if (typeof Dashboard !== 'undefined') {
+        Dashboard._voluntarioEventosLista = null;
+        if (String((typeof location !== 'undefined' && location.hash) || '').indexOf('#voluntarios-eventos') === 0) {
+          if (id && typeof Dashboard.viewVoluntarioEvento === 'function') await Dashboard.viewVoluntarioEvento(id);
+          else if (typeof Dashboard.renderVoluntarios === 'function') Dashboard.renderVoluntarios(Dashboard._voluntariosEl(), 'eventos');
+        }
+      }
       await this.recargar();
     } catch (err) {
       fin();
@@ -2383,7 +2429,7 @@ const Web = {
       <div class="form-row">
         <div class="form-group"><label for="wg-estado">Estado de publicación *</label>
           <select id="wg-estado" class="form-input">
-            ${['borrador', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+            ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
           </select></div>
         <div class="form-group"><label for="wg-slug">Slug *</label>
           <input type="text" id="wg-slug" class="form-input" value="${this._esc(d.slug || '')}" placeholder="camada-luna" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal_grupo">
@@ -2752,7 +2798,7 @@ const Web = {
     this._renderPantalla();
     try {
       const res = await api.call(API, id, estado, { sinCarga: true });
-      const base = estado === 'publicado' ? 'Publicado en la web' : (estado === 'retirado' ? 'Publicación retirada' : 'Publicación ocultada');
+      const base = estado === 'publicado' ? 'Publicado en la web' : (estado === 'retirado' ? 'Publicación retirada' : (estado === 'privado' ? 'Publicación marcada como privada' : 'Publicación ocultada'));
       this._mostrarUndo(this.avisoDeploy(res, base).texto, () => this._aplicarEstado(tipo, id, anterior, etiqueta));
       this._refrescarResumen();
     } catch (err) {
@@ -3017,6 +3063,11 @@ const Web = {
     if (det) {
       if (valor === 'historia') det.removeAttribute('open');
       else det.setAttribute('open', '');
+    }
+    const vol = document.getElementById('we-voluntariado-details');
+    if (vol) {
+      vol.style.display = valor === 'historia' ? 'none' : '';
+      if (valor === 'historia') vol.removeAttribute('open');
     }
   }
 };

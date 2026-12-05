@@ -212,6 +212,10 @@ const backendConfig = `var CONFIG = {
     adopciones: { sheetId: '${env('SHEET_ADOPCIONES_ID')}', sheetName: '${env('SHEET_ADOPCIONES_TAB', 'Adopciones')}' },
     socios: { sheetId: '${env('SHEET_SOCIOS_ID')}', sheetName: '${env('SHEET_SOCIOS_TAB', 'Socios')}' },
     voluntarios: { sheetId: '${env('SHEET_VOLUNTARIOS_ID')}', sheetName: '${env('SHEET_VOLUNTARIOS_TAB', 'Voluntarios')}' },
+    // Actividades/preinscripciones de voluntariado. Por defecto usa el mismo
+    // documento que Voluntarios y una pestaña nueva; se puede separar con
+    // SHEET_VOLUNTARIO_ACTIVIDADES_ID.
+    voluntarioActividades: { sheetId: '${env('SHEET_VOLUNTARIO_ACTIVIDADES_ID', env('SHEET_VOLUNTARIOS_ID'))}', sheetName: '${env('SHEET_VOLUNTARIO_ACTIVIDADES_TAB', 'VoluntarioActividades')}' },
     blacklist: { sheetId: '${env('SHEET_BLACKLIST_ID')}', sheetName: '${env('SHEET_BLACKLIST_TAB', 'Blacklist')}' },
     actividad: { sheetId: '${env('SHEET_ACTIVIDAD_ID')}', sheetName: '${env('SHEET_ACTIVIDAD_TAB', 'Actividad')}' },
     candidaturas: { sheetId: '${env('SHEET_CANDIDATURAS_ID')}', sheetName: '${env('SHEET_CANDIDATURAS_TAB', 'Candidaturas')}' },

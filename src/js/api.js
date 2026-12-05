@@ -372,6 +372,21 @@ const API = {
     }
     return this._post('voluntarios-enviar-carnet', { id, png_base64: pngBase64 });
   },
+  // Reactivación de una ficha en BAJA (misma persona, sin duplicar).
+  async reactivarVoluntario(id, data) { return this._post('voluntarios-reactivar', { id, ...(data || {}) }); },
+
+  // Voluntariado · eventos (misma ficha de `web-publicaciones`) y actividades.
+  async getVoluntarioActividades(params = {}) { return this._get('voluntario-actividades', params); },
+  async getVoluntarioEventos(params = {}) { return this._get('voluntario-eventos', params); },
+  async getVoluntarioEventoResumen(publicacionId) { return this._get('voluntario-evento-resumen', { publicacion_id: publicacionId }); },
+  // Asignación: {voluntario_id, publicacion_ids:[]} o {publicacion_id, voluntario_ids:[]}.
+  async asignarVoluntarioEventos(data) { return this._post('voluntario-asignar', data || {}); },
+  async crearActividadVoluntario(data) { return this._post('voluntario-actividad', data || {}); },
+  async registrarAsistenciaVoluntario(data) { return this._post('voluntario-registrar-asistencia', data || {}); },
+  async setVoluntarioActividadEstado(id, estado, notas) { return this._post('voluntario-actividad-estado', { id, estado, notas: notas || '' }); },
+  async cerrarVoluntarioEvento(publicacionId, data) { return this._post('voluntario-evento-cerrar', { publicacion_id: publicacionId, ...(data || {}) }); },
+  async reabrirVoluntarioEvento(publicacionId, motivo) { return this._post('voluntario-evento-reabrir', { publicacion_id: publicacionId, motivo: motivo || '' }); },
+  async setVoluntarioEventoEstado(publicacionId, estado) { return this._post('voluntario-evento-estado', { publicacion_id: publicacionId, estado_voluntariado: estado }); },
 
   // Socios (CRUD)
   async getSocios() { return this._get('socios'); },

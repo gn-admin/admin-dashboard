@@ -14,6 +14,7 @@ subirMediaWeb(el, tipo, prefijo, publicacionId) { return Web.subirMediaWeb(el, t
 borrarMediaWeb(el) { return Web.borrarMediaWeb(el); },
 regenerarWeb(el) { return Web.regenerarWeb(el); },
 abrirEventoWeb(id) { return Web.abrirEvento(id); },
+abrirEventoVoluntariadoWeb() { return Web.abrirEventoVoluntariado(); },
 abrirPublicacionWebAnimal(animalId) { return Web.abrirParaAnimal(animalId); },
 saveWebAnimal(e, animalId) { return Web.guardarAnimal(e, animalId); },
 saveWebEvento(e, id) { return Web.guardarEvento(e, id); },
