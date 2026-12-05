@@ -73,6 +73,7 @@ videotutorial/
 tests/*
 !tests/voluntarios-eventos-reabrir-click.test.js
 !tests/voluntarios-navegacion.test.js
+!tests/voluntarios-formacion.test.js
 scripts/*
 !scripts/gen-config.js
 !scripts/prerender-publico.js
