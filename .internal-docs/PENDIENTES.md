@@ -197,9 +197,9 @@ npm run smoke:contract -- --json \
 - [x] **`memory.md` actualizado (2026-12-04)** con el cierre operativo verificado.
 - [x] **Temporales retirados:** `TmpSincroForm1b.gs` eliminado del proyecto Apps Script (verificado tras recargar) y scripts locales `tmp-*.mjs` borrados.
 
-### Voluntariado · eventos y actividades (2026-12-05; backend publicado, frontend pendiente)
+### Voluntariado · eventos y actividades (2026-12-05; backend y frontend desplegados)
 
-> Plan `local/plan-voluntarios-actividades-archify.md` ejecutado (fases 1–4). El evento es la misma ficha de `WebPublicaciones` tipo `evento`; no hay un modelo paralelo. Los `.gs` están publicados y la implementación del Web App actualizada; el frontend v532 sigue sin publicar.
+> Plan `local/plan-voluntarios-actividades-archify.md` ejecutado (fases 1–4). El evento es la misma ficha de `WebPublicaciones` tipo `evento`; no hay un modelo paralelo. Los `.gs` están publicados, la implementación del Web App actualizada y el frontend **v539** desplegado y verificado en producción.
 
 - [x] Estado `privado` en `WebPublicaciones.gs` y en el gestor: selectores, filtros, badges y contadores; se comporta como no público.
 - [x] Campos de convocatoria en la ficha del evento y cierre (`abierto | completo | cerrado`, plazas, notas, notas/valoración de cierre). Cerrar bloquea preinscripciones; reabrir las recupera; `completo` solo avisa.
@@ -217,7 +217,8 @@ npm run smoke:contract -- --json \
 - [x] **Verificar `Config.gs` y hoja:** con sesión admin, `voluntario-actividades` responde `status: success` y 0 filas; eso confirma que `CONFIG.sheets.voluntarioActividades` está configurado y la pestaña es legible.
 - [ ] **Revisar las 15 cabeceras** de `VoluntarioActividades` visualmente (la lectura del endpoint ya funciona; no se inspeccionaron una a una).
 - [x] **Verificar endpoints:** `voluntario-actividades` y `voluntario-eventos` responden `success` en la implementación publicada, sin errores de consola. `voluntario-evento-resumen` devuelve 404 controlado («Evento no encontrado») con un ID inexistente; falta probarlo con un evento real.
-- [ ] **Publicar frontend v532** y probar en producción: crear evento privado, asignar, QR/manual, cierre automático/manual, reabrir y alertas. Hasta entonces la UI nueva no está en producción.
+- [x] **Frontend v539 desplegado y QA de producción 45/45:** login, sidebar único, hub, alta básica sin media/SEO, ficha privada, CTA, conversión guardada como publicado con contenido/SEO/portada, edición posterior sin pérdida y responsive a 390 px. Los eventos QA se archivaron.
+- [x] **Fix del login intermitente:** `auth.js` carga `firebase-app-compat.js` antes de `firebase-auth-compat.js`; tres sesiones consecutivas y la QA posterior sin el error `INTERNAL`.
 - [ ] **Probar con cámara real** el QR desde la ficha del evento (en local/headless el permiso de cámara está denegado).
 
 ## 1. Verificación F0–F5 en producción
