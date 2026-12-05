@@ -2080,17 +2080,128 @@ const Web = {
     }
   },
 
-  // La misma ficha de evento del gestor web, precargada para una convocatoria
-  // interna de voluntariado: privada (no sale de la web), requiere voluntarios
-  // y con la convocatoria abierta.
-  abrirEventoVoluntariado() {
-    this._mostrarFormEvento({
-      tipo: 'evento',
-      categoria: 'Eventos',
-      estado_publicacion: 'privado',
-      requiere_voluntarios: true,
-      estado_voluntariado: 'abierto'
+  // Alta/edición de una convocatoria interna desde Voluntarios · Eventos.
+  // Es un formulario básico: la ficha pública (contenido, portada, SEO y
+  // publicación) se gestiona en Web / Contenido. Al editar se conserva todo lo
+  // que no se toca para no borrar esa parte pública.
+  async abrirEventoVoluntariado(id) {
+    if (!id) { this._mostrarFormEventoVoluntariado(null); return; }
+    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
+      Dashboard.showFormModal('Evento de voluntariado', '<div class="modal-loading" role="status" aria-label="Cargando"><div class="page-skeleton"></div><p class="web-sub" style="text-align:center;margin-top:12px">Cargando el evento…</p></div>');
+    }
+    try {
+      const res = await API.getWebEvento(id);
+      this._mostrarFormEventoVoluntariado(res.data || null);
+    } catch (err) {
+      if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      this._snackErr(err, 'No se pudo abrir el evento');
+    }
+  },
+
+  _mostrarFormEventoVoluntariado(d) {
+    const pub = d && d.id ? d : null;
+    this._webEventoVoluntariadoBase = pub;
+    const ev = (pub && (pub.evento || pub.event)) || {};
+    const loc = ev.location || {};
+    const hoy = new Date().toISOString().slice(0, 10);
+    const inicio = String(ev.startDate || hoy).slice(0, 10);
+    const fin = String(ev.endDate || '').slice(0, 10);
+    const plazas = pub && pub.plazas_voluntarios !== '' && pub.plazas_voluntarios !== undefined && pub.plazas_voluntarios !== null
+      ? this._esc(pub.plazas_voluntarios)
+      : '';
+    const estadoVol = String((pub && pub.estado_voluntariado) || 'abierto');
+    const publicado = pub && ['publicado', 'oculto'].indexOf(String(pub.estado_publicacion || '').toLowerCase()) !== -1;
+    const html = `<form data-submit="saveWebEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
+      <p class="web-form-nivel"><span>Básico</span> ${pub ? 'Datos internos de la convocatoria' : 'Nueva convocatoria interna'}</p>
+      <div class="form-group"><label for="wev-titulo">Título *</label><input type="text" id="wev-titulo" class="form-input" value="${this._esc(pub && pub.titulo || '')}" required autocomplete="off"></div>
+      <div class="form-row">
+        <div class="form-group"><label for="wev-inicio">Fecha de inicio *</label><input type="date" id="wev-inicio" class="form-input" value="${this._esc(inicio)}" required></div>
+        <div class="form-group"><label for="wev-fin">Fecha de fin</label><input type="date" id="wev-fin" class="form-input" value="${this._esc(fin)}"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="wev-lugar">Lugar</label><input type="text" id="wev-lugar" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Ej: Parque de la Amistad"></div>
+        <div class="form-group"><label for="wev-plazas">Plazas de voluntariado</label><input type="number" id="wev-plazas" min="0" step="1" class="form-input" inputmode="numeric" value="${plazas}" placeholder="Sin límite"></div>
+      </div>
+      <div class="form-group"><label for="wev-estado-vol">Convocatoria</label><select id="wev-estado-vol" class="form-input">
+        ${[['abierto', 'Abierta'], ['completo', 'Completa (avisa, no bloquea)'], ['cerrado', 'Cerrada']].map(([v, t]) => `<option value="${v}" ${estadoVol === v ? 'selected' : ''}>${t}</option>`).join('')}
+      </select></div>
+      <div class="form-group"><label for="wev-notas">Notas internas</label><textarea id="wev-notas" class="form-input" rows="3" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc((pub && pub.notas_voluntariado) || '')}</textarea></div>
+      <p class="web-nota">${publicado
+        ? 'Esta ficha ya está en la web pública. Aquí solo se editan los datos internos de la convocatoria; el contenido, la media, el SEO y la publicación se gestionan en la ficha pública.'
+        : (pub
+          ? 'Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, usa «Convertir en público» en su ficha; allí se pedirán el contenido, la media y el SEO.'
+          : 'El evento se guarda como privado: no aparece en la web. El contenido, la media (portada, galería y documentos) y el SEO se pedirán cuando lo conviertas en público.')}</p>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
+    </form>`;
+    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
+      Dashboard.showFormModal(pub ? 'Editar evento de voluntariado' : 'Nuevo evento de voluntariado', html);
+    }
+  },
+
+  async guardarEventoVoluntariado(e, id) {
+    if (e && e.preventDefault) e.preventDefault();
+    const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
+    if (!fin) return;
+    const txt = campoId => { const el = document.getElementById(campoId); return el ? String(el.value || '').trim() : ''; };
+    const titulo = txt('wev-titulo');
+    const inicio = txt('wev-inicio');
+    if (!titulo) { this._snack('Falta el título', 'warning'); fin(); return; }
+    if (!inicio) { this._snack('Falta la fecha de inicio', 'warning'); fin(); return; }
+    const base = this._webEventoVoluntariadoBase || {};
+    const eventoSepa = base.evento || base.event || {};
+    // Se reenvía la ficha completa: `webUpsertEvento` reconstruye la fila y un
+    // payload parcial borraría contenido, media y SEO de una ficha ya publicada.
+    const evento = Object.assign({}, eventoSepa, {
+      startDate: inicio,
+      endDate: txt('wev-fin'),
+      location: Object.assign({}, eventoSepa.location || {}, { name: txt('wev-lugar') })
     });
+    const media = Object.assign({}, base.media || {});
+    if (base.media_folder_id && !media.folderId) media.folderId = base.media_folder_id;
+    const datos = {
+      id: base.id || undefined,
+      tipo: 'evento',
+      titulo,
+      slug: base.slug || undefined,
+      estado_publicacion: base.estado_publicacion || 'privado',
+      indexable: base.indexable,
+      listed: base.listed,
+      featured: base.featured,
+      orden: base.orden,
+      extracto: base.extracto || '',
+      contenido_html: base.contenido_html || '',
+      categoria: base.categoria || 'Eventos',
+      estado_publico: base.estado_publico || 'programado',
+      autor: base.autor || '',
+      tags: base.tags || [],
+      media,
+      seo: base.seo || {},
+      cta: base.cta || null,
+      ficha: base.ficha || null,
+      event: evento,
+      requiere_voluntarios: true,
+      plazas_voluntarios: txt('wev-plazas') === '' ? '' : Number(txt('wev-plazas')),
+      estado_voluntariado: txt('wev-estado-vol') || 'abierto',
+      notas_voluntariado: txt('wev-notas')
+    };
+    try {
+      const res = await API.saveWebEvento(datos);
+      fin();
+      if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      const aviso = this.avisoDeploy(res, base.id ? 'Evento actualizado' : 'Evento creado');
+      this._snack(aviso.texto, aviso.tipo);
+      if (typeof Dashboard !== 'undefined') {
+        Dashboard._voluntarioEventosLista = null;
+        const hash = String((typeof location !== 'undefined' && location.hash) || '');
+        if (hash.indexOf('#voluntarios') === 0) {
+          if (base.id && typeof Dashboard.viewVoluntarioEvento === 'function') await Dashboard.viewVoluntarioEvento(base.id);
+          else if (typeof Dashboard.renderVoluntarios === 'function') Dashboard.renderVoluntarios(Dashboard._voluntariosEl(), Dashboard._voluntariosGrupo || '');
+        }
+      }
+    } catch (err) {
+      fin();
+      this._snackErr(err, 'No se pudo guardar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    }
   },
 
   _mostrarFormEvento(d, faltan) {

@@ -161,8 +161,11 @@ const App = {
         location.hash = 'dashboard';
         return;
       }
+      // Voluntarios se abre en una única pantalla: sus vistas internas no
+      // tienen enlace propio en el menú, pero el acceso debe seguir marcado.
+      const sidebarPage = page.indexOf('voluntarios') === 0 ? 'voluntarios' : page;
       document.querySelectorAll('.sidebar-link').forEach(l => {
-        const active = l.dataset.page === page;
+        const active = l.dataset.page === sidebarPage;
         l.classList.toggle('active', active);
         if (active) l.setAttribute('aria-current', 'page');
         else l.removeAttribute('aria-current');

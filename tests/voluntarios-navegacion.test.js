@@ -29,7 +29,7 @@ async function esperarPagina(page, id) {
 }
 
 describe('Voluntarios · navegación unificada', () => {
-  it('redirige curso/compromiso a Formación y abre Formación/Eventos desde Más', async (t) => {
+  it('redirige curso/compromiso a Formación y abre Voluntarios desde Más', async (t) => {
     let browser;
     try {
       browser = await chromium.launch({ headless: true });
@@ -71,8 +71,8 @@ describe('Voluntarios · navegación unificada', () => {
       assert.equal(await page.evaluate(() => location.hash), '#voluntarios-formacion');
       assert.equal(await page.evaluate(() => window.__paginaCargada), 'voluntarios-formacion');
       assert.equal(await page.evaluate(() => document.getElementById('page-title').textContent), 'Voluntarios · Formación');
-      assert.equal(await page.evaluate(() => document.querySelector('.sidebar-link.active')?.dataset.page), 'voluntarios-formacion');
-      assert.equal(await page.evaluate(() => document.querySelector('.mas-menu-item.active')?.dataset.page), 'voluntarios-formacion');
+      assert.equal(await page.evaluate(() => document.querySelector('.sidebar-link.active')?.dataset.page), 'voluntarios');
+      assert.equal(await page.evaluate(() => document.querySelector('.mas-menu-item.active')?.dataset.page), 'voluntarios');
       assert.equal(await page.evaluate(() => !!document.getElementById('page-voluntarios-curso')), false);
       assert.equal(await page.evaluate(() => !!document.getElementById('page-voluntarios-compromiso')), false);
 
@@ -85,47 +85,39 @@ describe('Voluntarios · navegación unificada', () => {
       assert.equal(await page.evaluate(() => location.hash), '#voluntarios-formacion');
       assert.equal(await page.evaluate(() => window.__paginaCargada), 'voluntarios-formacion');
 
-      // El menú móvil debe ofrecer los dos accesos dentro de Voluntariado.
+      // El menú móvil tiene un único acceso: la pantalla principal de
+      // Voluntarios, con los accesos directos dentro.
       await page.evaluate(() => { location.hash = 'dashboard'; });
       await esperarPagina(page, 'dashboard');
       const menu = await page.evaluate(() => {
         const popup = document.getElementById('mas-menu-popup');
-        const formacion = popup.querySelector('[data-page="voluntarios-formacion"]');
-        const eventos = popup.querySelector('[data-page="voluntarios-eventos"]');
+        const voluntarios = popup.querySelector('[data-page="voluntarios"]');
         return {
-          formacion: !!formacion,
-          eventos: !!eventos,
-          formacionTexto: formacion?.textContent.trim(),
-          eventosTexto: eventos?.textContent.trim(),
-          formacionHref: formacion?.getAttribute('href'),
-          eventosHref: eventos?.getAttribute('href'),
-          formacionHijo: formacion?.classList.contains('mas-menu-item--child'),
-          eventosHijo: eventos?.classList.contains('mas-menu-item--child'),
+          voluntarios: !!voluntarios,
+          voluntariosTexto: voluntarios?.textContent.trim(),
+          voluntariosHref: voluntarios?.getAttribute('href'),
+          voluntariosHijo: voluntarios?.classList.contains('mas-menu-item--child'),
+          formacion: !!popup.querySelector('[data-page="voluntarios-formacion"]'),
+          eventos: !!popup.querySelector('[data-page="voluntarios-eventos"]'),
           seccion: [...popup.querySelectorAll('.mas-menu-sep')].some(el => el.textContent.trim() === 'Voluntariado')
         };
       });
       assert.deepEqual(menu, {
-        formacion: true,
-        eventos: true,
-        formacionTexto: 'Formación',
-        eventosTexto: 'Eventos',
-        formacionHref: '#voluntarios-formacion',
-        eventosHref: '#voluntarios-eventos',
-        formacionHijo: true,
-        eventosHijo: true,
+        voluntarios: true,
+        voluntariosTexto: 'Voluntarios',
+        voluntariosHref: '#voluntarios',
+        voluntariosHijo: false,
+        formacion: false,
+        eventos: false,
         seccion: true
       });
 
       await page.evaluate(() => App.toggleMasMenu());
-      await page.locator('#mas-menu-popup [data-page="voluntarios-formacion"]').click({ force: true });
-      await esperarPagina(page, 'voluntarios-formacion');
+      await page.locator('#mas-menu-popup [data-page="voluntarios"]').click({ force: true });
+      await esperarPagina(page, 'voluntarios');
+      assert.equal(await page.evaluate(() => document.getElementById('page-title').textContent), 'Voluntarios');
+      assert.equal(await page.evaluate(() => document.querySelector('.mas-menu-item.active')?.dataset.page), 'voluntarios');
       assert.equal(await page.evaluate(() => document.getElementById('mas-menu-popup').style.display), 'none');
-
-      await page.evaluate(() => App.toggleMasMenu());
-      await page.locator('#mas-menu-popup [data-page="voluntarios-eventos"]').click({ force: true });
-      await esperarPagina(page, 'voluntarios-eventos');
-      assert.equal(await page.evaluate(() => document.getElementById('page-title').textContent), 'Voluntarios · Eventos');
-      assert.equal(await page.evaluate(() => document.querySelector('.mas-menu-item.active')?.dataset.page), 'voluntarios-eventos');
       assert.equal(errores.length, 0, errores.map((e) => e.message).join('\n'));
     } finally {
       await browser.close();
