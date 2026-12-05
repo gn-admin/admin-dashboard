@@ -14174,6 +14174,9 @@ const Dashboard = {
   },
 
   _voluntarioEventoEstadoInfo(ev) {
+    if (this._voluntarioEventoEsRetirado(ev)) {
+      return { label: 'Retirado', cls: 'descartada', desc: 'Ficha retirada de la web; no admite nuevas preinscripciones.' };
+    }
     const e = String((ev && ev.estado_voluntariado) || 'abierto').toLowerCase();
     const mapa = {
       abierto: { label: 'Abierta', cls: 'aprobada', desc: 'Admite nuevas preinscripciones.' },
@@ -14227,7 +14230,6 @@ const Dashboard = {
       const resumen = ev.resumen_voluntariado || {};
       const retirado = this._voluntarioEventoEsRetirado(ev);
       const avisos = [];
-      if (retirado) avisos.push('<span class="estado-badge pendiente" style="font-size:.68rem">Retirado</span>');
       if (!retirado && ev.pendiente_cierre) avisos.push('<span class="estado-badge pendiente" style="font-size:.68rem">Pendiente de cierre</span>');
       if (!retirado && ev.proximo) avisos.push('<span class="estado-badge elegida" style="font-size:.68rem">Próximo</span>');
       if (!retirado && ev.estado_publicacion === 'privado') avisos.push('<span class="estado-badge en_proceso" style="font-size:.68rem">Privado</span>');
@@ -14369,7 +14371,7 @@ const Dashboard = {
         <div class="personas-avatar personas-avatar--xl" aria-hidden="true">${this._esc(this._inicialesNombre(ev.titulo))}</div>
         <div class="personas-hero-info" style="flex:1;min-width:200px">
           <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(ev.titulo || 'Evento')}</div>
-          <div class="animal-card-pills" style="margin:4px 0"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span><span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span></div>
+          <div class="animal-card-pills" style="margin:4px 0"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span>${retirado ? '' : `<span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span>`}</div>
           <div style="font-size:.82rem;color:var(--gray-500)">${this._esc(this._voluntarioEventoFecha(ev))}${ev.evento && ev.evento.location && ev.evento.location.name ? ' · ' + this._esc(ev.evento.location.name) : ''}</div>
           <div style="font-size:.82rem;color:var(--gray-500);margin-top:4px">${this._esc(info.desc)}</div>
         </div>
