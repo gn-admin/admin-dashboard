@@ -120,6 +120,13 @@ const App = {
   },
 
   async navigateTo(page) {
+    // Rutas anteriores de Voluntariado: curso y compromiso comparten ahora
+    // una sola pantalla de formación.
+    const alias = {
+      'voluntarios-curso': 'voluntarios-formacion',
+      'voluntarios-compromiso': 'voluntarios-formacion'
+    }[page];
+    if (alias) { location.hash = alias; return; }
     // Cada navegación invalida las esperas anteriores: si el usuario pulsa otra
     // sección mientras se resuelve el perfil, manda la última pulsación.
     const token = ++this._navToken;
@@ -165,8 +172,9 @@ const App = {
       });
       const masParent = p => p.indexOf('adopciones') === 0 ? 'adopciones' : (p.indexOf('acogidas') === 0 ? 'acogidas' : (p.indexOf('apadrinamientos') === 0 ? 'apadrinamientos' : (p.indexOf('voluntarios') === 0 ? 'voluntarios' : (p.indexOf('socios') === 0 ? 'socios' : p))));
       const masPage = masParent(page);
+      const masExacto = [...document.querySelectorAll('.mas-menu-item[data-page]')].some(i => i.dataset.page === page);
       document.querySelectorAll('.mas-menu-item').forEach(i => {
-        const active = i.dataset.page === masPage;
+        const active = i.dataset.page === page || (!masExacto && i.dataset.page === masPage);
         i.classList.toggle('active', active);
         if (active) i.setAttribute('aria-current', 'page');
         else i.removeAttribute('aria-current');
@@ -197,8 +205,7 @@ const App = {
         'socios-historico': 'Socios · Histórico',
         voluntarios: 'Voluntarios',
         'voluntarios-solicitudes': 'Voluntarios · Solicitudes',
-        'voluntarios-curso': 'Voluntarios · Curso',
-        'voluntarios-compromiso': 'Voluntarios · Compromiso',
+        'voluntarios-formacion': 'Voluntarios · Formación',
         'voluntarios-activos': 'Voluntarios · Activos',
         'voluntarios-eventos': 'Voluntarios · Eventos',
         'voluntarios-historico': 'Voluntarios · Histórico',

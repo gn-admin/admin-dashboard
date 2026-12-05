@@ -407,8 +407,7 @@ const Dashboard = {
       'socios-historico': () => this.renderSocios(el, 'historico'),
       voluntarios: () => this.renderVoluntarios(el, null),
       'voluntarios-solicitudes': () => this.renderVoluntarios(el, 'solicitudes'),
-      'voluntarios-curso': () => this.renderVoluntarios(el, 'curso'),
-      'voluntarios-compromiso': () => this.renderVoluntarios(el, 'compromiso'),
+      'voluntarios-formacion': () => this.renderVoluntarios(el, 'formacion'),
       'voluntarios-activos': () => this.renderVoluntarios(el, 'activos'),
       'voluntarios-eventos': () => this.renderVoluntarios(el, 'eventos'),
       'voluntarios-historico': () => this.renderVoluntarios(el, 'historico'),
@@ -461,8 +460,7 @@ const Dashboard = {
       socios: 'Cargando socios',
       voluntarios: 'Cargando voluntariado',
       'voluntarios-solicitudes': 'Cargando solicitudes de voluntariado',
-      'voluntarios-curso': 'Cargando curso de voluntariado',
-      'voluntarios-compromiso': 'Cargando compromiso de voluntariado',
+      'voluntarios-formacion': 'Cargando formación de voluntariado',
       'voluntarios-activos': 'Cargando voluntariado activo',
       'voluntarios-eventos': 'Cargando eventos de voluntariado',
       'voluntarios-historico': 'Cargando histórico de voluntariado',
@@ -529,6 +527,8 @@ const Dashboard = {
     set('mas-icon-adopciones', Icons.fileText);
     set('mas-icon-socios', Icons.users);
     set('mas-icon-voluntarios', Icons.heart || Icons.users);
+    set('mas-icon-formacion', Icons.fileText);
+    set('mas-icon-eventos', Icons.calendar || Icons.fileText);
     set('sidebar-icon-socios', Icons.users);
     set('mas-icon-reportes', Icons.barChart);
     set('mas-icon-actividad', Icons.activity);
@@ -539,7 +539,7 @@ const Dashboard = {
     set('mas-icon-blacklist', Icons.ban);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.trash, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-curso': Icons.fileText, 'voluntarios-compromiso': Icons.checkCircle, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.trash, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -580,7 +580,7 @@ const Dashboard = {
 
   _paginasPorRol: {
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-curso','voluntarios-compromiso','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web'],
     voluntario: ['dashboard','animales','reportes','actividad'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
@@ -723,7 +723,7 @@ const Dashboard = {
         adopciones: 'adopciones', 'adopciones-activas': 'adopciones', 'adopciones-historicas': 'adopciones', 'adopciones-anuladas': 'adopciones',
         apadrinamientos: 'apadrinamientos', 'apadrinamientos-pagos': 'apadrinamientos', 'apadrinamientos-historico': 'apadrinamientos',
         socios: 'socios', 'socios-solicitudes': 'socios', 'socios-activos': 'socios', 'socios-historico': 'socios',
-        voluntarios: 'voluntarios', 'voluntarios-solicitudes': 'voluntarios', 'voluntarios-curso': 'voluntarios', 'voluntarios-compromiso': 'voluntarios', 'voluntarios-activos': 'voluntarios', 'voluntarios-eventos': 'voluntarios', 'voluntarios-historico': 'voluntarios',
+        voluntarios: 'voluntarios', 'voluntarios-solicitudes': 'voluntarios', 'voluntarios-formacion': 'voluntarios', 'voluntarios-activos': 'voluntarios', 'voluntarios-eventos': 'voluntarios', 'voluntarios-historico': 'voluntarios',
         blacklist: 'blacklist',
         donaciones: 'donaciones',
         almacen: 'almacen',
@@ -2869,8 +2869,7 @@ const Dashboard = {
             <a class="dash-money-row" href="#socios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes de socio</span><span class="dash-money-value ${sociosSolicitudes ? 'dash-money-value--neg' : ''}">${sociosSolicitudes}</span></a>
             <div class="dash-money-row"><span class="dash-money-label">Cuotas pendientes</span><span class="dash-money-value ${cuotasPend ? 'dash-money-value--neg' : 'dash-money-value--pos'}">${cuotasPend}</span></div>` : ''}
             ${showVoluntarios ? `<a class="dash-money-row" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes voluntariado</span><span class="dash-money-value ${volsSolicitudesPend ? 'dash-money-value--neg' : ''}">${volsSolicitudesPend}</span></a>
-            <a class="dash-money-row" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en curso</span><span class="dash-money-value">${volsCurso}</span></a>
-            <a class="dash-money-row" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en compromiso</span><span class="dash-money-value">${volsCompromiso}</span></a>
+            <a class="dash-money-row" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en formación</span><span class="dash-money-value">${volsCurso + volsCompromiso}</span></a>
             <a class="dash-money-row" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios activos</span><span class="dash-money-value dash-money-value--pos">${volsActivos}</span></a>` : ''}
           </div>
         </section>` : ''}
@@ -13351,15 +13350,10 @@ const Dashboard = {
         sub: 'Solicitudes recibidas del cuestionario. Apruébalas para abrir el curso.',
         estados: ['SOLICITUD']
       },
-      curso: {
-        titulo: 'Curso',
-        sub: 'Fase de curso: enlace enviado o documento pendiente de validar.',
-        estados: ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION']
-      },
-      compromiso: {
-        titulo: 'Compromiso',
-        sub: 'Fase de compromiso: enlace enviado o documento pendiente de validar.',
-        estados: ['PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION']
+      formacion: {
+        titulo: 'Formación',
+        sub: 'Curso y compromiso: enlaces, documentos y validación de cada fase.',
+        estados: ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION']
       },
       activos: {
         titulo: 'Activos',
@@ -13582,8 +13576,7 @@ const Dashboard = {
       ]);
       const quick = [
         { href:'#voluntarios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar formulario y altas manuales', n: solicitudesPendientes, warn: solicitudesPendientes>0 },
-        { href:'#voluntarios-curso', icon: Icons.activity, label:'Curso', desc:'Seguimiento y validación del curso', n: cursoPend },
-        { href:'#voluntarios-compromiso', icon: Icons.checkCircle, label:'Compromiso', desc:'Documentos y validación final', n: compPend },
+        { href:'#voluntarios-formacion', icon: Icons.activity, label:'Formación', desc:'Curso y compromiso: seguimiento y validación', n: cursoPend + compPend },
         { href:'#voluntarios-activos', icon: Icons.users, label:'Activos', desc:'Voluntariado con alta completada', n: activos },
         { href:'#voluntarios-eventos', icon: Icons.calendar || Icons.fileText, label:'Eventos', desc:'Preinscripciones, asistencia y cierre', n: eventosAbiertos, warn: eventosPendientesCierre > 0 },
         { href:'#voluntarios-historico', icon: Icons.clock, label:'Histórico', desc:'Rechazados y bajas', n: historicoN }
@@ -13598,8 +13591,7 @@ const Dashboard = {
           })}
           <div class="stats-grid screen-stats screen-stats--4" style="margin-bottom:20px">
             <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>
-            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-curso" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Curso</div><div class="stat-card-value">${cursoPend}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION')} por validar</div></div></a>
-            <a class="stat-card screen-stat screen-stat--blue" href="#voluntarios-compromiso" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.checkCircle}</div><div class="stat-card-info"><div class="stat-card-label">Compromiso</div><div class="stat-card-value">${compPend}</div><div class="stat-card-change">${cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
+            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Formación</div><div class="stat-card-value">${cursoPend + compPend}</div><div class="stat-card-change">${cuentaGlobal('CURSO_PENDIENTE_VALIDACION') + cuentaGlobal('COMPROMISO_PENDIENTE_VALIDACION')} por validar</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
             <a class="stat-card screen-stat" href="#voluntarios-eventos" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.calendar || Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Eventos</div><div class="stat-card-value">${eventosAbiertos}</div><div class="stat-card-change">${eventosPendientesCierre ? eventosPendientesCierre + ' pendiente(s) de cierre' : (eventosProximos ? eventosProximos + ' próximo(s)' : 'Convocatorias abiertas')}</div></div></a>
           </div>
@@ -13638,7 +13630,7 @@ const Dashboard = {
                 const fecha = it.fecha ? this._fmtFecha(it.fecha) : '—';
                 const origen = manual ? '<span class="estado-badge en_proceso" style="font-size:.68rem">Manual</span>' : '<span class="estado-badge elegida" style="font-size:.68rem">Formulario</span>';
                 return `<tr role="button" tabindex="0" data-action="${manual ? 'viewVoluntario' : 'notifGo'}" data-arg0="${this._esc(manual ? it.id : 'voluntarios-solicitudes')}" style="cursor:pointer"><td class="personas-name-cell" data-label="Solicitante"><div class="personas-name-cell-inner"><span class="personas-avatar personas-avatar--sm" aria-hidden="true">${this._esc(this._inicialesNombre(it.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(it.nombre)}</span><span class="personas-name-sub">${this._esc(it.email || 'Sin email')}</span></span></div></td><td data-label="Fecha">${this._esc(fecha)}</td><td data-label="Origen">${origen}</td><td data-label="Estado"><span class="estado-badge pendiente">Pendiente</span></td></tr>`;
-              }).join('')}</tbody></table>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin solicitudes pendientes</h3><p>Las altas del formulario y las manuales aparecerán aquí para revisarlas.</p><a class="btn btn-outline-green btn-sm" href="#voluntarios-curso">Ver fase de curso</a></div>`}
+              }).join('')}</tbody></table>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin solicitudes pendientes</h3><p>Las altas del formulario y las manuales aparecerán aquí para revisarlas.</p><a class="btn btn-outline-green btn-sm" href="#voluntarios-formacion">Ver formación</a></div>`}
             </div>
           </div>
         </div>

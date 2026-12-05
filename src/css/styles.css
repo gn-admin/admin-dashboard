@@ -2991,6 +2991,11 @@ select.form-input {
   font-weight: 700;
 }
 
+.mas-menu-item--child {
+  padding-left: 28px;
+  font-size: 0.82rem;
+}
+
 .mas-menu-sep {
   font-size: var(--text-xs);
   font-weight: 700;
