@@ -69,9 +69,10 @@ test-results/
 e2e/
 videotutorial/
 
-# Tests y scripts auxiliares: solo locales, salvo la regresión del clic de reabrir convocatoria
+# Tests y scripts auxiliares: solo locales, salvo las regresiones de Voluntariado
 tests/*
 !tests/voluntarios-eventos-reabrir-click.test.js
+!tests/voluntarios-navegacion.test.js
 scripts/*
 !scripts/gen-config.js
 !scripts/prerender-publico.js
