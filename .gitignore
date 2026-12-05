@@ -41,6 +41,10 @@ scripts/*.gs
 *.tmp
 *.temp
 
+# Paquetes tarball descargados localmente
+*.tgz
+*.tar.gz
+
 # Documentación interna / operativa (nunca se sube al repo público)
 .internal-docs/
 datos/milanuncios/
