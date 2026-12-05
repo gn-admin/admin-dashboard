@@ -205,14 +205,21 @@ const Auth = {
           else reject(new Error('No se pudo cargar el modulo de acceso'));
         };
 
-        scripts.forEach(src => {
+        // Firebase app tiene que ejecutarse antes que auth. Insertarlos en
+        // paralelo permitía que auth terminara primero y el SDK fallara al
+        // leer sus códigos internos (`INTERNAL`), dejando el login caído.
+        const cargar = (src) => new Promise((resolve, reject) => {
           const script = document.createElement('script');
           script.src = src + (src.includes('?') ? '&' : '?') + 'v=' + nonce;
-          script.onload = () => { if (sdkReady()) finish(true); };
-          script.onerror = () => finish(false);
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('No se pudo cargar el modulo de acceso'));
           tags.push(script);
           document.head.appendChild(script);
         });
+        cargar(scripts[0])
+          .then(() => cargar(scripts[1]))
+          .then(() => finish(true))
+          .catch(() => finish(false));
 
         // Timeout de seguridad por si un script se queda colgado
         setTimeout(() => finish(false), 15000);
