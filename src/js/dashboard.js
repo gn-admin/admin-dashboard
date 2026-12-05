@@ -14074,6 +14074,8 @@ const Dashboard = {
     if (this._voluntarioEventosLista && !force) return this._voluntarioEventosLista;
     try {
       const res = await API.getVoluntarioEventos({ voluntariado: 1, auto_cerrar: 1 });
+      // Las fichas retiradas se conservan en el listado (con badge y filtro
+      // propios), pero no cuentan como convocatorias abiertas ni asignables.
       this._voluntarioEventosLista = Array.isArray(res && res.data) ? res.data : [];
       this._voluntarioEventosError = '';
     } catch (err) {
@@ -14100,14 +14102,20 @@ const Dashboard = {
     return String((ev && ev.estado_voluntariado) || '').toLowerCase() === 'cerrado';
   },
 
+  _voluntarioEventoEsRetirado(ev) {
+    return String((ev && ev.estado_publicacion) || '').toLowerCase() === 'retirado';
+  },
+
   _voluntarioEventosContadores(eventos) {
     const lista = (Array.isArray(eventos) ? eventos : []).filter(Boolean);
+    const activos = lista.filter(ev => !this._voluntarioEventoEsRetirado(ev));
     return {
       total: lista.length,
-      abiertos: lista.filter(ev => this._voluntarioEventoPuedeInscribir(ev)).length,
-      proximos: lista.filter(ev => ev.proximo).length,
-      pendientesCierre: lista.filter(ev => ev.pendiente_cierre).length,
-      cerrados: lista.filter(ev => this._voluntarioEventoEsCerrado(ev)).length
+      abiertos: activos.filter(ev => this._voluntarioEventoPuedeInscribir(ev)).length,
+      proximos: activos.filter(ev => ev.proximo).length,
+      pendientesCierre: activos.filter(ev => ev.pendiente_cierre).length,
+      cerrados: activos.filter(ev => this._voluntarioEventoEsCerrado(ev)).length,
+      retirados: lista.length - activos.length
     };
   },
 
@@ -14116,9 +14124,10 @@ const Dashboard = {
     const term = String(q || '').toLowerCase().trim();
     let visibles = (Array.isArray(eventos) ? eventos : []).filter(Boolean).slice();
     if (f === 'abiertos') visibles = visibles.filter(ev => this._voluntarioEventoPuedeInscribir(ev));
-    else if (f === 'proximos') visibles = visibles.filter(ev => ev.proximo);
-    else if (f === 'pendientes') visibles = visibles.filter(ev => ev.pendiente_cierre);
-    else if (f === 'cerrados') visibles = visibles.filter(ev => this._voluntarioEventoEsCerrado(ev));
+    else if (f === 'proximos') visibles = visibles.filter(ev => !this._voluntarioEventoEsRetirado(ev) && ev.proximo);
+    else if (f === 'pendientes') visibles = visibles.filter(ev => !this._voluntarioEventoEsRetirado(ev) && ev.pendiente_cierre);
+    else if (f === 'cerrados') visibles = visibles.filter(ev => !this._voluntarioEventoEsRetirado(ev) && this._voluntarioEventoEsCerrado(ev));
+    else if (f === 'retirados') visibles = visibles.filter(ev => this._voluntarioEventoEsRetirado(ev));
     if (term) {
       visibles = visibles.filter(ev => [ev.titulo, ev.categoria, (ev.evento && (ev.evento.location || {}).name), this._voluntarioEventoFecha(ev)].join(' ').toLowerCase().includes(term));
     }
@@ -14205,7 +14214,8 @@ const Dashboard = {
       ['abiertos', 'Abiertos', contadores.abiertos],
       ['proximos', 'Próximos', contadores.proximos],
       ['pendientes', 'Pendientes de cierre', contadores.pendientesCierre],
-      ['cerrados', 'Cerrados', contadores.cerrados]
+      ['cerrados', 'Cerrados', contadores.cerrados],
+      ['retirados', 'Retirados', contadores.retirados]
     ];
     const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
     this._currentVoluntarioFilter = f;
@@ -14215,10 +14225,12 @@ const Dashboard = {
       const id = this._voluntarioEventoId(ev);
       const info = this._voluntarioEventoEstadoInfo(ev);
       const resumen = ev.resumen_voluntariado || {};
+      const retirado = this._voluntarioEventoEsRetirado(ev);
       const avisos = [];
-      if (ev.pendiente_cierre) avisos.push('<span class="estado-badge pendiente" style="font-size:.68rem">Pendiente de cierre</span>');
-      if (ev.proximo) avisos.push('<span class="estado-badge elegida" style="font-size:.68rem">Próximo</span>');
-      if (ev.estado_publicacion === 'privado') avisos.push('<span class="estado-badge en_proceso" style="font-size:.68rem">Privado</span>');
+      if (retirado) avisos.push('<span class="estado-badge pendiente" style="font-size:.68rem">Retirado</span>');
+      if (!retirado && ev.pendiente_cierre) avisos.push('<span class="estado-badge pendiente" style="font-size:.68rem">Pendiente de cierre</span>');
+      if (!retirado && ev.proximo) avisos.push('<span class="estado-badge elegida" style="font-size:.68rem">Próximo</span>');
+      if (!retirado && ev.estado_publicacion === 'privado') avisos.push('<span class="estado-badge en_proceso" style="font-size:.68rem">Privado</span>');
       const ocupacion = this._voluntarioEventoOcupacion(ev);
       const inscritos = Number(resumen.inscritos || 0);
       const asistieron = Number(resumen.asistieron || 0);
@@ -14229,7 +14241,7 @@ const Dashboard = {
         <td class="personas-name-cell" data-label="Evento"><div style="min-width:0"><span class="personas-name-main">${this._esc(ev.titulo || 'Evento sin título')}</span><span class="personas-name-sub">${this._esc(ev.categoria || 'Eventos')}${avisos.length ? ' · ' + avisos.join(' ') : ''}</span></div></td>
         <td data-label="Fecha">${this._esc(this._voluntarioEventoFecha(ev))}</td>
         <td data-label="Convocatoria"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span></td>
-        <td data-label="Voluntariado">${inscritos} ${inscritos === 1 ? 'inscrito' : 'inscritos'} · ${asistieron} ${asistieron === 1 ? 'asistió' : 'asistieron'} · ${this._esc(ocupacion)} ocupación</td>
+        <td data-label="Voluntariado">${inscritos} ${inscritos === 1 ? 'inscrito' : 'inscritos'} · ${asistieron} ${asistieron === 1 ? 'asistió' : 'asistieron'} · Ocupación ${this._esc(ocupacion)}</td>
         <td class="personas-actions-cell" data-label="Acciones"><div class="personas-row-actions">${acciones}</div></td>
       </tr>`;
     }).join('');
@@ -14342,9 +14354,9 @@ const Dashboard = {
     }).join('');
     const cierre = cerrado
       ? `<div class="detail-section detail-section--fields"><div class="detail-section-title">Cierre de convocatoria</div>
-          <div class="detail-field"><div class="detail-question">Cerrada</div><div class="detail-answer">${ev.cerrado_en ? this._esc(this._fmtFecha(ev.cerrado_en)) : '—'}${ev.cerrado_por ? ' · ' + this._esc(ev.cerrado_por) : ''}</div></div>
+          <div class="detail-field detail-field--wide"><div class="detail-question">Cerrada</div><div class="detail-answer">${ev.cerrado_en ? this._esc(this._fmtFecha(ev.cerrado_en)) : '—'}${ev.cerrado_por ? ' · ' + this._esc(ev.cerrado_por) : ''}</div></div>
           <div class="detail-field"><div class="detail-question">Tipo</div><div class="detail-answer">${this._esc(ev.cierre_tipo || 'manual')}</div></div>
-          <div class="detail-field"><div class="detail-question">Notas de cierre</div><div class="detail-answer">${ev.cierre_notas ? this._esc(ev.cierre_notas).replace(/\n/g, '<br>') : '—'}</div></div>
+          <div class="detail-field detail-field--wide"><div class="detail-question">Notas de cierre</div><div class="detail-answer">${ev.cierre_notas ? this._esc(ev.cierre_notas).replace(/\n/g, '<br>') : '—'}</div></div>
           <div class="detail-field"><div class="detail-question">Valoración</div><div class="detail-answer">${this._esc(ev.cierre_valoracion || '—')}</div></div>
         </div>`
       : '';
@@ -14369,7 +14381,7 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">No asistieron</div><div class="detail-answer">${Number(resumen.no_asistieron || 0)}</div></div>
         <div class="detail-field"><div class="detail-question">Cancelados</div><div class="detail-answer">${Number(resumen.cancelados || 0)}</div></div>
         <div class="detail-field"><div class="detail-question">Ocupación</div><div class="detail-answer">${cupo.plazas === '' || cupo.plazas === undefined ? Number(cupo.ocupacion || 0) + ' (sin límite)' : Number(cupo.ocupacion || 0) + ' / ' + cupo.plazas + (cupo.completo ? ' · completo' : '')}</div></div>
-        <div class="detail-field"><div class="detail-question">Notas de voluntariado</div><div class="detail-answer">${ev.notas_voluntariado ? this._esc(ev.notas_voluntariado).replace(/\n/g, '<br>') : '—'}</div></div>
+        <div class="detail-field detail-field--wide"><div class="detail-question">Notas de voluntariado</div><div class="detail-answer">${ev.notas_voluntariado ? this._esc(ev.notas_voluntariado).replace(/\n/g, '<br>') : '—'}</div></div>
       </div>
       ${cierre}
       <div class="detail-section"><div class="detail-section-title">Preinscripciones y asistencia</div>
