@@ -1749,15 +1749,22 @@ const Dashboard = {
       try {
         if (d.stopPropagation === '1') e.stopPropagation();
         if (d.closeInfo === '1') this.closeInfoModal();
+        let res;
         if (d.pass === 'el') {
-          if (d.args) { this[action].apply(this, [el, ...JSON.parse(d.args)]); }
-          else { const args=[]; for(let i=0;i<6;i++){const k='arg'+i; if(d[k]===undefined) break; args.push(d[k]);} this[action].apply(this,[el,...args]); }
+          if (d.args) { res = this[action].apply(this, [el, ...JSON.parse(d.args)]); }
+          else { const args=[]; for(let i=0;i<6;i++){const k='arg'+i; if(d[k]===undefined) break; args.push(d[k]);} res = this[action].apply(this,[el,...args]); }
         } else if (d.args) {
-          this[action].apply(this, JSON.parse(d.args));
+          res = this[action].apply(this, JSON.parse(d.args));
         } else if (d.arg0 !== undefined) {
-          const args=[]; for(let i=0;i<6;i++){const k='arg'+i; if(d[k]===undefined) break; let v=d[k]; if(v==='true') v=true; else if(v==='false') v=false; args.push(v);} this[action].apply(this,args);
+          const args=[]; for(let i=0;i<6;i++){const k='arg'+i; if(d[k]===undefined) break; let v=d[k]; if(v==='true') v=true; else if(v==='false') v=false; args.push(v);} res = this[action].apply(this,args);
         } else {
-          this[action].call(this);
+          res = this[action].call(this);
+        }
+        if (res && typeof res.catch === 'function') {
+          res.catch((err) => {
+            console.error('Acción delegada fallida:', action, err);
+            this._snackErr(err, 'No se pudo completar la acción');
+          });
         }
       } catch (err) {
         console.error('Acción delegada fallida:', action, err);
@@ -12651,7 +12658,7 @@ const Dashboard = {
     }
 
     const msg = `Se enviará el PDF del contrato con los datos rellenados (sin firma del adoptante) a ${to.join(', ')}. El adoptante podrá revisarlo y firmarlo desde su dispositivo. ¿Continuar?`;
-    if (!(await this.confirm(msg, { title: 'Enviar borrador por email', okLabel: 'Enviar' }))) return;
+    if (!(await this._confirm(msg, 'Enviar borrador por email', 'Enviar'))) return;
 
     const key = 'contrato-borrador-email:' + adopcionId;
     if (!this._busyStart(key)) return;
