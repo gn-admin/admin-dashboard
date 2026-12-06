@@ -1819,10 +1819,16 @@ const Dashboard = {
           if (v === 'true') v = true; else if (v === 'false') v = false;
           args.push(v);
         }
-        this[action].apply(this, args);
+        const res = this[action].apply(this, args);
+        if (res && typeof res.catch === 'function') {
+          res.catch((err) => {
+            console.error('Submit delegado fallido:', action, err);
+            this._snackErr(err, 'No se pudo completar la acci\u00f3n');
+          });
+        }
       } catch (err) {
         console.error('Submit delegado fallido:', action, err);
-        this._snackErr(err, 'No se pudo completar la acción');
+        this._snackErr(err, 'No se pudo completar la acci\u00f3n');
       }
     });
     document.addEventListener('change', (e) => {
@@ -12480,6 +12486,7 @@ const Dashboard = {
     if (tutorActivo && !c.f2_firma) { this.showSnackbar('Falta la firma del tutor: dibujala en el recuadro', 'warning'); return; }
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
+    try {
     let identidad;
     try {
       identidad = await this._aplicarIdentidadAnimalContrato({
@@ -12497,7 +12504,6 @@ const Dashboard = {
         fotoFile: ((this._el('ct-animal-foto') || {}).files || [])[0] || null
       });
     } catch (err) {
-      finGuardar();
       this._snackErr(err, this._errMsg(err));
       return;
     }
@@ -12562,8 +12568,12 @@ const Dashboard = {
     else if (envioSinPdf) this.showSnackbar('Contrato firmado y enviado, pero sin PDF: ' + envioSinPdf, 'warning');
     else if (enviado && envioPruebas) this.showSnackbar('Contrato firmado; correo de PRUEBA enviado a ' + envioPruebas + (conPdf ? ' (PDF adjunto)' : ''), 'warning');
     else this.showSnackbar(enviado ? 'Contrato firmado y enviado por email' + (conPdf ? ' (PDF adjunto)' : '') : 'Contrato firmado y guardado', 'success');
+    } catch (err) {
+      this._snackErr(err, 'No se pudo firmar el contrato: ' + this._errMsg(err));
+    } finally {
+      finGuardar();
+    }
   },
-
   // Asegura que el contrato tenga la foto del animal. Los contratos antiguos
   // pueden no guardarla; se toma de la ficha y se persiste si es posible.
   async _asegurarFotoContrato(c, adopcionId) {
