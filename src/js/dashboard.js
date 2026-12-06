@@ -15858,11 +15858,11 @@ const Dashboard = {
         ]
       })}
       <div class="stats-grid" style="margin-bottom:16px">
-        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de Adopcion</div><div class="stat-card-value">${tasaAdopcion}%</div><div class="stat-card-change">${adoptados} adoptados / ${this.animales.length} total</div></div></div>
+        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de adopción</div><div class="stat-card-value">${tasaAdopcion}%</div><div class="stat-card-change">${adoptados} adoptados / ${this.animales.length} total</div></div></div>
         <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.clipboard}</div><div class="stat-card-info"><div class="stat-card-label">Total Encuestas</div><div class="stat-card-value">${total}</div><div class="stat-card-change">${perros} perros · ${gatos} gatos · ${acogida} acogida</div></div></div>
-        <div class="stat-card screen-stat screen-stat--amber"><div class="stat-card-icon orange">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de Conversion</div><div class="stat-card-value">${tasaConversion}%</div><div class="stat-card-change">${enProceso} en proceso de ${total}</div></div></div>
+        <div class="stat-card screen-stat screen-stat--amber"><div class="stat-card-icon orange">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de conversión</div><div class="stat-card-value">${tasaConversion}%</div><div class="stat-card-change">${enProceso} en proceso de ${total}</div></div></div>
       </div>
-      <div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Resumen por Entidad</h3></div><div class="card-body">
+      <div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Resumen por entidad</h3></div><div class="card-body">
         <div class="alert-item info">${Icons.dog} <span>${perros} encuestas perros</span></div>
         <div class="alert-item info">${Icons.cat} <span>${gatos} encuestas gatos</span></div>
         <div class="alert-item info">${Icons.home} <span>${acogida} solicitudes acogida</span></div>
@@ -16201,7 +16201,9 @@ const Dashboard = {
     clearTimeout(this._snackbarTimer);
     const token = (this._snackbarToken = (this._snackbarToken || 0) + 1);
     // Un mensaje con el detalle técnico (permisos, etc.) necesita más tiempo.
-    const duracion = String(msg).length > 120 ? 9000 : 5000;
+    // El equipo habitual lee despacio: 7 s para un aviso normal y 11 s para
+    // uno largo, en vez de 5/9, para que dé tiempo a leerlo entero.
+    const duracion = String(msg).length > 120 ? 11000 : 7000;
     this._snackbarTimer = setTimeout(() => {
       if (this._snackbarToken !== token) return;
       // Sin .active vuelve a oculto y se vacia la region viva: un mensaje

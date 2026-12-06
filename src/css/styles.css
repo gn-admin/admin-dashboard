@@ -11238,7 +11238,6 @@ a.dash-kpi:focus-visible, a.dash-action:focus-visible { outline: 2px solid var(-
   .proceso-card .response-card-header { gap: 10px; }
   .proceso-card .response-info { min-width: 0; }
   .proceso-card .response-date { padding: 3px 7px; font-size: 0.66rem; }
-  .proceso-card .response-date small { font-size: 0.54rem; }
 }
 
 /* ===== SOLICITUDES · REFRESH VISUAL ===== */
@@ -11862,7 +11861,7 @@ body { background: var(--ui-bg); }
   color: var(--ui-muted);
   font-size: 11px;
 }
-.proceso-card .response-date small { font-size: 10px; color: #98a2b3; }
+.proceso-card .response-date small { font-size: 12px; color: var(--gray-500); }
 .proceso-progress { height: 4px; border-radius: 999px; background: #edf2ef; }
 .proceso-progress span { border-radius: 999px; }
 .acogida-card { border-radius: 18px; border-color: var(--ui-border); }
@@ -12096,7 +12095,8 @@ body { background: var(--ui-bg); }
 
   .response-card { padding: 13px 14px; border-radius: 14px; }
   .response-avatar { width: 40px; height: 40px; }
-  /* La fecha baja a su propia línea: así el nombre y las insignias respiran. */
+  /* La fecha baja a su propia línea bajo el avatar: su ancho descuenta la
+     sangría de 58 px o la píldora se sale y el final queda recortado. */
   .proceso-card .response-card-header {
     flex-wrap: wrap;
     align-items: flex-start;
@@ -12106,7 +12106,7 @@ body { background: var(--ui-bg); }
   .proceso-card .response-avatar { width: 48px; height: 48px; border-radius: 12px; }
   .proceso-card .response-info { flex: 1 1 0; min-width: 0; }
   .proceso-card .response-date {
-    flex: 0 0 100%;
+    flex: 0 0 calc(100% - 58px);
     margin: 0 0 0 58px;
     padding: 0;
     border: 0;
@@ -15170,4 +15170,457 @@ html[data-theme="dark"] .qr-result-icon { background: rgba(255, 255, 255, .06); 
 @media (prefers-reduced-motion: reduce) {
   .personas-quick-link { transition: none; }
   .personas-quick-link:hover { transform: none; }
+}
+
+/* ============================================================
+   CONFORT DE USO · lectura fácil y manejo táctil
+   Ajustes para el equipo habitual (50-65 años): sube la letra
+   auxiliar, ensancha las dianas de pulsación y refuerza foco y
+   contraste. No cambia la estructura, el flujo ni los colores
+   de marca; solo hace lo que ya existía más fácil de leer y
+   de tocar en escritorio, tablet y móvil.
+   ============================================================ */
+
+:root {
+  /* La letra pequeña sube a ~12 px reales; el mínimo de la escala
+     deja de quedarse en 9-10 px. */
+  --text-2xs: 0.7rem;
+  --text-xs: 0.78rem;
+  --text-sm: 0.84rem;
+  /* La barra inferior gana 4 px para que la etiqueta respire. */
+  --bottomnav-height: 64px;
+}
+
+/* --- 1. Etiquetas y cabeceras: mínimo legible --- */
+.screen-eyebrow,
+.dash-hero-eyebrow,
+.sidebar-section-title,
+.data-table th,
+.web-tabla th,
+.web-filter > label,
+.card .data-table td::before,
+.web-table-card .web-tabla td::before,
+.mas-menu-sep,
+.notif-section-head,
+.detail-question,
+.qr-result-tipo {
+  font-size: 12px;
+}
+
+/* --- 2. Datos de apoyo que sí se leen (fechas, estados, ayudas) --- */
+.dash-hero-stat-label,
+.dash-kpi-label,
+.dash-kpi-foot,
+.dash-panel-sub,
+.dash-panel-link,
+.dash-action-sub,
+.dash-delta,
+.dash-quick-card,
+.dash-recent-date,
+.dash-recent-survey,
+.dash-multichart-key,
+.dash-donut-label,
+.animal-card-breed,
+.animal-card-status,
+.urgente-badge,
+.origen-badge,
+.apadrinamiento-tag,
+.estado-badge,
+.screen-pill,
+.screen-sub,
+.response-date,
+.response-count,
+.stat-card-label,
+.stat-card-change,
+.solicitud-dato-label,
+.proceso-card .response-date,
+.almacen-minimo,
+.modal-subtitle,
+.sidebar-brand-sub,
+.sidebar-user-info .user-role,
+.sidebar-logout,
+.bottom-nav-label,
+.mas-menu-item--child,
+.notif-note,
+.notif-pill,
+.hub-descartes-count,
+.hub-descartes-count small,
+.carnet-aviso,
+.qr-status,
+.qr-hint,
+.qr-manual label,
+.qr-contexto,
+.web-sub,
+.web-nota,
+.web-slug-hist code,
+.web-heredado-clave,
+.web-heredado-pill,
+.web-summary-pill,
+button.web-summary-pill {
+  font-size: 12.5px;
+}
+
+/* En móvil, el subtítulo de una tarjeta puede partirse: mejor dos
+   líneas legibles que una recortada. */
+.screen-sub,
+.dash-hero-sub {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* --- 3. Controles: misma estética, diana más cómoda --- */
+.btn {
+  min-height: 42px;
+  padding: 11px 18px;
+  font-size: 0.95rem;
+}
+
+.btn-sm {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
+}
+
+.btn-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.topbar-title { font-size: 16px; }
+
+.sidebar-link {
+  min-height: 42px;
+  padding: 10px 12px;
+  font-size: 14.5px;
+}
+
+.sidebar-link--child { font-size: 13.5px; }
+
+/* La marca comparte fila con el botón de plegado: el subtítulo se recorta
+   con puntos suspensivos en vez de quedar cortado a media palabra. */
+.sidebar-brand { min-width: 0; flex: 1 1 auto; }
+.sidebar-brand-sub {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-collapse-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.sidebar-group-toggle {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
+}
+
+.sidebar-footer .sidebar-logout { min-height: 44px; }
+
+/* El rail colapsado también gana altura de toque. */
+.sidebar.collapsed .sidebar-link { min-height: 42px; }
+.sidebar.collapsed .sidebar-group-head .sidebar-link {
+  width: 40px;
+  min-height: 42px;
+}
+
+.mas-menu-item {
+  min-height: 48px;
+  font-size: 0.95rem;
+}
+
+.topbar-menu-item {
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
+.action-menu > summary {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.dash-hero-btn { min-height: 44px; font-size: 13.5px; }
+.dash-panel-link { min-height: 36px; }
+
+/* Formularios: etiqueta clara, campo alto y texto a 16 px (evita el
+   zoom automático de iOS y se lee sin forzar la vista). */
+.form-group label,
+.form-group .form-label {
+  font-size: 0.9rem;
+}
+
+.form-group input:not([type="checkbox"]):not([type="radio"]),
+.form-group select,
+.form-group textarea {
+  min-height: 46px;
+  padding: 12px 14px;
+  font-size: 1rem;
+}
+
+.form-input {
+  min-height: 44px;
+  font-size: 0.92rem;
+}
+
+.form-group .error-message { font-size: 0.85rem; }
+.personas-form-hint,
+.form-hint { font-size: 0.82rem; }
+
+.search-box input { min-height: 44px; font-size: 0.95rem; }
+.filter-row select,
+.filter-row input,
+.filters-bar select,
+.filters-bar input,
+.screen-toolbar select,
+.screen-toolbar input,
+.web-filter select,
+.web-filter input { min-height: 44px; }
+
+/* Al pulsar con el dedo, todo lo interactivo llega a 44-48 px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .btn { min-height: 46px; }
+  .btn-sm { min-height: 44px; }
+  .btn-icon { width: 44px; height: 44px; }
+  .action-menu > summary { min-width: 44px; min-height: 44px; }
+  .sidebar-link,
+  .sidebar.collapsed .sidebar-link,
+  .sidebar.collapsed .sidebar-group-head .sidebar-link { min-height: 46px; }
+  .mas-menu-item { min-height: 50px; }
+
+  .form-group input:not([type="checkbox"]):not([type="radio"]),
+  .form-group select,
+  .form-group textarea,
+  .form-input,
+  .search-box input,
+  .filter-row select,
+  .filter-row input,
+  .filters-bar select,
+  .filters-bar input,
+  .screen-toolbar select,
+  .screen-toolbar input,
+  .web-filter select,
+  .web-filter input { min-height: 48px; }
+
+  .modal-footer .btn,
+  .form-actions .btn { min-height: 48px; }
+
+  .bottom-nav-item { min-height: 56px; }
+}
+
+/* --- 4. Tablas: filas más altas y lectura guiada --- */
+.data-table { font-size: 0.92rem; }
+.data-table th { padding: 13px 16px; }
+.data-table td { padding: 15px 16px; }
+.data-table tr[data-action] { cursor: pointer; }
+
+/* Cebra suave solo en la tabla real (en tablet y móvil las filas se
+   convierten en tarjetas y el rayado no aporta). */
+@media (min-width: 1024px) {
+  .data-table tbody tr:nth-child(even) td { background: #fbfdfc; }
+  .data-table tbody tr:hover td { background: #f1faf5; }
+}
+
+:root[data-theme="dark"] .data-table tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.02);
+}
+:root[data-theme="dark"] .data-table tbody tr:hover td {
+  background: rgba(31, 201, 91, 0.08);
+}
+
+/* --- 5. Modales: título claro y cierre grande --- */
+.modal-header h3 { font-size: 1.2rem; }
+.modal-subtitle { color: var(--gray-500); }
+.modal-close { flex: 0 0 auto; }
+.modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.modal-footer .btn {
+  min-height: 44px;
+  font-size: 0.92rem;
+}
+
+/* --- 6. Avisos: más grandes y con más aire --- */
+.toast-error {
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  max-width: min(92vw, 520px);
+  /* Aprovecha el ancho disponible: menos líneas y lectura más cómoda. */
+  width: max-content;
+  overflow-wrap: anywhere;
+}
+.toast-error::before { font-size: 1.1rem; }
+
+/* La barra de desplazamiento del modal era de 6 px: difícil de agarrar. */
+.modal-body { scrollbar-width: auto; }
+.modal-body::-webkit-scrollbar { width: 10px; }
+
+/* --- 7. Gráficos: ejes y leyendas legibles --- */
+.dash-chart-label {
+  font-size: 11px;
+  letter-spacing: -0.01em;
+  color: var(--gray-500);
+}
+.dash-donut-label { font-size: 12.5px; }
+.dash-legend { gap: 10px; }
+.dash-legend-item { font-size: 0.9rem; }
+
+@media (max-width: 767px) {
+  .dash-chart-label { font-size: 10.5px; }
+}
+
+/* --- 8. Contraste y foco --- */
+/* Gris demasiado claro para letra pequeña sobre blanco. */
+.sidebar-section-title { color: #5f6b7a; }
+.bottom-nav-item { color: #5f6b7a; }
+.response-date,
+.response-count { color: var(--gray-500); }
+
+html[data-theme="dark"] .sidebar-section-title { color: #9caea3; }
+html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
+
+/* Foco de teclado más visible (3 px y verde oscuro, no el halo suave). */
+.btn:focus-visible,
+.btn-icon:focus-visible,
+.sidebar-link:focus-visible,
+.bottom-nav-item:focus-visible,
+.mas-menu-item:focus-visible,
+.modal-close:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid var(--primary-hover);
+  outline-offset: 2px;
+}
+
+.form-group input:focus-visible,
+.form-group select:focus-visible,
+.form-group textarea:focus-visible,
+.form-input:focus-visible,
+.search-box input:focus-visible {
+  outline: 2px solid var(--primary-hover);
+  outline-offset: 1px;
+}
+
+/* Enlaces de contenido: subrayado al pasar el ratón y al enfocar, para
+   distinguirlos del texto sin depender solo del color. */
+.detail-field a:hover,
+.detail-field a:focus-visible,
+.modal-body a:hover,
+.modal-body a:focus-visible { text-decoration: underline; }
+
+/* Listados y fichas: el texto secundario de las tarjetas no baja de 12 px. */
+.personas-name-sub,
+.personas-quick-desc { font-size: 12.5px; }
+.personas-form-section-title { font-size: 12px; }
+.personas-form-hint { font-size: 13px; }
+.personas-empty p { font-size: 14px; }
+.vol-check-item { font-size: 0.92rem; }
+.vol-check-item small { font-size: 0.82rem; }
+
+/* Web / contenido: la tabla y sus ayudas también suben. */
+.web-tabla { font-size: 0.88rem; }
+.web-tabla td { padding-top: 12px; padding-bottom: 12px; }
+.web-heredado-valor { font-size: 0.9rem; }
+
+/* QR y carnet: textos de apoyo legibles en mano. */
+.qr-result-dato { font-size: 0.9rem; }
+.qr-result-activo { font-size: 0.86rem; }
+.qr-result-id { font-size: 0.82rem; }
+.qr-result-nombre { font-size: 1.1rem; }
+
+/* Login: la primera pantalla también se lee sin forzar la vista. */
+.login-form .form-group label { font-size: 0.95rem; }
+.login-header p { font-size: 0.95rem; }
+
+/* La franja de guardado de los formularios se separa del último campo. */
+.modal-body--form .form-actions { scroll-margin-bottom: 96px; }
+
+/* --- 9. Correcciones de especificidad --- */
+/* Hay reglas posteriores más concretas (por contenedor o modificador) que
+   dejaban la letra en 10,5-11,5 px; se igualan aquí con la misma diana. */
+.screen-list-head .response-count { font-size: 12.5px; }
+.screen-stats .stat-card-label { font-size: 12.5px; }
+.screen-stats .stat-card-change { font-size: 12px; }
+.dash-action-wait,
+.survey-load-meta,
+.dash-recent-survey,
+.dash-recent-date { font-size: 12px; }
+.dash-panel-total small,
+.survey-load-count small { font-size: 12px; }
+.hub-descartes .dash-action-sub { font-size: 12px; }
+.estado-badge.pendiente,
+.estado-badge.en_proceso,
+.estado-badge.elegida,
+.estado-badge.aprobada,
+.estado-badge.descartada { font-size: 12px; }
+.web-salud-count { font-size: 12px; }
+
+@media (max-width: 599px) {
+  .screen-list-head .response-count { font-size: 12px; }
+}
+
+/* La letra de los gráficos sube sin tocar el número de marcas: en móvil se
+   siguen ocultando las etiquetas pares para que no se pisen. */
+.dash-chart-label { font-size: 12px; }
+@media (max-width: 767px) {
+  .dash-chart-label { font-size: 11px; }
+}
+
+/* --- 10. Dianas que quedaban por debajo de 40 px --- */
+.sidebar-group-items .sidebar-link { min-height: 40px; }
+.sidebar-section-title.sidebar-section-toggle { min-height: 40px; }
+.topbar .btn-icon { width: 40px; height: 40px; }
+.sidebar.collapsed .sidebar-collapse-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+}
+.dash-panel-link { min-height: 40px; }
+.screen-pill { min-height: 34px; }
+.web-salud-item { min-height: 40px; }
+
+/* Casillas de selección del gestor web: 16 px era demasiado pequeñas para
+   marcar varias filas sin precisión de ratón. */
+.web-sel { width: 22px; height: 22px; margin-top: 2px; }
+
+/* Tablas de personas y gestión: la celda es el dato principal y no debe
+   quedarse por debajo del resto del texto (una regla de tarjeta móvil la
+   fijaba en 12,5 px también en escritorio). */
+.card .data-table:not(.web-tabla):not(.almacen-tabla) td { font-size: 0.92rem; }
+.card .data-table:not(.web-tabla):not(.almacen-tabla) td::before {
+  font-size: 12px;
+}
+
+/* El gráfico de 12 meses comparte fila con el donut desde 1024 px: con la
+   letra nueva se ocultan las marcas pares para que no se pisen. */
+@media (max-width: 1199px) {
+  .dash-chart-labels .dash-chart-label:nth-child(even) { visibility: hidden; }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .sidebar-group-items .sidebar-link { min-height: 46px; }
+  .sidebar-section-title.sidebar-section-toggle { min-height: 46px; }
+  .topbar .btn-icon { width: 44px; height: 44px; }
+  .sidebar.collapsed .sidebar-collapse-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .dash-panel-link { min-height: 44px; }
+  .screen-pill { min-height: 40px; }
+  .web-salud-item { min-height: 44px; }
+  .web-sel { width: 24px; height: 24px; }
+  .card .data-table.web-tabla td.table-actions .btn,
+  .web-toolbar .web-acciones > .btn,
+  .web-picker-item .btn,
+  .screen-head .btn { min-height: 44px; }
+  .card .data-table:not(.web-tabla):not(.almacen-tabla) td.table-actions .btn {
+    min-height: 44px;
+  }
 }

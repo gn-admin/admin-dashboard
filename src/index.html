@@ -83,18 +83,18 @@
             </div>
           </div>
           <div class="form-group">
-            <label for="password">Contrasena</label>
+            <label for="password">Contraseña</label>
             <div class="input-with-icon">
               <span class="input-icon"><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
               <input type="password" id="password" placeholder="••••••••" required autocomplete="current-password">
-              <button type="button" id="password-toggle" class="password-toggle" title="Mostrar contrasena" aria-label="Mostrar contrasena">
+              <button type="button" id="password-toggle" class="password-toggle" title="Mostrar contraseña" aria-label="Mostrar contraseña">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
             </div>
           </div>
           <div id="login-error" class="error-message"></div>
           <button type="submit" class="btn btn-primary btn-full" id="login-submit-btn">
-            <span class="btn-text">Iniciar sesion</span>
+            <span class="btn-text">Iniciar sesión</span>
             <span class="spinner" style="display:none"></span>
           </button>
         </form>
@@ -121,7 +121,7 @@
           <span class="sidebar-brand-name">Grupo Nebak</span>
           <span class="sidebar-brand-sub">Panel de administración</span>
         </div>
-        <button type="button" id="sidebar-collapse-btn" class="sidebar-collapse-btn" title="Colapsar menu" aria-label="Colapsar menú lateral"></button>
+        <button type="button" id="sidebar-collapse-btn" class="sidebar-collapse-btn" title="Colapsar menú" aria-label="Colapsar menú lateral"></button>
       </div>
 
       <nav class="sidebar-nav">
@@ -284,10 +284,39 @@
           </div>
         </div>
 
-        <a class="sidebar-link" data-page="voluntarios" data-tooltip="Voluntarios" href="#voluntarios">
-          <span class="sidebar-link-icon"></span>
-          <span class="sidebar-link-text">Voluntarios</span>
-        </a>
+        <div class="sidebar-group" data-group="voluntarios">
+          <div class="sidebar-group-head">
+            <a class="sidebar-link sidebar-link--parent" data-page="voluntarios" data-tooltip="Voluntarios" href="#voluntarios">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Voluntarios</span>
+            </a>
+            <button type="button" class="sidebar-group-toggle" data-group-toggle="voluntarios" aria-expanded="true" aria-controls="sidebar-group-voluntarios" aria-label="Mostrar u ocultar voluntarios">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <div class="sidebar-group-items" id="sidebar-group-voluntarios">
+            <a class="sidebar-link sidebar-link--child" data-page="voluntarios-solicitudes" data-tooltip="Solicitudes de voluntariado" href="#voluntarios-solicitudes">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Solicitudes</span>
+            </a>
+            <a class="sidebar-link sidebar-link--child" data-page="voluntarios-formacion" data-tooltip="Formación: curso y compromiso" href="#voluntarios-formacion">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Formación</span>
+            </a>
+            <a class="sidebar-link sidebar-link--child" data-page="voluntarios-activos" data-tooltip="Voluntariado activo" href="#voluntarios-activos">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Activos</span>
+            </a>
+            <a class="sidebar-link sidebar-link--child" data-page="voluntarios-eventos" data-tooltip="Eventos y actividades de voluntariado" href="#voluntarios-eventos">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Eventos</span>
+            </a>
+            <a class="sidebar-link sidebar-link--child" data-page="voluntarios-historico" data-tooltip="Histórico de voluntariado" href="#voluntarios-historico">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Histórico</span>
+            </a>
+          </div>
+        </div>
 
         <div class="sidebar-section" data-section="herramientas">
           <button type="button" class="sidebar-section-title sidebar-section-toggle" data-section-toggle="herramientas" aria-expanded="true"><span>Herramientas</span><svg class="section-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
@@ -338,7 +367,7 @@
       <header class="topbar">
         <div class="topbar-left">
           <button type="button" id="profile-btn" class="btn-icon profile-btn" title="Mi perfil" aria-label="Mi perfil" data-action="showProfile"></button>
-          <button type="button" id="sidebar-toggle" class="btn-icon sidebar-toggle-btn" aria-label="Abrir o cerrar menu lateral"></button>
+          <button type="button" id="sidebar-toggle" class="btn-icon sidebar-toggle-btn" aria-label="Abrir o cerrar menú lateral"></button>
           <h1 id="page-title" class="topbar-title" tabindex="-1">Dashboard</h1>
         </div>
         <div class="topbar-right">
