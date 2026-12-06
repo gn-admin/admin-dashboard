@@ -3584,7 +3584,8 @@ html[data-theme="dark"] .contrato-pdf-name-box {
 }
 
 .contrato-doc {
-  max-width: 720px;
+  max-width: none;
+  width: 100%;
   margin: 0 auto;
   padding: clamp(20px, 4vw, 40px);
   background: var(--white);

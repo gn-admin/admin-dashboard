@@ -752,7 +752,7 @@ const Dashboard = {
         showCerrarAdopcionForm: 'adopciones', guardarCierreAdopcion: 'adopciones', showCederAyuntamientoForm: 'adopciones', guardarCesionAyuntamiento: 'adopciones',
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
         showPruebaForm: 'adopciones', savePrueba: 'adopciones',
-        showContratoForm: 'adopciones', saveContrato: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones',
+        showContratoForm: 'adopciones', saveContrato: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones', enviarBorradorContratoEmail: 'adopciones',
         showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', continuarContrato: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios', toggleSocio: 'socios', aprobarSocio: 'socios', rechazarSocio: 'socios', bajaSocio: 'socios', reactivarSocio: 'socios', deleteSocio: 'socios',
         showVoluntarioForm: 'voluntarios', showVoluntarioFormById: 'voluntarios', saveVoluntario: 'voluntarios', deleteVoluntario: 'voluntarios',
@@ -10381,13 +10381,21 @@ const Dashboard = {
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'}</div></div>
         ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Si la contratación la asume el Ayuntamiento, ciérrala aquí. Si seguís con nuestro protocolo, elige abajo cómo formalizar el contrato.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
         ${cerrado ? '' : (adelantado
-          ? `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button></div>`
+          ? `<div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF sin firmar</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (sin firmar)</button>
+            </div>`
           : `<fieldset class="contrato-eleccion" id="contrato-eleccion-${p.id}">
               <legend class="contrato-eleccion-title">¿Cómo quieres formalizar el contrato?</legend>
-              <p class="contrato-eleccion-hint">Elige una opción y pulsa Continuar.</p>
+              <p class="contrato-eleccion-hint">Elige una opción y pulsa Continuar. Si necesitas enviarlo para firmar en papel, descarga primero el borrador sin firmar.</p>
               <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="pdf"><span><b>Subir el PDF ya firmado</b><small>Contrato en papel o aportado por el Ayuntamiento. No hay que rellenar datos ni firmar en pantalla.</small></span></label>
               <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="crear" checked><span><b>Crear y firmar ahora</b><small>Se rellenan los datos del contrato y se firma en pantalla.</small></span></label>
-              <div class="contrato-eleccion-actions"><button type="button" class="btn btn-primary btn-sm" data-action="continuarContrato" data-arg0="${p.id}">${Icons.arrowRight} Continuar</button></div>
+              <div class="contrato-eleccion-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <button type="button" class="btn btn-primary btn-sm" data-action="continuarContrato" data-arg0="${p.id}">${Icons.arrowRight} Continuar</button>
+                <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF sin firmar</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (sin firmar)</button>
+              </div>
             </fieldset>`)}`}
     </div>`;
   },
@@ -12155,7 +12163,11 @@ const Dashboard = {
               <div class="form-group"><label><input type="checkbox" id="ct-firma-entidad" data-change="_toggleEntidadFirma" data-cpass="checked"> Firmar a mano (sustituye la firma del documento)</label><canvas id="entidad-firma" width="560" height="200" style="width:100%;border:1px dashed var(--gray-300);border-radius:8px;background:var(--white);touch-action:none;display:none;margin-top:6px" aria-label="Firma de la entidad"></canvas><button type="button" class="btn btn-sm btn-outline-green" style="margin-top:6px;display:none" id="entidad-firma-clear" data-action="_clearFirmaCanvas" data-arg0="entidad-firma">Limpiar firma</button></div>
             </div>
             <label class="contrato-acepta"><input type="checkbox" id="ct-enviar" checked><span>Enviar una copia por email al adoptante y a Grupo Nebak al firmar.</span></label>
-            <div class="contrato-actions"><button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.checkCircle} Firmar y guardar</button></div>
+            <div class="contrato-actions" style="flex-wrap:wrap;gap:8px">
+              <button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button>
+              <button type="button" class="btn btn-outline-green" data-action="descargarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.download} Descargar PDF sin firmar</button>
+              <button type="submit" class="btn btn-primary">${Icons.checkCircle} Firmar y guardar</button>
+            </div>
           </form>
         </div>
       </div>`;
@@ -12557,6 +12569,127 @@ const Dashboard = {
     c.animal_foto = foto;
     try { await this._updateLocalYApi('contratos', c); } catch (e) { /* el PDF se genera igual */ }
     return true;
+  },
+
+  _contratoBorradorData(p, overrides) {
+    const sol = this._contratoSolicitudDatos(p);
+    const animal = this._contratoAnimalDatos(p);
+    const imp = this._contratoImportesPorDefecto();
+    const base = {
+      adopcion_id: p.id,
+      animal_id: p.animal_id || null,
+      animal: animal.nombre || p.animal || '',
+      animal_foto: animal.foto || '',
+      especie: animal.especie || '',
+      raza: animal.raza || '',
+      edad: animal.edad || '',
+      animal_sexo: animal.sexo || '',
+      animal_microchip: animal.microchip || '',
+      fecha: this._hoyInput(),
+      ciudad: sol.ciudad || 'Irún',
+      donacion_adoptante: imp.donacion,
+      indemnizacion_importe: imp.indemnizacion,
+      f1_nombre: p.adoptante || '',
+      f1_dni: sol.dni || '',
+      f1_direccion: sol.domicilio || '',
+      f1_email: p.email || sol.email || '',
+      f1_telefono: p.telefono || sol.telefono || '',
+      f1_firma: ''
+    };
+    return Object.assign(base, overrides || {});
+  },
+
+  async descargarContratoBorrador(adopcionId) {
+    await this._ensureListas(['animales', 'adopciones']);
+    const p = this._byId(this.adopciones, adopcionId);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    const firmado = this._contratoDeAdopcion(adopcionId);
+    if (firmado) { this.showSnackbar('Este caso ya tiene un contrato firmado. Usa "Descargar contrato".', 'warning'); return; }
+    const c = this._contratoBorradorData(p);
+    const nombre = ('Borrador-Contrato-Adopcion-' + (c.animal || 'animal') + '-' + (c.fecha || 'borrador'))
+      .replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
+    PdfExport.exportContracto(c, { nombre });
+  },
+
+  async descargarContratoBorradorForm(adopcionId) {
+    const p = this._byId(this.adopciones, adopcionId) || this._contratoPreviewP;
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    const firmado = this._contratoDeAdopcion(adopcionId);
+    if (firmado) { this.showSnackbar('Este caso ya tiene un contrato firmado. Usa "Descargar contrato".', 'warning'); return; }
+    const c = (typeof this._contratoPreviewData === 'function') ? this._contratoPreviewData(p) : this._contratoBorradorData(p);
+    // Borrador para enviar a firmar: se dejan los datos, pero no las firmas.
+    c.f1_firma = '';
+    c.f2_firma = '';
+    c.entidad_firma = '';
+    const nombre = ('Borrador-Contrato-Adopcion-' + (c.animal || p.animal || 'animal') + '-' + (c.fecha || this._hoyInput()))
+      .replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
+    PdfExport.exportContracto(c, { nombre });
+    this.showSnackbar('PDF sin firmar descargado. Puedes enviarlo para que lo firmen y luego subir el PDF firmado.', 'info');
+  },
+
+  async enviarBorradorContratoEmail(adopcionId) {
+    await this._ensureListas(['animales', 'adopciones']);
+    const p = this._byId(this.adopciones, adopcionId);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    const firmado = this._contratoDeAdopcion(adopcionId);
+    if (firmado) { this.showSnackbar('Este caso ya tiene un contrato firmado. Usa "Enviar por email".', 'warning'); return; }
+
+    const c = this._contratoBorradorData(p);
+    // Borrador para que lo firme el adoptante desde su dispositivo: sin firmas.
+    c.f1_firma = '';
+    c.f2_firma = '';
+    c.entidad_firma = '';
+
+    const emailAdoptante = String(c.f1_email || p.email || '').trim();
+    const emailNebak = ((typeof CONFIG !== 'undefined' && CONFIG.contacto && CONFIG.contacto.email) || (typeof Auth !== 'undefined' && Auth.currentUser && Auth.currentUser.email) || '').trim();
+    const to = [];
+    if (emailAdoptante) to.push(emailAdoptante);
+    if (emailNebak && !to.some(x => x.toLowerCase() === emailNebak.toLowerCase())) to.push(emailNebak);
+    if (!to.length) {
+      this.showSnackbar('El caso no tiene email del adoptante. Añádelo en el contrato o en la solicitud antes de enviarlo.', 'warning');
+      return;
+    }
+
+    const msg = `Se enviará el PDF del contrato con los datos rellenados (sin firma del adoptante) a ${to.join(', ')}. El adoptante podrá revisarlo y firmarlo desde su dispositivo. ¿Continuar?`;
+    if (!(await this.confirm(msg, { title: 'Enviar borrador por email', okLabel: 'Enviar' }))) return;
+
+    const key = 'contrato-borrador-email:' + adopcionId;
+    if (!this._busyStart(key)) return;
+    this.showLoading();
+    try {
+      const sinPermiso = await this._permisoCorreoError();
+      if (sinPermiso) throw sinPermiso;
+      const modelo = await this._modeloContratoPayload(c);
+      if (!modelo) throw new Error('No se pudo generar el modelo del contrato');
+      const payload = {
+        borrador: true,
+        adopcion_id: adopcionId,
+        animal: c.animal || p.animal || '',
+        f1_nombre: c.f1_nombre || p.adoptante || '',
+        f1_email: emailAdoptante,
+        f2_email: c.f2_email || '',
+        to,
+        contrato_modelo: modelo
+      };
+      const r = await API.sendContratoEmail(payload);
+      const pruebas = r && r.data && r.data.modo_pruebas ? (r.data.enviado_a || []).join(', ') : '';
+      const conPdf = !!(r && r.data && r.data.pdf_adjunto);
+      const sinPdf = r && r.data && !r.data.pdf_adjunto ? (r.data.pdf_error || 'no se pudo generar el PDF') : '';
+      this._regLog('contrato', 'Borrador de contrato enviado por email (' + to.join(', ') + ')' + (pruebas ? ' [modo pruebas -> ' + pruebas + ']' : '') + (conPdf ? ' [PDF adjunto]' : ''), 'adopcion', adopcionId);
+      if (sinPdf) this.showSnackbar('Borrador enviado, pero sin PDF: ' + sinPdf, 'warning');
+      else if (pruebas) this.showSnackbar('Correo de PRUEBA enviado a ' + pruebas + ' (PDF adjunto, sin firmar)', 'warning');
+      else this.showSnackbar('Borrador enviado por email (PDF adjunto, sin firma del adoptante)', 'success');
+    } catch (err) {
+      if (this._debeOfrecerMailto(err)) {
+        window.location.href = this._mailtoHref(c, to, p);
+        this.showSnackbar('No se pudo enviar desde el servidor. Se ha abierto tu cliente de correo.', 'warning');
+      } else {
+        this._snackErr(err, 'No se pudo enviar el borrador: ' + this._errMsg(err));
+      }
+    } finally {
+      this.hideLoading();
+      this._busyEnd(key);
+    }
   },
 
   async descargarContrato(adopcionId) {

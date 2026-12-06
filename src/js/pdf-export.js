@@ -201,8 +201,10 @@ const PdfExport = {
     </body></html>`;
   },
 
-  exportContracto(c) {
-    return this._printAsync(`Contrato-Adopcion-${c.adopcion_id || 'signed'}.pdf`, (logo) => this._buildContracto(c, logo));
+  exportContracto(c, opts) {
+    const o = opts || {};
+    const nombre = o.nombre || `Contrato-Adopcion-${c.adopcion_id || 'signed'}.pdf`;
+    return this._printAsync(nombre, (logo) => this._buildContracto(c, logo));
   },
 
   exportTerminosAdopcion(c) {
