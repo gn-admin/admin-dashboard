@@ -9092,7 +9092,9 @@ const Dashboard = {
       try { await API.dispararDeployAcogida(); } catch (err) { /* throttled */ }
       this.closeFormModal();
       const abierta = this._detailVigente(this._acogidaPageId(), 'acogida:' + id);
-      await this.renderAcogidasActivas(document.getElementById('page-' + this._acogidaPageId()));
+      const _acogPageId = this._acogidaPageId();
+      const _acogPage = document.getElementById('page-' + _acogPageId);
+      if (this._listaVisible(_acogPageId)) { try { await this.renderAcogidasActivas(_acogPage, false); } catch (e) { console.warn('Re-render acogidas:', e); } }
       if (abierta) this.viewAcogida(id, { ready: true });
       this._regLog('acogida', 'Acogida activada de ' + (c.animal || 'animal'), 'acogida', c.id);
       this.showSnackbar('Acogida activada: el animal aparece en la web', 'success');
@@ -9268,7 +9270,9 @@ const Dashboard = {
       this.closeFormModal();
       const abierta = this._detailVigente(this._acogidaPageId(), 'acogida:' + id);
       try { await API.dispararDeployAcogida(); } catch (err) { /* throttled */ }
-      await this.renderAcogidasActivas(document.getElementById('page-' + this._acogidaPageId()));
+      const _acogPageId2 = this._acogidaPageId();
+      const _acogPage2 = document.getElementById('page-' + _acogPageId2);
+      if (this._listaVisible(_acogPageId2)) { try { await this.renderAcogidasActivas(_acogPage2, false); } catch (e) { console.warn('Re-render acogidas:', e); } }
       if (abierta) this.viewAcogida(id, { ready: true, page: this._acogidaPageId() });
       this._regLog('acogida', (resultado === 'cancelada' ? 'Acogida cancelada de ' : 'Acogida finalizada de ') + (c.animal || 'animal'), 'acogida', c.id);
       if (!estadoOk) this.showSnackbar('Acogida cerrada, pero no se pudo actualizar el estado de la solicitud.', 'warning');
