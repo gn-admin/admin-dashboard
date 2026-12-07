@@ -8039,7 +8039,7 @@ const Dashboard = {
     if (typeof o.pendingCount === 'number' && o.pendingCount > 0) return false;
     const now = (typeof o.now === 'number') ? o.now : Date.now();
     const last = (typeof o.lastLoad === 'number') ? o.lastLoad : 0;
-    const threshold = (typeof o.threshold === 'number') ? o.threshold : 120000;
+    const threshold = (typeof o.threshold === 'number') ? o.threshold : 300000;
     if (now - last < threshold) return false;
     return true;
   },
@@ -8065,12 +8065,13 @@ const Dashboard = {
         page,
         hasForm: !!q('.form-card'),
         hasModal: !!q('.modal-overlay.active'),
-        guardando: !!this._guardando,
+        guardando: !!document.querySelector('[data-guardando="1"]'),
         puedeAcceder: (typeof this.puedeAccederPagina === 'function') ? this.puedeAccederPagina('animales') : true,
         pendingCount: (typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds('animales').size : 0,
         lastLoad: this._animalesLastLoadAt || 0,
         now: Date.now(),
-        threshold: 120000
+        // 5 min: evita presionar el backend de Google Apps Script (cuotas de ejecución/URL fetch).
+        threshold: 300000
       });
       if (!ok || !this._animalesListaVisible()) return;
       const el = document.getElementById('page-animales');
