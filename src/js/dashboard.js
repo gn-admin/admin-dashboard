@@ -102,6 +102,11 @@ const Dashboard = {
           }
         }
       });
+      // Fase 1: refresco ligero del listado de animales al volver a la pestaña.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this._onAnimalesVisibilityRefresh();
+      });
+      window.addEventListener('focus', () => this._onAnimalesVisibilityRefresh());
     }
   },
 
@@ -1140,6 +1145,7 @@ const Dashboard = {
     h('states', 'estados');
     h('notes', 'notas');
     h('animales', 'animales');
+    if (this._cached && this._cached.animales) this._animalesLastLoadAt = Date.now();
     h('familias', 'familias');
     h('actividad', 'actividad');
     h('candidaturas', 'candidaturas');
@@ -1440,6 +1446,7 @@ const Dashboard = {
     const sinId = (this[key] || []).filter(r => !r || r.id === undefined || r.id === null || r.id === '');
     if (sinId.length) console.warn('Registros sin id en ' + key + ': ' + sinId.length + ' (no se pueden editar; revisa la cabecera id en la hoja)');
     this._loaded[key] = true;
+    if (key === 'animales') this._animalesLastLoadAt = Date.now();
     if (key === 'recordatorios') this._scheduleTopbarAlerts();
     return this[key];
   },
@@ -7003,9 +7010,10 @@ const Dashboard = {
     return this._contratoAyuntamiento(a);
   },
 
-  async renderAnimales(el) {
+  async renderAnimales(el, forceRefresh) {
+    const force = forceRefresh === true;
     await Promise.all([
-      this._loadList('animales', () => API.getAnimales()),
+      this._loadList('animales', () => API.getAnimales(), force),
       // Best-effort: tesorería puede leer animales pero no familias (403); el
       // listado debe salir igual, solo sin el nombre de la familia de acogida.
       this._loadListBestEffort('familias', () => API.getFamilias()),
@@ -7848,14 +7856,21 @@ const Dashboard = {
     }
     try {
       if (isEdit) {
-        await API.updateAnimal(id, data);
-        const item = this._byId(this.animales, id); if (item) Object.assign(item, data);
+        const res = await API.updateAnimal(id, data);
+        const fresh = (res && res.data) ? res.data : data;
+        const item = this._byId(this.animales, id);
+        if (item) Object.assign(item, fresh);
+        else if (fresh) this.animales.push(fresh);
       } else {
         // El id viaja en el alta: `appendToSheet` hace upsert por id y así un
         // reintento (cola offline o guardado repetido) no duplica la fila.
         data.id = 'ani_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const res = await API.createAnimal(data);
-        if (res.data) { this.animales.push(res.data); id = res.data.id || id; }
+        const fresh = (res && res.data) ? res.data : data;
+        const existing = this._byId(this.animales, fresh && fresh.id ? fresh.id : data.id);
+        if (existing) Object.assign(existing, fresh || {});
+        else if (fresh) this.animales.push(fresh);
+        id = (fresh && fresh.id) ? fresh.id : id;
       }
     } catch (err) {
       this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
@@ -7868,8 +7883,15 @@ const Dashboard = {
     }
     finGuardar();
     this.closeFormModal();
+    // Re-renderizar el listado si está visible (sin red: ya actualizado en memoria).
+    const animalesPage = document.getElementById('page-animales');
+    const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
+    const listContainer = hasQs ? animalesPage.querySelector('.page-list-container') : null;
+    const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
+    const listVisible = !!animalesPage && isActive && (!listContainer || !(listContainer.classList && typeof listContainer.classList.contains === 'function' && listContainer.classList.contains('hidden')));
+    if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
     if (isEdit) this.viewAnimal(id);
-    else this.renderAnimales(document.getElementById('page-animales'));
+    else if (!listVisible) this.renderAnimales(animalesPage);
     const aviso = !isEdit ? 'Animal creado'
       : cerrados ? 'Animal actualizado · ' + cerrados + ' apadrinamiento(s) cerrado(s)'
       : quitaCheck ? 'Animal actualizado. El check de apadrinamiento se retiró; los apadrinamientos existentes y sus cobros se conservan.'
@@ -8004,6 +8026,57 @@ const Dashboard = {
     // El reintento lo hace la delegación global: la CSP bloquea los handlers inline.
     const fb = normal && normal !== grande ? ` data-fallback="${this._esc(normal)}"` : '';
     this.showInfoModal(a.nombre || 'Foto', `<img class="modal-foto" src="${this._esc(grande)}" alt="${alt}" loading="lazy" decoding="async"${fb}>`);
+  },
+
+  _puedeRefrescarAnimales(opts) {
+    const o = opts || {};
+    if (o.visible !== true) return false;
+    if (String(o.page || '') !== 'animales') return false;
+    if (o.hasForm) return false;
+    if (o.hasModal) return false;
+    if (o.guardando) return false;
+    if (o.puedeAcceder === false) return false;
+    if (typeof o.pendingCount === 'number' && o.pendingCount > 0) return false;
+    const now = (typeof o.now === 'number') ? o.now : Date.now();
+    const last = (typeof o.lastLoad === 'number') ? o.lastLoad : 0;
+    const threshold = (typeof o.threshold === 'number') ? o.threshold : 120000;
+    if (now - last < threshold) return false;
+    return true;
+  },
+
+  _animalesListaVisible() {
+    const page = (typeof App !== 'undefined' && App.currentPage) || '';
+    if (page !== 'animales') return false;
+    const el = document.getElementById('page-animales');
+    if (!el || !el.classList || typeof el.classList.contains !== 'function' || !el.classList.contains('active')) return false;
+    if (typeof el.querySelector !== 'function') return true;
+    const lc = el.querySelector('.page-list-container');
+    if (lc && lc.classList && typeof lc.classList.contains === 'function' && lc.classList.contains('hidden')) return false;
+    return true;
+  },
+
+  _onAnimalesVisibilityRefresh() {
+    try {
+      const visible = !document.visibilityState || document.visibilityState === 'visible';
+      const page = (typeof App !== 'undefined' && App.currentPage) || '';
+      const q = (typeof document.querySelector === 'function') ? document.querySelector.bind(document) : () => null;
+      const ok = this._puedeRefrescarAnimales({
+        visible,
+        page,
+        hasForm: !!q('.form-card'),
+        hasModal: !!q('.modal-overlay.active'),
+        guardando: !!this._guardando,
+        puedeAcceder: (typeof this.puedeAccederPagina === 'function') ? this.puedeAccederPagina('animales') : true,
+        pendingCount: (typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds('animales').size : 0,
+        lastLoad: this._animalesLastLoadAt || 0,
+        now: Date.now(),
+        threshold: 120000
+      });
+      if (!ok || !this._animalesListaVisible()) return;
+      const el = document.getElementById('page-animales');
+      if (!el) return;
+      this.renderAnimales(el, true).catch(err => console.warn('Refresh animales:', err));
+    } catch (err) { console.warn('Visibility refresh animales:', err); }
   },
 
   async viewAnimal(id, opts) {
