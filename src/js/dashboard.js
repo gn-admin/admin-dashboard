@@ -7931,10 +7931,7 @@ const Dashboard = {
     } catch (err) {
       _rollback();
       const animalesPage = document.getElementById('page-animales');
-      const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
-      const lc = hasQs ? animalesPage.querySelector('.page-list-container') : null;
-      const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
-      const listVisible = !!animalesPage && isActive && (!lc || !(lc.classList && typeof lc.classList.contains === 'function' && lc.classList.contains('hidden')));
+      const listVisible = this._listaVisible('animales');
       if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
       this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
       finGuardar();
@@ -7949,10 +7946,7 @@ const Dashboard = {
       this.closeFormModal();
       // Re-renderizar el listado si está visible (sin red: ya actualizado en memoria).
       const animalesPage = document.getElementById('page-animales');
-      const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
-      const listContainer = hasQs ? animalesPage.querySelector('.page-list-container') : null;
-      const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
-      const listVisible = !!animalesPage && isActive && (!listContainer || !(listContainer.classList && typeof listContainer.classList.contains === 'function' && listContainer.classList.contains('hidden')));
+      const listVisible = this._listaVisible('animales');
       if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
       if (isEdit) this.viewAnimal(id);
       else if (!listVisible) this.renderAnimales(animalesPage);
@@ -7964,10 +7958,7 @@ const Dashboard = {
     } catch (err) {
       _rollback();
       const animalesPage = document.getElementById('page-animales');
-      const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
-      const listContainer = hasQs ? animalesPage.querySelector('.page-list-container') : null;
-      const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
-      const listVisible = !!animalesPage && isActive && (!listContainer || !(listContainer.classList && typeof listContainer.classList.contains === 'function' && listContainer.classList.contains('hidden')));
+      const listVisible = this._listaVisible('animales');
       if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
       this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
       finGuardar();
@@ -8614,10 +8605,7 @@ const Dashboard = {
     finGuardar();
     this.cancelForm('acogidas-familias');
     const familiasPage = document.getElementById('page-acogidas-familias');
-    const hasQsFam = !!(familiasPage && typeof familiasPage.querySelector === 'function');
-    const lcFam = hasQsFam ? familiasPage.querySelector('.page-list-container') : null;
-    const isActiveFam = !!(familiasPage && familiasPage.classList && typeof familiasPage.classList.contains === 'function' && familiasPage.classList.contains('active'));
-    const listVisibleFam = !!familiasPage && isActiveFam && (!lcFam || !(lcFam.classList && typeof lcFam.classList.contains === 'function' && lcFam.classList.contains('hidden')));
+    const listVisibleFam = this._listaVisible('acogidas-familias');
     if (listVisibleFam) { try { await this.renderAcogidas(familiasPage, false); } catch (e) { console.warn('Re-render familias:', e); } }
     if (isEdit) this.viewFosterFamily(id);
     else if (!listVisibleFam) this.renderAcogidas(familiasPage);
@@ -10205,11 +10193,9 @@ const Dashboard = {
     }
     finGuardar();
     this.cancelForm('adopciones-activas');
-    const adopcionesPage = document.getElementById('page-' + ((typeof App !== 'undefined' && App.currentPage) || 'adopciones-activas'));
-    const hasQsAd = !!(adopcionesPage && typeof adopcionesPage.querySelector === 'function');
-    const lcAd = hasQsAd ? adopcionesPage.querySelector('.page-list-container') : null;
-    const isActiveAd = !!(adopcionesPage && adopcionesPage.classList && typeof adopcionesPage.classList.contains === 'function' && adopcionesPage.classList.contains('active'));
-    const listVisibleAd = !!adopcionesPage && isActiveAd && (!lcAd || !(lcAd.classList && typeof lcAd.classList.contains === 'function' && lcAd.classList.contains('hidden')));
+    const _adPageKey = (typeof App !== 'undefined' && App.currentPage) || 'adopciones-activas';
+    const adopcionesPage = document.getElementById('page-' + _adPageKey);
+    const listVisibleAd = this._listaVisible(_adPageKey);
     if (listVisibleAd) { try { await this.renderAdopciones(adopcionesPage, false); } catch (e) { console.warn('Re-render adopciones:', e); } }
     if (isEdit) this.viewAdopcion(id, { page: 'adopciones-activas' });
     else if (!listVisibleAd) this.renderAdopciones(adopcionesPage || document.getElementById('page-adopciones-activas'));
