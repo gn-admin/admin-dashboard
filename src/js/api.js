@@ -236,7 +236,14 @@ const API = {
   async unsubscribePush(data) { return this._post('push-unsubscribe', data, { sinCarga: true }); },
 
   // Animales (CRUD)
-  async getAnimales() { return this._get('animales'); },
+  async getAnimales(since) {
+    const v = (since !== undefined && since !== null && since !== '')
+      ? since
+      : (typeof Dashboard !== 'undefined' && Dashboard ? Dashboard._animalesVersion : undefined);
+    const params = {};
+    if (v) params.since = v;
+    return this._get('animales', params);
+  },
   // Varias listas en una sola ejecución de Apps Script (arranque del panel).
   async getListas(keys) {
     const lista = keys || [];

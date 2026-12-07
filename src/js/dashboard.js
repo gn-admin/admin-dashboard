@@ -1430,6 +1430,7 @@ const Dashboard = {
   },
 
   _loadList(key, apiFn, force) {
+    if (key === 'animales' && force === true && typeof API !== 'undefined' && API && typeof API.getAnimales === 'function') apiFn = () => API.getAnimales('');
     if (this._loaded[key] && !force) return this[key];
     if (typeof Auth !== 'undefined' && !Auth.currentUser) return Array.isArray(this[key]) ? this[key] : [];
     if (this._loading[key]) {
@@ -1439,7 +1440,17 @@ const Dashboard = {
     const hasCache = this._cached[key] === true && Array.isArray(this[key]);
     const load = (async () => {
       const res = await apiFn();
-      return this._aplicarLista(key, res.data || []);
+      // Delta sync para animales: si el backend dice que no hubo cambios,
+      // se reutiliza la lista en memoria sin volver a aplicarla.
+      if (key === 'animales' && res && res.unchanged) {
+        if (res.version) this._animalesVersion = res.version;
+        this._animalesLastLoadAt = Date.now();
+        return Array.isArray(this.animales) ? this.animales : [];
+      }
+      const datos = (res && (res.data !== undefined)) ? res.data : (Array.isArray(res) ? res : []);
+      const out = this._aplicarLista(key, datos);
+      if (key === 'animales' && res && res.version) this._animalesVersion = res.version;
+      return out;
     })();
     this._loading[key] = load;
     const done = () => { if (this._loading[key] === load) this._loading[key] = null; };
@@ -7035,9 +7046,10 @@ const Dashboard = {
   },
 
   async renderAnimales(el, forceRefresh) {
-    const force = forceRefresh === true;
+    const forceFull = forceRefresh === true;
+    const force = forceFull || forceRefresh === 'delta';
     await Promise.all([
-      this._loadList('animales', () => API.getAnimales(), force),
+      this._loadList('animales', () => API.getAnimales(forceFull ? '' : undefined), force),
       // Best-effort: tesorería puede leer animales pero no familias (403); el
       // listado debe salir igual, solo sin el nombre de la familia de acogida.
       this._loadListBestEffort('familias', () => API.getFamilias()),
@@ -8134,7 +8146,7 @@ const Dashboard = {
     return true;
   },
 
-  _onListaVisibilityRefresh(key, allowedPages, lastLoadProp, renderFn, permPage) {
+  _onListaVisibilityRefresh(key, allowedPages, lastLoadProp, renderFn, permPage, forceRefresh) {
     try {
       const visible = !document.visibilityState || document.visibilityState === 'visible';
       const page = (typeof App !== 'undefined' && App.currentPage) || '';
@@ -8155,7 +8167,7 @@ const Dashboard = {
       if (!ok || !this._listaVisible(page)) return;
       const el = document.getElementById('page-' + page);
       if (!el) return;
-      renderFn.call(this, el, true).catch(err => console.warn('Refresh ' + key + ':', err));
+      renderFn.call(this, el, (forceRefresh === undefined ? true : forceRefresh)).catch(err => console.warn('Refresh ' + key + ':', err));
     } catch (err) { console.warn('Visibility refresh ' + key + ':', err); }
   },
 
@@ -8192,7 +8204,7 @@ const Dashboard = {
       if (!ok || !this._animalesListaVisible()) return;
       const el = document.getElementById('page-animales');
       if (!el) return;
-      this.renderAnimales(el, true).catch(err => console.warn('Refresh animales:', err));
+      this.renderAnimales(el, 'delta').catch(err => console.warn('Refresh animales:', err));
     } catch (err) { console.warn('Visibility refresh animales:', err); }
   },
 
