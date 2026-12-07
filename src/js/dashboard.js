@@ -7878,6 +7878,26 @@ const Dashboard = {
         this.showSnackbar('Foto guardada en Drive falló, se usa URL local: ' + this._errMsg(err), 'warning');
       }
     }
+    // Snapshot para poder revertir si falla el guardado.
+    const _prevItem = isEdit ? this._byId(this.animales, id) : null;
+    const _prevSnapshot = _prevItem ? JSON.parse(JSON.stringify(_prevItem)) : null;
+    const _prevLen = this.animales.length;
+    const _rollback = () => {
+      if (isEdit) {
+        const it = this._byId(this.animales, id);
+        if (it && _prevSnapshot) Object.assign(it, _prevSnapshot);
+      } else if (data.id) {
+        const idx = this.animales.findIndex(a => a && String(a.id) === String(data.id));
+        if (idx !== -1) this.animales.splice(idx, 1);
+      }
+    };
+    // Aplicación optimista en memoria (se revierte si falla).
+    if (isEdit) {
+      if (_prevItem) Object.assign(_prevItem, data);
+    } else {
+      data.id = 'ani_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      this.animales.push(Object.assign({}, data));
+    }
     try {
       if (isEdit) {
         const res = await API.updateAnimal(id, data);
@@ -7888,7 +7908,7 @@ const Dashboard = {
       } else {
         // El id viaja en el alta: `appendToSheet` hace upsert por id y así un
         // reintento (cola offline o guardado repetido) no duplica la fila.
-        data.id = 'ani_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        // (id ya generado arriba para la aplicación optimista)
         const res = await API.createAnimal(data);
         const fresh = (res && res.data) ? res.data : data;
         const existing = this._byId(this.animales, fresh && fresh.id ? fresh.id : data.id);
@@ -7897,30 +7917,50 @@ const Dashboard = {
         id = (fresh && fresh.id) ? fresh.id : id;
       }
     } catch (err) {
+      _rollback();
+      const animalesPage = document.getElementById('page-animales');
+      const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
+      const lc = hasQs ? animalesPage.querySelector('.page-list-container') : null;
+      const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
+      const listVisible = !!animalesPage && isActive && (!lc || !(lc.classList && typeof lc.classList.contains === 'function' && lc.classList.contains('hidden')));
+      if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
       this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
       finGuardar();
       return;
     }
     let cerrados = 0;
-    if (isEdit && (data.estado === 'adoptado' || data.estado === 'fallecido')) {
-      cerrados = await this._cerrarApadrinamientosDeAnimal(id, data.estado === 'fallecido' ? 'animal fallecido' : 'animal adoptado');
+    try {
+      if (isEdit && (data.estado === 'adoptado' || data.estado === 'fallecido')) {
+        cerrados = await this._cerrarApadrinamientosDeAnimal(id, data.estado === 'fallecido' ? 'animal fallecido' : 'animal adoptado');
+      }
+      finGuardar();
+      this.closeFormModal();
+      // Re-renderizar el listado si está visible (sin red: ya actualizado en memoria).
+      const animalesPage = document.getElementById('page-animales');
+      const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
+      const listContainer = hasQs ? animalesPage.querySelector('.page-list-container') : null;
+      const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
+      const listVisible = !!animalesPage && isActive && (!listContainer || !(listContainer.classList && typeof listContainer.classList.contains === 'function' && listContainer.classList.contains('hidden')));
+      if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
+      if (isEdit) this.viewAnimal(id);
+      else if (!listVisible) this.renderAnimales(animalesPage);
+      const aviso = !isEdit ? 'Animal creado'
+        : cerrados ? 'Animal actualizado · ' + cerrados + ' apadrinamiento(s) cerrado(s)'
+        : quitaCheck ? 'Animal actualizado. El check de apadrinamiento se retiró; los apadrinamientos existentes y sus cobros se conservan.'
+        : 'Animal actualizado';
+      this.showSnackbar(aviso, quitaCheck && !cerrados ? 'warning' : 'success');
+    } catch (err) {
+      _rollback();
+      const animalesPage = document.getElementById('page-animales');
+      const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
+      const listContainer = hasQs ? animalesPage.querySelector('.page-list-container') : null;
+      const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
+      const listVisible = !!animalesPage && isActive && (!listContainer || !(listContainer.classList && typeof listContainer.classList.contains === 'function' && listContainer.classList.contains('hidden')));
+      if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
+      this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
+      finGuardar();
+      return;
     }
-    finGuardar();
-    this.closeFormModal();
-    // Re-renderizar el listado si está visible (sin red: ya actualizado en memoria).
-    const animalesPage = document.getElementById('page-animales');
-    const hasQs = !!(animalesPage && typeof animalesPage.querySelector === 'function');
-    const listContainer = hasQs ? animalesPage.querySelector('.page-list-container') : null;
-    const isActive = !!(animalesPage && animalesPage.classList && typeof animalesPage.classList.contains === 'function' && animalesPage.classList.contains('active'));
-    const listVisible = !!animalesPage && isActive && (!listContainer || !(listContainer.classList && typeof listContainer.classList.contains === 'function' && listContainer.classList.contains('hidden')));
-    if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
-    if (isEdit) this.viewAnimal(id);
-    else if (!listVisible) this.renderAnimales(animalesPage);
-    const aviso = !isEdit ? 'Animal creado'
-      : cerrados ? 'Animal actualizado · ' + cerrados + ' apadrinamiento(s) cerrado(s)'
-      : quitaCheck ? 'Animal actualizado. El check de apadrinamiento se retiró; los apadrinamientos existentes y sus cobros se conservan.'
-      : 'Animal actualizado';
-    this.showSnackbar(aviso, quitaCheck && !cerrados ? 'warning' : 'success');
     // D3: un animal fallecido propone retirar su publicación (con confirmación).
     if (data.estado === 'fallecido' && typeof API.retirarWebAnimal === 'function'
         && (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web'))) {
