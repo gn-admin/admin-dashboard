@@ -7649,49 +7649,6 @@ const Dashboard = {
     return ['Perro', 'Gato', 'Conejo', 'Hámster', 'Pájaro', 'Tortuga', 'Hurón', 'Cobaya', 'Erizo', 'Pez'];
   },
 
-  _mediaLineas(valor, tipo) {
-    let arr = valor;
-    if (typeof arr === 'string') {
-      try { arr = JSON.parse(arr); } catch (e) { arr = []; }
-    }
-    if (!Array.isArray(arr)) return '';
-    return arr.map(x => {
-      if (!x) return '';
-      if (tipo === 'video') return [x.title || x.titulo || '', x.url || ''].filter(Boolean).join('|');
-      if (tipo === 'doc') return [x.name || x.nombre || '', x.url || ''].filter(Boolean).join('|');
-      if (typeof x === 'string') return x;
-      return [x.src || x.url || '', x.alt || '', x.caption || x.pie || ''].filter(Boolean).join('|');
-    }).filter(Boolean).join('\n');
-  },
-
-  _parseMediaLineas(texto, tipo, previo) {
-    const t = String(texto || '').trim();
-    if (!t) return [];
-    const lineas = t.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    if (tipo === 'video') {
-      return lineas.map(l => {
-        const [a, b] = l.split('|');
-        const url = (b || a || '').trim();
-        if (!url) return null;
-        return { title: b ? (a || '').trim() : '', url };
-      }).filter(Boolean);
-    }
-    if (tipo === 'doc') {
-      return lineas.map(l => {
-        const [a, b] = l.split('|');
-        const url = (b || a || '').trim();
-        if (!url) return null;
-        return { name: b ? (a || '').trim() : '', url };
-      }).filter(Boolean);
-    }
-    return lineas.map((l, idx) => {
-      const [src, alt, caption] = l.split('|');
-      const s = String(src || '').trim();
-      if (!s) return null;
-      return { src: s, alt: String(alt || '').trim(), caption: String(caption || '').trim(), order: idx };
-    }).filter(Boolean);
-  },
-
   showAnimalForm(data) {
     const isEdit = !!data;
     const especies = this._especiesDomesticas();
@@ -7711,27 +7668,22 @@ const Dashboard = {
       + tamLista.map(t => `<option value="${t}" ${tamActual === t ? 'selected' : ''}>${t}</option>`).join('')
       + (tamActual && !tamLista.includes(tamActual) ? `<option value="${this._esc(tamActual)}" selected>${this._esc(tamActual)}</option>` : '');
     this.showFormModal(isEdit ? 'Editar Animal' : 'Nuevo Animal', `<form data-submit="saveAnimal" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
-      <div class="form-row"><div class="form-group"><label for="an-nombre">Nombre *</label><input type="text" id="an-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="an-especie">Especie *</label><select id="an-especie" required data-change="_toggleEspecieOtra" data-cpass="value">${especieOpts}</select><input type="text" id="an-especie-otra" style="display:none;margin-top:4px" placeholder="Otra especie" aria-label="Otra especie"><p style="font-size:var(--text-xs);color:var(--gray-500);margin-top:6px">Si no aparece, elige <b>Otro...</b> y escribe la especie. De momento, adopcion y acogida de <b>cualquier especie</b> se tramitan con las encuestas de perros, gatos y acogida.</p></div></div>
-      <div class="form-row"><div class="form-group"><label for="an-raza">Raza *</label><input type="text" id="an-raza" value="${this._esc(data?.raza||'')}" required></div><div class="form-group"><label for="an-edad">Edad</label><input type="text" id="an-edad" value="${this._esc(data?.edad||'')}" placeholder="Ej: 2 anios"></div></div>
-      <div class="form-row"><div class="form-group"><label for="an-peso">Peso</label><input type="text" id="an-peso" value="${this._esc(data?.peso||'')}" placeholder="Ej: 4.2 kg"></div><div class="form-group"><label for="an-sexo">Sexo *</label><select id="an-sexo" required><option value="Macho" ${data?.sexo==='Macho'?'selected':''}>Macho</option><option value="Hembra" ${data?.sexo==='Hembra'?'selected':''}>Hembra</option></select></div></div>
+      <fieldset class="form-section"><legend>Datos básicos</legend>
+      <div class="form-row"><div class="form-group"><label for="an-nombre">Nombre <span aria-hidden="true">*</span></label><input type="text" id="an-nombre" value="${this._esc(data?.nombre||'')}" required aria-required="true"></div><div class="form-group"><label for="an-especie">Especie <span aria-hidden="true">*</span></label><select id="an-especie" required aria-required="true" data-change="_toggleEspecieOtra" data-cpass="value">${especieOpts}</select><input type="text" id="an-especie-otra" style="display:none;margin-top:4px" placeholder="Otra especie" aria-label="Otra especie"><p style="font-size:var(--text-xs);color:var(--gray-500);margin-top:6px">Si no aparece, elige <b>Otro...</b> y escribe la especie. De momento, adopcion y acogida de <b>cualquier especie</b> se tramitan con las encuestas de perros, gatos y acogida.</p></div></div>
+      <div class="form-row"><div class="form-group"><label for="an-raza">Raza <span aria-hidden="true">*</span></label><input type="text" id="an-raza" value="${this._esc(data?.raza||'')}" required aria-required="true"></div><div class="form-group"><label for="an-edad">Edad</label><input type="text" id="an-edad" value="${this._esc(data?.edad||'')}" placeholder="Ej: 2 anios"></div></div>
+      <div class="form-row"><div class="form-group"><label for="an-peso">Peso</label><input type="text" id="an-peso" value="${this._esc(data?.peso||'')}" placeholder="Ej: 4.2 kg"></div><div class="form-group"><label for="an-sexo">Sexo <span aria-hidden="true">*</span></label><select id="an-sexo" required aria-required="true"><option value="Macho" ${data?.sexo==='Macho'?'selected':''}>Macho</option><option value="Hembra" ${data?.sexo==='Hembra'?'selected':''}>Hembra</option></select></div></div>
       <div class="form-row"><div class="form-group"><label for="an-capa">Capa</label><input type="text" id="an-capa" value="${this._esc(data?.capa||'')}" placeholder="Ej: atigrada"></div><div class="form-group"><label for="an-color">Color</label><input type="text" id="an-color" value="${this._esc(data?.color||'')}" placeholder="Ej: negro y blanco"></div><div class="form-group"><label for="an-tamano">Tamaño</label><select id="an-tamano">${tamOpts}</select></div></div>
       <div class="form-row"><div class="form-group"><label for="an-marcas">Marcas / señas</label><input type="text" id="an-marcas" value="${this._esc(data?.marcas||'')}" placeholder="Ej: mancha blanca en el pecho"><div class="form-hint">Rasgos que identifican al animal. Salen en el contrato de acogida.</div></div><div class="form-group"><label for="an-pasaporte">Pasaporte n.º</label><input type="text" id="an-pasaporte" value="${this._esc(data?.pasaporte||'')}" placeholder="N.º del pasaporte europeo"></div></div>
       <div class="form-row"><div class="form-group"><label for="an-referencia">N.º de referencia (Ayuntamiento de Irun)</label><input type="text" id="an-referencia" value="${this._esc(data?.referencia||'')}" placeholder="Ej: 18152"><div class="form-hint">Número de referencia del animal en el Ayuntamiento de Irun. Solo para animales procedentes de allí.</div></div></div>
       <div class="form-row"><div class="form-group"><label for="an-grupo">Grupo / Camada</label><select id="an-grupo" data-change="_onChangeGrupo" data-cpass="value" data-carg0="${isEdit?'true':'false'}">${grupoOpts}</select><input type="text" id="an-grupo-nuevo" style="display:none;margin-top:6px" placeholder="Nombre del grupo nuevo" aria-label="Nombre del grupo nuevo" data-change="_onChangeGrupoNuevo" data-carg0="${isEdit?'true':'false'}"><p style="font-size:var(--text-xs);color:var(--gray-500)">${isEdit?'Al cambiar de grupo se actualiza la relacion del animal.':'Elige un grupo existente (se rellenan especie, raza, edad y sexo) o "Crear grupo nuevo".'}</p></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px;padding-top:22px"><input type="checkbox" id="an-grupo-obl" ${data?.grupo_obligatorio?'checked':''}> Grupo obligatorio</label></div></div>
+      </fieldset>
+      <fieldset class="form-section"><legend>Salud, estado y opciones</legend>
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopcion urgente</label></div></div>
       <div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-contrato-ayto" ${this._contratoAyuntamiento(data)?'checked':''}> Contrato de adopción cedible al Ayuntamiento de Irun</label><div class="form-hint">Si está activo, al llegar a la fase Contrato se podrá elegir entre nuestro protocolo o cerrar el caso y ceder la contratación al Ayuntamiento.</div></div>
       <div class="form-row"><div class="form-group"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview">${this._fotoSrc(data) ? `<img src="${this._esc(this._fotoSrc(data))}" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary)">` : ''}</div><p style="font-size:var(--text-xs);color:var(--gray-500)">Opcional. Tambien puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
-      <div class="form-row"><div class="form-group"><label for="an-estado">Estado *</label><select id="an-estado" required><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido (baja)</option></select></div><div class="form-group"><label for="an-microchip">Microchip</label><input type="text" id="an-microchip" value="${this._esc(data?.microchip||'')}"></div></div>
+      <div class="form-row"><div class="form-group"><label for="an-estado">Estado <span aria-hidden="true">*</span></label><select id="an-estado" required aria-required="true"><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido (baja)</option></select></div><div class="form-group"><label for="an-microchip">Microchip</label><input type="text" id="an-microchip" value="${this._esc(data?.microchip||'')}"></div></div>
       <div class="form-group"><label for="an-descripcion">Descripcion</label><textarea id="an-descripcion" rows="2">${this._esc(data?.descripcion||'')}</textarea></div>
-      <details class="detail-collapse" style="margin-top:8px"><summary>Media interna (para publicación web)</summary>
-        <div class="detail-collapse-body">
-          <p class="web-nota" style="margin-top:0">Opcional. Se guarda en la ficha del animal y se usa como pre-relleno al crear su publicación web. Los documentos internos son privados y no se publican.</p>
-          <div class="form-row"><div class="form-group"><label for="an-portada-url">Portada interna (URL)</label><input type="text" id="an-portada-url" value="${this._esc(data?.portada_url||'')}" placeholder="https://..."></div><div class="form-group"><label for="an-portada-alt">Texto alternativo portada</label><input type="text" id="an-portada-alt" value="${this._esc(data?.portada_alt||'')}"></div></div>
-          <div class="form-group"><label for="an-galeria-int">Galería interna (url|alt|pie por línea)</label><textarea id="an-galeria-int" class="form-input" rows="3">${this._esc(this._mediaLineas(data?.galeria))}</textarea></div>
-          <div class="form-group"><label for="an-videos-int">Vídeos internos (título|url por línea)</label><textarea id="an-videos-int" class="form-input" rows="2">${this._esc(this._mediaLineas(data?.videos, 'video'))}</textarea></div>
-          <div class="form-group"><label for="an-docs-int">Documentos internos privados (nombre|url por línea)</label><textarea id="an-docs-int" class="form-input" rows="2">${this._esc(this._mediaLineas(data?.documentos_internos, 'doc'))}</textarea></div>
-        </div>
-      </details>
+      </fieldset>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
     </form>`);
   },
@@ -7810,6 +7762,31 @@ const Dashboard = {
 
   async saveAnimal(e, isEdit, id) {
     e.preventDefault();
+    // Inline validation (visual feedback only; no data/behavior change)
+    const requiredFields = [
+      { id: 'an-nombre', label: 'Nombre' },
+      { id: 'an-especie', label: 'Especie' },
+      { id: 'an-raza', label: 'Raza' },
+      { id: 'an-sexo', label: 'Sexo' },
+      { id: 'an-estado', label: 'Estado' }
+    ];
+    let firstInvalid = null;
+    for (const f of requiredFields) {
+      const el = document.getElementById(f.id);
+      if (!el) continue;
+      const val = (el.value || '').trim();
+      if (!val || val === '__otro__') {
+        if (typeof el.setAttribute === 'function') el.setAttribute('aria-invalid', 'true');
+        if (!firstInvalid) firstInvalid = el;
+      } else {
+        if (typeof el.removeAttribute === 'function') el.removeAttribute('aria-invalid');
+      }
+    }
+    if (firstInvalid) {
+      if (typeof firstInvalid.focus === 'function') firstInvalid.focus();
+      this.showSnackbar('Completa los campos obligatorios', 'warning');
+      return;
+    }
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
     const existing = isEdit ? this._byId(this.animales, id) : null;
@@ -7853,11 +7830,11 @@ const Dashboard = {
       foto_drive_id: existing?.foto_drive_id || '',
       foto_url: existing?.foto_url || '',
       foto: existing?.foto || '',
-      portada_url: (document.getElementById('an-portada-url') ? document.getElementById('an-portada-url').value.trim() : '') || existing?.portada_url || '',
-      portada_alt: (document.getElementById('an-portada-alt') ? document.getElementById('an-portada-alt').value.trim() : '') || existing?.portada_alt || '',
-      galeria: this._parseMediaLineas(document.getElementById('an-galeria-int') ? document.getElementById('an-galeria-int').value : '', 'gallery', existing?.galeria),
-      videos: this._parseMediaLineas(document.getElementById('an-videos-int') ? document.getElementById('an-videos-int').value : '', 'video', existing?.videos),
-      documentos_internos: this._parseMediaLineas(document.getElementById('an-docs-int') ? document.getElementById('an-docs-int').value : '', 'doc', existing?.documentos_internos)
+      portada_url: existing?.portada_url || '',
+      portada_alt: existing?.portada_alt || '',
+      galeria: existing?.galeria || [],
+      videos: existing?.videos || [],
+      documentos_internos: existing?.documentos_internos || []
     };
     const quitaCheck = !!(isEdit && existing && this._esApadrinable(existing) && !data.apadrinable);
     const fotoUrlInput = document.getElementById('an-foto-url');

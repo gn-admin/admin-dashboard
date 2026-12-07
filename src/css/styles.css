@@ -2491,6 +2491,34 @@ body {
   }
 }
 
+.form-section {
+  border: 1px solid var(--gray-200, #e5e7eb);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--gray-50, #f9fafb);
+}
+.form-section legend {
+  padding: 0 8px;
+  font-weight: 600;
+  color: var(--gray-700, #374151);
+  font-size: 0.95rem;
+}
+.form-section + .form-section { margin-top: 8px; }
+
+/* Inline validation (visual only, no behavior change) */
+.form-group input:user-invalid,
+.form-group select:user-invalid,
+.form-group textarea:user-invalid {
+  border-color: var(--danger, #dc2626);
+  box-shadow: 0 0 0 1px var(--danger, #dc2626);
+}
+.form-group input:user-invalid:focus,
+.form-group select:user-invalid:focus,
+.form-group textarea:user-invalid:focus {
+  outline-color: var(--danger, #dc2626);
+}
+
 .form-actions {
   display: flex;
   gap: 12px;
