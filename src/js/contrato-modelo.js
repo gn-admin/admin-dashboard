@@ -83,6 +83,7 @@ const ContratoModelo = {
         ['NOMBRE DEFINITIVO:', animal.nombre_definitivo],
         ['ESPECIE:', animal.especie],
         ['N.º MICROCHIP:', animal.microchip],
+        ['N.º DE REFERENCIA:', animal.referencia],
         ['RAZA:', animal.raza],
         ['SEXO:', animal.sexo],
         ['FECHA DE NACIMIENTO:', d.fechaNacimiento || animal.fecha_nacimiento],

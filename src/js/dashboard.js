@@ -7038,7 +7038,7 @@ const Dashboard = {
     if (procedencia === 'ayuntamiento') filtered = filtered.filter(a => this._esAyuntamiento(a));
     else if (procedencia === 'propios') filtered = filtered.filter(a => !this._esAyuntamiento(a));
     const qAnimal = String(this._currentAnimalSearch || '').toLowerCase().trim();
-    if (qAnimal) filtered = filtered.filter(a => [a.nombre, a.raza, a.especie, a.microchip, a.grupo].join(' ').toLowerCase().includes(qAnimal));
+    if (qAnimal) filtered = filtered.filter(a => [a.nombre, a.raza, a.especie, a.microchip, a.referencia, a.grupo].join(' ').toLowerCase().includes(qAnimal));
     const counts = {all:this.animales.length, disponible:this.animales.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:this.animales.filter(a=>a.estado==='en_adopcion').length, adoptado:this.animales.filter(a=>a.estado==='adoptado').length, fallecido:this.animales.filter(a=>a.estado==='fallecido').length};
     const nUrgentes=this.animales.filter(a=>this._esPrioritario(a)).length;
     // Los urgentes se adelantan dentro de cada bloque (no muta el original).
@@ -7206,7 +7206,7 @@ const Dashboard = {
   // ver en Excel que nombres estan repetidos con ids distintos.
   exportAnimalesCsv() {
     const list = this.animales || [];
-    const cols = ['id', 'nombre', 'especie', 'raza', 'edad', 'sexo', 'estado', 'peso', 'microchip', 'grupo', 'grupo_id', 'grupo_obligatorio', 'apadrinable', 'fecha_ingreso'];
+    const cols = ['id', 'nombre', 'especie', 'raza', 'edad', 'sexo', 'estado', 'peso', 'microchip', 'referencia', 'grupo', 'grupo_id', 'grupo_obligatorio', 'apadrinable', 'fecha_ingreso'];
     const esc = v => {
       const s = (v === undefined || v === null) ? '' : String(v);
       return /[",;\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -7672,6 +7672,7 @@ const Dashboard = {
       <div class="form-row"><div class="form-group"><label for="an-peso">Peso</label><input type="text" id="an-peso" value="${this._esc(data?.peso||'')}" placeholder="Ej: 4.2 kg"></div><div class="form-group"><label for="an-sexo">Sexo *</label><select id="an-sexo" required><option value="Macho" ${data?.sexo==='Macho'?'selected':''}>Macho</option><option value="Hembra" ${data?.sexo==='Hembra'?'selected':''}>Hembra</option></select></div></div>
       <div class="form-row"><div class="form-group"><label for="an-capa">Capa</label><input type="text" id="an-capa" value="${this._esc(data?.capa||'')}" placeholder="Ej: atigrada"></div><div class="form-group"><label for="an-color">Color</label><input type="text" id="an-color" value="${this._esc(data?.color||'')}" placeholder="Ej: negro y blanco"></div><div class="form-group"><label for="an-tamano">Tamaño</label><select id="an-tamano">${tamOpts}</select></div></div>
       <div class="form-row"><div class="form-group"><label for="an-marcas">Marcas / señas</label><input type="text" id="an-marcas" value="${this._esc(data?.marcas||'')}" placeholder="Ej: mancha blanca en el pecho"><div class="form-hint">Rasgos que identifican al animal. Salen en el contrato de acogida.</div></div><div class="form-group"><label for="an-pasaporte">Pasaporte n.º</label><input type="text" id="an-pasaporte" value="${this._esc(data?.pasaporte||'')}" placeholder="N.º del pasaporte europeo"></div></div>
+      <div class="form-row"><div class="form-group"><label for="an-referencia">N.º de referencia (Ayuntamiento de Irun)</label><input type="text" id="an-referencia" value="${this._esc(data?.referencia||'')}" placeholder="Ej: 18152"><div class="form-hint">Número de referencia del animal en el Ayuntamiento de Irun. Solo para animales procedentes de allí.</div></div></div>
       <div class="form-row"><div class="form-group"><label for="an-grupo">Grupo / Camada</label><select id="an-grupo" data-change="_onChangeGrupo" data-cpass="value" data-carg0="${isEdit?'true':'false'}">${grupoOpts}</select><input type="text" id="an-grupo-nuevo" style="display:none;margin-top:6px" placeholder="Nombre del grupo nuevo" aria-label="Nombre del grupo nuevo" data-change="_onChangeGrupoNuevo" data-carg0="${isEdit?'true':'false'}"><p style="font-size:var(--text-xs);color:var(--gray-500)">${isEdit?'Al cambiar de grupo se actualiza la relacion del animal.':'Elige un grupo existente (se rellenan especie, raza, edad y sexo) o "Crear grupo nuevo".'}</p></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px;padding-top:22px"><input type="checkbox" id="an-grupo-obl" ${data?.grupo_obligatorio?'checked':''}> Grupo obligatorio</label></div></div>
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopcion urgente</label></div></div>
       <div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-contrato-ayto" ${this._contratoAyuntamiento(data)?'checked':''}> Contrato de adopción cedible al Ayuntamiento de Irun</label><div class="form-hint">Si está activo, al llegar a la fase Contrato se podrá elegir entre nuestro protocolo o cerrar el caso y ceder la contratación al Ayuntamiento.</div></div>
@@ -7741,7 +7742,7 @@ const Dashboard = {
     try {
       for (let i = 1; i <= cantidad; i++) {
         const nombre = cantidad > 1 ? base + ' ' + this._romano(i) : base;
-        const row = { id: 'ani_' + Date.now().toString(36) + i, nombre, especie, raza, edad, sexo, estado: 'disponible', grupo_id, grupo, grupo_obligatorio: obl, descripcion: 'Camada: ' + grupo, esterilizada: false, vacunas: 'Pendientes', microchip: '', fecha_ingreso: new Date().toISOString().slice(0, 10) };
+        const row = { id: 'ani_' + Date.now().toString(36) + i, nombre, especie, raza, edad, sexo, estado: 'disponible', grupo_id, grupo, grupo_obligatorio: obl, descripcion: 'Camada: ' + grupo, esterilizada: false, vacunas: 'Pendientes', microchip: '', referencia: '', fecha_ingreso: new Date().toISOString().slice(0, 10) };
         try {
           const res = await API.createAnimal(row);
           if (res && res.data) this.animales.push(res.data);
@@ -7791,6 +7792,7 @@ const Dashboard = {
       tamano: (document.getElementById('an-tamano') || {}).value || '',
       marcas: ((document.getElementById('an-marcas') || {}).value || '').trim(),
       pasaporte: ((document.getElementById('an-pasaporte') || {}).value || '').trim(),
+      referencia: ((document.getElementById('an-referencia') || {}).value || '').trim(),
       sexo: document.getElementById('an-sexo').value,
       estado: document.getElementById('an-estado').value,
       microchip: document.getElementById('an-microchip').value.trim(),
@@ -8057,6 +8059,7 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">Fecha ingreso</div><div class="detail-answer">${this._fmtFecha(a.fecha_ingreso)}</div></div>
         <div class="detail-field"><div class="detail-question">Microchip</div><div class="detail-answer">${this._esc(a.microchip)||'—'}</div></div>
         <div class="detail-field"><div class="detail-question">Pasaporte n.º</div><div class="detail-answer">${this._esc(a.pasaporte)||'—'}</div></div>
+        <div class="detail-field"><div class="detail-question">N.º de referencia (Ayuntamiento)</div><div class="detail-answer">${this._esc(a.referencia)||'—'}</div></div>
         <div class="detail-field"><div class="detail-question">Marcas / señas</div><div class="detail-answer">${this._esc(a.marcas)||'—'}</div></div>
         <div class="detail-field"><div class="detail-question">Esterilizado/a</div><div class="detail-answer">${a.esterilizada?'Si':'No'}</div></div>
         <div class="detail-field"><div class="detail-question">Vacunas</div><div class="detail-answer">${this._esc(a.vacunas)||'—'}</div></div>
@@ -10525,6 +10528,7 @@ const Dashboard = {
       tamano: val(c && c.animal_tamano, a && a.tamano),
       marcas: val(c && c.animal_marcas, a && a.marcas),
       pasaporte: val(c && c.animal_pasaporte, a && a.pasaporte),
+      referencia: val(c && c.animal_referencia, a && a.referencia),
       esterilizada: c && c.animal_esterilizada !== undefined && c.animal_esterilizada !== '' ? c.animal_esterilizada : (a ? a.esterilizada : ''),
       descripcion: val(c && c.animal_descripcion, a && a.descripcion)
     };
@@ -10546,6 +10550,7 @@ const Dashboard = {
         ${field('Nombre definitivo', a.nombre_definitivo)}
         ${field('Especie', a.especie)}
         ${field('N.º microchip', a.microchip)}
+        ${field('N.º de referencia', a.referencia)}
         ${field('Raza', a.raza)}
         ${field('Sexo', a.sexo)}
         ${field('Fecha de nacimiento', a.fecha_nacimiento ? this._fmtFecha(a.fecha_nacimiento) : '')}
@@ -12529,6 +12534,7 @@ const Dashboard = {
       c.edad = a.edad || '';
       c.animal_sexo = a.sexo || '';
       c.animal_microchip = a.microchip || '';
+      c.animal_referencia = a.referencia || '';
       c.animal_fecha_nacimiento = a.fecha_nacimiento || '';
       c.animal_peso = a.peso || '';
       c.animal_capa = a.capa || '';
@@ -12615,6 +12621,7 @@ const Dashboard = {
       edad: animal.edad || '',
       animal_sexo: animal.sexo || '',
       animal_microchip: animal.microchip || '',
+      animal_referencia: animal.referencia || '',
       fecha: this._hoyInput(),
       ciudad: sol.ciudad || 'Irún',
       donacion_adoptante: imp.donacion,
