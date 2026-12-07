@@ -102,11 +102,17 @@ const Dashboard = {
           }
         }
       });
-      // Fase 1: refresco ligero del listado de animales al volver a la pestaña.
+      // Fase 1: refresco ligero de listados al volver a la pestaña.
+      const _refreshListasVisibles = () => {
+        this._onAnimalesVisibilityRefresh();
+        this._onFamiliasVisibilityRefresh();
+        this._onAdopcionesVisibilityRefresh();
+        this._onAcogidasCasosVisibilityRefresh();
+      };
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') this._onAnimalesVisibilityRefresh();
+        if (document.visibilityState === 'visible') _refreshListasVisibles();
       });
-      window.addEventListener('focus', () => this._onAnimalesVisibilityRefresh());
+      window.addEventListener('focus', _refreshListasVisibles);
     }
   },
 
@@ -1147,13 +1153,16 @@ const Dashboard = {
     h('animales', 'animales');
     if (this._cached && this._cached.animales) this._animalesLastLoadAt = Date.now();
     h('familias', 'familias');
+    if (this._cached && this._cached.familias) this._familiasLastLoadAt = Date.now();
     h('actividad', 'actividad');
     h('candidaturas', 'candidaturas');
     h('acogidas', 'acogidas');
+    if (this._cached && this._cached.acogidas) this._acogidasLastLoadAt = Date.now();
     h('contratos', 'contratos');
     h('blacklist', 'blacklist');
     h('socios', 'socios');
     h('adopciones', 'adopciones');
+    if (this._cached && this._cached.adopciones) this._adopcionesLastLoadAt = Date.now();
     h('grupos', 'grupos');
     h('apadrinamientos', 'apadrinamientos');
     h('gastos', 'gastos');
@@ -1447,6 +1456,9 @@ const Dashboard = {
     if (sinId.length) console.warn('Registros sin id en ' + key + ': ' + sinId.length + ' (no se pueden editar; revisa la cabecera id en la hoja)');
     this._loaded[key] = true;
     if (key === 'animales') this._animalesLastLoadAt = Date.now();
+    if (key === 'familias') this._familiasLastLoadAt = Date.now();
+    if (key === 'adopciones') this._adopcionesLastLoadAt = Date.now();
+    if (key === 'acogidas') this._acogidasLastLoadAt = Date.now();
     if (key === 'recordatorios') this._scheduleTopbarAlerts();
     return this[key];
   },
@@ -8028,10 +8040,11 @@ const Dashboard = {
     this.showInfoModal(a.nombre || 'Foto', `<img class="modal-foto" src="${this._esc(grande)}" alt="${alt}" loading="lazy" decoding="async"${fb}>`);
   },
 
-  _puedeRefrescarAnimales(opts) {
+  _puedeRefrescarLista(opts) {
     const o = opts || {};
     if (o.visible !== true) return false;
-    if (String(o.page || '') !== 'animales') return false;
+    const allowed = Array.isArray(o.allowedPages) ? o.allowedPages : [];
+    if (allowed.length && !allowed.includes(String(o.page || ''))) return false;
     if (o.hasForm) return false;
     if (o.hasModal) return false;
     if (o.guardando) return false;
@@ -8044,6 +8057,11 @@ const Dashboard = {
     return true;
   },
 
+  _puedeRefrescarAnimales(opts) {
+    const o = opts || {};
+    return this._puedeRefrescarLista(Object.assign({}, o, { allowedPages: ['animales'] }));
+  },
+
   _animalesListaVisible() {
     const page = (typeof App !== 'undefined' && App.currentPage) || '';
     if (page !== 'animales') return false;
@@ -8053,6 +8071,52 @@ const Dashboard = {
     const lc = el.querySelector('.page-list-container');
     if (lc && lc.classList && typeof lc.classList.contains === 'function' && lc.classList.contains('hidden')) return false;
     return true;
+  },
+
+  _listaVisible(page) {
+    const el = document.getElementById('page-' + page);
+    if (!el || !el.classList || typeof el.classList.contains !== 'function' || !el.classList.contains('active')) return false;
+    if (typeof el.querySelector !== 'function') return true;
+    const lc = el.querySelector('.page-list-container');
+    if (lc && lc.classList && typeof lc.classList.contains === 'function' && lc.classList.contains('hidden')) return false;
+    return true;
+  },
+
+  _onListaVisibilityRefresh(key, allowedPages, lastLoadProp, renderFn, permPage) {
+    try {
+      const visible = !document.visibilityState || document.visibilityState === 'visible';
+      const page = (typeof App !== 'undefined' && App.currentPage) || '';
+      const q = (typeof document.querySelector === 'function') ? document.querySelector.bind(document) : () => null;
+      const ok = this._puedeRefrescarLista({
+        visible,
+        page,
+        allowedPages,
+        hasForm: !!q('.form-card'),
+        hasModal: !!q('.modal-overlay.active'),
+        guardando: !!q('[data-guardando="1"]'),
+        puedeAcceder: (typeof this.puedeAccederPagina === 'function') ? this.puedeAccederPagina(permPage || key) : true,
+        pendingCount: (typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds(key).size : 0,
+        lastLoad: this[lastLoadProp] || 0,
+        now: Date.now(),
+        threshold: 300000
+      });
+      if (!ok || !this._listaVisible(page)) return;
+      const el = document.getElementById('page-' + page);
+      if (!el) return;
+      renderFn.call(this, el, true).catch(err => console.warn('Refresh ' + key + ':', err));
+    } catch (err) { console.warn('Visibility refresh ' + key + ':', err); }
+  },
+
+  _onFamiliasVisibilityRefresh() {
+    this._onListaVisibilityRefresh('familias', ['acogidas-familias'], '_familiasLastLoadAt', this.renderAcogidas, 'acogidas');
+  },
+
+  _onAdopcionesVisibilityRefresh() {
+    this._onListaVisibilityRefresh('adopciones', ['adopciones-activas', 'adopciones-historicas', 'adopciones-anuladas'], '_adopcionesLastLoadAt', this.renderAdopciones, 'adopciones');
+  },
+
+  _onAcogidasCasosVisibilityRefresh() {
+    this._onListaVisibilityRefresh('acogidas', ['acogidas-activas', 'acogidas-historicas', 'acogidas-anuladas'], '_acogidasLastLoadAt', this.renderAcogidasActivas, 'acogidas');
   },
 
   _onAnimalesVisibilityRefresh() {
@@ -8364,9 +8428,10 @@ const Dashboard = {
   },
 
   // ==================== ACOGIDAS CRUD ====================
-  async renderAcogidas(el) {
+  async renderAcogidas(el, forceRefresh) {
+    const force = forceRefresh === true;
     await Promise.all([
-      this._loadList('familias', () => API.getFamilias()),
+      this._loadList('familias', () => API.getFamilias(), force),
       this._loadList('animales', () => API.getAnimales())
     ]);
     const filter = this._currentFosterFilter;
@@ -8463,13 +8528,19 @@ const Dashboard = {
     };
     try {
       if (isEdit) {
-        await API.updateFamilia(id, data);
-        Object.assign(existing, data);
+        const res = await API.updateFamilia(id, data);
+        const fresh = (res && res.data) ? res.data : data;
+        if (existing) Object.assign(existing, fresh);
+        else if (fresh) this.familias.push(fresh);
       } else {
         // Id generado aquí para que el backend deduplice por id (upsert).
         data.id = 'fam_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const res = await API.createFamilia(data);
-        if (res.data) this.familias.push(res.data);
+        const fresh = (res && res.data) ? res.data : data;
+        const ex = this._byId(this.familias, fresh && fresh.id ? fresh.id : data.id);
+        if (ex) Object.assign(ex, fresh || {});
+        else if (fresh) this.familias.push(fresh);
+        id = (fresh && fresh.id) ? fresh.id : id;
       }
     } catch (err) {
       this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
@@ -8478,8 +8549,14 @@ const Dashboard = {
     }
     finGuardar();
     this.cancelForm('acogidas-familias');
+    const familiasPage = document.getElementById('page-acogidas-familias');
+    const hasQsFam = !!(familiasPage && typeof familiasPage.querySelector === 'function');
+    const lcFam = hasQsFam ? familiasPage.querySelector('.page-list-container') : null;
+    const isActiveFam = !!(familiasPage && familiasPage.classList && typeof familiasPage.classList.contains === 'function' && familiasPage.classList.contains('active'));
+    const listVisibleFam = !!familiasPage && isActiveFam && (!lcFam || !(lcFam.classList && typeof lcFam.classList.contains === 'function' && lcFam.classList.contains('hidden')));
+    if (listVisibleFam) { try { await this.renderAcogidas(familiasPage, false); } catch (e) { console.warn('Re-render familias:', e); } }
     if (isEdit) this.viewFosterFamily(id);
-    else this.renderAcogidas(document.getElementById('page-acogidas-familias'));
+    else if (!listVisibleFam) this.renderAcogidas(familiasPage);
     this.showSnackbar(isEdit ? 'Familia actualizada' : 'Familia creada', 'success');
   },
 
@@ -8761,17 +8838,17 @@ const Dashboard = {
     </div>`;
   },
 
-  async renderAcogidasActivas(el) {
+  async renderAcogidasActivas(el, forceRefresh) {
     const id = el && el.id;
     const modo = id === 'page-acogidas-historicas' ? 'historicas' : id === 'page-acogidas-anuladas' ? 'anuladas' : 'activas';
-    return this.renderAcogidasLista(el, modo);
+    return this.renderAcogidasLista(el, modo, forceRefresh === true);
   },
 
-  async renderAcogidasLista(el, modo) {
+  async renderAcogidasLista(el, modo, force) {
     await Promise.all([
       this._loadList('animales', () => API.getAnimales()),
       this._loadList('familias', () => API.getFamilias()),
-      this._loadListBestEffort('acogidas', () => API.getAcogidas()),
+      this._loadListBestEffort('acogidas', () => API.getAcogidas(), force),
       this._loadListBestEffort('contratos', () => API.getContratos())
     ]);
     const cfg = {
@@ -9679,15 +9756,15 @@ const Dashboard = {
   },
 
   // ==================== ADOPCIONES CRUD ====================
-  async renderAdopciones(el) {
+  async renderAdopciones(el, forceRefresh) {
     const id = el && el.id;
     const modo = id === 'page-adopciones-historicas' ? 'historicos' : id === 'page-adopciones-anuladas' ? 'anulados' : 'activos';
-    return this.renderAdopcionesLista(el, modo);
+    return this.renderAdopcionesLista(el, modo, forceRefresh === true);
   },
 
-  async renderAdopcionesLista(el, modo) {
+  async renderAdopcionesLista(el, modo, force) {
     await Promise.all([
-      this._loadList('adopciones', () => API.getAdopciones()),
+      this._loadList('adopciones', () => API.getAdopciones(), force),
       this._ensureListas(['contratos', 'animales'])
     ]);
     const cfg = {
@@ -10040,18 +10117,22 @@ const Dashboard = {
     try {
       if (isEdit) {
         const prevAnimal = (this._byId(this.adopciones, id) || {}).animal_id || '';
-        await API.updateAdopcion(id, data);
-        const item = this._byId(this.adopciones, id); if (item) Object.assign(item, data);
+        const resAd = await API.updateAdopcion(id, data);
+        const freshAd = (resAd && resAd.data) ? resAd.data : data;
+        const item = this._byId(this.adopciones, id); if (item) Object.assign(item, freshAd); else if (freshAd) this.adopciones.push(freshAd);
         if (prevAnimal !== (data.animal_id || '')) {
           await this._liberarAnimal(prevAnimal, id);
           if (data.animal_id) await this._reservarAnimal(data.animal_id, id);
         }
       } else {
         const res = await API.createAdopcion(data);
-        if (res.data) {
-          this.adopciones.push(res.data);
-          if (data.animal_id) await this._reservarAnimal(data.animal_id, res.data.id);
-        }
+        const fresh = (res && res.data) ? res.data : data;
+        const ex = this._byId(this.adopciones, fresh && fresh.id ? fresh.id : null);
+        if (ex) Object.assign(ex, fresh || {});
+        else if (fresh) this.adopciones.push(fresh);
+        const newId = (fresh && fresh.id) ? fresh.id : id;
+        if (data.animal_id) await this._reservarAnimal(data.animal_id, newId);
+        id = newId;
       }
     } catch (err) {
       this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err));
@@ -10060,8 +10141,14 @@ const Dashboard = {
     }
     finGuardar();
     this.cancelForm('adopciones-activas');
+    const adopcionesPage = document.getElementById('page-' + ((typeof App !== 'undefined' && App.currentPage) || 'adopciones-activas'));
+    const hasQsAd = !!(adopcionesPage && typeof adopcionesPage.querySelector === 'function');
+    const lcAd = hasQsAd ? adopcionesPage.querySelector('.page-list-container') : null;
+    const isActiveAd = !!(adopcionesPage && adopcionesPage.classList && typeof adopcionesPage.classList.contains === 'function' && adopcionesPage.classList.contains('active'));
+    const listVisibleAd = !!adopcionesPage && isActiveAd && (!lcAd || !(lcAd.classList && typeof lcAd.classList.contains === 'function' && lcAd.classList.contains('hidden')));
+    if (listVisibleAd) { try { await this.renderAdopciones(adopcionesPage, false); } catch (e) { console.warn('Re-render adopciones:', e); } }
     if (isEdit) this.viewAdopcion(id, { page: 'adopciones-activas' });
-    else this.renderAdopciones(document.getElementById('page-adopciones-activas'));
+    else if (!listVisibleAd) this.renderAdopciones(adopcionesPage || document.getElementById('page-adopciones-activas'));
     this.showSnackbar(isEdit ? 'Adopcion actualizada' : 'Adopcion creada', 'success');
   },
 
