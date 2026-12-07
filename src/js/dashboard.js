@@ -113,6 +113,18 @@ const Dashboard = {
         if (document.visibilityState === 'visible') _refreshListasVisibles();
       });
       window.addEventListener('focus', _refreshListasVisibles);
+
+      // Refresco periódico del listado de animales cada 5 min mientras la
+      // pestaña está visible; se pausa automáticamente al ocultarse.
+      if (!this._animalesRefreshTimer) {
+        this._animalesRefreshTimer = setInterval(() => {
+          if (document.visibilityState !== 'visible') return;
+          this._onAnimalesVisibilityRefresh();
+        }, 300000);
+      }
+      window.addEventListener('beforeunload', () => {
+        if (this._animalesRefreshTimer) { clearInterval(this._animalesRefreshTimer); this._animalesRefreshTimer = null; }
+      });
     }
   },
 
