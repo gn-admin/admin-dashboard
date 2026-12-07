@@ -8117,17 +8117,6 @@ const Dashboard = {
     return this._puedeRefrescarLista(Object.assign({}, o, { allowedPages: ['animales'] }));
   },
 
-  _animalesListaVisible() {
-    const page = (typeof App !== 'undefined' && App.currentPage) || '';
-    if (page !== 'animales') return false;
-    const el = document.getElementById('page-animales');
-    if (!el || !el.classList || typeof el.classList.contains !== 'function' || !el.classList.contains('active')) return false;
-    if (typeof el.querySelector !== 'function') return true;
-    const lc = el.querySelector('.page-list-container');
-    if (lc && lc.classList && typeof lc.classList.contains === 'function' && lc.classList.contains('hidden')) return false;
-    return true;
-  },
-
   _listaVisible(page) {
     const el = document.getElementById('page-' + page);
     if (!el || !el.classList || typeof el.classList.contains !== 'function' || !el.classList.contains('active')) return false;
@@ -8175,28 +8164,7 @@ const Dashboard = {
   },
 
   _onAnimalesVisibilityRefresh() {
-    try {
-      const visible = !document.visibilityState || document.visibilityState === 'visible';
-      const page = (typeof App !== 'undefined' && App.currentPage) || '';
-      const q = (typeof document.querySelector === 'function') ? document.querySelector.bind(document) : () => null;
-      const ok = this._puedeRefrescarAnimales({
-        visible,
-        page,
-        hasForm: !!q('.form-card'),
-        hasModal: !!q('.modal-overlay.active'),
-        guardando: !!document.querySelector('[data-guardando="1"]'),
-        puedeAcceder: (typeof this.puedeAccederPagina === 'function') ? this.puedeAccederPagina('animales') : true,
-        pendingCount: (typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds('animales').size : 0,
-        lastLoad: this._animalesLastLoadAt || 0,
-        now: Date.now(),
-        // 5 min: evita presionar el backend de Google Apps Script (cuotas de ejecución/URL fetch).
-        threshold: 300000
-      });
-      if (!ok || !this._animalesListaVisible()) return;
-      const el = document.getElementById('page-animales');
-      if (!el) return;
-      this.renderAnimales(el, 'delta').catch(err => console.warn('Refresh animales:', err));
-    } catch (err) { console.warn('Visibility refresh animales:', err); }
+    this._onListaVisibilityRefresh('animales', ['animales'], '_animalesLastLoadAt', this.renderAnimales, 'animales', 'delta');
   },
 
   async viewAnimal(id, opts) {
