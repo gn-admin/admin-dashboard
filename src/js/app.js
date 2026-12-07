@@ -362,8 +362,24 @@ const App = {
   // chevron solo despliega la lista. El estado se conserva entre sesiones.
   initSidebarGroups() {
     let collapsed = [];
-    try { collapsed = JSON.parse(localStorage.getItem('gn_sidebar_groups') || '[]'); } catch {}
-    document.querySelectorAll('.sidebar-group[data-group]').forEach(group => {
+    let sembrado = false;
+    try { sembrado = localStorage.getItem('gn_sidebar_groups_seeded') === '1'; } catch {}
+    try { collapsed = JSON.parse(localStorage.getItem('gn_sidebar_groups') || '[]'); } catch { collapsed = []; }
+    if (!Array.isArray(collapsed)) collapsed = [];
+    const grupos = [...document.querySelectorAll('.sidebar-group[data-group]')];
+    // Primera visita: el menú arranca plegado salvo el grupo de la página
+    // abierta. Con los cinco grupos desplegados (unas 35 filas) había que
+    // hacer scroll para llegar a Socios, Voluntariado o Reportes.
+    if (!sembrado) {
+      const pagina = String(location.hash || '').replace('#', '');
+      const activo = grupos.find(g => [...g.querySelectorAll('.sidebar-link--child')].some(l => l.dataset.page === pagina));
+      collapsed = grupos.map(g => g.dataset.group).filter(k => !activo || k !== activo.dataset.group);
+      try {
+        localStorage.setItem('gn_sidebar_groups', JSON.stringify(collapsed));
+        localStorage.setItem('gn_sidebar_groups_seeded', '1');
+      } catch {}
+    }
+    grupos.forEach(group => {
       const key = group.dataset.group;
       const toggle = group.querySelector('[data-group-toggle]');
       const isCollapsed = collapsed.includes(key);
@@ -449,17 +465,26 @@ const App = {
       const key = group.dataset.group;
       const hasChild = [...group.querySelectorAll('.sidebar-link--child')].some(l => l.dataset.page === p);
       group.classList.toggle('is-active', p === key || hasChild);
-      // Al entrar en una subpagina, el grupo se abre para que se vea donde estas.
+      // Al entrar en una subpagina, su grupo se abre y los demas se pliegan:
+      // el menu se mantiene corto y el foco queda donde estas.
       if (!hasChild) return;
+      document.querySelectorAll('.sidebar-group[data-group]').forEach(otro => {
+        if (otro === group) return;
+        otro.classList.add('collapsed');
+        otro.querySelector('[data-group-toggle]')?.setAttribute('aria-expanded', 'false');
+      });
       group.classList.remove('collapsed');
       group.querySelector('[data-group-toggle]')?.setAttribute('aria-expanded', 'true');
       let collapsed = [];
       try { collapsed = JSON.parse(localStorage.getItem('gn_sidebar_groups') || '[]'); } catch {}
-      const i = collapsed.indexOf(key);
-      if (i !== -1) {
-        collapsed.splice(i, 1);
-        try { localStorage.setItem('gn_sidebar_groups', JSON.stringify(collapsed)); } catch {}
-      }
+      if (!Array.isArray(collapsed)) collapsed = [];
+      document.querySelectorAll('.sidebar-group[data-group]').forEach(otro => {
+        const k = otro.dataset.group;
+        const i = collapsed.indexOf(k);
+        if (k === key && i !== -1) collapsed.splice(i, 1);
+        if (k !== key && i === -1) collapsed.push(k);
+      });
+      try { localStorage.setItem('gn_sidebar_groups', JSON.stringify(collapsed)); } catch {}
     });
   },
 

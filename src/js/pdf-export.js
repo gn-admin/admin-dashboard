@@ -425,9 +425,8 @@ const PdfExport = {
 
     const fecha = this._fmtFecha(cv.fecha || this._hoy());
     // Sello real de la asociación (el mismo que lleva el papel), no un sello
-    // dibujado con CSS. Si la entidad ha subido otro, manda el suyo.
-    // La firma que aparece en el DOCX de la asociación es la firma por
-    // defecto. Solo se sustituye si el formulario guarda otra firma expresa.
+    // dibujado con CSS. La firma del DOCX es la fija; solo se conserva una
+    // firma expresa de un contrato antiguo. Los nuevos guardan entidad_firma vacío.
     const firmaEntidad = firmaValida(cv.entidad_firma)
       || this._assetUrl('assets/contratos/firma-nebak.jpg');
     const logoEntidad = this._assetUrl('assets/contratos/logo-nebak-horizontal.jpg');

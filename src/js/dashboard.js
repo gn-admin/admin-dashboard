@@ -1681,6 +1681,15 @@ const Dashboard = {
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   },
 
+  // Une varios datos de una ficha con «·» sin dejar separadores sueltos cuando
+  // falta alguno (p. ej. «COMUN ·  · Hembra»). Cada parte se escapa ya.
+  _meta(...partes) {
+    return partes
+      .filter(p => p !== null && p !== undefined && String(p).trim() !== '')
+      .map(p => this._esc(p))
+      .join(' &middot; ');
+  },
+
   // Bloquea el scroll del body mientras hay modales abiertos (contador para
   // apilar). Sin esto, en movil se puede hacer scroll del fondo tras el modal.
   _modalScrollLock(open) {
@@ -1823,12 +1832,14 @@ const Dashboard = {
         if (res && typeof res.catch === 'function') {
           res.catch((err) => {
             console.error('Submit delegado fallido:', action, err);
-            this._snackErr(err, 'No se pudo completar la acci\u00f3n');
+            try { if (form._finGuardar) form._finGuardar(); } catch (e) { /* ya liberado */ }
+            this._snackErr(err, 'No se pudo completar la acción');
           });
         }
       } catch (err) {
         console.error('Submit delegado fallido:', action, err);
-        this._snackErr(err, 'No se pudo completar la acci\u00f3n');
+        try { if (form._finGuardar) form._finGuardar(); } catch (e) { /* ya liberado */ }
+        this._snackErr(err, 'No se pudo completar la acción');
       }
     });
     document.addEventListener('change', (e) => {
@@ -2898,7 +2909,18 @@ const Dashboard = {
           <div class="dash-actions">${this._adopcionAvisosHtml(adopcionAvisos)}</div>
         </section>` : ''}
 
-        ${showTesoreriaPanel ? `<section class="dash-panel">
+        ${showRecent ? `<section class="dash-panel dash-panel--wide">
+          <header class="dash-panel-head">
+            <div>
+              <h3 class="dash-panel-title">Solicitudes recientes</h3>
+              <p class="dash-panel-sub">Últimas entradas de las encuestas</p>
+            </div>
+            <a class="dash-panel-link" href="#encuestas">Ver todas ${Icons.chevronRight}</a>
+          </header>
+          <div class="dash-recent">${this._recentListHtml()}</div>
+        </section>` : ''}
+
+        ${showTesoreriaPanel ? `<section class="dash-panel${showRecent ? '' : ' dash-panel--full'}">
           <header class="dash-panel-head">
             <div>
               <h3 class="dash-panel-title">Tesorería del mes</h3>
@@ -2911,7 +2933,7 @@ const Dashboard = {
             ${(showDonaciones || isAdmin) ? `<div class="dash-money-row dash-money-row--total"><span class="dash-money-label">Balance</span><span class="dash-money-value ${balance >= 0 ? 'dash-money-value--pos' : 'dash-money-value--neg'}">${euro(balance)}</span></div>` : (!showDonaciones && showAlmacen ? `<div class="dash-money-row"><span class="dash-money-label">Acceso</span><span class="dash-money-value">Almacén disponible</span></div>` : '')}
           </div>
           ${quickLinks.length ? `<div class="dash-quick">${quickLinks.join('')}</div>` : ''}
-        </section>` : (quickLinks.length ? `<section class="dash-panel">
+        </section>` : (quickLinks.length ? `<section class="dash-panel dash-panel--full">
           <header class="dash-panel-head">
             <div>
               <h3 class="dash-panel-title">Accesos rápidos</h3>
@@ -2920,17 +2942,6 @@ const Dashboard = {
           </header>
           <div class="dash-quick">${quickLinks.join('')}</div>
         </section>` : '')}
-
-        ${showRecent ? `<section class="dash-panel dash-panel--full">
-          <header class="dash-panel-head">
-            <div>
-              <h3 class="dash-panel-title">Solicitudes recientes</h3>
-              <p class="dash-panel-sub">Últimas entradas de las encuestas</p>
-            </div>
-            <a class="dash-panel-link" href="#encuestas">Ver todas ${Icons.chevronRight}</a>
-          </header>
-          <div class="dash-recent">${this._recentListHtml()}</div>
-        </section>` : ''}
       </div>`;
   },
 
@@ -3264,15 +3275,26 @@ const Dashboard = {
     const unit = o.unit || 'solicitud';
     const plural = o.plural || (unit === 'solicitud' ? 'solicitudes' : unit + 's');
     const label = o.label || 'Solicitudes de los ultimos 12 meses';
-    const W = 560, H = 210, P = 16;
+    const W = 580, H = 220, L = 42, R = 12, T = 12, B = 16;
     const max = Math.max(...buckets.map(b => b.count), 1);
-    const x = i => buckets.length > 1 ? P + i * (W - 2 * P) / (buckets.length - 1) : W / 2;
-    const y = n => H - P - (n / max) * (H - 2 * P);
+    // Tope redondo y múltiplo de 4: las cuatro marcas intermedias caen en
+    // cifras enteras (12, 9, 6, 3, 0) en vez de 5, 4, 3, 1, 0.
+    const tope = max <= 4 ? max : Math.ceil(max / 4) * 4;
+    const x = i => buckets.length > 1 ? L + i * (W - L - R) / (buckets.length - 1) : (L + W - R) / 2;
+    const y = n => H - B - (n / tope) * (H - T - B);
     const pts = buckets.map((b, i) => `${x(i).toFixed(1)},${y(b.count).toFixed(1)}`).join(' ');
-    const area = `${P},${H - P} ${pts} ${W - P},${H - P}`;
-    const grid = [0.25, 0.5, 0.75, 1].map(f => {
-      const gy = (H - P - f * (H - 2 * P)).toFixed(1);
-      return `<line class="dash-chart-grid" x1="${P}" x2="${W - P}" y1="${gy}" y2="${gy}"/>`;
+    const area = `${L},${H - B} ${pts} ${W - R},${H - B}`;
+    // Rejilla con su valor al margen izquierdo. Se redondea y se omiten los
+    // repetidos para no apilar dos cifras idénticas.
+    const vistos = new Set();
+    const pasos = tope % 4 === 0 ? [1, 0.75, 0.5, 0.25, 0] : [1, 0];
+    const grid = pasos.map(f => {
+      const gy = (H - B - f * (H - T - B)).toFixed(1);
+      const valor = Math.round(tope * f);
+      const repetido = vistos.has(valor);
+      vistos.add(valor);
+      const rotulo = repetido ? '' : `<text class="dash-chart-ytick" x="${L - 9}" y="${gy}" text-anchor="end" dominant-baseline="middle">${valor}</text>`;
+      return `<line class="dash-chart-grid" x1="${L}" x2="${W - R}" y1="${gy}" y2="${gy}"/>${rotulo}`;
     }).join('');
     return `<div class="dash-chart-wrap"><svg class="dash-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${this._esc(label)}">
       <defs><linearGradient id="dashAreaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1FC95B" stop-opacity="0.35"/><stop offset="100%" stop-color="#1FC95B" stop-opacity="0"/></linearGradient></defs>
@@ -3282,7 +3304,7 @@ const Dashboard = {
       ${buckets.map((b, i) => `<circle class="dash-chart-dot" data-label="${this._esc(b.label)}" data-count="${b.count}" data-unit="${this._esc(unit)}" data-plural="${this._esc(plural)}" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="4.5" tabindex="0" role="button" aria-label="${this._esc(b.label)}: ${b.count} ${this._esc(b.count === 1 ? unit : plural)}" data-action="_chartTip" data-pass="el"><title>${this._esc(b.label)}: ${b.count}</title></circle>`).join('')}
     </svg>
     <div class="dash-chart-tooltip" id="dash-chart-tooltip" aria-live="polite"></div>
-    <div class="dash-chart-labels">${buckets.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
+    <div class="dash-chart-labels" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${buckets.length || 12},minmax(0,1fr))">${buckets.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
   </div>`;
   },
 
@@ -3291,13 +3313,20 @@ const Dashboard = {
   _multiChartSvg(series, opts) {
     const o = opts || {};
     const base = (series[0] && series[0].buckets) || [];
-    const W = 620, H = 230, P = 20;
+    const W = 620, H = 240, L = 42, R = 14, T = 14, B = 16;
     const max = Math.max(1, ...series.flatMap(s => (s.buckets || []).map(b => b.count)));
-    const x = i => base.length > 1 ? P + i * (W - 2 * P) / (base.length - 1) : W / 2;
-    const y = n => H - P - (n / max) * (H - 2 * P);
-    const grid = [0.25, 0.5, 0.75, 1].map(f => {
-      const gy = (H - P - f * (H - 2 * P)).toFixed(1);
-      return `<line class="dash-chart-grid" x1="${P}" x2="${W - P}" y1="${gy}" y2="${gy}"/>`;
+    const tope = max <= 4 ? max : Math.ceil(max / 4) * 4;
+    const x = i => base.length > 1 ? L + i * (W - L - R) / (base.length - 1) : (L + W - R) / 2;
+    const y = n => H - B - (n / tope) * (H - T - B);
+    const vistos = new Set();
+    const pasos = tope % 4 === 0 ? [1, 0.75, 0.5, 0.25, 0] : [1, 0];
+    const grid = pasos.map(f => {
+      const gy = (H - B - f * (H - T - B)).toFixed(1);
+      const valor = Math.round(tope * f);
+      const repetido = vistos.has(valor);
+      vistos.add(valor);
+      const rotulo = repetido ? '' : `<text class="dash-chart-ytick" x="${L - 9}" y="${gy}" text-anchor="end" dominant-baseline="middle">${valor}</text>`;
+      return `<line class="dash-chart-grid" x1="${L}" x2="${W - R}" y1="${gy}" y2="${gy}"/>${rotulo}`;
     }).join('');
     const lines = series.map(s => {
       const pts = s.buckets.map((b, i) => `${x(i).toFixed(1)},${y(b.count).toFixed(1)}`).join(' ');
@@ -3310,7 +3339,7 @@ const Dashboard = {
         ${grid}${lines}
       </svg>
       <div class="dash-chart-tooltip" id="dash-chart-tooltip" aria-live="polite"></div>
-      <div class="dash-chart-labels">${base.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
+      <div class="dash-chart-labels" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${base.length || 12},minmax(0,1fr))">${base.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
     </div>`;
   },
 
@@ -7020,7 +7049,7 @@ const Dashboard = {
             ${this._fotoSrc(a) ? `<div class="animal-card-img"><img loading="lazy" src="${this._esc(this._fotoSrc(a, 'w200'))}" alt="${this._esc(a.nombre)}" style="width:100%;height:100%;object-fit:cover"></div>` : `<div class="animal-card-img" style="display:flex;align-items:center;justify-content:center;background:${a.especie==='Perro'?'var(--primary-lighter)':'var(--info-light)'};color:${a.especie==='Perro'?'var(--primary-hover)':'var(--info)'}">${a.especie==='Perro'?Icons.dog:(a.especie==='Gato'?Icons.cat:Icons.paw)}</div>`}
             <div class="animal-card-body">
               <div class="animal-card-name">${this._esc(a.nombre)}</div>
-              <div class="animal-card-breed">${this._esc(a.raza)} &middot; ${this._esc(a.edad)} &middot; ${this._esc(a.sexo)}</div>
+              <div class="animal-card-breed">${this._meta(a.raza, a.edad, a.sexo)}</div>
               <div class="animal-card-pills">${this._esAyuntamiento(a)?`<span class="origen-badge" title="Procede del Ayuntamiento de Irun" aria-label="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>`:''}${this._esPrioritario(a)?`<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>`:''}<span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span></div>
               ${(!enBloque && a.grupo && a.grupo_id)?`<div class="animal-group-badge" role="button" tabindex="0" style="cursor:pointer" data-action="viewGrupo" data-arg0="${a.grupo_id}" data-stop-propagation="1" title="Ver grupo">${Icons.users} ${this._esc(a.grupo)} · ${this._grupoSize(a.grupo_id)}</div>`:''}
             </div>
@@ -8293,7 +8322,7 @@ const Dashboard = {
             <div class="response-avatar" style="background:var(--info-light);color:var(--info)">${this._esc(String(f.nombre).charAt(0))}</div>
             <div class="response-info">
               <div class="response-name">${this._esc(f.nombre)} <span class="estado-badge ${capacidadDe(f)==='Libre'?'en_proceso':'pendiente'}">${this._esc(capacidadDe(f))}</span></div>
-              <div class="response-email">${this._esc(f.email)} &middot; ${this._esc(f.especialidad)} &middot; ${this._esc(f.ubicacion)}</div>
+              <div class="response-email">${this._meta(f.email, f.especialidad, f.ubicacion)}</div>
             </div>
             <div class="response-date">${f.animales_actuales}/${f.max_capacity}</div>
           </div>
@@ -10562,6 +10591,28 @@ const Dashboard = {
     </div>`;
   },
 
+  // Vista previa sencilla de una foto elegida en un formulario. La usan las
+  // fichas de animal, grupo y socio; antes no existía y el `data-change`
+  // apuntaba a un método inexistente, así que elegir una foto no hacía nada.
+  _previewFoto(input, previewId) {
+    const preview = this._el(previewId);
+    if (!preview || !input || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    if (file.type && !/^image\//.test(file.type)) {
+      this.showSnackbar('Selecciona un archivo de imagen', 'warning');
+      input.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const src = String(e.target.result || '').replace(/"/g, '&quot;');
+      if (!src) return;
+      preview.innerHTML = `<img src="${src}" alt="Vista previa de la foto" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary);object-fit:cover">`;
+    };
+    reader.onerror = () => this.showSnackbar('No se pudo leer la imagen', 'warning');
+    reader.readAsDataURL(file);
+  },
+
   _previewFotoAnimalContrato(input, previewId, chipId) {
     const preview = this._el(previewId);
     const chip = this._el(chipId);
@@ -10873,8 +10924,9 @@ const Dashboard = {
       ${firmaImg(c.f2_firma, 'Firma del tutor')}
       <b>${this._esc(c.f2_nombre)}</b><small>DNI ${this._esc(c.f2_dni || '—')}</small>
     </div>` : '';
-    const entidadFirma = firmaImg(c.entidad_firma, 'Firma de la entidad')
-      || (!tutor ? firmaImg(c.f2_firma, 'Firma de la entidad') : '');
+    // La firma de la entidad es fija en el PDF; solo se conserva una firma
+    // expresa antigua si el contrato ya la traía.
+    const entidadFirma = firmaImg(c.entidad_firma, 'Firma de la entidad');
     const entidadBlock = `<div class="contrato-doc-firma">
       <div class="contrato-doc-firma-label">Firma Asociación</div>
       ${entidadFirma}
@@ -12167,14 +12219,6 @@ const Dashboard = {
             </div>
 
             <label class="contrato-acepta"><input type="checkbox" id="ct-acepta" required><span>He leído y acepto la <a href="#" class="contrato-link" data-action="showTerminosAdopcion" data-arg0="${adopcionId}" data-stop-propagation="1">hoja de estipulaciones</a> del contrato de adopción.</span></label>
-            <div class="detail-section" style="margin-top:6px"><div class="detail-section-title">Firma de la entidad</div>
-              <div class="detail-section-note">Por defecto se usa la firma manuscrita que aparece en el documento. Puedes subir otra imagen o firmar a mano.</div>
-              <div class="contrato-firma-opciones">
-                <div class="contrato-firma-default"><img src="assets/contratos/firma-nebak.jpg" alt="Firma de la asociación"><span>Firma del documento (por defecto)</span></div>
-                <div class="form-group"><label for="ct-firma-archivo">Usar otra firma (imagen)</label><input type="file" id="ct-firma-archivo" accept="image/*" data-change="_previewFirmaEntidad" data-cpass="el"><div id="ct-firma-archivo-preview" class="contrato-firma-preview"></div><div class="form-hint">Si no subes ninguna, el contrato lleva la firma manuscrita del documento.</div></div>
-              </div>
-              <div class="form-group"><label><input type="checkbox" id="ct-firma-entidad" data-change="_toggleEntidadFirma" data-cpass="checked"> Firmar a mano (sustituye la firma del documento)</label><canvas id="entidad-firma" width="560" height="200" style="width:100%;border:1px dashed var(--gray-300);border-radius:8px;background:var(--white);touch-action:none;display:none;margin-top:6px" aria-label="Firma de la entidad"></canvas><button type="button" class="btn btn-sm btn-outline-green" style="margin-top:6px;display:none" id="entidad-firma-clear" data-action="_clearFirmaCanvas" data-arg0="entidad-firma">Limpiar firma</button></div>
-            </div>
             <label class="contrato-acepta"><input type="checkbox" id="ct-enviar" checked><span>Enviar una copia por email al adoptante y a Grupo Nebak al firmar.</span></label>
             <div class="contrato-actions" style="flex-wrap:wrap;gap:8px">
               <button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button>
@@ -12198,7 +12242,6 @@ const Dashboard = {
     this._setupFirmaCanvas('f1-firma');
     this._setupFirmaCanvas('f2-firma');
     this._contratoPreviewP = p;
-    this._contratoFirmaArchivo = '';
     this._contratoAnimalFotoPreview = '';
     this._programarContratoPreview(0);
     const form = body.querySelector('.contrato-form-pane');
@@ -12206,7 +12249,7 @@ const Dashboard = {
       form.addEventListener('input', () => this._programarContratoPreview());
       form.addEventListener('change', () => this._programarContratoPreview());
     }
-    ['f1-firma', 'f2-firma', 'entidad-firma'].forEach((id) => {
+    ['f1-firma', 'f2-firma'].forEach((id) => {
       const cv = document.getElementById(id);
       if (!cv) return;
       ['mouseup', 'pointerup', 'touchend'].forEach((ev) => cv.addEventListener(ev, () => this._programarContratoPreview(0)));
@@ -12277,7 +12320,6 @@ const Dashboard = {
       f2_telefono: tutorActivo ? v('f2-telefono') : '',
       f2_rol: tutorActivo ? 'Tutor' : '',
       f2_firma: tutorActivo ? this._firmaCanvasValue('f2-firma') : '',
-      entidad_firma: this._contratoFirmaArchivo || (checked('ct-firma-entidad') ? this._firmaCanvasValue('entidad-firma') : ''),
       adoptante_mayor_65: r65Activo ? '1' : '',
       responsable_nombre: r65Activo ? v('r65-nombre') : '',
       responsable_dni: r65Activo ? v('r65-dni') : '',
@@ -12298,19 +12340,6 @@ const Dashboard = {
     } catch (err) {
       frame.srcdoc = '<!DOCTYPE html><html lang="es"><body style="font:13px Arial;padding:24px;color:#b91c1c">No se pudo generar la vista previa: ' + this._esc(this._errMsg(err)) + '</body></html>';
     }
-  },
-
-  _previewFirmaEntidad(input) {
-    const file = input && input.files && input.files[0];
-    if (!file) { this._contratoFirmaArchivo = ''; this._programarContratoPreview(0); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      this._contratoFirmaArchivo = String(reader.result || '');
-      const box = document.getElementById('ct-firma-archivo-preview');
-      if (box) box.innerHTML = `<img src="${this._contratoFirmaArchivo.replace(/"/g, '&quot;')}" alt="Firma alternativa">`;
-      this._programarContratoPreview(0);
-    };
-    reader.readAsDataURL(file);
   },
 
   // En escritorio el documento y el formulario conviven en dos paneles. En
@@ -12364,15 +12393,6 @@ const Dashboard = {
     if (this._contratoPreviewP) this._programarContratoPreview(0);
   },
 
-  _toggleEntidadFirma(show) {
-    const cv = document.getElementById('entidad-firma');
-    const btn = document.getElementById('entidad-firma-clear');
-    if (cv) cv.style.display = show ? '' : 'none';
-    if (btn) btn.style.display = show ? '' : 'none';
-    if (show) this._setupFirmaCanvas('entidad-firma');
-    else this._clearFirmaCanvas('entidad-firma');
-  },
-
   _toggleContratoTutor(show) {
     const sec = document.getElementById('contrato-tutor-section');
     if (sec) sec.style.display = show ? '' : 'none';
@@ -12392,7 +12412,6 @@ const Dashboard = {
     if (el.style.display === 'none') return;
     clearTimeout(this._contratoPreviewTimer);
     this._contratoPreviewP = null;
-    this._contratoFirmaArchivo = '';
     this._contratoAnimalFotoPreview = '';
     el.style.display = 'none';
     const shell = el.querySelector('.contrato-shell');
@@ -12421,12 +12440,6 @@ const Dashboard = {
     const f2Nombre = tutorActivo ? (document.getElementById('f2-nombre').value || '').trim() : '';
     if (tutorActivo && !f2Nombre) { this.showSnackbar('Indica el nombre del tutor o desmarca la opción de tutor', 'warning'); return; }
     const enviarCopia = !!(document.getElementById('ct-enviar') || {}).checked;
-    const firmaEntidadActiva = !!(document.getElementById('ct-firma-entidad') || {}).checked;
-    let entidadFirmaArchivo = this._contratoFirmaArchivo || '';
-    if (!entidadFirmaArchivo) {
-      const archivoFirma = ((document.getElementById('ct-firma-archivo') || {}).files || [])[0] || null;
-      if (archivoFirma) entidadFirmaArchivo = (await this._leerImagenContrato(archivoFirma, 900, 360, 0.9)) || '';
-    }
     const firma = async (id) => {
       const cv = document.getElementById(id);
       if (!cv) return '';
@@ -12461,7 +12474,7 @@ const Dashboard = {
       f2_telefono: tutorActivo ? document.getElementById('f2-telefono').value.trim() : '',
       f2_rol: tutorActivo ? 'Tutor' : '',
       f2_firma: tutorActivo ? await firma('f2-firma') : '',
-      entidad_firma: entidadFirmaArchivo || (firmaEntidadActiva ? await firma('entidad-firma') : ''),
+      entidad_firma: '',
       adoptante_mayor_65: (document.getElementById('ct-mayor-65') || {}).checked ? '1' : '',
       responsable_nombre: (document.getElementById('r65-nombre') || {}).value ? document.getElementById('r65-nombre').value.trim() : '',
       responsable_dni: (document.getElementById('r65-dni') || {}).value ? document.getElementById('r65-dni').value.trim() : '',
@@ -16291,12 +16304,18 @@ const Dashboard = {
     if (form && form.dataset) form.dataset.guardando = '1';
     this.showLoading();
     let done = false;
-    return () => {
+    const liberar = () => {
       if (done) return; done = true;
       if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = prev; }
       if (form && form.dataset) delete form.dataset.guardando;
+      if (form) delete form._finGuardar;
       this.hideLoading();
     };
+    // La delegación de submit usa esto si el handler async rechaza: así el
+    // botón no se queda en "Guardando..." para siempre aunque el handler no
+    // haya envuelto su await en try/catch/finally.
+    if (form) form._finGuardar = liberar;
+    return liberar;
   },
 
   showLoading() { document.getElementById('loading')?.classList.add('active'); },

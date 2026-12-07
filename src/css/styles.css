@@ -3529,38 +3529,7 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   background: #e5e7eb;
 }
 
-.contrato-firma-opciones {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  margin: 8px 0 12px;
-}
-
-.contrato-firma-default {
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-  padding: 8px;
-  border: 1px solid var(--gray-200);
-  border-radius: 10px;
-  background: var(--gray-50);
-  font-size: var(--text-xs);
-  color: var(--gray-600);
-  text-align: center;
-}
-
-.contrato-firma-default img,
-.contrato-firma-preview img {
-  max-width: 100%;
-  max-height: 54px;
-  object-fit: contain;
-}
-
-.contrato-firma-preview:empty { display: none; }
-
 @media (max-width: 720px) {
-  .contrato-firma-opciones { grid-template-columns: minmax(0, 1fr); }
   .contrato-doc-frame { min-height: 60vh; }
 }
 
@@ -3606,8 +3575,7 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   border-bottom: 3px solid var(--primary);
 }
 
-.contrato-doc-header img,
-.contrato-doc-header .contrato-doc-logo {
+.contrato-doc-header img {
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -3884,56 +3852,6 @@ html[data-theme="dark"] .contrato-pdf-name-box {
     height: 82px;
     flex-basis: 82px;
   }
-}
-
-.contrato-animal-resumen {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  border: 1px solid var(--gray-200);
-  border-radius: 10px;
-  background: var(--gray-50);
-}
-
-.contrato-animal-resumen-foto {
-  width: 64px;
-  height: 64px;
-  flex: 0 0 64px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border: 1px solid var(--gray-200);
-  border-radius: 8px;
-  background: var(--white);
-  color: var(--primary-hover);
-}
-
-.contrato-animal-resumen-foto img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.contrato-animal-resumen-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  font-size: var(--text-xs);
-  color: var(--gray-600);
-}
-
-.contrato-animal-resumen-info b {
-  font-size: var(--text-sm);
-  color: var(--gray-900);
-}
-
-.contrato-animal-resumen-info span {
-  overflow-wrap: anywhere;
 }
 
 /* Identidad del animal en contratos: foto y nombre sincronizados con la ficha. */
@@ -4657,11 +4575,6 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   overflow-wrap: anywhere;
 }
 
-.contrato-doc-firma-espacio {
-  height: 54px;
-  border-bottom: 1px solid var(--gray-400);
-}
-
 @media (max-width: 640px) {
   .acuerdo-preview {
     padding: 10px;
@@ -4806,14 +4719,6 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   max-height: 64px;
   margin: 6px 0 4px;
   object-fit: contain;
-}
-
-.contrato-doc-firma-linea {
-  min-height: 64px;
-  display: flex;
-  align-items: flex-end;
-  color: var(--gray-500);
-  font-size: var(--text-xs);
 }
 
 /* En movil el documento ocupa toda la pantalla y el formulario se oculta:
@@ -7145,7 +7050,21 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   color: var(--gray-400);
   text-align: center;
   white-space: nowrap;
-  overflow: hidden;
+  /* Sin recorte: en pantallas estrechas se ocultan las marcas pares y cada
+     etiqueta visible puede ocupar el hueco de la vecina sin pisar a nadie.
+     Con `overflow: hidden` «Ene 26» se leía como «Ene 2». */
+  overflow: visible;
+}
+
+/* Escala vertical del gráfico: cifras de referencia de la rejilla. */
+.dash-chart-ytick {
+  fill: var(--gray-400);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+@media (max-width: 767px) {
+  .dash-chart-ytick { font-size: 17px; }
 }
 
 /* Móvil: con 12 columnas cada etiqueta dispone de ~32 px y «Feb 26» se
@@ -8654,15 +8573,6 @@ body.pwa-modal-open {
 .dash-chart-dot:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 
-/* ===== CONTENIDO CENTRADO EN ESCRITORIO/TABLET ===== */
-@media (min-width: 768px) {
-  .main-content {
-    max-width: 1240px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
 /* ===== NOTAS CON AUTOR (LINEA TEMPORAL) ===== */
 .notas-count {
   display: inline-flex;
@@ -9550,12 +9460,13 @@ body.modal-open { overflow: hidden; }
   outline-offset: 2px;
 }
 
-/* content-visibility para rendimiento en listas largas */
-.response-card,
-.animal-card,
-.bl-card {
+/* content-visibility para rendimiento en listas muy largas (encuestas). Se
+   limita a la tarjeta de respuesta: en las fichas de animal o en la lista
+   negra el ahorro no compensa (el navegador deja en blanco lo que aún no ha
+   entrado en pantalla, y al imprimir o compartir la vista salían huecos). */
+.response-card {
   content-visibility: auto;
-  contain-intrinsic-size: 0 120px;
+  contain-intrinsic-size: auto 140px;
 }
 
 /* Tooltip en rail de sidebar (tablet) */
@@ -12009,9 +11920,6 @@ body { background: var(--ui-bg); }
   .screen-list-head .btn { min-height: 38px; padding: 8px 14px; }
 }
 
-@media (min-width: 1024px) {
-  .main-content { max-width: 1440px; margin-left: auto; margin-right: auto; }
-}
 /* ============================================================
    REFRESH RESPONSIVE · móvil y tablet
    Ajustes de densidad y navegación sobre la capa visual. No
@@ -15054,6 +14962,19 @@ html[data-theme="dark"] .qr-result-icon { background: rgba(255, 255, 255, .06); 
 .personas-table td { vertical-align: middle; }
 .personas-table tbody tr[data-action] { cursor: pointer; }
 .personas-table tbody tr[data-action]:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+/* En escritorio las acciones de la fila no parten el texto de los botones:
+   con `flex-wrap` la celda se quedaba en el ancho de un botón y «Ver» salía
+   como «Ve / r». Se reserva ancho para la celda y se impide que el botón
+   rompa su etiqueta; si hay tres acciones, la tercera baja de línea. La tabla
+   ya vive en un contenedor con scroll horizontal si hiciera falta. */
+@media (min-width: 768px) {
+  .personas-table .personas-name-cell { min-width: 220px; }
+  .personas-table .personas-actions-cell { min-width: 250px; }
+  .personas-table .personas-row-actions > .btn { white-space: nowrap; flex-shrink: 0; }
+  .personas-table td[data-label="Fecha"],
+  .personas-table td[data-label="Convocatoria"],
+  .personas-table td[data-label="Voluntariado"] { white-space: nowrap; }
+}
 
 /* En móvil el nombre es la cabecera de la tarjeta: sin etiqueta "Nombre"
    encima y con el email debajo, como en una ficha de contacto. */
@@ -15624,4 +15545,157 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
   .card .data-table:not(.web-tabla):not(.almacen-tabla) td.table-actions .btn {
     min-height: 44px;
   }
+}
+
+/* ============================================================
+   EXPERIENCIA POR DISPOSITIVO
+   Tres composiciones intencionadas para que el gestor no sea el
+   mismo diseño encogido:
+   - Escritorio: navegación fija, contenido amplio y 4 columnas.
+   - Tablet: rail de iconos, 2 columnas grandes en vertical y 3
+     en horizontal, con más aire entre bloques.
+   - Móvil: navegación inferior, una sola columna de fichas
+     horizontales y acciones con texto completo.
+   ============================================================ */
+
+/* --- Escritorio (>= 1200 px) --- */
+@media (min-width: 1200px) {
+  .main-content {
+    max-width: 1320px;
+    margin-inline: auto;
+    padding: 30px 34px 48px;
+  }
+  .topbar { padding: 0 34px; }
+  .animal-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .stats-grid.screen-stats--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* --- Tablet (768-1199 px): rail, más aire y tres resúmenes por fila --- */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .main-content {
+    max-width: none;
+    margin-inline: 0;
+    padding: 24px 26px 40px;
+  }
+  .topbar { padding: 0 26px; }
+  /* Los grupos de cuatro conservan el 2x2 de la capa base. */
+  .stats-grid.screen-stats:not(.screen-stats--4) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .screen-head { align-items: flex-start; }
+  .screen-summary { justify-content: flex-start; }
+}
+
+/* --- Tablet vertical (768-1023 px): dos fichas grandes por fila --- */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .animal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .response-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* --- Tablet horizontal / portátil estrecho (1024-1199 px): tres fichas --- */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .animal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* --- Móvil (<= 767 px): una columna y acción completa --- */
+@media (max-width: 767px) {
+  .main-content { padding: 16px 14px 28px; }
+
+  /* Ficha de animal en fila: foto a la izquierda y datos legibles a la
+     derecha. Una sola columna evita nombres y estados partidos a 390 px. */
+  .animal-grid { grid-template-columns: minmax(0, 1fr); }
+  .animal-card {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: stretch;
+    border-radius: 16px;
+  }
+  .animal-card-img {
+    height: 100%;
+    min-height: 116px;
+    aspect-ratio: auto;
+  }
+  .animal-card-img::after {
+    background: linear-gradient(90deg, rgba(8, 26, 16, 0) 55%, rgba(8, 26, 16, 0.16) 100%);
+  }
+  .animal-card-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 10px 12px;
+  }
+  .animal-card-name { font-size: 1rem; }
+  .animal-card-status,
+  .urgente-badge,
+  .origen-badge { padding: 3px 8px; }
+
+  /* En móvil las acciones del listado llevan su texto y se reparten el
+     ancho: el icono suelto de «Alta de camada» no se entendía. */
+  #page-animales .screen-list-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  #page-animales .screen-list-head .list-header-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+  }
+  #page-animales .list-header-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+  #page-animales .list-header-actions .btn-text { display: inline; }
+  #page-animales .list-header-actions > .btn-icon { flex: 0 0 44px; }
+
+  /* Los resúmenes impares ya no dejan una tarjeta o píldora coja a media
+     fila: la última ocupa el ancho completo. */
+  .stats-grid.screen-stats .stat-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .screen-summary .screen-pill:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Hasta 374 px los tres botones con texto no caben en una línea: contador y
+   CSV comparten la primera fila y las dos acciones ocupan la segunda. Así
+   «Alta de camada» no se parte y los tres controles mantienen 44 px de alto. */
+@media (max-width: 374px) {
+  #page-animales .screen-list-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+  #page-animales .screen-list-head .response-count {
+    grid-area: 1 / 1;
+    align-self: center;
+    justify-self: start;
+  }
+  #page-animales .screen-list-head .list-header-actions { display: contents; }
+  #page-animales .list-header-actions > .btn-icon {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  #page-animales .list-header-actions > .btn-outline-green { grid-area: 2 / 1; }
+  #page-animales .list-header-actions > .btn-primary { grid-area: 2 / 2; }
+}
+
+/* En pantallas muy estrechas la ficha horizontal reduce la foto para que
+   el texto no quede en una columna de 150 px. */
+@media (max-width: 359px) {
+  .animal-card { grid-template-columns: 96px minmax(0, 1fr); }
+  .animal-card-img { min-height: 108px; }
+  /* A 320 px el nombre dispone de 170 px: mejor dos líneas que un recorte. */
+  #page-animales .animal-card-name { white-space: normal; overflow: visible; }
 }
