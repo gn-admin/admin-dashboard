@@ -8495,7 +8495,7 @@ const Dashboard = {
         if (!window.PDFLib) {
           await new Promise((resolve, reject) => {
             const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+            s.src = 'js/vendor/pdf-lib.min.js';
             s.onload = resolve;
             s.onerror = () => reject(new Error('No se pudo cargar pdf-lib'));
             document.head.appendChild(s);

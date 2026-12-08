@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v576';
+const CACHE_NAME = 'gn-encuestas-v577';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -31,6 +31,7 @@ const STATIC_ASSETS = [
   './js/publico.js',
   './js/carnet-generator.js',
   './js/pdf-export.js',
+  './js/vendor/pdf-lib.min.js',
   './js/app.js',
   './manifest.webmanifest',
   './assets/icons/icon-180.png',
