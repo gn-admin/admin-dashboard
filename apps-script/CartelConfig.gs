@@ -84,6 +84,16 @@ var CARTEL_CONFIG = {
   esperaLockMs: 30000
 };
 
+/** ID guardado en las propiedades del script, o '' si no hay o no se puede leer. */
+function cartelPropiedad_(clave) {
+  if (typeof PropertiesService === 'undefined') return '';
+  try {
+    return String(PropertiesService.getScriptProperties().getProperty(clave) || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
 /**
  * Configuración resuelta. Los IDs se leen en cada llamada (no al cargar el
  * archivo) porque `Config.gs` puede evaluarse después que este.
@@ -95,15 +105,11 @@ function cartelConfig() {
   for (var k in base) {
     if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k];
   }
-  out.plantillaId = String(cfg.CARTEL_PLANTILLA_ID || '').trim();
-  // Si aún no está en Config.gs, vale la que dejó `crearPlantillaCartel()` en
-  // las propiedades del script al convertir la plantilla.
-  if (!out.plantillaId && typeof PropertiesService !== 'undefined') {
-    try {
-      out.plantillaId = String(PropertiesService.getScriptProperties().getProperty('CARTEL_PLANTILLA_ID') || '').trim();
-    } catch (e) { /* sin propiedades: se queda vacía */ }
-  }
-  out.carpetaId = String(cfg.CARTEL_CARPETA_ID || '').trim();
+  // Los IDs salen de Config.gs o, si esa clave no está, de las propiedades
+  // del script (`crearPlantillaCartel`, `fijarPlantillaCartel`,
+  // `fijarCarpetaCartel`).
+  out.plantillaId = String(cfg.CARTEL_PLANTILLA_ID || '').trim() || cartelPropiedad_('CARTEL_PLANTILLA_ID');
+  out.carpetaId = String(cfg.CARTEL_CARPETA_ID || '').trim() || cartelPropiedad_('CARTEL_CARPETA_ID');
   out.origenId = String(cfg.CARTEL_ORIGEN_ID || '').trim();
   out.compartir = base.compartir !== false;
   return out;

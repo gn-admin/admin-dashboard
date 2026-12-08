@@ -518,6 +518,16 @@ describe('cartel · plantilla nativa', () => {
     assert.equal(ctx.cartelConfig().plantillaId, 'ppt123', 'la propiedad cubre el Config vacío');
   });
 
+  it('fija la carpeta de carteles en las propiedades del script', () => {
+    const { ctx } = entorno();
+    ctx.CONFIG.CARTEL_CARPETA_ID = '';
+    assert.equal(ctx.cartelConfig().carpetaId, '');
+    assert.equal(ctx.fijarCarpetaCartel('carpeta1'), 'carpeta1');
+    assert.equal(ctx.PropertiesService._props.CARTEL_CARPETA_ID, 'carpeta1');
+    assert.equal(ctx.cartelConfig().carpetaId, 'carpeta1', 'la propiedad cubre el Config vacío');
+    assert.throws(() => ctx.fijarCarpetaCartel('no-existe'), /no abre como carpeta/);
+  });
+
   it('no fija un ID que no abre como Presentación', () => {
     const { ctx } = entorno();
     ctx.SlidesApp.openById = () => { throw new Error('not found'); };
@@ -606,6 +616,21 @@ describe('cartel · plantilla nativa', () => {
     assert.equal(r.etiquetadas.slice().sort().join(','), 'CELDA_RAZA,CELDA_TIPO');
     assert.equal(elementos[0].titulo, undefined, 'el grupo compartido no se etiqueta');
     assert.ok(r.conflictos.some(c => /Referencia/.test(c) && /Sexo/.test(c)), r.conflictos.join(' | '));
+  });
+});
+
+describe('cartel · prueba con un animal real', () => {
+  it('encuentra por referencia, nombre o id y genera el PDF', () => {
+    const { ctx, foto } = entorno();
+    ctx.readSheet = () => [
+      { id: 'a1', nombre: 'Nico', referencia: '16000', contrato_ayuntamiento: true, foto_drive_id: foto.id, especie: 'Perro' },
+      { id: 'a2', nombre: 'Junior', referencia: '16790', contrato_ayuntamiento: true, foto_drive_id: foto.id, especie: 'Perro' }
+    ];
+    assert.equal(ctx.probarCartel('16790').nombre, '16790_Junior.pdf');
+    assert.equal(ctx.probarCartel('nico').nombre, '16000_Nico.pdf');
+    assert.equal(ctx.probarCartel('a1').nombre, '16000_Nico.pdf');
+    assert.equal(ctx.cartelGenerarDesdeId('16790').nombre, '16790_Junior.pdf', 'el endpoint usa la misma búsqueda');
+    assert.throws(() => ctx.probarCartel('99999'), /No encuentro ningún animal/);
   });
 });
 

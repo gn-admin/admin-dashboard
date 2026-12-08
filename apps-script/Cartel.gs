@@ -587,17 +587,46 @@ function cartelBuscarEnElementos(elementos, titulos) {
 // ==================== ENTRADA DEL ENDPOINT ====================
 
 /** Lee el animal de la hoja y genera su cartel. Solo animales del Ayuntamiento. */
-function cartelGenerarDesdeId(animalId) {
-  var id = String(animalId || '').trim();
-  if (!id) throw cartelError('Falta el animal del que generar el cartel.', 'CARTEL_SIN_ANIMAL');
+/** Filas de la hoja de animales; falla con código claro si no hay hoja. */
+function cartelFilasAnimales_() {
   if (typeof readSheet !== 'function' || !CONFIG.sheets || !CONFIG.sheets.animales) {
     throw cartelError('No hay hoja de animales configurada.', 'CARTEL_SIN_HOJA');
   }
-  var filas = readSheet(CONFIG.sheets.animales) || [];
-  var animal = null;
-  for (var i = 0; i < filas.length; i++) {
-    if (String(filas[i].id) === id) { animal = filas[i]; break; }
+  return readSheet(CONFIG.sheets.animales) || [];
+}
+
+/**
+ * Animal de la hoja por id, referencia del Ayuntamiento o nombre exacto (sin
+ * distinguir mayúsculas). `null` si no está.
+ */
+function cartelBuscarAnimal_(filas, busqueda) {
+  var q = String(busqueda || '').trim();
+  if (!q) return null;
+  var buscado = q.toLowerCase();
+  var lista = filas || [];
+  for (var i = 0; i < lista.length; i++) {
+    var a = lista[i];
+    if (String(a.id) === q) return a;
+    if (String(a.referencia || '').trim() === q) return a;
+    if (String(a.nombre || '').trim().toLowerCase() === buscado) return a;
   }
+  return null;
+}
+
+/** Guarda un ID en las propiedades del script; si no se puede, no sigue. */
+function cartelGuardarPropiedad_(clave, id, que) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(clave, id);
+  } catch (e) {
+    throw cartelError('No se pudo guardar ' + que + ' en las propiedades del script: ' + e.message, 'CARTEL_PROPIEDADES');
+  }
+  return id;
+}
+
+function cartelGenerarDesdeId(animalId) {
+  var id = String(animalId || '').trim();
+  if (!id) throw cartelError('Falta el animal del que generar el cartel.', 'CARTEL_SIN_ANIMAL');
+  var animal = cartelBuscarAnimal_(cartelFilasAnimales_(), id);
   if (!animal) {
     throw cartelError('Animal no encontrado (id ' + id + '). Recarga la lista.', 'CARTEL_NO_ENCONTRADO');
   }
@@ -979,14 +1008,54 @@ function fijarPlantillaCartel(plantillaId) {
   if (!info.ok) {
     throw cartelError('Ese ID no abre como Presentación de Google (' + (info.error || 'sin detalle') + '). Copia el que va entre /presentation/d/ y /edit en la URL.', 'CARTEL_PLANTILLA');
   }
-  try {
-    PropertiesService.getScriptProperties().setProperty('CARTEL_PLANTILLA_ID', id);
-  } catch (e) {
-    throw cartelError('No se pudo guardar la plantilla en las propiedades del script: ' + e.message, 'CARTEL_PROPIEDADES');
-  }
+  cartelGuardarPropiedad_('CARTEL_PLANTILLA_ID', id, 'la plantilla');
   Logger.log('[cartel] plantilla fijada: ' + id);
   Logger.log('[cartel] comprobada: ' + info.diapositivas + ' diapositiva(s), ' + Number(info.ancho || 0).toFixed(1) + ' x ' + Number(info.alto || 0).toFixed(1) + ' pt');
   return id;
+}
+
+/**
+ * Fija la carpeta de Drive donde se guardan los PDFs, sin pasar por
+ * `Config.gs`: comprueba que el ID abre como carpeta y la deja en las
+ * propiedades del script, que es lo que lee `cartelConfig()`.
+ *
+ * Es el ID que va tras `/folders/` en la URL de la carpeta.
+ */
+function fijarCarpetaCartel(carpetaId) {
+  var id = String(carpetaId || '').trim();
+  if (!id) {
+    throw cartelError('Pasa el ID de la carpeta de Drive: fijarCarpetaCartel("<id>").', 'CARTEL_SIN_CARPETA');
+  }
+  var carpeta;
+  try {
+    carpeta = DriveApp.getFolderById(id);
+  } catch (e) {
+    throw cartelError('Ese ID no abre como carpeta de Drive (' + e.message + '). Copia el que va tras /folders/ en la URL.', 'CARTEL_CARPETA');
+  }
+  cartelGuardarPropiedad_('CARTEL_CARPETA_ID', id, 'la carpeta');
+  Logger.log('[cartel] carpeta fijada: ' + carpeta.getName() + ' · ' + id);
+  return id;
+}
+
+/**
+ * Genera el cartel de un animal concreto desde el editor, para la primera
+ * prueba real sin depender del panel ni del despliegue.
+ *
+ * Acepta id, referencia del Ayuntamiento o nombre: `probarCartel('16790')`.
+ */
+function probarCartel(busqueda) {
+  var q = String(busqueda || '').trim();
+  if (!q) {
+    throw cartelError('Pasa una referencia, un nombre o un id: probarCartel("16790").', 'CARTEL_SIN_ANIMAL');
+  }
+  var animal = cartelBuscarAnimal_(cartelFilasAnimales_(), q);
+  if (!animal) {
+    throw cartelError('No encuentro ningún animal con «' + q + '». Prueba con la referencia, el nombre exacto o el id.', 'CARTEL_NO_ENCONTRADO');
+  }
+  Logger.log('[cartel] prueba con ' + (animal.nombre || '') + ' · ' + (animal.referencia || 'sin referencia'));
+  var r = generarCartelAdopcion(animal);
+  Logger.log(JSON.stringify(r, null, 2));
+  return r;
 }
 
 /**
