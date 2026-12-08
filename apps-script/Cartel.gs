@@ -268,6 +268,20 @@ function cartelRender(plan, animal, cfg, devolverPdf) {
   var guardado = cartelGuardarPdf(carpeta, plan.archivo, pdf, cfg);
   Logger.log('[cartel] listo · ' + plan.archivo + ' · ' + (guardado.reemplazado ? 'sustituido' : 'nuevo'));
 
+  // Persiste el enlace del cartel en la fila del animal para que el botón
+  // «Descargar cartel» aparezca en cualquier navegador/sesión (no solo localStorage).
+  // updateSheetRow añade las columnas si no existen todavía en la hoja.
+  try {
+    if (typeof updateSheetRow === 'function' && CONFIG && CONFIG.sheets && CONFIG.sheets.animales) {
+      updateSheetRow(CONFIG.sheets.animales, animal.id, {
+        cartel_pdf_id: guardado.archivo.getId(),
+        cartel_pdf_url: guardado.archivo.getUrl(),
+        cartel_pdf_nombre: plan.archivo,
+        cartel_generado_en: new Date().toISOString()
+      });
+    }
+  } catch (e) { Logger.log('[cartel] no se pudo persistir el enlace: ' + e.message); }
+
   var resultado = {
     fileId: guardado.archivo.getId(),
     nombre: plan.archivo,
