@@ -142,6 +142,13 @@ const backendConfig = `var CONFIG = {
   DRIVE_FACTURAS_FOLDER_ID: '${env('APPS_SCRIPT_DRIVE_FACTURAS_FOLDER_ID', '')}',
   // Raíz de media del gestor web: una subcarpeta por ficha. No se comparte.
   DRIVE_WEB_FOLDER_ID: '${env('APPS_SCRIPT_DRIVE_WEB_FOLDER_ID', '')}',
+  // Cartel de adopción (solo animales del Ayuntamiento de Irun): presentación
+  // plantilla en Google Slides y carpeta donde se guardan los PDFs.
+  CARTEL_PLANTILLA_ID: '${env('APPS_SCRIPT_CARTEL_PLANTILLA_ID', '')}',
+  CARTEL_CARPETA_ID: '${env('APPS_SCRIPT_CARTEL_CARPETA_ID', '')}',
+  // Archivo de origen (.pptx) para crearPlantillaCartel(), que lo convierte a
+  // Presentación de Google nativa.
+  CARTEL_ORIGEN_ID: '${env('APPS_SCRIPT_CARTEL_ORIGEN_ID', '')}',
   CONTACT_EMAIL: '${env('CONTACTO_EMAIL', '')}',
   // Buzon fijo en copia (CC) de los contratos enviados. Si esta vacio se usa
   // CONTACT_EMAIL. Sirve para clasificar los contratos en la entidad.

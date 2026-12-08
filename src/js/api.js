@@ -110,6 +110,7 @@ const API = {
     if (ep === 'web-media-eliminar') return 'Eliminando el archivo…';
     if (ep.indexOf('delete-') === 0) return 'Eliminando…';
     if (ep === 'send-contrato-email') return 'Enviando el correo…';
+    if (ep === 'cartel-adopcion') return 'Generando el cartel…';
     if (ep === 'web-deploy') return 'Lanzando el despliegue…';
     // Leer el estado del deploy es una consulta, no una publicación: sin este
     // caso, el comodín de abajo la anunciaba como «Actualizando la publicación…».
@@ -273,6 +274,10 @@ const API = {
   async createAnimal(data) { return this._post('animales', data); },
   async updateAnimal(id, data) { const r = await this._post('update-animal', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
   async deleteAnimal(id) { return this._post('delete-animal', { id }); },
+
+  // Cartel de adopción: solo animales del Ayuntamiento de Irun. El backend
+  // valida el animal, genera el PDF y devuelve { url, nombre, carpeta }.
+  async generarCartelAnimal(id) { return this._post('cartel-adopcion', { id }); },
 
   // Familias acogedoras (CRUD)
   async getFamilias() { return this._get('familias'); },

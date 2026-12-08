@@ -32,7 +32,9 @@ src/publicaciones/
 src/sitemap.xml
 src/robots.txt
 
-# Backend Apps Script: NADA se versiona. Todos los .gs tratan datos sensibles.
+# Backend Apps Script: por defecto no se versiona (los .gs tratan datos
+# sensibles y Config.gs lleva IDs). Las excepciones sin secretos van al final
+# del archivo, con su propio comentario.
 apps-script/*
 *.gs
 scripts/*.gs
@@ -81,3 +83,10 @@ tests/*
 scripts/*
 !scripts/gen-config.js
 !scripts/prerender-publico.js
+
+# Cartel de adopción: código sin IDs ni datos personales (los IDs siguen en
+# Config.gs, que queda fuera). Se versiona para no perderlo.
+!apps-script/Cartel.gs
+!apps-script/CartelConfig.gs
+!tests/cartel.test.js
+!tests/cartel-lote.test.js

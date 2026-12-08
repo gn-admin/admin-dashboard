@@ -7023,6 +7023,11 @@ const Dashboard = {
     return this._contratoAyuntamiento(a);
   },
 
+  /** Animales disponibles del Ayuntamiento: los del lote de carteles. */
+  _cartelesDisponiblesAyuntamiento() {
+    return (this.animales || []).filter(a => a.estado === 'disponible' && this._esAyuntamiento(a));
+  },
+
   async renderAnimales(el, forceRefresh) {
     const forceFull = forceRefresh === true;
     const force = forceFull || forceRefresh === 'delta';
@@ -7048,6 +7053,8 @@ const Dashboard = {
     const listaEsp = presentes.slice().sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b), 'es'));
     const nEsp = sp => this.animales.filter(a => a.especie === sp).length;
     const nAyto = this.animales.filter(a => this._esAyuntamiento(a)).length;
+    // Lote de carteles: disponibles y del Ayuntamiento (los unicos con referencia municipal).
+    const nCarteles = this._cartelesDisponiblesAyuntamiento().length;
     if (especie !== 'all' && listaEsp.indexOf(especie) === -1) especie = 'all';
     // «En acogida» incluye el estado y los casos activos (disponible + acogida),
     // igual que el contador del dashboard que enlaza a este filtro.
@@ -7102,7 +7109,7 @@ const Dashboard = {
             this._screenPill(counts.en_acogida, 'en acogida')
           ]
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a CSV" aria-label="Exportar animales a CSV" data-action="exportAnimalesCsv">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Alta de camada" title="Alta de camada" data-action="showCamadaForm">${Icons.plus}<span class="btn-text">Alta de camada</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showAnimalForm">${Icons.plus} Nuevo</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a CSV" aria-label="Exportar animales a CSV" data-action="exportAnimalesCsv">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Genera el cartel de los ' + nCarteles + ' animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="generarCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Alta de camada" title="Alta de camada" data-action="showCamadaForm">${Icons.plus}<span class="btn-text">Alta de camada</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showAnimalForm">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><div class="filter-row">
           <select aria-label="Filtrar animales por estado" data-change="onAnimalEstadoFilterChange" data-cpass="el">
             <option value="all" ${filter==='all'?'selected':''}>Estado: Todos (${counts.all})</option>
@@ -8282,6 +8289,7 @@ const Dashboard = {
       <div id="animal-web-estado" class="animal-web-estado" aria-live="polite"></div>
       <div class="detail-actions-wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>
+        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="generarCartelAnimal" data-arg0="${a.id}" title="Genera el PDF del cartel de adopción (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button><div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
         <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>
@@ -8327,6 +8335,107 @@ const Dashboard = {
         </div>
       </details>`, detailKey);
     this._cargarEstadoWebAnimal(a.id);
+  },
+
+  /**
+   * Cartel PDF de un animal. Solo para los del Ayuntamiento de Irun: el backend
+   * vuelve a comprobarlo. El enlace queda en la ficha por si el navegador
+   * bloquea la pestaña nueva.
+   */
+  async generarCartelAnimal(id) {
+    const a = this._byId(this.animales, id);
+    if (!a) return this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning');
+    if (!this._esAyuntamiento(a)) {
+      return this.showSnackbar('El cartel solo se genera para animales del Ayuntamiento de Irun', 'warning');
+    }
+    // La foto no se comprueba aquí: puede no estar en la ficha y sí en la
+    // carpeta BBDD del animal. El backend la busca y, si no hay, responde con
+    // el motivo exacto.
+    const busyKey = 'cartel:' + id;
+    if (!this._busyStart(busyKey)) return;
+    try {
+      const r = await API.generarCartelAnimal(id);
+      this.showSnackbar('Cartel generado: ' + ((r && r.nombre) || 'PDF'), 'success');
+      this._pintarEnlaceCartel('cartel-estado', r, 'Cartel listo');
+    } catch (err) {
+      this._snackErr(err, 'No se pudo generar el cartel: ' + this._errMsg(err));
+    } finally {
+      this._busyEnd(busyKey);
+    }
+  },
+
+  /** Enlace al PDF generado, sin inyectar HTML. */
+  _pintarEnlaceCartel(destinoId, datos, prefijo) {
+    const caja = document.getElementById(destinoId);
+    if (!caja) return;
+    const url = datos && (datos.url || datos.carpeta);
+    if (!url) return;
+    caja.textContent = (prefijo || 'Cartel listo') + ': ';
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = datos.nombre || 'abrir PDF';
+    caja.appendChild(a);
+  },
+
+  /**
+   * Lote: un cartel por cada animal disponible del Ayuntamiento. Va en cola
+   * desde el navegador (una petición por animal) para no acercarse al límite
+   * de 6 minutos de Apps Script ni al tiempo máximo de una escritura.
+   */
+  async generarCartelesAyuntamiento() {
+    const lista = this._cartelesDisponiblesAyuntamiento();
+    if (!lista.length) {
+      return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
+    }
+    const tope = 60;
+    if (lista.length > tope) {
+      return this.showSnackbar('Son ' + lista.length + ' carteles y el máximo por tanda es ' + tope + '. Filtra por especie y repite.', 'warning');
+    }
+    const seguir = await this._confirm('Se generarán ' + lista.length + ' carteles (uno por animal disponible del Ayuntamiento de Irun). Puede tardar unos minutos; si alguno falla, se sigue con el resto.', 'Crear carteles', 'Generar');
+    if (!seguir) return;
+
+    const btn = document.querySelector('[data-action="generarCartelesAyuntamiento"]');
+    const etiqueta = btn ? btn.querySelector('.btn-text') : null;
+    const textoOriginal = etiqueta ? etiqueta.textContent : '';
+    if (btn) btn.disabled = true;
+    const estado = () => document.getElementById('carteles-estado');
+    let creados = 0;
+    const fallos = [];
+    let carpeta = '';
+    try {
+      for (let i = 0; i < lista.length; i++) {
+        const a = lista[i];
+        if (etiqueta) etiqueta.textContent = 'Generando ' + (i + 1) + '/' + lista.length + '…';
+        if (estado()) estado().textContent = 'Generando el cartel de ' + a.nombre + ' (' + (i + 1) + ' de ' + lista.length + ')…';
+        try {
+          const r = await API.generarCartelAnimal(a.id);
+          creados++;
+          if (r && r.carpeta) carpeta = r.carpeta;
+        } catch (err) {
+          fallos.push(a.nombre + ': ' + this._errMsg(err));
+        }
+      }
+    } finally {
+      if (etiqueta) etiqueta.textContent = textoOriginal;
+      if (btn) btn.disabled = false;
+    }
+    const resumen = creados + (creados === 1 ? ' cartel creado' : ' carteles creados') + (fallos.length ? ' · ' + fallos.length + ' con error' : '');
+    const caja = estado();
+    if (caja) {
+      caja.textContent = resumen + (fallos.length ? ' — ' + fallos.join(' · ') : '');
+      if (carpeta) {
+        const a = document.createElement('a');
+        a.href = carpeta;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Abrir carpeta';
+        caja.appendChild(document.createTextNode(' · '));
+        caja.appendChild(a);
+      }
+    }
+    this.showSnackbar(resumen, fallos.length ? 'warning' : 'success');
   },
 
   // El backend devuelve {success:false} si la fila no existe (p. ej. id no
