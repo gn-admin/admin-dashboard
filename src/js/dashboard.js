@@ -2095,17 +2095,32 @@ const Dashboard = {
   },
 
   _confirm(msg, title, okLabel) {
+    return this._confirmModal(msg == null ? '' : String(msg), { title, okLabel, html: false });
+  },
+
+  // Igual que `_confirm`, pero el cuerpo admite HTML (por ejemplo la lista de
+  // datos que faltan en el contrato). El HTML lo construye siempre el propio
+  // panel: aqui no se interpola texto sin escapar.
+  _confirmHtml(html, title, okLabel) {
+    return this._confirmModal(html == null ? '' : String(html), { title, okLabel, html: true });
+  },
+
+  _confirmModal(content, opts) {
+    const o = opts || {};
     return new Promise(resolve => {
       const modal = document.getElementById('confirm-modal');
-      if (!modal) { resolve(window.confirm(msg)); return; }
+      if (!modal) { resolve(window.confirm(String(content).replace(/<[^>]+>/g, ' '))); return; }
       const titleEl = document.getElementById('confirm-title');
       const msgEl = document.getElementById('confirm-message');
       const ok = document.getElementById('confirm-ok');
       const cancel = document.getElementById('confirm-cancel');
-      if (titleEl) titleEl.textContent = title || 'Confirmar';
-      if (msgEl) msgEl.textContent = msg;
+      if (titleEl) titleEl.textContent = o.title || 'Confirmar';
+      if (msgEl) {
+        if (o.html) msgEl.innerHTML = content;
+        else msgEl.textContent = content;
+      }
       modal._resolve = resolve;
-      if (ok) { ok.textContent = okLabel || 'Confirmar'; ok.onclick = () => this._closeConfirm(true); }
+      if (ok) { ok.textContent = o.okLabel || 'Confirmar'; ok.onclick = () => this._closeConfirm(true); }
       if (cancel) cancel.onclick = () => this._closeConfirm(false);
       modal.onclick = (e) => { if (e.target === modal) this._closeConfirm(false); };
       if (modal.style.display !== 'flex') this._modalCaptureFocus('confirm-modal');
@@ -2114,6 +2129,16 @@ const Dashboard = {
       this._modalPush('confirm-modal');
       this._focusModal(modal);
     });
+  },
+
+  // Aviso previo a descargar o enviar el contrato: lista lo que falta para que
+  // el documento quede bien rellenado y deja continuar de todos modos.
+  _confirmFaltantes(faltantes, title, okLabel) {
+    const items = (faltantes || []).map(f => `<li>${this._esc(f)}</li>`).join('');
+    const html = '<p style="margin:0 0 10px">Faltan estos datos para que el contrato quede bien rellenado:</p>'
+      + `<ul class="contrato-faltantes">${items}</ul>`
+      + '<p style="margin:12px 0 0;color:var(--gray-600);font-size:var(--text-sm)">Puedes cancelar, completar los datos y volver a intentarlo, o continuar de todos modos.</p>';
+    return this._confirmHtml(html, title || 'Faltan datos del contrato', okLabel || 'Continuar de todos modos');
   },
 
   _closeConfirm(val) {
@@ -13558,6 +13583,12 @@ const Dashboard = {
       animal_sexo: animal.sexo || '',
       animal_microchip: animal.microchip || '',
       animal_referencia: animal.referencia || '',
+      animal_fecha_nacimiento: animal.fecha_nacimiento || '',
+      animal_capa: animal.capa || '',
+      animal_color: animal.color || '',
+      animal_tamano: animal.tamano || '',
+      animal_esterilizada: animal.esterilizada,
+      animal_descripcion: animal.descripcion || '',
       fecha: this._hoyInput(),
       ciudad: sol.ciudad || 'Irún',
       donacion_adoptante: imp.donacion,
@@ -13572,6 +13603,50 @@ const Dashboard = {
     return Object.assign(base, overrides || {});
   },
 
+  // Datos que el contrato necesita para quedar bien rellenado. Devuelve las
+  // etiquetas visibles de lo que falta (vacio si no falta nada). No mira las
+  // firmas: el PDF para firmar se envia a proposito sin ellas.
+  _contratoFaltantes(c) {
+    const x = c || {};
+    const txt = (v) => String(v == null ? '' : v).trim();
+    const falta = [];
+    const add = (valor, etiqueta) => { if (!txt(valor)) falta.push(etiqueta); };
+    add(x.animal, 'Nombre del animal');
+    add(x.animal_foto, 'Foto del animal');
+    add(x.especie, 'Especie del animal');
+    add(x.raza, 'Raza del animal');
+    add(x.animal_sexo, 'Sexo del animal');
+    add(x.animal_microchip, 'N.º de microchip del animal');
+    add(x.animal_fecha_nacimiento, 'Fecha de nacimiento del animal');
+    add(x.fecha, 'Fecha del contrato');
+    add(x.ciudad, 'Ciudad del contrato');
+    add(x.f1_nombre, 'Nombre del adoptante');
+    add(x.f1_dni, 'DNI del adoptante');
+    add(x.f1_direccion, 'Domicilio del adoptante');
+    add(x.f1_telefono, 'Teléfono del adoptante');
+    add(x.f1_email, 'Email del adoptante');
+    const tutorActivo = !!txt(x.f2_rol) || !!txt(x.f2_nombre);
+    if (tutorActivo) {
+      add(x.f2_nombre, 'Nombre del tutor');
+      add(x.f2_dni, 'DNI del tutor');
+      add(x.f2_relacion, 'Relación del tutor con el adoptante');
+      add(x.f2_direccion, 'Domicilio del tutor');
+      add(x.f2_email, 'Email del tutor');
+      add(x.f2_telefono, 'Teléfono del tutor');
+    }
+    const r65Activo = /^(1|si|sí|true|on|x)$/i.test(txt(x.adoptante_mayor_65))
+      || ['responsable_nombre', 'responsable_dni', 'responsable_telefono', 'responsable_email', 'responsable_direccion']
+        .some(k => txt(x[k]));
+    if (r65Activo) {
+      add(x.responsable_nombre, 'Nombre de la persona responsable (cláusula 65)');
+      add(x.responsable_dni, 'DNI de la persona responsable (cláusula 65)');
+      add(x.responsable_telefono, 'Teléfono de la persona responsable (cláusula 65)');
+      add(x.responsable_email, 'Email de la persona responsable (cláusula 65)');
+      add(x.responsable_direccion, 'Dirección de la persona responsable (cláusula 65)');
+    }
+    return falta;
+  },
+
   async descargarContratoBorrador(adopcionId) {
     await this._ensureListas(['animales', 'adopciones']);
     const p = this._byId(this.adopciones, adopcionId);
@@ -13579,6 +13654,8 @@ const Dashboard = {
     const firmado = this._contratoDeAdopcion(adopcionId);
     if (firmado) { this.showSnackbar('Este caso ya tiene un contrato firmado. Usa "Descargar contrato".', 'warning'); return; }
     const c = this._contratoBorradorData(p);
+    const faltantes = this._contratoFaltantes(c);
+    if (faltantes.length && !(await this._confirmFaltantes(faltantes, 'Faltan datos del contrato', 'Descargar de todos modos'))) return;
     const nombre = ('Borrador-Contrato-Adopcion-' + (c.animal || 'animal') + '-' + (c.fecha || 'borrador'))
       .replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
     PdfExport.exportContracto(c, { nombre });
@@ -13590,6 +13667,8 @@ const Dashboard = {
     const firmado = this._contratoDeAdopcion(adopcionId);
     if (firmado) { this.showSnackbar('Este caso ya tiene un contrato firmado. Usa "Descargar contrato".', 'warning'); return; }
     const c = (typeof this._contratoPreviewData === 'function') ? this._contratoPreviewData(p) : this._contratoBorradorData(p);
+    const faltantes = this._contratoFaltantes(c);
+    if (faltantes.length && !(await this._confirmFaltantes(faltantes, 'Faltan datos del contrato', 'Descargar de todos modos'))) return;
     // Borrador para enviar a firmar: se dejan los datos, pero no las firmas.
     c.f1_firma = '';
     c.f2_firma = '';
@@ -13613,6 +13692,9 @@ const Dashboard = {
     c.f2_firma = '';
     c.entidad_firma = '';
 
+    const faltantes = this._contratoFaltantes(c);
+    if (faltantes.length && !(await this._confirmFaltantes(faltantes, 'Faltan datos del contrato', 'Enviar de todos modos'))) return;
+
     const emailAdoptante = String(c.f1_email || p.email || '').trim();
     const to = [];
     if (emailAdoptante) to.push(emailAdoptante);
@@ -13621,8 +13703,11 @@ const Dashboard = {
       return;
     }
 
-    const msg = `Se enviará el PDF del contrato con los datos rellenados (pendiente de firma) a ${to.join(', ')}. Grupo Nebak recibirá una copia oculta. El adoptante podrá revisarlo y firmarlo desde su dispositivo. ¿Continuar?`;
-    if (!(await this._confirm(msg, 'Enviar borrador por email', 'Enviar'))) return;
+    // Si ya se avisó de los datos que faltan, ese modal hace de confirmación.
+    if (!faltantes.length) {
+      const msg = `Se enviará el PDF del contrato con los datos rellenados (pendiente de firma) a ${to.join(', ')}. Grupo Nebak recibirá una copia oculta. El adoptante podrá revisarlo y firmarlo desde su dispositivo. ¿Continuar?`;
+      if (!(await this._confirm(msg, 'Enviar borrador por email', 'Enviar'))) return;
+    }
 
     const key = 'contrato-borrador-email:' + adopcionId;
     if (!this._busyStart(key)) return;

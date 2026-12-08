@@ -3308,6 +3308,19 @@ select.form-input {
   font-size: var(--text-xs);
 }
 
+/* Lista de datos que faltan antes de descargar o enviar el contrato. */
+.contrato-faltantes {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--gray-700);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+
+.contrato-faltantes li::marker {
+  color: var(--warning);
+}
+
 .contrato-eleccion-opcion {
   gap: 12px;
 }
