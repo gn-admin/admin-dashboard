@@ -195,7 +195,7 @@ function cartelValidar(animal, cfg) {
  * Genera el PDF del cartel de un animal del Ayuntamiento.
  * Devuelve { fileId, nombre, url, carpeta, reemplazado }.
  */
-function generarCartelAdopcion(animal) {
+function generarCartelAdopcion(animal, devolverPdf) {
   var cfg = cartelConfig();
   cartelValidar(animal, cfg);
   var plan = cartelPlan(animal);
@@ -210,7 +210,7 @@ function generarCartelAdopcion(animal) {
         throw cartelError('Hay otra generación de carteles en curso: espera unos segundos y vuelve a intentarlo.', 'CARTEL_OCUPADO');
       }
     }
-    return cartelRender(plan, animal, cfg);
+    return cartelRender(plan, animal, cfg, !!devolverPdf);
   } finally {
     if (lock && bloqueado) {
       try { lock.releaseLock(); } catch (e) { /* ya liberado */ }
@@ -219,7 +219,7 @@ function generarCartelAdopcion(animal) {
 }
 
 /** Copia, sustituye, exporta y guarda. El borrado de la copia va en `finally`. */
-function cartelRender(plan, animal, cfg) {
+function cartelRender(plan, animal, cfg, devolverPdf) {
   Logger.log('[cartel] ' + animal.id + ' · ' + plan.archivo + ' · ' + (plan.visibles.length) + ' casillas');
 
   var carpeta;
@@ -268,13 +268,17 @@ function cartelRender(plan, animal, cfg) {
   var guardado = cartelGuardarPdf(carpeta, plan.archivo, pdf, cfg);
   Logger.log('[cartel] listo · ' + plan.archivo + ' · ' + (guardado.reemplazado ? 'sustituido' : 'nuevo'));
 
-  return {
+  var resultado = {
     fileId: guardado.archivo.getId(),
     nombre: plan.archivo,
     url: guardado.archivo.getUrl(),
     carpeta: carpeta.getUrl ? carpeta.getUrl() : '',
     reemplazado: guardado.reemplazado
   };
+  if (devolverPdf && pdf) {
+    try { resultado.pdfBase64 = Utilities.base64Encode(pdf.getBytes()); } catch (e) { Logger.log('[cartel] base64: ' + e.message); }
+  }
+  return resultado;
 }
 
 /**
@@ -669,14 +673,14 @@ function cartelGuardarPropiedad_(clave, id, que) {
   return id;
 }
 
-function cartelGenerarDesdeId(animalId) {
+function cartelGenerarDesdeId(animalId, devolverPdf) {
   var id = String(animalId || '').trim();
   if (!id) throw cartelError('Falta el animal del que generar el cartel.', 'CARTEL_SIN_ANIMAL');
   var animal = cartelBuscarAnimal_(cartelFilasAnimales_(), id);
   if (!animal) {
     throw cartelError('Animal no encontrado (id ' + id + '). Recarga la lista.', 'CARTEL_NO_ENCONTRADO');
   }
-  return generarCartelAdopcion(animal);
+  return generarCartelAdopcion(animal, !!devolverPdf);
 }
 
 /**

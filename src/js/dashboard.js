@@ -8455,17 +8455,17 @@ const Dashboard = {
     let creados = 0;
     const fallos = [];
     let carpeta = '';
-    const fileIds = [];
+    const pdfBase64List = [];
     try {
       for (let i = 0; i < lista.length; i++) {
         const a = lista[i];
         if (etiqueta) etiqueta.textContent = 'Generando ' + (i + 1) + '/' + lista.length + '…';
         if (estado()) estado().textContent = 'Generando el cartel de ' + a.nombre + ' (' + (i + 1) + ' de ' + lista.length + ')…';
         try {
-          const r = await API.generarCartelAnimal(a.id);
+          const r = await API.generarCartelAnimal(a.id, { devolverPdf: true });
           this._cartelGuardarEnlace(a.id, r);
           creados++;
-          if (r && r.fileId) fileIds.push(r.fileId);
+          if (r && r.pdfBase64) pdfBase64List.push(r.pdfBase64);
           if (r && r.carpeta) carpeta = r.carpeta;
         } catch (err) {
           fallos.push(a.nombre + ': ' + this._errMsg(err));
@@ -8489,25 +8489,42 @@ const Dashboard = {
         caja.appendChild(a);
       }
     }
-    // Empaqueta todos los PDFs generados en un único ZIP descargable.
-    if (fileIds.length) {
+    // Fusiona todos los PDFs generados en un único PDF descargable.
+    if (pdfBase64List.length) {
       try {
-        const zip = await API.empaquetarCarteles(fileIds);
-        if (zip && (zip.url || zip.fileId)) {
-          const url = this._cartelUrlDescarga(zip);
-          if (caja) {
-            const a = document.createElement('a');
-            a.href = url || zip.url || zip.carpeta;
-            a.target = '_blank';
-            a.rel = 'noopener';
-            a.download = (zip.nombre) || 'Carteles.zip';
-            a.textContent = 'Descargar ZIP (' + fileIds.length + ')';
-            caja.appendChild(document.createTextNode(' · '));
-            caja.appendChild(a);
-          }
+        if (!window.PDFLib) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+            s.onload = resolve;
+            s.onerror = () => reject(new Error('No se pudo cargar pdf-lib'));
+            document.head.appendChild(s);
+          });
         }
-      } catch (errZ) {
-        this.showSnackbar('No se pudo crear el ZIP: ' + this._errMsg(errZ), 'warning');
+        const { PDFDocument } = window.PDFLib;
+        const merged = await PDFDocument.create();
+        for (const b64 of pdfBase64List) {
+          const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+          const pdf = await PDFDocument.load(bytes);
+          const copied = await merged.copyPages(pdf, pdf.getPageIndices());
+          copied.forEach(p => merged.addPage(p));
+        }
+        const mergedBytes = await merged.save();
+        const blob = new Blob([mergedBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Carteles.pdf';
+        a.textContent = 'Descargar PDF (' + pdfBase64List.length + ')';
+        if (caja) {
+          caja.appendChild(document.createTextNode(' · '));
+          caja.appendChild(a);
+        }
+        // Dispara la descarga automáticamente.
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (errM) {
+        this.showSnackbar('No se pudo fusionar los PDFs: ' + this._errMsg(errM), 'warning');
       }
     }
     this.showSnackbar(resumen, fallos.length ? 'warning' : 'success');
