@@ -583,12 +583,25 @@ function cartelBuscarElemento(pres, titulos) {
 function cartelBuscarEnElementos(elementos, titulos) {
   for (var i = 0; i < (elementos || []).length; i++) {
     var el = elementos[i];
-    var titulo = '';
-    try { titulo = String(el.getTitle ? el.getTitle() : ''); } catch (e) { titulo = ''; }
-    if (!titulo) {
-      try { titulo = String(el.getDescription ? el.getDescription() : ''); } catch (e) { titulo = ''; }
+    // El texto alternativo puede estar en el Título, en la Descripción (donde
+    // lo pone la mayoría de usuarios) o en ambos: en Slides el Título se rellena
+    // solo con el nombre del archivo al insertar la imagen y no se vacía al
+    // editar la Descripción, así que hay que mirar los dos campos, no solo uno.
+    var candidatos = [];
+    try { candidatos.push(String(el.getTitle ? el.getTitle() : '')); } catch (e) { /* sin título */ }
+    try { candidatos.push(String(el.getDescription ? el.getDescription() : '')); } catch (e) { /* sin descripción */ }
+    candidatos = candidatos.map(function (c) { return String(c || '').trim(); }).filter(function (c) { return c; });
+    var coincide = false;
+    for (var ci = 0; ci < candidatos.length && !coincide; ci++) {
+      var candNorm = candidatos[ci].toLowerCase();
+      for (var ti = 0; ti < (titulos || []).length && !coincide; ti++) {
+        var term = String(titulos[ti] || '').trim();
+        if (!term) continue;
+        var termNorm = term.toLowerCase();
+        if (candNorm === termNorm || candNorm.indexOf(termNorm) !== -1) coincide = true;
+      }
     }
-    if (titulo && titulos.indexOf(titulo) !== -1) return el;
+    if (coincide) return el;
     // Texto del shape (la plantilla puede usar «{{FOTO}}» en vez de alt text).
     var textoEl = '';
     try {
