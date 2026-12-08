@@ -571,6 +571,9 @@ function cartelBuscarEnElementos(elementos, titulos) {
     var el = elementos[i];
     var titulo = '';
     try { titulo = String(el.getTitle ? el.getTitle() : ''); } catch (e) { titulo = ''; }
+    if (!titulo) {
+      try { titulo = String(el.getDescription ? el.getDescription() : ''); } catch (e) { titulo = ''; }
+    }
     if (titulo && titulos.indexOf(titulo) !== -1) return el;
     if (el.getChildren) {
       var hijo = cartelBuscarEnElementos(el.getChildren(), titulos);
