@@ -322,10 +322,19 @@ function cartelAjustarNombre(pres, plan) {
 function cartelSustituirTextos(pres, plan, cfg) {
   var m = cfg.marcadores || {};
   pres.replaceAllText(m.nombre || '{{NOMBRE}}', plan.nombre, false);
+  // La plantilla puede usar «{{ICONO_TIPO}}» como marcador del icono del tipo;
+  // se quita el texto (el icono real es la imagen, no este marcador).
+  pres.replaceAllText('{{ICONO_TIPO}}', '', false);
   for (var i = 0; i < plan.celdas.length; i++) {
     var c = plan.celdas[i];
     if (!c.marcador) continue;
     pres.replaceAllText(c.marcador, c.visible ? c.valor : '', false);
+    // En plantillas con tabla (no grupos), la casilla vacía deja el rótulo
+    // colgado («Raza: »); se limpia toda la celda para no dejar hueco.
+    if (!c.visible && c.rotulo) {
+      pres.replaceAllText(c.rotulo + ': ' + c.marcador, '', false);
+      pres.replaceAllText(c.rotulo + ': ' + c.marcador + ' ', '', false);
+    }
   }
   var textos = cfg.textos || {};
   if (textos.subtitulo) pres.replaceAllText(m.subtitulo || '{{SUBTITULO}}', textos.subtitulo, false);
@@ -575,6 +584,26 @@ function cartelBuscarEnElementos(elementos, titulos) {
       try { titulo = String(el.getDescription ? el.getDescription() : ''); } catch (e) { titulo = ''; }
     }
     if (titulo && titulos.indexOf(titulo) !== -1) return el;
+    // Texto del shape (la plantilla puede usar «{{FOTO}}» en vez de alt text).
+    var textoEl = '';
+    try {
+      if (typeof el.asShape === 'function') {
+        var sh = el.asShape();
+        if (sh && typeof sh.getText === 'function') {
+          var tr = sh.getText();
+          textoEl = (tr && typeof tr.asString === 'function') ? tr.asString() : String(tr);
+        }
+      } else if (typeof el.getText === 'function') {
+        var tr2 = el.getText();
+        textoEl = (tr2 && typeof tr2.asString === 'function') ? tr2.asString() : String(tr2);
+      }
+    } catch (e) { textoEl = ''; }
+    textoEl = String(textoEl || '').trim();
+    for (var t = 0; t < (titulos || []).length; t++) {
+      var term = String(titulos[t] || '').trim();
+      if (!term) continue;
+      if (textoEl === term || textoEl === '{{' + term + '}}') return el;
+    }
     if (el.getChildren) {
       var hijo = cartelBuscarEnElementos(el.getChildren(), titulos);
       if (hijo) return hijo;
