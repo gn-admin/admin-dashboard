@@ -8358,6 +8358,8 @@ const Dashboard = {
       this._cartelGuardarEnlace(id, r);
       this.showSnackbar('Cartel generado: ' + ((r && r.nombre) || 'PDF'), 'success');
       this._pintarEnlaceCartel('cartel-estado', r, 'Cartel listo');
+      // Refresca la ficha para que aparezca el botón «Descargar cartel».
+      this.viewAnimal(id);
       // Abre el PDF recién creado para que se pueda ver/descargar al momento.
       const descarga = this._cartelUrlDescarga(r);
       if (descarga) window.open(descarga, '_blank', 'noopener');
@@ -8460,6 +8462,7 @@ const Dashboard = {
         if (estado()) estado().textContent = 'Generando el cartel de ' + a.nombre + ' (' + (i + 1) + ' de ' + lista.length + ')…';
         try {
           const r = await API.generarCartelAnimal(a.id);
+          this._cartelGuardarEnlace(a.id, r);
           creados++;
           if (r && r.carpeta) carpeta = r.carpeta;
         } catch (err) {
