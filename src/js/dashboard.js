@@ -2657,13 +2657,15 @@ const Dashboard = {
     this._refreshHomeTier1(false).catch(() => {});
   },
 
-  async _refreshHomeTier1(force) {
+  async _refreshHomeTier1(force, dominios) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
     // Datos criticos para pintar el home: encuestas, estados, animales y
     // familias. Todo sale en paralelo. `_puedePrecargar` usa el rol cacheado
-    // solo antes de resolver el perfil.
+    // solo antes de resolver el perfil. `dominios` limita el refresco a lo que
+    // cambió; sin él se recarga todo (primer pintado).
+    const afecta = (d) => !dominios || !dominios.length || dominios.indexOf(d) !== -1;
     const puede = (p) => (typeof this._puedePrecargar === 'function' ? this._puedePrecargar(p) : true);
-    const puedeEncuestas = puede('encuestas');
+    const puedeEncuestas = puede('encuestas') && afecta('encuestas');
     const puedeAcogidas = puede('acogidas');
     const jobs = [];
     if (puedeEncuestas) {
@@ -2675,48 +2677,51 @@ const Dashboard = {
     // animales y familias son lo único que el home pinta de estas dos hojas:
     // van juntas en una sola ejecución.
     const listasHome = [];
-    if (puede('animales')) listasHome.push('animales');
-    if (puedeAcogidas) listasHome.push('familias');
+    if (puede('animales') && afecta('animales')) listasHome.push('animales');
+    if (puedeAcogidas && afecta('familias')) listasHome.push('familias');
     if (listasHome.length) jobs.push(this._ensureListas(listasHome, force));
     await Promise.all(jobs);
   },
-  async _refreshHomeTier2(force) {
+  async _refreshHomeTier2(force, dominios) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
     // Datos secundarios (best-effort): solo los que necesita el dashboard del
     // rol. Así consulta no pide endpoints que el backend le deniega y tesorería
-    // no espera encuestas que no va a mostrar.
+    // no espera encuestas que no va a mostrar. Con `dominios`, solo se piden
+    // las listas de los dominios afectados; el resto se queda en memoria.
     const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : true);
+    const afecta = (d) => !dominios || !dominios.length || dominios.indexOf(d) !== -1;
     // Las listas secundarias van en una sola llamada agrupada. Las reglas de
     // rol (recordatorios fuera de consulta/tesorería, etc.) viven solo en
     // `_puedeCargarListaKey`, que es lo que filtra `_ensureListas`.
     const keys = [];
+    const pedir = (...ks) => { ks.forEach(k => { if (afecta(this._dominioDeLista(k))) keys.push(k); }); };
     if (puede('animales')) {
-      keys.push('recordatorios');
-      if (puede('socios')) keys.push('apadrinamientos');
+      pedir('recordatorios');
+      if (puede('socios')) pedir('apadrinamientos');
     }
-    if (puede('donaciones')) keys.push('gastos', 'donaciones');
-    if (puede('almacen')) keys.push('inventario');
-    if (puede('socios')) keys.push('socios');
-    if (puede('voluntarios')) keys.push('voluntarios', 'blacklist');
+    if (puede('donaciones')) pedir('gastos', 'donaciones');
+    if (puede('almacen')) pedir('inventario');
+    if (puede('socios')) pedir('socios');
+    if (puede('voluntarios')) pedir('voluntarios', 'blacklist');
     // `contratos` alimenta el KPI «Adopciones mes»; `seguimientos` alimenta los
     // avisos de pruebas y seguimiento post-adopción. `candidaturas` solo lo usan
     // las páginas de adopciones, así que se carga al abrirlas.
-    if (puede('adopciones')) keys.push('contratos', 'adopciones', 'seguimientos');
-    if (puede('acogidas') || puede('acogidas-activas')) keys.push('acogidas');
-    if (puede('actividad')) keys.push('actividad');
+    if (puede('adopciones')) pedir('contratos', 'adopciones', 'seguimientos');
+    if (puede('acogidas') || puede('acogidas-activas')) pedir('acogidas');
+    if (puede('actividad')) pedir('actividad');
     const tareas = [];
     if (keys.length) tareas.push(this._ensureListas(keys, force));
-    if (puede('voluntarios')) {
-      tareas.push(Promise.all([this._loadResponses('voluntariado-solicitud'), this.loadEstados()]).catch(() => {}));
+    if (puede('voluntarios') && afecta('encuestas')) {
+      tareas.push(Promise.all([this._loadResponses('voluntariado-solicitud', force), this.loadEstados(force)]).catch(() => {}));
     }
     if (tareas.length) await Promise.all(tareas);
   },
-  async _refreshHome(force) {
+  async _refreshHome(force, dominios) {
     if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
     // Fuerza red: si ya se pinto cache, esto corre en segundo plano y
     // repinta al terminar; si no hay cache, el esqueleto espera esta promesa.
-    await this._refreshHomeTier1(force);
-    await this._refreshHomeTier2(force);
+    await this._refreshHomeTier1(force, dominios);
+    await this._refreshHomeTier2(force, dominios);
   },
 
   _paintHome(el) {
@@ -8258,7 +8263,7 @@ const Dashboard = {
         'donaciones', 'gastos', 'apadrinamientos', 'inventario', 'actividad',
         'recordatorios'],
       keys: [],
-      render: el => this._refrescarDashboardVisible(el)
+      render: (el, cambios) => this._refrescarDashboardVisible(el, cambios)
     };
     if (p === 'animales') return { keys: ['animales'], versions: ['animales'], render: el => this.renderAnimales(el, false) };
     if (p === 'acogidas-familias') return { keys: ['familias'], versions: ['familias'], render: el => this.renderAcogidas(el, false) };
@@ -8294,7 +8299,7 @@ const Dashboard = {
       const conFormulario = p === 'voluntarios' || p === 'voluntarios-solicitudes';
       return {
         keys: ['voluntarios'], versions: ['voluntarios', 'encuestas', 'contenido'],
-        preparar: conFormulario ? () => this._prepararVoluntarios() : undefined,
+        preparar: conFormulario ? cambios => this._prepararVoluntarios(cambios) : undefined,
         render: el => this.renderVoluntarios(el, undefined)
       };
     }
@@ -8305,7 +8310,7 @@ const Dashboard = {
     if (p === 'reportes') return {
       keys: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas', 'actividad'],
       versions: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas', 'actividad', 'encuestas', 'contratos'],
-      preparar: () => this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida']),
+      preparar: cambios => this._prepararReportes(cambios),
       render: el => this.renderReportes(el)
     };
     const encuestas = { 'encuestas': 'pre-adopcion-perros', 'encuestas-perros': 'pre-adopcion-perros', 'encuestas-gatos': 'pre-adopcion-gatos', 'encuestas-acogida': 'pre-acogida' };
@@ -8322,20 +8327,34 @@ const Dashboard = {
     return null;
   },
 
-  // Datos fuera de las listas que también pinta una pantalla.
-  _prepararEncuestas(surveys) {
+  // Datos fuera de las listas que también pinta una pantalla. Las respuestas
+  // van en el lote `encuestas-datos` (una ejecución para todas las encuestas);
+  // solo si el backend no lo tiene se pide una `responses` por encuesta.
+  async _prepararEncuestas(surveys) {
     const tareas = [this.loadEstados(true)];
-    (surveys || []).forEach(sid => tareas.push(this._loadResponses(sid, true)));
+    let agrupado = false;
+    if (typeof this._loadEncuestasDatos === 'function') {
+      try { agrupado = await this._loadEncuestasDatos(true); } catch (e) { agrupado = false; }
+    }
+    if (!agrupado) (surveys || []).forEach(sid => tareas.push(this._loadResponses(sid, true)));
     return Promise.all(tareas).catch(() => {});
   },
 
-  _prepararVoluntarios() {
+  _prepararVoluntarios(cambios) {
+    // Solo las respuestas/estados cambian con `encuestas`; para un cambio de
+    // contenido o de la propia hoja no hay que releerlas.
+    if (cambios && cambios.length && cambios.indexOf('encuestas') === -1) return Promise.resolve();
     // Los eventos del hub los fuerza el propio render; aquí solo van las
     // respuestas del formulario y los estados, que el render da por cargados.
     return Promise.all([
       this.loadEstados(true),
       this._loadResponses('voluntariado-solicitud', true)
     ]).catch(() => {});
+  },
+
+  _prepararReportes(cambios) {
+    if (cambios && cambios.length && cambios.indexOf('encuestas') === -1) return Promise.resolve();
+    return this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida']);
   },
 
   _dominioDeLista(key) {
@@ -8422,11 +8441,65 @@ const Dashboard = {
     const vista = this._vistaRefresco(page);
     if (!vista) return;
     if (vista.preparar) { try { await vista.preparar(); } catch (e) { /* best-effort */ } }
-    const fns = this._apiFnsListas();
-    await Promise.all((vista.keys || []).filter(k => !!fns[k])
-      .map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true)));
+    await this._recargarListasVista(vista.keys || []);
     const el = document.getElementById('page-' + page);
     if (el) await vista.render(el);
+  },
+
+  // Recarga las listas indicadas en una sola ejecución de Apps Script
+  // (`listas`, lotes de 10). Un fallo de red se propaga para que el poll no
+  // confirme la versión sin haber refrescado; sin `listas` (backend antiguo o
+  // marcado no disponible) se cae a los endpoints sueltos de siempre.
+  async _recargarListasVista(keys) {
+    const fns = this._apiFnsListas();
+    const lista = (this._listasPermitidas(keys) || []).filter(k => !!fns[k]);
+    if (!lista.length) return;
+    // Una sola lista no gana nada agrupándose y `animales` conserva su delta
+    // barato (si no cambió, el backend ni lee la hoja).
+    if (lista.length === 1) {
+      await this._loadList(lista[0], fns[lista[0]], lista[0] === 'animales' ? 'delta' : true);
+      return;
+    }
+    if (typeof API !== 'undefined' && typeof API.getListas === 'function' && this._listasAgrupadasDisponibles()) {
+      const lotes = [];
+      for (let i = 0; i < lista.length; i += 10) lotes.push(lista.slice(i, i + 10));
+      try {
+        const respuestas = await Promise.all(lotes.map(lote => API.getListas(lote)));
+        const traidas = new Set();
+        const denegadas = new Set();
+        respuestas.forEach((res, i) => {
+          const data = (res && res.data) || {};
+          lotes[i].forEach(k => {
+            if (!Array.isArray(data[k])) return;
+            traidas.add(k);
+            this._aplicarLista(k, data[k]);
+          });
+          if (Array.isArray(res && res.denegadas)) res.denegadas.forEach(k => denegadas.add(k));
+        });
+        if (!traidas.size) throw new Error('respuesta sin listas');
+        this._marcarListasAgrupadas(true);
+        // Claves que el backend no devolvió (sin configurar): se piden sueltas.
+        const resto = lista.filter(k => !traidas.has(k) && !denegadas.has(k));
+        await Promise.all(resto.map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true)));
+        return;
+      } catch (err) {
+        // Se marca no disponible para no repetir el intento en esta pestaña.
+        this._marcarListasAgrupadas(false);
+      }
+    }
+    await Promise.all(lista.map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true)));
+  },
+
+  // Listas de la vista que toca recargar según los dominios que cambiaron. Si
+  // una lista aún no está cargada se pide igual (primera visita o un cambio
+  // llegado antes que el render).
+  _clavesAfectadas(vista, cambios) {
+    return ((vista && vista.keys) || []).filter(k => {
+      if (!cambios || !cambios.length) return true;
+      if (!this._loaded[k]) return true;
+      const dominio = this._dominioDeLista(k);
+      return !dominio || cambios.indexOf(dominio) !== -1;
+    });
   },
 
   // Aviso discreto cuando hay cambios ajenos pero no se puede repintar porque
@@ -8449,11 +8522,11 @@ const Dashboard = {
     el.hidden = false;
   },
 
-  async _refrescarDashboardVisible(el) {
+  async _refrescarDashboardVisible(el, cambios) {
     // El home agrega varias listas: se refresca solo cuando la versión global
     // cambió, no en cada poll. La marca del arranque ya no aplica aquí.
     this._consumirArranque();
-    await this._refreshHome(true);
+    await this._refreshHome(true, cambios);
     this._paintHome(el);
   },
 
@@ -8495,16 +8568,11 @@ const Dashboard = {
     if (!el) return true;
     // Recarga directa (no `_ensureListas`): así un fallo de red se propaga y
     // la versión no se confirma; el siguiente poll vuelve a intentarlo.
-    if (vista.preparar) await vista.preparar();
-    if (vista.keys && vista.keys.length) {
-      const fns = this._apiFnsListas();
-      const tareas = vista.keys
-        .filter(k => !!fns[k])
-        .map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true));
-      await Promise.all(tareas);
-    }
+    if (vista.preparar) await vista.preparar(cambios);
+    const afectadas = this._clavesAfectadas(vista, cambios);
+    if (afectadas.length) await this._recargarListasVista(afectadas);
     if (!this._listaVisible(page)) return await this._refrescarDetalleVisible(vista, cambios);
-    await vista.render(el);
+    await vista.render(el, cambios);
     return true;
   },
 
