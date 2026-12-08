@@ -244,8 +244,8 @@ const API = {
     if (v) params.since = v;
     return this._get('animales', params);
   },
-  // Poll barato entre usuarios: solo viaja una versión global. Si no hay
-  // cambios, la respuesta es diminuta y el backend no lee ninguna hoja.
+  // Poll barato entre usuarios: la versión global es la puerta y el mapa por
+  // dominio solo viaja al sembrar o cuando hay cambios. No lee hojas.
   async getSync(since) {
     const params = {};
     if (since) params.since = since;

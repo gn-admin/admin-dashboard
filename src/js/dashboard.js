@@ -933,6 +933,9 @@ const Dashboard = {
     this._busyOps = new Set();
     this._modalLocks = 0;
     this._refreshing = false;
+    // El sync se rearma al entrar; se siembra de nuevo para la cuenta actual.
+    this._syncVersion = null;
+    this._syncVersions = null;
     this._currentAnimalFilter = 'all';
     this._currentFosterFilter = 'all';
     this._currentAcogidaFilter = 'abiertas';
@@ -2672,11 +2675,11 @@ const Dashboard = {
     if (puede('donaciones')) keys.push('gastos', 'donaciones');
     if (puede('almacen')) keys.push('inventario');
     if (puede('socios')) keys.push('socios');
-    if (puede('voluntarios')) keys.push('voluntarios');
-    // `contratos` se queda porque alimenta el KPI «Adopciones mes» del home;
-    // `candidaturas` y `seguimientos` solo los usan las páginas de adopciones y
-    // acogidas, así que se cargan al abrirlas.
-    if (puede('adopciones')) keys.push('contratos', 'adopciones');
+    if (puede('voluntarios')) keys.push('voluntarios', 'blacklist');
+    // `contratos` alimenta el KPI «Adopciones mes»; `seguimientos` alimenta los
+    // avisos de pruebas y seguimiento post-adopción. `candidaturas` solo lo usan
+    // las páginas de adopciones, así que se carga al abrirlas.
+    if (puede('adopciones')) keys.push('contratos', 'adopciones', 'seguimientos');
     if (puede('acogidas') || puede('acogidas-activas')) keys.push('acogidas');
     if (puede('actividad')) keys.push('actividad');
     const tareas = [];
@@ -8113,11 +8116,26 @@ const Dashboard = {
     try {
       const res = await API.getSync(this._syncVersion);
       if (res && res.unchanged === false) {
-        // La versión solo se confirma si el refresco se completó. Si hay un
-        // formulario abierto o falla la red, el siguiente poll lo reintenta.
-        if (await this._refrescarListaVisible()) this._syncVersion = res.version || null;
+        const versiones = res.versions || null;
+        const page = (typeof App !== 'undefined' && App.currentPage) || '';
+        const vista = this._vistaRefresco(page);
+        const claves = (vista && vista.versions) ? vista.versions : [];
+        // Sin mapa (backend antiguo o fallo de Properties) se mantiene el
+        // comportamiento anterior: refrescar la vista visible.
+        const hayCambios = !versiones || !this._syncVersions ||
+          claves.some(k => versiones[k] !== this._syncVersions[k]);
+        if (!hayCambios) {
+          this._syncVersion = res.version || null;
+          this._syncVersions = versiones;
+        } else if (await this._refrescarListaVisible()) {
+          // La versión solo se confirma si el refresco se completó. Si hay un
+          // formulario abierto o falla la red, el siguiente poll lo reintenta.
+          this._syncVersion = res.version || null;
+          this._syncVersions = versiones || this._syncVersions;
+        }
       } else if (res && res.version) {
         this._syncVersion = res.version;
+        if (res.versions) this._syncVersions = res.versions;
       }
     } catch (err) {
       // Backend antiguo (404) o red caída: no machacar cada 10 s.
@@ -8130,14 +8148,27 @@ const Dashboard = {
   },
 
   // Solo las listas que se comparten entre usuarios y ya tienen un render
-  // seguro. El resto de pantallas conserva su carga normal al navegar.
+  // seguro. `versions` son los dominios que disparan la recarga; `keys` son
+  // las listas que se vuelven a pedir. El resto de pantallas conserva su carga
+  // normal al navegar.
   _vistaRefresco(page) {
     const p = String(page || '');
-    if (p === 'dashboard') return { keys: [], render: el => this._refrescarDashboardVisible(el) };
-    if (p === 'animales') return { keys: ['animales'], render: el => this.renderAnimales(el, false) };
-    if (p === 'acogidas-familias') return { keys: ['familias'], render: el => this.renderAcogidas(el, false) };
-    if (p.indexOf('adopciones-') === 0) return { keys: ['adopciones'], render: el => this.renderAdopciones(el, false) };
-    if (p.indexOf('acogidas-') === 0) return { keys: ['acogidas'], render: el => this.renderAcogidasActivas(el, false) };
+    if (p === 'dashboard') return {
+      // Solo los dominios que `_refreshHome` vuelve a pedir. `actividad` entra
+      // porque el home pinta «Actividad reciente»; `seguimientos` y `blacklist`
+      // porque alimentan los avisos de adopción y el recuento de solicitudes de
+      // voluntariado. Todo lo demás que pinta el home ya está en esta lista.
+      versions: ['encuestas', 'animales', 'familias', 'adopciones', 'seguimientos',
+        'contratos', 'acogidas', 'socios', 'voluntarios', 'blacklist',
+        'donaciones', 'gastos', 'apadrinamientos', 'inventario', 'actividad',
+        'recordatorios'],
+      keys: [],
+      render: el => this._refrescarDashboardVisible(el)
+    };
+    if (p === 'animales') return { keys: ['animales'], versions: ['animales'], render: el => this.renderAnimales(el, false) };
+    if (p === 'acogidas-familias') return { keys: ['familias'], versions: ['familias'], render: el => this.renderAcogidas(el, false) };
+    if (p.indexOf('adopciones-') === 0) return { keys: ['adopciones'], versions: ['adopciones'], render: el => this.renderAdopciones(el, false) };
+    if (p.indexOf('acogidas-') === 0) return { keys: ['acogidas'], versions: ['acogidas'], render: el => this.renderAcogidasActivas(el, false) };
     return null;
   },
 
