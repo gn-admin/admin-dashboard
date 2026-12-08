@@ -507,9 +507,10 @@ const PdfExport = {
 
     const bloqueFirma = (b) => {
       const etiqueta = b.etiqueta || 'Firma';
+      const vacia = !b.firma && !b.logo && !b.sello;
       const firma = b.firma
         ? `<img class="firma-img" src="${esc(b.firma)}" alt="Firma de ${esc(b.nombre || 'la parte')}">`
-        : '<span class="firma-vacia" aria-hidden="true"></span>';
+        : (vacia ? '<span class="firma-vacia">Firmar aquí</span>' : '');
       const logo = b.logo
         ? `<img class="firma-logo" src="${esc(b.logo)}" alt="${esc(b.nombre || 'Entidad')}">`
         : '';
@@ -623,7 +624,7 @@ const PdfExport = {
         .firma-fila{display:flex;align-items:center;gap:8px;min-height:62px;padding:2px 6px}
         .firma-img{height:50px;max-width:100%;object-fit:contain;display:block}
         .firma-logo{height:26px;max-width:120px;object-fit:contain;display:block}
-        .firma-vacia{display:block;height:48px}
+        .firma-vacia{display:block;height:48px;padding-top:16px;color:#9ca3af;font-size:8pt;font-style:italic}
         .sig-line{grid-column:2;padding:0 6px 4px;font-size:9pt;color:#000}
         .page-break{break-before:page;page-break-before:always}
         .footer{text-align:center;margin-top:20px;padding-top:8px;border-top:1px solid #e8eaed;font-size:8pt;color:#9aa0a6}

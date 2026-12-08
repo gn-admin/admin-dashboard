@@ -11364,18 +11364,18 @@ const Dashboard = {
         ${cerrado ? '' : (adelantado
           ? `<div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button>
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF sin firmar</button>
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (sin firmar)</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF para firmar</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (para firmar)</button>
             </div>`
           : `<fieldset class="contrato-eleccion" id="contrato-eleccion-${p.id}">
               <legend class="contrato-eleccion-title">¿Cómo quieres formalizar el contrato?</legend>
-              <p class="contrato-eleccion-hint">Elige una opción y pulsa Continuar. Si necesitas enviarlo para firmar en papel, descarga primero el borrador sin firmar.</p>
+              <p class="contrato-eleccion-hint">Elige una opción y pulsa Continuar. Si necesitas enviarlo para firmar en papel, descarga primero el borrador para firmar.</p>
               <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="pdf"><span><b>Subir el PDF ya firmado</b><small>Contrato en papel o aportado por el Ayuntamiento. No hay que rellenar datos ni firmar en pantalla.</small></span></label>
               <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="crear" checked><span><b>Crear y firmar ahora</b><small>Se rellenan los datos del contrato y se firma en pantalla.</small></span></label>
               <div class="contrato-eleccion-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
                 <button type="button" class="btn btn-primary btn-sm" data-action="continuarContrato" data-arg0="${p.id}">${Icons.arrowRight} Continuar</button>
-                <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF sin firmar</button>
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (sin firmar)</button>
+                <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF para firmar</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (para firmar)</button>
               </div>
             </fieldset>`)}`}
     </div>`;
@@ -13163,7 +13163,7 @@ const Dashboard = {
             <label class="contrato-acepta"><input type="checkbox" id="ct-enviar" checked><span>Enviar una copia por email al adoptante y a Grupo Nebak al firmar.</span></label>
             <div class="contrato-actions" style="flex-wrap:wrap;gap:8px">
               <button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button>
-              <button type="button" class="btn btn-outline-green" data-action="descargarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.download} Descargar PDF sin firmar</button>
+              <button type="button" class="btn btn-outline-green" data-action="descargarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.download} Descargar PDF para firmar</button>
               <button type="submit" class="btn btn-primary">${Icons.checkCircle} Firmar y guardar</button>
             </div>
           </form>
@@ -13597,7 +13597,7 @@ const Dashboard = {
     const nombre = ('Borrador-Contrato-Adopcion-' + (c.animal || p.animal || 'animal') + '-' + (c.fecha || this._hoyInput()))
       .replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
     PdfExport.exportContracto(c, { nombre });
-    this.showSnackbar('PDF sin firmar descargado. Puedes enviarlo para que lo firmen y luego subir el PDF firmado.', 'info');
+    this.showSnackbar('PDF para firmar descargado. Puedes enviarlo para que lo firmen y luego subir el PDF firmado.', 'info');
   },
 
   async enviarBorradorContratoEmail(adopcionId) {
@@ -13614,16 +13614,14 @@ const Dashboard = {
     c.entidad_firma = '';
 
     const emailAdoptante = String(c.f1_email || p.email || '').trim();
-    const emailNebak = ((typeof CONFIG !== 'undefined' && CONFIG.contacto && CONFIG.contacto.email) || (typeof Auth !== 'undefined' && Auth.currentUser && Auth.currentUser.email) || '').trim();
     const to = [];
     if (emailAdoptante) to.push(emailAdoptante);
-    if (emailNebak && !to.some(x => x.toLowerCase() === emailNebak.toLowerCase())) to.push(emailNebak);
     if (!to.length) {
       this.showSnackbar('El caso no tiene email del adoptante. Añádelo en el contrato o en la solicitud antes de enviarlo.', 'warning');
       return;
     }
 
-    const msg = `Se enviará el PDF del contrato con los datos rellenados (sin firma del adoptante) a ${to.join(', ')}. El adoptante podrá revisarlo y firmarlo desde su dispositivo. ¿Continuar?`;
+    const msg = `Se enviará el PDF del contrato con los datos rellenados (pendiente de firma) a ${to.join(', ')}. Grupo Nebak recibirá una copia oculta. El adoptante podrá revisarlo y firmarlo desde su dispositivo. ¿Continuar?`;
     if (!(await this._confirm(msg, 'Enviar borrador por email', 'Enviar'))) return;
 
     const key = 'contrato-borrador-email:' + adopcionId;
@@ -13650,8 +13648,8 @@ const Dashboard = {
       const sinPdf = r && r.data && !r.data.pdf_adjunto ? (r.data.pdf_error || 'no se pudo generar el PDF') : '';
       this._regLog('contrato', 'Borrador de contrato enviado por email (' + to.join(', ') + ')' + (pruebas ? ' [modo pruebas -> ' + pruebas + ']' : '') + (conPdf ? ' [PDF adjunto]' : ''), 'adopcion', adopcionId);
       if (sinPdf) this.showSnackbar('Borrador enviado, pero sin PDF: ' + sinPdf, 'warning');
-      else if (pruebas) this.showSnackbar('Correo de PRUEBA enviado a ' + pruebas + ' (PDF adjunto, sin firmar)', 'warning');
-      else this.showSnackbar('Borrador enviado por email (PDF adjunto, sin firma del adoptante)', 'success');
+      else if (pruebas) this.showSnackbar('Correo de PRUEBA enviado a ' + pruebas + ' (PDF adjunto, pendiente de firma)', 'warning');
+      else this.showSnackbar('Borrador enviado por email (PDF adjunto, pendiente de firma)', 'success');
     } catch (err) {
       if (this._debeOfrecerMailto(err)) {
         window.location.href = this._mailtoHref(c, to, p);
@@ -13863,10 +13861,11 @@ const Dashboard = {
       if (out.some(x => x.email.toLowerCase() === e.toLowerCase())) return;
       out.push({ email: e, label, checked: true });
     };
+    // Solo las personas del contrato. La copia de Grupo Nebak no se marca
+    // aquí: el servidor la añade siempre en CCO, así no aparece como
+    // destinatario visible ni se confunde con el tutor.
     add(c.f1_email, 'Adoptante');
     add(c.f2_email, 'Tutor / persona de apoyo');
-    const grupo = ((typeof CONFIG !== 'undefined' && CONFIG.contacto && CONFIG.contacto.email) || (typeof Auth !== 'undefined' && Auth.currentUser && Auth.currentUser.email) || '');
-    add(grupo, 'Grupo Nebak (copia)');
     return out;
   },
 
@@ -13881,7 +13880,10 @@ const Dashboard = {
       '',
       'Grupo Nebak'
     ].join('\n');
-    return 'mailto:' + (to || []).join(',') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    // Copia de la entidad en CCO también en el plan B (cliente de correo).
+    const bcc = String(((typeof CONFIG !== 'undefined' && CONFIG.contacto && CONFIG.contacto.email) || '')).trim();
+    return 'mailto:' + (to || []).join(',') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
+      + (bcc ? '&bcc=' + encodeURIComponent(bcc) : '');
   },
 
   // Si el backend aun no tiene el endpoint de envio, se ofrece el cliente de
@@ -13940,7 +13942,7 @@ const Dashboard = {
     const emails = this._contratoEmails(p);
     this.showFormModal('Enviar contrato y términos · ' + (p.animal || ''), `
       <form data-submit="enviarContratoEmail" data-sarg0="${adopcionId}">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.mail} <span>Se generará un PDF con el contrato y la hoja de estipulaciones y se adjuntará al correo de los destinatarios marcados. Por seguridad, el servidor solo admite emails del contrato (adoptante y tutor) y el de Grupo Nebak.</span></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.mail} <span>Se generará un PDF con el contrato y la hoja de estipulaciones y se adjuntará al correo de los destinatarios marcados. Por seguridad, el servidor solo admite emails del contrato (adoptante y tutor) y el de Grupo Nebak. La copia de Grupo Nebak viaja en <b>CCO</b>: los destinatarios no ven el resto de correos.</span></div>
         <div class="form-group"><label>Destinatarios</label>
           ${emails.length ? `<div class="check-grid">${emails.map((e, i) => `<label class="check-item"><input type="checkbox" id="ce-to-${i}" value="${this._esc(e.email)}" ${e.checked ? 'checked' : ''}><span>${this._esc(e.label)}<br><b>${this._esc(e.email)}</b></span></label>`).join('')}</div>` : `<div class="alert-item warning">${Icons.alertTriangle} <span>El contrato no tiene emails guardados. Escribe uno abajo.</span></div>`}
         </div>
