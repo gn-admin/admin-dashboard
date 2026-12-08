@@ -11,6 +11,7 @@ const Dashboard = {
   // Prioridad (urgent): 'all' | 'solo' — combinable con estado y especie.
   _currentPrioridadFilter: 'all', _currentProcedenciaFilter: 'all', _currentAnimalSearch: '', _currentSocioSearch: '',
   _loaded: {}, _loading: {}, _cached: {}, _pageToken: 0, _snackbarTimer: null, _shown: {},
+  _dominiosVistos: {}, _cambiosPendientes: {},
 
   async init() {
     this.loadLocal();
@@ -936,6 +937,9 @@ const Dashboard = {
     // El sync se rearma al entrar; se siembra de nuevo para la cuenta actual.
     this._syncVersion = null;
     this._syncVersions = null;
+    this._dominiosVistos = {};
+    this._cambiosPendientes = {};
+    this._bannerSync(false);
     this._currentAnimalFilter = 'all';
     this._currentFosterFilter = 'all';
     this._currentAcogidaFilter = 'abiertas';
@@ -1831,15 +1835,26 @@ const Dashboard = {
       img.src = alternativa;
     }, true);
 
-    document.addEventListener('submit', (e) => {
+    document.addEventListener('submit', async (e) => {
       const form = e.target.closest('form[data-submit]');
       if (!form) return;
       const action = form.dataset.submit;
       if (!action || typeof this[action] !== 'function') return;
       e.preventDefault();
       const d = form.dataset || {};
+      if (d.conflictoCheck === '1') return;
       try {
         this._syncHtmlEditors(form);
+        // Los guardados críticos esperan a comprobar que nadie cambió los
+        // datos desde que se cargó la lista (ver `_sinConflictos`).
+        if (this._dominiosDeGuardado(action).length) {
+          form.dataset.conflictoCheck = '1';
+          try {
+            if (!(await this._sinConflictos(action))) return;
+          } finally {
+            delete form.dataset.conflictoCheck;
+          }
+        }
         const args = [e];
         for (let i = 0; i < 8; i++) {
           const k = 'sarg' + i;
@@ -1849,6 +1864,13 @@ const Dashboard = {
           args.push(v);
         }
         const res = this[action].apply(this, args);
+        // Tras un guardado correcto, el poll que vea esa versión nueva no debe
+        // tratarla como un cambio ajeno (ver `_marcarGuardadoPropio`).
+        const propios = this._dominiosDeGuardado(action);
+        if (propios.length) {
+          if (res && typeof res.then === 'function') res.then(() => this._marcarGuardadoPropio(propios), () => {});
+          else this._marcarGuardadoPropio(propios);
+        }
         if (res && typeof res.catch === 'function') {
           res.catch((err) => {
             console.error('Submit delegado fallido:', action, err);
@@ -5353,6 +5375,11 @@ const Dashboard = {
     this._modalScrollLock(false);
     this._modalRemove('form-modal');
     this._modalRestoreFocus('form-modal');
+    // Si el poll dejó cambios esperando por este formulario, se aplican ahora
+    // en vez de esperar al siguiente intervalo.
+    if (this._cambiosPendientes && Object.keys(this._cambiosPendientes).length) {
+      setTimeout(() => this._syncAhora(), 0);
+    }
   },
 
   // ==================== EDITOR VISUAL DE HTML ====================
@@ -8127,22 +8154,44 @@ const Dashboard = {
         const page = (typeof App !== 'undefined' && App.currentPage) || '';
         const vista = this._vistaRefresco(page);
         const claves = (vista && vista.versions) ? vista.versions : [];
-        // Sin mapa (backend antiguo o fallo de Properties) se mantiene el
-        // comportamiento anterior: refrescar la vista visible.
-        const hayCambios = !versiones || !this._syncVersions ||
-          claves.some(k => versiones[k] !== this._syncVersions[k]);
+        // Dominios que cambiaron desde la última versión confirmada. Sin mapa
+        // (backend antiguo o fallo de Properties) se refresca la vista entera.
+        const cambios = versiones
+          ? (this._syncVersions ? claves.filter(k => versiones[k] !== this._syncVersions[k]) : claves.slice())
+          : claves.slice();
+        const propios = this._dominiosPropiosRecientes();
+        const ajenos = cambios.filter(d => propios.indexOf(d) === -1);
+        const hayCambios = !versiones || !this._syncVersions || cambios.length > 0;
         if (!hayCambios) {
           this._syncVersion = res.version || null;
           this._syncVersions = versiones;
-        } else if (await this._refrescarListaVisible()) {
+        } else if (!ajenos.length) {
+          // Solo cambió lo que este usuario acaba de guardar: se confirma la
+          // versión sin repintar (los formularios abiertos no se tocan).
+          this._syncVersion = res.version || null;
+          this._syncVersions = versiones || this._syncVersions;
+          this._sembrarDominiosVistos(this._syncVersions, vista && vista.keys);
+          this._guardadoPropio = null;
+          this._cambiosPendientes = {};
+          this._bannerSync(false);
+        } else if (await this._refrescarListaVisible(ajenos)) {
           // La versión solo se confirma si el refresco se completó. Si hay un
           // formulario abierto o falla la red, el siguiente poll lo reintenta.
           this._syncVersion = res.version || null;
           this._syncVersions = versiones || this._syncVersions;
+          this._sembrarDominiosVistos(this._syncVersions, vista && vista.keys);
+          this._guardadoPropio = null;
+          this._cambiosPendientes = {};
+          this._bannerSync(false);
         }
       } else if (res && res.version) {
         this._syncVersion = res.version;
-        if (res.versions) this._syncVersions = res.versions;
+        if (res.versions) {
+          this._syncVersions = res.versions;
+          // Siembra inicial: las listas cargadas antes del primer poll toman
+          // esta versión como base para detectar conflictos posteriores.
+          this._sembrarDominiosVistos(res.versions);
+        }
       }
     } catch (err) {
       // Backend antiguo (404) o red caída: no machacar cada 10 s.
@@ -8154,9 +8203,48 @@ const Dashboard = {
     }
   },
 
+  // Lista en memoria -> dominio de `sync`. Es la base para saber si los datos
+  // que hay en pantalla siguen siendo los del servidor.
+  _DOMINIO_DE_LISTA: {
+    animales: 'animales', familias: 'familias', adopciones: 'adopciones',
+    acogidas: 'acogidas', contratos: 'contratos', seguimientos: 'seguimientos',
+    candidaturas: 'candidaturas', socios: 'socios', voluntarios: 'voluntarios',
+    donaciones: 'donaciones', gastos: 'gastos', apadrinamientos: 'apadrinamientos',
+    inventario: 'inventario', blacklist: 'blacklist', recordatorios: 'recordatorios',
+    actividad: 'actividad', documentos: 'documentos', grupos: 'grupos',
+    historialFasesAdopcion: 'historial'
+  },
+
+  // Acción de guardado -> dominios que pueden quedar pisados si otra persona
+  // cambió el mismo dato mientras el formulario estaba abierto. Solo entran
+  // las entidades críticas; el resto no justifica frenar al usuario.
+  _DOMINIOS_DE_GUARDADO: {
+    saveAnimal: ['animales'], saveCamada: ['animales'],
+    saveFamilia: ['familias'], saveSocio: ['socios'], saveVoluntario: ['voluntarios'],
+    saveAdopcion: ['adopciones'], saveSeguimiento: ['seguimientos'],
+    guardarAvanceFase: ['adopciones'], guardarRetrocesoFase: ['adopciones'],
+    guardarCierreAdopcion: ['adopciones', 'animales'], guardarAnulacionCaso: ['adopciones', 'animales'],
+    guardarEntrega: ['adopciones'], savePrueba: ['adopciones'],
+    guardarCesionAyuntamiento: ['adopciones'], guardarDevolucion: ['adopciones'],
+    guardarContrato: ['contratos'], guardarContratoIdentidad: ['contratos'],
+    guardarContratoPdf: ['contratos'], guardarNotaFase: ['notas', 'adopciones'],
+    guardarActivacionAcogida: ['acogidas'], guardarSeguimientoAcogida: ['acogidas'],
+    guardarCierreAcogida: ['acogidas'],
+    saveDonacion: ['donaciones'], saveGasto: ['gastos'], saveInventario: ['inventario'],
+    saveRecordatorio: ['recordatorios'], saveGrupo: ['grupos'], saveDocumento: ['documentos'],
+    saveBlacklistItem: ['blacklist'], saveBlacklistFromSolicitud: ['blacklist'], saveBulkBlacklist: ['blacklist'],
+    saveApadrinamiento: ['apadrinamientos'], saveApadrinamientoEditar: ['apadrinamientos'],
+    savePagoApadrinamiento: ['donaciones', 'apadrinamientos'],
+    saveAprobarVoluntario: ['voluntarios'], saveAprobarVoluntarioDesdeRespuesta: ['voluntarios'],
+    saveRechazoVoluntario: ['voluntarios'], saveBajaVoluntario: ['voluntarios'],
+    saveActividadVoluntario: ['voluntarios'], saveAsignarEventosVoluntario: ['voluntarios'],
+    saveAsignarVoluntarioEvento: ['voluntarios'], saveRegistrarAsistenciaVoluntario: ['voluntarios']
+  },
+
   // Solo las listas que se comparten entre usuarios y ya tienen un render
   // seguro. `versions` son los dominios que disparan la recarga; `keys` son
-  // las listas que se vuelven a pedir. El resto de pantallas conserva su carga
+  // las listas que se vuelven a pedir; `preparar` completa datos que no viven
+  // en una lista (responses/estados). El resto de pantallas conserva su carga
   // normal al navegar.
   _vistaRefresco(page) {
     const p = String(page || '');
@@ -8174,9 +8262,191 @@ const Dashboard = {
     };
     if (p === 'animales') return { keys: ['animales'], versions: ['animales'], render: el => this.renderAnimales(el, false) };
     if (p === 'acogidas-familias') return { keys: ['familias'], versions: ['familias'], render: el => this.renderAcogidas(el, false) };
-    if (p.indexOf('adopciones-') === 0) return { keys: ['adopciones'], versions: ['adopciones'], render: el => this.renderAdopciones(el, false) };
-    if (p.indexOf('acogidas-') === 0) return { keys: ['acogidas'], versions: ['acogidas'], render: el => this.renderAcogidasActivas(el, false) };
+    if (p === 'adopciones') return {
+      keys: ['adopciones', 'contratos', 'animales', 'seguimientos'],
+      versions: ['adopciones', 'contratos', 'animales', 'seguimientos'],
+      render: el => this.renderAdopcionesHub(el)
+    };
+    if (p.indexOf('adopciones-') === 0) return {
+      keys: ['adopciones', 'contratos'],
+      versions: ['adopciones', 'contratos'],
+      render: el => this.renderAdopciones(el, false)
+    };
+    if (p === 'acogidas') return {
+      keys: ['acogidas', 'familias', 'animales', 'contratos'],
+      versions: ['acogidas', 'familias', 'animales', 'contratos'],
+      render: el => this.renderAcogidasHub(el)
+    };
+    if (p.indexOf('acogidas-') === 0) return {
+      keys: ['acogidas', 'familias'],
+      versions: ['acogidas', 'familias'],
+      render: el => this.renderAcogidasActivas(el, false)
+    };
+    if (p.indexOf('apadrinamientos') === 0) {
+      if (p === 'apadrinamientos-pagos') return { keys: ['apadrinamientos', 'donaciones'], versions: ['apadrinamientos', 'donaciones'], render: el => this.renderApadrinamientosPagos(el) };
+      if (p === 'apadrinamientos-historico') return { keys: ['apadrinamientos', 'animales', 'donaciones'], versions: ['apadrinamientos', 'animales', 'donaciones'], render: el => this.renderApadrinamientosHistorico(el) };
+      return { keys: ['apadrinamientos', 'donaciones', 'animales'], versions: ['apadrinamientos', 'donaciones', 'animales'], render: el => this.renderApadrinamientosHub(el) };
+    }
+    if (p.indexOf('socios') === 0) return { keys: ['socios'], versions: ['socios'], render: el => this.renderSocios(el, undefined) };
+    if (p.indexOf('voluntarios') === 0) {
+      // Solo el hub y las solicitudes mezclan respuestas del formulario con la
+      // hoja; el resto de fases no paga esas lecturas extra.
+      const conFormulario = p === 'voluntarios' || p === 'voluntarios-solicitudes';
+      return {
+        keys: ['voluntarios'], versions: ['voluntarios', 'encuestas', 'contenido'],
+        preparar: conFormulario ? () => this._prepararVoluntarios() : undefined,
+        render: el => this.renderVoluntarios(el, undefined)
+      };
+    }
+    if (p === 'blacklist') return { keys: ['blacklist'], versions: ['blacklist'], render: el => this.renderBlacklist(el) };
+    if (p === 'donaciones') return { keys: ['donaciones'], versions: ['donaciones'], render: el => this.renderDonaciones(el) };
+    if (p === 'almacen') return { keys: ['inventario'], versions: ['inventario'], render: el => this.renderAlmacen(el) };
+    if (p === 'actividad') return { keys: ['actividad'], versions: ['actividad'], render: el => this.renderActividad(el) };
+    if (p === 'reportes') return {
+      keys: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas', 'actividad'],
+      versions: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas', 'actividad', 'encuestas', 'contratos'],
+      preparar: () => this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida']),
+      render: el => this.renderReportes(el)
+    };
+    const encuestas = { 'encuestas': 'pre-adopcion-perros', 'encuestas-perros': 'pre-adopcion-perros', 'encuestas-gatos': 'pre-adopcion-gatos', 'encuestas-acogida': 'pre-acogida' };
+    if (p === 'encuestas' || p === 'encuestas-descartadas') return {
+      keys: [], versions: ['encuestas'],
+      preparar: () => this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida']),
+      render: el => (p === 'encuestas' ? this.renderEncuestasHub(el) : this.renderDescartes(el))
+    };
+    if (encuestas[p]) return {
+      keys: [], versions: ['encuestas'],
+      preparar: () => this._prepararEncuestas([encuestas[p]]),
+      render: el => this.renderEncuesta(el, encuestas[p])
+    };
     return null;
+  },
+
+  // Datos fuera de las listas que también pinta una pantalla.
+  _prepararEncuestas(surveys) {
+    const tareas = [this.loadEstados(true)];
+    (surveys || []).forEach(sid => tareas.push(this._loadResponses(sid, true)));
+    return Promise.all(tareas).catch(() => {});
+  },
+
+  _prepararVoluntarios() {
+    // Los eventos del hub los fuerza el propio render; aquí solo van las
+    // respuestas del formulario y los estados, que el render da por cargados.
+    return Promise.all([
+      this.loadEstados(true),
+      this._loadResponses('voluntariado-solicitud', true)
+    ]).catch(() => {});
+  },
+
+  _dominioDeLista(key) {
+    return this._DOMINIO_DE_LISTA[key] || '';
+  },
+
+  _dominiosDeGuardado(action) {
+    const d = this._DOMINIOS_DE_GUARDADO[action];
+    return Array.isArray(d) ? d : [];
+  },
+
+  // Registra la versión que tenían los datos ya cargados. Al sembrar el sync
+  // por primera vez, las listas que llegaron antes no tienen base: se toma la
+  // versión recién recibida como punto de partida.
+  _sembrarDominiosVistos(versiones, keys) {
+    if (!versiones) return;
+    const vistos = this._dominiosVistos || (this._dominiosVistos = {});
+    const claves = Array.isArray(keys) ? keys : Object.keys(this._loaded || {});
+    claves.forEach(key => {
+      if (!this._loaded[key]) return;
+      const dominio = this._dominioDeLista(key);
+      if (dominio && versiones[dominio] !== undefined) vistos[dominio] = versiones[dominio];
+    });
+  },
+
+  // Dominios que acaba de guardar este usuario: el siguiente poll no debe
+  // confundirlos con un cambio ajeno ni sacar el aviso de conflicto.
+  _marcarGuardadoPropio(dominios) {
+    if (!Array.isArray(dominios) || !dominios.length) return;
+    this._guardadoPropio = { dominios, hasta: Date.now() + 30000 };
+    this._cambiosPendientes = {};
+    this._bannerSync(false);
+  },
+
+  _dominiosPropiosRecientes() {
+    const p = this._guardadoPropio;
+    if (!p || Date.now() > p.hasta) return [];
+    return Array.isArray(p.dominios) ? p.dominios : [];
+  },
+
+  _registrarCambiosPendientes(dominios) {
+    if (!Array.isArray(dominios) || !dominios.length) return;
+    const pend = this._cambiosPendientes || (this._cambiosPendientes = {});
+    dominios.forEach(d => { if (d) pend[d] = true; });
+  },
+
+  _conflictoDeGuardado(dominios) {
+    const pend = this._cambiosPendientes || {};
+    const vistos = this._dominiosVistos || {};
+    const actuales = this._syncVersions;
+    return (dominios || []).some(d => {
+      if (pend[d]) return true;
+      if (!actuales || vistos[d] === undefined) return false;
+      return actuales[d] !== undefined && actuales[d] !== vistos[d];
+    });
+  },
+
+  // Antes de guardar una entidad crítica: si el dominio cambió desde que se
+  // cargó la lista (o mientras el formulario estaba abierto), se avisa y se
+  // ofrece recargar en vez de pisar el cambio de otra persona.
+  async _sinConflictos(action) {
+    const dominios = this._dominiosDeGuardado(action);
+    if (!dominios.length || !this._conflictoDeGuardado(dominios)) return true;
+    const ok = await this._confirm(
+      'Otra persona ha modificado estos datos desde que abriste el formulario. Si guardas ahora puedes pisar sus cambios. ¿Descartar lo escrito y recargar los datos?',
+      'Datos actualizados por otra persona',
+      'Recargar datos'
+    );
+    if (!ok) return false;
+    await this._recargarTrasConflicto();
+    return false;
+  },
+
+  async _recargarTrasConflicto() {
+    const page = (typeof App !== 'undefined' && App.currentPage) || '';
+    try { this.closeFormModal(); } catch (e) { /* no había modal */ }
+    try { if (page && typeof this.cancelForm === 'function') this.cancelForm(page); } catch (e2) { /* sin formulario inline */ }
+    this._cambiosPendientes = {};
+    this._bannerSync(false);
+    await this._refrescarVistaForzada(page);
+  },
+
+  async _refrescarVistaForzada(page) {
+    const vista = this._vistaRefresco(page);
+    if (!vista) return;
+    if (vista.preparar) { try { await vista.preparar(); } catch (e) { /* best-effort */ } }
+    const fns = this._apiFnsListas();
+    await Promise.all((vista.keys || []).filter(k => !!fns[k])
+      .map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true)));
+    const el = document.getElementById('page-' + page);
+    if (el) await vista.render(el);
+  },
+
+  // Aviso discreto cuando hay cambios ajenos pero no se puede repintar porque
+  // hay un formulario o un modal abierto.
+  _bannerSync(mostrar) {
+    if (typeof document === 'undefined' || !document.body) return;
+    let el = document.getElementById('sync-live-banner');
+    if (!mostrar) { if (el) el.hidden = true; return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sync-live-banner';
+      el.className = 'sync-live-banner';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<span class="sync-live-dot" aria-hidden="true"></span><span class="sync-live-text"></span>';
+      document.body.appendChild(el);
+    }
+    const texto = el.querySelector('.sync-live-text');
+    if (texto) texto.textContent = 'Hay cambios de otros usuarios. Se aplicarán al cerrar lo que estás editando.';
+    el.hidden = false;
   },
 
   async _refrescarDashboardVisible(el) {
@@ -8187,16 +8457,17 @@ const Dashboard = {
     this._paintHome(el);
   },
 
-  async _refrescarListaVisible() {
+  async _refrescarListaVisible(cambios) {
     const page = (typeof App !== 'undefined' && App.currentPage) || '';
     const vista = this._vistaRefresco(page);
-    // Sin lista en esta pantalla no hay nada que refrescar; se da por atendido
+    // Sin vista sincronizable no hay nada que refrescar; se da por atendido
     // para no reintentar el mismo cambio en cada poll.
     if (!vista) return true;
     if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina(page)) return true;
     const q = (typeof document.querySelector === 'function') ? document.querySelector.bind(document) : () => null;
-    const pendingCount = vista.keys.reduce((n, k) =>
+    const pendingCount = (vista.keys || []).reduce((n, k) =>
       n + ((typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds(k).size : 0), 0);
+    const enEdicion = !!q('.form-card') || !!q('.modal-overlay.active') || !!q('[data-guardando="1"]');
     const ok = this._puedeRefrescarLista({
       visible: !document.visibilityState || document.visibilityState === 'visible',
       page,
@@ -8211,20 +8482,59 @@ const Dashboard = {
       threshold: 0
     });
     // Si hay formulario, modal o guardado, no se toca la pantalla: se deja la
-    // versión sin confirmar para reintentarlo en el siguiente poll.
-    if (!ok || !this._listaVisible(page)) return false;
+    // versión sin confirmar para reintentarlo en el siguiente poll y se avisa
+    // de que hay cambios esperando.
+    if (!ok) {
+      if (enEdicion) {
+        this._registrarCambiosPendientes(cambios && cambios.length ? cambios : vista.versions);
+        this._bannerSync(true);
+      }
+      return false;
+    }
     const el = document.getElementById('page-' + page);
     if (!el) return true;
     // Recarga directa (no `_ensureListas`): así un fallo de red se propaga y
     // la versión no se confirma; el siguiente poll vuelve a intentarlo.
-    if (vista.keys.length) {
+    if (vista.preparar) await vista.preparar();
+    if (vista.keys && vista.keys.length) {
       const fns = this._apiFnsListas();
       const tareas = vista.keys
         .filter(k => !!fns[k])
         .map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true));
       await Promise.all(tareas);
     }
+    if (!this._listaVisible(page)) return await this._refrescarDetalleVisible(vista, cambios);
     await vista.render(el);
+    return true;
+  },
+
+  // Con una ficha abierta la lista está oculta. La ficha del animal se
+  // actualiza sin sacar al usuario de ella (conservando el scroll); el resto
+  // se deja como está y se da por atendido para no repetir el poll.
+  async _refrescarDetalleVisible(vista, cambios) {
+    const page = (typeof App !== 'undefined' && App.currentPage) || '';
+    const el = document.getElementById('page-' + page);
+    const detail = el && el.querySelector('.page-detail-container.active');
+    if (!detail) return false;
+    const clave = String(detail.dataset.detailKey || '');
+    const doms = (cambios && cambios.length) ? cambios : ((vista && vista.versions) || []);
+    if (clave.indexOf('animal:') === 0 && doms.indexOf('animales') !== -1) {
+      const id = clave.slice('animal:'.length);
+      if (id) {
+        // Si otra persona lo borró, la ficha ya no tiene sentido: se vuelve a
+        // la lista en vez de dejar abierta una ficha fantasma.
+        if (typeof this._byId === 'function' && !this._byId(this.animales || [], id)) {
+          this._hideDetail('animales');
+          await vista.render(el);
+          return true;
+        }
+        const top = detail.scrollTop || 0;
+        await this.viewAnimal(id, { ready: true });
+        const actual = el.querySelector('.page-detail-container.active');
+        if (actual) actual.scrollTop = top;
+        return true;
+      }
+    }
     return true;
   },
 

@@ -2684,6 +2684,51 @@ body {
   animation: snackbarIn 0.25s ease-out;
 }
 
+/* Aviso de cambios ajenos mientras hay un formulario abierto: discreto, no
+   bloquea y desaparece solo cuando el poll puede repintar la pantalla. */
+.sync-live-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 440px);
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  color: var(--text-color);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  z-index: 900;
+  animation: syncBannerIn 0.2s ease-out;
+}
+.sync-live-banner[hidden] { display: none; }
+.sync-live-text { min-width: 0; }
+.sync-live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: syncPulse 1.6s ease-in-out infinite;
+}
+@keyframes syncBannerIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-live-banner, .sync-live-dot { animation: none; }
+}
+
 @keyframes snackbarIn {
   from { opacity: 0; transform: translateX(-50%) translateY(16px); }
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
