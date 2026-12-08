@@ -702,8 +702,7 @@ function cartelEmpaquetar(fileIds) {
   });
   if (!blobs.length) throw cartelError('No hay PDFs que empaquetar.', 'CARTEL_SIN_PDFS');
 
-  var zipBlob = Utilities.zip(blobs);
-  zipBlob.setName('Carteles.zip');
+  var zipBlob = Utilities.zip(blobs, 'Carteles.zip');
   var guardado = null;
   var reemplazado = false;
   var existentes = carpeta.getFilesByName('Carteles.zip');
