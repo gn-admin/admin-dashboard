@@ -80,6 +80,10 @@ tests/*
 !tests/voluntarios-eventos-reabrir-click.test.js
 !tests/voluntarios-navegacion.test.js
 !tests/voluntarios-formacion.test.js
+# Sync: los que solo dependen de `src/js/dashboard.js` se ejecutan en CI.
+# `sync-version.test.js` queda local porque lee `apps-script/Code.gs`.
+!tests/sync-vistas.test.js
+!tests/animales-refresh-fase1.test.js
 scripts/*
 !scripts/gen-config.js
 !scripts/prerender-publico.js
