@@ -780,12 +780,30 @@ function cartelTextosPlantilla(pres) {
 
 function cartelTextoDeElemento(el, salida) {
   if (!el) return;
-  if (typeof el.getText === 'function') {
-    try { salida.push(String(el.getText())); } catch (e) { /* sin texto */ }
+  // Los shapes exponen el texto vía asShape().getText(), no vía getText() del
+  // PageElement (que no existe en la API real). En los tests, los elementos
+  // simulados exponen getText() directamente, así que se prueba primero la
+  // vía real y se cae a la simulada.
+  var textoShape = null;
+  try {
+    if (typeof el.asShape === 'function') {
+      var sh = el.asShape();
+      if (sh && typeof sh.getText === 'function') {
+        var tr = sh.getText();
+        textoShape = (tr && typeof tr.asString === 'function') ? tr.asString() : String(tr);
+      }
+    }
+  } catch (e) { /* sin texto real */ }
+  if (textoShape == null && typeof el.getText === 'function') {
+    try {
+      var tr2 = el.getText();
+      textoShape = (tr2 && typeof tr2.asString === 'function') ? tr2.asString() : String(tr2);
+    } catch (e) { /* sin texto */ }
   }
+  if (textoShape != null) salida.push(textoShape);
   // Las tablas no exponen el texto de sus celdas vía getText() del elemento:
-  // se recorren celda por celda para que los marcadores dentro de la tabla se
-  // detecten (y para que el diagnóstico sea fiel a lo que hay dibujado).
+  // se recorren celda por celda. getText() de una celda devuelve un TextRange,
+  // así que hay que llamar a .asString().
   try {
     if (el.getPageElementType && String(el.getPageElementType()) === 'TABLE' && typeof el.asTable === 'function') {
       var tabla = el.asTable();
@@ -793,7 +811,11 @@ function cartelTextoDeElemento(el, salida) {
       var cols = tabla.getNumColumns();
       for (var r = 0; r < filas; r++) {
         for (var c = 0; c < cols; c++) {
-          try { salida.push(String(tabla.getCell(r, c).getText())); } catch (e) { /* sin texto */ }
+          try {
+            var celdaTr = tabla.getCell(r, c).getText();
+            var celdaTxt = (celdaTr && typeof celdaTr.asString === 'function') ? celdaTr.asString() : String(celdaTr);
+            salida.push(celdaTxt);
+          } catch (e) { /* sin texto */ }
         }
       }
     }
@@ -843,7 +865,18 @@ function cartelVolcarElemento(el, out, nivel) {
   var titulo = '', desc = '', texto = '';
   try { titulo = String(el.getTitle ? el.getTitle() : ''); } catch (e) { titulo = ''; }
   try { desc = String(el.getDescription ? el.getDescription() : ''); } catch (e) { desc = ''; }
-  try { texto = String(el.getText ? el.getText() : ''); } catch (e) { texto = ''; }
+  try {
+    if (typeof el.asShape === 'function') {
+      var sh2 = el.asShape();
+      if (sh2 && typeof sh2.getText === 'function') {
+        var tr2 = sh2.getText();
+        texto = (tr2 && typeof tr2.asString === 'function') ? tr2.asString() : String(tr2);
+      }
+    } else if (typeof el.getText === 'function') {
+      var tr3 = el.getText();
+      texto = (tr3 && typeof tr3.asString === 'function') ? tr3.asString() : String(tr3);
+    }
+  } catch (e) { texto = ''; }
   var geo = '';
   try { geo = 'left=' + Number(el.getLeft()).toFixed(1) + ' top=' + Number(el.getTop()).toFixed(1) + ' w=' + Number(el.getWidth()).toFixed(1) + ' h=' + Number(el.getHeight()).toFixed(1); } catch (e) { geo = ''; }
   out.push(pad + '[' + tipo + '] title="' + titulo + '" desc="' + desc + '" text="' + texto.replace(/\n/g, '\\n').slice(0, 120) + '" ' + geo);
@@ -856,7 +889,11 @@ function cartelVolcarElemento(el, out, nivel) {
       for (var r = 0; r < fr; r++) {
         var fila = [];
         for (var c = 0; c < fc; c++) {
-          try { fila.push('"' + String(t.getCell(r, c).getText()).replace(/\n/g, ' ') + '"'); } catch (e) { fila.push('?'); }
+          try {
+            var ctr = t.getCell(r, c).getText();
+            var cstr = (ctr && typeof ctr.asString === 'function') ? ctr.asString() : String(ctr);
+            fila.push('"' + cstr.replace(/\n/g, ' ') + '"');
+          } catch (e) { fila.push('?'); }
         }
         out.push(pad + '  fila ' + (r + 1) + ': ' + fila.join(' | '));
       }
