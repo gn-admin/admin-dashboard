@@ -1,11 +1,11 @@
 /**
  * `sync` y las versiones por dominio: contrato del polling entre usuarios.
- * Carga el Code.gs real con stubs de Properties y comprueba que:
- * - la global sigue siendo la puerta barata,
- * - el mapa solo viaja al sembrar o cuando hay cambios,
- * - cada endpoint mueve solo sus dominios,
- * - un endpoint desconocido mueve todos (fail-safe),
- * - todo POST de `_handlePostSwitch` está mapeado o excluido.
+ *
+ * CI carga el módulo real `apps-script/SyncComun.gs` (versionado) y prueba la
+ * lógica que usa Code.gs: permisos de lectura, respuesta de `sync`, versiones
+ * por dominio y cobertura de endpoints POST. En local, cuando existe
+ * `apps-script/Code.gs`, comprueba además que el despachador real coincide con
+ * la lista del módulo. `SYNC_SIN_CODE_GS=1` fuerza el camino de CI.
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,17 +13,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+const RUTA_MODULO = path.join(__dirname, '..', 'apps-script', 'SyncComun.gs');
 const RUTA_REAL = path.join(__dirname, '..', 'apps-script', 'Code.gs');
-const RUTA_FIXTURE = path.join(__dirname, 'fixtures', 'sync-code.gs');
-// En CI no existe Code.gs (no se versiona): se usa el fixture saneado. En
-// local se prueba el Code.gs real y se comprueba que el fixture no se ha
-// quedado atrás. `SYNC_CODE_FIXTURE=1` fuerza el mismo camino que CI.
-const HAY_REAL = process.env.SYNC_CODE_FIXTURE !== '1' && fs.existsSync(RUTA_REAL);
-const CODE_GS = fs.readFileSync(HAY_REAL ? RUTA_REAL : RUTA_FIXTURE, 'utf8');
-const FIXTURE_GS = HAY_REAL ? fs.readFileSync(RUTA_FIXTURE, 'utf8') : null;
+const HAY_REAL = process.env.SYNC_SIN_CODE_GS !== '1' && fs.existsSync(RUTA_REAL);
+const MODULO_GS = fs.readFileSync(RUTA_MODULO, 'utf8');
+const CODE_GS = HAY_REAL ? fs.readFileSync(RUTA_REAL, 'utf8') : null;
+
 const perfil = (role) => ({ uid: 'uid-1', email: 'persona@example.test', name: 'Persona', role });
 
-function crearEntorno(codigo = CODE_GS) {
+function crearEntorno(codigoExtra) {
   const props = {};
   const ctx = {
     CONFIG: {
@@ -48,13 +46,15 @@ function crearEntorno(codigo = CODE_GS) {
     }
   };
   vm.createContext(ctx);
-  vm.runInContext(codigo, ctx);
+  vm.runInContext(MODULO_GS, ctx);
+  if (codigoExtra) vm.runInContext(codigoExtra, ctx);
   return ctx;
 }
 
-const cuerpo = (res) => JSON.parse(res.getContent());
+const cuerpo = (res) => (res && typeof res.getContent === 'function') ? JSON.parse(res.getContent()) : res;
+const plano = (x) => JSON.parse(JSON.stringify(x));
 
-// Endpoints POST declarados en el despachador, para la prueba de cobertura.
+// `case` del despachador real, solo para la comprobación local.
 function casosPost(codigo) {
   const inicio = codigo.indexOf('function _handlePostSwitch');
   const fin = codigo.indexOf('\nfunction ', inicio + 1);
@@ -65,13 +65,12 @@ function casosPost(codigo) {
   while ((m = re.exec(bloque))) vistos.add(m[1]);
   return Array.from(vistos);
 }
-const POST_CASES = HAY_REAL ? casosPost(CODE_GS) : [];
 
 describe('sync: versión global y mapa por dominio', () => {
   it('sin since siembra la versión y el mapa sin pedir recarga', () => {
     const ctx = crearEntorno();
     ctx.PropertiesService.getScriptProperties().setProperty('otro_secreto', 'no-debe-salir');
-    const res = cuerpo(ctx.handleGet('sync', perfil('admin'), { parameter: {} }));
+    const res = cuerpo(ctx.syncPayload({ parameter: {} }));
     assert.equal(res.status, 'success');
     assert.equal(res.unchanged, true);
     assert.ok(res.version);
@@ -79,12 +78,22 @@ describe('sync: versión global y mapa por dominio', () => {
     assert.equal(Object.keys(res.versions).sort().join('|'), ctx.DATA_DOMINIOS.slice().sort().join('|'));
     assert.equal(res.versions.animales, '');
     assert.equal(res.versions.otro_secreto, undefined);
+
+    // Integración local: Code.gs real debe usar el mismo módulo.
+    if (HAY_REAL) {
+      const integrado = crearEntorno(CODE_GS);
+      const viaCode = cuerpo(integrado.handleGet('sync', perfil('admin'), { parameter: {} }));
+      assert.equal(viaCode.status, 'success');
+      assert.equal(viaCode.unchanged, true);
+      assert.ok(viaCode.version);
+      assert.deepEqual(plano(viaCode.versions), plano(res.versions));
+    }
   });
 
   it('con la misma versión responde unchanged sin leer el mapa', () => {
     const ctx = crearEntorno();
-    const primera = cuerpo(ctx.handleGet('sync', perfil('admin'), { parameter: {} }));
-    const igual = cuerpo(ctx.handleGet('sync', perfil('admin'), { parameter: { since: primera.version } }));
+    const primera = cuerpo(ctx.syncPayload({ parameter: {} }));
+    const igual = cuerpo(ctx.syncPayload({ parameter: { since: primera.version } }));
     assert.equal(igual.unchanged, true);
     assert.equal(igual.version, primera.version);
     assert.equal(igual.versions, undefined);
@@ -92,9 +101,9 @@ describe('sync: versión global y mapa por dominio', () => {
 
   it('con otra versión devuelve el mapa y solo cambia el dominio tocado', () => {
     const ctx = crearEntorno();
-    const primera = cuerpo(ctx.handleGet('sync', perfil('admin'), { parameter: {} }));
+    const primera = cuerpo(ctx.syncPayload({ parameter: {} }));
     ctx._bumpVersionesSiCorresponde('animales');
-    const cambiada = cuerpo(ctx.handleGet('sync', perfil('admin'), { parameter: { since: primera.version } }));
+    const cambiada = cuerpo(ctx.syncPayload({ parameter: { since: primera.version } }));
     assert.equal(cambiada.unchanged, false);
     assert.notEqual(cambiada.version, primera.version);
     assert.notEqual(cambiada.versions.animales, primera.versions.animales);
@@ -196,7 +205,7 @@ describe('sync: versión global y mapa por dominio', () => {
 
   it('todo POST del despachador está mapeado o excluido', () => {
     const ctx = crearEntorno();
-    const casos = Array.from(Array.isArray(ctx.DATA_POST_CASES) ? ctx.DATA_POST_CASES : POST_CASES);
+    const casos = Array.from(ctx.DATA_POST_ENDPOINTS);
     const faltan = casos.filter(ep =>
       !ctx.DATA_ENDPOINTS_EXCLUIDOS[ep] &&
       !ctx.DATA_DOMINIOS_POR_ENDPOINT[ep] &&
@@ -204,18 +213,10 @@ describe('sync: versión global y mapa por dominio', () => {
       !/^voluntario/.test(ep)
     );
     assert.equal(faltan.length, 0, faltan.join(','));
-
-    // En local se comprueba además que el fixture de CI no se ha quedado
-    // atrás. Los arrays/objetos vienen de otro realm (`vm`): se normalizan
-    // antes de compararlos para que `deepStrictEqual` no mire el prototipo.
+    // En local, el despachador real no debe tener endpoints que falten en el
+    // módulo (y viceversa). En CI solo se prueba el módulo versionado.
     if (HAY_REAL) {
-      const real = crearEntorno(CODE_GS);
-      const fixture = crearEntorno(FIXTURE_GS);
-      const plano = (x) => JSON.parse(JSON.stringify(x));
-      assert.deepEqual(plano(fixture.DATA_DOMINIOS).sort(), plano(real.DATA_DOMINIOS).sort());
-      assert.deepEqual(plano(fixture.DATA_ENDPOINTS_EXCLUIDOS), plano(real.DATA_ENDPOINTS_EXCLUIDOS));
-      assert.deepEqual(plano(fixture.DATA_DOMINIOS_POR_ENDPOINT), plano(real.DATA_DOMINIOS_POR_ENDPOINT));
-      assert.deepEqual(plano(fixture.DATA_POST_CASES).sort(), plano(casosPost(CODE_GS)).sort());
+      assert.deepEqual(plano(ctx.DATA_POST_ENDPOINTS).sort(), plano(casosPost(CODE_GS)).sort());
     }
   });
 });

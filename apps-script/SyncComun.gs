@@ -1,14 +1,9 @@
 /**
- * Fixture saneado de `apps-script/Code.gs` para ejecutar `sync-version.test.js`
- * en CI, donde el Code.gs real no se versiona.
+ * Lógica compartida de roles de lectura, versiones por dominio y respuesta de
+ * `sync`. Code.gs usa estas funciones; el test de CI carga este archivo real
+ * (no hay fixture duplicado).
  *
- * Solo contiene la lógica de roles/lectura, la respuesta de `sync`, el
- * versionado por dominio y la lista de endpoints POST del despachador. No hay
- * IDs de hojas, claves ni configuración.
- *
- * `sync-version.test.js` comprueba en local (cuando existe Code.gs) que estos
- * datos y mapas siguen coincidiendo con el original; si cambia el backend, hay
- * que actualizar este fixture.
+ * No contiene IDs de hojas, claves ni configuración: solo lógica.
  */
 
 function _role(user) { return String((user && user.role) || 'sin_acceso').toLowerCase().trim(); }
@@ -17,11 +12,17 @@ function _isAdmin(user) { return _role(user) === 'admin'; }
 function _canReadEndpoint(endpoint, user) {
   var role = _role(user);
   if (_isAdmin(user) || role === 'coordinador') return true;
+  // D1: sin_acceso solo puede leer su perfil (para que el frontend muestre el estado).
+  // `inicio` entra porque para ese rol devuelve exactamente ese mismo perfil minimizado.
   if (role === 'sin_acceso') return endpoint === 'user-profile' || endpoint === 'inicio';
+  // Gestor web: contenido público y metadatos SEO de las publicaciones.
   if (String(endpoint).indexOf('web-') === 0) return false;
+  // Voluntariado: datos personales; solo admin/coordinación (ya devueltos arriba).
   if (String(endpoint).indexOf('voluntario') === 0) return false;
+  // consulta: lectura general (acotada por DataFilter donde aplique)
   if (role === 'consulta') return true;
   if (role === 'voluntario') {
+    // Sin datos sensibles/finanzas globales/blacklist/contratos según política; lectura operativa básica
     var deny = { 'blacklist':1, 'donaciones':1, 'gastos':1, 'inventario':1, 'contratos':1 };
     return !deny[endpoint];
   }
@@ -32,83 +33,39 @@ function _canReadEndpoint(endpoint, user) {
   return false;
 }
 
-function _deny(msg) {
-  return jsonResponse({ status: 'error', error: msg || 'No autorizado para esta acción' }, 403);
-}
-
-function handleGet(endpoint, user, e) {
-  if (!_canReadEndpoint(endpoint, user)) return _deny('No autorizado para consultar este recurso');
-  switch (endpoint) {
-    case 'sync': {
-      var _sinceGlobal = e && e.parameter ? (e.parameter.since || '') : '';
-      var _verGlobal = _dataVersion();
-      if (!_sinceGlobal) {
-        return jsonResponse({ data: [], version: _verGlobal, versions: _dataVersions(), unchanged: true });
-      }
-      if (String(_sinceGlobal) === String(_verGlobal)) {
-        return jsonResponse({ data: [], version: _verGlobal, unchanged: true });
-      }
-      return jsonResponse({ data: [], version: _verGlobal, versions: _dataVersions(), unchanged: false });
-    }
+// Cuerpo de `case 'sync'`: poll barato. La global es la puerta; el mapa por
+// dominio solo viaja al sembrar el cliente o cuando la global cambia.
+function syncPayload(e) {
+  var since = e && e.parameter ? (e.parameter.since || '') : '';
+  var version = _dataVersion();
+  if (!since) {
+    return { status: 'success', data: [], version: version, versions: _dataVersions(), unchanged: true };
   }
-  return _deny('Endpoint no encontrado');
+  if (String(since) === String(version)) {
+    return { status: 'success', data: [], version: version, unchanged: true };
+  }
+  return { status: 'success', data: [], version: version, versions: _dataVersions(), unchanged: false };
 }
 
-function jsonResponse(data, statusCode) {
-  var out = data || {};
-  if (!out.status) out.status = out.error ? 'error' : 'success';
-  if (statusCode) out.code = statusCode;
-  var output = ContentService.createTextOutput(JSON.stringify(out));
-  output.setMimeType(ContentService.MimeType.JSON);
-  return output;
-}
-
-// Lista de endpoints POST del despachador real. El test la usa en CI; en local
-// se compara con los `case` extraídos de Code.gs.
-var DATA_POST_CASES = [
-  'animales', 'familias', 'adopciones', 'socios', 'voluntarios',
-  'update-voluntario', 'delete-voluntario', 'voluntarios-aprobar',
-  'voluntarios-aprobar-form1', 'voluntarios-enlace', 'voluntarios-confirmar',
-  'voluntarios-validar-curso', 'voluntarios-validar-compromiso',
-  'voluntarios-solicitar-documento', 'voluntarios-subir-documento-gestor',
-  'voluntarios-sincronizar-form1', 'voluntarios-rechazar', 'voluntarios-baja',
-  'voluntarios-enviar-carnet', 'voluntarios-reactivar', 'voluntario-asignar',
-  'voluntario-actividad', 'voluntario-registrar-asistencia',
-  'voluntario-actividad-estado', 'voluntario-evento-cerrar',
-  'voluntario-evento-reabrir', 'voluntario-evento-estado', 'blacklist',
-  'candidaturas', 'acogidas', 'apadrinamientos', 'contratos', 'gastos',
-  'recordatorios', 'donaciones', 'seguimientos', 'historial-fases-adopcion',
-  'documentos', 'inventario', 'grupos', 'actividad', 'update-animal',
-  'update-familia', 'update-adopcion', 'update-socio', 'update-candidatura',
-  'update-acogida', 'update-apadrinamiento', 'update-contrato', 'update-gasto',
-  'update-recordatorio', 'update-donacion', 'update-seguimiento',
-  'update-historial-fase-adopcion', 'update-documento', 'update-inventario',
-  'update-grupo', 'update-blacklist', 'upload-foto-animal', 'upload-documento',
-  'upload-contrato-pdf', 'cartel-adopcion', 'delete-animal', 'delete-familia',
-  'delete-adopcion', 'delete-socio', 'delete-blacklist', 'delete-candidatura',
-  'delete-grupo', 'delete-acogida', 'delete-apadrinamiento', 'delete-contrato',
-  'send-contrato-email', 'contrato-pdf-preview', 'delete-gasto',
-  'delete-recordatorio', 'delete-donacion', 'delete-seguimiento',
-  'delete-historial-fase-adopcion', 'delete-documento', 'delete-inventario',
-  'reset-datos', 'push-subscribe', 'push-unsubscribe', 'estados', 'notas',
-  'web-animales', 'web-animales-estado', 'web-grupos', 'web-grupos-estado',
-  'web-eventos', 'web-eventos-estado', 'web-media-subir', 'web-media-eliminar',
-  'web-deploy', 'web-deploy-acogida', 'web-deploy-estado', 'web-deploy-cuerpo'
-];
-
+// Versión ligera del listado de animales para delta sync.
 function _nuevaVersion_() {
   return String(Date.now()) + '-' + Math.random().toString(36).slice(2, 6);
 }
-
-function _dataVersion() {
+function _animalesVersion() {
   try {
     var props = PropertiesService.getScriptProperties();
-    var v = props.getProperty('data_version');
-    if (!v) { v = _nuevaVersion_(); props.setProperty('data_version', v); }
+    var v = props.getProperty('animales_version');
+    if (!v) { v = _nuevaVersion_(); props.setProperty('animales_version', v); }
     return v;
   } catch (e) { return _nuevaVersion_(); }
 }
+function _bumpAnimalesVersion() {
+  try { PropertiesService.getScriptProperties().setProperty('animales_version', _nuevaVersion_()); }
+  catch (e) { /* sin propiedades: se ignora */ }
+}
 
+// Dominios de datos que comparten los listados del panel. Cada uno tiene su
+// propia versión; `sync` solo devuelve el mapa cuando la global cambia.
 var DATA_DOMINIOS = [
   'animales', 'familias', 'adopciones', 'seguimientos', 'historial',
   'contratos', 'acogidas', 'candidaturas', 'socios', 'voluntarios',
@@ -118,6 +75,8 @@ var DATA_DOMINIOS = [
 ];
 var DATA_VERSION_PREFIX = 'dv_';
 
+// Endpoints que no cambian datos de listas (push, previews, envíos y subidas
+// a Drive que no escriben ninguna fila).
 var DATA_ENDPOINTS_EXCLUIDOS = {
   'push-subscribe': 1,
   'push-unsubscribe': 1,
@@ -126,6 +85,7 @@ var DATA_ENDPOINTS_EXCLUIDOS = {
   'upload-foto-animal': 1,
   'upload-documento': 1,
   'upload-contrato-pdf': 1,
+  // Genera un PDF en Drive pero no escribe en ninguna hoja: no mueve versiones.
   'cartel-adopcion': 1,
   'web-deploy': 1,
   'web-deploy-acogida': 1,
@@ -133,6 +93,9 @@ var DATA_ENDPOINTS_EXCLUIDOS = {
   'web-deploy-cuerpo': 1
 };
 
+// Mapa endpoint POST -> dominios afectados. Los prefijos `web-` y
+// `voluntario*` se resuelven en `_dominiosDeEndpoint`; lo que no esté aquí ni
+// tenga prefijo conocido se trata como "todos" para no dejar datos stale.
 var DATA_DOMINIOS_POR_ENDPOINT = {
   'animales': ['animales'],
   'update-animal': ['animales', 'apadrinamientos'],
@@ -199,6 +162,51 @@ var DATA_DOMINIOS_POR_ENDPOINT = {
   'reset-datos': DATA_DOMINIOS
 };
 
+// Todos los `case` de `_handlePostSwitch`. El test comprueba que cada uno esté
+// mapeado o excluido, y en local que coincidan con el despachador de Code.gs.
+var DATA_POST_ENDPOINTS = [
+  'animales', 'familias', 'adopciones', 'socios', 'voluntarios',
+  'update-voluntario', 'delete-voluntario', 'voluntarios-aprobar',
+  'voluntarios-aprobar-form1', 'voluntarios-enlace', 'voluntarios-confirmar',
+  'voluntarios-validar-curso', 'voluntarios-validar-compromiso',
+  'voluntarios-solicitar-documento', 'voluntarios-subir-documento-gestor',
+  'voluntarios-sincronizar-form1', 'voluntarios-rechazar', 'voluntarios-baja',
+  'voluntarios-enviar-carnet', 'voluntarios-reactivar', 'voluntario-asignar',
+  'voluntario-actividad', 'voluntario-registrar-asistencia',
+  'voluntario-actividad-estado', 'voluntario-evento-cerrar',
+  'voluntario-evento-reabrir', 'voluntario-evento-estado', 'blacklist',
+  'candidaturas', 'acogidas', 'apadrinamientos', 'contratos', 'gastos',
+  'recordatorios', 'donaciones', 'seguimientos', 'historial-fases-adopcion',
+  'documentos', 'inventario', 'grupos', 'actividad', 'update-animal',
+  'update-familia', 'update-adopcion', 'update-socio', 'update-candidatura',
+  'update-acogida', 'update-apadrinamiento', 'update-contrato', 'update-gasto',
+  'update-recordatorio', 'update-donacion', 'update-seguimiento',
+  'update-historial-fase-adopcion', 'update-documento', 'update-inventario',
+  'update-grupo', 'update-blacklist', 'upload-foto-animal', 'upload-documento',
+  'upload-contrato-pdf', 'cartel-adopcion', 'delete-animal', 'delete-familia',
+  'delete-adopcion', 'delete-socio', 'delete-blacklist', 'delete-candidatura',
+  'delete-grupo', 'delete-acogida', 'delete-apadrinamiento', 'delete-contrato',
+  'send-contrato-email', 'contrato-pdf-preview', 'delete-gasto',
+  'delete-recordatorio', 'delete-donacion', 'delete-seguimiento',
+  'delete-historial-fase-adopcion', 'delete-documento', 'delete-inventario',
+  'reset-datos', 'push-subscribe', 'push-unsubscribe', 'estados', 'notas',
+  'web-animales', 'web-animales-estado', 'web-grupos', 'web-grupos-estado',
+  'web-eventos', 'web-eventos-estado', 'web-media-subir', 'web-media-eliminar',
+  'web-deploy', 'web-deploy-acogida', 'web-deploy-estado', 'web-deploy-cuerpo'
+];
+
+// Versión global: puerta barata del poll. Si no cambia, `sync` no lee el mapa.
+function _dataVersion() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var v = props.getProperty('data_version');
+    if (!v) { v = _nuevaVersion_(); props.setProperty('data_version', v); }
+    return v;
+  } catch (e) { return _nuevaVersion_(); }
+}
+
+// Mapa completo de versiones por dominio. `getProperties` se lee una sola vez
+// y solo se devuelven las claves `dv_`; nunca se exponen otras propiedades.
 function _dataVersions() {
   try {
     var props = PropertiesService.getScriptProperties();
@@ -212,6 +220,9 @@ function _dataVersions() {
   } catch (e) { return null; }
 }
 
+// Escribe las claves de los dominios afectados y, al final, la global. Si falla
+// una clave de dominio no se publica la global, así ningún cliente ve el mapa
+// a medias. Escrituras concurrentes a dominios distintos no se pisan.
 function _bumpDataVersions(dominios) {
   var lista = dominios || DATA_DOMINIOS;
   try {
@@ -231,7 +242,7 @@ function _dominiosDeEndpoint(endpoint) {
   if (DATA_DOMINIOS_POR_ENDPOINT[endpoint]) return DATA_DOMINIOS_POR_ENDPOINT[endpoint];
   if (endpoint.indexOf('web-') === 0) return ['contenido'];
   if (endpoint.indexOf('voluntario') === 0) return ['voluntarios'];
-  return null;
+  return null; // desconocido: mejor refrescar de más que dejar datos viejos
 }
 
 function _bumpVersionesSiCorresponde(endpoint) {
