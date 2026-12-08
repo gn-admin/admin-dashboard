@@ -8268,6 +8268,8 @@ const Dashboard = {
     const foster = a.acogida_familia ? this.familias.find(f => f.id === a.acogida_familia) : null;
     const siblings = a.grupo_id ? this.animales.filter(x => x.grupo_id === a.grupo_id && x.id !== a.id) : [];
     const fotoHero = this._fotoHero(a);
+    const cartelInfo = this._esAyuntamiento(a) ? this._cartelGuardado(a.id) : null;
+    const cartelStale = !!(cartelInfo && this._cartelDesactualizado(a, cartelInfo));
     // Caso activo (adopcion o acogida) para dar contexto desde la ficha.
     const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && p.fase !== 'Seguimiento');
     const casoAcogida = (this.acogidas || []).find(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
@@ -8289,7 +8291,7 @@ const Dashboard = {
       <div id="animal-web-estado" class="animal-web-estado" aria-live="polite"></div>
       <div class="detail-actions-wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>
-        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="generarCartelAnimal" data-arg0="${a.id}" title="Genera el PDF del cartel de adopción (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${this._cartelGuardado(a.id) ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(this._cartelGuardado(a.id)))}" target="_blank" rel="noopener" download="${this._esc((this._cartelGuardado(a.id).nombre) || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
+        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="generarCartelAnimal" data-arg0="${a.id}" title="Genera el PDF del cartel de adopción (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${cartelInfo ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(cartelInfo))}" target="_blank" rel="noopener" download="${this._esc(cartelInfo.nombre || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>${cartelStale ? `<span class="urgente-badge" title="El animal se modificó después de generar el cartel: conviene regenerarlo" aria-label="Cartel desactualizado">Cartel desactualizado</span>` : ''}` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
         <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>
@@ -8357,7 +8359,6 @@ const Dashboard = {
       const r = await API.generarCartelAnimal(id);
       this._cartelGuardarEnlace(id, r);
       this.showSnackbar('Cartel generado: ' + ((r && r.nombre) || 'PDF'), 'success');
-      this._pintarEnlaceCartel('cartel-estado', r, 'Cartel listo');
       // Refresca la ficha para que aparezca el botón «Descargar cartel».
       this.viewAnimal(id);
       // Abre el PDF recién creado para que se pueda ver/descargar al momento.
@@ -8385,28 +8386,15 @@ const Dashboard = {
     await this.generarCartelAnimal(id);
   },
 
-  /** Enlace al PDF generado, sin inyectar HTML. */
-  _pintarEnlaceCartel(destinoId, datos, prefijo) {
-    const caja = document.getElementById(destinoId);
-    if (!caja) return;
-    const url = this._cartelUrlDescarga(datos) || (datos && (datos.url || datos.carpeta));
-    if (!url) return;
-    caja.textContent = (prefijo || 'Cartel listo') + ': ';
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.download = (datos && datos.nombre) || 'cartel.pdf';
-    a.textContent = (datos && datos.nombre) || 'abrir PDF';
-    caja.appendChild(a);
-  },
-
   /** Guarda el enlace del cartel generado para poder descargarlo después. */
   _cartelGuardarEnlace(id, datos) {
     if (!datos) return;
-    const info = { url: datos.url || '', fileId: datos.fileId || '', nombre: datos.nombre || '' };
+    const info = { url: datos.url || '', fileId: datos.fileId || '', nombre: datos.nombre || '', generadoEn: datos.cartel_generado_en || datos.generadoEn || '' };
     const a = this._byId(this.animales, id);
-    if (a) { a.cartel_pdf_url = info.url; a.cartel_pdf_id = info.fileId; a.cartel_pdf_nombre = info.nombre; }
+    if (a) {
+      a.cartel_pdf_url = info.url; a.cartel_pdf_id = info.fileId; a.cartel_pdf_nombre = info.nombre;
+      if (info.generadoEn) a.cartel_generado_en = info.generadoEn;
+    }
     try { localStorage.setItem('cartel_pdf:' + id, JSON.stringify(info)); } catch (e) { /* sin almacenamiento */ }
   },
 
@@ -8414,13 +8402,22 @@ const Dashboard = {
   _cartelGuardado(id) {
     const a = this._byId(this.animales, id);
     if (a && (a.cartel_pdf_url || a.cartel_pdf_id)) {
-      return { url: a.cartel_pdf_url || '', fileId: a.cartel_pdf_id || '', nombre: a.cartel_pdf_nombre || '' };
+      return { url: a.cartel_pdf_url || '', fileId: a.cartel_pdf_id || '', nombre: a.cartel_pdf_nombre || '', generadoEn: a.cartel_generado_en || '' };
     }
     try {
       const raw = localStorage.getItem('cartel_pdf:' + id);
       if (raw) return JSON.parse(raw);
     } catch (e) { /* sin almacenamiento */ }
     return null;
+  },
+
+  /** True si el animal se modificó después de generar el cartel. */
+  _cartelDesactualizado(a, info) {
+    if (!a || !info || !info.generadoEn) return false;
+    const actualizado = a.actualizado_en || a.updated_at || a.fecha_modificacion || '';
+    if (!actualizado) return false;
+    try { return new Date(actualizado).getTime() > new Date(info.generadoEn).getTime(); }
+    catch (e) { return false; }
   },
 
   /** URL de descarga forzada del PDF (Drive) o el enlace normal si no hay id. */

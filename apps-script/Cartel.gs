@@ -268,6 +268,7 @@ function cartelRender(plan, animal, cfg, devolverPdf) {
   var guardado = cartelGuardarPdf(carpeta, plan.archivo, pdf, cfg);
   Logger.log('[cartel] listo · ' + plan.archivo + ' · ' + (guardado.reemplazado ? 'sustituido' : 'nuevo'));
 
+  var generadoEn = new Date().toISOString();
   // Persiste el enlace del cartel en la fila del animal para que el botón
   // «Descargar cartel» aparezca en cualquier navegador/sesión (no solo localStorage).
   // updateSheetRow añade las columnas si no existen todavía en la hoja.
@@ -277,7 +278,7 @@ function cartelRender(plan, animal, cfg, devolverPdf) {
         cartel_pdf_id: guardado.archivo.getId(),
         cartel_pdf_url: guardado.archivo.getUrl(),
         cartel_pdf_nombre: plan.archivo,
-        cartel_generado_en: new Date().toISOString()
+        cartel_generado_en: generadoEn
       });
     }
   } catch (e) { Logger.log('[cartel] no se pudo persistir el enlace: ' + e.message); }
@@ -287,7 +288,8 @@ function cartelRender(plan, animal, cfg, devolverPdf) {
     nombre: plan.archivo,
     url: guardado.archivo.getUrl(),
     carpeta: carpeta.getUrl ? carpeta.getUrl() : '',
-    reemplazado: guardado.reemplazado
+    reemplazado: guardado.reemplazado,
+    cartel_generado_en: generadoEn
   };
   if (devolverPdf && pdf) {
     try { resultado.pdfBase64 = Utilities.base64Encode(pdf.getBytes()); } catch (e) { Logger.log('[cartel] base64: ' + e.message); }
