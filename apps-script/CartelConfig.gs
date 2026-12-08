@@ -115,16 +115,6 @@ function cartelConfig() {
   return out;
 }
 
-/** Definición de una casilla por su clave (`referencia`, `sexo`, ...). */
-function cartelDefCelda(clave) {
-  var cfg = cartelConfig();
-  var celdas = cfg.celdas || [];
-  for (var i = 0; i < celdas.length; i++) {
-    if (celdas[i].clave === clave) return celdas[i];
-  }
-  return null;
-}
-
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { CARTEL_CONFIG: CARTEL_CONFIG, cartelConfig: cartelConfig, cartelDefCelda: cartelDefCelda };
+  module.exports = { CARTEL_CONFIG: CARTEL_CONFIG, cartelConfig: cartelConfig };
 }

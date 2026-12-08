@@ -29,8 +29,6 @@
  * `diagnosticoCartel()` comprueba todo esto y dice qué falta.
  */
 
-var CARTEL_VERSION = '2026.12.1';
-
 // ==================== LÓGICA PURA ====================
 
 /** Error con código, para que el frontend pueda distinguir el motivo. */
@@ -266,8 +264,6 @@ function cartelRender(plan, animal, cfg) {
       try { copia.setTrashed(true); } catch (e) { Logger.log('[cartel] copia no borrada: ' + e.message); }
     }
   }
-
-  if (!pdf) throw cartelError('No se pudo generar el PDF del cartel.', 'CARTEL_PDF');
 
   var guardado = cartelGuardarPdf(carpeta, plan.archivo, pdf, cfg);
   Logger.log('[cartel] listo · ' + plan.archivo + ' · ' + (guardado.reemplazado ? 'sustituido' : 'nuevo'));
