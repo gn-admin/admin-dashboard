@@ -13,7 +13,7 @@
 // con `WEB_CATEGORIA_CASO_EXTERNO` del backend: el filtro del canal compara
 // exacto y una mayúscula de más parte la sección en dos (R2).
 const CATEGORIAS_PUBLICAS = [
-  'Gatos en adopción', 'Perros en adopción', 'Acogidas', 'Adoptados', 'Cerrados',
+  'Gatos en adopción', 'Perros en adopción', 'Otros en adopción', 'Acogidas', 'Adoptados', 'Cerrados',
   'Caso externo', 'Eventos', 'Historias'
 ];
 
@@ -2551,7 +2551,7 @@ const Web = {
         <div class="form-group"><label for="wg-categoria">Categoría pública *</label>
           <select id="wg-categoria" class="form-input">
             <option value="">Seleccionar...</option>
-            ${['Gatos en adopción', 'Perros en adopción', 'Acogidas', 'Adoptados', 'Cerrados', 'En adopción'].map(c => `<option ${d.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
+            ${['Gatos en adopción', 'Perros en adopción', 'Otros en adopción', 'Acogidas', 'Adoptados', 'Cerrados', 'En adopción'].map(c => `<option ${d.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select></div>
         <div class="form-group"><label for="wg-estado-publico">Estado público *</label>
           <select id="wg-estado-publico" class="form-input">
