@@ -244,6 +244,13 @@ const API = {
     if (v) params.since = v;
     return this._get('animales', params);
   },
+  // Poll barato entre usuarios: solo viaja una versión global. Si no hay
+  // cambios, la respuesta es diminuta y el backend no lee ninguna hoja.
+  async getSync(since) {
+    const params = {};
+    if (since) params.since = since;
+    return this._get('sync', params, { timeoutMs: 8000, intentos: 1 });
+  },
   // Varias listas en una sola ejecución de Apps Script (arranque del panel).
   async getListas(keys) {
     const lista = keys || [];

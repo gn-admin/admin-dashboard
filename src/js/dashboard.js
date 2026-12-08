@@ -102,30 +102,10 @@ const Dashboard = {
           }
         }
       });
-      // Fase 1: refresco ligero de listados al volver a la pestaña.
-      const _refreshListasVisibles = () => {
-        this._onAnimalesVisibilityRefresh();
-        this._onFamiliasVisibilityRefresh();
-        this._onAdopcionesVisibilityRefresh();
-        this._onAcogidasCasosVisibilityRefresh();
-      };
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') _refreshListasVisibles();
-      });
-      window.addEventListener('focus', _refreshListasVisibles);
-
-      // Refresco periódico del listado de animales cada 5 min mientras la
-      // pestaña está visible; se pausa automáticamente al ocultarse.
-      if (!this._animalesRefreshTimer) {
-        this._animalesRefreshTimer = setInterval(() => {
-          if (document.visibilityState !== 'visible') return;
-          this._onAnimalesVisibilityRefresh();
-        }, 300000);
-      }
-      window.addEventListener('beforeunload', () => {
-        if (this._animalesRefreshTimer) { clearInterval(this._animalesRefreshTimer); this._animalesRefreshTimer = null; }
-      });
     }
+    // Se rearma en cada `init` (también tras un logout/login sin recargar):
+    // `sync` solo compara una versión y recarga la lista de la página visible.
+    this._initSync();
   },
 
   _puedeCargarListaKey(key) {
@@ -165,15 +145,8 @@ const Dashboard = {
     return (keys || []).filter(k => this._puedeCargarListaKey(k));
   },
 
-  // Asegura listas en memoria (best-effort: nunca lanza; usa caché si ya están).
-  async _ensureListas(keys, force) {
-    // Al arrancar, el primer lote viaja con el perfil (`inicio`). Si esa llamada
-    // está en vuelo, se espera a que aplique sus listas en vez de pedirlas otra
-    // vez: el home pinta antes del perfil y si no, duplicaba animales/familias.
-    if (!force && this._arranqueEnCurso) {
-      try { await this._arranqueEnCurso; } catch (e) {}
-    }
-    const fns = {
+  _apiFnsListas() {
+    return {
       candidaturas: () => API.getCandidaturas(),
       acogidas: () => API.getAcogidas(),
       contratos: () => API.getContratos(),
@@ -194,6 +167,17 @@ const Dashboard = {
       grupos: () => API.getGrupos(),
       actividad: () => API.getActividad()
     };
+  },
+
+  // Asegura listas en memoria (best-effort: nunca lanza; usa caché si ya están).
+  async _ensureListas(keys, force) {
+    // Al arrancar, el primer lote viaja con el perfil (`inicio`). Si esa llamada
+    // está en vuelo, se espera a que aplique sus listas en vez de pedirlas otra
+    // vez: el home pinta antes del perfil y si no, duplicaba animales/familias.
+    if (!force && this._arranqueEnCurso) {
+      try { await this._arranqueEnCurso; } catch (e) {}
+    }
+    const fns = this._apiFnsListas();
     const allowed = (this._listasPermitidas(keys) || []).filter(k => !!fns[k]);
     // El primer pintado del home fuerza refresco justo después de que `inicio`
     // haya traído estas listas: la marca de un solo uso evita repetirlas.
@@ -1163,18 +1147,14 @@ const Dashboard = {
     h('states', 'estados');
     h('notes', 'notas');
     h('animales', 'animales');
-    if (this._cached && this._cached.animales) this._animalesLastLoadAt = Date.now();
     h('familias', 'familias');
-    if (this._cached && this._cached.familias) this._familiasLastLoadAt = Date.now();
     h('actividad', 'actividad');
     h('candidaturas', 'candidaturas');
     h('acogidas', 'acogidas');
-    if (this._cached && this._cached.acogidas) this._acogidasLastLoadAt = Date.now();
     h('contratos', 'contratos');
     h('blacklist', 'blacklist');
     h('socios', 'socios');
     h('adopciones', 'adopciones');
-    if (this._cached && this._cached.adopciones) this._adopcionesLastLoadAt = Date.now();
     h('grupos', 'grupos');
     h('apadrinamientos', 'apadrinamientos');
     h('gastos', 'gastos');
@@ -1444,7 +1424,6 @@ const Dashboard = {
       // se reutiliza la lista en memoria sin volver a aplicarla.
       if (key === 'animales' && res && res.unchanged) {
         if (res.version) this._animalesVersion = res.version;
-        this._animalesLastLoadAt = Date.now();
         return Array.isArray(this.animales) ? this.animales : [];
       }
       const datos = (res && (res.data !== undefined)) ? res.data : (Array.isArray(res) ? res : []);
@@ -1478,10 +1457,6 @@ const Dashboard = {
     const sinId = (this[key] || []).filter(r => !r || r.id === undefined || r.id === null || r.id === '');
     if (sinId.length) console.warn('Registros sin id en ' + key + ': ' + sinId.length + ' (no se pueden editar; revisa la cabecera id en la hoja)');
     this._loaded[key] = true;
-    if (key === 'animales') this._animalesLastLoadAt = Date.now();
-    if (key === 'familias') this._familiasLastLoadAt = Date.now();
-    if (key === 'adopciones') this._adopcionesLastLoadAt = Date.now();
-    if (key === 'acogidas') this._acogidasLastLoadAt = Date.now();
     if (key === 'recordatorios') this._scheduleTopbarAlerts();
     return this[key];
   },
@@ -8072,6 +8047,149 @@ const Dashboard = {
     this.showInfoModal(a.nombre || 'Foto', `<img class="modal-foto" src="${this._esc(grande)}" alt="${alt}" loading="lazy" decoding="async"${fb}>`);
   },
 
+  // ==================== SYNC ENTRE USUARIOS ====================
+  // GAS no permite push: se hace un poll barato de `sync` (solo una versión)
+  // cada 10/30/60 s según la actividad. Al cambiar la versión se recarga
+  // únicamente la lista de la página visible; animales conserva su delta.
+  _initSync() {
+    if (!this._syncIniciado) {
+      this._syncIniciado = true;
+      const actividad = () => {
+        const antes = this._ultimaActividad || 0;
+        this._ultimaActividad = Date.now();
+        // Si volvía de un periodo inactivo, no esperar al timer de 60 s.
+        if (this._syncTimer && (this._ultimaActividad - antes) >= 120000) this._programarSync(0);
+      };
+      ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
+        window.addEventListener(evt, actividad, { passive: true });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this._syncAhora();
+        else this._pararSync();
+      });
+      window.addEventListener('focus', () => this._syncAhora());
+      window.addEventListener('online', () => this._syncAhora());
+      window.addEventListener('beforeunload', () => this._pararSync());
+    }
+    this._ultimaActividad = Date.now();
+    // Arranque inmediato: si no hay sesión aún, `_syncAhora` no programa nada
+    // y el siguiente `init` (tras el login) vuelve a llamar aquí.
+    this._programarSync(0);
+  },
+
+  _pararSync() {
+    if (this._syncTimer) { clearTimeout(this._syncTimer); this._syncTimer = null; }
+  },
+
+  _intervaloSync(now) {
+    const t = (typeof now === 'number') ? now : Date.now();
+    const idle = Math.max(0, t - (this._ultimaActividad || t));
+    if (idle < 120000) return 10000;
+    if (idle < 600000) return 30000;
+    return 60000;
+  },
+
+  _programarSync(delay) {
+    if (!this._syncIniciado) return;
+    this._pararSync();
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const base = (typeof delay === 'number') ? delay : this._intervaloSync(Date.now());
+    // Jitter para que los usuarios no disparen todos en el mismo segundo.
+    const jitter = base > 0 ? Math.floor(Math.random() * 2000) : 0;
+    this._syncTimer = setTimeout(() => { this._syncTimer = null; this._syncAhora(); }, base + jitter);
+  },
+
+  async _syncAhora() {
+    this._pararSync();
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (this._syncInFlight) return; // el poll en vuelo ya reprograma al terminar
+    if (this._refreshing) { this._programarSync(); return; }
+    if (typeof Auth === 'undefined' || !Auth.currentUser) return;
+    if (typeof API === 'undefined' || typeof API.getSync !== 'function') return;
+    this._syncInFlight = true;
+    let fallo = false;
+    try {
+      const res = await API.getSync(this._syncVersion);
+      if (res && res.unchanged === false) {
+        // La versión solo se confirma si el refresco se completó. Si hay un
+        // formulario abierto o falla la red, el siguiente poll lo reintenta.
+        if (await this._refrescarListaVisible()) this._syncVersion = res.version || null;
+      } else if (res && res.version) {
+        this._syncVersion = res.version;
+      }
+    } catch (err) {
+      // Backend antiguo (404) o red caída: no machacar cada 10 s.
+      fallo = true;
+      console.warn('Sync:', err);
+    } finally {
+      this._syncInFlight = false;
+      this._programarSync(fallo ? 60000 : undefined);
+    }
+  },
+
+  // Solo las listas que se comparten entre usuarios y ya tienen un render
+  // seguro. El resto de pantallas conserva su carga normal al navegar.
+  _vistaRefresco(page) {
+    const p = String(page || '');
+    if (p === 'dashboard') return { keys: [], render: el => this._refrescarDashboardVisible(el) };
+    if (p === 'animales') return { keys: ['animales'], render: el => this.renderAnimales(el, false) };
+    if (p === 'acogidas-familias') return { keys: ['familias'], render: el => this.renderAcogidas(el, false) };
+    if (p.indexOf('adopciones-') === 0) return { keys: ['adopciones'], render: el => this.renderAdopciones(el, false) };
+    if (p.indexOf('acogidas-') === 0) return { keys: ['acogidas'], render: el => this.renderAcogidasActivas(el, false) };
+    return null;
+  },
+
+  async _refrescarDashboardVisible(el) {
+    // El home agrega varias listas: se refresca solo cuando la versión global
+    // cambió, no en cada poll. La marca del arranque ya no aplica aquí.
+    this._consumirArranque();
+    await this._refreshHome(true);
+    this._paintHome(el);
+  },
+
+  async _refrescarListaVisible() {
+    const page = (typeof App !== 'undefined' && App.currentPage) || '';
+    const vista = this._vistaRefresco(page);
+    // Sin lista en esta pantalla no hay nada que refrescar; se da por atendido
+    // para no reintentar el mismo cambio en cada poll.
+    if (!vista) return true;
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina(page)) return true;
+    const q = (typeof document.querySelector === 'function') ? document.querySelector.bind(document) : () => null;
+    const pendingCount = vista.keys.reduce((n, k) =>
+      n + ((typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds(k).size : 0), 0);
+    const ok = this._puedeRefrescarLista({
+      visible: !document.visibilityState || document.visibilityState === 'visible',
+      page,
+      allowedPages: [page],
+      hasForm: !!q('.form-card'),
+      hasModal: !!q('.modal-overlay.active'),
+      guardando: !!q('[data-guardando="1"]'),
+      puedeAcceder: true,
+      pendingCount,
+      lastLoad: 0,
+      now: Date.now(),
+      threshold: 0
+    });
+    // Si hay formulario, modal o guardado, no se toca la pantalla: se deja la
+    // versión sin confirmar para reintentarlo en el siguiente poll.
+    if (!ok || !this._listaVisible(page)) return false;
+    const el = document.getElementById('page-' + page);
+    if (!el) return true;
+    // Recarga directa (no `_ensureListas`): así un fallo de red se propaga y
+    // la versión no se confirma; el siguiente poll vuelve a intentarlo.
+    if (vista.keys.length) {
+      const fns = this._apiFnsListas();
+      const tareas = vista.keys
+        .filter(k => !!fns[k])
+        .map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true));
+      await Promise.all(tareas);
+    }
+    await vista.render(el);
+    return true;
+  },
+
   _puedeRefrescarLista(opts) {
     const o = opts || {};
     if (o.visible !== true) return false;
@@ -8089,11 +8207,6 @@ const Dashboard = {
     return true;
   },
 
-  _puedeRefrescarAnimales(opts) {
-    const o = opts || {};
-    return this._puedeRefrescarLista(Object.assign({}, o, { allowedPages: ['animales'] }));
-  },
-
   _listaVisible(page) {
     const el = document.getElementById('page-' + page);
     if (!el || !el.classList || typeof el.classList.contains !== 'function' || !el.classList.contains('active')) return false;
@@ -8101,47 +8214,6 @@ const Dashboard = {
     const lc = el.querySelector('.page-list-container');
     if (lc && lc.classList && typeof lc.classList.contains === 'function' && lc.classList.contains('hidden')) return false;
     return true;
-  },
-
-  _onListaVisibilityRefresh(key, allowedPages, lastLoadProp, renderFn, permPage, forceRefresh) {
-    try {
-      const visible = !document.visibilityState || document.visibilityState === 'visible';
-      const page = (typeof App !== 'undefined' && App.currentPage) || '';
-      const q = (typeof document.querySelector === 'function') ? document.querySelector.bind(document) : () => null;
-      const ok = this._puedeRefrescarLista({
-        visible,
-        page,
-        allowedPages,
-        hasForm: !!q('.form-card'),
-        hasModal: !!q('.modal-overlay.active'),
-        guardando: !!q('[data-guardando="1"]'),
-        puedeAcceder: (typeof this.puedeAccederPagina === 'function') ? this.puedeAccederPagina(permPage || key) : true,
-        pendingCount: (typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds(key).size : 0,
-        lastLoad: this[lastLoadProp] || 0,
-        now: Date.now(),
-        threshold: 300000
-      });
-      if (!ok || !this._listaVisible(page)) return;
-      const el = document.getElementById('page-' + page);
-      if (!el) return;
-      renderFn.call(this, el, (forceRefresh === undefined ? true : forceRefresh)).catch(err => console.warn('Refresh ' + key + ':', err));
-    } catch (err) { console.warn('Visibility refresh ' + key + ':', err); }
-  },
-
-  _onFamiliasVisibilityRefresh() {
-    this._onListaVisibilityRefresh('familias', ['acogidas-familias'], '_familiasLastLoadAt', this.renderAcogidas, 'acogidas');
-  },
-
-  _onAdopcionesVisibilityRefresh() {
-    this._onListaVisibilityRefresh('adopciones', ['adopciones-activas', 'adopciones-historicas', 'adopciones-anuladas'], '_adopcionesLastLoadAt', this.renderAdopciones, 'adopciones');
-  },
-
-  _onAcogidasCasosVisibilityRefresh() {
-    this._onListaVisibilityRefresh('acogidas', ['acogidas-activas', 'acogidas-historicas', 'acogidas-anuladas'], '_acogidasLastLoadAt', this.renderAcogidasActivas, 'acogidas');
-  },
-
-  _onAnimalesVisibilityRefresh() {
-    this._onListaVisibilityRefresh('animales', ['animales'], '_animalesLastLoadAt', this.renderAnimales, 'animales', 'delta');
   },
 
   async viewAnimal(id, opts) {
