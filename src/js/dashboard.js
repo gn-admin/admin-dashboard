@@ -8511,6 +8511,7 @@ const Dashboard = {
       await this._loadList(lista[0], fns[lista[0]], lista[0] === 'animales' ? 'delta' : true);
       return;
     }
+    let ejecucionesLote = 0;
     if (typeof API !== 'undefined' && typeof API.getListas === 'function' && this._listasAgrupadasDisponibles()) {
       const lotes = [];
       for (let i = 0; i < lista.length; i += 10) lotes.push(lista.slice(i, i + 10));
@@ -8536,13 +8537,14 @@ const Dashboard = {
         return;
       } catch (err) {
         // El intento fallido también gastó su ejecución; el fallo puntual solo
-        // pausa la agrupación, no la apaga para toda la sesión.
+        // pausa la agrupación, no la apaga para toda la sesión. La caída a los
+        // endpoints sueltos se ejecuta y se cuenta una sola vez al final.
         if (this._agrupadoNoSoportado(err)) this._marcarListasAgrupadas(false);
         else this._pausarListasAgrupadas();
-        this._anotarRefrescoAgrupado(lista.length, lotes.length + lista.length);
+        ejecucionesLote = lotes.length;
       }
     }
-    this._anotarRefrescoAgrupado(lista.length, lista.length);
+    this._anotarRefrescoAgrupado(lista.length, ejecucionesLote + lista.length);
     await Promise.all(lista.map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true)));
   },
 
@@ -8570,6 +8572,29 @@ const Dashboard = {
       if (!this._loaded[k]) return true;
       const dominio = this._dominioDeLista(k);
       return !dominio || cambios.indexOf(dominio) !== -1;
+    });
+  },
+
+  // Los modales del panel se abren con `display:flex` (no con `.active`).
+  // Contar solo `.modal-overlay.active` dejaba pasar el refresco por debajo
+  // de un formulario abierto y el usuario no veía el aviso de conflicto.
+  _modalVisible() {
+    if (typeof document === 'undefined') return false;
+    // Compatibilidad con los modales que sí usan la clase y con los dobles de
+    // los tests, que solo implementan `querySelector`.
+    if (typeof document.querySelector === 'function' && document.querySelector('.modal-overlay.active')) return true;
+    if (typeof document.querySelectorAll !== 'function') return false;
+    let modales = [];
+    try { modales = Array.from(document.querySelectorAll('.modal-overlay')); } catch (e) { return false; }
+    return modales.some(el => {
+      if (!el || el.hidden) return false;
+      let visible = el.style.display !== 'none';
+      try {
+        if (typeof window !== 'undefined' && window.getComputedStyle) {
+          visible = window.getComputedStyle(el).display !== 'none';
+        }
+      } catch (e) { /* sin estilos calculados: vale el inline */ }
+      return visible && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
     });
   },
 
@@ -8611,13 +8636,14 @@ const Dashboard = {
     const q = (typeof document.querySelector === 'function') ? document.querySelector.bind(document) : () => null;
     const pendingCount = (vista.keys || []).reduce((n, k) =>
       n + ((typeof this._pendingLocalIds === 'function') ? this._pendingLocalIds(k).size : 0), 0);
-    const enEdicion = !!q('.form-card') || !!q('.modal-overlay.active') || !!q('[data-guardando="1"]');
+    const modalAbierto = this._modalVisible();
+    const enEdicion = !!q('.form-card') || modalAbierto || !!q('[data-guardando="1"]');
     const ok = this._puedeRefrescarLista({
       visible: !document.visibilityState || document.visibilityState === 'visible',
       page,
       allowedPages: [page],
       hasForm: !!q('.form-card'),
-      hasModal: !!q('.modal-overlay.active'),
+      hasModal: modalAbierto,
       guardando: !!q('[data-guardando="1"]'),
       puedeAcceder: true,
       pendingCount,
