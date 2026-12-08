@@ -393,17 +393,21 @@ function cartelPonerFoto(pres, blob, cfg) {
     throw cartelError('La plantilla no tiene el marco de la foto: ponle «FOTO» como texto alternativo.', 'CARTEL_PLANTILLA_FOTO');
   }
   var recorta = cartelRecortaFoto(cfg);
-  try {
-    if (typeof el.replaceWithImage === 'function') {
-      el.replaceWithImage(blob, recorta);
-      return;
+  // En la API real, replaceWithImage/replace viven en Shape/Image, no en el
+  // PageElement: se obtiene el shape vía asShape(). En los tests, el elemento
+  // simulado expone el método directamente.
+  var objetivos = [el];
+  try { if (typeof el.asShape === 'function') objetivos.push(el.asShape()); } catch (e) { /* no es shape */ }
+  try { if (typeof el.asImage === 'function') objetivos.push(el.asImage()); } catch (e) { /* no es imagen */ }
+  for (var i = 0; i < objetivos.length; i++) {
+    var obj = objetivos[i];
+    if (!obj) continue;
+    try {
+      if (typeof obj.replaceWithImage === 'function') { obj.replaceWithImage(blob, recorta); return; }
+      if (typeof obj.replace === 'function') { obj.replace(blob, recorta); return; }
+    } catch (err) {
+      throw cartelError('No se pudo insertar la foto en el cartel: ' + err.message, 'CARTEL_FOTO');
     }
-    if (typeof el.replace === 'function') {
-      el.replace(blob, recorta);
-      return;
-    }
-  } catch (err) {
-    throw cartelError('No se pudo insertar la foto en el cartel: ' + err.message, 'CARTEL_FOTO');
   }
   throw cartelError('El marco de la foto de la plantilla no admite imágenes.', 'CARTEL_PLANTILLA_FOTO');
 }
