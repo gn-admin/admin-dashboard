@@ -328,13 +328,14 @@ function cartelSustituirTextos(pres, plan, cfg) {
   for (var i = 0; i < plan.celdas.length; i++) {
     var c = plan.celdas[i];
     if (!c.marcador) continue;
-    pres.replaceAllText(c.marcador, c.visible ? c.valor : '', false);
     // En plantillas con tabla (no grupos), la casilla vacía deja el rótulo
-    // colgado («Raza: »); se limpia toda la celda para no dejar hueco.
+    // colgado («Raza: »); se limpia toda la celda (rótulo + marcador) antes de
+    // sustituir el marcador suelto, o ya no habría nada que limpiar.
     if (!c.visible && c.rotulo) {
-      pres.replaceAllText(c.rotulo + ': ' + c.marcador, '', false);
       pres.replaceAllText(c.rotulo + ': ' + c.marcador + ' ', '', false);
+      pres.replaceAllText(c.rotulo + ': ' + c.marcador, '', false);
     }
+    pres.replaceAllText(c.marcador, c.visible ? c.valor : '', false);
   }
   var textos = cfg.textos || {};
   if (textos.subtitulo) pres.replaceAllText(m.subtitulo || '{{SUBTITULO}}', textos.subtitulo, false);

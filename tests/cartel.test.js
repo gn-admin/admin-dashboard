@@ -126,6 +126,12 @@ function entorno(opciones = {}) {
     nuevoElemento('ICONO_GATO'),
     nuevoElemento('ICONO_OTRO')
   ];
+  // Diseño alternativo: el marco de la foto se marca con el texto «{{FOTO}}»
+  // en vez de con el alt-text «FOTO».
+  if (o.fotoPorTexto) {
+    const iFoto = elementos.findIndex(e => e._titulo === 'FOTO');
+    elementos[iFoto] = nuevoElemento('', { _texto: '{{FOTO}}' });
+  }
   const reemplazos = [];
   const presentacion = {
     replaceAllText(encuentra, pon) { reemplazos.push([encuentra, pon]); },
@@ -363,6 +369,31 @@ describe('cartel · renderizado', () => {
     assert.equal(carpeta.archivos.length, 1);
     assert.ok(log.some(l => l.indexOf('trash:') === 0));
     assert.ok(log.some(l => l.indexOf('compartir:') === 0));
+  });
+
+  it('encuentra el marco de la foto por su texto «{{FOTO}}» sin alt-text', () => {
+    const { ctx, elementos, foto } = entorno({ fotoPorTexto: true });
+    const r = ctx.generarCartelAdopcion(animal({ foto_drive_id: foto.id }));
+    assert.equal(r.nombre, '16790_Junior.pdf');
+    const marco = elementos.find(e => e._texto === '{{FOTO}}');
+    assert.ok(marco.foto, 'la foto se inserta en el marco marcado por texto');
+    assert.equal(marco.recorte, true);
+  });
+
+  it('vacía la celda entera (rótulo incluido) antes de sustituir el marcador', () => {
+    const { ctx, reemplazos, foto } = entorno();
+    ctx.generarCartelAdopcion(animal({ foto_drive_id: foto.id, referencia: '' }));
+    const claves = reemplazos.map(([k]) => k);
+    const iCelda = claves.indexOf('Referencia: {{REFERENCIA}} ');
+    const iMarcador = claves.indexOf('{{REFERENCIA}}');
+    assert.ok(iCelda !== -1, 'se limpia la celda completa, con su rótulo');
+    assert.ok(iCelda < iMarcador, 'la celda se limpia antes de borrar el marcador suelto');
+  });
+
+  it('quita el marcador de texto «{{ICONO_TIPO}}» de la plantilla', () => {
+    const { ctx, reemplazos, foto } = entorno();
+    ctx.generarCartelAdopcion(animal({ foto_drive_id: foto.id }));
+    assert.ok(reemplazos.some(([k, v]) => k === '{{ICONO_TIPO}}' && v === ''));
   });
 
   it('sustituye el PDF existente en vez de duplicarlo', () => {
