@@ -224,10 +224,13 @@ const Dashboard = {
           // Denegadas por rol o sin configurar: no se reintentan sueltas.
           const resto = faltan.filter(k => traidas.indexOf(k) === -1 && denegadas.indexOf(k) === -1);
           await Promise.all(resto.map(k => this._loadListBestEffort(k, fns[k], force)));
+          if (force) this._anotarRefrescoAgrupado(faltan.length, lotes.length + resto.length);
         } catch (err) {
-          // Despliegue antiguo (sin `listas`) o fallo puntual: no se insiste en
-          // esta sesión y se sigue por el camino de siempre.
-          this._marcarListasAgrupadas(false);
+          // Despliegue antiguo (sin `listas`) se apaga en esta pestaña; un
+          // fallo puntual solo pausa la agrupación y se reintenta más tarde.
+          if (this._agrupadoNoSoportado(err)) this._marcarListasAgrupadas(false);
+          else this._pausarListasAgrupadas();
+          if (force) this._anotarRefrescoAgrupado(faltan.length, lotes.length + faltan.length);
           await Promise.all(faltan.map(k => this._loadListBestEffort(k, fns[k], force)));
         }
       })();
@@ -239,17 +242,55 @@ const Dashboard = {
       }
       return;
     }
+    if (force) this._anotarRefrescoAgrupado(faltan.length, faltan.length);
     await Promise.all(faltan.map(k => this._loadListBestEffort(k, fns[k], force)));
   },
 
   // Memoria de sesión: si el backend desplegado todavía no tiene `listas`, no
   // se repite la llamada fallida en cada carga. Se reintenta en una pestaña nueva.
+  // Un fallo puntual de red solo pausa la agrupación 60 s; no la apaga para
+  // toda la sesión (eso obligaría a una ejecución por lista hasta recargar).
+  _listasPausaHasta: 0,
+  _encuestasPausaHasta: 0,
+  _syncMetricas: { refrescos: 0, ejecuciones: 0, ahorradas: 0 },
+
   _listasAgrupadasDisponibles() {
+    if (this._listasPausaHasta && Date.now() < this._listasPausaHasta) return false;
     try { return sessionStorage.getItem('gn_listas_bundle') !== '0'; } catch { return true; }
   },
 
   _marcarListasAgrupadas(ok) {
+    if (ok) this._listasPausaHasta = 0;
     try { sessionStorage.setItem('gn_listas_bundle', ok ? '1' : '0'); } catch {}
+  },
+
+  _pausarListasAgrupadas() {
+    this._listasPausaHasta = Date.now() + 60000;
+  },
+
+  // Contador compartido por el home (`_ensureListas`) y el refresco de las
+  // pantallas (`_recargarListasVista`): cuántas ejecuciones habría costado una
+  // llamada por lista frente a las que costó el lote.
+  _anotarRefrescoAgrupado(claves, ejecuciones) {
+    const n = Number(claves) || 0;
+    const e = Number(ejecuciones) || 0;
+    if (!n) return;
+    const m = this._syncMetricas || (this._syncMetricas = { refrescos: 0, ejecuciones: 0, ahorradas: 0 });
+    m.refrescos += 1;
+    m.ejecuciones += e;
+    m.ahorradas += Math.max(0, n - e);
+  },
+
+  // Distingue "el backend no tiene el lote" (se apaga en esta pestaña) de un
+  // fallo pasajero de red o del servidor (solo se pausa y se reintenta).
+  _agrupadoNoSoportado(err) {
+    if (!err) return false;
+    if (err.code === 'TIMEOUT_RED') return false;
+    const msg = String(err.message || '').toLowerCase();
+    if (msg.indexOf('no respondió') !== -1) return false;
+    if (/\bhttp\s*5\d\d\b/.test(msg)) return false;
+    if (/\bhttp\s*(400|404)\b/.test(msg)) return true;
+    return /no (válido|valido|reconocid)|desconocid|sin endpoint|endpoint no|falta keys|demasiadas listas/.test(msg);
   },
 
   // Perfil + primer lote de listas en una sola ejecución: el home no espera dos
@@ -939,6 +980,9 @@ const Dashboard = {
     this._syncVersions = null;
     this._dominiosVistos = {};
     this._cambiosPendientes = {};
+    this._listasPausaHasta = 0;
+    this._encuestasPausaHasta = 0;
+    this._syncMetricas = { refrescos: 0, ejecuciones: 0, ahorradas: 0 };
     this._bannerSync(false);
     this._currentAnimalFilter = 'all';
     this._currentFosterFilter = 'all';
@@ -1267,9 +1311,10 @@ const Dashboard = {
         if (!this._aplicarEncuestasDatos(await API.getEncuestasDatos())) throw new Error('respuesta incompleta');
         return true;
       } catch (err) {
-        // Despliegue antiguo (sin `encuestas-datos`) o fallo puntual: no se
-        // insiste en esta sesión y se sigue por el camino de siempre.
-        this._encuestasMarcarFallback();
+        // Despliegue antiguo (sin `encuestas-datos`) se apaga en esta pestaña;
+        // un fallo puntual solo pausa el lote y se reintenta después.
+        if (this._agrupadoNoSoportado(err)) this._encuestasMarcarFallback();
+        else this._pausarEncuestasAgrupadas();
         return false;
       }
     })();
@@ -1301,11 +1346,16 @@ const Dashboard = {
   // Memoria de sesión: si el `.gs` desplegado aún no tiene el endpoint, la
   // llamada fallida no se repite en cada carga de esta pestaña.
   _encuestasAgrupadasDisponibles() {
+    if (this._encuestasPausaHasta && Date.now() < this._encuestasPausaHasta) return false;
     try { return sessionStorage.getItem('gn_encuestas_bundle') !== '0'; } catch { return true; }
   },
 
   _encuestasMarcarFallback() {
     try { sessionStorage.setItem('gn_encuestas_bundle', '0'); } catch {}
+  },
+
+  _pausarEncuestasAgrupadas() {
+    this._encuestasPausaHasta = Date.now() + 60000;
   },
 
   // Punto único de carga de encuestas: lote si el backend lo tiene, y si no
@@ -8457,6 +8507,7 @@ const Dashboard = {
     // Una sola lista no gana nada agrupándose y `animales` conserva su delta
     // barato (si no cambió, el backend ni lee la hoja).
     if (lista.length === 1) {
+      this._anotarRefrescoAgrupado(1, 1);
       await this._loadList(lista[0], fns[lista[0]], lista[0] === 'animales' ? 'delta' : true);
       return;
     }
@@ -8480,14 +8531,34 @@ const Dashboard = {
         this._marcarListasAgrupadas(true);
         // Claves que el backend no devolvió (sin configurar): se piden sueltas.
         const resto = lista.filter(k => !traidas.has(k) && !denegadas.has(k));
+        this._anotarRefrescoAgrupado(lista.length, lotes.length + resto.length);
         await Promise.all(resto.map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true)));
         return;
       } catch (err) {
-        // Se marca no disponible para no repetir el intento en esta pestaña.
-        this._marcarListasAgrupadas(false);
+        // El intento fallido también gastó su ejecución; el fallo puntual solo
+        // pausa la agrupación, no la apaga para toda la sesión.
+        if (this._agrupadoNoSoportado(err)) this._marcarListasAgrupadas(false);
+        else this._pausarListasAgrupadas();
+        this._anotarRefrescoAgrupado(lista.length, lotes.length + lista.length);
       }
     }
+    this._anotarRefrescoAgrupado(lista.length, lista.length);
     await Promise.all(lista.map(k => this._loadList(k, fns[k], k === 'animales' ? 'delta' : true)));
+  },
+
+  // Diagnóstico ligero del refresco: ejecuciones reales frente a las que habría
+  // hecho una llamada por lista. En consola: `Dashboard._syncAhorro()`;
+  // `Dashboard._syncAhorro(true)` lo lee y lo pone a cero.
+  _syncAhorro(reset) {
+    const m = this._syncMetricas || { refrescos: 0, ejecuciones: 0, ahorradas: 0 };
+    const out = {
+      refrescos: m.refrescos,
+      ejecuciones: m.ejecuciones,
+      ahorradas: m.ahorradas,
+      porRefresco: m.refrescos ? Number((m.ahorradas / m.refrescos).toFixed(2)) : 0
+    };
+    if (reset) this._syncMetricas = { refrescos: 0, ejecuciones: 0, ahorradas: 0 };
+    return out;
   },
 
   // Listas de la vista que toca recargar según los dominios que cambiaron. Si
