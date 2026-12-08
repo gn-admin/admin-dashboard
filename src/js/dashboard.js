@@ -13148,7 +13148,6 @@ const Dashboard = {
         </div>
         <div class="contrato-layout">
           <aside class="contrato-doc-pane" id="contrato-doc-pane">
-            <button type="button" class="btn btn-sm btn-outline-green contrato-doc-back" data-action="_toggleContratoDoc" data-arg0="false">${Icons.arrowLeft} Volver a la firma</button>
             <iframe class="contrato-doc-frame" id="contrato-doc-frame" title="Vista previa del contrato"></iframe>
           </aside>
           <form class="contrato-form-pane" data-submit="guardarContrato" data-sarg0="${adopcionId}">

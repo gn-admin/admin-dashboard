@@ -3267,6 +3267,8 @@ select.form-input {
 .modal-body--full {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
   padding: 0;
 }
@@ -3554,6 +3556,7 @@ html[data-theme="dark"] .contrato-pdf-name-box {
 .contrato-shell {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   height: 100%;
   min-height: 0;
 }
@@ -3602,12 +3605,14 @@ html[data-theme="dark"] .contrato-pdf-name-box {
 }
 
 .contrato-doc-pane.is-open {
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 
 .contrato-doc-frame {
   display: block;
   width: 100%;
+  flex: 1 1 auto;
   height: 100%;
   min-height: 70vh;
   border: 0;
@@ -3623,12 +3628,20 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   flex: 1 1 44%;
   min-width: 0;
   overflow-y: auto;
-  padding: 20px clamp(16px, 3vw, 28px) 32px;
+  padding: 20px clamp(16px, 3vw, 28px) 0;
 }
 
 @media (min-width: 1024px) {
   .contrato-doc-pane {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .contrato-doc-frame {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
   }
 
   /* En escritorio el documento ya esta siempre visible: el boton de
@@ -4750,16 +4763,11 @@ html[data-theme="dark"] .contrato-pdf-name-box {
 
 .contrato-actions {
   position: sticky;
-  bottom: -1px;
+  bottom: 0;
   z-index: 2;
-  padding: 12px 0 0;
+  padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px));
   background: var(--white);
   box-shadow: 0 -10px 20px -18px rgba(0, 0, 0, 0.45);
-}
-
-.contrato-doc-back {
-  display: none;
-  margin-bottom: 12px;
 }
 
 .contrato-doc-meta {
@@ -4810,15 +4818,17 @@ html[data-theme="dark"] .contrato-pdf-name-box {
 /* En movil el documento ocupa toda la pantalla y el formulario se oculta:
    antes ambos paneles se comprimian al 56/44% y el formulario era ilegible. */
 @media (max-width: 1023px) {
+  /* Un único panel visible; el activo ocupa el alto restante. El iframe se
+     estira con el panel y el documento pagina dentro de su propio scroll. */
   .contrato-layout {
     flex-direction: column;
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   .contrato-doc-pane {
     flex: 0 0 auto;
     border-right: 0;
-    overflow: visible;
+    overflow: hidden;
   }
 
   .contrato-shell.doc-open .contrato-form-pane {
@@ -4826,12 +4836,17 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   }
 
   .contrato-shell.doc-open .contrato-doc-pane {
-    display: block;
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
+    min-height: 0;
+    padding: 10px;
   }
 
-  .contrato-doc-back {
-    display: inline-flex;
+  .contrato-shell.doc-open .contrato-doc-frame {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
   }
 
   .contrato-topbar {
@@ -4839,7 +4854,7 @@ html[data-theme="dark"] .contrato-pdf-name-box {
   }
 
   .contrato-form-pane {
-    padding: 16px 14px 28px;
+    padding: 16px 14px 0;
   }
 
   .contrato-doc {
@@ -9648,20 +9663,6 @@ body.modal-open { overflow: hidden; }
   .sidebar:not(.open) .sidebar-link:hover::after,
   .sidebar:not(.open) .sidebar-link:focus-visible::after {
     opacity: 1;
-  }
-}
-
-/* Modal de contrato centrado en desktop (no pantalla completa) */
-@media (min-width: 1024px) {
-  .modal-overlay--full {
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-  }
-  .modal-box--full {
-    max-width: 960px;
-    max-height: 90vh;
-    border-radius: var(--radius-xl, 16px);
   }
 }
 
@@ -15797,4 +15798,89 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
   .animal-card-img { min-height: 108px; }
   /* A 320 px el nombre dispone de 170 px: mejor dos líneas que un recorte. */
   #page-animales .animal-card-name { white-space: normal; overflow: visible; }
+}
+
+/* ===== CONTRATO: PANTALLA COMPLETA REAL ===== */
+/* El contrato se revisa y se firma junto al documento en vivo, así que ocupa
+   el 100% del viewport en todos los tamaños. Va al final del archivo para
+   ganar a los ajustes genéricos de `.modal-box`/`.modal-overlay` (esquinas,
+   padding de bottom-sheet en móvil y el antiguo modal centrado de escritorio). */
+.modal-overlay--full {
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  height: 100dvh;
+}
+
+.modal-box.modal-box--full {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+
+/* El cuerpo del modal general añade relleno y no crece; en el contrato debe
+   ocupar todo el alto disponible y dejar el documento de borde a borde. */
+.modal-box--full .modal-body--full {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+}
+
+/* En móvil el modal llega al borde: la cabecera respeta el notch y el
+   formulario deja aire para la barra inferior del sistema. */
+.modal-box--full .modal-header {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+}
+
+/* En móvil la cabecera se queda en una sola línea: el nombre ya está en el
+   título del modal y el espacio vertical se necesita para el formulario. */
+@media (max-width: 600px) {
+  .contrato-topbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .contrato-topbar-meta {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    font-size: var(--text-xs);
+  }
+
+  .contrato-topbar-meta > span:not(.estado-badge) {
+    display: none;
+  }
+
+  .contrato-topbar-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+
+  /* Barra de acciones: Cancelar y Descargar comparten fila y la firma ocupa
+     el ancho completo. Así la barra fija no se come media pantalla. */
+  .contrato-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .contrato-actions .btn {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  .contrato-actions .btn-primary {
+    grid-column: 1 / -1;
+  }
+
+  .contrato-form-pane {
+    scroll-padding-bottom: 150px;
+  }
 }
