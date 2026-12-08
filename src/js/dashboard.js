@@ -8455,6 +8455,7 @@ const Dashboard = {
     let creados = 0;
     const fallos = [];
     let carpeta = '';
+    const fileIds = [];
     try {
       for (let i = 0; i < lista.length; i++) {
         const a = lista[i];
@@ -8464,6 +8465,7 @@ const Dashboard = {
           const r = await API.generarCartelAnimal(a.id);
           this._cartelGuardarEnlace(a.id, r);
           creados++;
+          if (r && r.fileId) fileIds.push(r.fileId);
           if (r && r.carpeta) carpeta = r.carpeta;
         } catch (err) {
           fallos.push(a.nombre + ': ' + this._errMsg(err));
@@ -8485,6 +8487,27 @@ const Dashboard = {
         a.textContent = 'Abrir carpeta';
         caja.appendChild(document.createTextNode(' · '));
         caja.appendChild(a);
+      }
+    }
+    // Empaqueta todos los PDFs generados en un único ZIP descargable.
+    if (fileIds.length) {
+      try {
+        const zip = await API.empaquetarCarteles(fileIds);
+        if (zip && (zip.url || zip.fileId)) {
+          const url = this._cartelUrlDescarga(zip);
+          if (caja) {
+            const a = document.createElement('a');
+            a.href = url || zip.url || zip.carpeta;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.download = (zip.nombre) || 'Carteles.zip';
+            a.textContent = 'Descargar ZIP (' + fileIds.length + ')';
+            caja.appendChild(document.createTextNode(' · '));
+            caja.appendChild(a);
+          }
+        }
+      } catch (errZ) {
+        this.showSnackbar('No se pudo crear el ZIP: ' + this._errMsg(errZ), 'warning');
       }
     }
     this.showSnackbar(resumen, fallos.length ? 'warning' : 'success');

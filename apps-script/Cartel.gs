@@ -679,6 +679,56 @@ function cartelGenerarDesdeId(animalId) {
   return generarCartelAdopcion(animal);
 }
 
+/**
+ * Empaqueta en un único ZIP los PDFs de cartel ya generados (uno por animal)
+ * para que el lote se descargue como un solo fichero.
+ * `fileIds` es un array de ids de fichero de Drive (los devueltos al generar).
+ */
+function cartelEmpaquetar(fileIds) {
+  var cfg = cartelConfig();
+  var carpeta;
+  try { carpeta = DriveApp.getFolderById(cfg.carpetaId); }
+  catch (e) { throw cartelError('No se encuentra la carpeta de carteles en Drive. Revisa APPS_SCRIPT_CARTEL_CARPETA_ID.', 'CARTEL_CARPETA'); }
+
+  var ids = Array.isArray(fileIds) ? fileIds : [];
+  var blobs = [];
+  ids.forEach(function (fid) {
+    fid = String(fid || '').trim();
+    if (!fid) return;
+    try {
+      var f = DriveApp.getFileById(fid);
+      blobs.push(f.getBlob().setName(f.getName()));
+    } catch (e) { Logger.log('[cartel] zip: no se pudo leer ' + fid + ': ' + e.message); }
+  });
+  if (!blobs.length) throw cartelError('No hay PDFs que empaquetar.', 'CARTEL_SIN_PDFS');
+
+  var zipBlob = Utilities.zip(blobs);
+  zipBlob.setName('Carteles.zip');
+  var guardado = null;
+  var reemplazado = false;
+  var existentes = carpeta.getFilesByName('Carteles.zip');
+  if (existentes.hasNext()) {
+    guardado = existentes.next();
+    guardado.setContent(zipBlob);
+    if (guardado.getName() !== 'Carteles.zip') guardado.setName('Carteles.zip');
+    reemplazado = true;
+  } else {
+    guardado = carpeta.createFile(zipBlob);
+  }
+  if (cfg.compartir) {
+    try { guardado.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+    catch (e) { Logger.log('[cartel] zip sin compartir: ' + e.message); }
+  }
+  return {
+    fileId: guardado.getId(),
+    nombre: guardado.getName(),
+    url: guardado.getUrl(),
+    carpeta: carpeta.getUrl ? carpeta.getUrl() : '',
+    reemplazado: reemplazado,
+    total: blobs.length
+  };
+}
+
 // ==================== DIAGNÓSTICO DE LA PLANTILLA ====================
 
 /**
