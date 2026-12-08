@@ -783,8 +783,87 @@ function cartelTextoDeElemento(el, salida) {
   if (typeof el.getText === 'function') {
     try { salida.push(String(el.getText())); } catch (e) { /* sin texto */ }
   }
+  // Las tablas no exponen el texto de sus celdas vía getText() del elemento:
+  // se recorren celda por celda para que los marcadores dentro de la tabla se
+  // detecten (y para que el diagnóstico sea fiel a lo que hay dibujado).
+  try {
+    if (el.getPageElementType && String(el.getPageElementType()) === 'TABLE' && typeof el.asTable === 'function') {
+      var tabla = el.asTable();
+      var filas = tabla.getNumRows();
+      var cols = tabla.getNumColumns();
+      for (var r = 0; r < filas; r++) {
+        for (var c = 0; c < cols; c++) {
+          try { salida.push(String(tabla.getCell(r, c).getText())); } catch (e) { /* sin texto */ }
+        }
+      }
+    }
+  } catch (e) { /* no es tabla */ }
   if (el.getChildren) {
     (el.getChildren() || []).forEach(function (hijo) { cartelTextoDeElemento(hijo, salida); });
+  }
+}
+
+/**
+ * Vuelca en el registro todo lo que GAS ve en la plantilla: tipo, título
+ * (alt text), descripción, texto y geometría de cada elemento, más las celdas
+ * de las tablas. Sirve para diagnosticar por qué un marcador o etiqueta no se
+ * detecta. Se ejecuta a mano desde el editor:
+ *   cartelVolcarPlantilla()            // usa la plantilla fijada
+ *   cartelVolcarPlantilla('<id>')      // otra presentación
+ */
+function cartelVolcarPlantilla(plantillaId) {
+  var cfg = cartelConfig();
+  var id = String(plantillaId || cfg.plantillaId || '').trim();
+  if (!id) {
+    Logger.log('[cartel] sin ID de plantilla');
+    return '';
+  }
+  var pres = null;
+  try { pres = SlidesApp.openById(id); }
+  catch (e) { Logger.log('[cartel] no abre: ' + e.message); return ''; }
+  var out = [];
+  out.push('=== PLANTILLA ' + id + ' · ' + pres.getPageWidth().toFixed(1) + ' x ' + pres.getPageHeight().toFixed(1) + ' pt ===');
+  var diapos = pres.getSlides() || [];
+  diapos.forEach(function (diapo, si) {
+    out.push('--- diapositiva ' + (si + 1) + ' ---');
+    (diapo.getPageElements() || []).forEach(function (el) { cartelVolcarElemento(el, out, 0); });
+  });
+  try { pres.saveAndClose(); } catch (e) { /* ya cerrada */ }
+  var texto = out.join('\n');
+  Logger.log(texto);
+  return texto;
+}
+
+function cartelVolcarElemento(el, out, nivel) {
+  if (!el) return;
+  var pad = '';
+  for (var i = 0; i < nivel; i++) pad += '  ';
+  var tipo = '';
+  try { tipo = String(el.getPageElementType ? el.getPageElementType() : ''); } catch (e) { tipo = '?'; }
+  var titulo = '', desc = '', texto = '';
+  try { titulo = String(el.getTitle ? el.getTitle() : ''); } catch (e) { titulo = ''; }
+  try { desc = String(el.getDescription ? el.getDescription() : ''); } catch (e) { desc = ''; }
+  try { texto = String(el.getText ? el.getText() : ''); } catch (e) { texto = ''; }
+  var geo = '';
+  try { geo = 'left=' + Number(el.getLeft()).toFixed(1) + ' top=' + Number(el.getTop()).toFixed(1) + ' w=' + Number(el.getWidth()).toFixed(1) + ' h=' + Number(el.getHeight()).toFixed(1); } catch (e) { geo = ''; }
+  out.push(pad + '[' + tipo + '] title="' + titulo + '" desc="' + desc + '" text="' + texto.replace(/\n/g, '\\n').slice(0, 120) + '" ' + geo);
+  // Tablas: volcar celdas
+  try {
+    if (tipo === 'TABLE' && typeof el.asTable === 'function') {
+      var t = el.asTable();
+      var fr = t.getNumRows();
+      var fc = t.getNumColumns();
+      for (var r = 0; r < fr; r++) {
+        var fila = [];
+        for (var c = 0; c < fc; c++) {
+          try { fila.push('"' + String(t.getCell(r, c).getText()).replace(/\n/g, ' ') + '"'); } catch (e) { fila.push('?'); }
+        }
+        out.push(pad + '  fila ' + (r + 1) + ': ' + fila.join(' | '));
+      }
+    }
+  } catch (e) { /* no es tabla */ }
+  if (el.getChildren) {
+    (el.getChildren() || []).forEach(function (hijo) { cartelVolcarElemento(hijo, out, nivel + 1); });
   }
 }
 
