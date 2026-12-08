@@ -8289,7 +8289,7 @@ const Dashboard = {
       <div id="animal-web-estado" class="animal-web-estado" aria-live="polite"></div>
       <div class="detail-actions-wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>
-        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="generarCartelAnimal" data-arg0="${a.id}" title="Genera el PDF del cartel de adopción (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button><div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
+        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="generarCartelAnimal" data-arg0="${a.id}" title="Genera el PDF del cartel de adopción (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${this._cartelGuardado(a.id) ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(this._cartelGuardado(a.id)))}" target="_blank" rel="noopener" download="${this._esc((this._cartelGuardado(a.id).nombre) || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
         <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>
@@ -8355,8 +8355,12 @@ const Dashboard = {
     if (!this._busyStart(busyKey)) return;
     try {
       const r = await API.generarCartelAnimal(id);
+      this._cartelGuardarEnlace(id, r);
       this.showSnackbar('Cartel generado: ' + ((r && r.nombre) || 'PDF'), 'success');
       this._pintarEnlaceCartel('cartel-estado', r, 'Cartel listo');
+      // Abre el PDF recién creado para que se pueda ver/descargar al momento.
+      const descarga = this._cartelUrlDescarga(r);
+      if (descarga) window.open(descarga, '_blank', 'noopener');
     } catch (err) {
       this._snackErr(err, 'No se pudo generar el cartel: ' + this._errMsg(err));
     } finally {
@@ -8364,19 +8368,64 @@ const Dashboard = {
     }
   },
 
+  /** Descarga el cartel ya generado (o lo genera si todavía no existe). */
+  async descargarCartelAnimal(id) {
+    const a = this._byId(this.animales, id);
+    if (!a) return this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning');
+    if (!this._esAyuntamiento(a)) {
+      return this.showSnackbar('El cartel solo se genera para animales del Ayuntamiento de Irun', 'warning');
+    }
+    const guardado = this._cartelGuardado(id);
+    if (guardado) {
+      const url = this._cartelUrlDescarga(guardado);
+      if (url) { window.open(url, '_blank', 'noopener'); return; }
+    }
+    await this.generarCartelAnimal(id);
+  },
+
   /** Enlace al PDF generado, sin inyectar HTML. */
   _pintarEnlaceCartel(destinoId, datos, prefijo) {
     const caja = document.getElementById(destinoId);
     if (!caja) return;
-    const url = datos && (datos.url || datos.carpeta);
+    const url = this._cartelUrlDescarga(datos) || (datos && (datos.url || datos.carpeta));
     if (!url) return;
     caja.textContent = (prefijo || 'Cartel listo') + ': ';
     const a = document.createElement('a');
     a.href = url;
     a.target = '_blank';
     a.rel = 'noopener';
-    a.textContent = datos.nombre || 'abrir PDF';
+    a.download = (datos && datos.nombre) || 'cartel.pdf';
+    a.textContent = (datos && datos.nombre) || 'abrir PDF';
     caja.appendChild(a);
+  },
+
+  /** Guarda el enlace del cartel generado para poder descargarlo después. */
+  _cartelGuardarEnlace(id, datos) {
+    if (!datos) return;
+    const info = { url: datos.url || '', fileId: datos.fileId || '', nombre: datos.nombre || '' };
+    const a = this._byId(this.animales, id);
+    if (a) { a.cartel_pdf_url = info.url; a.cartel_pdf_id = info.fileId; a.cartel_pdf_nombre = info.nombre; }
+    try { localStorage.setItem('cartel_pdf:' + id, JSON.stringify(info)); } catch (e) { /* sin almacenamiento */ }
+  },
+
+  /** Recupera el enlace guardado del cartel (memoria o localStorage). */
+  _cartelGuardado(id) {
+    const a = this._byId(this.animales, id);
+    if (a && (a.cartel_pdf_url || a.cartel_pdf_id)) {
+      return { url: a.cartel_pdf_url || '', fileId: a.cartel_pdf_id || '', nombre: a.cartel_pdf_nombre || '' };
+    }
+    try {
+      const raw = localStorage.getItem('cartel_pdf:' + id);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* sin almacenamiento */ }
+    return null;
+  },
+
+  /** URL de descarga forzada del PDF (Drive) o el enlace normal si no hay id. */
+  _cartelUrlDescarga(datos) {
+    if (!datos) return '';
+    if (datos.fileId) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(datos.fileId);
+    return datos.url || datos.carpeta || '';
   },
 
   /**
