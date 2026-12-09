@@ -9708,7 +9708,12 @@ const Dashboard = {
    * sin él se pide confirmación (uso antiguo/tests).
    */
   async generarCartelesAyuntamiento(fotoEncuadres, frameRatio, fotoRecortes) {
-    const lista = this._cartelesDisponiblesAyuntamiento();
+    const desdeEncuadre = !!(fotoEncuadres && typeof fotoEncuadres === 'object');
+    let lista = this._cartelesDisponiblesAyuntamiento();
+    if (desdeEncuadre) {
+      const seleccionados = new Set(Object.keys(fotoEncuadres));
+      lista = lista.filter(a => seleccionados.has(a.id));
+    }
     if (!lista.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
     }
@@ -9716,7 +9721,6 @@ const Dashboard = {
     if (lista.length > tope) {
       return this.showSnackbar('Son ' + lista.length + ' carteles y el máximo por tanda es ' + tope + '. Filtra por especie y repite.', 'warning');
     }
-    const desdeEncuadre = !!(fotoEncuadres && typeof fotoEncuadres === 'object');
     if (!desdeEncuadre) {
       const seguir = await this._confirm('Se generarán ' + lista.length + ' carteles (uno por animal disponible del Ayuntamiento de Irun). Puede tardar unos minutos; si alguno falla, se sigue con el resto.', 'Crear carteles', 'Generar');
       if (!seguir) return;
