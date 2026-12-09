@@ -775,3 +775,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Producción (2026-12-09):** commit `6b2f2ed`; workflow `48275559802` success; Pages sirve `sw.js` **v591**. Prueba Playwright con el admin real sobre el sitio: el botón está visible, el formulario carga el borrador, el guardado envía `update-adopcion` con `contrato_borrador_json` y sin firmas, la fase sigue en Contrato, no se crea contrato y el HTML del PDF contiene la dirección nueva. La petición se interceptó: no se modificó ningún caso real ni se envió correo.
 - **Tests:** `npm test` **1762 tests, 1757 pass, 5 skip, 0 fail**. La primera vez que se guarde en producción se añadirá la columna `contrato_borrador_json` a Adopciones.
 - **Foto:** el borrador no guarda la foto; el PDF y el email usan la foto de la ficha.
+
+## 2026-12-09 — Otras reseñas editables en el contrato
+
+- **Campo:** la ficha de contrato de adopción tiene `Otras reseñas (contrato)`. Se rellena con el texto de la ficha o del borrador y se guarda en `animal_descripcion` del contrato; no escribe en la descripción de `Animales`.
+- **Flujo:** el borrador conserva el texto en `contrato_borrador_json`; la vista previa, el PDF y el email lo usan. Al firmar queda en la copia congelada del contrato, así que editar la ficha después no cambia el documento. Si se deja vacío, el PDF usa la descripción de la ficha como respaldo (compatibilidad con contratos antiguos).
+- **Producción (2026-12-09):** commit `c74adc2`; run `48279303614` success; Pages sirve `sw.js` **v592**. Prueba Playwright con el admin real: el campo está visible con el texto de la ficha; la vista previa y el PDF usan el texto editado y no la descripción anterior; el guardado interceptado envía `contrato_borrador_json` con `animal_descripcion` nuevo, sin firma, mantiene la fase Contrato, no crea contrato y no cambia la descripción del animal. En local se comprobó también la firma: el contrato firmado guarda el texto editado.
+- **Tests:** `npm test` **1763 tests, 1758 pass, 5 skip, 0 fail**. No requiere backend ni migración.
