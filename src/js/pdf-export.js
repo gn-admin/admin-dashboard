@@ -596,7 +596,7 @@ const PdfExport = {
         @media screen{body.paginado{background:transparent;width:auto;max-width:none;min-height:0;margin:0;padding:0;box-shadow:none;overflow-x:auto}}
         @media screen{.sheet-wrap{width:100%;margin:12px auto}.sheet-page{display:block;width:210mm;height:297mm;padding:25mm;box-sizing:border-box;background:#fff;margin:0 auto;box-shadow:0 8px 30px rgba(0,0,0,.12);overflow:hidden;transform-origin:top left}}
         @media screen{.page-break{display:block;height:50mm;margin:0 -25mm;background:#e5e7eb}}
-        @media print{body,body.paginado{max-width:none;margin:0;padding:0;box-shadow:none;overflow:visible}.sheet-wrap{display:contents}.sheet-page{width:auto;height:auto;min-height:0;margin:0;padding:0;box-shadow:none;overflow:visible;transform:none!important;break-after:page;page-break-after:always}.sheet-page+.sheet-page{break-before:page;page-break-before:always}.sheet-page:last-child{break-after:auto;page-break-after:auto}}
+        @media print{body,body.paginado{max-width:none;margin:0;padding:0;box-shadow:none;overflow:visible}.sheet-wrap{display:block;break-inside:avoid}.sheet-page{width:auto;height:auto;min-height:0;margin:0;padding:0;box-shadow:none;overflow:visible;transform:none!important;break-after:page;page-break-after:always}.sheet-page:last-child{break-after:auto;page-break-after:auto}}
         .header{text-align:center;margin:0 0 12pt}
         .title{font-size:14pt;font-weight:700;color:#000;line-height:1.15}
         .sub{font-size:9pt;color:#757575}
