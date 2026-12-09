@@ -8972,7 +8972,7 @@ const Dashboard = {
     if (!animales.length) return;
     const marco = await this._cartelMarcoRatio();
     const valores = {};
-    animales.forEach(a => { valores[a.id] = { x: 50, y: 50, zoom: 100 }; });
+    animales.forEach(a => { valores[a.id] = this._cartelEncuadreLeer(a.id); });
     this._cartelEncuadreState = {
       modo: modo === 'batch' ? 'batch' : 'single',
       ids: animales.map(a => a.id),
@@ -9007,6 +9007,37 @@ const Dashboard = {
     const zoom = Number(encuadre.zoom);
     if (isFinite(zoom) && Math.round(zoom) > 100) return true;
     return Math.round(x) !== 50 || Math.round(y) !== 50;
+  },
+
+  /** Lee el encuadre guardado en localStorage para un animal (o el centro al 100 %). */
+  _cartelEncuadreLeer(id) {
+    try {
+      const raw = localStorage.getItem('cartel_encuadre:' + id);
+      if (raw) {
+        const v = JSON.parse(raw);
+        const x = Number(v && v.x);
+        const y = Number(v && v.y);
+        const z = Number(v && v.zoom);
+        return {
+          x: isFinite(x) ? Math.max(0, Math.min(100, Math.round(x))) : 50,
+          y: isFinite(y) ? Math.max(0, Math.min(100, Math.round(y))) : 50,
+          zoom: isFinite(z) ? Math.max(100, Math.min(300, Math.round(z))) : 100
+        };
+      }
+    } catch (e) { /* sin almacenamiento */ }
+    return { x: 50, y: 50, zoom: 100 };
+  },
+
+  /** Guarda el encuadre de un animal en localStorage. */
+  _cartelEncuadreGuardar(id, valor) {
+    if (!id || !valor) return;
+    try {
+      localStorage.setItem('cartel_encuadre:' + id, JSON.stringify({
+        x: Math.max(0, Math.min(100, Math.round(Number(valor.x) || 50))),
+        y: Math.max(0, Math.min(100, Math.round(Number(valor.y) || 50))),
+        zoom: Math.max(100, Math.min(300, Math.round(Number(valor.zoom) || 100)))
+      }));
+    } catch (e) { /* sin almacenamiento */ }
   },
 
   _cartelEncuadreActual() {
@@ -9231,7 +9262,10 @@ const Dashboard = {
     if (!st || !a) return;
     const nx = Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
     const ny = Math.max(0, Math.min(100, Math.round(Number(y) || 0)));
-    st.valores[a.id] = { x: nx, y: ny };
+    const prev = this._cartelEncuadreValor(a);
+    const valor = { x: nx, y: ny, zoom: prev.zoom };
+    st.valores[a.id] = valor;
+    this._cartelEncuadreGuardar(a.id, valor);
     const marca = document.getElementById('cartel-encuadre-marca');
     if (marca) { marca.style.left = nx + '%'; marca.style.top = ny + '%'; }
     const rx = document.getElementById('cartel-encuadre-x');
@@ -9252,7 +9286,9 @@ const Dashboard = {
     if (!st || !a) return;
     const nz = Math.max(100, Math.min(300, Math.round(Number(z) || 100)));
     const v = this._cartelEncuadreValor(a);
-    st.valores[a.id] = { x: v.x, y: v.y, zoom: nz };
+    const valor = { x: v.x, y: v.y, zoom: nz };
+    st.valores[a.id] = valor;
+    this._cartelEncuadreGuardar(a.id, valor);
     const rz = document.getElementById('cartel-encuadre-zoom');
     if (rz) rz.value = nz;
     const lz = document.getElementById('cartel-encuadre-zoom-val');
