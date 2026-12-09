@@ -8972,7 +8972,7 @@ const Dashboard = {
     if (!animales.length) return;
     const marco = await this._cartelMarcoRatio();
     const valores = {};
-    animales.forEach(a => { valores[a.id] = this._cartelEncuadreLeer(a.id); });
+    animales.forEach(a => { valores[a.id] = this._cartelEncuadreLeer(a.id, a); });
     this._cartelEncuadreState = {
       modo: modo === 'batch' ? 'batch' : 'single',
       ids: animales.map(a => a.id),
@@ -9009,22 +9009,39 @@ const Dashboard = {
     return Math.round(x) !== 50 || Math.round(y) !== 50;
   },
 
-  /** Lee el encuadre guardado en localStorage para un animal (o el centro al 100 %). */
-  _cartelEncuadreLeer(id) {
+  /** Parsea un encuadre (string JSON o objeto) y lo normaliza; null si no es válido. */
+  _cartelEncuadreParse(raw) {
+    if (raw == null || raw === '') return null;
+    let v = raw;
+    if (typeof raw === 'string') {
+      try { v = JSON.parse(raw); } catch (e) { return null; }
+    }
+    if (!v || typeof v !== 'object') return null;
+    const x = Number(v.x);
+    const y = Number(v.y);
+    const z = Number(v.zoom);
+    if (!isFinite(x) && !isFinite(y) && !isFinite(z)) return null;
+    return {
+      x: isFinite(x) ? Math.max(0, Math.min(100, Math.round(x))) : 50,
+      y: isFinite(y) ? Math.max(0, Math.min(100, Math.round(y))) : 50,
+      zoom: isFinite(z) ? Math.max(100, Math.min(300, Math.round(z))) : 100
+    };
+  },
+
+  /** Lee el encuadre de un animal: localStorage (cambios pendientes) primero, luego el campo del backend, y por último el centro al 100 %. */
+  _cartelEncuadreLeer(id, animal) {
     try {
       const raw = localStorage.getItem('cartel_encuadre:' + id);
       if (raw) {
-        const v = JSON.parse(raw);
-        const x = Number(v && v.x);
-        const y = Number(v && v.y);
-        const z = Number(v && v.zoom);
-        return {
-          x: isFinite(x) ? Math.max(0, Math.min(100, Math.round(x))) : 50,
-          y: isFinite(y) ? Math.max(0, Math.min(100, Math.round(y))) : 50,
-          zoom: isFinite(z) ? Math.max(100, Math.min(300, Math.round(z))) : 100
-        };
+        const p = this._cartelEncuadreParse(raw);
+        if (p) return p;
       }
     } catch (e) { /* sin almacenamiento */ }
+    const a = animal || (this._byId ? this._byId(this.animales, id) : null);
+    if (a) {
+      const p = this._cartelEncuadreParse(a.cartel_encuadre);
+      if (p) return p;
+    }
     return { x: 50, y: 50, zoom: 100 };
   },
 
@@ -9038,6 +9055,25 @@ const Dashboard = {
         zoom: Math.max(100, Math.min(300, Math.round(Number(valor.zoom) || 100)))
       }));
     } catch (e) { /* sin almacenamiento */ }
+  },
+
+  /** Sincroniza el encuadre de un animal al backend (campo cartel_encuadre). En éxito borra la copia pendiente de localStorage. */
+  async _cartelEncuadreSyncBackend(id, valor) {
+    if (!id || !valor) return;
+    if (typeof API === 'undefined' || typeof API.updateAnimal !== 'function') return;
+    const a = this._byId ? this._byId(this.animales, id) : null;
+    const payload = {
+      cartel_encuadre: JSON.stringify({
+        x: Math.max(0, Math.min(100, Math.round(Number(valor.x) || 50))),
+        y: Math.max(0, Math.min(100, Math.round(Number(valor.y) || 50))),
+        zoom: Math.max(100, Math.min(300, Math.round(Number(valor.zoom) || 100)))
+      })
+    };
+    try {
+      await API.updateAnimal(id, payload);
+      if (a) a.cartel_encuadre = payload.cartel_encuadre;
+      try { localStorage.removeItem('cartel_encuadre:' + id); } catch (e) { /* sin almacenamiento */ }
+    } catch (e) { /* offline o error: localStorage conserva el valor pendiente */ }
   },
 
   _cartelEncuadreActual() {
@@ -9321,6 +9357,12 @@ const Dashboard = {
     st.generando = true;
     this._cartelEncuadreState = null;
     this.closeFormModal();
+    // Sincroniza el encuadre de cada animal al backend (el localStorage queda
+    // como respaldo si falla la red). Se hace antes de generar para que el
+    // valor quede guardado incluso si la generación falla.
+    try {
+      await Promise.all(st.animales.map(a => this._cartelEncuadreSyncBackend(a.id, valores[a.id])));
+    } catch (e) { /* no bloquea la generación */ }
     if (esLote) await this.generarCartelesAyuntamiento(valores, relacionMarco);
     else await this.generarCartelAnimal(primero, { fotoEncuadre: valores[primero], frameRatio: relacionMarco });
   },
