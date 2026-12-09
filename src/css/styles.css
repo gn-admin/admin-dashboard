@@ -3228,6 +3228,12 @@ select.form-input {
   margin: 2px 0 0;
 }
 
+.cartel-recrear-seleccion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .cartel-encuadre-preview {
   position: relative;
   width: min(100%, 460px);

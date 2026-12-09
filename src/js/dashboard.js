@@ -8954,11 +8954,16 @@ const Dashboard = {
 
   /** Pasa del modal de grupos al encuadre de cada foto. */
   async cartelesGrupo(grupo) {
-    const lista = this._cartelesDeGrupo(grupo);
+    const disponibles = this._cartelesDisponiblesAyuntamiento();
+    const lista = this._cartelesDeGrupo(grupo, disponibles);
     if (!lista.length) {
       return this.showSnackbar(grupo === 'nuevos'
         ? 'Todos los animales disponibles del Ayuntamiento ya tienen cartel'
         : 'Ningún animal disponible del Ayuntamiento tiene cartel todavía', 'warning');
+    }
+    if (grupo === 'recrear') {
+      this._cartelesRecrearSeleccionMostrar(lista);
+      return;
     }
     const tope = 60;
     if (lista.length > tope) {
@@ -8967,22 +8972,138 @@ const Dashboard = {
     await this._cartelEncuadreAbrir(lista, 'batch');
   },
 
+  /** Modal para elegir todos o solo algunos animales a recrear. */
+  _cartelesRecrearSeleccionMostrar(lista) {
+    this._cartelesRecrearState = { lista: lista, seleccionados: new Set(lista.map(a => a.id)), filtro: '' };
+    const st = this._cartelesRecrearState;
+    this.showFormModal('Recrear carteles existentes', `<div class="cartel-recrear-seleccion">
+      <p class="form-hint">Elige todos o solo algunos. Puedes buscar por nombre o referencia.</p>
+      <div class="search-box" style="margin-bottom:8px"><span class="search-icon" aria-hidden="true"></span><input type="text" id="cartel-recrear-buscar" placeholder="Buscar..." data-input="cartelRecrearBuscar"></div>
+      <div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelRecrearSeleccionarTodos">Seleccionar todos</button>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelRecrearDeseleccionarTodos">Quitar todos</button>
+      </div>
+      <div id="cartel-recrear-lista" style="max-height:300px;overflow:auto;border:1px solid var(--gray-200);border-radius:8px;padding:8px">
+        ${this._cartelRecrearListaHtml()}
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+        <button type="button" class="btn btn-primary" data-action="cartelRecrearGenerar">Recrear seleccionados (<span id="cartel-recrear-count">${st.seleccionados.size}</span>)</button>
+      </div>
+    </div>`);
+  },
+
+  _cartelRecrearListaHtml() {
+    const st = this._cartelesRecrearState;
+    if (!st) return '';
+    const filtro = String(st.filtro || '').toLowerCase().trim();
+    const visibles = filtro
+      ? st.lista.filter(a => String(a.nombre || '').toLowerCase().includes(filtro) || String(a.referencia || '').toLowerCase().includes(filtro))
+      : st.lista;
+    if (!visibles.length) return '<p class="form-hint">Sin resultados.</p>';
+    return visibles.map(a => `<label style="display:flex;align-items:center;gap:8px;padding:4px 0">
+      <input type="checkbox" data-change="cartelRecrearToggle" data-cpass="el" data-carg0="${this._esc(a.id)}" ${st.seleccionados.has(a.id) ? 'checked' : ''}>
+      <span>${this._esc(a.nombre)} <span class="chip-neutral">${this._esc(a.referencia || '')}</span></span>
+    </label>`).join('');
+  },
+
+  _cartelRecrearRepintar() {
+    const cont = document.getElementById('cartel-recrear-lista');
+    if (cont) cont.innerHTML = this._cartelRecrearListaHtml();
+    const st = this._cartelesRecrearState;
+    const c = document.getElementById('cartel-recrear-count');
+    if (c && st) c.textContent = st.seleccionados.size;
+  },
+
+  cartelRecrearBuscar(el) {
+    const st = this._cartelesRecrearState;
+    if (!st) return;
+    st.filtro = (el && el.value) || '';
+    this._cartelRecrearRepintar();
+  },
+
+  cartelRecrearToggle(el, id) {
+    const st = this._cartelesRecrearState;
+    if (!st || !id) return;
+    if (el && el.checked) st.seleccionados.add(id); else st.seleccionados.delete(id);
+    const c = document.getElementById('cartel-recrear-count');
+    if (c) c.textContent = st.seleccionados.size;
+  },
+
+  cartelRecrearSeleccionarTodos() {
+    const st = this._cartelesRecrearState;
+    if (!st) return;
+    st.lista.forEach(a => st.seleccionados.add(a.id));
+    this._cartelRecrearRepintar();
+  },
+
+  cartelRecrearDeseleccionarTodos() {
+    const st = this._cartelesRecrearState;
+    if (!st) return;
+    st.seleccionados.clear();
+    this._cartelRecrearRepintar();
+  },
+
+  async cartelRecrearGenerar() {
+    const st = this._cartelesRecrearState;
+    if (!st) return;
+    const seleccionados = st.lista.filter(a => st.seleccionados.has(a.id));
+    this._cartelesRecrearState = null;
+    if (!seleccionados.length) {
+      this.showSnackbar('Selecciona al menos un animal', 'warning');
+      this.closeFormModal();
+      return;
+    }
+    const tope = 60;
+    if (seleccionados.length > tope) {
+      return this.showSnackbar('Son ' + seleccionados.length + ' y el máximo por tanda es ' + tope + '.', 'warning');
+    }
+    await this._cartelEncuadreAbrir(seleccionados, 'batch');
+  },
+
   async _cartelEncuadreAbrir(lista, modo) {
     const animales = (lista || []).filter(Boolean);
     if (!animales.length) return;
+    try { await this._loadListBestEffort('documentos', () => API.getDocumentos()); } catch (e) { /* best effort */ }
     const marco = await this._cartelMarcoRatio();
     const valores = {};
-    animales.forEach(a => { valores[a.id] = this._cartelEncuadreLeer(a.id, a); });
+    const imagenes = {};
+    animales.forEach(a => {
+      valores[a.id] = this._cartelEncuadreLeer(a.id, a);
+      const imgs = this._cartelImagenesAnimal(a);
+      imagenes[a.id] = imgs.length ? imgs[0].key : '';
+    });
     this._cartelEncuadreState = {
       modo: modo === 'batch' ? 'batch' : 'single',
       ids: animales.map(a => a.id),
       animales: animales,
       index: 0,
       valores: valores,
+      imagenes: imagenes,
       frameRatio: marco.ratio,
       marcoExacto: marco.exacto
     };
     this._cartelEncuadreMostrar();
+  },
+
+  /** Lista de imágenes disponibles para un animal (principal + galería de fotos). */
+  _cartelImagenesAnimal(a) {
+    const out = [];
+    if (!a) return out;
+    const principal = this._fotoSrc(a, 'w1200');
+    if (principal) {
+      out.push({ key: 'principal', src: principal, recorteSrc: this._fotoParaRecorte(a, 'w1600'), label: 'Principal' });
+    }
+    const fotos = (typeof this._galeriaFotos === 'function')
+      ? this._galeriaFotos(a.id).filter(d => d && d.tipo === 'galeria-foto')
+      : [];
+    (fotos || []).forEach((d, i) => {
+      const url = d.url || d.webViewLink || d.webContentLink || '';
+      const src = url ? this._mediaDriveSrc(url, 'w1200') : (d.file_id ? this._driveThumb(d.file_id, 'w1200') : '');
+      if (!src) return;
+      out.push({ key: 'galeria:' + (d.id || d.file_id || i), src: src, recorteSrc: this._cartelThumbALh3(src, 'w1600'), label: 'Foto ' + (out.length + 1) });
+    });
+    return out;
   },
 
   /** Proporción del marco de la foto. Si falla, se usa un cuadrado. */
@@ -9117,13 +9238,20 @@ const Dashboard = {
     const x = Math.round(v.x);
     const y = Math.round(v.y);
     const z = Math.round(v.zoom);
-    const src = this._fotoSrc(a, 'w1200');
+    const imgs = this._cartelImagenesAnimal(a);
+    const selKey = (st.imagenes && st.imagenes[a.id]) || (imgs.length ? imgs[0].key : '');
+    const selImg = imgs.find(x => x.key === selKey) || imgs[0];
+    const src = selImg ? selImg.src : this._fotoSrc(a, 'w1200');
     const nombre = (a && a.nombre) || 'Animal';
+    const imagenSelector = imgs.length > 1
+      ? `<div class="form-group"><label for="cartel-encuadre-imagen">Imagen</label><select id="cartel-encuadre-imagen" data-change="cartelEncuadreImagen" data-cpass="value">${imgs.map(im => `<option value="${this._esc(im.key)}" ${im.key === (selImg && selImg.key) ? 'selected' : ''}>${this._esc(im.label)}</option>`).join('')}</select></div>`
+      : '';
     const fotoHtml = src
       ? `<img id="cartel-encuadre-foto" src="${this._esc(src)}" alt="Foto de ${this._esc(nombre)}" data-fallback="${this._esc(this._fotoPlaceholder())}">`
       : `<div class="cartel-encuadre-sin-foto">No hay foto en la ficha. Si está en la carpeta del animal, el cartel la usará, pero no se puede previsualizar.</div>`;
     return `<div class="cartel-encuadre">
       <p class="form-hint" id="cartel-encuadre-guia">Marca la parte de la foto que debe quedar centrada en el cartel. La zona clara es la que se verá. Arrastra sobre la foto o usa los controles; el zoom acerca la foto si el animal sale pequeño. Se aplica solo a esta generación.</p>
+      ${imagenSelector ? `<div class="cartel-encuadre-rangos" style="margin-bottom:8px">${imagenSelector}</div>` : ''}
       <div class="cartel-encuadre-preview" id="cartel-encuadre-preview">
         ${fotoHtml}
         <span class="cartel-encuadre-ventana" id="cartel-encuadre-ventana" aria-hidden="true"></span>
@@ -9234,6 +9362,12 @@ const Dashboard = {
     return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(m[1]) + '=' + (sz || 'w1600');
   },
 
+  /** Convierte un thumbnail de Drive a la URL directa (lh3) que permite CORS. */
+  _cartelThumbALh3(src, sz) {
+    const m = String(src || '').match(/drive\.google\.com\/thumbnail\?id=([A-Za-z0-9_-]+)/);
+    return m ? 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(m[1]) + '=' + (sz || 'w1600') : (src || '');
+  },
+
   /** Carga la foto con CORS para poder recortarla en un canvas. */
   _cargarImagenRecorte(src) {
     return new Promise(resolve => {
@@ -9258,9 +9392,12 @@ const Dashboard = {
    * un JPEG en base64. Devuelve '' si no hay foto, CORS falla o el encuadre es
    * el central (en ese caso se mantiene el recorte centrado de siempre).
    */
-  async _cartelFotoRecortada(a, encuadre, frameRatio) {
-    if (!this._cartelEncuadreEnfocado(encuadre)) return '';
-    const src = this._fotoParaRecorte(a, 'w1600');
+  async _cartelFotoRecortada(a, encuadre, frameRatio, recorteSrc) {
+    const principalSrc = this._fotoParaRecorte(a, 'w1600');
+    const override = !!(recorteSrc && recorteSrc !== principalSrc);
+    const enfocado = this._cartelEncuadreEnfocado(encuadre);
+    if (!enfocado && !override) return '';
+    const src = recorteSrc || principalSrc;
     if (!src) return '';
     const img = await this._cargarImagenRecorte(src);
     const W = img && Number(img.naturalWidth);
@@ -9269,7 +9406,8 @@ const Dashboard = {
     const relacion = (isFinite(Number(frameRatio)) && Number(frameRatio) > 0.2 && Number(frameRatio) < 5)
       ? Number(frameRatio)
       : 1;
-    const r = this._cartelRectRecorte(W, H, relacion, encuadre.x, encuadre.y, encuadre.zoom);
+    const e = enfocado ? encuadre : { x: 50, y: 50, zoom: 100 };
+    const r = this._cartelRectRecorte(W, H, relacion, e.x, e.y, e.zoom);
     const escala = Math.min(1, 1200 / Math.max(r.width, r.height));
     const lienzo = document.createElement('canvas');
     lienzo.width = Math.max(1, Math.round(r.width * escala));
@@ -9346,11 +9484,37 @@ const Dashboard = {
     this._cartelEncuadreMostrar();
   },
 
+  /** Cambia la imagen usada para el encuadre del animal actual. */
+  cartelEncuadreImagen(key) {
+    const st = this._cartelEncuadreState;
+    const a = this._cartelEncuadreActual();
+    if (!st || !a) return;
+    const imgs = this._cartelImagenesAnimal(a);
+    const img = imgs.find(x => x.key === key) || imgs[0];
+    if (!img) return;
+    if (!st.imagenes) st.imagenes = {};
+    st.imagenes[a.id] = img.key;
+    const foto = document.getElementById('cartel-encuadre-foto');
+    if (foto) {
+      const onLoad = () => { this._cartelEncuadreVentana(); };
+      foto.addEventListener('load', onLoad, { once: true });
+      foto.src = img.src;
+    }
+    this._cartelEncuadreVentana();
+  },
+
   async cartelEncuadreGenerar() {
     const st = this._cartelEncuadreState;
     if (!st || st.generando) return;
     const valores = {};
-    st.animales.forEach(a => { valores[a.id] = this._cartelEncuadreValor(a); });
+    const recortes = {};
+    st.animales.forEach(a => {
+      valores[a.id] = this._cartelEncuadreValor(a);
+      const key = st.imagenes && st.imagenes[a.id];
+      const imgs = this._cartelImagenesAnimal(a);
+      const im = (key && imgs.find(x => x.key === key)) || imgs[0];
+      recortes[a.id] = im ? im.recorteSrc : '';
+    });
     const esLote = st.modo === 'batch';
     const primero = st.ids[0];
     const relacionMarco = st.frameRatio;
@@ -9363,8 +9527,8 @@ const Dashboard = {
     try {
       await Promise.all(st.animales.map(a => this._cartelEncuadreSyncBackend(a.id, valores[a.id])));
     } catch (e) { /* no bloquea la generación */ }
-    if (esLote) await this.generarCartelesAyuntamiento(valores, relacionMarco);
-    else await this.generarCartelAnimal(primero, { fotoEncuadre: valores[primero], frameRatio: relacionMarco });
+    if (esLote) await this.generarCartelesAyuntamiento(valores, relacionMarco, recortes);
+    else await this.generarCartelAnimal(primero, { fotoEncuadre: valores[primero], frameRatio: relacionMarco, fotoRecorteSrc: recortes[primero] });
   },
 
   /**
@@ -9386,11 +9550,10 @@ const Dashboard = {
     try {
       const op = opciones || {};
       const enfocado = this._cartelEncuadreEnfocado(op.fotoEncuadre);
+      const recorteSrc = op.fotoRecorteSrc || '';
       let recorte = '';
-      if (enfocado) {
-        try { recorte = await this._cartelFotoRecortada(a, op.fotoEncuadre, op.frameRatio); }
-        catch (errRecorte) { recorte = ''; }
-      }
+      try { recorte = await this._cartelFotoRecortada(a, op.fotoEncuadre, op.frameRatio, recorteSrc); }
+      catch (errRecorte) { recorte = ''; }
       const opcionesApi = {};
       if (op.devolverPdf) opcionesApi.devolverPdf = true;
       if (recorte) opcionesApi.fotoRecorteBase64 = recorte;
@@ -9477,7 +9640,7 @@ const Dashboard = {
    * `fotoEncuadres` permite pasar el punto elegido en el modal para cada id;
    * sin él se pide confirmación (uso antiguo/tests).
    */
-  async generarCartelesAyuntamiento(fotoEncuadres, frameRatio) {
+  async generarCartelesAyuntamiento(fotoEncuadres, frameRatio, fotoRecortes) {
     const lista = this._cartelesDisponiblesAyuntamiento();
     if (!lista.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
@@ -9509,12 +9672,12 @@ const Dashboard = {
         if (estado()) estado().textContent = 'Generando el cartel de ' + a.nombre + ' (' + (i + 1) + ' de ' + lista.length + ')…';
         try {
           const enc = desdeEncuadre ? fotoEncuadres[a.id] : null;
-          const enfocado = this._cartelEncuadreEnfocado(enc);
+          const encuadre = enc;
+          const enfocado = this._cartelEncuadreEnfocado(encuadre);
+          const recorteSrc = (fotoRecortes && fotoRecortes[a.id]) || '';
           let recorte = '';
-          if (enfocado) {
-            try { recorte = await this._cartelFotoRecortada(a, enc, frameRatio); }
-            catch (errRecorte) { recorte = ''; }
-          }
+          try { recorte = await this._cartelFotoRecortada(a, encuadre, frameRatio, recorteSrc); }
+          catch (errRecorte) { recorte = ''; }
           const opcionesApi = { devolverPdf: true };
           if (recorte) opcionesApi.fotoRecorteBase64 = recorte;
           const r = await API.generarCartelAnimal(a.id, opcionesApi);
