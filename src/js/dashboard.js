@@ -13250,6 +13250,7 @@ const Dashboard = {
             <div class="alert-item info" style="margin-bottom:14px">${Icons.pencil} <span>Revisa el documento y completa los datos. <b>Guardar datos sin firmar</b> conserva lo escrito sin firmar y sin cambiar la fase. Los campos con * solo son obligatorios al firmar.</span></div>
             ${hayBorrador ? `<div class="alert-item info" style="margin-bottom:14px">${Icons.checkCircle} <span>Hay datos guardados sin firmar. Se han cargado en este formulario; puedes corregirlos y volver a guardarlos.</span></div>` : ''}
             ${this._contratoAnimalEditorHtml({ prefix: 'ct-animal', nombre: d.animal || p.animal || '', foto: d.animal_foto || '', raza: d.raza || '', edad: d.edad || '', sexo: d.animal_sexo || '', microchip: d.animal_microchip || '' })}
+            <div class="form-group"><label for="ct-animal-otras-resenas">Otras reseñas (contrato)</label><textarea id="ct-animal-otras-resenas" rows="3" placeholder="Texto que saldrá en OTRAS RESEÑAS">${this._esc(d.animal_descripcion || '')}</textarea><div class="form-hint">Solo cambia este texto en el contrato. No modifica la descripción del animal.</div></div>
             <div class="form-row"><div class="form-group"><label for="ct-nombre-definitivo">Nombre definitivo</label><input type="text" id="ct-nombre-definitivo" value="${this._esc(d.nombre_definitivo || '')}" placeholder="Nombre con el que se adopta (opcional)"><div class="form-hint">Si el adoptante ya le ha puesto nombre, se usara en el contrato. En blanco, se mantiene el nombre de la ficha.</div></div></div>
             <div class="form-row"><div class="form-group"><label for="ct-fecha">Fecha de adopcion</label><input type="date" id="ct-fecha" value="${this._esc(d.fecha || '')}"></div><div class="form-group"><label for="ct-ciudad">Ciudad</label><input type="text" id="ct-ciudad" value="${this._esc(d.ciudad || '')}" placeholder="Localidad del contrato"></div></div>
             <div class="form-row"><div class="form-group"><label for="ct-donacion">Donacion del adoptante (€)</label><input type="text" id="ct-donacion" value="${this._esc(d.donacion_adoptante)}" inputmode="decimal" placeholder="100"><div class="form-hint">Cantidad que el adoptante entrega a Grupo Nebak con la adopcion. Editable; por defecto 100 €.</div></div><div class="form-group"><label for="ct-indemnizacion">Indemnizacion (€)</label><input type="text" id="ct-indemnizacion" value="${this._esc(d.indemnizacion_importe)}" inputmode="decimal" placeholder="900"><div class="form-hint">Importe que el contrato fija para los supuestos de indemnizacion. Editable; por defecto 900 €.</div></div></div>
@@ -13362,7 +13363,10 @@ const Dashboard = {
       animal_color: base.color || '',
       animal_tamano: base.tamano || '',
       animal_esterilizada: base.esterilizada,
-      animal_descripcion: base.descripcion || '',
+      animal_descripcion: (() => {
+        const el = document.getElementById('ct-animal-otras-resenas');
+        return el ? String(el.value == null ? '' : el.value).trim() : (base.descripcion || '');
+      })(),
       nombre_definitivo: v('ct-nombre-definitivo'),
       fecha: v('ct-fecha'),
       ciudad: v('ct-ciudad'),
@@ -13517,6 +13521,7 @@ const Dashboard = {
       adopcion_id: adopcionId,
       animal: p.animal,
       animal_id: p.animal_id || null,
+      animal_descripcion: ((document.getElementById('ct-animal-otras-resenas') || {}).value || '').trim(),
       nombre_definitivo: ((document.getElementById('ct-nombre-definitivo') || {}).value || '').trim(),
       fecha: document.getElementById('ct-fecha').value || new Date().toISOString().slice(0, 10),
       ciudad: document.getElementById('ct-ciudad').value.trim(),
@@ -13598,7 +13603,6 @@ const Dashboard = {
       c.animal_color = a.color || '';
       c.animal_tamano = a.tamano || '';
       c.animal_esterilizada = a.esterilizada;
-      c.animal_descripcion = a.descripcion || '';
     }
     if (!this.contratos) this.contratos = [];
     this.contratos.push(c);
@@ -13679,6 +13683,9 @@ const Dashboard = {
       ? guardado.adoptante_mayor_65
       : (['responsable_nombre', 'responsable_dni', 'responsable_telefono', 'responsable_email', 'responsable_direccion']
         .some(k => String(guardado[k] || '').trim()) ? '1' : '');
+    const descripcionContrato = Object.prototype.hasOwnProperty.call(guardado, 'animal_descripcion')
+      ? guardado.animal_descripcion
+      : (animal.descripcion || '');
     const base = {
       adopcion_id: p.id,
       animal_id: p.animal_id || null,
@@ -13696,7 +13703,7 @@ const Dashboard = {
       animal_color: animal.color || '',
       animal_tamano: animal.tamano || '',
       animal_esterilizada: animal.esterilizada,
-      animal_descripcion: animal.descripcion || '',
+      animal_descripcion: descripcionContrato,
       nombre_definitivo: pick('nombre_definitivo', ''),
       fecha: pick('fecha', this._hoyInput()),
       ciudad: pick('ciudad', sol.ciudad || 'Irún'),
@@ -13790,7 +13797,7 @@ const Dashboard = {
   _contratoBorradorDesdeForm(p) {
     const todos = this._contratoPreviewData(p) || {};
     const claves = [
-      'animal', 'raza', 'edad', 'animal_sexo', 'animal_microchip', 'nombre_definitivo',
+      'animal', 'raza', 'edad', 'animal_sexo', 'animal_microchip', 'animal_descripcion', 'nombre_definitivo',
       'fecha', 'ciudad', 'donacion_adoptante', 'indemnizacion_importe',
       'f1_nombre', 'f1_dni', 'f1_direccion', 'f1_email', 'f1_telefono',
       'f2_nombre', 'f2_dni', 'f2_relacion', 'f2_direccion', 'f2_email', 'f2_telefono', 'f2_rol',
