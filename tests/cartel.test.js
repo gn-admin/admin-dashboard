@@ -421,7 +421,7 @@ describe('cartel · renderizado', () => {
     const r = ctx.generarCartelAdopcion(a);
     assert.equal(r.reemplazado, true);
     assert.equal(carpeta.archivos.length, 1, 'sigue habiendo un solo PDF');
-    assert.ok(log.some(l => l === 'setContent:' + primero.id));
+    assert.ok(log.some(l => l.indexOf('fetch:') === 0 && l.indexOf(primero.id) !== -1), 'sobrescribe el PDF vía la API de Drive');
   });
 
   it('rechaza una foto en WebP antes de exportar', () => {

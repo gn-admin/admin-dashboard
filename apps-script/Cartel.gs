@@ -613,6 +613,25 @@ function cartelFotoBlob(animal) {
   return blob;
 }
 
+/** Sobrescribe el contenido binario de un PDF ya existente (setContent solo sirve para texto). */
+function cartelSobrescribirContenido_(fileId, blob) {
+  if (typeof UrlFetchApp === 'undefined' || typeof ScriptApp === 'undefined' || !ScriptApp.getOAuthToken) {
+    throw cartelError('No se puede sobrescribir el PDF: falta la API de Drive.', 'CARTEL_PDF');
+  }
+  var url = 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(fileId) + '?uploadType=media';
+  var respuesta = UrlFetchApp.fetch(url, {
+    method: 'patch',
+    contentType: 'application/pdf',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: blob.getBytes(),
+    muteHttpExceptions: true
+  });
+  var codigo = respuesta.getResponseCode();
+  if (codigo < 200 || codigo >= 300) {
+    throw cartelError('No se pudo sobrescribir el PDF (' + codigo + ').', 'CARTEL_PDF');
+  }
+}
+
 /** Guarda el PDF: sustituye el del mismo nombre si ya existe (mismo enlace). */
 function cartelGuardarPdf(carpeta, nombre, blob, cfg) {
   var existentes = carpeta.getFilesByName(nombre);
@@ -620,7 +639,7 @@ function cartelGuardarPdf(carpeta, nombre, blob, cfg) {
   var reemplazado = false;
   if (existentes.hasNext()) {
     archivo = existentes.next();
-    archivo.setContent(blob);
+    cartelSobrescribirContenido_(archivo.getId(), blob);
     if (archivo.getName() !== nombre) archivo.setName(nombre);
     reemplazado = true;
   } else {
