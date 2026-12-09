@@ -7,7 +7,7 @@
  *
  * Flujo: se copia la presentación plantilla, se sustituyen los marcadores, se
  * quitan y recolocan las casillas vacías, se cambia el icono del tipo y se
- * inserta la foto con recorte centrado; después se exporta a PDF, se guarda en
+ * inserta la foto (ya recortada por el navegador si se eligió encuadre); después se exporta a PDF, se guarda en
  * la carpeta de carteles (sustituyendo el anterior si existe) y se borra la
  * copia temporal.
  *
@@ -195,7 +195,7 @@ function cartelValidar(animal, cfg) {
  * Genera el PDF del cartel de un animal del Ayuntamiento.
  * Devuelve { fileId, nombre, url, carpeta, reemplazado }.
  */
-function generarCartelAdopcion(animal, devolverPdf) {
+function generarCartelAdopcion(animal, devolverPdf, fotoRecorte) {
   var cfg = cartelConfig();
   cartelValidar(animal, cfg);
   var plan = cartelPlan(animal);
@@ -210,7 +210,7 @@ function generarCartelAdopcion(animal, devolverPdf) {
         throw cartelError('Hay otra generación de carteles en curso: espera unos segundos y vuelve a intentarlo.', 'CARTEL_OCUPADO');
       }
     }
-    return cartelRender(plan, animal, cfg, !!devolverPdf);
+    return cartelRender(plan, animal, cfg, !!devolverPdf, fotoRecorte || null);
   } finally {
     if (lock && bloqueado) {
       try { lock.releaseLock(); } catch (e) { /* ya liberado */ }
@@ -219,7 +219,7 @@ function generarCartelAdopcion(animal, devolverPdf) {
 }
 
 /** Copia, sustituye, exporta y guarda. El borrado de la copia va en `finally`. */
-function cartelRender(plan, animal, cfg, devolverPdf) {
+function cartelRender(plan, animal, cfg, devolverPdf, fotoRecorte) {
   Logger.log('[cartel] ' + animal.id + ' · ' + plan.archivo + ' · ' + (plan.visibles.length) + ' casillas');
 
   var carpeta;
@@ -229,7 +229,7 @@ function cartelRender(plan, animal, cfg, devolverPdf) {
     throw cartelError('No se encuentra la carpeta de carteles en Drive. Revisa APPS_SCRIPT_CARTEL_CARPETA_ID.', 'CARTEL_CARPETA');
   }
 
-  var foto = cartelFotoBlob(animal);
+  var foto = fotoRecorte || cartelFotoBlob(animal);
   var copia = null;
   var pdf = null;
   try {
@@ -289,7 +289,8 @@ function cartelRender(plan, animal, cfg, devolverPdf) {
     url: guardado.archivo.getUrl(),
     carpeta: carpeta.getUrl ? carpeta.getUrl() : '',
     reemplazado: guardado.reemplazado,
-    cartel_generado_en: generadoEn
+    cartel_generado_en: generadoEn,
+    foto_recortada: !!fotoRecorte
   };
   if (devolverPdf && pdf) {
     try { resultado.pdfBase64 = Utilities.base64Encode(pdf.getBytes()); } catch (e) { Logger.log('[cartel] base64: ' + e.message); }
@@ -437,9 +438,9 @@ function cartelPonerFoto(pres, blob, cfg) {
  * Encuadre de la foto: `true` recorta lo que sobra (llena el marco, centrado y
  * sin deformar); `false` la mete entera y deja bandas.
  *
- * La API de Slides marca `cropProperties` como solo lectura, así que el
- * recorte no se puede desplazar: siempre va centrado. Si el animal no está en
- * el centro de la foto, se cambia a 'completo' en `CARTEL_CONFIG.encuadre`.
+ * El navegador puede enviar la foto ya recortada al marco elegido. Sin esa
+ * foto se mantiene el recorte centrado de la plantilla; con 'completo' la
+ * foto no se recorta.
  */
 function cartelRecortaFoto(cfg) {
   var modo = String((cfg && cfg.encuadre && cfg.encuadre.modo) || 'recorte').toLowerCase();
@@ -548,6 +549,52 @@ function cartelArchivoFoto(animal) {
     throw cartelError('No se encuentra la foto del animal en Drive. Vuelve a subirla en la ficha.', 'CARTEL_FOTO');
   }
   throw cartelError('El animal no tiene foto principal: súbela en la ficha o guárdala en su carpeta de fotos.', 'CARTEL_SIN_FOTO');
+}
+
+/**
+ * Proporción del marco de la foto en la plantilla. El navegador la usa para
+ * recortar la imagen antes de enviarla. No modifica la plantilla.
+ */
+function cartelMarcoInfo() {
+  var cfg = cartelConfig();
+  if (!cfg.plantillaId) {
+    throw cartelError('Falta la plantilla del cartel: define APPS_SCRIPT_CARTEL_PLANTILLA_ID en .env.', 'CARTEL_SIN_PLANTILLA');
+  }
+  var pres;
+  try {
+    pres = SlidesApp.openById(cfg.plantillaId);
+  } catch (err) {
+    throw cartelError('No se puede abrir la plantilla del cartel para medir la foto.', 'CARTEL_PLANTILLA');
+  }
+  var m = cfg.marcadores || {};
+  var el = cartelBuscarElemento(pres, [m.foto || 'FOTO']);
+  var ancho = el && el.getWidth ? Number(el.getWidth()) : 0;
+  var alto = el && el.getHeight ? Number(el.getHeight()) : 0;
+  if (!(ancho > 0) || !(alto > 0)) {
+    throw cartelError('No se encuentra el marco de la foto en la plantilla.', 'CARTEL_PLANTILLA_FOTO');
+  }
+  return { ancho: ancho, alto: alto, ratio: ancho / alto };
+}
+
+/** Recorta la foto desde el punto elegido y la devuelve como imagen JPEG. */
+function cartelBlobRecorte_(base64) {
+  var texto = String(base64 || '').trim();
+  if (!texto) return null;
+  if (texto.indexOf('data:') === 0) texto = texto.replace(/^data:[^;]+;base64,/, '');
+  if (!texto) return null;
+  if (texto.length > 9 * 1024 * 1024) {
+    throw cartelError('La foto recortada es demasiado grande para el cartel.', 'CARTEL_FOTO_TAMANO');
+  }
+  var bytes;
+  try {
+    bytes = Utilities.base64Decode(texto);
+  } catch (err) {
+    throw cartelError('La foto recortada no es válida.', 'CARTEL_FOTO_FORMATO');
+  }
+  if (!bytes || bytes.length < 256) {
+    throw cartelError('La foto recortada está vacía o no es válida.', 'CARTEL_FOTO_FORMATO');
+  }
+  return Utilities.newBlob(bytes, 'image/jpeg', 'foto-cartel.jpg');
 }
 
 /** Bytes de la foto principal, con los formatos que Slides acepta. */
@@ -689,14 +736,14 @@ function cartelGuardarPropiedad_(clave, id, que) {
   return id;
 }
 
-function cartelGenerarDesdeId(animalId, devolverPdf) {
+function cartelGenerarDesdeId(animalId, devolverPdf, fotoRecorte) {
   var id = String(animalId || '').trim();
   if (!id) throw cartelError('Falta el animal del que generar el cartel.', 'CARTEL_SIN_ANIMAL');
   var animal = cartelBuscarAnimal_(cartelFilasAnimales_(), id);
   if (!animal) {
     throw cartelError('Animal no encontrado (id ' + id + '). Recarga la lista.', 'CARTEL_NO_ENCONTRADO');
   }
-  return generarCartelAdopcion(animal, !!devolverPdf);
+  return generarCartelAdopcion(animal, !!devolverPdf, fotoRecorte);
 }
 
 // ==================== DIAGNÓSTICO DE LA PLANTILLA ====================

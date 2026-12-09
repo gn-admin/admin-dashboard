@@ -7287,7 +7287,7 @@ const Dashboard = {
             this._screenPill(counts.en_acogida, 'en acogida')
           ]
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a CSV" aria-label="Exportar animales a CSV" data-action="exportAnimalesCsv">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Genera el cartel de los ' + nCarteles + ' animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="generarCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Alta de camada" title="Alta de camada" data-action="showCamadaForm">${Icons.plus}<span class="btn-text">Alta de camada</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showAnimalForm">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a CSV" aria-label="Exportar animales a CSV" data-action="exportAnimalesCsv">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Alta de camada" title="Alta de camada" data-action="showCamadaForm">${Icons.plus}<span class="btn-text">Alta de camada</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showAnimalForm">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><div class="filter-row">
           <select aria-label="Filtrar animales por estado" data-change="onAnimalEstadoFilterChange" data-cpass="el">
             <option value="all" ${filter==='all'?'selected':''}>Estado: Todos (${counts.all})</option>
@@ -8862,7 +8862,7 @@ const Dashboard = {
       <div id="animal-web-estado" class="animal-web-estado" aria-live="polite"></div>
       <div class="detail-actions-wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>
-        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="generarCartelAnimal" data-arg0="${a.id}" title="Genera el PDF del cartel de adopción (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${cartelInfo ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(cartelInfo))}" target="_blank" rel="noopener" download="${this._esc(cartelInfo.nombre || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>${cartelStale ? `<span class="urgente-badge" title="El animal se modificó después de generar el cartel: conviene regenerarlo" aria-label="Cartel desactualizado">Cartel desactualizado</span>` : ''}` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
+        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirCartelAnimal" data-arg0="${a.id}" title="Elige el encuadre de la foto y genera el PDF del cartel (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${cartelInfo ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(cartelInfo))}" target="_blank" rel="noopener" download="${this._esc(cartelInfo.nombre || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>${cartelStale ? `<span class="urgente-badge" title="El animal se modificó después de generar el cartel: conviene regenerarlo" aria-label="Cartel desactualizado">Cartel desactualizado</span>` : ''}` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
         <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>
@@ -8910,12 +8910,331 @@ const Dashboard = {
     this._cargarEstadoWebAnimal(a.id);
   },
 
+  /** Abre el encuadre de la foto antes de generar el cartel de un animal. */
+  async abrirCartelAnimal(id) {
+    const a = this._byId(this.animales, id);
+    if (!a) return this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning');
+    if (!this._esAyuntamiento(a)) {
+      return this.showSnackbar('El cartel solo se genera para animales del Ayuntamiento de Irun', 'warning');
+    }
+    await this._cartelEncuadreAbrir([a], 'single');
+  },
+
+  /** Abre el encuadre de todos los carteles del lote, uno a uno. */
+  async abrirCartelesAyuntamiento() {
+    const lista = this._cartelesDisponiblesAyuntamiento();
+    if (!lista.length) {
+      return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
+    }
+    const tope = 60;
+    if (lista.length > tope) {
+      return this.showSnackbar('Son ' + lista.length + ' carteles y el máximo por tanda es ' + tope + '. Filtra por especie y repite.', 'warning');
+    }
+    await this._cartelEncuadreAbrir(lista, 'batch');
+  },
+
+  async _cartelEncuadreAbrir(lista, modo) {
+    const animales = (lista || []).filter(Boolean);
+    if (!animales.length) return;
+    const marco = await this._cartelMarcoRatio();
+    const valores = {};
+    animales.forEach(a => { valores[a.id] = { x: 50, y: 50 }; });
+    this._cartelEncuadreState = {
+      modo: modo === 'batch' ? 'batch' : 'single',
+      ids: animales.map(a => a.id),
+      animales: animales,
+      index: 0,
+      valores: valores,
+      frameRatio: marco.ratio,
+      marcoExacto: marco.exacto
+    };
+    this._cartelEncuadreMostrar();
+  },
+
+  /** Proporción del marco de la foto. Si falla, se usa un cuadrado. */
+  async _cartelMarcoRatio() {
+    if (this._cartelMarcoCache) return this._cartelMarcoCache;
+    let out = { ratio: 1, exacto: false };
+    try {
+      const r = await API.getCartelMarco();
+      const q = Number(r && r.ratio) || (Number(r && r.ancho) / Number(r && r.alto));
+      if (isFinite(q) && q >= 0.2 && q <= 5) out = { ratio: q, exacto: true };
+    } catch (e) { /* plantilla no accesible: recorte cuadrado */ }
+    this._cartelMarcoCache = out;
+    return out;
+  },
+
+  /** True si el punto elegido no es el centro exacto. */
+  _cartelEncuadreEnfocado(encuadre) {
+    if (!encuadre) return false;
+    const x = Number(encuadre.x);
+    const y = Number(encuadre.y);
+    if (!isFinite(x) || !isFinite(y)) return false;
+    return Math.round(x) !== 50 || Math.round(y) !== 50;
+  },
+
+  _cartelEncuadreActual() {
+    const st = this._cartelEncuadreState;
+    if (!st || !st.ids || !st.ids.length) return null;
+    return st.animales[st.index] || null;
+  },
+
+  _cartelEncuadreValor(a) {
+    const st = this._cartelEncuadreState;
+    const v = st && a && st.valores[a.id];
+    const x = v ? Number(v.x) : 50;
+    const y = v ? Number(v.y) : 50;
+    return {
+      x: isFinite(x) ? Math.max(0, Math.min(100, x)) : 50,
+      y: isFinite(y) ? Math.max(0, Math.min(100, y)) : 50
+    };
+  },
+
+  _cartelEncuadreMostrar() {
+    const st = this._cartelEncuadreState;
+    const a = this._cartelEncuadreActual();
+    if (!st || !a) { this.closeFormModal(); return; }
+    const total = st.ids.length;
+    const esLote = st.modo === 'batch';
+    const titulo = esLote
+      ? 'Cartel ' + (st.index + 1) + ' de ' + total + ' · ' + (a.nombre || 'Animal')
+      : 'Cartel · ' + (a.nombre || 'Animal');
+    this.showFormModal(titulo, this._cartelEncuadreHtml(a, st));
+    const body = document.getElementById('form-body');
+    if (body) body.scrollTop = 0;
+    this._cartelEncuadreBind();
+  },
+
+  _cartelEncuadreHtml(a, st) {
+    const total = st.ids.length;
+    const esLote = st.modo === 'batch';
+    const v = this._cartelEncuadreValor(a);
+    const x = Math.round(v.x);
+    const y = Math.round(v.y);
+    const src = this._fotoSrc(a, 'w1200');
+    const nombre = (a && a.nombre) || 'Animal';
+    const fotoHtml = src
+      ? `<img id="cartel-encuadre-foto" src="${this._esc(src)}" alt="Foto de ${this._esc(nombre)}" data-fallback="${this._esc(this._fotoPlaceholder())}">`
+      : `<div class="cartel-encuadre-sin-foto">No hay foto en la ficha. Si está en la carpeta del animal, el cartel la usará, pero no se puede previsualizar.</div>`;
+    return `<div class="cartel-encuadre">
+      <p class="form-hint" id="cartel-encuadre-guia">Marca la parte de la foto que debe quedar centrada en el cartel. La zona clara es la que se verá. Arrastra sobre la foto o usa los controles; se aplica solo a esta generación.</p>
+      <div class="cartel-encuadre-preview" id="cartel-encuadre-preview">
+        ${fotoHtml}
+        <span class="cartel-encuadre-ventana" id="cartel-encuadre-ventana" aria-hidden="true"></span>
+        <span class="cartel-encuadre-marca" id="cartel-encuadre-marca" style="left:${x}%;top:${y}%" aria-hidden="true"></span>
+      </div>
+      <div class="cartel-encuadre-rangos">
+        <div class="form-group"><label for="cartel-encuadre-x">Horizontal <span id="cartel-encuadre-x-val">${x}%</span></label><input type="range" id="cartel-encuadre-x" min="0" max="100" step="1" value="${x}"></div>
+        <div class="form-group"><label for="cartel-encuadre-y">Vertical <span id="cartel-encuadre-y-val">${y}%</span></label><input type="range" id="cartel-encuadre-y" min="0" max="100" step="1" value="${y}"></div>
+      </div>
+      <div class="cartel-encuadre-acciones">
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelEncuadreCentrar">Centrar</button>
+        ${esLote ? `<div class="cartel-encuadre-nav">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelEncuadrePaso" data-arg0="-1" ${st.index === 0 ? 'disabled' : ''}>Anterior</button>
+          <span id="cartel-encuadre-contador">${st.index + 1} de ${total}</span>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelEncuadrePaso" data-arg0="1" ${st.index >= total - 1 ? 'disabled' : ''}>Siguiente</button>
+        </div>` : ''}
+      </div>
+      <p class="form-hint">${esLote ? 'Ajusta cada animal. Al final se generan todos de una vez.' : 'El cartel recortará la foto alrededor de este punto.'}</p>
+      ${st.marcoExacto === false ? '<p class="form-hint">No se pudo medir el marco de la plantilla: se usará un recorte cuadrado.</p>' : ''}
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+        <button type="button" class="btn btn-primary" data-action="cartelEncuadreGenerar">${esLote ? 'Generar ' + total + (total === 1 ? ' cartel' : ' carteles') : 'Generar cartel'}</button>
+      </div>
+    </div>`;
+  },
+
+  _cartelEncuadreBind() {
+    const preview = document.getElementById('cartel-encuadre-preview');
+    const rx = document.getElementById('cartel-encuadre-x');
+    const ry = document.getElementById('cartel-encuadre-y');
+    if (rx) rx.addEventListener('input', () => this._cartelEncuadreSet(rx.value, ry ? ry.value : 50));
+    if (ry) ry.addEventListener('input', () => this._cartelEncuadreSet(rx ? rx.value : 50, ry.value));
+    if (!preview) return;
+    let arrastrando = false;
+    const fijar = (ev) => {
+      const r = preview.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const x = ((ev.clientX - r.left) / r.width) * 100;
+      const y = ((ev.clientY - r.top) / r.height) * 100;
+      this._cartelEncuadreSet(x, y);
+    };
+    preview.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      arrastrando = true;
+      try { preview.setPointerCapture(ev.pointerId); } catch (e) { /* navegador antiguo */ }
+      fijar(ev);
+      ev.preventDefault();
+    });
+    preview.addEventListener('pointermove', (ev) => { if (arrastrando) fijar(ev); });
+    const soltar = () => { arrastrando = false; };
+    preview.addEventListener('pointerup', soltar);
+    preview.addEventListener('pointercancel', soltar);
+    const foto = document.getElementById('cartel-encuadre-foto');
+    if (foto && !foto.complete) foto.addEventListener('load', () => this._cartelEncuadreVentana());
+    this._cartelEncuadreVentana();
+  },
+
+  /** Rectángulo máximo con la proporción del marco alrededor del punto. */
+  _cartelRectRecorte(W, H, frameRatio, xPct, yPct) {
+    const rel = (isFinite(Number(frameRatio)) && Number(frameRatio) > 0.2 && Number(frameRatio) < 5)
+      ? Number(frameRatio)
+      : 1;
+    let cw = W;
+    let ch = H;
+    if (W / H > rel) cw = H * rel;
+    else ch = W / rel;
+    cw = Math.min(W, Math.max(1, cw));
+    ch = Math.min(H, Math.max(1, ch));
+    const x = Math.max(0, Math.min(100, Number(xPct))) / 100 * W;
+    const y = Math.max(0, Math.min(100, Number(yPct))) / 100 * H;
+    return {
+      left: Math.max(0, Math.min(W - cw, x - cw / 2)),
+      top: Math.max(0, Math.min(H - ch, y - ch / 2)),
+      width: cw,
+      height: ch
+    };
+  },
+
+  /** Pinta el rectángulo que se verá en el cartel y oscurece el resto. */
+  _cartelEncuadreVentana() {
+    const st = this._cartelEncuadreState;
+    const a = this._cartelEncuadreActual();
+    const img = document.getElementById('cartel-encuadre-foto');
+    const ventana = document.getElementById('cartel-encuadre-ventana');
+    if (!st || !a || !img || !ventana) return;
+    const W = Number(img.naturalWidth);
+    const H = Number(img.naturalHeight);
+    if (!(W > 0) || !(H > 0)) { ventana.style.display = 'none'; return; }
+    const v = this._cartelEncuadreValor(a);
+    const r = this._cartelRectRecorte(W, H, st.frameRatio, v.x, v.y);
+    ventana.style.display = 'block';
+    ventana.style.left = (r.left / W * 100) + '%';
+    ventana.style.top = (r.top / H * 100) + '%';
+    ventana.style.width = (r.width / W * 100) + '%';
+    ventana.style.height = (r.height / H * 100) + '%';
+  },
+
+  /** URL directa de la foto con CORS (lh3) para poder recortarla en canvas. */
+  _fotoParaRecorte(a, sz) {
+    const base = a ? this._fotoSrc(a, sz || 'w1600') : '';
+    const m = String(base || '').match(/^https?:\/\/(?:drive|docs)\.google\.com\/thumbnail\?(?:[^#]*&)?id=([A-Za-z0-9_-]+)/i);
+    if (!m) return base;
+    return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(m[1]) + '=' + (sz || 'w1600');
+  },
+
+  /** Carga la foto con CORS para poder recortarla en un canvas. */
+  _cargarImagenRecorte(src) {
+    return new Promise(resolve => {
+      let listo = false;
+      const fin = (valor) => {
+        if (listo) return;
+        listo = true;
+        clearTimeout(temporizador);
+        resolve(valor);
+      };
+      const img = new Image();
+      const temporizador = setTimeout(() => fin(null), 15000);
+      img.onload = () => fin(img);
+      img.onerror = () => fin(null);
+      img.crossOrigin = 'anonymous';
+      img.src = src;
+    });
+  },
+
+  /**
+   * Recorta la foto al marco del cartel alrededor del punto elegido y devuelve
+   * un JPEG en base64. Devuelve '' si no hay foto, CORS falla o el encuadre es
+   * el central (en ese caso se mantiene el recorte centrado de siempre).
+   */
+  async _cartelFotoRecortada(a, encuadre, frameRatio) {
+    if (!this._cartelEncuadreEnfocado(encuadre)) return '';
+    const src = this._fotoParaRecorte(a, 'w1600');
+    if (!src) return '';
+    const img = await this._cargarImagenRecorte(src);
+    const W = img && Number(img.naturalWidth);
+    const H = img && Number(img.naturalHeight);
+    if (!(W > 0) || !(H > 0)) return '';
+    const relacion = (isFinite(Number(frameRatio)) && Number(frameRatio) > 0.2 && Number(frameRatio) < 5)
+      ? Number(frameRatio)
+      : 1;
+    const r = this._cartelRectRecorte(W, H, relacion, encuadre.x, encuadre.y);
+    const escala = Math.min(1, 1200 / Math.max(r.width, r.height));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.max(1, Math.round(r.width * escala));
+    lienzo.height = Math.max(1, Math.round(r.height * escala));
+    try {
+      const ctx = lienzo.getContext('2d');
+      if (!ctx) return '';
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+      ctx.drawImage(img, r.left, r.top, r.width, r.height, 0, 0, lienzo.width, lienzo.height);
+      const data = lienzo.toDataURL('image/jpeg', 0.9);
+      return data && data.indexOf(',') !== -1 ? data.slice(data.indexOf(',') + 1) : '';
+    } catch (e) {
+      return '';
+    } finally {
+      lienzo.width = 0;
+      lienzo.height = 0;
+    }
+  },
+
+  _cartelEncuadreSet(x, y) {
+    const st = this._cartelEncuadreState;
+    const a = this._cartelEncuadreActual();
+    if (!st || !a) return;
+    const nx = Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
+    const ny = Math.max(0, Math.min(100, Math.round(Number(y) || 0)));
+    st.valores[a.id] = { x: nx, y: ny };
+    const marca = document.getElementById('cartel-encuadre-marca');
+    if (marca) { marca.style.left = nx + '%'; marca.style.top = ny + '%'; }
+    const rx = document.getElementById('cartel-encuadre-x');
+    const ry = document.getElementById('cartel-encuadre-y');
+    if (rx) rx.value = nx;
+    if (ry) ry.value = ny;
+    const lx = document.getElementById('cartel-encuadre-x-val');
+    const ly = document.getElementById('cartel-encuadre-y-val');
+    if (lx) lx.textContent = nx + '%';
+    if (ly) ly.textContent = ny + '%';
+    this._cartelEncuadreVentana();
+  },
+
+  cartelEncuadreCentrar() {
+    this._cartelEncuadreSet(50, 50);
+  },
+
+  cartelEncuadrePaso(dir) {
+    const st = this._cartelEncuadreState;
+    if (!st) return;
+    const i = st.index + (Number(dir) || 0);
+    if (i < 0 || i >= st.ids.length) return;
+    st.index = i;
+    this._cartelEncuadreMostrar();
+  },
+
+  async cartelEncuadreGenerar() {
+    const st = this._cartelEncuadreState;
+    if (!st || st.generando) return;
+    const valores = {};
+    st.animales.forEach(a => { valores[a.id] = this._cartelEncuadreValor(a); });
+    const esLote = st.modo === 'batch';
+    const primero = st.ids[0];
+    const relacionMarco = st.frameRatio;
+    st.generando = true;
+    this._cartelEncuadreState = null;
+    this.closeFormModal();
+    if (esLote) await this.generarCartelesAyuntamiento(valores, relacionMarco);
+    else await this.generarCartelAnimal(primero, { fotoEncuadre: valores[primero], frameRatio: relacionMarco });
+  },
+
   /**
    * Cartel PDF de un animal. Solo para los del Ayuntamiento de Irun: el backend
    * vuelve a comprobarlo. El enlace queda en la ficha por si el navegador
    * bloquea la pestaña nueva.
    */
-  async generarCartelAnimal(id) {
+  async generarCartelAnimal(id, opciones) {
     const a = this._byId(this.animales, id);
     if (!a) return this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning');
     if (!this._esAyuntamiento(a)) {
@@ -8927,9 +9246,24 @@ const Dashboard = {
     const busyKey = 'cartel:' + id;
     if (!this._busyStart(busyKey)) return;
     try {
-      const r = await API.generarCartelAnimal(id);
+      const op = opciones || {};
+      const enfocado = this._cartelEncuadreEnfocado(op.fotoEncuadre);
+      let recorte = '';
+      if (enfocado) {
+        try { recorte = await this._cartelFotoRecortada(a, op.fotoEncuadre, op.frameRatio); }
+        catch (errRecorte) { recorte = ''; }
+      }
+      const opcionesApi = {};
+      if (op.devolverPdf) opcionesApi.devolverPdf = true;
+      if (recorte) opcionesApi.fotoRecorteBase64 = recorte;
+      const r = await API.generarCartelAnimal(id, opcionesApi);
       this._cartelGuardarEnlace(id, r);
-      this.showSnackbar('Cartel generado: ' + ((r && r.nombre) || 'PDF'), 'success');
+      const sinRecorte = enfocado && (!recorte || (r && r.foto_recortada !== true));
+      if (sinRecorte) {
+        this.showSnackbar('Cartel generado, pero no se pudo recortar la foto; revisa el encuadre', 'warning');
+      } else {
+        this.showSnackbar('Cartel generado: ' + ((r && r.nombre) || 'PDF'), 'success');
+      }
       // Refresca la ficha para que aparezca el botón «Descargar cartel».
       this.viewAnimal(id);
       // Abre el PDF recién creado para que se pueda ver/descargar al momento.
@@ -8954,7 +9288,7 @@ const Dashboard = {
       const url = this._cartelUrlDescarga(guardado);
       if (url) { window.open(url, '_blank', 'noopener'); return; }
     }
-    await this.generarCartelAnimal(id);
+    this.abrirCartelAnimal(id);
   },
 
   /** Guarda el enlace del cartel generado para poder descargarlo después. */
@@ -9002,8 +9336,10 @@ const Dashboard = {
    * Lote: un cartel por cada animal disponible del Ayuntamiento. Va en cola
    * desde el navegador (una petición por animal) para no acercarse al límite
    * de 6 minutos de Apps Script ni al tiempo máximo de una escritura.
+   * `fotoEncuadres` permite pasar el punto elegido en el modal para cada id;
+   * sin él se pide confirmación (uso antiguo/tests).
    */
-  async generarCartelesAyuntamiento() {
+  async generarCartelesAyuntamiento(fotoEncuadres, frameRatio) {
     const lista = this._cartelesDisponiblesAyuntamiento();
     if (!lista.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
@@ -9012,16 +9348,20 @@ const Dashboard = {
     if (lista.length > tope) {
       return this.showSnackbar('Son ' + lista.length + ' carteles y el máximo por tanda es ' + tope + '. Filtra por especie y repite.', 'warning');
     }
-    const seguir = await this._confirm('Se generarán ' + lista.length + ' carteles (uno por animal disponible del Ayuntamiento de Irun). Puede tardar unos minutos; si alguno falla, se sigue con el resto.', 'Crear carteles', 'Generar');
-    if (!seguir) return;
+    const desdeEncuadre = !!(fotoEncuadres && typeof fotoEncuadres === 'object');
+    if (!desdeEncuadre) {
+      const seguir = await this._confirm('Se generarán ' + lista.length + ' carteles (uno por animal disponible del Ayuntamiento de Irun). Puede tardar unos minutos; si alguno falla, se sigue con el resto.', 'Crear carteles', 'Generar');
+      if (!seguir) return;
+    }
 
-    const btn = document.querySelector('[data-action="generarCartelesAyuntamiento"]');
+    const btn = document.querySelector('[data-action="generarCartelesAyuntamiento"], [data-action="abrirCartelesAyuntamiento"]');
     const etiqueta = btn ? btn.querySelector('.btn-text') : null;
     const textoOriginal = etiqueta ? etiqueta.textContent : '';
     if (btn) btn.disabled = true;
     const estado = () => document.getElementById('carteles-estado');
     let creados = 0;
     const fallos = [];
+    const sinEncuadre = [];
     let carpeta = '';
     const pdfBase64List = [];
     try {
@@ -9030,9 +9370,19 @@ const Dashboard = {
         if (etiqueta) etiqueta.textContent = 'Generando ' + (i + 1) + '/' + lista.length + '…';
         if (estado()) estado().textContent = 'Generando el cartel de ' + a.nombre + ' (' + (i + 1) + ' de ' + lista.length + ')…';
         try {
-          const r = await API.generarCartelAnimal(a.id, { devolverPdf: true });
+          const enc = desdeEncuadre ? fotoEncuadres[a.id] : null;
+          const enfocado = this._cartelEncuadreEnfocado(enc);
+          let recorte = '';
+          if (enfocado) {
+            try { recorte = await this._cartelFotoRecortada(a, enc, frameRatio); }
+            catch (errRecorte) { recorte = ''; }
+          }
+          const opcionesApi = { devolverPdf: true };
+          if (recorte) opcionesApi.fotoRecorteBase64 = recorte;
+          const r = await API.generarCartelAnimal(a.id, opcionesApi);
           this._cartelGuardarEnlace(a.id, r);
           creados++;
+          if (enfocado && (!recorte || (r && r.foto_recortada !== true))) sinEncuadre.push(a.nombre);
           if (r && r.pdfBase64) pdfBase64List.push(r.pdfBase64);
           if (r && r.carpeta) carpeta = r.carpeta;
         } catch (err) {
@@ -9043,7 +9393,8 @@ const Dashboard = {
       if (etiqueta) etiqueta.textContent = textoOriginal;
       if (btn) btn.disabled = false;
     }
-    const resumen = creados + (creados === 1 ? ' cartel creado' : ' carteles creados') + (fallos.length ? ' · ' + fallos.length + ' con error' : '');
+    let resumen = creados + (creados === 1 ? ' cartel creado' : ' carteles creados') + (fallos.length ? ' · ' + fallos.length + ' con error' : '');
+    if (sinEncuadre.length) resumen += ' · ' + sinEncuadre.length + ' sin encuadre aplicado';
     const caja = estado();
     if (caja) {
       caja.textContent = resumen + (fallos.length ? ' — ' + fallos.join(' · ') : '');
@@ -9095,7 +9446,7 @@ const Dashboard = {
         this.showSnackbar('No se pudo fusionar los PDFs: ' + this._errMsg(errM), 'warning');
       }
     }
-    this.showSnackbar(resumen, fallos.length ? 'warning' : 'success');
+    this.showSnackbar(resumen, (fallos.length || sinEncuadre.length) ? 'warning' : 'success');
   },
 
   // El backend devuelve {success:false} si la fila no existe (p. ej. id no
@@ -11624,10 +11975,44 @@ const Dashboard = {
           <div class="form-group"><label for="${prefix}-nombre">Nombre en el contrato *</label><input type="text" id="${prefix}-nombre" value="${this._esc(nombre)}" required><div class="form-hint">Si el animal va a tener un nombre nuevo o hay que corregir el actual, cambialo aqui: se actualizara tambien en su ficha y en el caso.</div></div>
           <div class="form-row"><div class="form-group"><label for="${prefix}-raza">Raza</label><input type="text" id="${prefix}-raza" value="${this._esc(o.raza || '')}" placeholder="Raza"></div><div class="form-group"><label for="${prefix}-edad">Edad</label><input type="text" id="${prefix}-edad" value="${this._esc(o.edad || '')}" placeholder="Ej: 2 años"></div></div>
           <div class="form-row"><div class="form-group"><label for="${prefix}-sexo">Sexo</label><select id="${prefix}-sexo"><option value="">—</option><option value="Macho" ${o.sexo === 'Macho' ? 'selected' : ''}>Macho</option><option value="Hembra" ${o.sexo === 'Hembra' ? 'selected' : ''}>Hembra</option></select></div><div class="form-group"><label for="${prefix}-microchip">Microchip</label><input type="text" id="${prefix}-microchip" value="${this._esc(o.microchip || '')}" placeholder="Numero de microchip"></div></div>
+          ${o.contrato ? this._contratoAnimalDatosExtraHtml(o.contrato) : ''}
           <div class="form-group"><label for="${prefix}-foto">Foto del animal ${foto ? '' : '*'}</label><input type="file" id="${prefix}-foto" accept="image/*" data-change="_previewFotoAnimalContrato" data-cpass="el" data-carg0="${prefix}-foto-preview" data-carg1="${prefix}-foto-chip"><div class="form-hint">${foto ? 'Puedes mantener la foto actual o sustituirla.' : 'Obligatoria: el contrato debe incluir una imagen del animal.'} Se guarda en su ficha.</div></div>
         </div>
       </div>
     </div>`;
+  },
+
+  // Campos de identidad que solo existen en el contrato de adopción. Se
+  // muestran siempre, opcionales, y no se escriben en la ficha del animal.
+  _contratoAnimalDatosExtraHtml(c) {
+    const x = c || {};
+    const tamLista = ['Pequeño', 'Mediano', 'Grande'];
+    const tamActual = String(x.animal_tamano || '');
+    const tamOpts = `<option value="">—</option>`
+      + tamLista.map(t => `<option value="${t}" ${tamActual === t ? 'selected' : ''}>${t}</option>`).join('')
+      + (tamActual && !tamLista.includes(tamActual) ? `<option value="${this._esc(tamActual)}" selected>${this._esc(tamActual)}</option>` : '');
+    const est = x.animal_esterilizada;
+    const estVal = (est === true || /^(si|sí|true|1)$/i.test(String(est)))
+      ? '1'
+      : ((est === false || /^(no|false|0)$/i.test(String(est))) ? '0' : '');
+    const fechaRaw = String(x.animal_fecha_nacimiento || '').trim();
+    let fechaNac = '';
+    let fechaMatch = fechaRaw.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})/);
+    if (fechaMatch) {
+      fechaNac = fechaMatch[1] + '-' + fechaMatch[2].padStart(2, '0') + '-' + fechaMatch[3].padStart(2, '0');
+    } else {
+      fechaMatch = fechaRaw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+      if (fechaMatch) {
+        const anio = fechaMatch[3].length === 2 ? '20' + fechaMatch[3] : fechaMatch[3];
+        fechaNac = anio + '-' + fechaMatch[2].padStart(2, '0') + '-' + fechaMatch[1].padStart(2, '0');
+      }
+    }
+    return `
+      <div class="form-group"><label for="ct-nombre-definitivo">Nombre definitivo</label><input type="text" id="ct-nombre-definitivo" value="${this._esc(x.nombre_definitivo || '')}" placeholder="Nombre con el que se adopta (opcional)"><div class="form-hint">Si el adoptante ya le ha puesto nombre, se usara en el contrato. En blanco, se mantiene el nombre de la ficha.</div></div>
+      <div class="contrato-animal-editor-note" style="margin:4px 0 10px">Datos que aparecen en el contrato. No modifican la ficha del animal.</div>
+      <div class="form-row"><div class="form-group"><label for="ct-animal-referencia">N.º de referencia</label><input type="text" id="ct-animal-referencia" value="${this._esc(x.animal_referencia || '')}" placeholder="Ej: 18152"></div><div class="form-group"><label for="ct-animal-fecha-nacimiento">Fecha de nacimiento</label><input type="date" id="ct-animal-fecha-nacimiento" value="${this._esc(fechaNac)}"></div></div>
+      <div class="form-row"><div class="form-group"><label for="ct-animal-capa">Capa</label><input type="text" id="ct-animal-capa" value="${this._esc(x.animal_capa || '')}" placeholder="Ej: atigrada"></div><div class="form-group"><label for="ct-animal-color">Color</label><input type="text" id="ct-animal-color" value="${this._esc(x.animal_color || '')}" placeholder="Ej: negro y blanco"></div></div>
+      <div class="form-row"><div class="form-group"><label for="ct-animal-tamano">Tamaño</label><select id="ct-animal-tamano">${tamOpts}</select></div><div class="form-group"><label for="ct-animal-esterilizada">Esterilización</label><select id="ct-animal-esterilizada"><option value="">—</option><option value="1" ${estVal === '1' ? 'selected' : ''}>Sí</option><option value="0" ${estVal === '0' ? 'selected' : ''}>No</option></select></div></div>`;
   },
 
   // Vista previa sencilla de una foto elegida en un formulario. La usan las
@@ -13249,9 +13634,8 @@ const Dashboard = {
           <form class="contrato-form-pane" data-submit="guardarContrato" data-sarg0="${adopcionId}">
             <div class="alert-item info" style="margin-bottom:14px">${Icons.pencil} <span>Revisa el documento y completa los datos. <b>Guardar datos sin firmar</b> conserva lo escrito sin firmar y sin cambiar la fase. Los campos con * solo son obligatorios al firmar.</span></div>
             ${hayBorrador ? `<div class="alert-item info" style="margin-bottom:14px">${Icons.checkCircle} <span>Hay datos guardados sin firmar. Se han cargado en este formulario; puedes corregirlos y volver a guardarlos.</span></div>` : ''}
-            ${this._contratoAnimalEditorHtml({ prefix: 'ct-animal', nombre: d.animal || p.animal || '', foto: d.animal_foto || '', raza: d.raza || '', edad: d.edad || '', sexo: d.animal_sexo || '', microchip: d.animal_microchip || '' })}
+            ${this._contratoAnimalEditorHtml({ prefix: 'ct-animal', nombre: d.animal || p.animal || '', foto: d.animal_foto || '', raza: d.raza || '', edad: d.edad || '', sexo: d.animal_sexo || '', microchip: d.animal_microchip || '', contrato: d })}
             <div class="form-group"><label for="ct-animal-otras-resenas">Otras reseñas (contrato)</label><textarea id="ct-animal-otras-resenas" rows="3" placeholder="Texto que saldrá en OTRAS RESEÑAS">${this._esc(d.animal_descripcion || '')}</textarea><div class="form-hint">Solo cambia este texto en el contrato. No modifica la descripción del animal.</div></div>
-            <div class="form-row"><div class="form-group"><label for="ct-nombre-definitivo">Nombre definitivo</label><input type="text" id="ct-nombre-definitivo" value="${this._esc(d.nombre_definitivo || '')}" placeholder="Nombre con el que se adopta (opcional)"><div class="form-hint">Si el adoptante ya le ha puesto nombre, se usara en el contrato. En blanco, se mantiene el nombre de la ficha.</div></div></div>
             <div class="form-row"><div class="form-group"><label for="ct-fecha">Fecha de adopcion</label><input type="date" id="ct-fecha" value="${this._esc(d.fecha || '')}"></div><div class="form-group"><label for="ct-ciudad">Ciudad</label><input type="text" id="ct-ciudad" value="${this._esc(d.ciudad || '')}" placeholder="Localidad del contrato"></div></div>
             <div class="form-row"><div class="form-group"><label for="ct-donacion">Donacion del adoptante (€)</label><input type="text" id="ct-donacion" value="${this._esc(d.donacion_adoptante)}" inputmode="decimal" placeholder="100"><div class="form-hint">Cantidad que el adoptante entrega a Grupo Nebak con la adopcion. Editable; por defecto 100 €.</div></div><div class="form-group"><label for="ct-indemnizacion">Indemnizacion (€)</label><input type="text" id="ct-indemnizacion" value="${this._esc(d.indemnizacion_importe)}" inputmode="decimal" placeholder="900"><div class="form-hint">Importe que el contrato fija para los supuestos de indemnizacion. Editable; por defecto 900 €.</div></div></div>
 
@@ -13358,11 +13742,15 @@ const Dashboard = {
       edad: v('ct-animal-edad') || base.edad || '',
       animal_sexo: v('ct-animal-sexo') || base.sexo || '',
       animal_microchip: v('ct-animal-microchip') || base.microchip || '',
-      animal_fecha_nacimiento: base.fecha_nacimiento || '',
-      animal_capa: base.capa || '',
-      animal_color: base.color || '',
-      animal_tamano: base.tamano || '',
-      animal_esterilizada: base.esterilizada,
+      animal_referencia: v('ct-animal-referencia'),
+      animal_fecha_nacimiento: v('ct-animal-fecha-nacimiento'),
+      animal_capa: v('ct-animal-capa'),
+      animal_color: v('ct-animal-color'),
+      animal_tamano: v('ct-animal-tamano'),
+      animal_esterilizada: (() => {
+        const est = v('ct-animal-esterilizada');
+        return est === '1' ? true : (est === '0' ? false : '');
+      })(),
       animal_descripcion: (() => {
         const el = document.getElementById('ct-animal-otras-resenas');
         return el ? String(el.value == null ? '' : el.value).trim() : (base.descripcion || '');
@@ -13522,6 +13910,15 @@ const Dashboard = {
       animal: p.animal,
       animal_id: p.animal_id || null,
       animal_descripcion: ((document.getElementById('ct-animal-otras-resenas') || {}).value || '').trim(),
+      animal_referencia: ((document.getElementById('ct-animal-referencia') || {}).value || '').trim(),
+      animal_fecha_nacimiento: ((document.getElementById('ct-animal-fecha-nacimiento') || {}).value || '').trim(),
+      animal_capa: ((document.getElementById('ct-animal-capa') || {}).value || '').trim(),
+      animal_color: ((document.getElementById('ct-animal-color') || {}).value || '').trim(),
+      animal_tamano: ((document.getElementById('ct-animal-tamano') || {}).value || '').trim(),
+      animal_esterilizada: (() => {
+        const est = (document.getElementById('ct-animal-esterilizada') || {}).value || '';
+        return est === '1' ? true : (est === '0' ? false : '');
+      })(),
       nombre_definitivo: ((document.getElementById('ct-nombre-definitivo') || {}).value || '').trim(),
       fecha: document.getElementById('ct-fecha').value || new Date().toISOString().slice(0, 10),
       ciudad: document.getElementById('ct-ciudad').value.trim(),
@@ -13596,13 +13993,7 @@ const Dashboard = {
       c.edad = a.edad || '';
       c.animal_sexo = a.sexo || '';
       c.animal_microchip = a.microchip || '';
-      c.animal_referencia = a.referencia || '';
-      c.animal_fecha_nacimiento = a.fecha_nacimiento || '';
       c.animal_peso = a.peso || '';
-      c.animal_capa = a.capa || '';
-      c.animal_color = a.color || '';
-      c.animal_tamano = a.tamano || '';
-      c.animal_esterilizada = a.esterilizada;
     }
     if (!this.contratos) this.contratos = [];
     this.contratos.push(c);
@@ -13683,9 +14074,8 @@ const Dashboard = {
       ? guardado.adoptante_mayor_65
       : (['responsable_nombre', 'responsable_dni', 'responsable_telefono', 'responsable_email', 'responsable_direccion']
         .some(k => String(guardado[k] || '').trim()) ? '1' : '');
-    const descripcionContrato = Object.prototype.hasOwnProperty.call(guardado, 'animal_descripcion')
-      ? guardado.animal_descripcion
-      : (animal.descripcion || '');
+    const elegir = (k, fallback) => Object.prototype.hasOwnProperty.call(guardado, k) ? guardado[k] : fallback;
+    const descripcionContrato = elegir('animal_descripcion', animal.descripcion || '');
     const base = {
       adopcion_id: p.id,
       animal_id: p.animal_id || null,
@@ -13697,12 +14087,12 @@ const Dashboard = {
       edad: pick('edad', animal.edad || ''),
       animal_sexo: pick('animal_sexo', animal.sexo || ''),
       animal_microchip: pick('animal_microchip', animal.microchip || ''),
-      animal_referencia: animal.referencia || '',
-      animal_fecha_nacimiento: animal.fecha_nacimiento || '',
-      animal_capa: animal.capa || '',
-      animal_color: animal.color || '',
-      animal_tamano: animal.tamano || '',
-      animal_esterilizada: animal.esterilizada,
+      animal_referencia: elegir('animal_referencia', animal.referencia || ''),
+      animal_fecha_nacimiento: elegir('animal_fecha_nacimiento', animal.fecha_nacimiento || ''),
+      animal_capa: elegir('animal_capa', animal.capa || ''),
+      animal_color: elegir('animal_color', animal.color || ''),
+      animal_tamano: elegir('animal_tamano', animal.tamano || ''),
+      animal_esterilizada: elegir('animal_esterilizada', animal.esterilizada),
       animal_descripcion: descripcionContrato,
       nombre_definitivo: pick('nombre_definitivo', ''),
       fecha: pick('fecha', this._hoyInput()),
@@ -13797,7 +14187,9 @@ const Dashboard = {
   _contratoBorradorDesdeForm(p) {
     const todos = this._contratoPreviewData(p) || {};
     const claves = [
-      'animal', 'raza', 'edad', 'animal_sexo', 'animal_microchip', 'animal_descripcion', 'nombre_definitivo',
+      'animal', 'raza', 'edad', 'animal_sexo', 'animal_microchip', 'animal_descripcion',
+      'animal_referencia', 'animal_fecha_nacimiento', 'animal_capa', 'animal_color', 'animal_tamano', 'animal_esterilizada',
+      'nombre_definitivo',
       'fecha', 'ciudad', 'donacion_adoptante', 'indemnizacion_importe',
       'f1_nombre', 'f1_dni', 'f1_direccion', 'f1_email', 'f1_telefono',
       'f2_nombre', 'f2_dni', 'f2_relacion', 'f2_direccion', 'f2_email', 'f2_telefono', 'f2_rol',

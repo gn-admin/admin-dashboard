@@ -277,9 +277,17 @@ const API = {
 
   // Cartel de adopción: solo animales del Ayuntamiento de Irun. El backend
   // valida el animal, genera el PDF y devuelve { url, nombre, carpeta }.
+  async getCartelMarco() {
+    const r = await this._post('cartel-marco', {});
+    return (r && r.data) ? r.data : r;
+  },
+
   async generarCartelAnimal(id, opciones) {
     const body = { id };
     if (opciones && opciones.devolverPdf) body.devolverPdf = true;
+    if (opciones && opciones.fotoRecorteBase64) {
+      body.foto_recorte_base64 = String(opciones.fotoRecorteBase64);
+    }
     const r = await this._post('cartel-adopcion', body);
     return (r && r.data) ? r.data : r;
   },

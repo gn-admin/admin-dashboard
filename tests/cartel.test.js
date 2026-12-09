@@ -110,6 +110,15 @@ function entorno(opciones = {}) {
       getTop() { return this.arriba || 0; },
       getWidth() { return this._ancho || 193.3; },
       getHeight() { return this._alto || 40.75; },
+      getObjectId() { return 'obj-' + titulo; },
+      getCropProperties() {
+        return {
+          getLeftOffset: () => 0,
+          getRightOffset: () => 0.2,
+          getTopOffset: () => 0.1,
+          getBottomOffset: () => 0.1
+        };
+      },
       replaceWithImage(blob, crop) { this.foto = blob; this.recorte = crop; log.push('foto:' + titulo); return this; }
     };
     return Object.assign(el, extra || {});
@@ -121,7 +130,7 @@ function entorno(opciones = {}) {
     nuevoElemento('CELDA_SEXO'),
     nuevoElemento('CELDA_TIPO'),
     nuevoElemento('CELDA_RAZA'),
-    nuevoElemento('FOTO'),
+    nuevoElemento('FOTO', { _ancho: 300, _alto: 400 }),
     nuevoElemento('ICONO_PERRO'),
     nuevoElemento('ICONO_GATO'),
     nuevoElemento('ICONO_OTRO')
@@ -183,6 +192,13 @@ function entorno(opciones = {}) {
     DriveApp: DriveApp,
     SlidesApp: { openById: () => presentacion },
     ScriptApp: { getOAuthToken: () => 'token-de-prueba' },
+    Utilities: {
+      base64Decode: (texto) => {
+        if (String(texto).indexOf('malo') !== -1) throw new Error('base64 inválido');
+        return new Array(256).fill(0);
+      },
+      newBlob: (bytes, mime, nombre) => nuevoBlob(nombre, mime)
+    },
     PropertiesService: {
       _props: {},
       getScriptProperties() {
@@ -215,7 +231,7 @@ function entorno(opciones = {}) {
   contexto.CONFIG.CARTEL_CARPETA_ID = carpeta.id;
   if (o.bbdd) contexto.CONFIG.DRIVE_ANIMALES_FOLDER_ID = 'bbdd1';
 
-  return { ctx: contexto, log, elementos, reemplazos, archivos, carpeta, foto, fotoBbdd, plantilla, presentacion, nuevoArchivo };
+  return { ctx: contexto, log, elementos, reemplazos, archivos, carpeta, foto, fotoBbdd, plantilla, presentacion, nuevoArchivo, nuevoBlob };
 }
 
 function animal(extra) {
@@ -482,6 +498,38 @@ describe('cartel · encuadre de la foto', () => {
     ctx.CARTEL_CONFIG.encuadre.modo = 'completo';
     ctx.generarCartelAdopcion(animal({ foto_drive_id: foto.id }));
     assert.equal(elementos.find(e => e._titulo === 'FOTO').recorte, false);
+  });
+
+  it('usa la foto ya recortada que envía el navegador', () => {
+    const { ctx, elementos, foto, nuevoBlob, log } = entorno();
+    const recorte = nuevoBlob('foto-cartel.jpg', 'image/jpeg');
+    const r = ctx.generarCartelAdopcion(animal({ foto_drive_id: foto.id }), false, recorte);
+    assert.equal(elementos.find(e => e._titulo === 'FOTO').foto, recorte);
+    assert.equal(r.foto_recortada, true);
+    assert.ok(!log.some(l => l.indexOf('fetch:') === 0), 'no se toca la API REST de Slides');
+  });
+
+  it('sin recorte usa la foto original y lo indica en el resultado', () => {
+    const { ctx, foto } = entorno();
+    const r = ctx.generarCartelAdopcion(animal({ foto_drive_id: foto.id }));
+    assert.equal(r.foto_recortada, false);
+  });
+
+  it('mide el marco de la foto en la plantilla', () => {
+    const { ctx } = entorno();
+    const marco = ctx.cartelMarcoInfo();
+    assert.equal(Math.round(marco.ancho), 300);
+    assert.equal(Math.round(marco.alto), 400);
+    assert.equal(marco.ratio, 0.75);
+  });
+
+  it('convierte el recorte base64 en una imagen JPEG', () => {
+    const { ctx } = entorno();
+    const blob = ctx.cartelBlobRecorte_('data:image/jpeg;base64,AAAA');
+    assert.ok(blob);
+    assert.equal(blob._mime, 'image/jpeg');
+    assert.equal(ctx.cartelBlobRecorte_(''), null);
+    assert.throws(() => ctx.cartelBlobRecorte_('malo'), /no es válida/);
   });
 });
 

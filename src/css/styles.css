@@ -3195,6 +3195,118 @@ select.form-input {
   border-radius: 999px;
 }
 
+/* ===== ENCUADRE DE LA FOTO DEL CARTEL ===== */
+.cartel-encuadre {
+  display: block;
+}
+
+.cartel-encuadre-preview {
+  position: relative;
+  width: min(100%, 460px);
+  margin: 0 auto 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--gray-100);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.cartel-encuadre-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.cartel-encuadre-ventana {
+  position: absolute;
+  display: none;
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 9999px rgba(0, 0, 0, 0.42);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cartel-encuadre-marca {
+  position: absolute;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 0 2px var(--white), 0 0 0 3px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.cartel-encuadre-sin-foto {
+  display: flex;
+  min-height: 220px;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  color: var(--gray-500);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.cartel-encuadre-rangos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cartel-encuadre-rangos .form-group {
+  margin-bottom: 0;
+}
+
+.cartel-encuadre-rangos input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.cartel-encuadre-rangos label span {
+  float: right;
+  color: var(--gray-500);
+  font-weight: 600;
+}
+
+.cartel-encuadre-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.cartel-encuadre-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cartel-encuadre-nav span {
+  min-width: 62px;
+  color: var(--gray-600);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .cartel-encuadre-rangos {
+    grid-template-columns: 1fr;
+  }
+
+  .cartel-encuadre-preview {
+    width: 100%;
+  }
+}
+
 /* ===== FOTO DE LA FICHA (avatar clickable -> modal) ===== */
 .foto-hero {
   display: block;

@@ -53,9 +53,11 @@ function preparar(lista, opciones) {
     snack: Dashboard.showSnackbar,
     err: Dashboard._errMsg,
     api: global.API,
-    doc: global.document
+    doc: global.document,
+    recorte: Dashboard._cartelFotoRecortada
   };
   const llamadas = [];
+  const opcionesLlamadas = [];
   const fallos = o.fallos || {};
 
   Dashboard.animales = lista;
@@ -65,17 +67,20 @@ function preparar(lista, opciones) {
   };
   Dashboard.showSnackbar = (msg, tipo) => { Dashboard._ultimoSnack = { msg: msg, tipo: tipo }; };
   Dashboard._errMsg = (e) => (e && e.message) || String(e);
+  Dashboard._cartelFotoRecortada = async () => 'BASE64';
   global.API = {
-    generarCartelAnimal: async (id) => {
+    generarCartelAnimal: async (id, opciones) => {
       llamadas.push(id);
+      opcionesLlamadas.push(opciones || {});
       if (fallos[id]) throw new Error(fallos[id]);
-      return { nombre: id + '.pdf', carpeta: 'https://drive.example/carpeta' };
+      return { nombre: id + '.pdf', carpeta: 'https://drive.example/carpeta', foto_recortada: true };
     }
   };
 
   return {
     dom: dom,
     llamadas: llamadas,
+    opcionesLlamadas: opcionesLlamadas,
     restaurar() {
       Dashboard.animales = previo.animales;
       Dashboard._confirm = previo.confirm;
@@ -83,6 +88,7 @@ function preparar(lista, opciones) {
       Dashboard._errMsg = previo.err;
       global.API = previo.api;
       global.document = previo.doc;
+      Dashboard._cartelFotoRecortada = previo.recorte;
     }
   };
 }
@@ -115,6 +121,22 @@ describe('carteles · lote desde el listado', () => {
       assert.equal(ctx.dom.boton.disabled, false, 'el botón vuelve a estar activo');
       assert.equal(Dashboard._ultimoSnack.tipo, 'success');
       assert.ok(ctx.dom.caja.hijos.some((h) => h && h.textContent === 'Abrir carpeta'), 'enlace a la carpeta');
+    } finally {
+      ctx.restaurar();
+    }
+  });
+
+  it('usa el encuadre recibido y no vuelve a pedir confirmación', async () => {
+    const ctx = preparar([animal('a1', 'Nico'), animal('a2', 'Luna')], { aceptar: false });
+    try {
+      await Dashboard.generarCartelesAyuntamiento({
+        a1: { x: 0, y: 100 },
+        a2: { x: 100, y: 0 }
+      }, 0.75);
+      assert.deepEqual(ctx.llamadas, ['a1', 'a2']);
+      assert.equal(ctx.opcionesLlamadas[0].fotoRecorteBase64, 'BASE64');
+      assert.equal(ctx.opcionesLlamadas[1].fotoRecorteBase64, 'BASE64');
+      assert.equal(ctx.opcionesLlamadas[0].fotoEncuadre, undefined, 'no manda el punto al backend');
     } finally {
       ctx.restaurar();
     }

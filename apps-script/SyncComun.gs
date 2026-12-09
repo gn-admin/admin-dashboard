@@ -87,6 +87,8 @@ var DATA_ENDPOINTS_EXCLUIDOS = {
   'upload-contrato-pdf': 1,
   // Genera un PDF en Drive pero no escribe en ninguna hoja: no mueve versiones.
   'cartel-adopcion': 1,
+  // Solo mide el marco de la plantilla: no escribe.
+  'cartel-marco': 1,
   'web-deploy': 1,
   'web-deploy-acogida': 1,
   'web-deploy-estado': 1,
@@ -183,7 +185,7 @@ var DATA_POST_ENDPOINTS = [
   'update-recordatorio', 'update-donacion', 'update-seguimiento',
   'update-historial-fase-adopcion', 'update-documento', 'update-inventario',
   'update-grupo', 'update-blacklist', 'upload-foto-animal', 'upload-documento',
-  'upload-contrato-pdf', 'cartel-adopcion', 'delete-animal', 'delete-familia',
+  'upload-contrato-pdf', 'cartel-adopcion', 'cartel-marco', 'delete-animal', 'delete-familia',
   'delete-adopcion', 'delete-socio', 'delete-blacklist', 'delete-candidatura',
   'delete-grupo', 'delete-acogida', 'delete-apadrinamiento', 'delete-contrato',
   'send-contrato-email', 'contrato-pdf-preview', 'delete-gasto',
