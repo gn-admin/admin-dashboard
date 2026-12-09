@@ -9060,7 +9060,13 @@ const Dashboard = {
       return this.showSnackbar('Ningún animal disponible del Ayuntamiento tiene cartel todavía', 'warning');
     }
     const btn = document.querySelector('[data-action="cartelesDescargarTodos"]');
-    if (btn) btn.disabled = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Preparando…'; }
+    const overlay = document.getElementById('loading');
+    const titulo = overlay ? overlay.querySelector('.loading-texto') : null;
+    const nota = overlay ? overlay.querySelector('.loading-aviso') : null;
+    if (titulo) { titulo.textContent = 'Preparando los carteles…'; titulo.hidden = false; }
+    if (nota) { nota.textContent = 'Descargando y fusionando los PDFs. Espera unos segundos.'; nota.hidden = false; }
+    this.showLoading();
     const pdfBase64List = [];
     const fallos = [];
     try {
@@ -9079,6 +9085,7 @@ const Dashboard = {
         this.showSnackbar('No se pudo descargar ningún cartel: ' + (fallos.join(' · ') || 'sin PDFs'), 'warning');
         return;
       }
+      if (titulo) titulo.textContent = 'Fusionando los PDFs…';
       if (!window.PDFLib) {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
@@ -9110,7 +9117,10 @@ const Dashboard = {
     } catch (err) {
       this.showSnackbar('No se pudo fusionar los PDFs: ' + this._errMsg(err), 'warning');
     } finally {
-      if (btn) btn.disabled = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Descargar todos (PDF)'; }
+      this.hideLoading();
+      if (titulo) { titulo.textContent = ''; titulo.hidden = true; }
+      if (nota) nota.hidden = true;
     }
   },
 
