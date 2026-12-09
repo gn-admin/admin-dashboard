@@ -3200,6 +3200,34 @@ select.form-input {
   display: block;
 }
 
+/* Elección del grupo de carteles: nuevos, existentes o todos. */
+.cartel-grupos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cartel-grupo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--gray-50, #f9fafb);
+}
+
+.cartel-grupo-info b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cartel-grupo .form-hint {
+  margin: 2px 0 0;
+}
+
 .cartel-encuadre-preview {
   position: relative;
   width: min(100%, 460px);
@@ -3261,6 +3289,11 @@ select.form-input {
 
 .cartel-encuadre-rangos .form-group {
   margin-bottom: 0;
+}
+
+/* El zoom va en su propia fila: el punto y el acercamiento se ajustan aparte. */
+.cartel-encuadre-rangos .cartel-encuadre-zoom {
+  grid-column: 1 / -1;
 }
 
 .cartel-encuadre-rangos input[type="range"] {

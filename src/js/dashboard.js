@@ -8920,11 +8920,45 @@ const Dashboard = {
     await this._cartelEncuadreAbrir([a], 'single');
   },
 
-  /** Abre el encuadre de todos los carteles del lote, uno a uno. */
+  /**
+   * Modal de carteles del listado. Primero se elige el grupo: los animales
+   * que aún no tienen cartel, los que ya lo tienen, o todos.
+   */
   async abrirCartelesAyuntamiento() {
-    const lista = this._cartelesDisponiblesAyuntamiento();
-    if (!lista.length) {
+    const disponibles = this._cartelesDisponiblesAyuntamiento();
+    if (!disponibles.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
+    }
+    const nuevos = this._cartelesDeGrupo('nuevos', disponibles).length;
+    const conCartel = this._cartelesDeGrupo('recrear', disponibles).length;
+    const opcion = (grupo, titulo, n, texto) => `<div class="cartel-grupo">
+      <div class="cartel-grupo-info"><b>${titulo} <span class="chip-neutral">${n}</span></b><p class="form-hint">${texto}</p></div>
+      <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelesGrupo" data-arg0="${grupo}" ${n ? '' : 'disabled'}>${Icons.fileText} ${grupo === 'nuevos' ? 'Crear' : (grupo === 'recrear' ? 'Recrear' : 'Generar')} (${n})</button>
+    </div>`;
+    this.showFormModal('Carteles del Ayuntamiento', `<div class="cartel-grupos">
+      <p class="form-hint">Solo animales disponibles del Ayuntamiento de Irun (máximo 60 por tanda). En el paso siguiente encuadras cada foto, con zoom si hace falta.</p>
+      ${opcion('nuevos', 'Crear nuevos', nuevos, 'Animales que todavía no tienen cartel.')}
+      ${opcion('recrear', 'Recrear existentes', conCartel, 'Vuelve a generar los carteles que ya existen (por ejemplo, si cambió la foto).')}
+      ${opcion('todos', 'Todo', disponibles.length, 'Los nuevos y los que ya tienen cartel.')}
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button></div>
+    </div>`);
+  },
+
+  /** Animales del grupo elegido en el modal de carteles. */
+  _cartelesDeGrupo(grupo, disponibles) {
+    const base = disponibles || this._cartelesDisponiblesAyuntamiento();
+    if (grupo === 'nuevos') return base.filter(a => !this._cartelGuardado(a.id, a));
+    if (grupo === 'recrear') return base.filter(a => !!this._cartelGuardado(a.id, a));
+    return base;
+  },
+
+  /** Pasa del modal de grupos al encuadre de cada foto. */
+  async cartelesGrupo(grupo) {
+    const lista = this._cartelesDeGrupo(grupo);
+    if (!lista.length) {
+      return this.showSnackbar(grupo === 'nuevos'
+        ? 'Todos los animales disponibles del Ayuntamiento ya tienen cartel'
+        : 'Ningún animal disponible del Ayuntamiento tiene cartel todavía', 'warning');
     }
     const tope = 60;
     if (lista.length > tope) {
@@ -8938,7 +8972,7 @@ const Dashboard = {
     if (!animales.length) return;
     const marco = await this._cartelMarcoRatio();
     const valores = {};
-    animales.forEach(a => { valores[a.id] = { x: 50, y: 50 }; });
+    animales.forEach(a => { valores[a.id] = { x: 50, y: 50, zoom: 100 }; });
     this._cartelEncuadreState = {
       modo: modo === 'batch' ? 'batch' : 'single',
       ids: animales.map(a => a.id),
@@ -8964,12 +8998,14 @@ const Dashboard = {
     return out;
   },
 
-  /** True si el punto elegido no es el centro exacto. */
+  /** True si el encuadre no es el central al 100 % (hay punto o zoom). */
   _cartelEncuadreEnfocado(encuadre) {
     if (!encuadre) return false;
     const x = Number(encuadre.x);
     const y = Number(encuadre.y);
     if (!isFinite(x) || !isFinite(y)) return false;
+    const zoom = Number(encuadre.zoom);
+    if (isFinite(zoom) && Math.round(zoom) > 100) return true;
     return Math.round(x) !== 50 || Math.round(y) !== 50;
   },
 
@@ -8984,9 +9020,11 @@ const Dashboard = {
     const v = st && a && st.valores[a.id];
     const x = v ? Number(v.x) : 50;
     const y = v ? Number(v.y) : 50;
+    const z = v ? Number(v.zoom) : 100;
     return {
       x: isFinite(x) ? Math.max(0, Math.min(100, x)) : 50,
-      y: isFinite(y) ? Math.max(0, Math.min(100, y)) : 50
+      y: isFinite(y) ? Math.max(0, Math.min(100, y)) : 50,
+      zoom: isFinite(z) ? Math.max(100, Math.min(300, z)) : 100
     };
   },
 
@@ -9011,13 +9049,14 @@ const Dashboard = {
     const v = this._cartelEncuadreValor(a);
     const x = Math.round(v.x);
     const y = Math.round(v.y);
+    const z = Math.round(v.zoom);
     const src = this._fotoSrc(a, 'w1200');
     const nombre = (a && a.nombre) || 'Animal';
     const fotoHtml = src
       ? `<img id="cartel-encuadre-foto" src="${this._esc(src)}" alt="Foto de ${this._esc(nombre)}" data-fallback="${this._esc(this._fotoPlaceholder())}">`
       : `<div class="cartel-encuadre-sin-foto">No hay foto en la ficha. Si está en la carpeta del animal, el cartel la usará, pero no se puede previsualizar.</div>`;
     return `<div class="cartel-encuadre">
-      <p class="form-hint" id="cartel-encuadre-guia">Marca la parte de la foto que debe quedar centrada en el cartel. La zona clara es la que se verá. Arrastra sobre la foto o usa los controles; se aplica solo a esta generación.</p>
+      <p class="form-hint" id="cartel-encuadre-guia">Marca la parte de la foto que debe quedar centrada en el cartel. La zona clara es la que se verá. Arrastra sobre la foto o usa los controles; el zoom acerca la foto si el animal sale pequeño. Se aplica solo a esta generación.</p>
       <div class="cartel-encuadre-preview" id="cartel-encuadre-preview">
         ${fotoHtml}
         <span class="cartel-encuadre-ventana" id="cartel-encuadre-ventana" aria-hidden="true"></span>
@@ -9026,6 +9065,7 @@ const Dashboard = {
       <div class="cartel-encuadre-rangos">
         <div class="form-group"><label for="cartel-encuadre-x">Horizontal <span id="cartel-encuadre-x-val">${x}%</span></label><input type="range" id="cartel-encuadre-x" min="0" max="100" step="1" value="${x}"></div>
         <div class="form-group"><label for="cartel-encuadre-y">Vertical <span id="cartel-encuadre-y-val">${y}%</span></label><input type="range" id="cartel-encuadre-y" min="0" max="100" step="1" value="${y}"></div>
+        <div class="form-group cartel-encuadre-zoom"><label for="cartel-encuadre-zoom">Zoom <span id="cartel-encuadre-zoom-val">${z}%</span></label><input type="range" id="cartel-encuadre-zoom" min="100" max="300" step="5" value="${z}"></div>
       </div>
       <div class="cartel-encuadre-acciones">
         <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelEncuadreCentrar">Centrar</button>
@@ -9050,6 +9090,8 @@ const Dashboard = {
     const ry = document.getElementById('cartel-encuadre-y');
     if (rx) rx.addEventListener('input', () => this._cartelEncuadreSet(rx.value, ry ? ry.value : 50));
     if (ry) ry.addEventListener('input', () => this._cartelEncuadreSet(rx ? rx.value : 50, ry.value));
+    const rz = document.getElementById('cartel-encuadre-zoom');
+    if (rz) rz.addEventListener('input', () => this._cartelEncuadreZoom(rz.value));
     if (!preview) return;
     let arrastrando = false;
     const fijar = (ev) => {
@@ -9075,8 +9117,8 @@ const Dashboard = {
     this._cartelEncuadreVentana();
   },
 
-  /** Rectángulo máximo con la proporción del marco alrededor del punto. */
-  _cartelRectRecorte(W, H, frameRatio, xPct, yPct) {
+  /** Rectángulo con la proporción del marco alrededor del punto y el zoom. */
+  _cartelRectRecorte(W, H, frameRatio, xPct, yPct, zoom) {
     const rel = (isFinite(Number(frameRatio)) && Number(frameRatio) > 0.2 && Number(frameRatio) < 5)
       ? Number(frameRatio)
       : 1;
@@ -9084,8 +9126,10 @@ const Dashboard = {
     let ch = H;
     if (W / H > rel) cw = H * rel;
     else ch = W / rel;
-    cw = Math.min(W, Math.max(1, cw));
-    ch = Math.min(H, Math.max(1, ch));
+    // El zoom toma una ventana más pequeña (misma proporción, menos foto).
+    const factor = (isFinite(Number(zoom)) && Number(zoom) > 100) ? Math.min(300, Number(zoom)) / 100 : 1;
+    cw = Math.min(W, Math.max(32, cw / factor));
+    ch = Math.min(H, Math.max(32, ch / factor));
     const x = Math.max(0, Math.min(100, Number(xPct))) / 100 * W;
     const y = Math.max(0, Math.min(100, Number(yPct))) / 100 * H;
     return {
@@ -9107,7 +9151,7 @@ const Dashboard = {
     const H = Number(img.naturalHeight);
     if (!(W > 0) || !(H > 0)) { ventana.style.display = 'none'; return; }
     const v = this._cartelEncuadreValor(a);
-    const r = this._cartelRectRecorte(W, H, st.frameRatio, v.x, v.y);
+    const r = this._cartelRectRecorte(W, H, st.frameRatio, v.x, v.y, v.zoom);
     ventana.style.display = 'block';
     ventana.style.left = (r.left / W * 100) + '%';
     ventana.style.top = (r.top / H * 100) + '%';
@@ -9158,7 +9202,7 @@ const Dashboard = {
     const relacion = (isFinite(Number(frameRatio)) && Number(frameRatio) > 0.2 && Number(frameRatio) < 5)
       ? Number(frameRatio)
       : 1;
-    const r = this._cartelRectRecorte(W, H, relacion, encuadre.x, encuadre.y);
+    const r = this._cartelRectRecorte(W, H, relacion, encuadre.x, encuadre.y, encuadre.zoom);
     const escala = Math.min(1, 1200 / Math.max(r.width, r.height));
     const lienzo = document.createElement('canvas');
     lienzo.width = Math.max(1, Math.round(r.width * escala));
@@ -9201,8 +9245,24 @@ const Dashboard = {
     this._cartelEncuadreVentana();
   },
 
+  /** Zoom del recorte: 100 % mantiene el marco completo; 300 % lo acerca. */
+  _cartelEncuadreZoom(z) {
+    const st = this._cartelEncuadreState;
+    const a = this._cartelEncuadreActual();
+    if (!st || !a) return;
+    const nz = Math.max(100, Math.min(300, Math.round(Number(z) || 100)));
+    const v = this._cartelEncuadreValor(a);
+    st.valores[a.id] = { x: v.x, y: v.y, zoom: nz };
+    const rz = document.getElementById('cartel-encuadre-zoom');
+    if (rz) rz.value = nz;
+    const lz = document.getElementById('cartel-encuadre-zoom-val');
+    if (lz) lz.textContent = nz + '%';
+    this._cartelEncuadreVentana();
+  },
+
   cartelEncuadreCentrar() {
     this._cartelEncuadreSet(50, 50);
+    this._cartelEncuadreZoom(100);
   },
 
   cartelEncuadrePaso(dir) {
@@ -9304,8 +9364,8 @@ const Dashboard = {
   },
 
   /** Recupera el enlace guardado del cartel (memoria o localStorage). */
-  _cartelGuardado(id) {
-    const a = this._byId(this.animales, id);
+  _cartelGuardado(id, animal) {
+    const a = animal || this._byId(this.animales, id);
     if (a && (a.cartel_pdf_url || a.cartel_pdf_id)) {
       return { url: a.cartel_pdf_url || '', fileId: a.cartel_pdf_id || '', nombre: a.cartel_pdf_nombre || '', generadoEn: a.cartel_generado_en || '' };
     }
