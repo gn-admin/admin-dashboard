@@ -14024,6 +14024,9 @@ const Dashboard = {
         const modelo = await this._modeloContratoPayload(c);
         const payload = { contrato_id: c.id, adopcion_id: adopcionId, to };
         if (modelo) payload.contrato_modelo = modelo;
+        const adjunto = await this._contratoPdfAdjunto(c, modelo && modelo.nombre);
+        if (adjunto.cancelado) { envioError = new Error('Envío cancelado: falta la foto del animal en el PDF'); throw envioError; }
+        Object.assign(payload, adjunto);
         const r = await API.sendContratoEmail(payload);
         enviado = true;
         if (r && r.data && r.data.modo_pruebas) envioPruebas = (r.data.enviado_a || []).join(', ');
@@ -14240,8 +14243,7 @@ const Dashboard = {
     c.f1_firma = '';
     c.f2_firma = '';
     c.entidad_firma = '';
-    const nombre = ('Borrador-Contrato-Adopcion-' + (c.animal || p.animal || 'animal') + '-' + (c.fecha || this._hoyInput()))
-      .replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
+    const nombre = this._nombrePdfBorrador(c, p);
     PdfExport.exportContracto(c, { nombre });
     this.showSnackbar('PDF para firmar descargado. Puedes enviarlo para que lo firmen y luego subir el PDF firmado.', 'info');
   },
@@ -14284,6 +14286,9 @@ const Dashboard = {
       if (sinPermiso) throw sinPermiso;
       const modelo = await this._modeloContratoPayload(c);
       if (!modelo) throw new Error('No se pudo generar el modelo del contrato');
+      // El adjunto lo genera el navegador: el mismo PDF que la descarga.
+      const pdfAdjunto = await this._contratoPdfAdjunto(c, this._nombrePdfBorrador(c, p));
+      if (pdfAdjunto.cancelado) return;
       const payload = {
         borrador: true,
         adopcion_id: adopcionId,
@@ -14292,7 +14297,8 @@ const Dashboard = {
         f1_email: emailAdoptante,
         f2_email: c.f2_email || '',
         to,
-        contrato_modelo: modelo
+        contrato_modelo: modelo,
+        ...pdfAdjunto
       };
       const r = await API.sendContratoEmail(payload);
       const pruebas = r && r.data && r.data.modo_pruebas ? (r.data.enviado_a || []).join(', ') : '';
@@ -14506,6 +14512,44 @@ const Dashboard = {
     return null;
   },
 
+  // Nombre del PDF del borrador: el mismo en la descarga y en el email.
+  _nombrePdfBorrador(c, p) {
+    const datos = c || {};
+    const base = datos.animal || (p && p.animal) || 'animal';
+    return ('Borrador-Contrato-Adopcion-' + base + '-' + (datos.fecha || this._hoyInput()))
+      .replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
+  },
+
+  /**
+   * Adjunto del correo: el PDF lo genera el navegador con el mismo HTML y el
+   * mismo paginador que «Descargar PDF para firmar», así el adoptante recibe
+   * el mismo documento que se descarga del panel. Si falla, el envío sigue
+   * con `contrato_modelo` y lo maqueta el servidor.
+   */
+  async _contratoPdfAdjunto(c, nombre) {
+    try {
+      if (typeof ContratoPdf !== 'undefined' && ContratoPdf && ContratoPdf.generar) {
+        const pdf = await ContratoPdf.generar(c, { nombre: nombre || 'Contrato-Adopcion.pdf' });
+        if (pdf && pdf.base64) {
+          // Nunca se manda el contrato sin la foto del animal por sorpresa.
+          const faltan = (pdf.faltan || []).length;
+          if (faltan) {
+            const que = faltan === 1 ? 'la foto del animal' : faltan + ' imágenes';
+            const ok = await this._confirm(
+              'El PDF se ha generado sin ' + que + ': la imagen no se pudo leer desde el panel. '
+              + 'Puedes convertir la foto en enlace público y reintentarlo, o enviar el contrato sin ella. ¿Enviar de todas formas?',
+              'Falta ' + que, 'Enviar sin ' + (faltan === 1 ? 'foto' : 'imágenes'));
+            if (!ok) return { cancelado: true };
+          }
+          return { contrato_pdf_base64: pdf.base64, contrato_pdf_nombre: pdf.nombre };
+        }
+      }
+    } catch (err) {
+      console.warn('No se pudo generar el PDF del contrato en el navegador:', err);
+    }
+    return {};
+  },
+
   _contratoEmails(p) {
     const c = p ? this._contratoDeAdopcion(p.id) : null;
     if (!c) return [];
@@ -14644,6 +14688,9 @@ const Dashboard = {
       const modelo = await this._modeloContratoPayload(c);
       const payload = { contrato_id: c.id, adopcion_id: adopcionId, to };
       if (modelo) payload.contrato_modelo = modelo;
+      const adjunto = await this._contratoPdfAdjunto(c, modelo && modelo.nombre);
+      if (adjunto.cancelado) { finGuardar(); this.showSnackbar('Envío cancelado: falta la foto del animal en el PDF', 'warning'); return; }
+      Object.assign(payload, adjunto);
       const r = await API.sendContratoEmail(payload);
       const pruebas = r && r.data && r.data.modo_pruebas ? (r.data.enviado_a || []).join(', ') : '';
       const conPdf = !!(r && r.data && r.data.pdf_adjunto);
