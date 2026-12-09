@@ -8962,12 +8962,13 @@ const Dashboard = {
     const conCartel = this._cartelesDeGrupo('recrear', disponibles).length;
     const opcion = (grupo, titulo, n, texto) => `<div class="cartel-grupo">
       <div class="cartel-grupo-info"><b>${titulo} <span class="chip-neutral">${n}</span></b><p class="form-hint">${texto}</p></div>
-      <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelesGrupo" data-arg0="${grupo}" ${n ? '' : 'disabled'}>${Icons.fileText} ${grupo === 'nuevos' ? 'Crear' : (grupo === 'recrear' ? 'Recrear' : 'Generar')} (${n})</button>
+      <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelesGrupo" data-arg0="${grupo}" ${n ? '' : 'disabled'}>${Icons.fileText} ${grupo === 'nuevos' ? 'Crear' : (grupo === 'recrear' ? 'Recrear' : (grupo === 'descargar' ? 'Descargar' : 'Generar'))} (${n})</button>
     </div>`;
     this.showFormModal('Carteles del Ayuntamiento', `<div class="cartel-grupos">
       <p class="form-hint">Solo animales disponibles del Ayuntamiento de Irun (máximo 60 por tanda). En el paso siguiente encuadras cada foto, con zoom si hace falta.</p>
       ${opcion('nuevos', 'Crear nuevos', nuevos, 'Animales que todavía no tienen cartel.')}
       ${opcion('recrear', 'Recrear existentes', conCartel, 'Vuelve a generar los carteles que ya existen (por ejemplo, si cambió la foto).')}
+      ${opcion('descargar', 'Descargar creados', conCartel, 'Abre los PDFs ya generados para descargarlos sin regenerarlos.')}
       ${opcion('todos', 'Todo', disponibles.length, 'Los nuevos y los que ya tienen cartel.')}
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button></div>
     </div>`);
@@ -8977,7 +8978,7 @@ const Dashboard = {
   _cartelesDeGrupo(grupo, disponibles) {
     const base = disponibles || this._cartelesDisponiblesAyuntamiento();
     if (grupo === 'nuevos') return base.filter(a => !this._cartelGuardado(a.id, a));
-    if (grupo === 'recrear') return base.filter(a => !!this._cartelGuardado(a.id, a));
+    if (grupo === 'recrear' || grupo === 'descargar') return base.filter(a => !!this._cartelGuardado(a.id, a));
     return base;
   },
 
@@ -8992,6 +8993,10 @@ const Dashboard = {
     }
     if (grupo === 'recrear') {
       this._cartelesRecrearSeleccionMostrar(lista);
+      return;
+    }
+    if (grupo === 'descargar') {
+      this._cartelesDescargarMostrar(lista);
       return;
     }
     const tope = 60;
@@ -9019,6 +9024,28 @@ const Dashboard = {
         <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
         <button type="button" class="btn btn-primary" data-action="cartelRecrearGenerar">Recrear seleccionados (<span id="cartel-recrear-count">${st.seleccionados.size}</span>)</button>
       </div>
+    </div>`);
+  },
+
+  /** Modal con enlaces para descargar los carteles ya creados. */
+  _cartelesDescargarMostrar(lista) {
+    const animales = (lista || []).filter(Boolean);
+    if (!animales.length) {
+      return this.showSnackbar('Ningún animal disponible del Ayuntamiento tiene cartel todavía', 'warning');
+    }
+    const items = animales.map(a => {
+      const info = this._cartelGuardado(a.id, a);
+      const url = this._cartelUrlDescarga(info);
+      const nombre = (info && info.nombre) || ('cartel_' + a.id + '.pdf');
+      const enlace = url
+        ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(url)}" target="_blank" rel="noopener" download="${this._esc(nombre)}">${Icons.download} Descargar</a>`
+        : `<span class="form-hint">Sin enlace</span>`;
+      return `<li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--gray-200)"><span>${this._esc(a.nombre || a.id)} <span class="chip-neutral">${this._esc(a.referencia || '')}</span></span>${enlace}</li>`;
+    }).join('');
+    this.showFormModal('Descargar carteles creados', `<div class="cartel-descargar-lista">
+      <p class="form-hint">Se abren en una pestaña nueva. Si el navegador bloquea la descarga, usa el enlace «Descargar cartel» de la ficha del animal.</p>
+      <ul style="list-style:none;padding:0;margin:8px 0;max-height:320px;overflow:auto">${items}</ul>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button></div>
     </div>`);
   },
 

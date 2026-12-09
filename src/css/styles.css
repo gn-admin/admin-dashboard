@@ -3207,6 +3207,10 @@ select.form-input {
   gap: 10px;
 }
 
+.cartel-descargar-lista {
+  display: block;
+}
+
 .cartel-grupo {
   display: flex;
   align-items: center;
@@ -15991,28 +15995,26 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
   }
 }
 
-/* Hasta 374 px los tres botones con texto no caben en una línea: contador y
-   CSV comparten la primera fila y las dos acciones ocupan la segunda. Así
-   «Alta de camada» no se parte y los tres controles mantienen 44 px de alto. */
+/* Hasta 374 px los botones con texto no caben en una línea: el contador y el
+   icono CSV comparten la primera fila, «Carteles» ocupa la segunda y las dos
+   acciones restantes comparten la tercera. Así ningún botón se superpone. */
 @media (max-width: 374px) {
   #page-animales .screen-list-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'count csv'
+      'carteles carteles'
+      'alta nuevo';
     align-items: center;
     gap: 8px;
   }
-  #page-animales .screen-list-head .response-count {
-    grid-area: 1 / 1;
-    align-self: center;
-    justify-self: start;
-  }
+  #page-animales .screen-list-head .response-count { grid-area: count; align-self: center; justify-self: start; }
   #page-animales .screen-list-head .list-header-actions { display: contents; }
-  #page-animales .list-header-actions > .btn-icon {
-    grid-area: 1 / 2;
-    justify-self: end;
-  }
-  #page-animales .list-header-actions > .btn-outline-green { grid-area: 2 / 1; }
-  #page-animales .list-header-actions > .btn-primary { grid-area: 2 / 2; }
+  #page-animales .list-header-actions > .btn-icon { grid-area: csv; justify-self: end; }
+  #page-animales .list-header-actions > .btn-outline-green:nth-of-type(1) { grid-area: carteles; }
+  #page-animales .list-header-actions > .btn-outline-green:nth-of-type(2) { grid-area: alta; }
+  #page-animales .list-header-actions > .btn-primary { grid-area: nuevo; }
 }
 
 /* En pantallas muy estrechas la ficha horizontal reduce la foto para que
