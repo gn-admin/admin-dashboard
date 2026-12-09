@@ -628,100 +628,11 @@ const PdfExport = {
         .sig-line{grid-column:2;padding:0 6px 4px;font-size:9pt;color:#000}
         .page-break{break-before:page;page-break-before:always}
         .footer{text-align:center;margin-top:20px;padding-top:8px;border-top:1px solid #e8eaed;font-size:8pt;color:#9aa0a6}
-        @media screen and (max-width:640px){body{padding:0;min-height:0}}
+        @media screen and (max-width:640px){body{padding:14px;width:auto;min-height:0;margin:0;box-shadow:none}}
       </style></head><body>
       ${cabecera}
       ${salida.join('\n      ')}
-      <script>
-      (function(){
-        if (window.__contratoPaginas) return;
-        window.__contratoPaginas = true;
-        function paginar(){
-          var body = document.body;
-          if (body.getAttribute('data-paginado') === '1') return;
-          var nodos = [].slice.call(body.children).filter(function(n){ return n.tagName !== 'SCRIPT'; });
-          if (!nodos.length) return;
-          var pagina = null;
-          function nuevaPagina(){
-            pagina = document.createElement('div');
-            pagina.className = 'sheet-page';
-            body.appendChild(pagina);
-            return pagina;
-          }
-          function cabe(el){
-            pagina.appendChild(el);
-            var ok = pagina.scrollHeight <= pagina.clientHeight + 1;
-            if (!ok) pagina.removeChild(el);
-            return ok;
-          }
-          function cabeGrupo(grupo, hijo){
-            grupo.appendChild(hijo);
-            var ok = pagina.scrollHeight <= pagina.clientHeight + 1;
-            if (!ok) grupo.removeChild(hijo);
-            return ok;
-          }
-          function ajustarEscala(){
-            var paginas = [].slice.call(document.querySelectorAll('.sheet-page'));
-            if (!paginas.length) return;
-            var ancho = document.documentElement.clientWidth;
-            var base = paginas[0].offsetWidth || 1;
-            var escala = ancho >= 680 ? Math.min(1, (ancho - 24) / base) : 1;
-            paginas.forEach(function(p){
-              var wrap = p.parentNode;
-              if (!wrap || !wrap.classList || !wrap.classList.contains('sheet-wrap')) {
-                wrap = document.createElement('div');
-                wrap.className = 'sheet-wrap';
-                p.parentNode.insertBefore(wrap, p);
-                wrap.appendChild(p);
-              }
-              p.style.transform = escala < 1 ? 'scale(' + escala + ')' : '';
-              p.style.transformOrigin = 'top left';
-              p.style.marginLeft = Math.max(0, (ancho - base * escala) / 2) + 'px';
-              wrap.style.height = Math.ceil(p.offsetHeight * escala) + 'px';
-            });
-          }
-          body.classList.add('paginado');
-          nuevaPagina();
-          nodos.forEach(function(n){
-            if (n.classList && n.classList.contains('page-break')) {
-              if (n.parentNode) n.parentNode.removeChild(n);
-              if (pagina.childNodes.length) nuevaPagina();
-              return;
-            }
-            if (cabe(n)) return;
-            if (n.classList && n.classList.contains('clausula') && n.children.length > 1) {
-              var grupo = null;
-              [].slice.call(n.children).forEach(function(hijo){
-                if (!grupo || !cabeGrupo(grupo, hijo)) {
-                  nuevaPagina();
-                  grupo = document.createElement('div');
-                  grupo.className = n.className;
-                  pagina.appendChild(grupo);
-                  grupo.appendChild(hijo);
-                }
-              });
-              return;
-            }
-            nuevaPagina();
-            pagina.appendChild(n);
-          });
-          body.setAttribute('data-paginado', '1');
-          ajustarEscala();
-          window.addEventListener('resize', ajustarEscala);
-          window.addEventListener('beforeprint', function(){
-            [].slice.call(document.querySelectorAll('.sheet-page')).forEach(function(p){
-              p.style.transform = '';
-              p.style.marginLeft = '';
-              if (p.parentNode && p.parentNode.classList) p.parentNode.style.height = '';
-            });
-          });
-          window.addEventListener('afterprint', ajustarEscala);
-        }
-        window.__paginarContrato = paginar;
-        if (document.readyState === 'complete') paginar();
-        else window.addEventListener('load', paginar, { once: true });
-      })();
-      </script>
+      <script src="js/contrato-paginar.js"></script>
     </body></html>`;
   },
 
@@ -980,6 +891,22 @@ const PdfExport = {
     });
   },
 
+  // El paginador viaja como script externo (la CSP bloquea los scripts en
+  // linea): en la ventana de impresion hay que esperar a que cargue antes de
+  // maquetar las hojas, o el PDF saldria sin paginar.
+  _waitPaginar(w, timeoutMs = 2500) {
+    return new Promise(resolve => {
+      const inicio = Date.now();
+      const tick = () => {
+        let listo = false;
+        try { listo = typeof w.__paginarContrato === 'function'; } catch { listo = false; }
+        if (listo || Date.now() - inicio >= timeoutMs) { resolve(listo); return; }
+        setTimeout(tick, 50);
+      };
+      tick();
+    });
+  },
+
   // Apertura sincrona (no la bloquea el popup-blocker) + contenido async.
   async _printAsync(filename, build) {
     const w = (typeof window !== 'undefined') ? window.open('', '_blank') : null;
@@ -996,6 +923,7 @@ const PdfExport = {
       w.focus();
     } catch { return; }
     await this._waitImages(w);
+    await this._waitPaginar(w);
     try { if (typeof w.__paginarContrato === 'function') w.__paginarContrato(); } catch { /* sin paginador */ }
     setTimeout(() => { try { if (!w.closed) w.print(); } catch {} }, 150);
   },

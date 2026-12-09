@@ -13202,7 +13202,6 @@ const Dashboard = {
     if (shell) shell.classList.remove('doc-open');
     const toggle = document.getElementById('contrato-doc-toggle');
     if (toggle) toggle.innerHTML = Icons.eye + ' Ver documento';
-    if (opening) this._modalScrollLock(true);
     this.injectIcons();
     this._setupFirmaCanvas('f1-firma');
     this._setupFirmaCanvas('f2-firma');
@@ -13857,8 +13856,11 @@ const Dashboard = {
       try { frame.srcdoc = PdfExport._buildContracto(datos, PdfExport._logoFallback); }
       catch (err) { frame.srcdoc = '<!DOCTYPE html><html lang="es"><body style="font:13px Arial;padding:24px;color:#b91c1c">No se pudo generar el documento.</body></html>'; }
     }
+    const opening = modal.style.display !== 'flex';
+    if (opening) this._modalCaptureFocus('contrato-modal');
+    if (opening) this._modalScrollLock(true);
     modal.style.display = 'flex';
-    this._modalScrollLock(true);
+    this._modalPush('contrato-modal');
     this.injectIcons();
     this._focusModal(modal);
   },
