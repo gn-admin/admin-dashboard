@@ -9731,6 +9731,19 @@ const Dashboard = {
     const textoOriginal = etiqueta ? etiqueta.textContent : '';
     if (btn) btn.disabled = true;
     const estado = () => document.getElementById('carteles-estado');
+    const progresoAnterior = document.getElementById('carteles-progreso');
+    if (progresoAnterior && typeof progresoAnterior.remove === 'function') progresoAnterior.remove();
+    const progreso = document.createElement('progress');
+    if (progreso && progreso.style) {
+      progreso.id = 'carteles-progreso';
+      progreso.max = lista.length;
+      progreso.value = 0;
+      progreso.style.width = '100%';
+      progreso.style.margin = '6px 0 0';
+      if (typeof progreso.setAttribute === 'function') progreso.setAttribute('aria-label', 'Progreso de generación de carteles');
+      const estadoEl = estado();
+      if (estadoEl && typeof estadoEl.insertAdjacentElement === 'function') estadoEl.insertAdjacentElement('afterend', progreso);
+    }
     let creados = 0;
     const fallos = [];
     const sinEncuadre = [];
@@ -9760,10 +9773,15 @@ const Dashboard = {
         } catch (err) {
           fallos.push(a.nombre + ': ' + this._errMsg(err));
         }
+        if (progreso && progreso.style) progreso.value = i + 1;
       }
     } finally {
       if (etiqueta) etiqueta.textContent = textoOriginal;
       if (btn) btn.disabled = false;
+      if (progreso && progreso.style) {
+        progreso.value = progreso.max;
+        setTimeout(() => { if (typeof progreso.remove === 'function') progreso.remove(); }, 2000);
+      }
     }
     let resumen = creados + (creados === 1 ? ' cartel creado' : ' carteles creados') + (fallos.length ? ' · ' + fallos.length + ' con error' : '');
     if (sinEncuadre.length) resumen += ' · ' + sinEncuadre.length + ' sin encuadre aplicado';
