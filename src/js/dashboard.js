@@ -9033,6 +9033,7 @@ const Dashboard = {
     if (!animales.length) {
       return this.showSnackbar('Ningún animal disponible del Ayuntamiento tiene cartel todavía', 'warning');
     }
+    this._cartelesDescargarState = animales;
     const items = animales.map(a => {
       const info = this._cartelGuardado(a.id, a);
       const url = this._cartelUrlDescarga(info);
@@ -9045,8 +9046,72 @@ const Dashboard = {
     this.showFormModal('Descargar carteles creados', `<div class="cartel-descargar-lista">
       <p class="form-hint">Se abren en una pestaña nueva. Si el navegador bloquea la descarga, usa el enlace «Descargar cartel» de la ficha del animal.</p>
       <ul style="list-style:none;padding:0;margin:8px 0;max-height:320px;overflow:auto">${items}</ul>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button>
+        <button type="button" class="btn btn-primary" data-action="cartelesDescargarTodos">Descargar todos (PDF)</button>
+      </div>
     </div>`);
+  },
+
+  /** Descarga todos los carteles ya creados en un único PDF fusionado. */
+  async cartelesDescargarTodos() {
+    const lista = (this._cartelesDescargarState || []).filter(Boolean);
+    if (!lista.length) {
+      return this.showSnackbar('Ningún animal disponible del Ayuntamiento tiene cartel todavía', 'warning');
+    }
+    const btn = document.querySelector('[data-action="cartelesDescargarTodos"]');
+    if (btn) btn.disabled = true;
+    const pdfBase64List = [];
+    const fallos = [];
+    try {
+      for (let i = 0; i < lista.length; i++) {
+        const a = lista[i];
+        try {
+          const r = await API.getDocumentoArchivo('cartel', a.id);
+          const b64 = r && r.data && r.data.base64;
+          if (!b64) throw new Error('Sin PDF guardado');
+          pdfBase64List.push(b64);
+        } catch (err) {
+          fallos.push((a.nombre || a.id) + ': ' + this._errMsg(err));
+        }
+      }
+      if (!pdfBase64List.length) {
+        this.showSnackbar('No se pudo descargar ningún cartel: ' + (fallos.join(' · ') || 'sin PDFs'), 'warning');
+        return;
+      }
+      if (!window.PDFLib) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'js/vendor/pdf-lib.min.js';
+          s.onload = resolve;
+          s.onerror = () => reject(new Error('No se pudo cargar pdf-lib'));
+          document.head.appendChild(s);
+        });
+      }
+      const { PDFDocument } = window.PDFLib;
+      const merged = await PDFDocument.create();
+      for (const b64 of pdfBase64List) {
+        const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        const pdf = await PDFDocument.load(bytes);
+        const copied = await merged.copyPages(pdf, pdf.getPageIndices());
+        copied.forEach(p => merged.addPage(p));
+      }
+      const mergedBytes = await merged.save();
+      const blob = new Blob([mergedBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Carteles.pdf';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      let resumen = pdfBase64List.length + (pdfBase64List.length === 1 ? ' cartel descargado' : ' carteles descargados');
+      if (fallos.length) resumen += ' · ' + fallos.length + ' con error';
+      this.showSnackbar(resumen, fallos.length ? 'warning' : 'success');
+    } catch (err) {
+      this.showSnackbar('No se pudo fusionar los PDFs: ' + this._errMsg(err), 'warning');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   },
 
   _cartelRecrearListaHtml() {
