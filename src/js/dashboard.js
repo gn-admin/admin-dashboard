@@ -9240,7 +9240,7 @@ const Dashboard = {
   /** Proporción del marco de la foto. Si falla, se usa un cuadrado. */
   async _cartelMarcoRatio() {
     if (this._cartelMarcoCache) return this._cartelMarcoCache;
-    let out = { ratio: 1, exacto: false };
+    let out = { ratio: 0.75, exacto: false };
     try {
       const r = await API.getCartelMarco();
       const q = Number(r && r.ratio) || (Number(r && r.ancho) / Number(r && r.alto));
@@ -9402,7 +9402,7 @@ const Dashboard = {
         </div>` : ''}
       </div>
       <p class="form-hint">${esLote ? 'Ajusta cada animal. Al final se generan todos de una vez.' : 'El cartel recortará la foto alrededor de este punto.'}</p>
-      ${st.marcoExacto === false ? '<p class="form-hint">No se pudo medir el marco de la plantilla: se usará un recorte cuadrado.</p>' : ''}
+      ${st.marcoExacto === false ? '<p class="form-hint">No se pudo medir el marco de la plantilla: se usará el formato habitual del cartel (3:4).</p>' : ''}
       <div class="form-actions">
         <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
         <button type="button" class="btn btn-primary" data-action="cartelEncuadreGenerar">${esLote ? 'Generar ' + total + (total === 1 ? ' cartel' : ' carteles') : 'Generar cartel'}</button>
