@@ -9179,6 +9179,7 @@ const Dashboard = {
     const st = this._cartelesRecrearState;
     if (!st) return;
     const seleccionados = st.lista.filter(a => st.seleccionados.has(a.id));
+    console.log('[cartel-recrear] seleccionados', seleccionados.map(a => a.id));
     this._cartelesRecrearState = null;
     if (!seleccionados.length) {
       this.showSnackbar('Selecciona al menos un animal', 'warning');
@@ -9575,6 +9576,7 @@ const Dashboard = {
     if (!st || st.generando) return;
     const valores = {};
     const recortes = {};
+    console.log('[cartel-encuadre] st.animales', (st.animales || []).map(a => a.id));
     st.animales.forEach(a => {
       valores[a.id] = this._cartelEncuadreValor(a);
       const key = st.imagenes && st.imagenes[a.id];
@@ -9712,8 +9714,10 @@ const Dashboard = {
     let lista = this._cartelesDisponiblesAyuntamiento();
     if (desdeEncuadre) {
       const seleccionados = new Set(Object.keys(fotoEncuadres));
+      console.log('[cartel-generar] fotoEncuadres keys', Object.keys(fotoEncuadres));
       lista = lista.filter(a => seleccionados.has(a.id));
     }
+    console.log('[cartel-generar] lista final', lista.map(a => a.id));
     if (!lista.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
     }
