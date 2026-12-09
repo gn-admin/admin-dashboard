@@ -289,7 +289,7 @@ const API = {
     if (opciones && opciones.fotoRecorteBase64) {
       body.foto_recorte_base64 = String(opciones.fotoRecorteBase64);
     }
-    const r = await this._post('cartel-adopcion', body);
+    const r = await this._post('cartel-adopcion', body, { sinCarga: !!(opciones && opciones.sinCarga) });
     return (r && r.data) ? r.data : r;
   },
 

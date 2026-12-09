@@ -412,19 +412,21 @@ describe('cartel · renderizado', () => {
     assert.ok(reemplazos.some(([k, v]) => k === '{{ICONO_TIPO}}' && v === ''));
   });
 
-  it('sustituye el PDF existente en vez de duplicarlo', () => {
+    it('recrea el PDF existente en vez de parchearlo por upload PATCH', () => {
     const { ctx, log, carpeta, foto } = entorno();
     const a = animal({ foto_drive_id: foto.id, referencia: '16790' });
-    ctx.generarCartelAdopcion(a);
+    const r1 = ctx.generarCartelAdopcion(a);
     const primero = carpeta.archivos[0];
     log.length = 0;
-    const r = ctx.generarCartelAdopcion(a);
-    assert.equal(r.reemplazado, true);
-    assert.equal(carpeta.archivos.length, 1, 'sigue habiendo un solo PDF');
-    assert.ok(log.some(l => l.indexOf('fetch:') === 0 && l.indexOf(primero.id) !== -1), 'sobrescribe el PDF vía la API de Drive');
+    const r2 = ctx.generarCartelAdopcion(a);
+    assert.equal(r2.reemplazado, true);
+    assert.notEqual(r2.fileId, r1.fileId, 'el PDF recreado usa un id nuevo');
+    assert.equal(carpeta.archivos.filter(x => !x.trashed).length, 1, 'queda un solo PDF visible');
+    assert.equal(primero.trashed, true, 'el PDF anterior se retira a papelera');
+    assert.ok(log.some(l => l.indexOf('createFile:') === 0), 'crea un PDF nuevo');
   });
 
-  it('rechaza una foto en WebP antes de exportar', () => {
+it('rechaza una foto en WebP antes de exportar', () => {
     const { ctx, foto } = entorno({ mimeFoto: 'image/webp' });
     assert.throws(
       () => ctx.generarCartelAdopcion(animal({ foto_drive_id: foto.id })),

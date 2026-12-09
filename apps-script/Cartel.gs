@@ -632,19 +632,20 @@ function cartelSobrescribirContenido_(fileId, blob) {
   }
 }
 
-/** Guarda el PDF: sustituye el del mismo nombre si ya existe (mismo enlace). */
+/** Guarda el PDF: si ya existe uno con el mismo nombre, lo elimina y crea uno
+ * nuevo. Así Drive recibe un PDF real (el PATCH uploadType=media dejaba a veces
+ * el fichero vacío/corrupto). El enlace se actualiza en la ficha del animal tras
+ * guardar, así que no dependemos de conservar el fileId anterior. */
 function cartelGuardarPdf(carpeta, nombre, blob, cfg) {
   var existentes = carpeta.getFilesByName(nombre);
   var archivo = null;
   var reemplazado = false;
   if (existentes.hasNext()) {
-    archivo = existentes.next();
-    cartelSobrescribirContenido_(archivo.getId(), blob);
-    if (archivo.getName() !== nombre) archivo.setName(nombre);
+    var anterior = existentes.next();
+    try { anterior.setTrashed(true); } catch (e) { Logger.log('[cartel] no se pudo retirar PDF anterior: ' + e.message); }
     reemplazado = true;
-  } else {
-    archivo = carpeta.createFile(blob.setName(nombre));
   }
+  archivo = carpeta.createFile(blob.setName(nombre));
   if (cfg.compartir) {
     try {
       archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);

@@ -9179,7 +9179,6 @@ const Dashboard = {
     const st = this._cartelesRecrearState;
     if (!st) return;
     const seleccionados = st.lista.filter(a => st.seleccionados.has(a.id));
-    console.log('[cartel-recrear] seleccionados', seleccionados.map(a => a.id));
     this._cartelesRecrearState = null;
     if (!seleccionados.length) {
       this.showSnackbar('Selecciona al menos un animal', 'warning');
@@ -9576,7 +9575,6 @@ const Dashboard = {
     if (!st || st.generando) return;
     const valores = {};
     const recortes = {};
-    console.log('[cartel-encuadre] st.animales', (st.animales || []).map(a => a.id));
     st.animales.forEach(a => {
       valores[a.id] = this._cartelEncuadreValor(a);
       const key = st.imagenes && st.imagenes[a.id];
@@ -9714,10 +9712,8 @@ const Dashboard = {
     let lista = this._cartelesDisponiblesAyuntamiento();
     if (desdeEncuadre) {
       const seleccionados = new Set(Object.keys(fotoEncuadres));
-      console.log('[cartel-generar] fotoEncuadres keys', Object.keys(fotoEncuadres));
       lista = lista.filter(a => seleccionados.has(a.id));
     }
-    console.log('[cartel-generar] lista final', lista.map(a => a.id));
     if (!lista.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
     }
@@ -9737,17 +9733,29 @@ const Dashboard = {
     const estado = () => document.getElementById('carteles-estado');
     const progresoAnterior = document.getElementById('carteles-progreso');
     if (progresoAnterior && typeof progresoAnterior.remove === 'function') progresoAnterior.remove();
-    const progreso = document.createElement('progress');
-    if (progreso && progreso.style) {
-      progreso.id = 'carteles-progreso';
-      progreso.max = lista.length;
-      progreso.value = 0;
-      progreso.style.width = '100%';
-      progreso.style.margin = '6px 0 0';
-      if (typeof progreso.setAttribute === 'function') progreso.setAttribute('aria-label', 'Progreso de generación de carteles');
-      const estadoEl = estado();
-      if (estadoEl && typeof estadoEl.insertAdjacentElement === 'function') estadoEl.insertAdjacentElement('afterend', progreso);
+    const progresoWrap = document.createElement('div');
+    progresoWrap.id = 'carteles-progreso';
+    if (progresoWrap.style) progresoWrap.style.margin = '8px 0 0';
+    const progresoTexto = document.createElement('div');
+    progresoTexto.className = 'progress-text';
+    progresoTexto.textContent = 'Generando 0/' + lista.length + '...';
+    const progresoTrack = document.createElement('div');
+    progresoTrack.className = 'progress-bar-track';
+    const progresoBar = document.createElement('div');
+    progresoBar.className = 'progress-bar';
+    if (progresoBar.style) progresoBar.style.width = '0%';
+    if (typeof progresoTrack.appendChild === 'function') progresoTrack.appendChild(progresoBar);
+    if (typeof progresoWrap.appendChild === 'function') {
+      progresoWrap.appendChild(progresoTexto);
+      progresoWrap.appendChild(progresoTrack);
     }
+    const estadoEl = estado();
+    if (estadoEl && typeof estadoEl.insertAdjacentElement === 'function') estadoEl.insertAdjacentElement('afterend', progresoWrap);
+    const setProgreso = (i, nombre) => {
+      const pct = Math.round((Math.min(i, lista.length) / lista.length) * 100);
+      if (progresoBar.style) progresoBar.style.width = pct + '%';
+      progresoTexto.textContent = 'Generando ' + Math.min(i, lista.length) + '/' + lista.length + (nombre ? ' · ' + nombre : '');
+    };
     let creados = 0;
     const fallos = [];
     const sinEncuadre = [];
@@ -9757,6 +9765,7 @@ const Dashboard = {
       for (let i = 0; i < lista.length; i++) {
         const a = lista[i];
         if (etiqueta) etiqueta.textContent = 'Generando ' + (i + 1) + '/' + lista.length + '…';
+        setProgreso(i, a.nombre);
         if (estado()) estado().textContent = 'Generando el cartel de ' + a.nombre + ' (' + (i + 1) + ' de ' + lista.length + ')…';
         try {
           const enc = desdeEncuadre ? fotoEncuadres[a.id] : null;
@@ -9766,7 +9775,7 @@ const Dashboard = {
           let recorte = '';
           try { recorte = await this._cartelFotoRecortada(a, encuadre, frameRatio, recorteSrc); }
           catch (errRecorte) { recorte = ''; }
-          const opcionesApi = { devolverPdf: true };
+          const opcionesApi = { devolverPdf: true, sinCarga: true };
           if (recorte) opcionesApi.fotoRecorteBase64 = recorte;
           const r = await API.generarCartelAnimal(a.id, opcionesApi);
           this._cartelGuardarEnlace(a.id, r);
@@ -9777,15 +9786,14 @@ const Dashboard = {
         } catch (err) {
           fallos.push(a.nombre + ': ' + this._errMsg(err));
         }
-        if (progreso && progreso.style) progreso.value = i + 1;
+        setProgreso(i + 1, a.nombre);
       }
     } finally {
       if (etiqueta) etiqueta.textContent = textoOriginal;
       if (btn) btn.disabled = false;
-      if (progreso && progreso.style) {
-        progreso.value = progreso.max;
-        setTimeout(() => { if (typeof progreso.remove === 'function') progreso.remove(); }, 2000);
-      }
+      setProgreso(lista.length, '');
+      progresoTexto.textContent = 'Completado ' + creados + '/' + lista.length;
+      setTimeout(() => { if (typeof progresoWrap.remove === 'function') progresoWrap.remove(); }, 2000);
     }
     let resumen = creados + (creados === 1 ? ' cartel creado' : ' carteles creados') + (fallos.length ? ' · ' + fallos.length + ' con error' : '');
     if (sinEncuadre.length) resumen += ' · ' + sinEncuadre.length + ' sin encuadre aplicado';
