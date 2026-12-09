@@ -15995,10 +15995,10 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
   }
 }
 
-/* Hasta 374 px los botones con texto no caben en una línea: el contador y el
+/* Hasta 412 px los botones con texto no caben en una línea: el contador y el
    icono CSV comparten la primera fila, «Carteles» ocupa la segunda y las dos
    acciones restantes comparten la tercera. Así ningún botón se superpone. */
-@media (max-width: 374px) {
+@media (max-width: 412px) {
   #page-animales .screen-list-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -16012,8 +16012,8 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
   #page-animales .screen-list-head .response-count { grid-area: count; align-self: center; justify-self: start; }
   #page-animales .screen-list-head .list-header-actions { display: contents; }
   #page-animales .list-header-actions > .btn-icon { grid-area: csv; justify-self: end; }
-  #page-animales .list-header-actions > .btn-outline-green:nth-of-type(1) { grid-area: carteles; }
-  #page-animales .list-header-actions > .btn-outline-green:nth-of-type(2) { grid-area: alta; }
+  #page-animales .list-header-actions > .btn-outline-green:nth-of-type(2) { grid-area: carteles; }
+  #page-animales .list-header-actions > .btn-outline-green:nth-of-type(3) { grid-area: alta; }
   #page-animales .list-header-actions > .btn-primary { grid-area: nuevo; }
 }
 
