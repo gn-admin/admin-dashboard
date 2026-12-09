@@ -1,5 +1,10 @@
 const Dashboard = {
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
+  // Campos obligatorios de cada formulario (se carga desde
+  // encuestas-obligatorias.js en el navegador y con require en las pruebas).
+  _encuestasObligatorias: (typeof ENCUESTAS_OBLIGATORIAS !== 'undefined') ? ENCUESTAS_OBLIGATORIAS : {},
+  // Secciones reales del formulario (encuestas-secciones.js).
+  _encuestasSecciones: (typeof ENCUESTAS_SECCIONES !== 'undefined') ? ENCUESTAS_SECCIONES : {},
   animales: [], familias: [], adopciones: [], socios: [], voluntarios: [], actividad: [], publicaciones: [], apadrinamientos: [],
   gastos: [], recordatorios: [], donaciones: [], seguimientos: [], documentos: [], inventario: [], historialFasesAdopcion: [],
   // Apadrinamientos contra el backend real (endpoints apadrinamientos/*).
@@ -1632,13 +1637,19 @@ const Dashboard = {
     const estado = this.getEstado(responseId, surveyId);
     if (estado === 'en_proceso') return;
     const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    const faltan = this._faltantesObligatorios(r, surveyId);
+    const listaFaltan = faltan.slice(0, 6).map(x => this._esc(x)).join(', ') + (faltan.length > 6 ? ` y ${faltan.length - 6} más` : '');
+    const avisoFaltan = faltan.length
+      ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Faltan <b>${faltan.length}</b> ${faltan.length === 1 ? 'campo obligatorio' : 'campos obligatorios'} por rellenar: ${listaFaltan}. Anótalo en la nota si es importante.</span></div>`
+      : '';
     this.showFormModal('Poner en proceso' + (nombre ? ' · ' + nombre : ''), `
       <form data-submit="guardarEnProceso" data-sarg0="${this._esc(surveyId)}" data-sarg1="${this._esc(responseId)}">
         <div class="form-group"><label>Estado</label>
           <div class="estado-cambio"><span class="estado-badge ${this._estadoCls(estado)}">${this._estadoLabel(estado)}</span><span class="estado-cambio-flecha" aria-hidden="true">${Icons.arrowRight}</span><span class="estado-badge en_proceso">En proceso</span></div>
         </div>
+        ${avisoFaltan}
         <div class="form-group"><label for="ep-fecha">Fecha de la nota *</label><input type="date" id="ep-fecha" value="${this._hoyInput()}" required></div>
-        <div class="form-group"><label for="ep-nota">Nota</label><textarea id="ep-nota" rows="4" placeholder="Llamada hecha, visita acordada, documentación recibida..."></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Opcional. Se guarda con tu usuario y la fecha indicada; después la ficha queda lista para aprobar.</div></div>
+        <div class="form-group"><label for="ep-nota">Nota</label><textarea id="ep-nota" rows="4" placeholder="${faltan.length ? 'Anota los datos que faltan o lo que has hablado con la persona...' : 'Llamada hecha, visita acordada, documentación recibida...'}"></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Opcional. ${faltan.length ? 'Si faltan datos, déjalos anotados aquí. ' : ''}Se guarda con tu usuario y la fecha indicada; después la ficha queda lista para aprobar.</div></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar y poner en proceso</button></div>
       </form>`);
   },
@@ -4998,6 +5009,10 @@ const Dashboard = {
     // La nota del paso a En proceso se ve arriba, para decidir si aprobar sin
     // tener que bajar a la linea temporal; ya aprobada, deja a la vista la
     // ultima nota (por ejemplo, la de la asignacion).
+    const faltanCampos = this._faltantesObligatorios(r, surveyId);
+    const avisoFaltantes = e === 'en_proceso' && faltanCampos.length
+      ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Esta solicitud sigue <b>en proceso</b> y tiene <b>${faltanCampos.length}</b> ${faltanCampos.length === 1 ? 'campo obligatorio sin rellenar' : 'campos obligatorios sin rellenar'}. Anótalo en <b>Notas</b> si es importante antes de aprobar.</span></div>`
+      : '';
     const notasSolicitud = this._notasDe(surveyId + '::' + responseId);
     const ultimaNota = (e === 'en_proceso' || e === 'aprobada') && notasSolicitud.length ? notasSolicitud[notasSolicitud.length - 1] : null;
     const notaDestacada = ultimaNota ? `<div class="solicitud-nota-destacada${e === 'en_proceso' ? ' is-decision' : ''}">
@@ -5043,6 +5058,7 @@ const Dashboard = {
       </div>
       ${blBanner}
       ${devolucionBanner}
+      ${avisoFaltantes}
       ${notaDestacada}
       ${e==='aprobada'?`<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span>${asig?'Solicitud aprobada · Animal asignado: '+this._esc(this._animalName(cands[0].animal_id))+'.':'Solicitud aprobada: asigna un animal para continuar.'}</span></div>`:''}
       ${this._seccionesHtml(sections)}
@@ -5058,7 +5074,9 @@ const Dashboard = {
       const fields = (s.fields || []).map(f => {
         const valor = f.value ?? '—';
         const wide = typeof valor === 'string' && (valor.length > 90 || valor.includes('\n'));
-        return `<div class="detail-field${wide ? ' detail-field--wide' : ''}"><div class="detail-question">${this._esc(f.label)}</div><div class="detail-answer">${this._esc(valor)}</div></div>`;
+        const missing = f.missing === true;
+        const required = f.required === true;
+        return `<div class="detail-field${wide ? ' detail-field--wide' : ''}${missing ? ' detail-field--missing' : ''}"><div class="detail-question">${this._esc(f.label)}${required ? ' <span class="detail-required">Obligatorio</span>' : ''}</div><div class="detail-answer${missing ? ' detail-answer--missing' : ''}">${this._esc(valor)}</div></div>`;
       }).join('');
       return `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${this._esc(s.title)}</div>${fields}</div>`;
     }).join('');
@@ -6331,39 +6349,92 @@ const Dashboard = {
     };
   },
 
-  _buildSections(row, sid) {
-    const f = (l, v) => (v !== undefined && v !== null && v !== '') ? { label: l, value: v } : null;
-    const s = [];
-    const personal = [
-      f('Nombre completo', [row.nombre, row.apellidos].filter(Boolean).join(' ').trim()),
-      f('Email', row.email),
-      f('Telefono', row.telefono),
-      f('DNI', row.dni),
-      f('Domicilio', row.domicilio),
-      f('Ciudad', row.ciudad),
-      f('Codigo postal', row.codigo_postal),
-      f('Fecha de nacimiento', row.fecha_nacimiento ? this._fmtFecha(row.fecha_nacimiento) : null)
-    ].filter(Boolean);
-    if (personal.length) s.push({ title: 'Datos personales', fields: personal });
+  // Normaliza el nombre de un campo para emparejar cabeceras de la hoja con
+  // las preguntas del formulario sin depender de mayusculas, acentos o espacios.
+  _normCampo(v) {
+    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/\s+/g, ' ').trim();
+  },
 
-    const excl = new Set([
-      '_row', 'id', '_survey', '_surveyId',
-      'Marca temporal', 'Marca de tiempo', 'Timestamp',
-      'Direcci\u00f3n de correo electr\u00f3nico', 'Direccion de correo electronico', 'Correo',
-      'Nombre', 'Apellido(s)', 'Apellidos', 'DNI', 'Fecha de Nacimiento',
-      'Telefono principal', 'Tel\u00e9fono', 'Domicilio',
-      'C\u00f3digo Postal', 'Codigo Postal', 'Pueblo o Ciudad', 'Ciudad',
-      'nombre', 'apellidos', 'email', 'telefono', 'dni', 'domicilio', 'ciudad', 'codigo_postal', 'fecha_creacion', 'fecha_nacimiento'
-    ]);
-    const questions = [];
-    Object.keys(row).forEach(k => {
-      if (k.charAt(0) === '_') return;
-      if (excl.has(k)) return;
-      const val = row[k];
-      if (val === undefined || val === null || val === '') return;
-      questions.push(f(k, this._fmtFecha(String(val).replace(/^(-?\d+)\.0+$/, '$1'))));
+  // Normaliza una etiqueta obligatoria y quita puntos suspensivos finales. Una
+  // cabecera de hoja puede venir cortada; el prefijo se compara aparte.
+  _normObligatorio(v) {
+    return this._normCampo(v).replace(/[.:;]+$/, '').replace(/(?:\.\.\.|…)\s*$/, '').trim();
+  },
+
+  // Una cabecera larga puede estar truncada en la hoja. Solo se acepta si la
+  // cabecera es más corta que la pregunta obligatoria y es un prefijo suyo.
+  // Nunca se marca una pregunta opcional más larga que empiece por una
+  // obligatoria, ni una pregunta completa que termina en signo de cierre.
+  _esCampoObligatorio(label, requeridos) {
+    const n = this._normObligatorio(label);
+    if (requeridos.has(n)) return true;
+    if (/[?¿!]$/.test(String(label == null ? '' : label).trim())) return false;
+    let match = null;
+    for (const req of requeridos) {
+      if (n.length >= 30 && n.length < req.length && req.indexOf(n) === 0) {
+        if (match) return false; // prefijo ambiguo: no se marca
+        match = req;
+      }
+    }
+    return !!match;
+  },
+
+  _campoVacio(v) {
+    return v === undefined || v === null || String(v).trim() === '';
+  },
+
+  // Etiquetas de los campos obligatorios que no tienen respuesta. Se usa para
+  // avisar en la ficha y al pasar la solicitud a "En proceso". Los campos
+  // opcionales vacios siguen marcados con "Falta rellenar", pero no cuentan.
+  _faltantesObligatorios(row, sid) {
+    const out = [];
+    (this._buildSections(row, sid) || []).forEach(sec => {
+      (sec.fields || []).forEach(f => { if (f && f.missing && f.required) out.push(f.label); });
     });
-    if (questions.length) s.push({ title: 'Cuestionario', fields: questions });
+    return out;
+  },
+
+  _buildSections(row, sid) {
+    const formatear = v => this._fmtFecha(String(v).replace(/^(-?\d+)\.0+$/, '$1'));
+    const datos = row || {};
+    const requeridos = new Set(((this._encuestasObligatorias && this._encuestasObligatorias[sid]) || []).map(x => this._normObligatorio(x)));
+    const mapa = (this._encuestasSecciones && this._encuestasSecciones[sid]) || [];
+    const indice = new Map();
+    const secciones = mapa.map((sec, i) => {
+      (sec.questions || []).forEach(q => indice.set(this._normCampo(q), i));
+      return { title: sec.title, fields: [] };
+    });
+    const otros = [];
+    const vistos = new Set();
+    const canonicas = new Set([
+      'id', 'nombre', 'apellidos', 'email', 'telefono', 'dni', 'domicilio',
+      'ciudad', 'codigo_postal', 'fecha_creacion', 'fecha_nacimiento'
+    ]);
+    Object.keys(datos).forEach(k => {
+      if (!k || k.charAt(0) === '_') return;
+      if (canonicas.has(k)) return;
+      const n = this._normCampo(k);
+      if (!n || n === 'marca temporal' || n === 'marca de tiempo' || n === 'timestamp') return;
+      if (vistos.has(n)) return;
+      vistos.add(n);
+      const valor = datos[k];
+      const missing = this._campoVacio(valor);
+      const field = {
+        label: k,
+        value: missing ? 'Falta rellenar' : formatear(valor),
+        required: this._esCampoObligatorio(k, requeridos),
+        missing
+      };
+      // Las cabeceras repetidas llegan como "Ventajas (2)": se mapean por su
+      // etiqueta base para que no caigan en Otros datos.
+      let destino = indice.get(n);
+      if (destino == null) destino = indice.get(n.replace(/\s*\(\d+\)$/, ''));
+      if (destino != null) secciones[destino].fields.push(field);
+      else otros.push(field);
+    });
+    const s = secciones.filter(sec => sec.fields.length);
+    if (otros.length) s.push({ title: 'Otros datos', fields: otros });
     return s;
   },
 
@@ -17455,5 +17526,7 @@ if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./teaming.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-blacklist.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-web.js')); } catch (e) { /* browser-only load */ }
+  try { Dashboard._encuestasObligatorias = require('./encuestas-obligatorias.js'); } catch (e) { /* browser-only load */ }
+  try { Dashboard._encuestasSecciones = require('./encuestas-secciones.js'); } catch (e) { /* browser-only load */ }
   module.exports = Dashboard;
 }

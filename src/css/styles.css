@@ -2394,6 +2394,31 @@ body {
   min-width: 0;
 }
 
+/* Preguntas sin responder y campos obligatorios del cuestionario. */
+.detail-field--missing {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.detail-answer--missing {
+  color: #b45309;
+  font-style: italic;
+}
+
+.detail-required {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 .notes-section {
   background: var(--white);
   border: 1px solid var(--gray-200);
