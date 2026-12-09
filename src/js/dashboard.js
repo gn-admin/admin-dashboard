@@ -1,3 +1,7 @@
+var CropUtils = (typeof module !== 'undefined' && module.exports)
+  ? require('./crop-utils.js')
+  : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
+
 const Dashboard = {
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
   // Campos obligatorios de cada formulario (se carga desde
@@ -7843,7 +7847,7 @@ const Dashboard = {
       <fieldset class="form-section"><legend>Salud, estado y opciones</legend>
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopcion urgente</label></div></div>
       <div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-contrato-ayto" ${this._contratoAyuntamiento(data)?'checked':''}> Contrato de adopción cedible al Ayuntamiento de Irun</label><div class="form-hint">Si está activo, al llegar a la fase Contrato se podrá elegir entre nuestro protocolo o cerrar el caso y ceder la contratación al Ayuntamiento.</div></div>
-      <div class="form-row"><div class="form-group"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview">${this._fotoSrc(data) ? `<img src="${this._esc(this._fotoSrc(data))}" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary)">` : ''}</div><p style="font-size:var(--text-xs);color:var(--gray-500)">Opcional. Tambien puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
+      <div class="form-row"><div class="form-group"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview">${this._fotoSrc(data) ? `<img src="${this._esc(this._fotoSrc(data))}" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary)">` : ''}</div><label style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="an-foto-cuadrada" checked> Recortar a cuadrado para la ficha y la web</label><p style="font-size:var(--text-xs);color:var(--gray-500)">La foto original se guarda en Drive; si es muy grande, se guarda una copia de alta calidad. Si lo desmarcas, la ficha usa la original. También puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
       <div class="form-row"><div class="form-group"><label for="an-estado">Estado <span aria-hidden="true">*</span></label><select id="an-estado" required aria-required="true"><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido (baja)</option></select></div><div class="form-group"><label for="an-microchip">Microchip</label><input type="text" id="an-microchip" value="${this._esc(data?.microchip||'')}"></div></div>
       <div class="form-group"><label for="an-descripcion">Descripcion</label><textarea id="an-descripcion" rows="2">${this._esc(data?.descripcion||'')}</textarea></div>
       </fieldset>
@@ -7925,6 +7929,9 @@ const Dashboard = {
 
   async saveAnimal(e, isEdit, id) {
     e.preventDefault();
+    // Evita guardados duplicados si el submit se dispara dos veces seguidas.
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
     // Inline validation (visual feedback only; no data/behavior change)
     const requiredFields = [
       { id: 'an-nombre', label: 'Nombre' },
@@ -7935,7 +7942,7 @@ const Dashboard = {
     ];
     let firstInvalid = null;
     for (const f of requiredFields) {
-      const el = document.getElementById(f.id);
+      const el = this._el(f.id);
       if (!el) continue;
       const val = (el.value || '').trim();
       if (!val || val === '__otro__') {
@@ -7948,10 +7955,9 @@ const Dashboard = {
     if (firstInvalid) {
       if (typeof firstInvalid.focus === 'function') firstInvalid.focus();
       this.showSnackbar('Completa los campos obligatorios', 'warning');
+      finGuardar();
       return;
     }
-    const finGuardar = this._guardando(e.target);
-    if (!finGuardar) return;
     const existing = isEdit ? this._byId(this.animales, id) : null;
     let especie = document.getElementById('an-especie').value;
     if (especie === '__otro__') especie = document.getElementById('an-especie-otra').value.trim() || especie;
@@ -8000,16 +8006,13 @@ const Dashboard = {
       documentos_internos: existing?.documentos_internos || []
     };
     const quitaCheck = !!(isEdit && existing && this._esApadrinable(existing) && !data.apadrinable);
-    const fotoUrlInput = document.getElementById('an-foto-url');
-    const fotoInput = document.getElementById('an-foto');
-    let fotoBase64 = null;
-    if (fotoInput && fotoInput.files && fotoInput.files[0]) {
-      fotoBase64 = await new Promise(resolve => {
-        const r = new FileReader();
-        r.onload = async ev => resolve(await this._downscaleImage(ev.target.result, 800, 600, 0.78));
-        r.onerror = () => resolve(null);
-        r.readAsDataURL(fotoInput.files[0]);
-      });
+    const fotoUrlInput = this._el('an-foto-url');
+    const fotoInput = this._el('an-foto');
+    const fotoFile = (fotoInput && fotoInput.files && fotoInput.files[0]) || null;
+    let fotoDataUrl = '';
+    if (fotoFile) {
+      fotoDataUrl = await this._leerArchivoDataUrl(fotoFile);
+      if (!fotoDataUrl) this.showSnackbar('No se pudo leer la foto elegida', 'warning');
     } else if (fotoUrlInput && fotoUrlInput.value.trim()) {
       data.foto_url = fotoUrlInput.value.trim();
       data.foto = fotoUrlInput.value.trim();
@@ -8017,17 +8020,43 @@ const Dashboard = {
       data.foto = existing.foto;
     }
 
-    if (fotoBase64) {
+    if (fotoDataUrl) {
+      const thumbnail = (fileId) => 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w800';
       try {
-        const rawB64 = fotoBase64.indexOf(',') !== -1 ? fotoBase64.split(',')[1] : fotoBase64;
-        const up = await API.uploadFotoAnimal(rawB64, `animal_${data.nombre.replace(/\s+/g,'_')}_${Date.now()}.jpg`, 'image/jpeg', id || existing?.id || '', data.nombre || '');
-        if (up.data && up.data.fileId) {
-          data.foto_drive_id = up.data.fileId;
-          data.foto_url = up.data.webViewLink || up.data.webContentLink;
-          data.foto = 'https://drive.google.com/thumbnail?id=' + up.data.fileId + '&sz=w800';
+        const original = await this._subirFotoAnimalOriginal(fotoFile, fotoDataUrl, data.nombre || '', id || existing?.id || '');
+        if (!original?.data?.fileId) throw new Error('Drive no devolvió el archivo original');
+        data.foto_original_drive_id = original.data.fileId;
+        data.foto_original_url = original.data.webViewLink || original.data.webContentLink || '';
+        data.foto_drive_id = original.data.fileId;
+        data.foto_url = data.foto_original_url;
+        data.foto = thumbnail(original.data.fileId);
+
+        const casilla = this._el('an-foto-cuadrada');
+        if (casilla?.checked !== false) {
+          const cuadrada = await this._recortarFotoAnimalCuadrada(fotoDataUrl);
+          if (cuadrada) {
+            try {
+              const up = await API.uploadFotoAnimal(
+                cuadrada.split(',')[1] || cuadrada,
+                `animal_${(data.nombre || 'animal').replace(/\s+/g, '_')}_cuadrada_${Date.now()}.jpg`,
+                'image/jpeg', id || existing?.id || '', data.nombre || ''
+              );
+              if (up?.data?.fileId) {
+                data.foto_drive_id = up.data.fileId;
+                data.foto_url = up.data.webViewLink || up.data.webContentLink || '';
+                data.foto = thumbnail(up.data.fileId);
+              } else {
+                this.showSnackbar('La foto original se guardó, pero el recorte cuadrado no se pudo subir.', 'warning');
+              }
+            } catch (errCuadrada) {
+              this.showSnackbar('La foto original se guardó, pero el recorte cuadrado falló: ' + this._errMsg(errCuadrada), 'warning');
+            }
+          } else {
+            this.showSnackbar('No se pudo recortar la foto; se guarda la original.', 'warning');
+          }
         }
       } catch (err) {
-        this.showSnackbar('Foto guardada en Drive falló, se usa URL local: ' + this._errMsg(err), 'warning');
+        this.showSnackbar('No se pudo subir la foto a Drive: ' + this._errMsg(err), 'warning');
       }
     }
     // Snapshot para poder revertir si falla el guardado.
@@ -9312,29 +9341,6 @@ const Dashboard = {
     this._cartelEncuadreVentana();
   },
 
-  /** Rectángulo con la proporción del marco alrededor del punto y el zoom. */
-  _cartelRectRecorte(W, H, frameRatio, xPct, yPct, zoom) {
-    const rel = (isFinite(Number(frameRatio)) && Number(frameRatio) > 0.2 && Number(frameRatio) < 5)
-      ? Number(frameRatio)
-      : 1;
-    let cw = W;
-    let ch = H;
-    if (W / H > rel) cw = H * rel;
-    else ch = W / rel;
-    // El zoom toma una ventana más pequeña (misma proporción, menos foto).
-    const factor = (isFinite(Number(zoom)) && Number(zoom) > 100) ? Math.min(300, Number(zoom)) / 100 : 1;
-    cw = Math.min(W, Math.max(32, cw / factor));
-    ch = Math.min(H, Math.max(32, ch / factor));
-    const x = Math.max(0, Math.min(100, Number(xPct))) / 100 * W;
-    const y = Math.max(0, Math.min(100, Number(yPct))) / 100 * H;
-    return {
-      left: Math.max(0, Math.min(W - cw, x - cw / 2)),
-      top: Math.max(0, Math.min(H - ch, y - ch / 2)),
-      width: cw,
-      height: ch
-    };
-  },
-
   /** Pinta el rectángulo que se verá en el cartel y oscurece el resto. */
   _cartelEncuadreVentana() {
     const st = this._cartelEncuadreState;
@@ -9346,7 +9352,7 @@ const Dashboard = {
     const H = Number(img.naturalHeight);
     if (!(W > 0) || !(H > 0)) { ventana.style.display = 'none'; return; }
     const v = this._cartelEncuadreValor(a);
-    const r = this._cartelRectRecorte(W, H, st.frameRatio, v.x, v.y, v.zoom);
+    const r = CropUtils.rectRecorte(W, H, st.frameRatio, v.x, v.y, v.zoom);
     ventana.style.display = 'block';
     ventana.style.left = (r.left / W * 100) + '%';
     ventana.style.top = (r.top / H * 100) + '%';
@@ -9368,25 +9374,6 @@ const Dashboard = {
     return m ? 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(m[1]) + '=' + (sz || 'w1600') : (src || '');
   },
 
-  /** Carga la foto con CORS para poder recortarla en un canvas. */
-  _cargarImagenRecorte(src) {
-    return new Promise(resolve => {
-      let listo = false;
-      const fin = (valor) => {
-        if (listo) return;
-        listo = true;
-        clearTimeout(temporizador);
-        resolve(valor);
-      };
-      const img = new Image();
-      const temporizador = setTimeout(() => fin(null), 15000);
-      img.onload = () => fin(img);
-      img.onerror = () => fin(null);
-      img.crossOrigin = 'anonymous';
-      img.src = src;
-    });
-  },
-
   /**
    * Recorta la foto al marco del cartel alrededor del punto elegido y devuelve
    * un JPEG en base64. Devuelve '' si no hay foto, CORS falla o el encuadre es
@@ -9399,35 +9386,13 @@ const Dashboard = {
     if (!enfocado && !override) return '';
     const src = recorteSrc || principalSrc;
     if (!src) return '';
-    const img = await this._cargarImagenRecorte(src);
+    const img = await CropUtils.cargarImagen(src);
     const W = img && Number(img.naturalWidth);
     const H = img && Number(img.naturalHeight);
     if (!(W > 0) || !(H > 0)) return '';
-    const relacion = (isFinite(Number(frameRatio)) && Number(frameRatio) > 0.2 && Number(frameRatio) < 5)
-      ? Number(frameRatio)
-      : 1;
     const e = enfocado ? encuadre : { x: 50, y: 50, zoom: 100 };
-    const r = this._cartelRectRecorte(W, H, relacion, e.x, e.y, e.zoom);
-    const escala = Math.min(1, 1200 / Math.max(r.width, r.height));
-    const lienzo = document.createElement('canvas');
-    lienzo.width = Math.max(1, Math.round(r.width * escala));
-    lienzo.height = Math.max(1, Math.round(r.height * escala));
-    try {
-      const ctx = lienzo.getContext('2d');
-      if (!ctx) return '';
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, lienzo.width, lienzo.height);
-      ctx.drawImage(img, r.left, r.top, r.width, r.height, 0, 0, lienzo.width, lienzo.height);
-      const data = lienzo.toDataURL('image/jpeg', 0.9);
-      return data && data.indexOf(',') !== -1 ? data.slice(data.indexOf(',') + 1) : '';
-    } catch (e) {
-      return '';
-    } finally {
-      lienzo.width = 0;
-      lienzo.height = 0;
-    }
+    const r = CropUtils.rectRecorte(W, H, frameRatio, e.x, e.y, e.zoom);
+    return CropUtils.recortarCanvas(img, r, { maxLado: 1200, calidad: 0.9, base64: true });
   },
 
   _cartelEncuadreSet(x, y) {
@@ -12336,6 +12301,80 @@ const Dashboard = {
     };
     reader.onerror = () => this.showSnackbar('No se pudo leer la imagen', 'warning');
     reader.readAsDataURL(file);
+  },
+
+  /** Atajo a getElementById; lo usan varios formularios. */
+  _el(id) {
+    return (typeof document !== 'undefined' && document && typeof document.getElementById === 'function') ? document.getElementById(id) : null;
+  },
+
+  _leerArchivoDataUrl(file) {
+    return new Promise(resolve => {
+      if (!file) { resolve(''); return; }
+      const r = new FileReader();
+      r.onload = ev => resolve(String(ev.target.result || ''));
+      r.onerror = () => resolve('');
+      r.readAsDataURL(file);
+    });
+  },
+
+  /** Reduce una imagen para que quepa en el tamaño pedido. Devuelve JPEG. */
+  async _downscaleImage(src, maxW, maxH, quality) {
+    const img = await CropUtils.cargarImagen(src);
+    const W = img?.naturalWidth || 0;
+    const H = img?.naturalHeight || 0;
+    if (!(W > 0) || !(H > 0)) return '';
+    const anchoMax = Number(maxW) > 0 ? Number(maxW) : W;
+    const altoMax = Number(maxH) > 0 ? Number(maxH) : H;
+    const escala = Math.min(1, anchoMax / W, altoMax / H);
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.max(1, Math.round(W * escala));
+    lienzo.height = Math.max(1, Math.round(H * escala));
+    try {
+      const ctx = lienzo.getContext('2d');
+      if (!ctx) return '';
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+      ctx.drawImage(img, 0, 0, W, H, 0, 0, lienzo.width, lienzo.height);
+      return lienzo.toDataURL('image/jpeg', Number(quality) || 0.8);
+    } catch (e) {
+      return '';
+    } finally {
+      lienzo.width = 0;
+      lienzo.height = 0;
+    }
+  },
+
+  /** Sube la foto original. Si no cabe en la API, guarda un JPEG de alta calidad. */
+  async _subirFotoAnimalOriginal(file, dataUrl, nombre, animalId) {
+    const permitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const tipo = String(file?.type || '').toLowerCase();
+    const extPorMime = { 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+    let mime = tipo || 'image/jpeg';
+    let ext = extPorMime[mime] || '.jpg';
+    let b64 = String(dataUrl || '').split(',')[1] || String(dataUrl || '');
+    const demasiadoGrande = (file?.size || 0) > 4.8 * 1024 * 1024;
+    if (!tipo || !permitidos.includes(mime) || demasiadoGrande) {
+      const reducida = await this._downscaleImage(dataUrl, 2400, 2400, 0.9);
+      if (!reducida) throw new Error('No se pudo preparar la foto original');
+      b64 = reducida.split(',')[1] || reducida;
+      mime = 'image/jpeg';
+      ext = '.jpg';
+    }
+    const seguro = String(nombre || 'animal').replace(/\s+/g, '_');
+    return API.uploadFotoAnimal(b64, `animal_${seguro}_original_${Date.now()}${ext}`, mime, animalId, nombre);
+  },
+
+  /** Copia cuadrada centrada de la foto, para la ficha y la web. */
+  async _recortarFotoAnimalCuadrada(dataUrl) {
+    const img = await CropUtils.cargarImagen(dataUrl);
+    const W = img?.naturalWidth || 0;
+    const H = img?.naturalHeight || 0;
+    if (!(W > 0) || !(H > 0)) return '';
+    const r = CropUtils.rectRecorteCuadrado(W, H, 50, 50, 100);
+    return r ? CropUtils.recortarCanvas(img, r, { maxLado: 1200, calidad: 0.9 }) : '';
   },
 
   _previewFotoAnimalContrato(input, previewId, chipId) {

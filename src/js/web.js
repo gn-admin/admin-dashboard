@@ -17,6 +17,10 @@ const CATEGORIAS_PUBLICAS = [
   'Caso externo', 'Eventos', 'Historias'
 ];
 
+var CropUtils = (typeof module !== 'undefined' && module.exports)
+  ? require('./crop-utils.js')
+  : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
+
 const Web = {
   tab: 'animal',
   animales: [],
@@ -27,6 +31,8 @@ const Web = {
   _filtros: { q: '', estado: '', incompletas: false },
   _ultimoPreview: null,
   _mediaIgnorados: 0,
+  _portadaAjuste: null,
+  _portadaAplicando: false,
   _deployEstado: null,
   _secundarioCargado: false,
   _cargando: false,
@@ -223,14 +229,259 @@ const Web = {
     </div>`;
   },
 
-  /** Portada en la zona básica: URL, alt y subida directa. */
-  _portadaBasicaHtml(prefix, cover, id, hint) {
+  /** Portada en la zona básica: URL, alt, subida directa y recorte cuadrado. */
+  _portadaBasicaHtml(prefix, cover, id, hint, fallback) {
     const c = cover || {};
+    const src = String(c.src || '').trim();
+    const respaldo = String(fallback || '').trim();
+    const vista = src || respaldo;
+    const icono = (typeof Icons !== 'undefined' && Icons.pencil) ? Icons.pencil : '';
+    const editor = this._portadaEditorHtml(prefix, id, respaldo);
     return `<div class="form-row">
-      <div class="form-group"><label for="${prefix}-cover">Portada (URL)</label><input type="text" id="${prefix}-cover" class="form-input" value="${this._esc(c.src || '')}" placeholder="https://..."><p class="web-slug-hint">Opcional: ${this._esc(hint || 'si está vacía, la publicación se muestra sin portada nueva.')}</p></div>
+      <div class="form-group"><label for="${prefix}-cover">Portada (URL)</label><input type="text" id="${prefix}-cover" class="form-input" value="${this._esc(src)}" placeholder="https://..."><p class="web-slug-hint">Opcional: ${this._esc(hint || 'si está vacía, la publicación se muestra sin portada nueva.')}</p></div>
       <div class="form-group"><label for="${prefix}-cover-alt">Texto alternativo</label><input type="text" id="${prefix}-cover-alt" class="form-input" value="${this._esc(c.alt || '')}" placeholder="Ej: Luna, perra mestiza, sentada en el jardín"><p class="web-slug-hint">Describe la imagen en una frase.</p></div>
     </div>
-    <div class="form-group"><label for="${prefix}-file-portada">Subir portada</label><input type="file" id="${prefix}-file-portada" class="form-input" accept="image/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="portada" data-carg1="${prefix}" data-carg2="${this._esc(id || '')}"></div>`;
+    <div class="form-group"><label for="${prefix}-file-portada">Subir portada</label><input type="file" id="${prefix}-file-portada" class="form-input" accept="image/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="portada" data-carg1="${prefix}" data-carg2="${this._esc(id || '')}"></div>
+    <div class="web-portada-ajuste">
+      <div class="web-portada-actual">${vista ? `<img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="Portada actual">` : '<span class="web-sub">Sin portada propia: se usará la foto principal del animal.</span>'}</div>
+      <div class="web-portada-ajuste-copy">
+        <p class="web-nota">La web principal muestra la portada en cuadrado. Si la foto no es cuadrada, ajusta el centro y el zoom antes de guardar.</p>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAjustePortadaWeb" data-arg0="${prefix}">${icono} Ajustar imagen</button>
+      </div>
+    </div>
+    ${editor}`;
+  },
+
+  /** Editor inline de la portada: ventana cuadrada con centro y zoom. */
+  _portadaEditorHtml(prefix, id, fallback) {
+    return `<div class="web-portada-editor" id="${prefix}-portada-editor" data-fallback="${this._esc(fallback || '')}" hidden>
+      <p class="web-nota">La zona clara es lo que se verá en la web. Arrastra sobre la foto o usa los controles. Si la publicación aún no está guardada, al aplicar se guardará un borrador para poder subir la imagen.</p>
+      <div class="web-portada-editor-preview" id="${prefix}-portada-preview">
+        <img id="${prefix}-portada-foto" alt="Vista previa de la portada">
+        <span class="web-portada-editor-ventana" id="${prefix}-portada-ventana" aria-hidden="true"></span>
+      </div>
+      <div class="web-portada-editor-rangos">
+        <div class="form-group"><label for="${prefix}-portada-x">Horizontal <span id="${prefix}-portada-x-val">50%</span></label><input type="range" id="${prefix}-portada-x" min="0" max="100" step="1" value="50"></div>
+        <div class="form-group"><label for="${prefix}-portada-y">Vertical <span id="${prefix}-portada-y-val">50%</span></label><input type="range" id="${prefix}-portada-y" min="0" max="100" step="1" value="50"></div>
+        <div class="form-group web-portada-editor-zoom"><label for="${prefix}-portada-zoom">Zoom <span id="${prefix}-portada-zoom-val">100%</span></label><input type="range" id="${prefix}-portada-zoom" min="100" max="300" step="5" value="100"></div>
+      </div>
+      <div class="web-portada-editor-acciones">
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="centrarAjustePortadaWeb" data-arg0="${prefix}">Centrar</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="aplicarAjustePortadaWeb" data-arg0="${prefix}" data-arg1="${this._esc(id || '')}">Usar imagen cuadrada</button>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarAjustePortadaWeb" data-arg0="${prefix}">Cancelar</button>
+      </div>
+    </div>`;
+  },
+
+  /** URL directa (lh3) que permite recortar la imagen en un canvas. */
+  _portadaSrcRecorte(src) {
+    const s = String(src || '').trim();
+    if (!/(?:drive|docs)\.google\.com|googleusercontent\.com/i.test(s)) return s;
+    const m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/) || s.match(/\/d\/([A-Za-z0-9_-]{10,})/);
+    if (!m) return s;
+    return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(m[1]) + '=w1600';
+  },
+
+  /** Recorta la portada a un cuadrado JPEG. Devuelve '' si no puede. */
+  async _recortarPortadaCuadrada(src, x, y, zoom) {
+    const img = await CropUtils.cargarImagen(src);
+    const W = img && Number(img.naturalWidth);
+    const H = img && Number(img.naturalHeight);
+    if (!(W > 0) || !(H > 0)) return '';
+    const r = CropUtils.rectRecorteCuadrado(W, H, x, y, zoom);
+    if (!r) return '';
+    return CropUtils.recortarCanvas(img, r, { maxLado: 1200, calidad: 0.92 });
+  },
+
+  _webPortadaEstado(prefijo) {
+    const st = this._portadaAjuste;
+    return st && st.prefijo === prefijo ? st : null;
+  },
+
+  _webPortadaPintar(prefijo) {
+    const st = this._webPortadaEstado(prefijo);
+    const foto = document.getElementById(prefijo + '-portada-foto');
+    const ventana = document.getElementById(prefijo + '-portada-ventana');
+    if (!st || !foto || !ventana) return;
+    const W = Number(foto.naturalWidth);
+    const H = Number(foto.naturalHeight);
+    if (!(W > 0) || !(H > 0)) { ventana.style.display = 'none'; return; }
+    const r = CropUtils.rectRecorteCuadrado(W, H, st.x, st.y, st.zoom);
+    if (!r) return;
+    ventana.style.display = 'block';
+    ventana.style.left = (r.left / W * 100) + '%';
+    ventana.style.top = (r.top / H * 100) + '%';
+    ventana.style.width = (r.width / W * 100) + '%';
+    ventana.style.height = (r.height / H * 100) + '%';
+  },
+
+  _webPortadaControles(prefijo) {
+    const st = this._webPortadaEstado(prefijo);
+    if (!st) return;
+    const x = Math.round(st.x);
+    const y = Math.round(st.y);
+    const z = Math.round(st.zoom);
+    const rx = document.getElementById(prefijo + '-portada-x');
+    const ry = document.getElementById(prefijo + '-portada-y');
+    const rz = document.getElementById(prefijo + '-portada-zoom');
+    if (rx) rx.value = x;
+    if (ry) ry.value = y;
+    if (rz) rz.value = z;
+    const lx = document.getElementById(prefijo + '-portada-x-val');
+    const ly = document.getElementById(prefijo + '-portada-y-val');
+    const lz = document.getElementById(prefijo + '-portada-zoom-val');
+    if (lx) lx.textContent = x + '%';
+    if (ly) ly.textContent = y + '%';
+    if (lz) lz.textContent = z + '%';
+    this._webPortadaPintar(prefijo);
+  },
+
+  _webPortadaBind(prefijo) {
+    const preview = document.getElementById(prefijo + '-portada-preview');
+    if (!preview || preview.dataset.bound === '1') return;
+    preview.dataset.bound = '1';
+    const rx = document.getElementById(prefijo + '-portada-x');
+    const ry = document.getElementById(prefijo + '-portada-y');
+    const rz = document.getElementById(prefijo + '-portada-zoom');
+    if (rx) rx.addEventListener('input', () => this._webPortadaSet(prefijo, rx.value, ry ? ry.value : 50));
+    if (ry) ry.addEventListener('input', () => this._webPortadaSet(prefijo, rx ? rx.value : 50, ry.value));
+    if (rz) rz.addEventListener('input', () => this._webPortadaZoom(prefijo, rz.value));
+    let arrastrando = false;
+    const fijar = ev => {
+      const r = preview.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      this._webPortadaSet(prefijo, ((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100);
+    };
+    preview.addEventListener('pointerdown', ev => {
+      if (ev.button !== 0) return;
+      arrastrando = true;
+      try { preview.setPointerCapture(ev.pointerId); } catch (e) { /* navegador antiguo */ }
+      fijar(ev);
+      ev.preventDefault();
+    });
+    preview.addEventListener('pointermove', ev => { if (arrastrando) fijar(ev); });
+    const soltar = () => { arrastrando = false; };
+    preview.addEventListener('pointerup', soltar);
+    preview.addEventListener('pointercancel', soltar);
+  },
+
+  _webPortadaSet(prefijo, x, y) {
+    const st = this._webPortadaEstado(prefijo);
+    if (!st) return;
+    st.x = Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
+    st.y = Math.max(0, Math.min(100, Math.round(Number(y) || 0)));
+    this._webPortadaControles(prefijo);
+  },
+
+  _webPortadaZoom(prefijo, z) {
+    const st = this._webPortadaEstado(prefijo);
+    if (!st) return;
+    st.zoom = Math.max(100, Math.min(300, Math.round(Number(z) || 100)));
+    this._webPortadaControles(prefijo);
+  },
+
+  abrirAjustePortadaWeb(prefijo) {
+    const p = prefijo || 'web';
+    const editor = document.getElementById(p + '-portada-editor');
+    if (!editor) return;
+    const input = document.getElementById(p + '-cover');
+    const fallback = String(editor.getAttribute('data-fallback') || '').trim();
+    const src = String((input && input.value) || fallback || '').trim();
+    if (!src) { this._snack('Añade una portada o una foto principal antes de ajustar', 'warning'); return; }
+    this._portadaAjuste = { prefijo: p, src: this._portadaSrcRecorte(src), x: 50, y: 50, zoom: 100 };
+    const foto = document.getElementById(p + '-portada-foto');
+    if (foto) {
+      foto.crossOrigin = 'anonymous';
+      foto.addEventListener('load', () => this._webPortadaPintar(p), { once: true });
+      foto.src = this._portadaAjuste.src;
+    }
+    this._webPortadaControles(p);
+    this._webPortadaBind(p);
+    editor.hidden = false;
+    if (typeof editor.scrollIntoView === 'function') editor.scrollIntoView({ block: 'nearest' });
+  },
+
+  centrarAjustePortadaWeb(prefijo) {
+    const p = prefijo || 'web';
+    const st = this._webPortadaEstado(p);
+    if (!st) return;
+    st.x = 50;
+    st.y = 50;
+    st.zoom = 100;
+    this._webPortadaControles(p);
+  },
+
+  cerrarAjustePortadaWeb(prefijo) {
+    const p = prefijo || 'web';
+    const editor = document.getElementById(p + '-portada-editor');
+    if (editor) editor.hidden = true;
+    if (this._portadaAjuste && this._portadaAjuste.prefijo === p) this._portadaAjuste = null;
+  },
+
+  /** Guarda un borrador si la publicación aún no tiene id, para poder subir la portada. */
+  async _guardarBorradorPortadaWeb(prefijo) {
+    const p = prefijo || 'web';
+    const editor = document.getElementById(p + '-portada-editor');
+    const form = editor && typeof editor.closest === 'function' ? editor.closest('form') : null;
+    const accion = form && form.getAttribute('data-submit');
+    if (!form || !accion) throw new Error('No se encontró el formulario de la publicación');
+    let res;
+    if (accion === 'saveWebAnimal') {
+      const animalId = form.getAttribute('data-sarg0');
+      if (!animalId) throw new Error('No se encontró el animal de la publicación');
+      const datos = this._leerFormAnimal();
+      datos.estado_publicacion = 'borrador';
+      res = await API.saveWebAnimal({ animal_id: animalId, ...datos });
+    } else if (accion === 'saveWebEvento') {
+      const datos = this._leerFormEvento();
+      datos.estado_publicacion = 'borrador';
+      res = await API.saveWebEvento({ ...datos });
+    } else {
+      throw new Error('Este formulario no se puede guardar como borrador');
+    }
+    const id = res && res.data && res.data.id;
+    if (!id) throw new Error((res && res.error) || 'No se pudo guardar el borrador');
+    // El formulario sigue abierto: enlázalo al id nuevo para el guardado final.
+    if (accion === 'saveWebEvento') form.setAttribute('data-sarg0', id);
+    const btn = form.querySelector('[data-action="aplicarAjustePortadaWeb"]');
+    if (btn) btn.setAttribute('data-arg1', id);
+    const uploads = form.querySelectorAll('[data-carg2]');
+    for (let i = 0; i < uploads.length; i++) uploads[i].setAttribute('data-carg2', id);
+    return id;
+  },
+
+  async aplicarAjustePortadaWeb(prefijo, publicacionId) {
+    const p = prefijo || 'web';
+    const st = this._webPortadaEstado(p);
+    if (!st || this._portadaAplicando) return;
+    this._portadaAplicando = true;
+    try {
+      let pubId = publicacionId;
+      if (!pubId) {
+        this._snack('Guardando un borrador para subir la portada…');
+        pubId = await this._guardarBorradorPortadaWeb(p);
+      }
+      this._snack('Recortando la portada…');
+      const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom);
+      if (!dataUrl) throw new Error('No se pudo leer la imagen para recortarla');
+      const nombre = 'portada-cuadrada-' + Date.now() + '.jpg';
+      const res = await API.subirMediaWeb(pubId, 'portada', dataUrl, nombre, 'image/jpeg');
+      const d = (res && res.data) || {};
+      if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
+      const campo = document.getElementById(p + '-cover');
+      if (campo) campo.value = d.url;
+      const alt = document.getElementById(p + '-cover-alt');
+      if (alt && !String(alt.value || '').trim()) alt.value = 'Portada de la publicación';
+      const actual = document.getElementById(p + '-portada-actual');
+      if (actual) actual.src = d.url;
+      this._pintarMediaFormulario(p);
+      this.cerrarAjustePortadaWeb(p);
+      this._snack('Portada recortada en cuadrado. Guarda la publicación para aplicarla.');
+    } catch (err) {
+      this._snackErr(err, 'No se pudo aplicar la portada: ' + this._errTexto(err));
+    } finally {
+      this._portadaAplicando = false;
+    }
   },
 
   estadoLabel(estado) {
@@ -1567,7 +1818,7 @@ const Web = {
       </div>
       <div class="form-group"><label for="web-extracto">Extracto</label><textarea id="web-extracto" class="form-input" rows="2" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea></div>
       ${this._editorHtml('web-contenido', 'Descripción pública *', d.contenido_html, '<p>Texto de la ficha pública...</p>')}
-      ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.')}
+      ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.', origen.foto || '')}
       ${this._avanzadoIntroHtml()}
 
       <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>

@@ -10,6 +10,10 @@
   return {
 // ==================== GESTOR WEB (delegacion a Web) ====================
 abrirAnimalWeb(animalId) { return Web.abrirAnimal(animalId); },
+abrirAjustePortadaWeb(prefijo) { return Web.abrirAjustePortadaWeb(prefijo); },
+centrarAjustePortadaWeb(prefijo) { return Web.centrarAjustePortadaWeb(prefijo); },
+cerrarAjustePortadaWeb(prefijo) { return Web.cerrarAjustePortadaWeb(prefijo); },
+aplicarAjustePortadaWeb(prefijo, publicacionId) { return Web.aplicarAjustePortadaWeb(prefijo, publicacionId); },
 subirMediaWeb(el, tipo, prefijo, publicacionId) { return Web.subirMediaWeb(el, tipo, prefijo, publicacionId); },
 borrarMediaWeb(el) { return Web.borrarMediaWeb(el); },
 regenerarWeb(el) { return Web.regenerarWeb(el); },
