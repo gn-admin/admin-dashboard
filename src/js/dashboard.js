@@ -806,7 +806,7 @@ const Dashboard = {
         showCerrarAdopcionForm: 'adopciones', guardarCierreAdopcion: 'adopciones', showCederAyuntamientoForm: 'adopciones', guardarCesionAyuntamiento: 'adopciones',
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
         showPruebaForm: 'adopciones', savePrueba: 'adopciones',
-        showContratoForm: 'adopciones', saveContrato: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones', enviarBorradorContratoEmail: 'adopciones',
+        showContratoForm: 'adopciones', saveContrato: 'adopciones', guardarContratoBorradorForm: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones', enviarBorradorContratoEmail: 'adopciones',
         showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', continuarContrato: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios', toggleSocio: 'socios', aprobarSocio: 'socios', rechazarSocio: 'socios', bajaSocio: 'socios', reactivarSocio: 'socios', deleteSocio: 'socios',
         showVoluntarioForm: 'voluntarios', showVoluntarioFormById: 'voluntarios', saveVoluntario: 'voluntarios', deleteVoluntario: 'voluntarios',
@@ -11415,6 +11415,7 @@ const Dashboard = {
     const o = opts || {};
     const firmado = !!contrato;
     const soloPdf = firmado && this._contratoPdfSubido(contrato);
+    const borradorGuardado = !firmado && this._contratoBorradorTieneDatos(p);
     const adelantado = this._faseIdx(p.fase) < this._faseIdx('Contrato');
     const cerrado = !!o.cerrado;
     const emails = (firmado && !soloPdf) ? this._contratoEmails(p) : [];
@@ -11456,6 +11457,7 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">${soloPdf ? 'PDF firmado' : 'PDF firmado (escaneado)'}</div><div class="detail-answer">${pdfFirmado}</div></div>
         ${accionesFirmado}`
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'}</div></div>
+        ${borradorGuardado ? `<div class="detail-field"><div class="detail-question">Datos guardados</div><div class="detail-answer">Hay datos del contrato guardados sin firmar. La fase no cambia; puedes descargar el PDF o enviarlo por email para firmar.</div></div>` : ''}
         ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Si la contratación la asume el Ayuntamiento, ciérrala aquí. Si seguís con nuestro protocolo, elige abajo cómo formalizar el contrato.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
         ${cerrado ? '' : (adelantado
           ? `<div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -12955,6 +12957,25 @@ const Dashboard = {
     return this._contratosAdopcion().find(c => c.adopcion_id === adopcionId);
   },
 
+  // Datos del contrato guardados sin firmar. Viven en la fila de la adopción
+  // para no crear un contrato falso ni mover la fase.
+  _contratoBorradorGuardado(p) {
+    const raw = p && p.contrato_borrador_json;
+    if (!raw) return {};
+    if (typeof raw === 'object') return Object.assign({}, raw);
+    try {
+      const obj = JSON.parse(String(raw));
+      return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
+    } catch (e) {
+      return {};
+    }
+  },
+
+  _contratoBorradorTieneDatos(p) {
+    const d = this._contratoBorradorGuardado(p);
+    return Object.keys(d).some(k => String(d[k] == null ? '' : d[k]).trim() !== '');
+  },
+
   // Contrato que existe solo como PDF firmado subido a mano: no se rellenó la
   // firma ni los datos, así que no se puede regenerar ni enviar por email.
   _contratoPdfSubido(c) {
@@ -13110,7 +13131,8 @@ const Dashboard = {
       await this._apiCreateRow(() => API.createContrato(fila), { m: 'createContrato', a: [fila] });
       p.estado = 'Contrato firmado';
       p.estado_firma = 'firmado';
-      try { await API.updateAdopcion(adopcionId, { estado: 'Contrato firmado', estado_firma: 'firmado' }); } catch (err) { /* local */ }
+      p.contrato_borrador_json = '';
+      try { await API.updateAdopcion(adopcionId, { estado: 'Contrato firmado', estado_firma: 'firmado', contrato_borrador_json: '' }); } catch (err) { /* local */ }
       const a = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
       if (a && a.estado !== 'adoptado') {
         a.estado = 'adoptado';
@@ -13206,13 +13228,16 @@ const Dashboard = {
     const title = document.getElementById('contrato-title');
     if (!modal || !body) return;
     if (title) title.textContent = 'Contrato de adopcion · ' + (p.animal || '');
-    const sol = this._contratoSolicitudDatos(p);
-    const animal = this._contratoAnimalDatos(p);
-    const imp = this._contratoImportesPorDefecto();
+    const d = this._contratoBorradorData(p);
+    const hayBorrador = this._contratoBorradorTieneDatos(p);
+    const tutorActivo = !!(String(d.f2_nombre || '').trim() || String(d.f2_rol || '').trim());
+    const r65Activo = /^(1|si|sí|true|on|x)$/i.test(String(d.adoptante_mayor_65 || ''))
+      || ['responsable_nombre', 'responsable_dni', 'responsable_telefono', 'responsable_email', 'responsable_direccion']
+        .some(k => String(d[k] || '').trim());
     body.innerHTML = `
       <div class="contrato-shell">
         <div class="contrato-topbar">
-          <div class="contrato-topbar-meta">${Icons.fileText} <span><b>${this._esc(p.animal || 'Animal')}</b> · ${this._esc(p.adoptante || 'Adoptante')}</span> <span class="estado-badge pendiente">Pendiente de firma</span></div>
+          <div class="contrato-topbar-meta">${Icons.fileText} <span><b>${this._esc(p.animal || 'Animal')}</b> · ${this._esc(p.adoptante || 'Adoptante')}</span> <span class="estado-badge pendiente">${hayBorrador ? 'Borrador guardado' : 'Pendiente de firma'}</span></div>
           <div class="contrato-topbar-actions">
             <button type="button" class="btn btn-sm btn-outline-green" id="contrato-doc-toggle" data-action="_toggleContratoDoc">${Icons.eye} Ver documento</button>
           </div>
@@ -13222,42 +13247,44 @@ const Dashboard = {
             <iframe class="contrato-doc-frame" id="contrato-doc-frame" title="Vista previa del contrato"></iframe>
           </aside>
           <form class="contrato-form-pane" data-submit="guardarContrato" data-sarg0="${adopcionId}">
-            <div class="alert-item info" style="margin-bottom:14px">${Icons.pencil} <span>Revisa el documento, completa los datos y firma en los recuadros. Los campos con * son obligatorios.</span></div>
-            ${this._contratoAnimalEditorHtml({ prefix: 'ct-animal', nombre: animal.nombre || p.animal || '', foto: animal.foto || '', raza: animal.raza || '', edad: animal.edad || '', sexo: animal.sexo || '', microchip: animal.microchip || '' })}
-            <div class="form-row"><div class="form-group"><label for="ct-nombre-definitivo">Nombre definitivo</label><input type="text" id="ct-nombre-definitivo" placeholder="Nombre con el que se adopta (opcional)"><div class="form-hint">Si el adoptante ya le ha puesto nombre, se usara en el contrato. En blanco, se mantiene el nombre de la ficha.</div></div></div>
-            <div class="form-row"><div class="form-group"><label for="ct-fecha">Fecha de adopcion</label><input type="date" id="ct-fecha" value="${new Date().toISOString().slice(0,10)}"></div><div class="form-group"><label for="ct-ciudad">Ciudad</label><input type="text" id="ct-ciudad" value="${this._esc(sol.ciudad || '')}" placeholder="Localidad del contrato"></div></div>
-            <div class="form-row"><div class="form-group"><label for="ct-donacion">Donacion del adoptante (€)</label><input type="text" id="ct-donacion" value="${imp.donacion}" inputmode="decimal" placeholder="${imp.donacion}"><div class="form-hint">Cantidad que el adoptante entrega a Grupo Nebak con la adopcion. Editable; por defecto ${imp.donacion} €.</div></div><div class="form-group"><label for="ct-indemnizacion">Indemnizacion (€)</label><input type="text" id="ct-indemnizacion" value="${imp.indemnizacion}" inputmode="decimal" placeholder="${imp.indemnizacion}"><div class="form-hint">Importe que el contrato fija para los supuestos de indemnizacion. Editable; por defecto ${imp.indemnizacion} €.</div></div></div>
+            <div class="alert-item info" style="margin-bottom:14px">${Icons.pencil} <span>Revisa el documento y completa los datos. <b>Guardar datos sin firmar</b> conserva lo escrito sin firmar y sin cambiar la fase. Los campos con * solo son obligatorios al firmar.</span></div>
+            ${hayBorrador ? `<div class="alert-item info" style="margin-bottom:14px">${Icons.checkCircle} <span>Hay datos guardados sin firmar. Se han cargado en este formulario; puedes corregirlos y volver a guardarlos.</span></div>` : ''}
+            ${this._contratoAnimalEditorHtml({ prefix: 'ct-animal', nombre: d.animal || p.animal || '', foto: d.animal_foto || '', raza: d.raza || '', edad: d.edad || '', sexo: d.animal_sexo || '', microchip: d.animal_microchip || '' })}
+            <div class="form-row"><div class="form-group"><label for="ct-nombre-definitivo">Nombre definitivo</label><input type="text" id="ct-nombre-definitivo" value="${this._esc(d.nombre_definitivo || '')}" placeholder="Nombre con el que se adopta (opcional)"><div class="form-hint">Si el adoptante ya le ha puesto nombre, se usara en el contrato. En blanco, se mantiene el nombre de la ficha.</div></div></div>
+            <div class="form-row"><div class="form-group"><label for="ct-fecha">Fecha de adopcion</label><input type="date" id="ct-fecha" value="${this._esc(d.fecha || '')}"></div><div class="form-group"><label for="ct-ciudad">Ciudad</label><input type="text" id="ct-ciudad" value="${this._esc(d.ciudad || '')}" placeholder="Localidad del contrato"></div></div>
+            <div class="form-row"><div class="form-group"><label for="ct-donacion">Donacion del adoptante (€)</label><input type="text" id="ct-donacion" value="${this._esc(d.donacion_adoptante)}" inputmode="decimal" placeholder="100"><div class="form-hint">Cantidad que el adoptante entrega a Grupo Nebak con la adopcion. Editable; por defecto 100 €.</div></div><div class="form-group"><label for="ct-indemnizacion">Indemnizacion (€)</label><input type="text" id="ct-indemnizacion" value="${this._esc(d.indemnizacion_importe)}" inputmode="decimal" placeholder="900"><div class="form-hint">Importe que el contrato fija para los supuestos de indemnizacion. Editable; por defecto 900 €.</div></div></div>
 
             <div class="detail-section" style="margin-top:6px"><div class="detail-section-title">Adoptante</div>
-              <div class="form-row"><div class="form-group"><label for="f1-nombre">Nombre completo *</label><input type="text" id="f1-nombre" value="${this._esc(p.adoptante || '')}" required></div><div class="form-group"><label for="f1-dni">DNI</label><input type="text" id="f1-dni" value="${this._esc(sol.dni || '')}" placeholder="12345678A"></div></div>
-              <div class="form-group"><label for="f1-direccion">Domicilio</label><input type="text" id="f1-direccion" value="${this._esc(sol.domicilio || '')}" placeholder="Calle, numero, piso, ciudad"></div>
-              <div class="form-row"><div class="form-group"><label for="f1-email">Email</label><input type="email" id="f1-email" value="${this._esc(p.email || sol.email || '')}" placeholder="Se usa para enviar el contrato"><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">El contrato se enviara a este email y al de Grupo Nebak.</div></div><div class="form-group"><label for="f1-telefono">Telefono</label><input type="text" id="f1-telefono" value="${this._esc(p.telefono || sol.telefono || '')}"></div></div>
+              <div class="form-row"><div class="form-group"><label for="f1-nombre">Nombre completo *</label><input type="text" id="f1-nombre" value="${this._esc(d.f1_nombre || '')}" required></div><div class="form-group"><label for="f1-dni">DNI</label><input type="text" id="f1-dni" value="${this._esc(d.f1_dni || '')}" placeholder="12345678A"></div></div>
+              <div class="form-group"><label for="f1-direccion">Domicilio</label><input type="text" id="f1-direccion" value="${this._esc(d.f1_direccion || '')}" placeholder="Calle, numero, piso, ciudad"></div>
+              <div class="form-row"><div class="form-group"><label for="f1-email">Email</label><input type="email" id="f1-email" value="${this._esc(d.f1_email || '')}" placeholder="Se usa para enviar el contrato"><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">El contrato se enviara a este email y al de Grupo Nebak.</div></div><div class="form-group"><label for="f1-telefono">Telefono</label><input type="text" id="f1-telefono" value="${this._esc(d.f1_telefono || '')}"></div></div>
               <div class="form-group"><label for="f1-firma" class="detail-question" style="margin-bottom:6px">Firma del adoptante *</label><canvas id="f1-firma" width="560" height="240" style="width:100%;border:1px dashed var(--gray-300);border-radius:8px;background:var(--white);touch-action:none" aria-label="Área de firma del adoptante"></canvas><button type="button" class="btn btn-sm btn-outline-green" style="margin-top:6px" data-action="_clearFirmaCanvas" data-arg0="f1-firma">Limpiar firma</button></div>
             </div>
 
-            <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-tutor" data-change="_toggleContratoTutor" data-cpass="checked"><span>El adoptante tiene tutor legal o persona de apoyo. Se añadirá una página con sus datos y deberá firmar.</span></label>
+            <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-tutor" ${tutorActivo ? 'checked' : ''} data-change="_toggleContratoTutor" data-cpass="checked"><span>El adoptante tiene tutor legal o persona de apoyo. Se añadirá una página con sus datos y deberá firmar.</span></label>
 
-            <div class="detail-section" id="contrato-tutor-section" style="display:none"><div class="detail-section-title">Tutor / persona de apoyo</div>
+            <div class="detail-section" id="contrato-tutor-section" style="${tutorActivo ? '' : 'display:none'}"><div class="detail-section-title">Tutor / persona de apoyo</div>
               <div class="detail-section-note">Rellena esta seccion solo si el adoptante tiene tutor legal o una persona de apoyo. Sus datos y su firma apareceran en una pagina nueva del contrato y en el PDF.</div>
-              <div class="form-row"><div class="form-group"><label for="f2-nombre">Nombre completo *</label><input type="text" id="f2-nombre" placeholder="Nombre del tutor o persona de apoyo"></div><div class="form-group"><label for="f2-dni">DNI</label><input type="text" id="f2-dni" placeholder="12345678A"></div></div>
-              <div class="form-row"><div class="form-group"><label for="f2-relacion">Relacion con el adoptante</label><input type="text" id="f2-relacion" placeholder="Ej: tutor legal, madre, pareja"></div><div class="form-group"><label for="f2-firma">Firma del tutor *</label><canvas id="f2-firma" width="560" height="240" style="width:100%;border:1px dashed var(--gray-300);border-radius:8px;background:var(--white);touch-action:none" aria-label="Área de firma del tutor"></canvas><button type="button" class="btn btn-sm btn-outline-green" style="margin-top:6px" data-action="_clearFirmaCanvas" data-arg0="f2-firma">Limpiar firma</button></div></div>
-              <div class="form-group"><label for="f2-direccion">Domicilio</label><input type="text" id="f2-direccion" placeholder="Calle, numero, piso, ciudad"></div>
-              <div class="form-row"><div class="form-group"><label for="f2-email">Email</label><input type="email" id="f2-email"></div><div class="form-group"><label for="f2-telefono">Telefono</label><input type="text" id="f2-telefono"></div></div>
+              <div class="form-row"><div class="form-group"><label for="f2-nombre">Nombre completo *</label><input type="text" id="f2-nombre" value="${this._esc(d.f2_nombre || '')}" placeholder="Nombre del tutor o persona de apoyo"></div><div class="form-group"><label for="f2-dni">DNI</label><input type="text" id="f2-dni" value="${this._esc(d.f2_dni || '')}" placeholder="12345678A"></div></div>
+              <div class="form-row"><div class="form-group"><label for="f2-relacion">Relacion con el adoptante</label><input type="text" id="f2-relacion" value="${this._esc(d.f2_relacion || '')}" placeholder="Ej: tutor legal, madre, pareja"></div><div class="form-group"><label for="f2-firma">Firma del tutor *</label><canvas id="f2-firma" width="560" height="240" style="width:100%;border:1px dashed var(--gray-300);border-radius:8px;background:var(--white);touch-action:none" aria-label="Área de firma del tutor"></canvas><button type="button" class="btn btn-sm btn-outline-green" style="margin-top:6px" data-action="_clearFirmaCanvas" data-arg0="f2-firma">Limpiar firma</button></div></div>
+              <div class="form-group"><label for="f2-direccion">Domicilio</label><input type="text" id="f2-direccion" value="${this._esc(d.f2_direccion || '')}" placeholder="Calle, numero, piso, ciudad"></div>
+              <div class="form-row"><div class="form-group"><label for="f2-email">Email</label><input type="email" id="f2-email" value="${this._esc(d.f2_email || '')}"></div><div class="form-group"><label for="f2-telefono">Telefono</label><input type="text" id="f2-telefono" value="${this._esc(d.f2_telefono || '')}"></div></div>
             </div>
 
-            <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-mayor-65" data-change="_toggleClausula65" data-cpass="checked"><span>El adoptante es mayor de 65 años. Se añadirá la cláusula especial con la persona responsable.</span></label>
+            <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-mayor-65" ${r65Activo ? 'checked' : ''} data-change="_toggleClausula65" data-cpass="checked"><span>El adoptante es mayor de 65 años. Se añadirá la cláusula especial con la persona responsable.</span></label>
 
-            <div class="detail-section" id="contrato-clausula65-section" style="display:none"><div class="detail-section-title">Persona responsable (cláusula 65)</div>
+            <div class="detail-section" id="contrato-clausula65-section" style="${r65Activo ? '' : 'display:none'}"><div class="detail-section-title">Persona responsable (cláusula 65)</div>
               <div class="detail-section-note">Indica quién asume la custodia del animal si el adoptante fallece. Sus datos aparecen en una página propia del contrato, con la cláusula que obliga a avisar a la entidad en 48 horas.</div>
-              <div class="form-row"><div class="form-group"><label for="r65-nombre">Nombre completo</label><input type="text" id="r65-nombre" placeholder="Nombre y apellidos"></div><div class="form-group"><label for="r65-dni">DNI/NIE</label><input type="text" id="r65-dni"></div></div>
-              <div class="form-row"><div class="form-group"><label for="r65-telefono">Teléfono de contacto</label><input type="text" id="r65-telefono"></div><div class="form-group"><label for="r65-email">Correo electrónico</label><input type="email" id="r65-email"></div></div>
-              <div class="form-group"><label for="r65-direccion">Dirección</label><input type="text" id="r65-direccion"></div>
+              <div class="form-row"><div class="form-group"><label for="r65-nombre">Nombre completo</label><input type="text" id="r65-nombre" value="${this._esc(d.responsable_nombre || '')}" placeholder="Nombre y apellidos"></div><div class="form-group"><label for="r65-dni">DNI/NIE</label><input type="text" id="r65-dni" value="${this._esc(d.responsable_dni || '')}"></div></div>
+              <div class="form-row"><div class="form-group"><label for="r65-telefono">Teléfono de contacto</label><input type="text" id="r65-telefono" value="${this._esc(d.responsable_telefono || '')}"></div><div class="form-group"><label for="r65-email">Correo electrónico</label><input type="email" id="r65-email" value="${this._esc(d.responsable_email || '')}"></div></div>
+              <div class="form-group"><label for="r65-direccion">Dirección</label><input type="text" id="r65-direccion" value="${this._esc(d.responsable_direccion || '')}"></div>
             </div>
 
             <label class="contrato-acepta"><input type="checkbox" id="ct-acepta" required><span>He leído y acepto la <a href="#" class="contrato-link" data-action="showTerminosAdopcion" data-arg0="${adopcionId}" data-stop-propagation="1">hoja de estipulaciones</a> del contrato de adopción.</span></label>
             <label class="contrato-acepta"><input type="checkbox" id="ct-enviar" checked><span>Enviar una copia por email al adoptante y a Grupo Nebak al firmar.</span></label>
             <div class="contrato-actions" style="flex-wrap:wrap;gap:8px">
               <button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button>
+              <button type="button" class="btn btn-outline-green" data-action="guardarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.checkCircle} Guardar datos sin firmar</button>
               <button type="button" class="btn btn-outline-green" data-action="descargarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.download} Descargar PDF para firmar</button>
               <button type="submit" class="btn btn-primary">${Icons.checkCircle} Firmar y guardar</button>
             </div>
@@ -13580,7 +13607,8 @@ const Dashboard = {
     if (p) {
       p.estado = 'Contrato firmado';
       p.estado_firma = 'firmado';
-      try { await API.updateAdopcion(adopcionId, { estado: 'Contrato firmado', estado_firma: 'firmado' }); } catch (err) { /* local only */ }
+      p.contrato_borrador_json = '';
+      try { await API.updateAdopcion(adopcionId, { estado: 'Contrato firmado', estado_firma: 'firmado', contrato_borrador_json: '' }); } catch (err) { /* local only */ }
     }
     if (a && a.estado !== 'adoptado') {
       a.estado = 'adoptado';
@@ -13641,16 +13669,27 @@ const Dashboard = {
     const sol = this._contratoSolicitudDatos(p);
     const animal = this._contratoAnimalDatos(p);
     const imp = this._contratoImportesPorDefecto();
+    const guardado = this._contratoBorradorGuardado(p);
+    const pick = (k, fallback) => {
+      const v = guardado[k];
+      return v !== undefined && v !== null && v !== '' ? v : fallback;
+    };
+    const tutor = String(pick('f2_nombre', '') || pick('f2_rol', '')).trim();
+    const r65 = Object.prototype.hasOwnProperty.call(guardado, 'adoptante_mayor_65')
+      ? guardado.adoptante_mayor_65
+      : (['responsable_nombre', 'responsable_dni', 'responsable_telefono', 'responsable_email', 'responsable_direccion']
+        .some(k => String(guardado[k] || '').trim()) ? '1' : '');
     const base = {
       adopcion_id: p.id,
       animal_id: p.animal_id || null,
-      animal: animal.nombre || p.animal || '',
+      animal: pick('animal', animal.nombre || p.animal || ''),
+      // La foto vive en la ficha del animal; el borrador no guarda imágenes.
       animal_foto: animal.foto || '',
       especie: animal.especie || '',
-      raza: animal.raza || '',
-      edad: animal.edad || '',
-      animal_sexo: animal.sexo || '',
-      animal_microchip: animal.microchip || '',
+      raza: pick('raza', animal.raza || ''),
+      edad: pick('edad', animal.edad || ''),
+      animal_sexo: pick('animal_sexo', animal.sexo || ''),
+      animal_microchip: pick('animal_microchip', animal.microchip || ''),
       animal_referencia: animal.referencia || '',
       animal_fecha_nacimiento: animal.fecha_nacimiento || '',
       animal_capa: animal.capa || '',
@@ -13658,16 +13697,31 @@ const Dashboard = {
       animal_tamano: animal.tamano || '',
       animal_esterilizada: animal.esterilizada,
       animal_descripcion: animal.descripcion || '',
-      fecha: this._hoyInput(),
-      ciudad: sol.ciudad || 'Irún',
-      donacion_adoptante: imp.donacion,
-      indemnizacion_importe: imp.indemnizacion,
-      f1_nombre: p.adoptante || '',
-      f1_dni: sol.dni || '',
-      f1_direccion: sol.domicilio || '',
-      f1_email: p.email || sol.email || '',
-      f1_telefono: p.telefono || sol.telefono || '',
-      f1_firma: ''
+      nombre_definitivo: pick('nombre_definitivo', ''),
+      fecha: pick('fecha', this._hoyInput()),
+      ciudad: pick('ciudad', sol.ciudad || 'Irún'),
+      donacion_adoptante: pick('donacion_adoptante', imp.donacion),
+      indemnizacion_importe: pick('indemnizacion_importe', imp.indemnizacion),
+      f1_nombre: pick('f1_nombre', p.adoptante || ''),
+      f1_dni: pick('f1_dni', sol.dni || ''),
+      f1_direccion: pick('f1_direccion', sol.domicilio || ''),
+      f1_email: pick('f1_email', p.email || sol.email || ''),
+      f1_telefono: pick('f1_telefono', p.telefono || sol.telefono || ''),
+      f1_firma: '',
+      f2_nombre: pick('f2_nombre', ''),
+      f2_dni: pick('f2_dni', ''),
+      f2_relacion: pick('f2_relacion', ''),
+      f2_direccion: pick('f2_direccion', ''),
+      f2_email: pick('f2_email', ''),
+      f2_telefono: pick('f2_telefono', ''),
+      f2_rol: tutor ? pick('f2_rol', 'Tutor') : '',
+      f2_firma: '',
+      adoptante_mayor_65: r65,
+      responsable_nombre: pick('responsable_nombre', ''),
+      responsable_dni: pick('responsable_dni', ''),
+      responsable_telefono: pick('responsable_telefono', ''),
+      responsable_email: pick('responsable_email', ''),
+      responsable_direccion: pick('responsable_direccion', '')
     };
     return Object.assign(base, overrides || {});
   },
@@ -13728,6 +13782,51 @@ const Dashboard = {
     const nombre = ('Borrador-Contrato-Adopcion-' + (c.animal || 'animal') + '-' + (c.fecha || 'borrador'))
       .replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
     PdfExport.exportContracto(c, { nombre });
+  },
+
+  // Guarda solo los campos de texto del formulario. No guarda firmas, foto
+  // ni estado: así el caso sigue en la misma fase y no existe un contrato
+  // firmado hasta que se pulse «Firmar y guardar».
+  _contratoBorradorDesdeForm(p) {
+    const todos = this._contratoPreviewData(p) || {};
+    const claves = [
+      'animal', 'raza', 'edad', 'animal_sexo', 'animal_microchip', 'nombre_definitivo',
+      'fecha', 'ciudad', 'donacion_adoptante', 'indemnizacion_importe',
+      'f1_nombre', 'f1_dni', 'f1_direccion', 'f1_email', 'f1_telefono',
+      'f2_nombre', 'f2_dni', 'f2_relacion', 'f2_direccion', 'f2_email', 'f2_telefono', 'f2_rol',
+      'adoptante_mayor_65', 'responsable_nombre', 'responsable_dni', 'responsable_telefono',
+      'responsable_email', 'responsable_direccion'
+    ];
+    const out = {};
+    claves.forEach(k => {
+      if (todos[k] !== undefined && todos[k] !== null) out[k] = todos[k];
+    });
+    return out;
+  },
+
+  async guardarContratoBorradorForm(adopcionId) {
+    const p = this._byId(this.adopciones, adopcionId);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    if (this._contratoDeAdopcion(adopcionId)) {
+      this.showSnackbar('Este caso ya tiene un contrato firmado. Usa "Descargar contrato".', 'warning');
+      return;
+    }
+    const key = 'contrato-borrador:' + adopcionId;
+    if (!this._busyStart(key)) return;
+    try {
+      const datos = this._contratoBorradorDesdeForm(p);
+      const json = JSON.stringify(datos);
+      await API.updateAdopcion(adopcionId, { contrato_borrador_json: json });
+      p.contrato_borrador_json = json;
+      this.saveLocal();
+      this.closeContratoForm();
+      this.viewAdopcion(adopcionId);
+      this.showSnackbar('Datos guardados sin firmar. El caso sigue en la misma fase; ya puedes descargar el PDF o enviarlo por email.', 'success');
+    } catch (err) {
+      this._snackErr(err, 'No se pudieron guardar los datos del contrato: ' + this._errMsg(err));
+    } finally {
+      this._busyEnd(key);
+    }
   },
 
   async descargarContratoBorradorForm(adopcionId) {
