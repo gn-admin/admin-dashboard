@@ -847,7 +847,7 @@ const Web = {
               : `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento/historia</button>`)}
           <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarWeb">${Icons.refresh} Actualizar</button>
           <button type="button" class="btn btn-outline-green btn-sm" data-action="regenerarWeb" data-pass="el" title="Lanza el despliegue de GitHub Pages ahora">${Icons.refresh} Regenerar web</button>
-          <a class="btn btn-outline-green btn-sm" href="publico.html" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
+          <a class="btn btn-outline-green btn-sm" href="https://gruponebak.net" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
         </div>
       </div>
       <div id="web-aviso">${this._avisoPublicados()}</div>
@@ -934,7 +934,7 @@ const Web = {
     // Sin resumen todavía no se sabe si hay publicaciones: no avisar en falso.
     if (this._cargando && !this.resumen) return '';
     if (Number(t.publicados) > 0) return '';
-    return `<div class="web-aviso"><span aria-hidden="true">ℹ️</span><span>Todavía no hay nada visible en la web. Pulsa <b>Publicar animal</b> para elegir un animal (o crea un <b>evento/historia</b> desde su pestaña) y publica para que aparezca en <a href="publico.html" target="_blank" rel="noopener">la web pública</a>.</span></div>`;
+    return `<div class="web-aviso"><span aria-hidden="true">ℹ️</span><span>Todavía no hay nada visible en la web. Pulsa <b>Publicar animal</b> para elegir un animal (o crea un <b>evento/historia</b> desde su pestaña) y publica para que aparezca en <a href="https://gruponebak.net" target="_blank" rel="noopener">la web pública</a>.</span></div>`;
   },
 
   /** Contadores por pestaña: lo que lista cada una (no el total global del resumen). */
@@ -1284,7 +1284,7 @@ const Web = {
                 : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="animal" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`)
               : ''}
             ${a.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="animal" data-arg1="${this._esc(id)}">${Icons.fileText} Ver JSON</button>` : ''}
-            ${publicado && a.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(a.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
+            ${publicado && a.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(a.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(a.slug)}" data-arg1="${this._esc(a.nombre || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
             ${a.publicacion_id && !publicado
               ? `<button type="button" class="btn btn-danger btn-sm" data-action="retirarWebAnimal" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}" title="Retirar (410): el enlace pasa a lápida y el slug queda reservado">${Icons.trash} Retirar</button>` : ''}
@@ -1322,7 +1322,7 @@ const Web = {
               ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="oculto">${Icons.eye} Ocultar</button>`
               : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`}
             <button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="evento" data-arg1="${this._esc(id)}">${Icons.fileText} Ver JSON</button>
-            ${publicado && e.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(e.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
+            ${publicado && e.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(e.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(e.slug)}" data-arg1="${this._esc(e.titulo || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
             <button type="button" class="btn btn-danger btn-sm" data-action="archivarWeb" data-arg0="${this._esc(id)}" aria-label="Retirar ${this._esc(e.titulo || 'publicación')}" title="Retirar (410): el enlace pasa a lápida y el slug queda reservado">${Icons.trash} Retirar</button>
           </div>
@@ -1362,7 +1362,7 @@ const Web = {
           <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
           <div class="action-menu-list">
             ${g.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.fileText} Ver JSON</button>` : ''}
-            ${publicado && g.slug ? `<a class="btn btn-outline-green btn-sm" href="publico.html#/publicacion/${encodeURIComponent(g.slug)}" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
+            ${publicado && g.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(g.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(g.slug)}" data-arg1="${this._esc(g.nombre || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
             ${g.publicacion_id && !publicado
               ? `<button type="button" class="btn btn-danger btn-sm" data-action="retirarWebGrupo" data-arg0="${this._esc(g.grupo_id)}" data-arg1="${this._esc(g.nombre || '')}" title="Retirar (410): el enlace pasa a lápida y el slug queda reservado">${Icons.trash} Retirar</button>` : ''}

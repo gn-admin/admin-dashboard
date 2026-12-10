@@ -93,8 +93,11 @@ const CONFIG = {
     cif: '${env('ASOCIACION_CIF')}',
     domicilio: '${env('ASOCIACION_DOMICILIO')}',
     registro: '${env('ASOCIACION_REGISTRO')}',
-    web: '${env('ASOCIACION_WEB')}'
-  }
+    web: '${env('ASOCIACION_WEB', 'https://gruponebak.net')}'
+  },
+
+  // Sitio público (gruponebak.net) donde se publican las fichas estáticas.
+  publicWebBaseUrl: '${env('PUBLIC_WEB_BASE_URL', 'https://gruponebak.net')}'
 };
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -158,7 +161,7 @@ const backendConfig = `var CONFIG = {
   CONTRATO_FROM_EMAIL: '${env('CONTRATO_FROM_EMAIL', '')}',
   // Teléfono que aparece en los contratos y en los correos. Vacío = no se pinta.
   CONTACTO_TELEFONO: '${env('CONTACTO_TELEFONO', '')}',
-  PUBLIC_WEB_BASE_URL: '${env('PUBLIC_WEB_BASE_URL', 'https://gn-admin.github.io/admin-dashboard')}',
+  PUBLIC_WEB_BASE_URL: '${env('PUBLIC_WEB_BASE_URL', 'https://gruponebak.net')}',
   // Web pública externa (proyecto main) para el alta de voluntariado.
   PUBLIC_WEB_VOLUNTARIOS_URL: '${env('PUBLIC_WEB_VOLUNTARIOS_URL', 'https://gn-admin.github.io/main')}',
   // Onboarding de voluntariado: versión vigente y caducidad del enlace.
