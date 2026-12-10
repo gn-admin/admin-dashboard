@@ -292,9 +292,6 @@ const Web = {
     if (!r) return '';
     return CropUtils.recortarCanvas(img, r, { maxLado: 1200, calidad: 0.92 });
   },
-  async _recortarPortada(src, x, y, zoom, ratio) {
-    return this._recortarPortadaCuadrada(src, x, y, zoom, ratio);
-  },
 
   _webPortadaEstado(prefijo) {
     const st = this._portadaAjuste;
@@ -479,9 +476,25 @@ const Web = {
         pubId = await this._guardarBorradorPortadaWeb(p);
       }
       const esGaleria = String(p || '').indexOf('webg') === 0;
+      const ratio = (st && st.ratio) || 1;
+      // Si se pide la proporción original, no hace falta recortar ni subir una copia.
+      if (esGaleria && ratio === 0) {
+        const ta = document.getElementById('web-galeria');
+        const alt = (document.getElementById('web-galeria-crop-alt') || {}).value || '';
+        const original = (document.getElementById('web-galeria-crop-src') || {}).value || st.src || '';
+        const linea = String(original || '').trim() + '|' + (String(alt || '').trim() || 'Imagen original');
+        if (ta && linea.trim() !== '|') {
+          const lineas = String(ta.value || '').split(/\n/).map(l => l.trim()).filter(Boolean);
+          lineas.push(linea);
+          ta.value = lineas.join('\n');
+        }
+        this._pintarMediaFormulario('web');
+        this.cerrarAjustePortadaWeb(p);
+        this._snack('Imagen original añadida a la galería. Guarda la publicación para aplicarla.');
+        return;
+      }
       this._snack(esGaleria ? 'Recortando la imagen…' : 'Recortando la portada…');
-      const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom, st.ratio);
-      if (!dataUrl) throw new Error('No se pudo leer la imagen para recortarla');
+      const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom, ratio === 0 ? 1 : ratio);
       const nombre = (esGaleria ? 'galeria-recorte-' : 'portada-cuadrada-') + Date.now() + '.jpg';
       const tipoSubida = esGaleria ? 'galeria' : 'portada';
       const res = await API.subirMediaWeb(pubId, tipoSubida, dataUrl, nombre, 'image/jpeg');
@@ -3027,9 +3040,10 @@ const Web = {
         </div>
       </details>
 
-      <details class="detail-collapse" open><summary>${Icons.settings || Icons.fileText} Presentación de la ficha</summary>
-        <div class="detail-collapse-body">${this._fichaPresentacionHtml('we-', this._webFichaForm, false)}</div>
-      </details>
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
+          ${this._fichaPresentacionHtml('we-', this._webFichaForm, false)}
+      </div></div>
 
       <div class="detail-collapse"><div class="detail-collapse-body">
           <h3 class="detail-section-title">${Icons.settings || Icons.fileText} CTA y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
@@ -3353,9 +3367,10 @@ const Web = {
         </div>
       </details>
 
-      <details class="detail-collapse" open><summary>${Icons.settings || Icons.fileText} Presentación de la ficha</summary>
-        <div class="detail-collapse-body">${this._fichaPresentacionHtml('wg-', this._webFichaForm, false)}</div>
-      </details>
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
+          ${this._fichaPresentacionHtml('wg-', this._webFichaForm, false)}
+      </div></div>
 
       <div class="detail-collapse"><div class="detail-collapse-body">
           <h3 class="detail-section-title">${Icons.settings || Icons.fileText} CTA y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
