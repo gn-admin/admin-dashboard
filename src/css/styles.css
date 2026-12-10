@@ -7251,7 +7251,9 @@ html[data-theme="dark"] .firma-pad-lienzo {
 @media (max-width: 767px), (pointer: coarse) {
   .btn-sm,
   .table-actions .btn,
-  .bl-card .btn {
+  .bl-card .btn,
+  .btn-icon,
+  .screen-list-head .btn {
     min-height: 44px;
   }
   .table-actions .btn.btn-sm,
@@ -12060,7 +12062,7 @@ a.dash-kpi:focus-visible, a.dash-action:focus-visible { outline: 2px solid var(-
 
 /* Cada bloque del cuestionario es una tarjeta de lectura comoda. */
 .solicitud-seccion {
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   margin-bottom: 16px;
   padding: 16px;
   border: 1px solid var(--surface-border);
@@ -16103,7 +16105,7 @@ button.web-summary-pill {
 }
 
 .dash-hero-btn { min-height: 44px; font-size: 13.5px; }
-.dash-panel-link { min-height: 36px; }
+.dash-panel-link { min-height: 44px; }
 
 /* Formularios: etiqueta clara, campo alto y texto a 16 px (evita el
    zoom automático de iOS y se lee sin forzar la vista). */
