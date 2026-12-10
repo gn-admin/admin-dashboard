@@ -1756,7 +1756,7 @@ const Dashboard = {
       if (res && res.data) this.familias.push(res.data);
       return res && res.data;
     } catch (err) {
-      const fallback = { ...data, fecha_registro: new Date().toISOString().slice(0, 10) };
+      const fallback = { ...data, fecha_registro: new Date().toISOString() };
       this.familias.push(fallback);
       this.showSnackbar('Familia registrada localmente (backend sin hoja)', 'warning');
       return fallback;
@@ -6579,11 +6579,12 @@ const Dashboard = {
 
   _datosCierreAdopcion(fecha, motivo) {
     const f = String(fecha || '').trim() || this._hoyInput();
+    const iso = this._fechaEventoISO(f);
     return {
       desenlace: 'finalizada',
       estado: 'Finalizada',
-      fin: f,
-      fecha_cierre: f,
+      fin: iso,
+      fecha_cierre: iso,
       motivo_cierre: String(motivo || '').trim()
     };
   },
@@ -7044,7 +7045,7 @@ const Dashboard = {
     const hoy = this._hoyInput();
     list.forEach(p => {
       p.estado = 'finalizada';
-      p.fecha_fin = hoy;
+      p.fecha_fin = this._fechaEventoISO(hoy);
     });
     this.saveLocal();
     const puedeEscribirApadrinamientos = typeof this.puedeEditar !== 'function' || this.puedeEditar('apadrinamientos');
@@ -7066,7 +7067,7 @@ const Dashboard = {
       if (!p) return;
       if (!(await this._confirm('Finalizar este apadrinamiento?', 'Finalizar'))) return;
       p.estado = 'finalizada';
-      p.fecha_fin = new Date().toISOString().slice(0, 10);
+      p.fecha_fin = new Date().toISOString();
       this.saveLocal();
       if (this.APADRINAMIENTOS_REMOTE) await this._updateLocalYApi('apadrinamientos', p);
       this._regLog('apadrinamiento-fin', 'Fin apadrinamiento de ' + (p.padrino_nombre || '') + ' a ' + (p.animal || ''), 'apadrinamiento', p.id);
@@ -7122,7 +7123,7 @@ const Dashboard = {
         p.padrino_id = ya.id;
         p.padrino_tipo = 'socio';
       } else {
-        const data = { nombre: p.padrino_nombre, email: p.padrino_email || '', telefono: p.padrino_telefono || '', tipo: 'Socio', cuota: '', area: '', foto: null, carnet_id: CarnetGenerator.generateCarnetId('SOC'), activo: true, fecha_registro: new Date().toISOString().slice(0, 10), horas_mes: 0, ultima_actividad: new Date().toISOString().slice(0, 10) };
+        const data = { nombre: p.padrino_nombre, email: p.padrino_email || '', telefono: p.padrino_telefono || '', tipo: 'Socio', cuota: '', area: '', foto: null, carnet_id: CarnetGenerator.generateCarnetId('SOC'), activo: true, fecha_registro: new Date().toISOString(), horas_mes: 0, ultima_actividad: new Date().toISOString() };
         const res = await API.createSocio(data);
         const row = res && res.data ? res.data : { ...data, id: 'soc_' + Date.now().toString(36) };
         this.socios.push(row);
@@ -7253,7 +7254,7 @@ const Dashboard = {
       id: 'gst_' + Date.now().toString(36),
       animal_id: a.id,
       animal: a.nombre,
-      fecha: document.getElementById('gs-fecha').value || new Date().toISOString().slice(0, 10),
+      fecha: document.getElementById('gs-fecha').value || new Date().toISOString(),
       concepto,
       importe,
       ...(justificante ? { factura_file_id: justificante.fileId, factura_url: justificante.url, factura_nombre: factInput.files[0].name || '' } : {})
@@ -7425,7 +7426,7 @@ const Dashboard = {
       tipo: document.getElementById('dc-tipo').value,
       file_id: fileId,
       url: fileUrl,
-      fecha: new Date().toISOString().slice(0, 10)
+      fecha: new Date().toISOString()
     };
     this.documentos.push(row);
     this.saveLocal();
@@ -7973,7 +7974,7 @@ const Dashboard = {
     if (!guardado) {
       // POST `grupos` hace upsert por id en el backend: sirve para crear y
       // tambien para resucitar una fila que hubiera desaparecido de la hoja.
-      if (!prev) payload.fecha_creacion = payload.fecha_creacion || new Date().toISOString().slice(0, 10);
+      if (!prev) payload.fecha_creacion = payload.fecha_creacion || new Date().toISOString();
       try {
         const r = await API.createGrupo(payload);
         if (prev) Object.assign(prev, (r && r.data) || payload);
@@ -8043,7 +8044,7 @@ const Dashboard = {
       url: tipo === 'video'
         ? (datos.webViewLink || datos.webContentLink || '')
         : this._driveThumb(datos.fileId, 'w1600'),
-      fecha: new Date().toISOString().slice(0, 10)
+      fecha: new Date().toISOString()
     };
   },
 
@@ -8294,7 +8295,7 @@ const Dashboard = {
     try {
       for (let i = 1; i <= cantidad; i++) {
         const nombre = cantidad > 1 ? base + ' ' + this._romano(i) : base;
-        const row = { id: 'ani_' + Date.now().toString(36) + i, nombre, especie, raza, edad, sexo, estado: 'disponible', grupo_id, grupo, grupo_obligatorio: obl, descripcion: 'Camada: ' + grupo, esterilizada: false, vacunas: 'Pendientes', microchip: '', referencia: '', fecha_ingreso: new Date().toISOString().slice(0, 10) };
+        const row = { id: 'ani_' + Date.now().toString(36) + i, nombre, especie, raza, edad, sexo, estado: 'disponible', grupo_id, grupo, grupo_obligatorio: obl, descripcion: 'Camada: ' + grupo, esterilizada: false, vacunas: 'Pendientes', microchip: '', referencia: '', fecha_ingreso: new Date().toISOString() };
         try {
           const res = await API.createAnimal(row);
           if (res && res.data) this.animales.push(res.data);
@@ -10447,7 +10448,7 @@ const Dashboard = {
     await this._ensureListas(['acogidas', 'candidaturas', 'adopciones', 'contratos', 'apadrinamientos']);
     try { const res = await API.deleteAnimal(id); this._assertDeleted(res, 'El animal'); }
     catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = new Date().toISOString();
     // El historial no se borra: los casos abiertos se cierran como anulados y
     // las filas (con sus contratos) se conservan para poder consultarlos.
     await this._cerrarApadrinamientosDeAnimal(id, 'animal eliminado');
@@ -10807,7 +10808,7 @@ const Dashboard = {
     await this._ensureListas(['acogidas', 'contratos']);
     try { const res = await API.deleteFamilia(id); this._assertDeleted(res, 'La familia'); }
     catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = new Date().toISOString();
     const casos = this.acogidas.filter(x => x && String(x.familia_id) === String(id) && !this._acogidaCerrada(x));
     for (const c of casos) {
       const data = { fase: 'finalizada', estado: 'anulada', desenlace: 'anulada', fin: hoy, fecha_cierre: hoy, motivo_cierre: 'Familia eliminada' };
@@ -10976,7 +10977,7 @@ const Dashboard = {
     if (!animal) return;
     const casos = (this.acogidas || []).filter(c => this._acogidaCoincideAnimal(c, animal) && this._acogidaActiva(c));
     if (!casos.length) return;
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = new Date().toISOString();
     // Si el grupo queda parcialmente adoptado, se cancela; si todos están
     // adoptados, se finaliza. Para simplificar: finalizada si todos los
     // miembros del caso están adoptados; si no, cancelada.
@@ -11418,7 +11419,7 @@ const Dashboard = {
     if (resultado === 'anulada' && !motivo) {
       this.showSnackbar('Indica el motivo de la anulación', 'warning'); finGuardar(); return;
     }
-    const fecha = (document.getElementById('ac-cerrar-fecha')?.value || '').trim() || new Date().toISOString().slice(0, 10);
+    const fecha = (document.getElementById('ac-cerrar-fecha')?.value || '').trim() || this._hoyInput();
     const busyKey = 'cerrar-acogida:' + id;
     if (!this._busyStart(busyKey)) { finGuardar(); return; }
     this.showLoading();
@@ -11429,8 +11430,8 @@ const Dashboard = {
         fase: 'finalizada',
         estado: resultado,
         desenlace: resultado,
-        fin: fecha,
-        fecha_cierre: fecha,
+        fin: this._fechaEventoISO(fecha),
+        fecha_cierre: this._fechaEventoISO(fecha),
         motivo_cierre: motivo
       };
       Object.assign(c, data);
@@ -11552,7 +11553,7 @@ const Dashboard = {
     c.material = lista;
     c.material_otros = otros;
     c.material_devuelto = devuelto;
-    c.material_devuelto_en = devuelto ? (devueltoEn || new Date().toISOString().slice(0, 10)) : '';
+    c.material_devuelto_en = devuelto ? (devueltoEn ? this._fechaEventoISO(devueltoEn) : new Date().toISOString()) : '';
     c.fecha_fin_prevista = finPrevisto;
     const key = 'material-acogida:' + id;
     if (!this._busyStart(key)) return;
@@ -14028,7 +14029,7 @@ const Dashboard = {
     if (!motivo) { this.showSnackbar('Indica el motivo de la devolución', 'warning'); finGuardar(); return; }
     const fecha = (document.getElementById('dv-fecha')?.value || '').trim() || this._hoyInput();
     const faseOrigen = p.fase || '';
-    const data = { desenlace: 'devuelto', motivo_devolucion: motivo, fecha_devolucion: fecha, estado: 'Devuelto' };
+    const data = { desenlace: 'devuelto', motivo_devolucion: motivo, fecha_devolucion: this._fechaEventoISO(fecha), estado: 'Devuelto' };
     try { await API.updateAdopcion(id, data); }
     catch (err) { this._snackErr(err, 'No se pudo registrar: ' + this._errMsg(err)); finGuardar(); return; }
     Object.assign(p, data);
@@ -17958,7 +17959,7 @@ const Dashboard = {
     const v = this._byId(this.voluntarios, id);
     if (v) Object.assign(v, {
       estado: 'ACTIVO',
-      fecha_alta: d.fecha_alta || new Date().toISOString().slice(0, 10),
+      fecha_alta: d.fecha_alta || new Date().toISOString(),
       compromiso_validado_at: d.compromiso_validado_at || new Date().toISOString(),
       // El backend emite el carnet en esta misma validación; se conserva para
       // que el email y el PNG usen el identificador ya guardado.
@@ -18698,7 +18699,7 @@ const Dashboard = {
     catch (err) { finGuardar(); this._snackErr(err, 'No se pudo dar de baja'); return; }
     finGuardar();
     const v = this._byId(this.voluntarios, id);
-    if (v) Object.assign(v, { estado: 'BAJA', fecha_baja: new Date().toISOString().slice(0, 10), token_alta: '', token_expira_en: '' });
+    if (v) Object.assign(v, { estado: 'BAJA', fecha_baja: new Date().toISOString(), token_alta: '', token_expira_en: '' });
     this._ultimoEnlaceVoluntario = null;
     this.cancelForm(this._voluntariosPageId());
     this.viewVoluntario(id);

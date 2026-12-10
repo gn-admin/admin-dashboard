@@ -112,7 +112,7 @@ async saveDonacion(e) {
     id: 'don_' + Date.now().toString(36),
     donante,
     importe,
-    fecha: document.getElementById('dn-fecha').value || new Date().toISOString().slice(0, 10),
+    fecha: document.getElementById('dn-fecha').value || new Date().toISOString(),
     notas: document.getElementById('dn-notas').value.trim()
   };
   this.donaciones.push(row);
