@@ -96,3 +96,6 @@ scripts/*
 !apps-script/SyncComun.gs
 !tests/cartel.test.js
 !tests/cartel-lote.test.js
+
+# Históricos: filtro de estado y exclusión de finalizadas en listados.
+!tests/historicos-filtro.test.js

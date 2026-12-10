@@ -161,9 +161,11 @@ const App = {
         location.hash = 'dashboard';
         return;
       }
-      // Voluntarios se abre en una única pantalla: sus vistas internas no
-      // tienen enlace propio en el menú, pero el acceso debe seguir marcado.
-      const sidebarPage = page.indexOf('voluntarios') === 0 ? 'voluntarios' : page;
+      // Cada vista interna tiene su propio enlace (Voluntarios incluido), así
+      // que se marca la ruta exacta. El padre solo se marca si esa vista no
+      // tiene enlace propio (rutas heredadas o pantallas sin entrada de menú).
+      const tieneEnlaceExacto = [...document.querySelectorAll('.sidebar-link')].some(l => l.dataset.page === page);
+      const sidebarPage = tieneEnlaceExacto ? page : (page.indexOf('voluntarios') === 0 ? 'voluntarios' : page);
       document.querySelectorAll('.sidebar-link').forEach(l => {
         const active = l.dataset.page === sidebarPage;
         l.classList.toggle('active', active);
@@ -193,7 +195,7 @@ const App = {
         'encuestas-perros': 'Pre-adopción Perros',
         'encuestas-gatos': 'Pre-adopción Gatos',
         'encuestas-acogida': 'Solicitudes de Acogida',
-        'encuestas-descartadas': 'Descartes',
+        'encuestas-descartadas': 'Históricos',
         animales: 'Animales',
         acogidas: 'Acogidas',
         'acogidas-familias': 'Familias de Acogida',

@@ -71,7 +71,9 @@ describe('Voluntarios · navegación unificada', () => {
       assert.equal(await page.evaluate(() => location.hash), '#voluntarios-formacion');
       assert.equal(await page.evaluate(() => window.__paginaCargada), 'voluntarios-formacion');
       assert.equal(await page.evaluate(() => document.getElementById('page-title').textContent), 'Voluntarios · Formación');
-      assert.equal(await page.evaluate(() => document.querySelector('.sidebar-link.active')?.dataset.page), 'voluntarios');
+      // Cada vista interna tiene enlace propio: se marca la subpágina exacta y
+      // el grupo de Voluntarios queda resaltado por `_syncSidebarGroups`.
+      assert.equal(await page.evaluate(() => document.querySelector('.sidebar-link.active')?.dataset.page), 'voluntarios-formacion');
       assert.equal(await page.evaluate(() => document.querySelector('.mas-menu-item.active')?.dataset.page), 'voluntarios');
       assert.equal(await page.evaluate(() => !!document.getElementById('page-voluntarios-curso')), false);
       assert.equal(await page.evaluate(() => !!document.getElementById('page-voluntarios-compromiso')), false);

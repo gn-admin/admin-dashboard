@@ -509,7 +509,9 @@ const API = {
   // Deploy de la web: estado de la configuración y disparo manual. El disparo
   // devuelve `{ok:false}` en vez de lanzar para poder enseñar el motivo.
   async estadoDeployWeb() {
-    try { return await this._post('web-deploy-estado', {}); }
+    // Consulta de fondo (al abrir la web y en cada reintento): no debe pintar
+    // el overlay global ni bloquear la app mientras se comprueba el deploy.
+    try { return await this._post('web-deploy-estado', {}, { sinCarga: true }); }
     catch (err) { return { status: 'error', data: null, error: (err && err.message) || 'No disponible' }; }
   },
   async dispararDeployWeb() {
