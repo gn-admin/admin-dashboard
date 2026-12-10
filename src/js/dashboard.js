@@ -424,6 +424,9 @@ const Dashboard = {
   async loadPage(page) {
     const el = document.getElementById('page-' + page);
     if (!el) return;
+    // Cambiar de pantalla no debe dejar un modal abierto encima (pasa al
+    // usar atrás/adelante del navegador con una ficha abierta).
+    try { this.closeFormModal(); } catch (e) {}
     // Fase 4: esperar perfil/rol cuando hay sesión para aplicar permisos reales.
     // El esqueleto se pinta antes de esperar: el perfil tarda 2-4 s y, si no,
     // la zona de contenido se queda en blanco todo ese rato tras el login.
@@ -2835,6 +2838,14 @@ const Dashboard = {
     }).catch(() => {});
   },
 
+  // «—» mientras la lista no ha respondido: un 0 todavía no es un dato real.
+  // Con datos cargados (de red o de caché) se pinta el valor tal cual, también 0.
+  _dashListo(key) {
+    const keys = Array.isArray(key) ? key : [key];
+    return keys.every(k => !!(this._loaded && this._loaded[k]) || !!(this._cached && this._cached[k]));
+  },
+  _dashVal(listo, valor) { return listo ? valor : '—'; },
+
   _homeDataReady() {
     const puedeEncuestas = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('encuestas') : true;
     if (!puedeEncuestas) {
@@ -3035,6 +3046,14 @@ const Dashboard = {
     const showWeb = puede('web');
     const showTesoreriaPanel = showDonaciones || showAlmacen || (isAdmin && (showDonaciones || showAlmacen || showReportes));
     const encuestasCargando = showEncuestas && this._encuestasDelHomePendientes();
+    const listoAnimales = this._dashListo('animales');
+    const listoFamilias = this._dashListo('familias');
+    const listoRecordatorios = this._dashListo('recordatorios');
+    const listoContratos = this._dashListo('contratos');
+    const listoApadrinamientos = this._dashListo('apadrinamientos');
+    const listoSocios = this._dashListo('socios');
+    const listoVoluntarios = this._dashListo('voluntarios');
+    const listoFinanzas = this._dashListo(['donaciones', 'gastos']);
 
     const all = Object.entries(this.responses || {}).filter(([k]) => k !== 'voluntariado-solicitud').flatMap(([,v]) => v || []);
     const activas = all.filter(r => { const e = this.getEstado(r.id, r._surveyId); return e !== 'descartada' && e !== 'finalizada'; });
@@ -3075,21 +3094,22 @@ const Dashboard = {
     const dAdop = this._deltaInfo(adopMes.cur, adopMes.prev);
     const euro = n => this._eur(n);
 
+    const clsVencidos = listoRecordatorios && vencidos ? ' dash-hero-stat-value--alert' : '';
     const heroStats = [];
     if (showEncuestas) {
       heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${encuestasCargando ? '—' : pendientes}</span><span class="dash-hero-stat-label">Pendientes</span></div>`);
       heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${encuestasCargando ? '—' : enProceso}</span><span class="dash-hero-stat-label">En proceso</span></div>`);
     }
     if (showAnimales) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${enAcogida}</span><span class="dash-hero-stat-label">En acogida</span></div>`);
+      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida)}</span><span class="dash-hero-stat-label">En acogida</span></div>`);
     }
     if (isAdmin) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value${vencidos ? ' dash-hero-stat-value--alert' : ''}">${vencidos}</span><span class="dash-hero-stat-label">Vencidos</span></div>`);
+      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsVencidos}">${this._dashVal(listoRecordatorios, vencidos)}</span><span class="dash-hero-stat-label">Vencidos</span></div>`);
     } else if (isCoord) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${adopMes.cur}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`);
+      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoContratos, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`);
     }
     if (!heroStats.length) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${(this.animales || []).length}</span><span class="dash-hero-stat-label">Animales</span></div>`);
+      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, (this.animales || []).length)}</span><span class="dash-hero-stat-label">Animales</span></div>`);
     }
 
     const heroBtns = [];
@@ -3112,33 +3132,33 @@ const Dashboard = {
     if (showAnimales || showAcogidas) {
       kpis.push(`<button type="button" class="dash-kpi" data-action="${showAnimales ? 'goAnimalesEnAcogida' : 'goHash'}" data-arg0="${showAcogidas ? 'acogidas-activas' : 'animales'}">
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.heart}</span><span class="dash-delta flat">en casa</span></span>
-          <span class="dash-kpi-value">${enAcogida}</span>
+          <span class="dash-kpi-value">${this._dashVal(listoAnimales, enAcogida)}</span>
           <span class="dash-kpi-label">Animales en acogida</span>
-          <span class="dash-kpi-foot">${showAcogidas ? `${familiasLibres} familias libres` : 'Seguimiento'}</span>
+          <span class="dash-kpi-foot">${showAcogidas ? `${this._dashVal(listoFamilias, familiasLibres)} familias libres` : 'Seguimiento'}</span>
         </button>`);
     }
     if (showAdopciones) {
       kpis.push(`<button type="button" class="dash-kpi" data-action="goHash" data-arg0="adopciones">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.checkCircle}</span><span class="dash-delta ${dAdop.cls}">${dAdop.text}</span></span>
-          <span class="dash-kpi-value">${adopMes.cur}</span>
+          <span class="dash-kpi-value">${this._dashVal(listoContratos, adopMes.cur)}</span>
           <span class="dash-kpi-label">Adopciones este mes</span>
-          <span class="dash-kpi-foot">${adopMes.prev} el mes pasado</span>
+          <span class="dash-kpi-foot">${listoContratos ? adopMes.prev + ' el mes pasado' : '—'}</span>
         </button>`);
     }
     if (showSocios) {
       kpis.push(`<button type="button" class="dash-kpi" data-action="goHash" data-arg0="socios">
-          <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.users}</span><span class="dash-delta ${cuotasPend ? 'down' : 'up'}">${cuotasPend ? cuotasPend + ' pendientes' : 'al día'}</span></span>
-          <span class="dash-kpi-value">${apadActivos.length}</span>
+          <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.users}</span><span class="dash-delta ${!listoSocios ? 'flat' : (cuotasPend ? 'down' : (apadActivos.length ? 'up' : 'flat'))}">${listoSocios ? (cuotasPend ? cuotasPend + ' pendientes' : (apadActivos.length ? 'al día' : 'sin altas')) : '—'}</span></span>
+          <span class="dash-kpi-value">${this._dashVal(listoApadrinamientos, apadActivos.length)}</span>
           <span class="dash-kpi-label">Apadrinamientos activos</span>
-          <span class="dash-kpi-foot">${euro(apadEuros)} / mes</span>
+          <span class="dash-kpi-foot">${listoApadrinamientos ? euro(apadEuros) + ' / mes' : '—'}</span>
         </button>`);
     }
     if (showDonaciones && !showSocios && !showAdopciones && !showEncuestas) {
       kpis.push(`<button type="button" class="dash-kpi" data-action="goHash" data-arg0="donaciones">
-          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.trendingUp}</span><span class="dash-delta ${balance >= 0 ? 'up' : 'down'}">${balance >= 0 ? 'positivo' : 'negativo'}</span></span>
-          <span class="dash-kpi-value">${euro(donMes.cur)}</span>
+          <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.trendingUp}</span><span class="dash-delta ${!listoFinanzas ? 'flat' : (balance >= 0 ? 'up' : 'down')}">${listoFinanzas ? (balance >= 0 ? 'positivo' : 'negativo') : '—'}</span></span>
+          <span class="dash-kpi-value">${this._dashVal(listoFinanzas, euro(donMes.cur))}</span>
           <span class="dash-kpi-label">Donaciones este mes</span>
-          <span class="dash-kpi-foot">Balance ${euro(balance)}</span>
+          <span class="dash-kpi-foot">${listoFinanzas ? 'Balance ' + euro(balance) : 'Balance —'}</span>
         </button>`);
     }
 
@@ -3224,12 +3244,12 @@ const Dashboard = {
             </div>
           </header>
           <div class="dash-money">
-            ${showSocios ? `<a class="dash-money-row" href="#socios" style="text-decoration:none;color:inherit"><span class="dash-money-label">Socios activos</span><span class="dash-money-value">${sociosActivos}</span></a>
-            <a class="dash-money-row" href="#socios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes de socio</span><span class="dash-money-value ${sociosSolicitudes ? 'dash-money-value--neg' : ''}">${sociosSolicitudes}</span></a>
-            <div class="dash-money-row"><span class="dash-money-label">Cuotas pendientes</span><span class="dash-money-value ${cuotasPend ? 'dash-money-value--neg' : 'dash-money-value--pos'}">${cuotasPend}</span></div>` : ''}
+            ${showSocios ? `<a class="dash-money-row" href="#socios" style="text-decoration:none;color:inherit"><span class="dash-money-label">Socios activos</span><span class="dash-money-value">${this._dashVal(listoSocios, sociosActivos)}</span></a>
+            <a class="dash-money-row" href="#socios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes de socio</span><span class="dash-money-value ${sociosSolicitudes ? 'dash-money-value--neg' : ''}">${this._dashVal(listoSocios, sociosSolicitudes)}</span></a>
+            <div class="dash-money-row"><span class="dash-money-label">Cuotas pendientes</span><span class="dash-money-value ${cuotasPend ? 'dash-money-value--neg' : 'dash-money-value--pos'}">${this._dashVal(listoSocios, cuotasPend)}</span></div>` : ''}
             ${showVoluntarios ? `<a class="dash-money-row" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes voluntariado</span><span class="dash-money-value ${volsSolicitudesPend ? 'dash-money-value--neg' : ''}">${encuestasCargando ? '—' : volsSolicitudesPend}</span></a>
-            <a class="dash-money-row" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en formación</span><span class="dash-money-value">${volsFormacion}</span></a>
-            <a class="dash-money-row" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios activos</span><span class="dash-money-value dash-money-value--pos">${volsActivos}</span></a>` : ''}
+            <a class="dash-money-row" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en formación</span><span class="dash-money-value">${this._dashVal(listoVoluntarios, volsFormacion)}</span></a>
+            <a class="dash-money-row" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios activos</span><span class="dash-money-value dash-money-value--pos">${this._dashVal(listoVoluntarios, volsActivos)}</span></a>` : ''}
           </div>
         </section>` : ''}
 
@@ -3263,9 +3283,9 @@ const Dashboard = {
             </div>
           </header>
           <div class="dash-money">
-            ${showDonaciones ? `<div class="dash-money-row"><span class="dash-money-label">Donaciones</span><span class="dash-money-value dash-money-value--pos">${euro(donMes.cur)}</span></div>` : ''}
-            ${(showDonaciones || isAdmin) ? `<div class="dash-money-row"><span class="dash-money-label">Gastos</span><span class="dash-money-value dash-money-value--neg">${euro(gastoMes.cur)}</span></div>` : ''}
-            ${(showDonaciones || isAdmin) ? `<div class="dash-money-row dash-money-row--total"><span class="dash-money-label">Balance</span><span class="dash-money-value ${balance >= 0 ? 'dash-money-value--pos' : 'dash-money-value--neg'}">${euro(balance)}</span></div>` : (!showDonaciones && showAlmacen ? `<div class="dash-money-row"><span class="dash-money-label">Acceso</span><span class="dash-money-value">Almacén disponible</span></div>` : '')}
+            ${showDonaciones ? `<div class="dash-money-row"><span class="dash-money-label">Donaciones</span><span class="dash-money-value dash-money-value--pos">${this._dashVal(listoFinanzas, euro(donMes.cur))}</span></div>` : ''}
+            ${(showDonaciones || isAdmin) ? `<div class="dash-money-row"><span class="dash-money-label">Gastos</span><span class="dash-money-value dash-money-value--neg">${this._dashVal(listoFinanzas, euro(gastoMes.cur))}</span></div>` : ''}
+            ${(showDonaciones || isAdmin) ? `<div class="dash-money-row dash-money-row--total"><span class="dash-money-label">Balance</span><span class="dash-money-value ${balance >= 0 ? 'dash-money-value--pos' : 'dash-money-value--neg'}">${this._dashVal(listoFinanzas, euro(balance))}</span></div>` : (!showDonaciones && showAlmacen ? `<div class="dash-money-row"><span class="dash-money-label">Acceso</span><span class="dash-money-value">Almacén disponible</span></div>` : '')}
           </div>
           ${quickLinks.length ? `<div class="dash-quick">${quickLinks.join('')}</div>` : ''}
         </section>` : (quickLinks.length ? `<section class="dash-panel dash-panel--full">
@@ -3283,10 +3303,11 @@ const Dashboard = {
   // ==================== DASHBOARD POR ROL ====================
   // Cada rol tiene su propia composicion. No es el dashboard de admin con
   // secciones ocultas: cambian el hero, los indicadores y los paneles.
-  _homeKpi(href, icono, tono, valor, etiqueta, pie) {
+  _homeKpi(href, icono, tono, valor, etiqueta, pie, listo) {
+    const v = listo === false ? '—' : (valor == null ? 0 : valor);
     return `<a class="dash-kpi" href="#${this._esc(href)}">
       <span class="dash-kpi-top"><span class="dash-kpi-icon ${tono || 'green'}">${icono || Icons.clipboard}</span></span>
-      <span class="dash-kpi-value">${this._esc(String(valor == null ? 0 : valor))}</span>
+      <span class="dash-kpi-value">${this._esc(String(v))}</span>
       <span class="dash-kpi-label">${this._esc(etiqueta || '')}</span>
       <span class="dash-kpi-foot">${this._esc(pie || '')}</span>
     </a>`;
@@ -3395,18 +3416,25 @@ const Dashboard = {
     const tareas = (this.recordatorios || []).filter(r => !r.hecho);
     const vencidos = tareas.filter(r => (this._diasHasta(r.fecha) ?? 99) < 0).length;
     const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
+    const encuestasCargando = this._encuestasDelHomePendientes();
+    const listoAnimales = this._dashListo('animales');
+    const listoFamilias = this._dashListo('familias');
+    const listoRecordatorios = this._dashListo('recordatorios');
+    const listoContratos = this._dashListo('contratos');
     const prioridad = [...animales.filter(a => this._esPrioritario(a)), ...enAcogida];
+    const clsPendientes = !encuestasCargando && pendientes ? ' dash-hero-stat-value--alert' : '';
+    const clsVencidos = listoRecordatorios && vencidos ? ' dash-hero-stat-value--alert' : '';
     const avisosAdopcion = this._adopcionAvisos(5);
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     el.innerHTML = this._homeShell({
       rol: 'coordinador', eyebrow: 'Coordinación', nombre,
-      sub: `${fecha} · ${pendientes} ${pendientes === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'} y ${vencidos} ${vencidos === 1 ? 'vencimiento por revisar' : 'vencimientos por revisar'}`,
+      sub: `${fecha} · ${this._dashVal(!encuestasCargando, pendientes)} ${pendientes === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'} y ${this._dashVal(listoRecordatorios, vencidos)} ${vencidos === 1 ? 'vencimiento por revisar' : 'vencimientos por revisar'}`,
       stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${pendientes ? ' dash-hero-stat-value--alert' : ''}">${pendientes}</span><span class="dash-hero-stat-label">Pendientes</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${enAcogida.length}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${adopMes.cur}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${vencidos ? ' dash-hero-stat-value--alert' : ''}">${vencidos}</span><span class="dash-hero-stat-label">Vencidos</span></div>`
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsPendientes}">${this._dashVal(!encuestasCargando, pendientes)}</span><span class="dash-hero-stat-label">Pendientes</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoContratos, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsVencidos}">${this._dashVal(listoRecordatorios, vencidos)}</span><span class="dash-hero-stat-label">Vencidos</span></div>`
       ],
       actions: [
         `<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`,
@@ -3414,10 +3442,10 @@ const Dashboard = {
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw || Icons.heart} Animales</a>`
       ],
       kpis: [
-        this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Solicitudes pendientes', `${enProceso} en proceso`),
-        this._homeKpi('acogidas-activas', Icons.home, 'blue', enAcogida.length, 'Animales en acogida', `${familiasLibres} familias libres`),
-        this._homeKpi('adopciones', Icons.checkCircle, 'green', adopMes.cur, 'Adopciones este mes', `${adopMes.prev} el mes pasado`),
-        this._homeKpi('actividad', Icons.alertTriangle, vencidos ? 'orange' : 'green', vencidos, 'Tareas vencidas', `${tareas.length} ${tareas.length === 1 ? 'abierta' : 'abiertas'}`)
+        this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Solicitudes pendientes', !encuestasCargando ? `${enProceso} en proceso` : '—', !encuestasCargando),
+        this._homeKpi('acogidas-activas', Icons.home, 'blue', enAcogida.length, 'Animales en acogida', `${this._dashVal(listoFamilias, familiasLibres)} familias libres`, listoAnimales),
+        this._homeKpi('adopciones', Icons.checkCircle, 'green', adopMes.cur, 'Adopciones este mes', listoContratos ? `${adopMes.prev} el mes pasado` : '—', listoContratos),
+        this._homeKpi('actividad', Icons.alertTriangle, vencidos ? 'orange' : 'green', vencidos, 'Tareas vencidas', listoRecordatorios ? `${tareas.length} ${tareas.length === 1 ? 'abierta' : 'abiertas'}` : '—', listoRecordatorios)
       ],
       panels: [
         this._homePanel({ title: 'Cola de trabajo', sub: 'Solicitudes y vencimientos que requieren acción', body: this._accionListHtml(), wide: true }),
@@ -3444,16 +3472,19 @@ const Dashboard = {
     const urgentes = animales.filter(a => this._esPrioritario(a));
     const tareas = (this.recordatorios || []).filter(r => !r.hecho);
     const vencidos = tareas.filter(r => (this._diasHasta(r.fecha) ?? 99) < 0).length;
+    const listoAnimales = this._dashListo('animales');
+    const listoRecordatorios = this._dashListo('recordatorios');
+    const clsTareas = listoRecordatorios && vencidos ? ' dash-hero-stat-value--alert' : '';
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     el.innerHTML = this._homeShell({
       rol: 'voluntario', eyebrow: 'Voluntariado', nombre,
-      sub: `${fecha} · ${urgentes.length} ${urgentes.length === 1 ? 'urgente' : 'urgentes'} y ${tareas.length} ${tareas.length === 1 ? 'tarea abierta' : 'tareas abiertas'}`,
+      sub: `${fecha} · ${this._dashVal(listoAnimales, urgentes.length)} ${urgentes.length === 1 ? 'urgente' : 'urgentes'} y ${this._dashVal(listoRecordatorios, tareas.length)} ${tareas.length === 1 ? 'tarea abierta' : 'tareas abiertas'}`,
       stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${urgentes.length ? ' dash-hero-stat-value--alert' : ''}">${urgentes.length}</span><span class="dash-hero-stat-label">Urgentes</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${enAcogida.length}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${disponibles.length}</span><span class="dash-hero-stat-label">Disponibles</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${vencidos ? ' dash-hero-stat-value--alert' : ''}">${tareas.length}</span><span class="dash-hero-stat-label">Tareas</span></div>`
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${listoAnimales && urgentes.length ? ' dash-hero-stat-value--alert' : ''}">${this._dashVal(listoAnimales, urgentes.length)}</span><span class="dash-hero-stat-label">Urgentes</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, disponibles.length)}</span><span class="dash-hero-stat-label">Disponibles</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsTareas}">${this._dashVal(listoRecordatorios, tareas.length)}</span><span class="dash-hero-stat-label">Tareas</span></div>`
       ],
       actions: [
         `<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Ver animales</a>`,
@@ -3461,10 +3492,10 @@ const Dashboard = {
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#reportes">${Icons.barChart} Reportes</a>`
       ],
       kpis: [
-        this._homeKpi('animales', Icons.heart, 'blue', enAcogida.length, 'Animales en acogida', `${disponibles.length} disponibles`),
-        this._homeKpi('animales', Icons.alertTriangle, 'orange', urgentes.length, 'Urgentes', 'Prioridad de acogida'),
-        this._homeKpi('actividad', Icons.activity, 'green', tareas.length, 'Tareas abiertas', `${vencidos} ${vencidos === 1 ? 'vencida' : 'vencidas'}`),
-        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', animales.length, 'Animales en el refugio', 'Fichas activas')
+        this._homeKpi('animales', Icons.heart, 'blue', enAcogida.length, 'Animales en acogida', `${this._dashVal(listoAnimales, disponibles.length)} disponibles`, listoAnimales),
+        this._homeKpi('animales', Icons.alertTriangle, 'orange', urgentes.length, 'Urgentes', 'Prioridad de acogida', listoAnimales),
+        this._homeKpi('actividad', Icons.activity, 'green', tareas.length, 'Tareas abiertas', listoRecordatorios ? `${vencidos} ${vencidos === 1 ? 'vencida' : 'vencidas'}` : '—', listoRecordatorios),
+        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', animales.length, 'Animales en el refugio', 'Fichas activas', listoAnimales)
       ],
       panels: [
         this._homePanel({ title: 'Prioridad de hoy', sub: 'Urgentes y animales en acogida', body: this._homeAnimalList([...urgentes, ...enAcogida]), wide: true }),
@@ -3483,16 +3514,20 @@ const Dashboard = {
     const gastoMes = this._sumaMes(this.gastos, g => g.fecha, g => g.importe);
     const balance = donMes.cur - gastoMes.cur;
     const bajo = (this.inventario || []).filter(it => this._bajoStock(it));
+    const listoFinanzas = this._dashListo(['donaciones', 'gastos']);
+    const listoInventario = this._dashListo('inventario');
+    const clsBalance = listoFinanzas && balance < 0 ? ' dash-hero-stat-value--alert' : '';
+    const clsBajo = listoInventario && bajo.length ? ' dash-hero-stat-value--alert' : '';
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     el.innerHTML = this._homeShell({
       rol: 'tesoreria', eyebrow: 'Tesorería', nombre,
-      sub: `${fecha} · ${this._eur(donMes.cur)} donados y ${this._eur(gastoMes.cur)} gastados este mes`,
+      sub: `${fecha} · ${this._dashVal(listoFinanzas, this._eur(donMes.cur))} donados y ${this._dashVal(listoFinanzas, this._eur(gastoMes.cur))} gastados este mes`,
       stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._esc(this._eur(donMes.cur))}</span><span class="dash-hero-stat-label">Donado</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._esc(this._eur(gastoMes.cur))}</span><span class="dash-hero-stat-label">Gastado</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${balance < 0 ? ' dash-hero-stat-value--alert' : ''}">${this._esc(this._eur(balance))}</span><span class="dash-hero-stat-label">Balance</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${bajo.length ? ' dash-hero-stat-value--alert' : ''}">${bajo.length}</span><span class="dash-hero-stat-label">Bajo mínimo</span></div>`
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoFinanzas, this._esc(this._eur(donMes.cur)))}</span><span class="dash-hero-stat-label">Donado</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoFinanzas, this._esc(this._eur(gastoMes.cur)))}</span><span class="dash-hero-stat-label">Gastado</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsBalance}">${this._dashVal(listoFinanzas, this._esc(this._eur(balance)))}</span><span class="dash-hero-stat-label">Balance</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsBajo}">${this._dashVal(listoInventario, bajo.length)}</span><span class="dash-hero-stat-label">Bajo mínimo</span></div>`
       ],
       actions: [
         `<a class="dash-hero-btn" href="#donaciones">${Icons.trendingUp} Donaciones</a>`,
@@ -3500,10 +3535,10 @@ const Dashboard = {
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#actividad">${Icons.activity} Actividad</a>`
       ],
       kpis: [
-        this._homeKpi('donaciones', Icons.trendingUp, 'green', this._eur(donMes.cur), 'Donaciones este mes', `${donMes.prev.toFixed(2)} € el mes pasado`),
-        this._homeKpi('donaciones', Icons.trendingUp, 'orange', this._eur(gastoMes.cur), 'Gastos este mes', `${gastoMes.prev.toFixed(2)} € el mes pasado`),
-        this._homeKpi('donaciones', Icons.trendingUp, balance >= 0 ? 'green' : 'orange', this._eur(balance), 'Balance del mes', balance >= 0 ? 'Positivo' : 'Negativo'),
-        this._homeKpi('almacen', Icons.box, bajo.length ? 'orange' : 'green', bajo.length, 'Artículos bajo mínimo', `${(this.inventario || []).length} ${(this.inventario || []).length === 1 ? 'artículo' : 'artículos'} en total`)
+        this._homeKpi('donaciones', Icons.trendingUp, 'green', this._eur(donMes.cur), 'Donaciones este mes', listoFinanzas ? `${donMes.prev.toFixed(2)} € el mes pasado` : '—', listoFinanzas),
+        this._homeKpi('donaciones', Icons.trendingUp, 'orange', this._eur(gastoMes.cur), 'Gastos este mes', listoFinanzas ? `${gastoMes.prev.toFixed(2)} € el mes pasado` : '—', listoFinanzas),
+        this._homeKpi('donaciones', Icons.trendingUp, balance >= 0 ? 'green' : 'orange', this._eur(balance), 'Balance del mes', listoFinanzas ? (balance >= 0 ? 'Positivo' : 'Negativo') : '—', listoFinanzas),
+        this._homeKpi('almacen', Icons.box, bajo.length ? 'orange' : 'green', bajo.length, 'Artículos bajo mínimo', listoInventario ? `${(this.inventario || []).length} ${(this.inventario || []).length === 1 ? 'artículo' : 'artículos'} en total` : '—', listoInventario)
       ],
       panels: [
         this._homePanel({ title: 'Movimientos recientes', sub: 'Donaciones y gastos', body: this._homeFinanceList(7), wide: true }),
@@ -3522,23 +3557,24 @@ const Dashboard = {
     const disponibles = animales.filter(a => a.estado === 'disponible');
     const enAcogida = this._animalesEnAcogida();
     const adoptados = animales.filter(a => a.estado === 'adoptado');
+    const listoAnimales = this._dashListo('animales');
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     el.innerHTML = this._homeShell({
       rol: 'consulta', eyebrow: 'Consulta', nombre,
       sub: `${fecha} · Catálogo en solo lectura. Puedes consultar fichas, no editarlas.`,
       stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${animales.length}</span><span class="dash-hero-stat-label">Animales</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${disponibles.length}</span><span class="dash-hero-stat-label">Disponibles</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${enAcogida.length}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${adoptados.length}</span><span class="dash-hero-stat-label">Adoptados</span></div>`
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, animales.length)}</span><span class="dash-hero-stat-label">Animales</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, disponibles.length)}</span><span class="dash-hero-stat-label">Disponibles</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, adoptados.length)}</span><span class="dash-hero-stat-label">Adoptados</span></div>`
       ],
       actions: [`<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Ver animales</a>`],
       kpis: [
-        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', animales.length, 'Fichas de animales', 'Catálogo completo'),
-        this._homeKpi('animales', Icons.checkCircle, 'green', disponibles.length, 'Disponibles', 'Buscan hogar'),
-        this._homeKpi('animales', Icons.home, 'blue', enAcogida.length, 'En acogida', 'Seguimiento temporal'),
-        this._homeKpi('animales', Icons.heart, 'orange', adoptados.length, 'Adoptados', 'Con su familia')
+        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', animales.length, 'Fichas de animales', 'Catálogo completo', listoAnimales),
+        this._homeKpi('animales', Icons.checkCircle, 'green', disponibles.length, 'Disponibles', 'Buscan hogar', listoAnimales),
+        this._homeKpi('animales', Icons.home, 'blue', enAcogida.length, 'En acogida', 'Seguimiento temporal', listoAnimales),
+        this._homeKpi('animales', Icons.heart, 'orange', adoptados.length, 'Adoptados', 'Con su familia', listoAnimales)
       ],
       panels: [
         this._homePanel({ title: 'Fichas disponibles', sub: 'Animales que buscan hogar', body: this._homeConsultaGrid(6), full: true }),
@@ -7522,13 +7558,14 @@ const Dashboard = {
     filtered = this._ordenaUrgentes(filtered);
     const { bloques, sueltos } = this._bloquesDeGrupo(filtered);
     const tarjeta = (a, enBloque) => `
-          <div class="animal-card" role="button" tabindex="0" data-action="viewAnimal" data-arg0="${a.id}">
+          <div class="animal-card">
+            <button type="button" class="animal-card-hit" data-action="viewAnimal" data-arg0="${a.id}" aria-label="Abrir ficha de ${this._esc(a.nombre || 'animal')}"></button>
             ${this._fotoSrc(a) ? `<div class="animal-card-img"><img loading="lazy" src="${this._esc(this._fotoSrc(a, 'w200'))}" alt="${this._esc(a.nombre)}" style="width:100%;height:100%;object-fit:cover"></div>` : `<div class="animal-card-img" style="display:flex;align-items:center;justify-content:center;background:${a.especie==='Perro'?'var(--primary-lighter)':'var(--info-light)'};color:${a.especie==='Perro'?'var(--primary-hover)':'var(--info)'}">${a.especie==='Perro'?Icons.dog:(a.especie==='Gato'?Icons.cat:Icons.paw)}</div>`}
             <div class="animal-card-body">
               <div class="animal-card-name">${this._esc(a.nombre)}</div>
               <div class="animal-card-breed">${this._meta(a.raza, a.edad, a.sexo)}</div>
               <div class="animal-card-pills">${this._esAyuntamiento(a)?`<span class="origen-badge" title="Procede del Ayuntamiento de Irun" aria-label="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>`:''}${this._esAyuntamiento(a)&&a.referencia?`<span class="ref-badge" title="N.º de referencia del Ayuntamiento de Irun" aria-label="Referencia ${this._esc(a.referencia)}">Ref. ${this._esc(a.referencia)}</span>`:''}${this._esPrioritario(a)?`<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>`:''}<span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span></div>
-              ${(!enBloque && a.grupo && a.grupo_id)?`<div class="animal-group-badge" role="button" tabindex="0" style="cursor:pointer" data-action="viewGrupo" data-arg0="${a.grupo_id}" data-stop-propagation="1" title="Ver grupo">${Icons.users} ${this._esc(a.grupo)} · ${this._grupoSize(a.grupo_id)}</div>`:''}
+              ${(!enBloque && a.grupo && a.grupo_id)?`<button type="button" class="animal-group-badge" data-action="viewGrupo" data-arg0="${a.grupo_id}" title="Ver grupo">${Icons.users} ${this._esc(a.grupo)} · ${this._grupoSize(a.grupo_id)}</button>`:''}
             </div>
           </div>`;
     const bloquesHtml = bloques.map(b => `
@@ -18906,7 +18943,7 @@ const Dashboard = {
       const descartadas = list.filter(r => this.getEstado(r.id, s.id) === 'descartada').length;
       const finalizadas = list.filter(r => this.getEstado(r.id, s.id) === 'finalizada').length;
       const vivas = list.length - descartadas - finalizadas;
-      return `<div class="detail-field"><div class="detail-question">${this._esc(s.name || s.id)}</div><div class="detail-answer"><b>${vivas}</b> vivas de ${list.length} · ${chips || '<span style="color:var(--gray-400)">sin respuestas</span>'}</div></div>`;
+      return `<div class="detail-field"><div class="detail-question">${this._esc(s.name || s.id)}</div><div class="detail-answer"><b>${list.length}</b> respuestas · <b>${vivas}</b> activas · ${chips || '<span style="color:var(--gray-400)">sin respuestas</span>'}</div></div>`;
     }).join('');
 
     const acog = (this.acogidas || []);

@@ -443,6 +443,12 @@ const Web = {
     if (!id) throw new Error((res && res.error) || 'No se pudo guardar el borrador');
     // El formulario sigue abierto: enlázalo al id nuevo para el guardado final.
     if (accion === 'saveWebEvento') form.setAttribute('data-sarg0', id);
+    // El borrador ya cambió la versión: el guardado final debe usar la nueva.
+    const nuevaVersion = res && res.data && res.data.version;
+    if (nuevaVersion) {
+      const oculto = form.querySelector('input[type="hidden"][id$="-version"]');
+      if (oculto) oculto.value = nuevaVersion;
+    }
     const btn = form.querySelector('[data-action="aplicarAjustePortadaWeb"]');
     if (btn) btn.setAttribute('data-arg1', id);
     const uploads = form.querySelectorAll('[data-carg2]');
@@ -532,6 +538,223 @@ const Web = {
 
   // ==================== ACCIONES DE UI (desde Dashboard) ====================
 
+  // ==================== CACHÉ LOCAL Y BORRADORES ====================
+  // El contenido del gestor es público; guardarlo en el navegador permite
+  // pintar el listado al instante y revalidar después. Se borra al cerrar
+  // sesión porque usa el prefijo `gn_cache_` (Auth._clearUserData).
+  _cacheClave: 'gn_cache_web_cms_v1',
+  _cacheMaxMs: 5 * 60 * 1000,
+  _cacheMaxChars: 1500000,
+
+  _cacheLeer() {
+    try {
+      const raw = localStorage.getItem(this._cacheClave);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || !o.t || (Date.now() - o.t) > this._cacheMaxMs) return null;
+      return o;
+    } catch (e) { return null; }
+  },
+
+  _cacheGuardar() {
+    try {
+      const datos = {
+        t: Date.now(),
+        resumen: this.resumen || null,
+        animales: this.animales || [],
+        eventos: this.eventos || [],
+        grupos: this.grupos || [],
+        paginacion: this.paginacionAnimales || null,
+        filtroServidor: !!this._filtroServidor
+      };
+      const json = JSON.stringify(datos);
+      if (json.length > this._cacheMaxChars) return;
+      localStorage.setItem(this._cacheClave, json);
+    } catch (e) { /* sin espacio o modo privado: se sigue sin caché */ }
+  },
+
+  _cacheLimpiar() {
+    try { localStorage.removeItem(this._cacheClave); } catch (e) {}
+  },
+
+  /** Refresco instantáneo entre pestañas del mismo navegador. */
+  _initCanal() {
+    if (this._canal || typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+    try {
+      this._canal = new BroadcastChannel('gn-web-cms');
+      this._canal.onmessage = (ev) => {
+        if (!ev.data || ev.data.tipo !== 'guardado') return;
+        if (this._refrescoSyncBloqueado()) return;
+        this._cacheLimpiar();
+        this.refrescarDesdeSync();
+      };
+    } catch (e) { this._canal = null; }
+  },
+
+  _avisarGuardado() {
+    this._cacheLimpiar();
+    try { if (this._canal) this._canal.postMessage({ tipo: 'guardado', t: Date.now() }); } catch (e) {}
+  },
+
+  // Un borrador por formulario. Al reabrir se ofrece restaurarlo; el guardado
+  // correcto lo borra. La clave usa `gn_cache_` para limpiarse al cerrar sesión.
+  _claveBorrador(form) {
+    const accion = (form && form.getAttribute('data-submit')) || 'web';
+    const id = (form && form.getAttribute('data-sarg0')) || 'nuevo';
+    return 'gn_cache_web_draft_' + accion + '_' + id;
+  },
+
+  _serializarFormulario(form) {
+    const out = {};
+    if (!form) return out;
+    form.querySelectorAll('input,select,textarea').forEach((el) => {
+      if (!el.id || el.type === 'file') return;
+      out[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : String(el.value || '');
+    });
+    return out;
+  },
+
+  _borradorDifiere(a, b) {
+    const claves = Object.keys(a || {});
+    for (let i = 0; i < claves.length; i++) {
+      const k = claves[i];
+      if (String((a || {})[k]) !== String((b || {})[k])) return true;
+    }
+    return false;
+  },
+
+  _initBorradorFormulario() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const form = document.querySelector('#form-body form');
+    if (!form || form.dataset.borradorInit === '1') return;
+    form.dataset.borradorInit = '1';
+    this._borradorForm = form;
+    this._borradorClaveActual = this._claveBorrador(form);
+    this._borradorBase = this._serializarFormulario(form);
+    this._borradorPendiente = null;
+    this._initContadores(form);
+    try {
+      const raw = localStorage.getItem(this._borradorClaveActual);
+      const guardado = raw ? JSON.parse(raw) : null;
+      if (guardado && guardado.datos && this._borradorDifiere(guardado.datos, this._borradorBase)) {
+        this._mostrarBannerBorrador(form, guardado);
+      }
+    } catch (e) {}
+    const auto = () => {
+      clearTimeout(this._borradorTimer);
+      this._borradorTimer = setTimeout(() => this._guardarBorrador(), 900);
+    };
+    form.addEventListener('input', auto);
+    form.addEventListener('change', auto);
+  },
+
+  _guardarBorrador() {
+    const form = this._borradorForm;
+    const clave = this._borradorClaveActual;
+    if (!form || !clave || !form.isConnected) return;
+    const datos = this._serializarFormulario(form);
+    if (!this._borradorDifiere(datos, this._borradorBase)) {
+      try { localStorage.removeItem(clave); } catch (e) {}
+      return;
+    }
+    try { localStorage.setItem(clave, JSON.stringify({ t: Date.now(), datos })); } catch (e) {}
+  },
+
+  _limpiarBorrador() {
+    clearTimeout(this._borradorTimer);
+    this._borradorTimer = null;
+    if (this._borradorClaveActual) { try { localStorage.removeItem(this._borradorClaveActual); } catch (e) {} }
+    this._borradorPendiente = null;
+    this._quitarBannerBorrador();
+  },
+
+  _haceTexto(ts) {
+    const min = Math.max(0, Math.round((Date.now() - Number(ts || 0)) / 60000));
+    if (min < 1) return 'hace menos de un minuto';
+    if (min === 1) return 'hace 1 minuto';
+    if (min < 60) return 'hace ' + min + ' minutos';
+    const h = Math.round(min / 60);
+    return h === 1 ? 'hace 1 hora' : 'hace ' + h + ' horas';
+  },
+
+  _mostrarBannerBorrador(form, guardado) {
+    this._quitarBannerBorrador();
+    this._borradorPendiente = guardado;
+    const div = document.createElement('div');
+    div.className = 'web-draft-banner';
+    div.id = 'web-draft-banner';
+    div.innerHTML = '<span>Hay un borrador sin guardar (' + this._esc(this._haceTexto(guardado.t)) + ').</span>' +
+      '<div><button type="button" class="btn btn-sm btn-primary" data-borrador="restaurar">Restaurar</button>' +
+      '<button type="button" class="btn btn-sm btn-outline-green" data-borrador="descartar">Descartar</button></div>';
+    form.insertBefore(div, form.firstChild);
+    div.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-borrador]');
+      if (!b) return;
+      if (b.getAttribute('data-borrador') === 'restaurar') this._restaurarBorrador();
+      else this._descartarBorrador();
+    });
+  },
+
+  _quitarBannerBorrador() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const el = document.getElementById('web-draft-banner');
+    if (el) el.remove();
+  },
+
+  _restaurarBorrador() {
+    const form = this._borradorForm;
+    const b = this._borradorPendiente;
+    if (!form || !b || !b.datos) { this._quitarBannerBorrador(); return; }
+    Object.keys(b.datos).forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || !form.contains(el)) return;
+      if (el.type === 'checkbox' || el.type === 'radio') el.checked = b.datos[id] === '1';
+      else el.value = b.datos[id];
+    });
+    form.querySelectorAll('[data-html-editor]').forEach((ed) => {
+      const surface = ed.querySelector('.html-editor-surface');
+      const source = ed.querySelector('.html-editor-source');
+      if (surface && source) surface.innerHTML = source.value;
+    });
+    form.querySelectorAll('[maxlength]').forEach((el) => this._pintarContador(el));
+    this._borradorPendiente = null;
+    this._quitarBannerBorrador();
+    this._snack('Borrador restaurado. Revisa los cambios y guarda.');
+  },
+
+  _descartarBorrador() {
+    if (this._borradorClaveActual) { try { localStorage.removeItem(this._borradorClaveActual); } catch (e) {} }
+    this._borradorPendiente = null;
+    this._quitarBannerBorrador();
+  },
+
+  /** Contador bajo cada campo con `maxlength` (títulos y metadatos SEO). */
+  _initContadores(form) {
+    if (!form || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    form.querySelectorAll('[maxlength]').forEach((el) => {
+      if (!el.id) return;
+      const max = Number(el.getAttribute('maxlength'));
+      if (!max) return;
+      const p = document.createElement('p');
+      p.className = 'web-contador';
+      p.setAttribute('data-contador', el.id);
+      el.insertAdjacentElement('afterend', p);
+      el.addEventListener('input', () => this._pintarContador(el));
+      this._pintarContador(el);
+    });
+  },
+
+  _pintarContador(el) {
+    if (!el || !el.id) return;
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const p = document.querySelector('[data-contador="' + el.id + '"]');
+    if (!p) return;
+    const max = Number(el.getAttribute('maxlength')) || 0;
+    const n = String(el.value || '').length;
+    p.textContent = n + ' / ' + max;
+    p.className = 'web-contador' + (max && n > max ? ' web-contador--alto' : '');
+  },
+
   async render(el) {
     if (!el) return;
     if (typeof Dashboard !== 'undefined' && typeof Dashboard.puedeAccederPagina === 'function' && !Dashboard.puedeAccederPagina('web')) {
@@ -539,31 +762,48 @@ const Web = {
       Dashboard.injectIcons();
       return;
     }
-    // Pintado inmediato: cabecera, pestañas y barra antes de pedir datos; solo
-    // el listado queda en esqueleto. Así la sección no arranca en blanco.
+    // Pintado inmediato: si hay caché local reciente se pinta al instante y
+    // se revalida después; si no, queda el esqueleto mientras llega la red.
     this.error = '';
-    this._cargando = true;
+    const cache = this._cacheLeer();
+    if (cache) {
+      this.resumen = cache.resumen || null;
+      this.animales = Array.isArray(cache.animales) ? cache.animales : [];
+      this.eventos = Array.isArray(cache.eventos) ? cache.eventos : [];
+      this.grupos = Array.isArray(cache.grupos) ? cache.grupos : [];
+      if (cache.paginacion) this.paginacionAnimales = cache.paginacion;
+      this._filtroServidor = !!cache.filtroServidor;
+      this._cargado = true;
+    }
+    this._cargando = !cache;
+    this._mostrandoCache = !!cache;
+    this._initCanal();
     el.innerHTML = this._html();
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
     await this.cargarEsencial();
     this._cargando = false;
     this._renderPantalla();
+    if (!this.error) this._cacheGuardar();
     this._cargarEstadoDeploy();
     // Grupos y eventos llegan después: se refrescan las zonas, sin repintar la
     // página ni perder el foco del buscador.
     if (!this.error) {
       this.cargarSecundario().then((ok) => {
-        if (ok) this._renderPantalla();
+        if (ok) { this._cacheGuardar(); this._renderPantalla(); }
       }).catch(() => {});
     }
   },
 
   async cargarEsencial() {
     this.error = '';
-    this.animales = [];
-    this.grupos = [];
-    this.eventos = [];
-    this.resumen = null;
+    // Con caché en pantalla no se vacían las listas: la tabla visible sigue
+    // siendo clicable mientras revalida. Un fallo sí limpia (abajo).
+    if (!this._mostrandoCache) {
+      this.animales = [];
+      this.grupos = [];
+      this.eventos = [];
+      this.resumen = null;
+    }
     this.candidatos = null;
     this._candidatosCargados = false;
     this._secundarioCargado = false;
@@ -587,6 +827,8 @@ const Web = {
       this.grupos = [];
       this.eventos = [];
       this._secundarioCargado = false;
+    } finally {
+      this._mostrandoCache = false;
     }
   },
 
@@ -1127,6 +1369,7 @@ const Web = {
     this._seleccion = [];
     const texto = ok + (ok === 1 ? ' publicación actualizada' : ' publicaciones actualizadas') + (fallos ? ' · ' + fallos + ' con error' : '');
     this._snack(texto, fallos ? 'warning' : 'success');
+    this._avisarGuardado();
     await this.recargar();
   },
 
@@ -1720,6 +1963,7 @@ const Web = {
     if (lista) lista.setAttribute('aria-busy', 'true');
     await this.cargar();
     this._renderPantalla();
+    this._cacheGuardar();
     if (lista) lista.removeAttribute('aria-busy');
   },
 
@@ -1838,6 +2082,7 @@ const Web = {
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
+      <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       <p class="web-nota">Ficha pública de <b>${this._esc(origen.nombre || '')}</b>. Los datos de identidad y salud salen de la ficha interna y no se editan aquí; puedes sobrescribir lo que admite override.</p>
       <div class="form-row">
@@ -1992,6 +2237,7 @@ const Web = {
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Animal'), html);
+    this._initBorradorFormulario();
     this._pintarMediaFormulario('web');
   },
 
@@ -2020,6 +2266,7 @@ const Web = {
       icons: this.parseIconos(v('web-iconos') ? v('web-iconos').value : '')
     };
     const data = {
+      version: txt('web-version'),
       estado_publicacion: txt('web-estado-publicacion') || txt('web-estado') || 'borrador',
       slug: this.normalizarSlug(txt('web-slug') || txt('web-titulo')),
       titulo: txt('web-titulo'),
@@ -2353,6 +2600,26 @@ const Web = {
     }
   },
 
+  /** Conflicto de versión: ofrece recargar la ficha con los datos actuales. */
+  async _resolverConflictoVersion(err, reabrir) {
+    if (!err || err.code !== 'VERSION_CONFLICT') return false;
+    const msg = String(err.message || 'Otra persona guardó cambios en esta publicación.');
+    let recargar = true;
+    if (typeof Dashboard !== 'undefined' && typeof Dashboard._confirm === 'function') {
+      recargar = await Dashboard._confirm(msg + ' ¿Recargar la ficha con la versión actual?', 'Recargar', 'Seguir editando');
+    }
+    if (recargar) {
+      if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) {
+        try { Dashboard.closeFormModal(); } catch (e) {}
+      }
+      try { await reabrir(); }
+      catch (e) { this._snack('No se pudo recargar la ficha. Ciérrala y vuelve a abrirla.', 'warning'); }
+    } else {
+      this._snack('No se guardó: la publicación cambió. Recarga la ficha para guardar tu versión.', 'warning');
+    }
+    return true;
+  },
+
   async guardarAnimal(e, animalId) {
     if (e && e.preventDefault) e.preventDefault();
     const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
@@ -2369,6 +2636,8 @@ const Web = {
       }
       fin();
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      this._limpiarBorrador();
+      this._avisarGuardado();
       const aviso = this.avisoDeploy(res, ignorados
         ? 'Publicación guardada; se ignoraron ' + ignorados + ' enlace(s) de carpeta de Drive'
         : (propagar ? 'Publicación guardada y ficha interna actualizada' : 'Publicación guardada'));
@@ -2376,6 +2645,7 @@ const Web = {
       await this.recargar();
     } catch (err) {
       fin();
+      if (await this._resolverConflictoVersion(err, () => this.abrirAnimal(animalId))) return;
       this._snackErr(err, 'No se pudo guardar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     }
   },
@@ -2431,6 +2701,7 @@ const Web = {
     const estadoVol = String((pub && pub.estado_voluntariado) || 'abierto');
     const publicado = pub && ['publicado', 'oculto'].indexOf(String(pub.estado_publicacion || '').toLowerCase()) !== -1;
     const html = `<form data-submit="saveWebEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
+      <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> ${pub ? 'Datos internos de la convocatoria' : 'Nueva convocatoria interna'}</p>
       <div class="form-group"><label for="wev-titulo">Título *</label><input type="text" id="wev-titulo" class="form-input" value="${this._esc(pub && pub.titulo || '')}" required autocomplete="off"></div>
       <div class="form-row">
@@ -2454,6 +2725,7 @@ const Web = {
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
       Dashboard.showFormModal(pub ? 'Editar evento de voluntariado' : 'Nuevo evento de voluntariado', html);
+      this._initBorradorFormulario();
     }
   },
 
@@ -2479,6 +2751,7 @@ const Web = {
     if (base.media_folder_id && !media.folderId) media.folderId = base.media_folder_id;
     const datos = {
       id: base.id || undefined,
+      version: base.version || '',
       tipo: 'evento',
       titulo,
       slug: base.slug || undefined,
@@ -2507,6 +2780,8 @@ const Web = {
       const res = await API.saveWebEvento(datos);
       fin();
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      this._limpiarBorrador();
+      this._avisarGuardado();
       const aviso = this.avisoDeploy(res, base.id ? 'Evento actualizado' : 'Evento creado');
       this._snack(aviso.texto, aviso.tipo);
       if (typeof Dashboard !== 'undefined') {
@@ -2519,6 +2794,7 @@ const Web = {
       }
     } catch (err) {
       fin();
+      if (await this._resolverConflictoVersion(err, () => this.abrirEventoVoluntariado(base.id))) return;
       this._snackErr(err, 'No se pudo guardar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     }
   },
@@ -2540,6 +2816,7 @@ const Web = {
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
     const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(d.id || '')}">
+      <input type="hidden" id="we-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       <div class="form-row">
         <div class="form-group"><label for="we-tipo">Tipo de contenido *</label>
@@ -2663,6 +2940,7 @@ const Web = {
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((d.tipo === 'historia' ? 'Historia web' : 'Evento web') + (d.id ? '' : ' · nueva'), html);
+    this._initBorradorFormulario();
     this._pintarMediaFormulario('we');
   },
 
@@ -2707,6 +2985,7 @@ const Web = {
       gallery: galeria
     };
     const data = {
+      version: txt('we-version'),
       tipo,
       estado_publicacion: txt('we-estado') || 'borrador',
       slug: this.normalizarSlug(txt('we-slug') || txt('we-titulo')),
@@ -2763,6 +3042,8 @@ const Web = {
       const res = await API.saveWebEvento({ id: id || undefined, ...datos });
       fin();
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      this._limpiarBorrador();
+      this._avisarGuardado();
       const aviso = this.avisoDeploy(res, ignorados
         ? 'Publicación guardada; se ignoraron ' + ignorados + ' enlace(s) de carpeta de Drive'
         : 'Publicación guardada');
@@ -2779,6 +3060,7 @@ const Web = {
       await this.recargar();
     } catch (err) {
       fin();
+      if (await this._resolverConflictoVersion(err, () => this.abrirEvento(id))) return;
       this._snackErr(err, 'No se pudo guardar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     }
   },
@@ -2854,6 +3136,7 @@ const Web = {
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
     const html = `<form data-submit="guardarGrupoWeb" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
+      <input type="hidden" id="wg-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       <p class="web-nota">Ficha pública del grupo <b>${this._esc(origen.nombre || d.titulo || '')}</b> · ${Number(origen.miembros_count) || miembros.length} miembro${(Number(origen.miembros_count) || miembros.length) === 1 ? '' : 's'}. Los datos de cada animal salen de su ficha interna y aquí solo se edita la presentación conjunta.</p>
       <div class="form-row">
@@ -2984,6 +3267,7 @@ const Web = {
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Grupo'), html);
+    this._initBorradorFormulario();
     this._pintarMediaFormulario('wg');
   },
 
@@ -3005,6 +3289,7 @@ const Web = {
     const documentos = this.parseDocumentos(v('wg-docs') ? v('wg-docs').value : '')
       .map(doc => Object.assign({}, doc, { url: norm(doc.url, 'documento') })).filter(doc => doc.url);
     const data = {
+      version: txt('wg-version'),
       estado_publicacion: txt('wg-estado') || 'borrador',
       slug: this.normalizarSlug(txt('wg-slug') || txt('wg-titulo')),
       titulo: txt('wg-titulo'),
@@ -3058,6 +3343,8 @@ const Web = {
       const res = await API.saveWebGrupo({ grupo_id: grupoId, ...datos });
       fin();
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      this._limpiarBorrador();
+      this._avisarGuardado();
       const aviso = this.avisoDeploy(res, ignorados
         ? 'Publicación del grupo guardada; se ignoraron ' + ignorados + ' enlace(s) de carpeta de Drive'
         : 'Publicación del grupo guardada');
@@ -3065,6 +3352,7 @@ const Web = {
       await this.recargar();
     } catch (err) {
       fin();
+      if (await this._resolverConflictoVersion(err, () => this.abrirGrupo(grupoId))) return;
       this._snackErr(err, 'No se pudo guardar el grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     }
   },
@@ -3230,6 +3518,7 @@ const Web = {
       const res = await api.call(API, id, estado, { sinCarga: true });
       const base = estado === 'publicado' ? 'Publicado en la web' : (estado === 'retirado' ? 'Publicación retirada' : (estado === 'privado' ? 'Publicación marcada como privada' : 'Publicación ocultada'));
       this._mostrarUndo(this.avisoDeploy(res, base).texto, () => this._aplicarEstado(tipo, id, anterior, etiqueta));
+      this._avisarGuardado();
       this._refrescarResumen();
     } catch (err) {
       fila.estado_publicacion = anterior;
