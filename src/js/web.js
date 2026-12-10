@@ -2209,8 +2209,8 @@ const Web = {
         </div>
       </details>
 
-      <details class="detail-collapse"><summary>${Icons.paw} Ficha pública del animal</summary>
-        <div class="detail-collapse-body">
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.paw} Ficha pública del animal <span class="web-slug-hint">(opcional)</span></h3>
           <div class="web-heredado">
             <p class="web-heredado-titulo">Datos heredados de la ficha interna (solo lectura)</p>
             <div class="web-heredado-grid">
@@ -2271,14 +2271,15 @@ const Web = {
               </select><p class="web-slug-hint">Heredado: ${this._esc(heredado)}</p></div>`).join('')}
           </div>
         </div>
-      </details>
+      </div>
 
-      <details class="detail-collapse"><summary>${Icons.settings || Icons.fileText} Presentación de la ficha</summary>
-        <div class="detail-collapse-body">${this._fichaPresentacionHtml('web-', this._webFichaForm)}</div>
-      </details>
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
+          ${this._fichaPresentacionHtml('web-', this._webFichaForm)}
+      </div></div>
 
-      <details class="detail-collapse"><summary>${Icons.settings || Icons.fileText} CTA y etiquetas</summary>
-        <div class="detail-collapse-body">
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} CTA y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
           <div class="form-row">
             <div class="form-group"><label for="web-cta-label">CTA · etiqueta</label><input type="text" id="web-cta-label" class="form-input" value="${this._esc(cta.label || '')}" placeholder="Quiero adoptar"></div>
             <div class="form-group"><label for="web-cta-url">CTA · URL</label><input type="text" id="web-cta-url" class="form-input" value="${this._esc(cta.url || '')}" placeholder="https://..."></div>
@@ -2290,10 +2291,10 @@ const Web = {
           </div>
           <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label><input type="text" id="web-tags" class="form-input" value="${this._esc((d.tags || []).join(', '))}" placeholder="perro, adopcion"></div>
         </div>
-      </details>
+      </div>
 
-      <details class="detail-collapse"><summary>${Icons.search} SEO (opcional)</summary>
-        <div class="detail-collapse-body">
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.search} SEO <span class="web-slug-hint">(opcional)</span></h3>
           ${this._seoGuiaHtml(d)}
           <div class="form-group"><label for="web-seo-title">Meta title</label><input type="text" id="web-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
           <div class="form-group"><label for="web-seo-desc">Meta description</label><textarea id="web-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Luna busca una familia tranquila. Adopción responsable en Bizkaia.').slice(0, 160))}">${this._esc(seo.metaDescription || '')}</textarea><p class="web-slug-hint">Vacío = extracto. Ideal: 140–160 caracteres.</p></div>
@@ -2309,7 +2310,7 @@ const Web = {
             </div>
           </details>
         </div>
-      </details>
+      </div>
 
       ${faltan.length ? `<p class="web-nota">Pendiente para publicar: ${faltan.map(f => this._esc(f)).join(', ')}.</p>` : ''}
       <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada/galería/vídeos y documentos en la ficha interna del animal <span class="web-sub">(opcional, desactivado por defecto; reutiliza los mismos archivos)</span></span></label></div>
@@ -2978,12 +2979,12 @@ const Web = {
         </div>
       </details>
 
-      <details class="detail-collapse"><summary>${Icons.settings || Icons.fileText} Presentación de la ficha</summary>
+      <details class="detail-collapse" open><summary>${Icons.settings || Icons.fileText} Presentación de la ficha</summary>
         <div class="detail-collapse-body">${this._fichaPresentacionHtml('we-', this._webFichaForm, false)}</div>
       </details>
 
-      <details class="detail-collapse"><summary>${Icons.settings || Icons.fileText} CTA y etiquetas</summary>
-        <div class="detail-collapse-body">
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} CTA y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
           <div class="form-row">
             <div class="form-group"><label for="we-cta-label">CTA · etiqueta</label><input type="text" id="we-cta-label" class="form-input" value="${this._esc(cta.label || '')}"></div>
             <div class="form-group"><label for="we-cta-url">CTA · URL</label><input type="text" id="we-cta-url" class="form-input" value="${this._esc(cta.url || '')}"></div>
@@ -2995,10 +2996,10 @@ const Web = {
           </div>
           <div class="form-group"><label for="we-tags">Etiquetas (separadas por comas)</label><input type="text" id="we-tags" class="form-input" value="${this._esc((d.tags || []).join(', '))}"></div>
         </div>
-      </details>
+      </div>
 
-      <details class="detail-collapse"><summary>${Icons.search} SEO (opcional)</summary>
-        <div class="detail-collapse-body">
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.search} SEO <span class="web-slug-hint">(opcional)</span></h3>
           ${this._seoGuiaHtml(d)}
           <div class="form-group"><label for="we-seo-title">Meta title</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
           <div class="form-group"><label for="we-seo-desc">Meta description</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Jornada de puertas abiertas para conocer a los animales del refugio.').slice(0, 160))}">${this._esc(seo.metaDescription || '')}</textarea><p class="web-slug-hint">Vacío = extracto. Ideal: 140–160 caracteres.</p></div>
@@ -3013,7 +3014,7 @@ const Web = {
             </div>
           </details>
         </div>
-      </details>
+      </div>
 
       ${faltan && faltan.length ? `<p class="web-nota">Pendiente para publicar: ${faltan.map(f => this._esc(f)).join(', ')}.</p>` : ''}
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
@@ -3304,12 +3305,12 @@ const Web = {
         </div>
       </details>
 
-      <details class="detail-collapse"><summary>${Icons.settings || Icons.fileText} Presentación de la ficha</summary>
+      <details class="detail-collapse" open><summary>${Icons.settings || Icons.fileText} Presentación de la ficha</summary>
         <div class="detail-collapse-body">${this._fichaPresentacionHtml('wg-', this._webFichaForm, false)}</div>
       </details>
 
-      <details class="detail-collapse"><summary>${Icons.settings || Icons.fileText} CTA y etiquetas</summary>
-        <div class="detail-collapse-body">
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} CTA y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
           <div class="form-row">
             <div class="form-group"><label for="wg-cta-label">CTA · etiqueta</label><input type="text" id="wg-cta-label" class="form-input" value="${this._esc(cta.label || '')}" placeholder="Quiero adoptar al grupo"></div>
             <div class="form-group"><label for="wg-cta-url">CTA · URL</label><input type="text" id="wg-cta-url" class="form-input" value="${this._esc(cta.url || '')}" placeholder="https://..."></div>
@@ -3321,10 +3322,10 @@ const Web = {
           </div>
           <div class="form-group"><label for="wg-tags">Etiquetas (separadas por comas)</label><input type="text" id="wg-tags" class="form-input" value="${this._esc((d.tags || []).join(', '))}" placeholder="camada, adopcion conjunta"></div>
         </div>
-      </details>
+      </div>
 
-      <details class="detail-collapse"><summary>${Icons.search} SEO (opcional)</summary>
-        <div class="detail-collapse-body">
+      <div class="detail-collapse"><div class="detail-collapse-body">
+          <h3 class="detail-section-title">${Icons.search} SEO <span class="web-slug-hint">(opcional)</span></h3>
           ${this._seoGuiaHtml(d)}
           <div class="form-group"><label for="wg-seo-title">Meta title</label><input type="text" id="wg-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
           <div class="form-group"><label for="wg-seo-desc">Meta description</label><textarea id="wg-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Camada Luna, tres cachorros sociables que buscan familia.').slice(0, 160))}">${this._esc(seo.metaDescription || '')}</textarea><p class="web-slug-hint">Vacío = extracto. Ideal: 140–160 caracteres.</p></div>
@@ -3340,7 +3341,7 @@ const Web = {
             </div>
           </details>
         </div>
-      </details>
+      </div>
 
       ${faltan.length ? `<p class="web-nota">Pendiente para publicar: ${faltan.map(f => this._esc(this._campoLabel(f))).join(', ')}.</p>` : ''}
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
