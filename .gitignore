@@ -99,3 +99,6 @@ scripts/*
 
 # Históricos: filtro de estado y exclusión de finalizadas en listados.
 !tests/historicos-filtro.test.js
+
+# Caso abierto: guards de bloqueo y filtro finalizada en encuestas.
+!tests/caso-abierto-guards.test.js

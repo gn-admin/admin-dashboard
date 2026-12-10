@@ -1619,7 +1619,7 @@ const Dashboard = {
   // propio boton y repintado de la ficha solo si sigue abierta.
   async cambiarEstado(btn, id, estado, surveyId) {
     // Con un caso abierto no se puede descartar ni reabrir la solicitud.
-    if ((estado === 'descartada' || estado === 'en_proceso' || estado === 'pendiente') && this._casoAbiertoDeSolicitud(surveyId, id)) {
+    if (['descartada', 'en_proceso', 'pendiente'].includes(estado) && this._casoAbiertoDeSolicitud(surveyId, id)) {
       this.showSnackbar('Hay un caso abierto para esta solicitud: ciérralo antes de cambiar su estado.', 'warning');
       return false;
     }
@@ -2170,7 +2170,14 @@ const Dashboard = {
     const o = opts || {};
     return new Promise(resolve => {
       const modal = (typeof document !== 'undefined' && document) ? document.getElementById('confirm-modal') : null;
-      if (!modal || !modal.style) { resolve(true); return; }
+      if (!modal || !modal.style) {
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+          resolve(window.confirm(String(content).replace(/<[^>]+>/g, ' ')));
+        } else {
+          resolve(true);
+        }
+        return;
+      }
       const titleEl = document.getElementById('confirm-title');
       const msgEl = document.getElementById('confirm-message');
       const ok = document.getElementById('confirm-ok');
@@ -4754,7 +4761,8 @@ const Dashboard = {
     if (!ids.length) { this.showSnackbar('Selecciona al menos una solicitud', 'warning'); return; }
     // Con un caso abierto no se puede descartar: se omite esa solicitud.
     const bloqueadas = ids.filter(id => this._casoAbiertoDeSolicitud(surveyId, id));
-    const aplicables = ids.filter(id => !bloqueadas.includes(id));
+    const bloqueadasSet = new Set(bloqueadas);
+    const aplicables = ids.filter(id => !bloqueadasSet.has(id));
     if (!aplicables.length) {
       this.showSnackbar('Las solicitudes seleccionadas tienen un caso abierto y no se pueden descartar.', 'warning');
       return;
@@ -4792,7 +4800,7 @@ const Dashboard = {
     await Promise.all([this._loadSurveys(), this._loadResponses(surveyId), this.loadEstados()]);
     const responses = this._sortEncuestas((this.responses[surveyId]||[])
       .filter(r=>!this.checkBlacklist(r.nombre,r.email))
-      .filter(r=>this.getEstado(r.id, surveyId)!=='descartada' && this.getEstado(r.id, surveyId)!=='finalizada'));
+      .filter(r=>{ const e = this.getEstado(r.id, surveyId); return e !== 'descartada' && e !== 'finalizada'; }));
     this._selEncuestas = this._selEncuestas || {};
     this._selEncuestas[surveyId] = new Set();
     this._visiblesEncuesta = this._visiblesEncuesta || {};
@@ -5248,9 +5256,8 @@ const Dashboard = {
     const candCls={en_lista:'',elegido:'aprobada',descartado:'descartada'};
     // Con un caso de adopción/acogida abierto no se puede descartar ni
     // reabrir la solicitud: el caso sigue en marcha y su estado manda.
-    const bloqueado = !!casoAbierto;
-    const verCasoBtn = bloqueado ? this._botonCasoAbierto(surveyId, responseId) : '';
-    const actionButtons = bloqueado
+    const verCasoBtn = casoAbierto ? this._botonCasoAbierto(surveyId, responseId) : '';
+    const actionButtons = casoAbierto
       ? verCasoBtn
       : (e==='descartada'
         ? `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.check} Restaurar</button>`
