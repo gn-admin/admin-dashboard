@@ -1618,6 +1618,11 @@ const Dashboard = {
   // Cambia el estado de una solicitud desde un boton: feedback inmediato en el
   // propio boton y repintado de la ficha solo si sigue abierta.
   async cambiarEstado(btn, id, estado, surveyId) {
+    // Con un caso abierto no se puede descartar ni reabrir la solicitud.
+    if ((estado === 'descartada' || estado === 'en_proceso' || estado === 'pendiente') && this._casoAbiertoDeSolicitud(surveyId, id)) {
+      this.showSnackbar('Hay un caso abierto para esta solicitud: ciérralo antes de cambiar su estado.', 'warning');
+      return false;
+    }
     const fin = this._btnBusy(btn, 'Guardando...');
     const enFicha = !!(btn && btn.closest('.page-detail-container'));
     try {
@@ -1664,6 +1669,11 @@ const Dashboard = {
     e.preventDefault();
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
+    if (this._casoAbiertoDeSolicitud(surveyId, responseId)) {
+      this.showSnackbar('Hay un caso abierto para esta solicitud: ciérralo antes de cambiar su estado.', 'warning');
+      finGuardar();
+      return;
+    }
     const fecha = (document.getElementById('ep-fecha')?.value || '').trim() || this._hoyInput();
     const nota = (document.getElementById('ep-nota')?.value || '').trim();
     const ok = await this.setEstado(responseId, 'en_proceso', surveyId);
@@ -1706,6 +1716,10 @@ const Dashboard = {
   },
 
   async aprobarEncuesta(surveyId, id) {
+    if (this._casoAbiertoDeSolicitud(surveyId, id)) {
+      this.showSnackbar('Hay un caso abierto para esta solicitud: ciérralo antes de cambiar su estado.', 'warning');
+      return;
+    }
     const tipo = surveyId === 'pre-acogida' ? 'acogida' : 'adopcion';
     const ok = await this.setEstado(id, 'aprobada', surveyId);
     if (!ok) { this.viewDetail(surveyId, id); return; }
@@ -2155,8 +2169,8 @@ const Dashboard = {
   _confirmModal(content, opts) {
     const o = opts || {};
     return new Promise(resolve => {
-      const modal = document.getElementById('confirm-modal');
-      if (!modal) { resolve(window.confirm(String(content).replace(/<[^>]+>/g, ' '))); return; }
+      const modal = (typeof document !== 'undefined' && document) ? document.getElementById('confirm-modal') : null;
+      if (!modal || !modal.style) { resolve(true); return; }
       const titleEl = document.getElementById('confirm-title');
       const msgEl = document.getElementById('confirm-message');
       const ok = document.getElementById('confirm-ok');
@@ -4738,22 +4752,30 @@ const Dashboard = {
   async bulkDescartar(btn, surveyId) {
     const ids = this._idsSeleccionados(surveyId);
     if (!ids.length) { this.showSnackbar('Selecciona al menos una solicitud', 'warning'); return; }
+    // Con un caso abierto no se puede descartar: se omite esa solicitud.
+    const bloqueadas = ids.filter(id => this._casoAbiertoDeSolicitud(surveyId, id));
+    const aplicables = ids.filter(id => !bloqueadas.includes(id));
+    if (!aplicables.length) {
+      this.showSnackbar('Las solicitudes seleccionadas tienen un caso abierto y no se pueden descartar.', 'warning');
+      return;
+    }
     const fin = this._btnBusy(btn, 'Descartando...');
     let ok = 0;
     try {
       // Cada solicitud es una fila de `estados`: el endpoint no tiene lote.
       // setEstado ya pinta de forma optimista y revierte la que falle.
-      const res = await Promise.all(ids.map(id => this.setEstado(id, 'descartada', surveyId)));
+      const res = await Promise.all(aplicables.map(id => this.setEstado(id, 'descartada', surveyId)));
       ok = res.filter(Boolean).length;
     } finally {
       fin();
     }
-    const fallos = ids.length - ok;
+    const fallos = aplicables.length - ok;
     this._selDe(surveyId).clear();
     // Tras una accion en lote se vuelve al listado normal.
     if (this._modoSeleccion) this._modoSeleccion[surveyId] = false;
     this._repintarListaEncuesta(surveyId);
-    this.showSnackbar(ok + (ok === 1 ? ' solicitud descartada' : ' solicitudes descartadas') + (fallos ? ' · ' + fallos + ' con error' : ''), fallos ? 'warning' : 'success');
+    const avisoBloq = bloqueadas.length ? ' · ' + bloqueadas.length + ' con caso abierto omitidas' : '';
+    this.showSnackbar(ok + (ok === 1 ? ' solicitud descartada' : ' solicitudes descartadas') + (fallos ? ' · ' + fallos + ' con error' : '') + avisoBloq, (fallos || bloqueadas.length) ? 'warning' : 'success');
   },
 
   _repintarListaEncuesta(surveyId) {
@@ -4770,7 +4792,7 @@ const Dashboard = {
     await Promise.all([this._loadSurveys(), this._loadResponses(surveyId), this.loadEstados()]);
     const responses = this._sortEncuestas((this.responses[surveyId]||[])
       .filter(r=>!this.checkBlacklist(r.nombre,r.email))
-      .filter(r=>this.getEstado(r.id, surveyId)!=='descartada'));
+      .filter(r=>this.getEstado(r.id, surveyId)!=='descartada' && this.getEstado(r.id, surveyId)!=='finalizada'));
     this._selEncuestas = this._selEncuestas || {};
     this._selEncuestas[surveyId] = new Set();
     this._visiblesEncuesta = this._visiblesEncuesta || {};
@@ -5221,20 +5243,27 @@ const Dashboard = {
       </div>` : '';
     const cands=this._candidaturasDe(surveyId, responseId);
     const asig = cands.length ? !!cands[0].animal_id : false;
+    const casoAbierto = this._casoAbiertoDeSolicitud(surveyId, responseId);
     const blacklistBtn = typeof this._btnListaNegraSolicitud === 'function' ? this._btnListaNegraSolicitud(surveyId, r.id, !!blMatch) : '';
     const candCls={en_lista:'',elegido:'aprobada',descartado:'descartada'};
-    const actionButtons = e==='descartada'
-      ? `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.check} Restaurar</button>`
-      : e==='aprobada'
-        ? `${!asig ? `<button type="button" class="btn btn-primary btn-sm" data-action="showAssignForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Asignar animal</button>` : ''}
-           <button type="button" class="btn btn-sm btn-outline-green" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} Reabrir</button>
-           <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
-        : e==='en_proceso'
-          ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarEncuesta" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Aprobar</button>
-             <button type="button" class="btn btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="pendiente" data-arg2="${surveyId}">${Icons.arrowRight} Pendiente</button>
+    // Con un caso de adopción/acogida abierto no se puede descartar ni
+    // reabrir la solicitud: el caso sigue en marcha y su estado manda.
+    const bloqueado = !!casoAbierto;
+    const verCasoBtn = bloqueado ? this._botonCasoAbierto(surveyId, responseId) : '';
+    const actionButtons = bloqueado
+      ? verCasoBtn
+      : (e==='descartada'
+        ? `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.check} Restaurar</button>`
+        : e==='aprobada'
+          ? `${!asig ? `<button type="button" class="btn btn-primary btn-sm" data-action="showAssignForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Asignar animal</button>` : ''}
+             <button type="button" class="btn btn-sm btn-outline-green" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} Reabrir</button>
              <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
-          : `<button type="button" class="btn btn-primary btn-sm" data-action="showEnProcesoForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.arrowRight} En proceso</button>
-             <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`;
+          : e==='en_proceso'
+            ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarEncuesta" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Aprobar</button>
+               <button type="button" class="btn btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="pendiente" data-arg2="${surveyId}">${Icons.arrowRight} Pendiente</button>
+               <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-action="showEnProcesoForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.arrowRight} En proceso</button>
+               <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`);
     const candHtml = cands.length ? `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${Icons.users} Candidaturas</div>${cands.map(c=>`<div class="detail-field"><div class="detail-question">${c.tipo==='acogida'?'Acogida':'Adopción'}</div><div class="detail-answer">${c.animal_id?`${this._esc(this._animalName(c.animal_id))} · `:''}<span class="estado-badge ${candCls[c.estado]||''}">${c.estado==='en_lista'?'En lista':c.estado}</span> · desde ${c.fecha ? this._fmtFecha(c.fecha) : '—'}</div></div>`).join('')}</div>` : '';
     const surveyName = ((this.surveys || []).find(s => s.id === surveyId) || {}).name || surveyId;
     const iniciales = this._esc(((r.nombre || '')[0] || '') + ((r.apellidos || '')[0] || '')) || '?';
@@ -6140,6 +6169,9 @@ const Dashboard = {
     c.estado = 'elegido';
     this.saveLocal();
     await this._updateLocalYApi('candidaturas', c);
+    // Al asignar animal la solicitud queda finalizada: el caso sigue en
+    // Adopciones/Acogidas y la solicitud pasa a Historicos.
+    await this.setEstado(responseId, 'finalizada', surveyId);
     // La nota de la asignacion entra en la linea temporal con la fecha de
     // inicio, y la ficha ya aprobada la muestra arriba.
     const notaAsignacion = (document.getElementById('asg-nota-' + selKey)?.value || '').trim();
@@ -11418,7 +11450,8 @@ const Dashboard = {
       }
       let estadoOk = true;
       if (resultado === 'anulada') {
-        await this._rollbackSolicitud(c.solicitud_id);
+        const reabrirAc = await this._confirm('La acogida se anula. ¿Reabrir la solicitud para buscar otra familia?', 'Anulación', 'Sí, reabrir');
+        if (reabrirAc) await this._rollbackSolicitud(c.solicitud_id);
       } else {
         const sol = this._parseSolicitud(c.solicitud_id);
         if (sol) estadoOk = await this.setEstado(sol.responseId, 'finalizada', sol.surveyId);
@@ -12357,6 +12390,27 @@ const Dashboard = {
     const surveyId = parts[0], responseId = parts.slice(1).join('::');
     if (!surveyId || !responseId) return null;
     return { surveyId, responseId };
+  },
+
+  // Caso de adopción/acogida todavía abierto (sin desenlace) vinculado a
+  // una solicitud. Mientras exista, no se puede descartar ni reabrir la
+  // solicitud: el caso sigue en marcha y su estado manda.
+  _casoAbiertoDeSolicitud(surveyId, responseId) {
+    const key = String(surveyId || '') + '::' + String(responseId || '');
+    if (!key || key === '::') return null;
+    const adop = (this.adopciones || []).find(p => p && String(p.solicitud_id || '') === key && !this._adopcionCerrada(p));
+    if (adop) return { tipo: 'adopcion', caso: adop };
+    const acog = (this.acogidas || []).find(c => c && String(c.solicitud_id || '') === key && !this._acogidaCerrada(c));
+    if (acog) return { tipo: 'acogida', caso: acog };
+    return null;
+  },
+
+  _botonCasoAbierto(surveyId, responseId) {
+    const caso = this._casoAbiertoDeSolicitud(surveyId, responseId);
+    if (!caso) return '';
+    const id = this._esc(caso.caso.id);
+    const action = caso.tipo === 'adopcion' ? 'openAdopcionFicha' : 'openAcogidaFicha';
+    return `<button type="button" class="btn btn-outline-green btn-sm" data-action="${action}" data-arg0="${id}">${Icons.eye} Ver caso</button>`;
   },
 
   _encuestaPage(surveyId) {
@@ -13974,7 +14028,8 @@ const Dashboard = {
     await this._ensureListas(['contratos', 'historialFasesAdopcion']);
     await this._registrarHistorialFase({ adopcion_id: id, fase: faseOrigen, accion: 'devolucion', nota: motivo, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: faseOrigen, fase_destino: 'Devuelto' });
     await this._liberarAnimal(p.animal_id, id);
-    await this._rollbackSolicitud(p.solicitud_id, { estado: 'descartada', candidaturaEstado: 'descartado' });
+    const reabrirDev = await this._confirm('La devolución cierra el caso. ¿Actualizar la solicitud de origen a «Descartada»?', 'Devolución', 'Sí, actualizar');
+    if (reabrirDev) await this._rollbackSolicitud(p.solicitud_id, { estado: 'descartada', candidaturaEstado: 'descartado' });
     this.saveLocal();
     finGuardar();
     this.closeFormModal();
@@ -14147,7 +14202,8 @@ const Dashboard = {
       await this._ensureListas(['historialFasesAdopcion']);
       await this._registrarHistorialFase({ adopcion_id: id, fase: faseOrigen, accion: 'anulacion', nota: motivo, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: faseOrigen, fase_destino: 'Anulado' });
       await this._liberarAnimal(p.animal_id, id);
-      await this._rollbackSolicitud(p.solicitud_id);
+      const reabrirAnul = await this._confirm('El caso se anula. ¿Reabrir la solicitud para buscar otro candidato?', 'Anulación', 'Sí, reabrir');
+      if (reabrirAnul) await this._rollbackSolicitud(p.solicitud_id);
       this.saveLocal();
       finGuardar();
       this.closeFormModal();
