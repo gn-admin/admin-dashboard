@@ -225,8 +225,11 @@ function _dataVersions() {
 // Escribe las claves de los dominios afectados y, al final, la global. Si falla
 // una clave de dominio no se publica la global, así ningún cliente ve el mapa
 // a medias. Escrituras concurrentes a dominios distintos no se pisan.
-function _bumpDataVersions(dominios) {
+// Devuelve también la versión escrita para que el POST pueda decirle al cliente
+// exactamente qué versión propia debe silenciar en el siguiente poll.
+function _bumpDataVersionsConVersion(dominios) {
   var lista = dominios || DATA_DOMINIOS;
+  var escritos = [];
   try {
     var props = PropertiesService.getScriptProperties();
     var v = _nuevaVersion_();
@@ -234,9 +237,18 @@ function _bumpDataVersions(dominios) {
       var d = lista[i];
       if (DATA_DOMINIOS.indexOf(d) === -1) continue;
       props.setProperty(DATA_VERSION_PREFIX + d, v);
+      escritos.push(d);
     }
     props.setProperty('data_version', v);
-  } catch (e) { /* sin propiedades: se ignora */ }
+    return { ok: true, version: v, dominios: escritos };
+  } catch (e) {
+    return { ok: false, version: null, dominios: escritos };
+  }
+}
+
+// Compatibilidad para los triggers y tests: solo interesa si se escribió.
+function _bumpDataVersions(dominios) {
+  return _bumpDataVersionsConVersion(dominios).ok;
 }
 
 function _dominiosDeEndpoint(endpoint) {
@@ -247,8 +259,123 @@ function _dominiosDeEndpoint(endpoint) {
   return null; // desconocido: mejor refrescar de más que dejar datos viejos
 }
 
+// Mueve las versiones del endpoint. Si falla, reintenta una vez antes de
+// devolver `{ ok: false }`; `handlePost` usa el retorno para avisar al usuario.
+// No lanza: un fallo de Properties no debe convertir un guardado correcto en
+// un error de la acción. En éxito devuelve la versión exacta y los dominios
+// escritos, para que el cliente solo silencie esa versión propia.
 function _bumpVersionesSiCorresponde(endpoint) {
-  var dominios = _dominiosDeEndpoint(endpoint);
-  if (dominios && !dominios.length) return;
-  _bumpDataVersions(dominios);
+  try {
+    var dominios = _dominiosDeEndpoint(endpoint);
+    if (dominios && !dominios.length) return { ok: true, version: null, dominios: [] };
+    var r = _bumpDataVersionsConVersion(dominios);
+    if (r.ok) return r;
+    try { Utilities.sleep(200); } catch (e) {}
+    return _bumpDataVersionsConVersion(dominios);
+  } catch (e) {
+    return { ok: false, version: null, dominios: [] };
+  }
+}
+
+// ==================== SEÑAL DE GOOGLE FORMS ====================
+// Una respuesta nueva se escribe directamente en la hoja: no pasa por
+// `handlePost`, así que no mueve ninguna versión. Este trigger solo escribe
+// `dv_encuestas` y `data_version` (dos claves). No lee la hoja, ni las
+// respuestas, ni el evento: el poll `sync` ya recarga `encuestas` en la vista
+// visible con `encuestas-datos` o `responses`. `_bumpDataVersions` escribe el
+// dominio antes de la global para que un poll concurrente no confirme la
+// versión nueva sin el dato nuevo. Si la escritura falla, reintenta una vez y
+// falla de forma visible.
+var ENCUESTAS_FORM_HANDLER = 'onFormSubmitEncuestas';
+
+function _moverVersionesFormulario_(dominios, mensaje) {
+  if (_bumpDataVersions(dominios)) return true;
+  Utilities.sleep(200);
+  if (_bumpDataVersions(dominios)) return true;
+  throw new Error(mensaje);
+}
+
+function onFormSubmitEncuestas() {
+  _moverVersionesFormulario_(['encuestas'], 'No se pudo mover la versión de encuestas');
+  return { ok: true };
+}
+
+// Hojas de las encuestas visibles del panel, sin duplicados. El Form 1 de
+// voluntariado tiene su propio trigger y su propio flujo: no entra aquí.
+function _hojasEncuestasFormulario_() {
+  var surveys = (typeof CONFIG !== 'undefined' && CONFIG && CONFIG.surveys) || {};
+  var hojas = [];
+  var ids = Object.keys(surveys);
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i];
+    if (id === 'voluntariado-solicitud') continue;
+    var s = surveys[id] || {};
+    if (s.visible === false) continue;
+    var sheetId = String(s.sheetId || '').trim();
+    if (!sheetId || hojas.indexOf(sheetId) !== -1) continue;
+    hojas.push(sheetId);
+  }
+  return hojas;
+}
+
+// Spreadsheet ID de cada trigger ya instalado para este handler. Si
+// `limpiarDuplicados`, borra los repetidos y deja uno por hoja.
+function _triggersEncuestasFormulario_(limpiarDuplicados) {
+  var out = {};
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    var t = triggers[i];
+    if (String(t.getHandlerFunction()) !== ENCUESTAS_FORM_HANDLER) continue;
+    var source = '';
+    try { source = String(t.getTriggerSourceId() || ''); } catch (e) { source = ''; }
+    if (!source) continue;
+    if (out[source]) {
+      if (limpiarDuplicados) ScriptApp.deleteTrigger(t);
+      continue;
+    }
+    out[source] = true;
+  }
+  return out;
+}
+
+/**
+ * Instala (una sola vez) un trigger `onFormSubmit` por hoja de encuesta
+ * visible. Repetirlo no duplica: comprueba el Spreadsheet ID de cada trigger.
+ */
+function instalarTriggersEncuestasFormulario() {
+  var hojas = _hojasEncuestasFormulario_();
+  if (!hojas.length) throw new Error('No hay encuestas visibles con sheetId');
+  var ya = _triggersEncuestasFormulario_(true);
+  var creados = [];
+  for (var i = 0; i < hojas.length; i++) {
+    if (ya[hojas[i]]) continue;
+    ScriptApp.newTrigger(ENCUESTAS_FORM_HANDLER).forSpreadsheet(hojas[i]).onFormSubmit().create();
+    creados.push(hojas[i]);
+  }
+  return { ok: true, creados: creados, ya: hojas.length - creados.length };
+}
+
+/** Diagnóstico: qué hojas tienen trigger y cuáles faltan. */
+function estadoTriggersEncuestasFormulario() {
+  var hojas = _hojasEncuestasFormulario_();
+  var ya = _triggersEncuestasFormulario_();
+  var instaladas = [];
+  var faltan = [];
+  for (var i = 0; i < hojas.length; i++) {
+    if (ya[hojas[i]]) instaladas.push(hojas[i]);
+    else faltan.push(hojas[i]);
+  }
+  return { ok: faltan.length === 0, esperadas: hojas, instaladas: instaladas, faltan: faltan };
+}
+
+/** Quita los triggers de esta señal (para reinstalar o desactivarla). */
+function desinstalarTriggersEncuestasFormulario() {
+  var triggers = ScriptApp.getProjectTriggers();
+  var borrados = 0;
+  for (var i = 0; i < triggers.length; i++) {
+    if (String(triggers[i].getHandlerFunction()) !== ENCUESTAS_FORM_HANDLER) continue;
+    ScriptApp.deleteTrigger(triggers[i]);
+    borrados++;
+  }
+  return { ok: true, borrados: borrados };
 }

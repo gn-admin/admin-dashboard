@@ -266,8 +266,8 @@ const Web = {
         <div class="form-group web-portada-editor-zoom"><label for="${prefix}-portada-zoom">Zoom <span id="${prefix}-portada-zoom-val">100%</span></label><input type="range" id="${prefix}-portada-zoom" min="100" max="300" step="5" value="100"></div>
       </div>
       <div class="web-portada-editor-acciones">
-        <button type="button" class="btn btn-outline-green btn-sm" data-action="centrarAjustePortadaWeb" data-arg0="${prefix}">Centrar</button>
         <button type="button" class="btn btn-primary btn-sm" data-action="aplicarAjustePortadaWeb" data-arg0="${prefix}" data-arg1="${this._esc(id || '')}">Usar imagen cuadrada</button>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="centrarAjustePortadaWeb" data-arg0="${prefix}">Centrar</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarAjustePortadaWeb" data-arg0="${prefix}">Cancelar</button>
       </div>
     </div>`;
@@ -680,6 +680,9 @@ const Web = {
     this.candidatos = null;
     this._candidatosCargados = false;
     this._seleccion = [];
+    // El refresco automático solo confirma la versión si las cuatro lecturas
+    // salieron bien; así un fallo puntual no se traga el cambio ajeno.
+    return fallos.length === 0;
   },
 
   _errTexto(err) {
@@ -1720,6 +1723,51 @@ const Web = {
     if (lista) lista.removeAttribute('aria-busy');
   },
 
+  /**
+   * Refresco automático entre usuarios. Devuelve `false` sin tocar la pantalla
+   * si hay una edición, el selector de candidatos o una acción en curso: el
+   * poll deja la versión sin confirmar y lo reintenta. Si pinta, conserva la
+   * pestaña, los filtros y la selección múltiple.
+   */
+  async refrescarDesdeSync() {
+    if (this._refrescoSyncBloqueado()) return false;
+    const seleccion = (this._seleccion || []).slice();
+    const tab = this.tab;
+    const ok = await this.cargar();
+    this.tab = tab;
+    this._seleccion = this._seleccionViva(seleccion);
+    if (!ok) return false;
+    return this._renderPantalla();
+  },
+
+  /** Un editor abierto, el selector o una escritura en curso mandan sobre el poll. */
+  _refrescoSyncBloqueado() {
+    if (this._aplicandoLote || Object.keys(this._guardando || {}).length) return true;
+    if (typeof document === 'undefined') return false;
+    if (typeof Dashboard !== 'undefined' && typeof Dashboard._modalVisible === 'function' && Dashboard._modalVisible()) return true;
+    if (typeof document.querySelector === 'function' && (document.querySelector('.form-card') || document.querySelector('[data-guardando="1"]'))) return true;
+    const picker = typeof document.getElementById === 'function' ? document.getElementById('web-picker') : null;
+    return !!(picker && picker.hidden === false);
+  },
+
+  /** Deja en la selección solo las claves que siguen existiendo tras recargar. */
+  _seleccionViva(claves) {
+    const out = [];
+    (claves || []).forEach(clave => {
+      const s = String(clave);
+      const i = s.indexOf(':');
+      if (i === -1) return;
+      const tipo = s.slice(0, i);
+      const id = s.slice(i + 1);
+      let existe = false;
+      if (tipo === 'animal') existe = (this.animales || []).some(a => String(a.animal_id) === id);
+      else if (tipo === 'grupo') existe = (this.grupos || []).some(g => String(g.grupo_id) === id);
+      else if (tipo === 'evento') existe = (this.eventos || []).some(e => String(e.id) === id);
+      if (existe) out.push(s);
+    });
+    return out;
+  },
+
   // ==================== FORMULARIO: ANIMAL ====================
 
   async abrirAnimal(animalId) {
@@ -2232,19 +2280,39 @@ const Web = {
     if (el) el.value = '';
     if (!publicacionId) { this._snack('Guarda la publicación antes de subir archivos', 'warning'); return; }
     if (!campo) { this._snack('No se encontró el campo de destino', 'error'); return; }
-    this._snack('Subiendo ' + files.length + ' archivo(s)…');
+    // Con varios archivos el avance es contable: barra en vez de spinner.
+    const conProgreso = files.length > 1 && typeof Dashboard !== 'undefined'
+      && typeof Dashboard.showLoading === 'function' && typeof Dashboard.loadingProgreso === 'function'
+      && typeof Dashboard.hideLoading === 'function';
+    if (conProgreso) {
+      Dashboard.showLoading({
+        titulo: 'Subiendo los archivos…',
+        total: files.length,
+        texto: '0 de ' + files.length + ' archivos',
+        aviso: 'No cierres esta pestaña hasta que termine la subida.'
+      });
+    } else {
+      this._snack('Subiendo ' + files.length + ' archivo(s)…');
+    }
     try {
-      for (const file of files) {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (conProgreso) Dashboard.loadingProgreso(i, files.length, i
+          ? (i + ' de ' + files.length + ' completados · subiendo ' + file.name)
+          : ('Subiendo ' + file.name));
         const base64 = await this._leerArchivoBase64(file);
         const res = await API.subirMediaWeb(publicacionId, tipo, base64, file.name, file.type || 'application/octet-stream');
         const d = (res && res.data) || {};
         if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
         this._anadirMedia(campo, tipo, d, file.name, prefijo);
+        if (conProgreso) Dashboard.loadingProgreso(i + 1, files.length, (i + 1) + ' de ' + files.length + ' archivos subidos');
       }
       this._pintarMediaFormulario(prefijo);
       this._snack('Archivo(s) subidos a la carpeta de la ficha');
     } catch (err) {
       this._snackErr(err, 'No se pudo subir: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      if (conProgreso) Dashboard.hideLoading();
     }
   },
 

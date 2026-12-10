@@ -223,29 +223,153 @@ describe('_loadList: delta sync animales', () => {
 });
 
 describe('_intervaloSync: polling adaptativo', () => {
-  it('10 s con actividad reciente', () => {
-    const prev = Dashboard._ultimaActividad;
-    Dashboard._ultimaActividad = 1000;
-    try {
-      assert.equal(Dashboard._intervaloSync(1000 + 119999), 10000);
-    } finally { Dashboard._ultimaActividad = prev; }
-  });
+  const conEstado = (fn) => {
+    const prev = {
+      ultima: Dashboard._ultimaActividad,
+      rapido: Dashboard._syncRapidoHasta,
+      modal: Dashboard._modalVisible,
+      doc: global.document
+    };
+    try { return fn(); }
+    finally {
+      Dashboard._ultimaActividad = prev.ultima;
+      Dashboard._syncRapidoHasta = prev.rapido;
+      Dashboard._modalVisible = prev.modal;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+    }
+  };
 
-  it('30 s tras dos minutos sin actividad', () => {
-    const prev = Dashboard._ultimaActividad;
+  it('20 s de base con actividad reciente', () => conEstado(() => {
     Dashboard._ultimaActividad = 1000;
-    try {
-      assert.equal(Dashboard._intervaloSync(1000 + 120000), 30000);
-      assert.equal(Dashboard._intervaloSync(1000 + 599999), 30000);
-    } finally { Dashboard._ultimaActividad = prev; }
-  });
+    Dashboard._syncRapidoHasta = 0;
+    assert.equal(Dashboard._intervaloSync(1000 + 119999), 20000);
+  }));
 
-  it('60 s tras diez minutos sin actividad', () => {
-    const prev = Dashboard._ultimaActividad;
+  it('10 s durante 30 s tras un cambio', () => conEstado(() => {
     Dashboard._ultimaActividad = 1000;
+    Dashboard._syncRapidoHasta = 1000 + 30000;
+    assert.equal(Dashboard._intervaloSync(1000 + 29999), 10000);
+    assert.equal(Dashboard._intervaloSync(1000 + 30000), 20000);
+  }));
+
+  it('60 s de dos a diez minutos sin actividad', () => conEstado(() => {
+    Dashboard._ultimaActividad = 1000;
+    Dashboard._syncRapidoHasta = 0;
+    assert.equal(Dashboard._intervaloSync(1000 + 120000), 60000);
+    assert.equal(Dashboard._intervaloSync(1000 + 599999), 60000);
+  }));
+
+  it('120 s tras diez minutos sin actividad', () => conEstado(() => {
+    Dashboard._ultimaActividad = 1000;
+    Dashboard._syncRapidoHasta = 0;
+    assert.equal(Dashboard._intervaloSync(1000 + 600000), 120000);
+  }));
+
+  it('60 s sin foco, aunque haya un cambio reciente', () => conEstado(() => {
+    Dashboard._ultimaActividad = 1000;
+    Dashboard._syncRapidoHasta = 1000 + 30000;
+    global.document = { hasFocus: () => false };
+    assert.equal(Dashboard._intervaloSync(1000 + 1), 60000);
+  }));
+
+  it('60 s con un modal abierto, aunque haya un cambio reciente', () => conEstado(() => {
+    Dashboard._ultimaActividad = 1000;
+    Dashboard._syncRapidoHasta = 1000 + 30000;
+    Dashboard._modalVisible = () => true;
+    assert.equal(Dashboard._intervaloSync(1000 + 1), 60000);
+  }));
+
+  it('un guardado propio abre la ventana rápida de 30 s', () => conEstado(() => {
+    const prev = {
+      guardado: Dashboard._guardadoPropio,
+      pend: Dashboard._cambiosPendientes
+    };
     try {
-      assert.equal(Dashboard._intervaloSync(1000 + 600000), 60000);
-    } finally { Dashboard._ultimaActividad = prev; }
+      Dashboard._syncRapidoHasta = 0;
+      Dashboard._marcarGuardadoPropio({ animales: 'a2' });
+      assert.equal(Dashboard._guardadoPropio.versiones.animales, 'a2');
+      assert.ok(Dashboard._syncRapidoHasta > Date.now());
+      assert.equal(Dashboard._intervaloSync(Date.now() + 1), 10000);
+    } finally {
+      Dashboard._guardadoPropio = prev.guardado;
+      Dashboard._cambiosPendientes = prev.pend;
+    }
+  }));
+});
+
+describe('_initSync: sync inmediato al volver', () => {
+  it('sincroniza al mostrar la pestaña y al recuperar el foco', () => {
+    const prev = {
+      win: global.window,
+      doc: global.document,
+      iniciado: Dashboard._syncIniciado,
+      programar: Dashboard._programarSync,
+      parar: Dashboard._pararSync,
+      ahora: Dashboard._syncAhora,
+      ultima: Dashboard._ultimaActividad
+    };
+    const oyentes = {};
+    let llamadas = 0;
+    global.window = { addEventListener: (evt, fn) => { oyentes['win:' + evt] = fn; } };
+    global.document = {
+      visibilityState: 'hidden',
+      addEventListener: (evt, fn) => { oyentes['doc:' + evt] = fn; }
+    };
+    Dashboard._syncIniciado = false;
+    Dashboard._programarSync = () => {};
+    Dashboard._pararSync = () => {};
+    Dashboard._syncAhora = () => { llamadas++; };
+    try {
+      Dashboard._initSync();
+      global.document.visibilityState = 'visible';
+      oyentes['doc:visibilitychange']();
+      assert.equal(llamadas, 1);
+      oyentes['win:focus']();
+      assert.equal(llamadas, 2);
+    } finally {
+      if (prev.win === undefined) delete global.window; else global.window = prev.win;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+      Dashboard._syncIniciado = prev.iniciado;
+      Dashboard._programarSync = prev.programar;
+      Dashboard._pararSync = prev.parar;
+      Dashboard._syncAhora = prev.ahora;
+      Dashboard._ultimaActividad = prev.ultima;
+    }
+  });
+});
+
+describe('cierre de editor: sync inmediato', () => {
+  it('closeFormModal comprueba cambios aunque el poll no los haya visto', async () => {
+    const prev = {
+      doc: global.document,
+      iniciado: Dashboard._syncIniciado,
+      ahora: Dashboard._syncAhora,
+      pend: Dashboard._cambiosPendientes,
+      stack: Dashboard._modalStack,
+      locks: Dashboard._modalLocks,
+      focus: Dashboard._modalFocusReturn
+    };
+    let llamadas = 0;
+    global.document = {
+      body: { classList: { toggle: () => {} } },
+      getElementById: (id) => (id === 'form-modal' ? { style: { display: 'flex' } } : null)
+    };
+    Dashboard._syncIniciado = true;
+    Dashboard._syncAhora = () => { llamadas++; };
+    Dashboard._cambiosPendientes = {};
+    try {
+      Dashboard.closeFormModal();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.equal(llamadas, 1);
+    } finally {
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+      Dashboard._syncIniciado = prev.iniciado;
+      Dashboard._syncAhora = prev.ahora;
+      Dashboard._cambiosPendientes = prev.pend;
+      Dashboard._modalStack = prev.stack;
+      Dashboard._modalLocks = prev.locks;
+      Dashboard._modalFocusReturn = prev.focus;
+    }
   });
 });
 
@@ -291,7 +415,7 @@ describe('_vistaRefresco: solo la página visible', () => {
     assert.deepEqual(Dashboard._vistaRefresco('socios').keys, ['socios']);
     assert.ok(Dashboard._vistaRefresco('encuestas').versions.includes('encuestas'));
     assert.equal(Dashboard._vistaRefresco('redes'), null);
-    assert.equal(Dashboard._vistaRefresco('web'), null);
+    assert.deepEqual(Dashboard._vistaRefresco('web').versions, ['contenido']);
     assert.equal(Dashboard._vistaRefresco('ruta-inventada'), null);
   });
 });
@@ -390,8 +514,10 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
       inFlight: Dashboard._syncInFlight,
       refreshing: Dashboard._refreshing,
       timer: Dashboard._syncTimer,
+      rapido: Dashboard._syncRapidoHasta,
       version: Dashboard._syncVersion,
-      versiones: Dashboard._syncVersions
+      versiones: Dashboard._syncVersions,
+      guardado: Dashboard._guardadoPropio
     };
     const llamadas = [];
     let delay;
@@ -412,6 +538,7 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
     Dashboard._syncInFlight = false;
     Dashboard._refreshing = false;
     Dashboard._syncTimer = null;
+    Dashboard._syncRapidoHasta = 0;
     Dashboard._syncVersion = 'v1';
     Dashboard._syncVersions = versionesIniciales === undefined ? { ...VERSIONES } : versionesIniciales;
     try {
@@ -430,8 +557,10 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
       Dashboard._syncInFlight = prev.inFlight;
       Dashboard._refreshing = prev.refreshing;
       Dashboard._syncTimer = prev.timer;
+      Dashboard._syncRapidoHasta = prev.rapido;
       Dashboard._syncVersion = prev.version;
       Dashboard._syncVersions = prev.versiones;
+      Dashboard._guardadoPropio = prev.guardado;
     }
   };
 
@@ -442,6 +571,7 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
       assert.equal(Dashboard._syncVersion, 'v2');
       assert.equal(Dashboard._syncVersions.animales, 'a2');
       assert.equal(getDelay(), undefined);
+      assert.ok(Dashboard._syncRapidoHasta > Date.now());
     });
   });
 
@@ -497,6 +627,24 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
       await Dashboard._syncAhora();
       assert.deepEqual(llamadas, [['home', true], ['paint', 'page-dashboard']]);
       assert.equal(Dashboard._syncVersion, 'v2');
+    });
+  });
+
+  it('un cambio ajeno en el mismo dominio no se silencia por el guardado propio', async () => {
+    await conSync(() => null, {
+      unchanged: false, version: 'v3', versions: { ...VERSIONES, animales: 'a3' }
+    }, async ({ llamadas }) => {
+      Dashboard._guardadoPropio = { versiones: { animales: 'a2' }, hasta: Date.now() + 30000 };
+      await Dashboard._syncAhora();
+      assert.deepEqual(llamadas, [['home', true], ['paint', 'page-dashboard']]);
+    });
+
+    await conSync(() => null, {
+      unchanged: false, version: 'v2', versions: { ...VERSIONES, animales: 'a2' }
+    }, async ({ llamadas }) => {
+      Dashboard._guardadoPropio = { versiones: { animales: 'a2' }, hasta: Date.now() + 30000 };
+      await Dashboard._syncAhora();
+      assert.deepEqual(llamadas, []);
     });
   });
 

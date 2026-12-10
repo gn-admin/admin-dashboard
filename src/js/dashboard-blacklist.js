@@ -25,7 +25,7 @@ async renderBlacklist(el) {
           this._screenPill((this.blacklist || []).filter(b => b && b.origen === 'manual').length, 'manuales')
         ]
       })}
-      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${(this.blacklist || []).length} personas</span><div class="search-box" style="flex:1"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar en lista negra" placeholder="Buscar..." data-input="onBlacklistSearchInput"></div><button type="button" class="btn btn-primary btn-sm" data-action="showAddBlacklist">${Icons.plus} Anadir</button></div>
+      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${(this.blacklist || []).length} personas</span><div class="search-box bl-search"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar en lista negra" placeholder="Buscar..." data-input="onBlacklistSearchInput"></div><button type="button" class="btn btn-primary btn-sm" data-action="showAddBlacklist">${Icons.plus} Anadir</button></div>
       <div id="blacklist-list-container">${this._renderBlacklistCards()}</div><div id="blacklist-form-container"></div>
     </div>`;
   this._animaListado(document.getElementById('blacklist-list-container'));

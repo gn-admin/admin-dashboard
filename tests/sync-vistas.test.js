@@ -9,6 +9,8 @@ const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
 const Dashboard = require('../src/js/dashboard.js');
+const Web = require('../src/js/web.js');
+const API = require('../src/js/api.js');
 
 // Mismos dominios que publica `sync` en el backend (Code.gs · DATA_DOMINIOS).
 const DOMINIOS = new Set([
@@ -27,14 +29,15 @@ const PAGINAS = [
   'socios-solicitudes', 'socios-activos', 'socios-historico', 'voluntarios',
   'voluntarios-solicitudes', 'voluntarios-formacion', 'voluntarios-activos',
   'voluntarios-eventos', 'voluntarios-historico', 'blacklist', 'donaciones',
-  'almacen', 'actividad', 'reportes', 'encuestas', 'encuestas-perros',
-  'encuestas-gatos', 'encuestas-acogida', 'encuestas-descartadas'
+  'almacen', 'actividad', 'reportes', 'encuestas',   'encuestas-perros', 'encuestas-gatos', 'encuestas-acogida', 'encuestas-descartadas',
+  'web'
 ];
 
 beforeEach(() => {
   Dashboard._dominiosVistos = {};
   Dashboard._cambiosPendientes = {};
   Dashboard._syncVersions = null;
+  Dashboard._guardadoPropio = null;
   Dashboard._loaded = {};
   Dashboard._listasPausaHasta = 0;
   Dashboard._encuestasPausaHasta = 0;
@@ -63,7 +66,7 @@ function conStubs(cambios, fn) {
     });
 }
 
-// Simula una pagina con su ficha abierta (lista oculta).
+// Simula una página con su ficha abierta (lista oculta).
 function abrirFichaFake(page, detailKey) {
   const prev = { app: global.App, doc: global.document };
   global.App = { currentPage: page };
@@ -127,6 +130,13 @@ describe('_vistaRefresco: cobertura de pantallas', () => {
     assert.deepEqual(Dashboard._vistaRefresco('actividad').keys, ['actividad']);
   });
 
+  it('web escucha contenido y usa el refresco del gestor', () => {
+    const vista = Dashboard._vistaRefresco('web');
+    assert.deepEqual(vista.versions, ['contenido']);
+    assert.deepEqual(vista.keys, []);
+    assert.equal(typeof vista.render, 'function');
+  });
+
   it('encuestas refresca respuestas, notas y candidaturas', () => {
     const encuestas = Dashboard._vistaRefresco('encuestas');
     assert.deepEqual(encuestas.keys, ['candidaturas']);
@@ -141,11 +151,11 @@ describe('_vistaRefresco: cobertura de pantallas', () => {
   });
 });
 
-
 describe('_refrescarDetalleVisible: notas, candidaturas e historial', () => {
   it('un cambio de notas recarga y repinta la ficha del animal', async () => {
     const prev = {
       animales: Dashboard.animales,
+      loaded: Dashboard._loaded,
       lista: Dashboard._listaVisible,
       puede: Dashboard.puedeAccederPagina
     };
@@ -169,14 +179,16 @@ describe('_refrescarDetalleVisible: notas, candidaturas e historial', () => {
     } finally {
       cerrar();
       Dashboard.animales = prev.animales;
+      Dashboard._loaded = prev.loaded;
       Dashboard._listaVisible = prev.lista;
       Dashboard.puedeAccederPagina = prev.puede;
     }
   });
 
-  it('un cambio de historial repinta la ficha de adopcion', async () => {
+  it('un cambio de historial recarga la lista y repinta la ficha de adopción', async () => {
     const prev = {
       adopciones: Dashboard.adopciones,
+      loaded: Dashboard._loaded,
       lista: Dashboard._listaVisible,
       puede: Dashboard.puedeAccederPagina
     };
@@ -201,6 +213,7 @@ describe('_refrescarDetalleVisible: notas, candidaturas e historial', () => {
     } finally {
       cerrar();
       Dashboard.adopciones = prev.adopciones;
+      Dashboard._loaded = prev.loaded;
       Dashboard._listaVisible = prev.lista;
       Dashboard.puedeAccederPagina = prev.puede;
     }
@@ -208,6 +221,7 @@ describe('_refrescarDetalleVisible: notas, candidaturas e historial', () => {
 
   it('un cambio de candidaturas repinta la ficha de la encuesta', async () => {
     const prev = {
+      loaded: Dashboard._loaded,
       lista: Dashboard._listaVisible,
       puede: Dashboard.puedeAccederPagina
     };
@@ -218,6 +232,9 @@ describe('_refrescarDetalleVisible: notas, candidaturas e historial', () => {
     Dashboard.puedeAccederPagina = () => true;
     try {
       await conStubs({
+        loadNotas: { valor: async () => { llamadas.push('notas'); return {}; } },
+        loadEstados: { valor: async () => { llamadas.push('estados'); return {}; } },
+        _loadEncuestasDatos: { valor: async () => { llamadas.push('datos'); return true; } },
         _recargarListasVista: { valor: async (keys) => { llamadas.push(['recarga', keys]); } },
         viewDetail: { valor: async (sid, rid, opts) => { llamadas.push(['detalle', sid, rid, opts]); } }
       }, async () => {
@@ -229,45 +246,10 @@ describe('_refrescarDetalleVisible: notas, candidaturas e historial', () => {
       ]);
     } finally {
       cerrar();
+      Dashboard._loaded = prev.loaded;
       Dashboard._listaVisible = prev.lista;
       Dashboard.puedeAccederPagina = prev.puede;
     }
-  });
-});
-
-describe('_prepararNotas y _prepararEncuestas: solo lo necesario', () => {
-  it('_prepararNotas solo pide notas cuando cambia notas', async () => {
-    const llamadas = [];
-    await conStubs({
-      loadNotas: { valor: async (force) => { llamadas.push(force); return {}; } }
-    }, async () => {
-      await Dashboard._prepararNotas(['animales']);
-      assert.deepEqual(llamadas, []);
-      await Dashboard._prepararNotas(['notas']);
-      assert.deepEqual(llamadas, [true]);
-    });
-  });
-
-  it('_prepararEncuestas separa notas, candidaturas y respuestas', async () => {
-    const llamadas = [];
-    await conStubs({
-      loadNotas: { valor: async () => { llamadas.push('notas'); return {}; } },
-      loadEstados: { valor: async () => { llamadas.push('estados'); return {}; } },
-      _loadEncuestasDatos: { valor: async () => { llamadas.push('datos'); return true; } },
-      _loadResponses: { valor: async () => { llamadas.push('responses'); return {}; } }
-    }, async () => {
-      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['candidaturas']);
-      assert.deepEqual(llamadas, []);
-      llamadas.length = 0;
-      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['notas']);
-      assert.deepEqual(llamadas, ['notas']);
-      llamadas.length = 0;
-      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['encuestas']);
-      assert.deepEqual(llamadas, ['estados', 'datos']);
-      llamadas.length = 0;
-      await Dashboard._prepararReportes();
-      assert.deepEqual(llamadas, ['estados', 'datos']);
-    });
   });
 });
 
@@ -317,12 +299,14 @@ describe('detección de cambios pendientes', () => {
     assert.deepEqual(Dashboard._dominiosVistos, { animales: 'a2' });
   });
 
-  it('un guardado propio reciente no se confunde con un cambio ajeno', () => {
-    Dashboard._marcarGuardadoPropio(['animales']);
-    assert.deepEqual(Dashboard._dominiosPropiosRecientes(), ['animales']);
+  it('un guardado propio solo silencia su versión exacta', () => {
+    Dashboard._marcarGuardadoPropio({ animales: 'a2' });
+    assert.equal(Dashboard._versionPropia('animales', 'a2'), true);
+    assert.equal(Dashboard._versionPropia('animales', 'a3'), false);
+    assert.equal(Dashboard._versionPropia('socios', 'a2'), false);
     assert.deepEqual(Dashboard._cambiosPendientes, {});
-    Dashboard._guardadoPropio = { dominios: ['animales'], hasta: Date.now() - 1 };
-    assert.deepEqual(Dashboard._dominiosPropiosRecientes(), []);
+    Dashboard._guardadoPropio = { versiones: { animales: 'a2' }, hasta: Date.now() - 1 };
+    assert.equal(Dashboard._versionPropia('animales', 'a2'), false);
   });
 });
 
@@ -339,6 +323,53 @@ describe('_clavesAfectadas: solo lo que cambió', () => {
     Dashboard._loaded = {};
     const vista = Dashboard._vistaRefresco('adopciones-activas');
     assert.deepEqual(Dashboard._clavesAfectadas(vista, ['contratos']), ['adopciones', 'contratos', 'historialFasesAdopcion']);
+  });
+
+  it('el historial y las candidaturas recargan solo su lista', () => {
+    Dashboard._loaded = { adopciones: true, contratos: true, historialFasesAdopcion: true };
+    const adop = Dashboard._vistaRefresco('adopciones-activas');
+    assert.deepEqual(Dashboard._clavesAfectadas(adop, ['historial']), ['historialFasesAdopcion']);
+    Dashboard._loaded = { candidaturas: true };
+    const encuestas = Dashboard._vistaRefresco('encuestas-perros');
+    assert.deepEqual(Dashboard._clavesAfectadas(encuestas, ['candidaturas']), ['candidaturas']);
+  });
+});
+
+describe('_prepararNotas y _prepararEncuestas: solo lo necesario', () => {
+  it('_prepararNotas solo pide notas cuando cambia notas', async () => {
+    const llamadas = [];
+    await conStubs({
+      loadNotas: { valor: async (force) => { llamadas.push(force); return {}; } }
+    }, async () => {
+      await Dashboard._prepararNotas(['animales']);
+      assert.deepEqual(llamadas, []);
+      await Dashboard._prepararNotas(['notas']);
+      assert.deepEqual(llamadas, [true]);
+    });
+  });
+
+  it('_prepararEncuestas separa notas, candidaturas y respuestas', async () => {
+    const llamadas = [];
+    await conStubs({
+      loadNotas: { valor: async () => { llamadas.push('notas'); return {}; } },
+      loadEstados: { valor: async () => { llamadas.push('estados'); return {}; } },
+      _loadEncuestasDatos: { valor: async () => { llamadas.push('datos'); return true; } },
+      _loadResponses: { valor: async () => { llamadas.push('responses'); return {}; } }
+    }, async () => {
+      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['candidaturas']);
+      assert.deepEqual(llamadas, []);
+      llamadas.length = 0;
+      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['notas']);
+      assert.deepEqual(llamadas, ['notas']);
+      llamadas.length = 0;
+      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['encuestas']);
+      assert.deepEqual(llamadas, ['estados', 'datos']);
+      llamadas.length = 0;
+      // Reportes no pinta notas: aunque se fuerce el refresco sin dominios,
+      // solo pide estados y respuestas.
+      await Dashboard._prepararReportes();
+      assert.deepEqual(llamadas, ['estados', 'datos']);
+    });
   });
 });
 
@@ -535,5 +566,234 @@ describe('home: solo se piden los dominios afectados', () => {
       assert.deepEqual(listas, ['animales']);
       assert.deepEqual(extras, []);
     });
+  });
+});
+
+function snapshotWeb() {
+  return {
+    tab: Web.tab,
+    filtros: Web._filtros,
+    seleccion: Web._seleccion,
+    animales: Web.animales,
+    grupos: Web.grupos,
+    eventos: Web.eventos,
+    resumen: Web.resumen,
+    error: Web.error,
+    cargado: Web._cargado,
+    secundario: Web._secundarioCargado,
+    errorSec: Web._errorSecundario,
+    candidatos: Web.candidatos,
+    candidatosCargados: Web._candidatosCargados,
+    req: Web._req,
+    filtroServidor: Web._filtroServidor,
+    paginacion: Web.paginacionAnimales,
+    aplicar: Web._aplicandoLote,
+    guardando: Web._guardando,
+    render: Web._renderPantalla,
+    api: global.API
+  };
+}
+
+function restaurarWeb(s) {
+  Web.tab = s.tab;
+  Web._filtros = s.filtros;
+  Web._seleccion = s.seleccion;
+  Web.animales = s.animales;
+  Web.grupos = s.grupos;
+  Web.eventos = s.eventos;
+  Web.resumen = s.resumen;
+  Web.error = s.error;
+  Web._cargado = s.cargado;
+  Web._secundarioCargado = s.secundario;
+  Web._errorSecundario = s.errorSec;
+  Web.candidatos = s.candidatos;
+  Web._candidatosCargados = s.candidatosCargados;
+  Web._req = s.req;
+  Web._filtroServidor = s.filtroServidor;
+  Web.paginacionAnimales = s.paginacion;
+  Web._aplicandoLote = s.aplicar;
+  Web._guardando = s.guardando;
+  Web._renderPantalla = s.render;
+  if (s.api === undefined) delete global.API; else global.API = s.api;
+}
+
+describe('web: refresco automático sin pisar la edición', () => {
+  it('conserva pestaña, filtros y selección al recargar', async () => {
+    const s = snapshotWeb();
+    try {
+      Web.tab = 'animal';
+      Web._filtros = { q: 'luna', estado: 'borrador', incompletas: false };
+      Web._seleccion = ['animal:1', 'grupo:2'];
+      Web._aplicandoLote = false;
+      Web._guardando = {};
+      Web.paginacionAnimales = { page: 1, pageSize: 500, total: 0, totalPages: 1 };
+      let params = null;
+      global.API = {
+        getWebResumen: async () => ({ data: { totales: {} } }),
+        getWebAnimales: async (p) => {
+          params = p;
+          return { data: [{ animal_id: '1' }], pagination: { page: 1, pageSize: 500, total: 1, totalPages: 1 } };
+        },
+        getWebEventos: async () => ({ data: [] }),
+        getWebGrupos: async () => ({ data: [{ grupo_id: '2' }] })
+      };
+      Web._renderPantalla = () => true;
+      const ok = await Web.refrescarDesdeSync();
+      assert.equal(ok, true);
+      assert.equal(Web.tab, 'animal');
+      assert.equal(params.q, 'luna');
+      assert.equal(params.estado_publicacion, 'borrador');
+      assert.deepEqual(Web._seleccion, ['animal:1', 'grupo:2']);
+    } finally {
+      restaurarWeb(s);
+    }
+  });
+
+  it('no toca la pantalla con un modal o el selector abiertos', async () => {
+    const s = snapshotWeb();
+    const docPrevio = global.document;
+    const dashboardPrevio = global.Dashboard;
+    let apiLlamada = false;
+    try {
+      global.Dashboard = Dashboard;
+      Web._aplicandoLote = false;
+      Web._guardando = {};
+      global.API = { getWebResumen: async () => { apiLlamada = true; return { data: {} }; } };
+      global.document = {
+        querySelector: () => null,
+        querySelectorAll: () => [{ style: { display: 'flex' }, hidden: false, offsetWidth: 320, offsetHeight: 200 }],
+        getElementById: () => null
+      };
+      assert.equal(await Web.refrescarDesdeSync(), false);
+      global.document = {
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getElementById: (id) => (id === 'web-picker' ? { hidden: false } : null)
+      };
+      assert.equal(await Web.refrescarDesdeSync(), false);
+      assert.equal(apiLlamada, false);
+    } finally {
+      global.document = docPrevio;
+      if (dashboardPrevio === undefined) delete global.Dashboard; else global.Dashboard = dashboardPrevio;
+      restaurarWeb(s);
+    }
+  });
+
+  it('un modal de edición frena el poll y deja el cambio pendiente', async () => {
+    const prev = {
+      app: global.App,
+      doc: global.document,
+      web: global.Web,
+      cambios: Dashboard._cambiosPendientes,
+      refresco: Web.refrescarDesdeSync,
+      puede: Dashboard.puedeAccederPagina
+    };
+    let llamado = false;
+    try {
+      global.App = { currentPage: 'web' };
+      global.Web = Web;
+      Dashboard.puedeAccederPagina = () => true;
+      global.document = {
+        visibilityState: 'visible',
+        querySelector: (sel) => (sel === '.modal-overlay.active' ? {} : null),
+        querySelectorAll: () => [{ style: { display: 'flex' }, hidden: false, offsetWidth: 320, offsetHeight: 200 }],
+        getElementById: () => null
+      };
+      Web.refrescarDesdeSync = async () => { llamado = true; return true; };
+      Dashboard._cambiosPendientes = {};
+      const ok = await Dashboard._refrescarListaVisible(['contenido']);
+      assert.equal(ok, false);
+      assert.equal(llamado, false);
+      assert.equal(Dashboard._cambiosPendientes.contenido, true);
+    } finally {
+      Web.refrescarDesdeSync = prev.refresco;
+      if (prev.app === undefined) delete global.App; else global.App = prev.app;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+      if (prev.web === undefined) delete global.Web; else global.Web = prev.web;
+      Dashboard._cambiosPendientes = prev.cambios;
+      Dashboard.puedeAccederPagina = prev.puede;
+    }
+  });
+
+  it('si el gestor no puede pintar, el poll no confirma la versión', async () => {
+    const prev = {
+      app: global.App,
+      doc: global.document,
+      web: global.Web,
+      lista: Dashboard._listaVisible,
+      refresco: Web.refrescarDesdeSync,
+      puede: Dashboard.puedeAccederPagina
+    };
+    try {
+      global.App = { currentPage: 'web' };
+      global.Web = Web;
+      Dashboard.puedeAccederPagina = () => true;
+      global.document = {
+        visibilityState: 'visible',
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getElementById: (id) => (id === 'page-web' ? { id } : null)
+      };
+      Dashboard._listaVisible = () => true;
+      Web.refrescarDesdeSync = async () => false;
+      assert.equal(await Dashboard._refrescarListaVisible(['contenido']), false);
+    } finally {
+      Web.refrescarDesdeSync = prev.refresco;
+      if (prev.app === undefined) delete global.App; else global.App = prev.app;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+      if (prev.web === undefined) delete global.Web; else global.Web = prev.web;
+      Dashboard._listaVisible = prev.lista;
+      Dashboard.puedeAccederPagina = prev.puede;
+    }
+  });
+});
+
+describe('API: aviso de versión no confirmada', () => {
+  it('devuelve el guardado y muestra el aviso después del éxito', async () => {
+    const prev = {
+      auth: global.Auth,
+      config: global.CONFIG,
+      fetch: global.fetch,
+      dash: global.Dashboard,
+      doc: global.document
+    };
+    const avisos = [];
+    const marcas = [];
+    global.Auth = { getIdToken: async () => 'token' };
+    global.CONFIG = { apiUrl: 'https://api.test', useAuthorizationHeader: false };
+    global.Dashboard = {
+      _bannerAvisoVersion: (msg) => { avisos.push({ msg: msg, tipo: 'warning' }); return true; },
+      _marcarGuardadoPropio: (versiones) => { marcas.push(versiones); },
+      showSnackbar: (msg, tipo) => avisos.push({ msg: msg, tipo: tipo }),
+      _consumirArranque: () => {}
+    };
+    global.document = { getElementById: () => null };
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        status: 'success',
+        data: { id: 'ani_1' },
+        sync_versions: { animales: 'a2' },
+        aviso: 'El cambio se guardó, pero no se pudo avisar a los demás.'
+      })
+    });
+    try {
+      const res = await API.createAnimal({ id: 'ani_1' });
+      assert.equal(res.data.id, 'ani_1');
+      assert.deepEqual(marcas, [{ animales: 'a2' }]);
+      // El llamador pinta su snackbar de éxito al recibir la respuesta; el
+      // aviso de sync debe quedar visible después, no antes.
+      avisos.push({ msg: 'Guardado', tipo: 'success' });
+      await new Promise(r => setTimeout(r, 20));
+      assert.deepEqual(avisos.map(a => a.tipo), ['success', 'warning']);
+      assert.match(avisos[1].msg, /no se pudo avisar/i);
+    } finally {
+      if (prev.auth === undefined) delete global.Auth; else global.Auth = prev.auth;
+      if (prev.config === undefined) delete global.CONFIG; else global.CONFIG = prev.config;
+      if (prev.fetch === undefined) delete global.fetch; else global.fetch = prev.fetch;
+      if (prev.dash === undefined) delete global.Dashboard; else global.Dashboard = prev.dash;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+    }
   });
 });

@@ -78,9 +78,10 @@ const API = {
     }
     const st = data.status || (data.error ? 'error' : 'success');
     if (st === 'error' || st === 'warning') {
-      const e = new Error(data.error || data.message || (st === 'warning' ? 'Aviso del servidor' : 'Error del servidor'));
+      const e = new Error(data.error || data.aviso || data.message || (st === 'warning' ? 'Aviso del servidor' : 'Error del servidor'));
       e.status = st;
       e.detail = data.detail || '';
+      e.aviso = data.aviso || '';
       e.code = data.code;
       // Un warning puede traer el resultado parcial (p. ej. importación con
       // filas erróneas); la UI decide si lo muestra sin perder lo ya hecho.
@@ -203,6 +204,25 @@ const API = {
     } catch (e) { /* la escritura ya se hizo: invalidar es best-effort */ }
   },
 
+  // Aviso no bloqueante de una escritura que sí se guardó. Se pinta en un
+  // banner independiente para que un snackbar de éxito posterior no lo tape; si
+  // el panel no puede pintarlo (tests), usa el snackbar normal.
+  _avisar(msg) {
+    if (!msg) return;
+    const mostrar = () => {
+      try {
+        if (typeof Dashboard === 'undefined' || !Dashboard) return;
+        if (typeof Dashboard._bannerAvisoVersion === 'function' &&
+            Dashboard._bannerAvisoVersion(String(msg))) return;
+        if (typeof Dashboard.showSnackbar === 'function') {
+          Dashboard.showSnackbar(String(msg), 'warning');
+        }
+      } catch (e) {}
+    };
+    if (typeof setTimeout === 'function') setTimeout(mostrar, 0);
+    else mostrar();
+  },
+
   async _post(endpoint, body = {}, opciones = {}) {
     const token = await Auth.getIdToken();
     const auth = this._authHeaders(token);
@@ -220,6 +240,18 @@ const API = {
       // Solo un guardado con éxito: si el POST falla, no cambió nada y la marca
       // sigue valiendo.
       this._invalidarArranque();
+      // El backend devuelve la versión exacta que escribió este POST. Se marca
+      // para que el poll silencie solo esa versión, no todo el dominio.
+      if (datos && datos.sync_versions) {
+        try {
+          if (typeof Dashboard !== 'undefined' && Dashboard && typeof Dashboard._marcarGuardadoPropio === 'function') {
+            Dashboard._marcarGuardadoPropio(datos.sync_versions);
+          }
+        } catch (e) {}
+      }
+      // `aviso` llega cuando el dato se guardó pero no se pudo mover la versión
+      // de sync. No se lanza: el guardado es correcto y solo se avisa.
+      if (datos && datos.aviso) this._avisar(datos.aviso);
       return datos;
     } finally {
       if (!sinCarga) this._cargaFin();

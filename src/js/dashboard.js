@@ -20,7 +20,7 @@ const Dashboard = {
   // Prioridad (urgent): 'all' | 'solo' — combinable con estado y especie.
   _currentPrioridadFilter: 'all', _currentProcedenciaFilter: 'all', _currentAnimalSearch: '', _currentSocioSearch: '',
   _loaded: {}, _loading: {}, _cached: {}, _pageToken: 0, _snackbarTimer: null, _shown: {},
-  _dominiosVistos: {}, _cambiosPendientes: {},
+  _dominiosVistos: {}, _cambiosPendientes: {}, _syncRapidoHasta: 0,
 
   async init() {
     this.loadLocal();
@@ -1929,13 +1929,8 @@ const Dashboard = {
           args.push(v);
         }
         const res = this[action].apply(this, args);
-        // Tras un guardado correcto, el poll que vea esa versión nueva no debe
-        // tratarla como un cambio ajeno (ver `_marcarGuardadoPropio`).
-        const propios = this._dominiosDeGuardado(action);
-        if (propios.length) {
-          if (res && typeof res.then === 'function') res.then(() => this._marcarGuardadoPropio(propios), () => {});
-          else this._marcarGuardadoPropio(propios);
-        }
+        // La versión propia exacta la marca API al recibir `sync_versions` del
+        // backend; aquí no se marca el dominio entero.
         if (res && typeof res.catch === 'function') {
           res.catch((err) => {
             console.error('Submit delegado fallido:', action, err);
@@ -2217,6 +2212,7 @@ const Dashboard = {
       hasForm: !!formCard,
       listHidden
     });
+    if (formCard || action === 'restore' || action === 'clear-detail') this._syncAlCerrarEditor();
     // El form se abrio desde la ficha: se restaura la ficha anterior
     // (el form la habia sustituido; antes convivia con ella).
     if (action === 'restore') {
@@ -5477,11 +5473,9 @@ const Dashboard = {
     this._modalScrollLock(false);
     this._modalRemove('form-modal');
     this._modalRestoreFocus('form-modal');
-    // Si el poll dejó cambios esperando por este formulario, se aplican ahora
-    // en vez de esperar al siguiente intervalo.
-    if (this._cambiosPendientes && Object.keys(this._cambiosPendientes).length) {
-      setTimeout(() => this._syncAhora(), 0);
-    }
+    // Al cerrar el editor se comprueba si hay cambios ajenos ahora, sin
+    // esperar al intervalo de 60 s que se usa con el modal abierto.
+    this._syncAlCerrarEditor();
   },
 
   // ==================== EDITOR VISUAL DE HTML ====================
@@ -6237,7 +6231,8 @@ const Dashboard = {
     if (fresh) el.replaceWith(fresh);
   },
 
-  async notaAddUI(kind, id, ctx, btn) {
+  // `data-pass="el"` entrega el botón como primer argumento.
+  async notaAddUI(btn, kind, id, ctx) {
     if (kind === 'adopcion') {
       const p = this._byId(this.adopciones, id);
       if (p && p.desenlace) { this.showSnackbar('El caso está cerrado; no se pueden añadir notas.', 'warning'); return; }
@@ -7847,7 +7842,7 @@ const Dashboard = {
       <fieldset class="form-section"><legend>Salud, estado y opciones</legend>
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopcion urgente</label></div></div>
       <div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-contrato-ayto" ${this._contratoAyuntamiento(data)?'checked':''}> Contrato de adopción cedible al Ayuntamiento de Irun</label><div class="form-hint">Si está activo, al llegar a la fase Contrato se podrá elegir entre nuestro protocolo o cerrar el caso y ceder la contratación al Ayuntamiento.</div></div>
-      <div class="form-row"><div class="form-group"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview">${this._fotoSrc(data) ? `<img src="${this._esc(this._fotoSrc(data))}" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary)">` : ''}</div><label style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="an-foto-cuadrada" checked> Recortar a cuadrado para la ficha y la web</label><p style="font-size:var(--text-xs);color:var(--gray-500)">La foto original se guarda en Drive; si es muy grande, se guarda una copia de alta calidad. Si lo desmarcas, la ficha usa la original. También puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
+      <div class="form-row"><div class="form-group animal-foto-bloque"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview" class="animal-foto-preview">${this._fotoSrc(data) ? `<img class="animal-foto-preview-img" src="${this._esc(this._fotoSrc(data))}" alt="Foto principal de ${this._esc(data?.nombre || 'el animal')}">` : ''}</div><label class="foto-cuadrada-opcion"><input type="checkbox" id="an-foto-cuadrada" checked aria-describedby="an-foto-cuadrada-ayuda"> <span>Recortar a cuadrado para la ficha y la web</span></label><p class="foto-cuadrada-ayuda" id="an-foto-cuadrada-ayuda">La foto original se guarda en Drive; si es muy grande, se guarda una copia de alta calidad. Si lo desmarcas, la ficha usa la original. También puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
       <div class="form-row"><div class="form-group"><label for="an-estado">Estado <span aria-hidden="true">*</span></label><select id="an-estado" required aria-required="true"><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido (baja)</option></select></div><div class="form-group"><label for="an-microchip">Microchip</label><input type="text" id="an-microchip" value="${this._esc(data?.microchip||'')}"></div></div>
       <div class="form-group"><label for="an-descripcion">Descripcion</label><textarea id="an-descripcion" rows="2">${this._esc(data?.descripcion||'')}</textarea></div>
       </fieldset>
@@ -8266,7 +8261,8 @@ const Dashboard = {
 
   // ==================== SYNC ENTRE USUARIOS ====================
   // GAS no permite push: se hace un poll barato de `sync` (solo una versión)
-  // cada 10/30/60 s según la actividad. Al cambiar la versión se recarga
+  // cada 20 s de base, 10 s durante 30 s tras un cambio y 60/120 s en reposo;
+  // con un modal abierto o sin foco, 60 s. Al cambiar la versión se recarga
   // únicamente la lista de la página visible; animales conserva su delta.
   _initSync() {
     if (!this._syncIniciado) {
@@ -8274,7 +8270,7 @@ const Dashboard = {
       const actividad = () => {
         const antes = this._ultimaActividad || 0;
         this._ultimaActividad = Date.now();
-        // Si volvía de un periodo inactivo, no esperar al timer de 60 s.
+        // Si volvía de un periodo inactivo, no esperar al timer de reposo.
         if (this._syncTimer && (this._ultimaActividad - antes) >= 120000) this._programarSync(0);
       };
       ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
@@ -8300,10 +8296,27 @@ const Dashboard = {
 
   _intervaloSync(now) {
     const t = (typeof now === 'number') ? now : Date.now();
+    // Un modal abierto o una ventana sin foco no aceleran el poll aunque
+    // acabe de llegar un cambio: el usuario no está mirando la lista.
+    if (this._modalVisible()) return 60000;
+    if (typeof document !== 'undefined' && typeof document.hasFocus === 'function' && !document.hasFocus()) return 60000;
+    // Ventana rápida de 30 s tras un cambio propio o ajeno.
+    if (this._syncRapidoHasta && t < this._syncRapidoHasta) return 10000;
     const idle = Math.max(0, t - (this._ultimaActividad || t));
-    if (idle < 120000) return 10000;
-    if (idle < 600000) return 30000;
-    return 60000;
+    if (idle < 120000) return 20000;
+    if (idle < 600000) return 60000;
+    return 120000;
+  },
+
+  _marcarSyncRapido() {
+    this._syncRapidoHasta = Date.now() + 30000;
+  },
+
+  _syncAlCerrarEditor() {
+    if (!this._syncIniciado) return;
+    // Cerrar un editor es un buen momento para comprobar cambios ajenos,
+    // aunque el poll con modal abierto (60 s) todavía no los haya visto.
+    setTimeout(() => this._syncAhora(), 0);
   },
 
   _programarSync(delay) {
@@ -8339,8 +8352,7 @@ const Dashboard = {
         const cambios = versiones
           ? (this._syncVersions ? claves.filter(k => versiones[k] !== this._syncVersions[k]) : claves.slice())
           : claves.slice();
-        const propios = this._dominiosPropiosRecientes();
-        const ajenos = cambios.filter(d => propios.indexOf(d) === -1);
+        const ajenos = cambios.filter(d => !versiones || !this._versionPropia(d, versiones[d]));
         const hayCambios = !versiones || !this._syncVersions || cambios.length > 0;
         if (!hayCambios) {
           this._syncVersion = res.version || null;
@@ -8351,18 +8363,20 @@ const Dashboard = {
           this._syncVersion = res.version || null;
           this._syncVersions = versiones || this._syncVersions;
           this._sembrarDominiosVistos(this._syncVersions, vista && vista.keys);
-          this._guardadoPropio = null;
+          this._olvidarVersionesPropias(cambios);
           this._cambiosPendientes = {};
           this._bannerSync(false);
+          this._marcarSyncRapido();
         } else if (await this._refrescarListaVisible(ajenos)) {
           // La versión solo se confirma si el refresco se completó. Si hay un
           // formulario abierto o falla la red, el siguiente poll lo reintenta.
           this._syncVersion = res.version || null;
           this._syncVersions = versiones || this._syncVersions;
           this._sembrarDominiosVistos(this._syncVersions, vista && vista.keys);
-          this._guardadoPropio = null;
+          this._olvidarVersionesPropias(cambios);
           this._cambiosPendientes = {};
           this._bannerSync(false);
+          this._marcarSyncRapido();
         }
       } else if (res && res.version) {
         this._syncVersion = res.version;
@@ -8374,7 +8388,7 @@ const Dashboard = {
         }
       }
     } catch (err) {
-      // Backend antiguo (404) o red caída: no machacar cada 10 s.
+      // Backend antiguo (404) o red caída: no machacar cada 20 s.
       fallo = true;
       console.warn('Sync:', err);
     } finally {
@@ -8490,6 +8504,15 @@ const Dashboard = {
     if (p === 'donaciones') return { keys: ['donaciones'], versions: ['donaciones'], render: el => this.renderDonaciones(el) };
     if (p === 'almacen') return { keys: ['inventario'], versions: ['inventario'], render: el => this.renderAlmacen(el) };
     if (p === 'actividad') return { keys: ['actividad'], versions: ['actividad'], render: el => this.renderActividad(el) };
+    if (p === 'web') return {
+      // El gestor web no usa listas: publica, edita y oculta por `web-*`, que
+      // mueve `contenido`. El refresco conserva pestaña, filtros y selección y
+      // se niega a pintar si hay un editor, el selector o una acción en curso.
+      keys: [], versions: ['contenido'],
+      render: () => (typeof Web !== 'undefined' && typeof Web.refrescarDesdeSync === 'function')
+        ? Web.refrescarDesdeSync()
+        : Promise.resolve(false)
+    };
     if (p === 'reportes') return {
       keys: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas', 'actividad'],
       versions: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas', 'actividad', 'encuestas', 'contratos'],
@@ -8578,19 +8601,41 @@ const Dashboard = {
     });
   },
 
-  // Dominios que acaba de guardar este usuario: el siguiente poll no debe
-  // confundirlos con un cambio ajeno ni sacar el aviso de conflicto.
-  _marcarGuardadoPropio(dominios) {
-    if (!Array.isArray(dominios) || !dominios.length) return;
-    this._guardadoPropio = { dominios, hasta: Date.now() + 30000 };
+  // Versiones exactas que acaba de guardar este usuario. El poll solo silencia
+  // un dominio si la versión del servidor coincide con la que escribió este POST.
+  _marcarGuardadoPropio(versiones) {
+    if (!versiones || typeof versiones !== 'object' || Array.isArray(versiones)) return;
+    const mapa = {};
+    Object.keys(versiones).forEach(d => {
+      const v = versiones[d];
+      if (d && v !== undefined && v !== null && v !== '') mapa[d] = String(v);
+    });
+    if (!Object.keys(mapa).length) return;
+    const prev = this._guardadoPropio;
+    const vigente = (prev && Date.now() <= prev.hasta && prev.versiones) ? prev.versiones : {};
+    this._guardadoPropio = {
+      versiones: Object.assign({}, vigente, mapa),
+      hasta: Date.now() + 30000
+    };
     this._cambiosPendientes = {};
     this._bannerSync(false);
+    this._marcarSyncRapido();
   },
 
-  _dominiosPropiosRecientes() {
+  _versionPropia(dominio, version) {
     const p = this._guardadoPropio;
-    if (!p || Date.now() > p.hasta) return [];
-    return Array.isArray(p.dominios) ? p.dominios : [];
+    if (!p || Date.now() > p.hasta || !p.versiones) return false;
+    if (p.versiones[dominio] === undefined) return false;
+    return String(p.versiones[dominio]) === String(version);
+  },
+
+  // Al confirmar una versión ya no hace falta recordarla. Se quitan solo los
+  // dominios confirmados; otros guardados propios de la ventana siguen válidos.
+  _olvidarVersionesPropias(dominios) {
+    const p = this._guardadoPropio;
+    if (!p || !p.versiones) return;
+    (dominios || []).forEach(d => { delete p.versiones[d]; });
+    if (!Object.keys(p.versiones).length) this._guardadoPropio = null;
   },
 
   _registrarCambiosPendientes(dominios) {
@@ -8766,6 +8811,35 @@ const Dashboard = {
     el.hidden = false;
   },
 
+  // Aviso independiente del snackbar: el guardado se confirmó, pero la versión
+  // de sync no se pudo mover. Así un snackbar de éxito posterior no lo tapa.
+  // Devuelve true si pudo pintarlo; si no, API usa el snackbar normal.
+  _bannerAvisoVersion(msg) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    let el = document.getElementById('sync-version-warning');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sync-version-warning';
+      el.className = 'sync-live-banner sync-version-warning';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      const dot = document.createElement('span');
+      dot.className = 'sync-live-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const texto = document.createElement('span');
+      texto.className = 'sync-live-text';
+      el.appendChild(dot);
+      el.appendChild(texto);
+      document.body.appendChild(el);
+    }
+    const texto = el.querySelector('.sync-live-text');
+    if (texto) texto.textContent = msg;
+    el.hidden = false;
+    clearTimeout(this._versionWarningTimer);
+    this._versionWarningTimer = setTimeout(() => { el.hidden = true; }, 12000);
+    return true;
+  },
+
   async _refrescarDashboardVisible(el, cambios) {
     // El home agrega varias listas: se refresca solo cuando la versión global
     // cambió, no en cada poll. La marca del arranque ya no aplica aquí.
@@ -8817,8 +8891,11 @@ const Dashboard = {
     const afectadas = this._clavesAfectadas(vista, cambios);
     if (afectadas.length) await this._recargarListasVista(afectadas);
     if (!this._listaVisible(page)) return await this._refrescarDetalleVisible(vista, cambios);
-    await vista.render(el, cambios);
-    return true;
+    // Un `render` puede negarse a pintar (p. ej. el gestor web con un editor o
+    // el selector abiertos). En ese caso no se confirma la versión: el poll lo
+    // reintenta cuando la pantalla vuelve a estar libre.
+    const aplicado = await vista.render(el, cambios);
+    return aplicado !== false;
   },
 
   // Con una ficha abierta la lista está oculta. La ficha del animal se
@@ -9020,18 +9097,21 @@ const Dashboard = {
     }
     const nuevos = this._cartelesDeGrupo('nuevos', disponibles).length;
     const conCartel = this._cartelesDeGrupo('recrear', disponibles).length;
-    const opcion = (grupo, titulo, n, texto) => `<div class="cartel-grupo">
-      <div class="cartel-grupo-info"><b>${titulo} <span class="chip-neutral">${n}</span></b><p class="form-hint">${texto}</p></div>
-      <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelesGrupo" data-arg0="${grupo}" ${n ? '' : 'disabled'}>${Icons.fileText} ${grupo === 'nuevos' ? 'Crear' : (grupo === 'recrear' ? 'Recrear' : (grupo === 'descargar' ? 'Descargar' : 'Generar'))} (${n})</button>
-    </div>`;
+    const opcion = (grupo, titulo, n, texto) => {
+      const verbo = { nuevos: 'Crear', recrear: 'Recrear', descargar: 'Descargar', todos: 'Generar' }[grupo];
+      return `<div class="cartel-grupo">
+        <div class="cartel-grupo-info"><b>${titulo} <span class="chip-neutral">${n}</span></b><p class="form-hint">${texto}</p></div>
+        <button type="button" class="btn btn-outline-green btn-sm cartel-grupo-btn" data-action="cartelesGrupo" data-arg0="${grupo}" ${n ? '' : 'disabled'}>${Icons.fileText} <span>${verbo} (${n})</span></button>
+      </div>`;
+    };
     this.showFormModal('Carteles del Ayuntamiento', `<div class="cartel-grupos">
-      <p class="form-hint">Solo animales disponibles del Ayuntamiento de Irun (máximo 60 por tanda). En el paso siguiente encuadras cada foto, con zoom si hace falta.</p>
-      ${opcion('nuevos', 'Crear nuevos', nuevos, 'Animales que todavía no tienen cartel.')}
-      ${opcion('recrear', 'Recrear existentes', conCartel, 'Vuelve a generar los carteles que ya existen (por ejemplo, si cambió la foto).')}
-      ${opcion('descargar', 'Descargar creados', conCartel, 'Abre los PDFs ya generados para descargarlos sin regenerarlos.')}
-      ${opcion('todos', 'Todo', disponibles.length, 'Los nuevos y los que ya tienen cartel.')}
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button></div>
-    </div>`);
+      <p class="form-hint">Solo disponibles del Ayuntamiento de Irun (máximo 60). Después encuadras cada foto.</p>
+      ${opcion('nuevos', 'Crear nuevos', nuevos, 'Animales sin cartel.')}
+      ${opcion('recrear', 'Recrear existentes', conCartel, 'Vuelve a generarlos.')}
+      ${opcion('descargar', 'Descargar creados', conCartel, 'Abre los PDF ya creados.')}
+      ${opcion('todos', 'Todo', disponibles.length, 'Nuevos y existentes.')}
+    </div>
+    <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button></div>`);
   },
 
   /** Animales del grupo elegido en el modal de carteles. */
@@ -9072,18 +9152,18 @@ const Dashboard = {
     const st = this._cartelesRecrearState;
     this.showFormModal('Recrear carteles existentes', `<div class="cartel-recrear-seleccion">
       <p class="form-hint">Elige todos o solo algunos. Puedes buscar por nombre o referencia.</p>
-      <div class="search-box" style="margin-bottom:8px"><span class="search-icon" aria-hidden="true"></span><input type="text" id="cartel-recrear-buscar" placeholder="Buscar..." data-input="cartelRecrearBuscar"></div>
-      <div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <div class="search-box cartel-recrear-buscador"><span class="search-icon" aria-hidden="true"></span><input type="text" id="cartel-recrear-buscar" placeholder="Buscar..." aria-label="Buscar animal para recrear el cartel" data-input="cartelRecrearBuscar"></div>
+      <div class="cartel-recrear-acciones">
         <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelRecrearSeleccionarTodos">Seleccionar todos</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="cartelRecrearDeseleccionarTodos">Quitar todos</button>
       </div>
-      <div id="cartel-recrear-lista" style="max-height:300px;overflow:auto;border:1px solid var(--gray-200);border-radius:8px;padding:8px">
+      <div id="cartel-recrear-lista" class="cartel-recrear-lista">
         ${this._cartelRecrearListaHtml()}
       </div>
-      <div class="form-actions">
-        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
-        <button type="button" class="btn btn-primary" data-action="cartelRecrearGenerar">Recrear seleccionados (<span id="cartel-recrear-count">${st.seleccionados.size}</span>)</button>
-      </div>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+      <button type="button" class="btn btn-primary" data-action="cartelRecrearGenerar"><span>Recrear seleccionados (<span id="cartel-recrear-count">${st.seleccionados.size}</span>)</span></button>
     </div>`);
   },
 
@@ -9101,15 +9181,15 @@ const Dashboard = {
       const enlace = url
         ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(url)}" target="_blank" rel="noopener" download="${this._esc(nombre)}">${Icons.download} Descargar</a>`
         : `<span class="form-hint">Sin enlace</span>`;
-      return `<li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--gray-200)"><span>${this._esc(a.nombre || a.id)} <span class="chip-neutral">${this._esc(a.referencia || '')}</span></span>${enlace}</li>`;
+      return `<li class="cartel-descargar-item"><span class="cartel-descargar-nombre">${this._esc(a.nombre || a.id)} <span class="chip-neutral">${this._esc(a.referencia || '')}</span></span>${enlace}</li>`;
     }).join('');
     this.showFormModal('Descargar carteles creados', `<div class="cartel-descargar-lista">
       <p class="form-hint">Se abren en una pestaña nueva. Si el navegador bloquea la descarga, usa el enlace «Descargar cartel» de la ficha del animal.</p>
-      <ul style="list-style:none;padding:0;margin:8px 0;max-height:320px;overflow:auto">${items}</ul>
-      <div class="form-actions">
-        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button>
-        <button type="button" class="btn btn-primary" data-action="cartelesDescargarTodos">Descargar todos (PDF)</button>
-      </div>
+      <ul class="cartel-descargar-items">${items}</ul>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button>
+      <button type="button" class="btn btn-primary" data-action="cartelesDescargarTodos">Descargar todos (PDF)</button>
     </div>`);
   },
 
@@ -9121,12 +9201,12 @@ const Dashboard = {
     }
     const btn = document.querySelector('[data-action="cartelesDescargarTodos"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Preparando…'; }
-    const overlay = document.getElementById('loading');
-    const titulo = overlay ? overlay.querySelector('.loading-texto') : null;
-    const nota = overlay ? overlay.querySelector('.loading-aviso') : null;
-    if (titulo) { titulo.textContent = 'Preparando los carteles…'; titulo.hidden = false; }
-    if (nota) { nota.textContent = 'Descargando y fusionando los PDFs. Espera unos segundos.'; nota.hidden = false; }
-    this.showLoading();
+    this.showLoading({
+      titulo: 'Preparando los carteles…',
+      total: lista.length,
+      texto: '0 de ' + lista.length + ' carteles',
+      aviso: 'Descargando y fusionando los PDFs. Espera unos segundos.'
+    });
     const pdfBase64List = [];
     const fallos = [];
     try {
@@ -9140,12 +9220,13 @@ const Dashboard = {
         } catch (err) {
           fallos.push((a.nombre || a.id) + ': ' + this._errMsg(err));
         }
+        this.loadingProgreso(i + 1, lista.length, (i + 1) + ' de ' + lista.length + ' carteles');
       }
       if (!pdfBase64List.length) {
         this.showSnackbar('No se pudo descargar ningún cartel: ' + (fallos.join(' · ') || 'sin PDFs'), 'warning');
         return;
       }
-      if (titulo) titulo.textContent = 'Fusionando los PDFs…';
+      this.loadingProgreso(lista.length, lista.length, 'Fusionando los PDFs…');
       if (!window.PDFLib) {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
@@ -9179,8 +9260,6 @@ const Dashboard = {
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = 'Descargar todos (PDF)'; }
       this.hideLoading();
-      if (titulo) { titulo.textContent = ''; titulo.hidden = true; }
-      if (nota) nota.hidden = true;
     }
   },
 
@@ -9192,9 +9271,9 @@ const Dashboard = {
       ? st.lista.filter(a => String(a.nombre || '').toLowerCase().includes(filtro) || String(a.referencia || '').toLowerCase().includes(filtro))
       : st.lista;
     if (!visibles.length) return '<p class="form-hint">Sin resultados.</p>';
-    return visibles.map(a => `<label style="display:flex;align-items:center;gap:8px;padding:4px 0">
+    return visibles.map(a => `<label class="cartel-recrear-item">
       <input type="checkbox" data-change="cartelRecrearToggle" data-cpass="el" data-carg0="${this._esc(a.id)}" ${st.seleccionados.has(a.id) ? 'checked' : ''}>
-      <span>${this._esc(a.nombre)} <span class="chip-neutral">${this._esc(a.referencia || '')}</span></span>
+      <span class="cartel-recrear-nombre">${this._esc(a.nombre)} <span class="chip-neutral">${this._esc(a.referencia || '')}</span></span>
     </label>`).join('');
   },
 
@@ -9441,7 +9520,7 @@ const Dashboard = {
       ? `<img id="cartel-encuadre-foto" src="${this._esc(src)}" alt="Foto de ${this._esc(nombre)}" data-fallback="${this._esc(this._fotoPlaceholder())}">`
       : `<div class="cartel-encuadre-sin-foto">No hay foto en la ficha. Si está en la carpeta del animal, el cartel la usará, pero no se puede previsualizar.</div>`;
     return `<div class="cartel-encuadre">
-      <p class="form-hint" id="cartel-encuadre-guia">Marca la parte de la foto que debe quedar centrada en el cartel. La zona clara es la que se verá. Arrastra sobre la foto o usa los controles; el zoom acerca la foto si el animal sale pequeño. Se aplica solo a esta generación.</p>
+      <p class="form-hint" id="cartel-encuadre-guia">Arrastra o usa los controles. La zona clara es lo que se verá; el zoom acerca la foto.</p>
       ${imagenSelector ? `<div class="cartel-encuadre-rangos" style="margin-bottom:8px">${imagenSelector}</div>` : ''}
       <div class="cartel-encuadre-preview" id="cartel-encuadre-preview">
         ${fotoHtml}
@@ -9463,10 +9542,10 @@ const Dashboard = {
       </div>
       <p class="form-hint">${esLote ? 'Ajusta cada animal. Al final se generan todos de una vez.' : 'El cartel recortará la foto alrededor de este punto.'}</p>
       ${st.marcoExacto === false ? '<p class="form-hint">No se pudo medir el marco de la plantilla: se usará el formato habitual del cartel (3:4).</p>' : ''}
-      <div class="form-actions">
-        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
-        <button type="button" class="btn btn-primary" data-action="cartelEncuadreGenerar">${esLote ? 'Generar ' + total + (total === 1 ? ' cartel' : ' carteles') : 'Generar cartel'}</button>
-      </div>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+      <button type="button" class="btn btn-primary" data-action="cartelEncuadreGenerar">${esLote ? 'Generar ' + total + (total === 1 ? ' cartel' : ' carteles') : 'Generar cartel'}</button>
     </div>`;
   },
 
@@ -9795,12 +9874,20 @@ const Dashboard = {
     if (progresoAnterior && typeof progresoAnterior.remove === 'function') progresoAnterior.remove();
     const progresoWrap = document.createElement('div');
     progresoWrap.id = 'carteles-progreso';
-    if (progresoWrap.style) progresoWrap.style.margin = '8px 0 0';
+    progresoWrap.className = 'cartel-progreso';
     const progresoTexto = document.createElement('div');
-    progresoTexto.className = 'progress-text';
+    progresoTexto.className = 'progress-text cartel-progreso-texto';
+    progresoTexto.setAttribute && progresoTexto.setAttribute('aria-live', 'polite');
     progresoTexto.textContent = 'Generando 0/' + lista.length + '...';
     const progresoTrack = document.createElement('div');
-    progresoTrack.className = 'progress-bar-track';
+    progresoTrack.className = 'progress-bar-track cartel-progreso-track';
+    if (progresoTrack.setAttribute) {
+      progresoTrack.setAttribute('role', 'progressbar');
+      progresoTrack.setAttribute('aria-valuemin', '0');
+      progresoTrack.setAttribute('aria-valuemax', String(lista.length));
+      progresoTrack.setAttribute('aria-valuenow', '0');
+      progresoTrack.setAttribute('aria-label', 'Progreso de creación de carteles');
+    }
     const progresoBar = document.createElement('div');
     progresoBar.className = 'progress-bar';
     if (progresoBar.style) progresoBar.style.width = '0%';
@@ -9812,9 +9899,14 @@ const Dashboard = {
     const estadoEl = estado();
     if (estadoEl && typeof estadoEl.insertAdjacentElement === 'function') estadoEl.insertAdjacentElement('afterend', progresoWrap);
     const setProgreso = (i, nombre) => {
-      const pct = Math.round((Math.min(i, lista.length) / lista.length) * 100);
+      const hechos = Math.min(i, lista.length);
+      const pct = Math.round((hechos / lista.length) * 100);
       if (progresoBar.style) progresoBar.style.width = pct + '%';
-      progresoTexto.textContent = 'Generando ' + Math.min(i, lista.length) + '/' + lista.length + (nombre ? ' · ' + nombre : '');
+      if (progresoTrack.setAttribute) {
+        progresoTrack.setAttribute('aria-valuenow', String(hechos));
+        progresoTrack.setAttribute('aria-valuetext', hechos + ' de ' + lista.length);
+      }
+      progresoTexto.textContent = 'Generando ' + hechos + '/' + lista.length + (nombre ? ' · ' + nombre : '');
     };
     let creados = 0;
     const fallos = [];
@@ -9853,6 +9945,10 @@ const Dashboard = {
       if (btn) btn.disabled = false;
       setProgreso(lista.length, '');
       progresoTexto.textContent = 'Completado ' + creados + '/' + lista.length;
+      if (progresoTrack.setAttribute) {
+        progresoTrack.setAttribute('aria-valuenow', String(lista.length));
+        progresoTrack.setAttribute('aria-valuetext', creados + ' de ' + lista.length);
+      }
       setTimeout(() => { if (typeof progresoWrap.remove === 'function') progresoWrap.remove(); }, 2000);
     }
     let resumen = creados + (creados === 1 ? ' cartel creado' : ' carteles creados') + (fallos.length ? ' · ' + fallos.length + ' con error' : '');
@@ -10506,15 +10602,15 @@ const Dashboard = {
           <div class="response-email">${this._esc(c.familia)} &middot; desde ${this._esc(this._fmtFecha(c.inicio))}${c.fin ? ' &middot; hasta ' + this._esc(this._fmtFecha(c.fin)) : ''}</div>
         </div>
         <div class="acogida-card-pct">${cerrada ? (this._acogidaAnulada(c) ? '—' : '100%') : pct + '%'}</div>
+        <details class="action-menu acogida-card-menu"><summary class="btn btn-sm btn-outline-green" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
+          <button type="button" class="btn btn-sm btn-outline-green" data-action="showContratoAcogida" data-arg0="${this._esc(c.id)}">${snapshot ? Icons.checkCircle : Icons.fileText} ${snapshot ? 'Contrato guardado' : 'Contrato de acogida'}</button>
+        </div></details>
       </div>
       <div class="acogida-progress" aria-hidden="true"><span style="width:${this._acogidaAnulada(c) ? 0 : (cerrada ? 100 : pct)}%"></span></div>
       <div class="acogida-card-actions">
         ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-sm btn-outline-green" data-action="showActivarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.checkCircle} Activar acogida</button>` : ''}
         ${!cerrada ? `<button type="button" class="btn btn-sm ${c.fase === 'en_casa' ? 'btn-primary' : 'btn-outline-green'}" data-action="showCerrarAcogidaForm" data-arg0="${c.id}">${Icons.check} Cerrar acogida</button>` : ''}
         <button type="button" class="btn btn-sm btn-outline-green" data-action="viewAcogida" data-arg0="${this._esc(c.id)}" data-arg1="${this._esc(detallePagina)}">${Icons.eye} Ver caso</button>
-        <details class="action-menu"><summary class="btn btn-sm btn-outline-green" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
-          <button type="button" class="btn btn-sm btn-outline-green" data-action="showContratoAcogida" data-arg0="${this._esc(c.id)}">${snapshot ? Icons.checkCircle : Icons.fileText} ${snapshot ? 'Contrato guardado' : 'Contrato de acogida'}</button>
-        </div></details>
         ${c.notas ? `<span class="acogida-card-nota">${this._esc(c.notas)}</span>` : ''}
       </div>
     </div>`;
@@ -12493,7 +12589,7 @@ const Dashboard = {
     reader.onload = (e) => {
       const src = String(e.target.result || '').replace(/"/g, '&quot;');
       if (!src) return;
-      preview.innerHTML = `<img src="${src}" alt="Vista previa de la foto" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary);object-fit:cover">`;
+      preview.innerHTML = `<img class="animal-foto-preview-img" src="${src}" alt="Vista previa de la foto">`;
     };
     reader.onerror = () => this.showSnackbar('No se pudo leer la imagen', 'warning');
     reader.readAsDataURL(file);
@@ -14179,7 +14275,7 @@ const Dashboard = {
               <div class="form-row"><div class="form-group"><label for="f1-nombre">Nombre completo *</label><input type="text" id="f1-nombre" value="${this._esc(d.f1_nombre || '')}" required></div><div class="form-group"><label for="f1-dni">DNI</label><input type="text" id="f1-dni" value="${this._esc(d.f1_dni || '')}" placeholder="12345678A"></div></div>
               <div class="form-group"><label for="f1-direccion">Domicilio</label><input type="text" id="f1-direccion" value="${this._esc(d.f1_direccion || '')}" placeholder="Calle, numero, piso, ciudad"></div>
               <div class="form-row"><div class="form-group"><label for="f1-email">Email</label><input type="email" id="f1-email" value="${this._esc(d.f1_email || '')}" placeholder="Se usa para enviar el contrato"><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">El contrato se enviara a este email y al de Grupo Nebak.</div></div><div class="form-group"><label for="f1-telefono">Telefono</label><input type="text" id="f1-telefono" value="${this._esc(d.f1_telefono || '')}"></div></div>
-              <div class="form-group"><label for="f1-firma" class="detail-question" style="margin-bottom:6px">Firma del adoptante *</label><canvas id="f1-firma" width="560" height="240" style="width:100%;border:1px dashed var(--gray-300);border-radius:8px;background:var(--white);touch-action:none" aria-label="Área de firma del adoptante"></canvas><button type="button" class="btn btn-sm btn-outline-green" style="margin-top:6px" data-action="_clearFirmaCanvas" data-arg0="f1-firma">Limpiar firma</button></div>
+              ${this._firmaPadHtml('f1-firma', 'Firma del adoptante *')}
             </div>
 
             <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-tutor" ${tutorActivo ? 'checked' : ''} data-change="_toggleContratoTutor" data-cpass="checked"><span>El adoptante tiene tutor legal o persona de apoyo. Se añadirá una página con sus datos y deberá firmar.</span></label>
@@ -14187,7 +14283,8 @@ const Dashboard = {
             <div class="detail-section" id="contrato-tutor-section" style="${tutorActivo ? '' : 'display:none'}"><div class="detail-section-title">Tutor / persona de apoyo</div>
               <div class="detail-section-note">Rellena esta seccion solo si el adoptante tiene tutor legal o una persona de apoyo. Sus datos y su firma apareceran en una pagina nueva del contrato y en el PDF.</div>
               <div class="form-row"><div class="form-group"><label for="f2-nombre">Nombre completo *</label><input type="text" id="f2-nombre" value="${this._esc(d.f2_nombre || '')}" placeholder="Nombre del tutor o persona de apoyo"></div><div class="form-group"><label for="f2-dni">DNI</label><input type="text" id="f2-dni" value="${this._esc(d.f2_dni || '')}" placeholder="12345678A"></div></div>
-              <div class="form-row"><div class="form-group"><label for="f2-relacion">Relacion con el adoptante</label><input type="text" id="f2-relacion" value="${this._esc(d.f2_relacion || '')}" placeholder="Ej: tutor legal, madre, pareja"></div><div class="form-group"><label for="f2-firma">Firma del tutor *</label><canvas id="f2-firma" width="560" height="240" style="width:100%;border:1px dashed var(--gray-300);border-radius:8px;background:var(--white);touch-action:none" aria-label="Área de firma del tutor"></canvas><button type="button" class="btn btn-sm btn-outline-green" style="margin-top:6px" data-action="_clearFirmaCanvas" data-arg0="f2-firma">Limpiar firma</button></div></div>
+              <div class="form-row"><div class="form-group"><label for="f2-relacion">Relacion con el adoptante</label><input type="text" id="f2-relacion" value="${this._esc(d.f2_relacion || '')}" placeholder="Ej: tutor legal, madre, pareja"></div></div>
+              ${this._firmaPadHtml('f2-firma', 'Firma del tutor *')}
               <div class="form-group"><label for="f2-direccion">Domicilio</label><input type="text" id="f2-direccion" value="${this._esc(d.f2_direccion || '')}" placeholder="Calle, numero, piso, ciudad"></div>
               <div class="form-row"><div class="form-group"><label for="f2-email">Email</label><input type="email" id="f2-email" value="${this._esc(d.f2_email || '')}"></div><div class="form-group"><label for="f2-telefono">Telefono</label><input type="text" id="f2-telefono" value="${this._esc(d.f2_telefono || '')}"></div></div>
             </div>
@@ -14351,10 +14448,29 @@ const Dashboard = {
     }
   },
 
+  /** Recuadro de firma con instrucción y botón de limpiar, compartido por adoptante y tutor. */
+  _firmaPadHtml(canvasId, label) {
+    const etiqueta = String(label || 'Firma *');
+    const nombre = etiqueta.replace('*', '').trim();
+    const ayudaId = canvasId + '-ayuda';
+    return `<div class="firma-pad is-empty">
+      <div class="firma-pad-head">
+        <span class="firma-pad-label">${this._esc(etiqueta)}</span>
+        <button type="button" class="btn btn-sm btn-outline-green firma-pad-limpiar" data-action="_clearFirmaCanvas" data-arg0="${canvasId}">Limpiar</button>
+      </div>
+      <div class="firma-pad-lienzo">
+        <canvas id="${canvasId}" width="560" height="240" touch-action="none" aria-label="${this._esc(nombre)}" aria-describedby="${ayudaId}"></canvas>
+        <span class="firma-pad-hint" aria-hidden="true">Firma aquí con el dedo o el ratón</span>
+      </div>
+      <p class="firma-pad-ayuda" id="${ayudaId}">Dibuja la firma dentro del recuadro. Si te equivocas, pulsa «Limpiar» y vuelve a firmar.</p>
+    </div>`;
+  },
+
   _setupFirmaCanvas(canvasId) {
     const cv = document.getElementById(canvasId);
     if (!cv) return;
     const ctx = cv.getContext('2d');
+    const pad = cv.closest ? cv.closest('.firma-pad') : null;
     let drawing = false;
     const pos = (e) => {
       const r = cv.getBoundingClientRect();
@@ -14364,7 +14480,14 @@ const Dashboard = {
       const cy = e.touches ? e.touches[0].clientY : e.clientY;
       return { x: (cx - r.left) * xRatio, y: (cy - r.top) * yRatio };
     };
-    const start = (e) => { e.preventDefault(); drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+    const start = (e) => {
+      e.preventDefault();
+      drawing = true;
+      if (pad) pad.classList.remove('is-empty');
+      const p = pos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    };
     const move = (e) => { if (!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.strokeStyle = '#191919'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); };
     const stop = () => { drawing = false; ctx.beginPath(); };
     cv.addEventListener('mousedown', start);
@@ -14380,6 +14503,8 @@ const Dashboard = {
     const cv = document.getElementById(canvasId);
     if (!cv) return;
     cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    const pad = cv.closest ? cv.closest('.firma-pad') : null;
+    if (pad) pad.classList.add('is-empty');
     if (this._contratoPreviewP) this._programarContratoPreview(0);
   },
 
@@ -18203,7 +18328,7 @@ const Dashboard = {
           this._screenPill(sociosActivos, 'socios activos')
         ]
       })}
-      <div class="stats-grid" style="margin-bottom:16px">
+      <div class="stats-grid stats-grid--3" style="margin-bottom:16px">
         <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de adopción</div><div class="stat-card-value">${tasaAdopcion}%</div><div class="stat-card-change">${adoptados} adoptados / ${this.animales.length} total</div></div></div>
         <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.clipboard}</div><div class="stat-card-info"><div class="stat-card-label">Total Encuestas</div><div class="stat-card-value">${total}</div><div class="stat-card-change">${perros} perros · ${gatos} gatos · ${acogida} acogida</div></div></div>
         <div class="stat-card screen-stat screen-stat--amber"><div class="stat-card-icon orange">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de conversión</div><div class="stat-card-value">${tasaConversion}%</div><div class="stat-card-change">${enProceso} en proceso de ${total}</div></div></div>
@@ -18501,8 +18626,75 @@ const Dashboard = {
     return liberar;
   },
 
-  showLoading() { document.getElementById('loading')?.classList.add('active'); },
-  hideLoading() { document.getElementById('loading')?.classList.remove('active'); },
+  // Sin argumentos mantiene el overlay indeterminado de siempre. Con
+  // `{ total, hechos, titulo, texto, aviso }` pinta una barra contable.
+  showLoading(opciones) {
+    const aviso = document.getElementById('loading');
+    if (!aviso) return;
+    const o = (opciones && typeof opciones === 'object') ? opciones : {};
+    const total = Math.max(0, Number(o.total) || 0);
+    aviso.classList.add('active');
+    aviso.classList.toggle('is-progress', total > 0);
+    this._loadingProgresoReset();
+    if (!total) return;
+    const titulo = aviso.querySelector('.loading-texto');
+    if (titulo) {
+      titulo.textContent = o.titulo || 'Procesando…';
+      titulo.hidden = false;
+    }
+    const nota = aviso.querySelector('.loading-aviso');
+    if (nota) {
+      if (o.aviso) { nota.textContent = o.aviso; nota.hidden = false; }
+      else nota.hidden = true;
+    }
+    this.loadingProgreso(o.hechos || 0, total, o.texto || '');
+  },
+
+  hideLoading() {
+    const aviso = document.getElementById('loading');
+    if (aviso) {
+      aviso.classList.remove('active');
+      aviso.classList.remove('is-progress');
+    }
+    this._loadingProgresoReset();
+  },
+
+  loadingProgreso(hechos, total, texto) {
+    const wrap = document.getElementById('loading-progreso');
+    if (!wrap) return;
+    const t = Math.max(0, Number(total) || 0);
+    if (!t) { this._loadingProgresoReset(); return; }
+    const n = Math.min(t, Math.max(0, Number(hechos) || 0));
+    const pct = Math.round((n / t) * 100);
+    wrap.hidden = false;
+    const barra = document.getElementById('loading-progreso-barra');
+    if (barra) barra.style.width = pct + '%';
+    const track = document.getElementById('loading-progreso-track');
+    if (track) {
+      track.setAttribute('aria-valuenow', String(pct));
+      track.setAttribute('aria-valuetext', n + ' de ' + t);
+    }
+    const label = document.getElementById('loading-progreso-texto');
+    if (label) {
+      label.textContent = texto || (n + ' de ' + t);
+      label.hidden = false;
+    }
+  },
+
+  _loadingProgresoReset() {
+    const wrap = document.getElementById('loading-progreso');
+    if (!wrap) return;
+    wrap.hidden = true;
+    const barra = document.getElementById('loading-progreso-barra');
+    if (barra) barra.style.width = '0%';
+    const track = document.getElementById('loading-progreso-track');
+    if (track) {
+      track.setAttribute('aria-valuenow', '0');
+      track.removeAttribute('aria-valuetext');
+    }
+    const label = document.getElementById('loading-progreso-texto');
+    if (label) { label.textContent = ''; label.hidden = true; }
+  },
 
   _errMsg(err) {
     if (!err) return 'Error desconocido';
