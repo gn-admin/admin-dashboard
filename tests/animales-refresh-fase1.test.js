@@ -253,7 +253,8 @@ describe('_vistaRefresco: solo la página visible', () => {
   it('animales usa su propia lista y conserva el delta', () => {
     const vista = Dashboard._vistaRefresco('animales');
     assert.deepEqual(vista.keys, ['animales']);
-    assert.deepEqual(vista.versions, ['animales']);
+    assert.deepEqual(vista.versions, ['animales', 'notas']);
+    assert.equal(typeof vista.preparar, 'function');
     assert.equal(typeof vista.render, 'function');
   });
 

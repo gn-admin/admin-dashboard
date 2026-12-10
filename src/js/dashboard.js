@@ -8440,26 +8440,34 @@ const Dashboard = {
       keys: [],
       render: (el, cambios) => this._refrescarDashboardVisible(el, cambios)
     };
-    if (p === 'animales') return { keys: ['animales'], versions: ['animales'], render: el => this.renderAnimales(el, false) };
+    if (p === 'animales') return {
+      keys: ['animales'], versions: ['animales', 'notas'],
+      preparar: cambios => this._prepararNotas(cambios),
+      render: el => this.renderAnimales(el, false)
+    };
     if (p === 'acogidas-familias') return { keys: ['familias'], versions: ['familias'], render: el => this.renderAcogidas(el, false) };
     if (p === 'adopciones') return {
-      keys: ['adopciones', 'contratos', 'animales', 'seguimientos'],
-      versions: ['adopciones', 'contratos', 'animales', 'seguimientos'],
+      keys: ['adopciones', 'contratos', 'animales', 'seguimientos', 'historialFasesAdopcion'],
+      versions: ['adopciones', 'contratos', 'animales', 'seguimientos', 'historial', 'notas'],
+      preparar: cambios => this._prepararNotas(cambios),
       render: el => this.renderAdopcionesHub(el)
     };
     if (p.indexOf('adopciones-') === 0) return {
-      keys: ['adopciones', 'contratos'],
-      versions: ['adopciones', 'contratos'],
+      keys: ['adopciones', 'contratos', 'historialFasesAdopcion'],
+      versions: ['adopciones', 'contratos', 'historial', 'notas'],
+      preparar: cambios => this._prepararNotas(cambios),
       render: el => this.renderAdopciones(el, false)
     };
     if (p === 'acogidas') return {
       keys: ['acogidas', 'familias', 'animales', 'contratos'],
-      versions: ['acogidas', 'familias', 'animales', 'contratos'],
+      versions: ['acogidas', 'familias', 'animales', 'contratos', 'notas'],
+      preparar: cambios => this._prepararNotas(cambios),
       render: el => this.renderAcogidasHub(el)
     };
     if (p.indexOf('acogidas-') === 0) return {
       keys: ['acogidas', 'familias'],
-      versions: ['acogidas', 'familias'],
+      versions: ['acogidas', 'familias', 'notas'],
+      preparar: cambios => this._prepararNotas(cambios),
       render: el => this.renderAcogidasActivas(el, false)
     };
     if (p.indexOf('apadrinamientos') === 0) {
@@ -8490,13 +8498,13 @@ const Dashboard = {
     };
     const encuestas = { 'encuestas': 'pre-adopcion-perros', 'encuestas-perros': 'pre-adopcion-perros', 'encuestas-gatos': 'pre-adopcion-gatos', 'encuestas-acogida': 'pre-acogida' };
     if (p === 'encuestas' || p === 'encuestas-descartadas') return {
-      keys: [], versions: ['encuestas'],
-      preparar: () => this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida']),
+      keys: ['candidaturas'], versions: ['encuestas', 'notas', 'candidaturas'],
+      preparar: cambios => this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida'], cambios),
       render: el => (p === 'encuestas' ? this.renderEncuestasHub(el) : this.renderDescartes(el))
     };
     if (encuestas[p]) return {
-      keys: [], versions: ['encuestas'],
-      preparar: () => this._prepararEncuestas([encuestas[p]]),
+      keys: ['candidaturas'], versions: ['encuestas', 'notas', 'candidaturas'],
+      preparar: cambios => this._prepararEncuestas([encuestas[p]], cambios),
       render: el => this.renderEncuesta(el, encuestas[p])
     };
     return null;
@@ -8505,13 +8513,27 @@ const Dashboard = {
   // Datos fuera de las listas que también pinta una pantalla. Las respuestas
   // van en el lote `encuestas-datos` (una ejecución para todas las encuestas);
   // solo si el backend no lo tiene se pide una `responses` por encuesta.
-  async _prepararEncuestas(surveys) {
-    const tareas = [this.loadEstados(true)];
-    let agrupado = false;
-    if (typeof this._loadEncuestasDatos === 'function') {
-      try { agrupado = await this._loadEncuestasDatos(true); } catch (e) { agrupado = false; }
+  _prepararNotas(cambios) {
+    // Las notas no son una lista: viven en su propio endpoint y se cargan
+    // cuando cambia su dominio, no en cada poll de la vista.
+    if (cambios && cambios.length && cambios.indexOf('notas') === -1) return Promise.resolve();
+    return this.loadNotas(true).catch(() => {});
+  },
+
+  async _prepararEncuestas(surveys, cambios) {
+    const toca = d => !cambios || !cambios.length || cambios.indexOf(d) !== -1;
+    const tareas = [];
+    if (toca('notas')) tareas.push(this.loadNotas(true));
+    // Las respuestas y estados solo cambian con `encuestas`; una nota o una
+    // candidatura no obliga a releer los tres cuestionarios.
+    if (toca('encuestas')) {
+      tareas.push(this.loadEstados(true));
+      let agrupado = false;
+      if (typeof this._loadEncuestasDatos === 'function') {
+        try { agrupado = await this._loadEncuestasDatos(true); } catch (e) { agrupado = false; }
+      }
+      if (!agrupado) (surveys || []).forEach(sid => tareas.push(this._loadResponses(sid, true)));
     }
-    if (!agrupado) (surveys || []).forEach(sid => tareas.push(this._loadResponses(sid, true)));
     return Promise.all(tareas).catch(() => {});
   },
 
@@ -8529,7 +8551,8 @@ const Dashboard = {
 
   _prepararReportes(cambios) {
     if (cambios && cambios.length && cambios.indexOf('encuestas') === -1) return Promise.resolve();
-    return this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida']);
+    // Reportes no pinta notas: se limita a estados y respuestas.
+    return this._prepararEncuestas(['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida'], ['encuestas']);
   },
 
   _dominioDeLista(key) {
@@ -8808,7 +8831,15 @@ const Dashboard = {
     if (!detail) return false;
     const clave = String(detail.dataset.detailKey || '');
     const doms = (cambios && cambios.length) ? cambios : ((vista && vista.versions) || []);
-    if (clave.indexOf('animal:') === 0 && doms.indexOf('animales') !== -1) {
+    const toca = (...dominios) => dominios.some(d => doms.indexOf(d) !== -1);
+    const reRender = async (ficha) => {
+      const top = detail.scrollTop || 0;
+      await ficha();
+      const actual = el.querySelector('.page-detail-container.active');
+      if (actual) actual.scrollTop = top;
+      return true;
+    };
+    if (clave.indexOf('animal:') === 0 && toca('animales', 'notas')) {
       const id = clave.slice('animal:'.length);
       if (id) {
         // Si otra persona lo borró, la ficha ya no tiene sentido: se vuelve a
@@ -8818,11 +8849,40 @@ const Dashboard = {
           await vista.render(el);
           return true;
         }
-        const top = detail.scrollTop || 0;
-        await this.viewAnimal(id, { ready: true });
-        const actual = el.querySelector('.page-detail-container.active');
-        if (actual) actual.scrollTop = top;
-        return true;
+        return reRender(() => this.viewAnimal(id, { ready: true }));
+      }
+    }
+    if (clave.indexOf('adopcion:') === 0 && toca('adopciones', 'historial', 'notas')) {
+      const id = clave.slice('adopcion:'.length);
+      if (id) {
+        if (typeof this._byId === 'function' && !this._byId(this.adopciones || [], id)) {
+          this._hideDetail(page);
+          await vista.render(el);
+          return true;
+        }
+        return reRender(() => this.viewAdopcion(id, { ready: true, page }));
+      }
+    }
+    if (clave.indexOf('acogida:') === 0 && toca('acogidas', 'notas')) {
+      const id = clave.slice('acogida:'.length);
+      if (id) {
+        if (typeof this._byId === 'function' && !this._byId(this.acogidas || [], id)) {
+          this._hideDetail(page);
+          await vista.render(el);
+          return true;
+        }
+        return reRender(() => this.viewAcogida(id, { ready: true, page }));
+      }
+    }
+    if (clave.indexOf('solicitud:') === 0 && toca('notas', 'candidaturas')) {
+      const resto = clave.slice('solicitud:'.length);
+      const sep = resto.indexOf('::');
+      if (sep !== -1) {
+        const surveyId = resto.slice(0, sep);
+        const responseId = resto.slice(sep + 2);
+        if (surveyId && responseId) {
+          return reRender(() => this.viewDetail(surveyId, responseId, { ready: true, pageId: page }));
+        }
       }
     }
     return true;

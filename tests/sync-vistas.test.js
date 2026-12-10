@@ -63,6 +63,26 @@ function conStubs(cambios, fn) {
     });
 }
 
+// Simula una pagina con su ficha abierta (lista oculta).
+function abrirFichaFake(page, detailKey) {
+  const prev = { app: global.App, doc: global.document };
+  global.App = { currentPage: page };
+  global.document = {
+    visibilityState: 'visible',
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: (id) => id === 'page-' + page ? {
+      querySelector: (sel) => sel === '.page-detail-container.active'
+        ? { dataset: { detailKey }, scrollTop: 17 }
+        : null
+    } : null
+  };
+  return () => {
+    if (prev.app === undefined) delete global.App; else global.App = prev.app;
+    if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+  };
+}
+
 describe('_vistaRefresco: cobertura de pantallas', () => {
   it('cada pantalla declara listas que existen y dominios válidos', () => {
     const fns = Dashboard._apiFnsListas();
@@ -82,13 +102,20 @@ describe('_vistaRefresco: cobertura de pantallas', () => {
     assert.equal(Dashboard._vistaRefresco('ruta-inventada'), null);
   });
 
-  it('adopciones y acogidas incluyen sus dependencias', () => {
+  it('adopciones y acogidas incluyen sus dependencias, notas e historial', () => {
     const adop = Dashboard._vistaRefresco('adopciones');
-    assert.deepEqual(adop.versions, ['adopciones', 'contratos', 'animales', 'seguimientos']);
+    assert.deepEqual(adop.versions, ['adopciones', 'contratos', 'animales', 'seguimientos', 'historial', 'notas']);
+    assert.deepEqual(adop.keys, ['adopciones', 'contratos', 'animales', 'seguimientos', 'historialFasesAdopcion']);
+    assert.equal(typeof adop.preparar, 'function');
     const acog = Dashboard._vistaRefresco('acogidas');
-    assert.deepEqual(acog.versions, ['acogidas', 'familias', 'animales', 'contratos']);
+    assert.deepEqual(acog.versions, ['acogidas', 'familias', 'animales', 'contratos', 'notas']);
+    assert.equal(typeof acog.preparar, 'function');
     const activas = Dashboard._vistaRefresco('acogidas-activas');
     assert.deepEqual(activas.keys, ['acogidas', 'familias']);
+    assert.ok(activas.versions.includes('notas'));
+    const animal = Dashboard._vistaRefresco('animales');
+    assert.ok(animal.versions.includes('notas'));
+    assert.equal(typeof animal.preparar, 'function');
   });
 
   it('socios, voluntarios, finanzas, almacén y lista negra se refrescan', () => {
@@ -100,13 +127,147 @@ describe('_vistaRefresco: cobertura de pantallas', () => {
     assert.deepEqual(Dashboard._vistaRefresco('actividad').keys, ['actividad']);
   });
 
-  it('encuestas y reportes preparan respuestas y estados, no listas', () => {
+  it('encuestas refresca respuestas, notas y candidaturas', () => {
     const encuestas = Dashboard._vistaRefresco('encuestas');
-    assert.deepEqual(encuestas.keys, []);
+    assert.deepEqual(encuestas.keys, ['candidaturas']);
+    assert.deepEqual(encuestas.versions, ['encuestas', 'notas', 'candidaturas']);
     assert.equal(typeof encuestas.preparar, 'function');
+    const perros = Dashboard._vistaRefresco('encuestas-perros');
+    assert.deepEqual(perros.keys, ['candidaturas']);
+    assert.deepEqual(perros.versions, ['encuestas', 'notas', 'candidaturas']);
     const reportes = Dashboard._vistaRefresco('reportes');
     assert.ok(reportes.versions.includes('encuestas'));
     assert.equal(typeof reportes.preparar, 'function');
+  });
+});
+
+
+describe('_refrescarDetalleVisible: notas, candidaturas e historial', () => {
+  it('un cambio de notas recarga y repinta la ficha del animal', async () => {
+    const prev = {
+      animales: Dashboard.animales,
+      lista: Dashboard._listaVisible,
+      puede: Dashboard.puedeAccederPagina
+    };
+    const llamadas = [];
+    const cerrar = abrirFichaFake('animales', 'animal:ani_1');
+    Dashboard.animales = [{ id: 'ani_1', nombre: 'Luna' }];
+    Dashboard._loaded = { animales: true, notas: true };
+    Dashboard._listaVisible = () => false;
+    Dashboard.puedeAccederPagina = () => true;
+    try {
+      await conStubs({
+        loadNotas: { valor: async (force) => { llamadas.push(['notas', force]); return {}; } },
+        viewAnimal: { valor: async (id, opts) => { llamadas.push(['animal', id, opts]); } }
+      }, async () => {
+        assert.equal(await Dashboard._refrescarListaVisible(['notas']), true);
+      });
+      assert.deepEqual(llamadas, [
+        ['notas', true],
+        ['animal', 'ani_1', { ready: true }]
+      ]);
+    } finally {
+      cerrar();
+      Dashboard.animales = prev.animales;
+      Dashboard._listaVisible = prev.lista;
+      Dashboard.puedeAccederPagina = prev.puede;
+    }
+  });
+
+  it('un cambio de historial repinta la ficha de adopcion', async () => {
+    const prev = {
+      adopciones: Dashboard.adopciones,
+      lista: Dashboard._listaVisible,
+      puede: Dashboard.puedeAccederPagina
+    };
+    const llamadas = [];
+    const cerrar = abrirFichaFake('adopciones-activas', 'adopcion:ad_1');
+    Dashboard.adopciones = [{ id: 'ad_1' }];
+    Dashboard._loaded = { adopciones: true, contratos: true, historialFasesAdopcion: true };
+    Dashboard._listaVisible = () => false;
+    Dashboard.puedeAccederPagina = () => true;
+    try {
+      await conStubs({
+        loadNotas: { valor: async () => { llamadas.push('notas'); return {}; } },
+        _recargarListasVista: { valor: async (keys) => { llamadas.push(['recarga', keys]); } },
+        viewAdopcion: { valor: async (id, opts) => { llamadas.push(['adopcion', id, opts]); } }
+      }, async () => {
+        assert.equal(await Dashboard._refrescarListaVisible(['historial']), true);
+      });
+      assert.deepEqual(llamadas, [
+        ['recarga', ['historialFasesAdopcion']],
+        ['adopcion', 'ad_1', { ready: true, page: 'adopciones-activas' }]
+      ]);
+    } finally {
+      cerrar();
+      Dashboard.adopciones = prev.adopciones;
+      Dashboard._listaVisible = prev.lista;
+      Dashboard.puedeAccederPagina = prev.puede;
+    }
+  });
+
+  it('un cambio de candidaturas repinta la ficha de la encuesta', async () => {
+    const prev = {
+      lista: Dashboard._listaVisible,
+      puede: Dashboard.puedeAccederPagina
+    };
+    const llamadas = [];
+    const cerrar = abrirFichaFake('encuestas-perros', 'solicitud:pre-adopcion-perros::r_1');
+    Dashboard._loaded = { candidaturas: true };
+    Dashboard._listaVisible = () => false;
+    Dashboard.puedeAccederPagina = () => true;
+    try {
+      await conStubs({
+        _recargarListasVista: { valor: async (keys) => { llamadas.push(['recarga', keys]); } },
+        viewDetail: { valor: async (sid, rid, opts) => { llamadas.push(['detalle', sid, rid, opts]); } }
+      }, async () => {
+        assert.equal(await Dashboard._refrescarListaVisible(['candidaturas']), true);
+      });
+      assert.deepEqual(llamadas, [
+        ['recarga', ['candidaturas']],
+        ['detalle', 'pre-adopcion-perros', 'r_1', { ready: true, pageId: 'encuestas-perros' }]
+      ]);
+    } finally {
+      cerrar();
+      Dashboard._listaVisible = prev.lista;
+      Dashboard.puedeAccederPagina = prev.puede;
+    }
+  });
+});
+
+describe('_prepararNotas y _prepararEncuestas: solo lo necesario', () => {
+  it('_prepararNotas solo pide notas cuando cambia notas', async () => {
+    const llamadas = [];
+    await conStubs({
+      loadNotas: { valor: async (force) => { llamadas.push(force); return {}; } }
+    }, async () => {
+      await Dashboard._prepararNotas(['animales']);
+      assert.deepEqual(llamadas, []);
+      await Dashboard._prepararNotas(['notas']);
+      assert.deepEqual(llamadas, [true]);
+    });
+  });
+
+  it('_prepararEncuestas separa notas, candidaturas y respuestas', async () => {
+    const llamadas = [];
+    await conStubs({
+      loadNotas: { valor: async () => { llamadas.push('notas'); return {}; } },
+      loadEstados: { valor: async () => { llamadas.push('estados'); return {}; } },
+      _loadEncuestasDatos: { valor: async () => { llamadas.push('datos'); return true; } },
+      _loadResponses: { valor: async () => { llamadas.push('responses'); return {}; } }
+    }, async () => {
+      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['candidaturas']);
+      assert.deepEqual(llamadas, []);
+      llamadas.length = 0;
+      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['notas']);
+      assert.deepEqual(llamadas, ['notas']);
+      llamadas.length = 0;
+      await Dashboard._prepararEncuestas(['pre-adopcion-perros'], ['encuestas']);
+      assert.deepEqual(llamadas, ['estados', 'datos']);
+      llamadas.length = 0;
+      await Dashboard._prepararReportes();
+      assert.deepEqual(llamadas, ['estados', 'datos']);
+    });
   });
 });
 
@@ -167,17 +328,17 @@ describe('detección de cambios pendientes', () => {
 
 describe('_clavesAfectadas: solo lo que cambió', () => {
   it('filtra las listas cuyo dominio no cambió', () => {
-    Dashboard._loaded = { adopciones: true, contratos: true };
+    Dashboard._loaded = { adopciones: true, contratos: true, historialFasesAdopcion: true };
     const vista = Dashboard._vistaRefresco('adopciones-activas');
     assert.deepEqual(Dashboard._clavesAfectadas(vista, ['adopciones']), ['adopciones']);
     assert.deepEqual(Dashboard._clavesAfectadas(vista, ['contratos']), ['contratos']);
-    assert.deepEqual(Dashboard._clavesAfectadas(vista, []), ['adopciones', 'contratos']);
+    assert.deepEqual(Dashboard._clavesAfectadas(vista, []), ['adopciones', 'contratos', 'historialFasesAdopcion']);
   });
 
   it('pide igual una lista que aún no está cargada', () => {
     Dashboard._loaded = {};
     const vista = Dashboard._vistaRefresco('adopciones-activas');
-    assert.deepEqual(Dashboard._clavesAfectadas(vista, ['contratos']), ['adopciones', 'contratos']);
+    assert.deepEqual(Dashboard._clavesAfectadas(vista, ['contratos']), ['adopciones', 'contratos', 'historialFasesAdopcion']);
   });
 });
 
