@@ -762,6 +762,8 @@ const Web = {
       Dashboard.injectIcons();
       return;
     }
+    // Restaura pestaña, filtro y orden desde la URL (si los trae).
+    this._restaurarEstadoUrl();
     // Pintado inmediato: si hay caché local reciente se pinta al instante y
     // se revalida después; si no, queda el esqueleto mientras llega la red.
     this.error = '';
@@ -1376,6 +1378,7 @@ const Web = {
   /** Cambia el orden y, en animales, lo pide al backend antes de paginar. */
   async onWebOrden(valor) {
     this._orden = (valor === 'estado' || valor === 'actualizado') ? valor : 'nombre';
+    this._actualizarUrl();
     const c = document.getElementById('web-lista');
     if (this.tab !== 'animal') {
       if (c) c.innerHTML = this._tabla();
@@ -1670,12 +1673,78 @@ const Web = {
 
   // ==================== FILTROS / NAVEGACIÓN ====================
 
+  usarFotosAnimalWeb() {
+    const origen = this._webOrigen || {};
+    const urls = [];
+    const add = (u, alt) => {
+      const s = String(u || '').trim();
+      if (s && urls.every(x => x.src !== s)) urls.push({ src: s, alt: alt || origen.nombre || '' });
+    };
+    if (origen.portada_url) add(origen.portada_url, origen.portada_alt || origen.nombre);
+    else if (origen.foto) add(origen.foto, origen.nombre);
+    const gal = Array.isArray(origen.galeria) ? origen.galeria : [];
+    gal.forEach(g => {
+      const u = g && (g.url || g.src || g.href);
+      add(u, (g && g.alt) || origen.nombre);
+    });
+    if (!urls.length) { this._snack('La ficha del animal no tiene fotos para importar', 'warning'); return; }
+    const ta = document.getElementById('web-galeria');
+    const lineas = ta ? String(ta.value || '').split(/\n/).map(l => l.trim()).filter(Boolean) : [];
+    const existentes = new Set(lineas.map(l => l.split('|')[0].trim()).filter(Boolean));
+    const nuevas = urls.filter(u => !existentes.has(u.src)).map(u => u.src + '|' + (u.alt || ''));
+    if (!nuevas.length) { this._snack('Las fotos del animal ya están en la galería', 'info'); return; }
+    const valor = lineas.concat(nuevas).join('\n');
+    if (ta) ta.value = valor;
+    this._snack('Se añadieron ' + nuevas.length + ' foto(s) de la ficha. Guarda la publicación.', 'success');
+  },
+
+  _urlWebParams() {
+    try {
+      if (typeof location === 'undefined' || !location || !location.search) return new URLSearchParams();
+      return new URLSearchParams(location.search);
+    } catch (e) {
+      return new URLSearchParams();
+    }
+  },
+
+  _restaurarEstadoUrl() {
+    const p = this._urlWebParams();
+    const tab = p.get('web_tab');
+    if (tab === 'animal' || tab === 'grupo' || tab === 'evento') this.tab = tab;
+    const q = p.get('web_q');
+    if (q !== null) this._filtros.q = q;
+    const estado = p.get('web_estado');
+    if (estado !== null) this._filtros.estado = estado;
+    const inc = p.get('web_incompletas');
+    if (inc !== null) this._filtros.incompletas = (inc === '1' || inc === 'true');
+    const orden = p.get('web_orden');
+    if (orden === 'nombre' || orden === 'estado' || orden === 'actualizado') this._orden = orden;
+  },
+
+  _actualizarUrl() {
+    try {
+      if (typeof location === 'undefined' || !location || typeof history === 'undefined' || !history.replaceState) return;
+      const url = new URL(location.href);
+      const setOrDel = (key, val) => {
+        if (val === '' || val === null || val === undefined || val === false) url.searchParams.delete(key);
+        else url.searchParams.set(key, String(val));
+      };
+      setOrDel('web_tab', this.tab !== 'animal' ? this.tab : '');
+      setOrDel('web_q', String(this._filtros.q || '').trim());
+      setOrDel('web_estado', this._filtros.estado || '');
+      setOrDel('web_incompletas', this._filtros.incompletas ? '1' : '');
+      setOrDel('web_orden', this._orden !== 'nombre' ? this._orden : '');
+      history.replaceState(null, '', url.toString());
+    } catch (e) {}
+  },
+
   cambiarTab(tab) {
     this.tab = (tab === 'evento' || tab === 'grupo') ? tab : 'animal';
     this._filtros.estado = '';
     this._filtros.incompletas = false;
     this._seleccion = [];
     this._cancelarBusqueda();
+    this._actualizarUrl();
     const finish = () => {
       const el = document.getElementById('page-web');
       if (el) el.innerHTML = this._html();
@@ -1707,6 +1776,7 @@ const Web = {
   /** Agrupa las pulsaciones: repintar cientos de filas por tecla se notaba. */
   buscar(q) {
     this._filtros.q = String(q || '');
+    this._actualizarUrl();
     this._cancelarBusqueda();
     this._buscarTimer = setTimeout(() => {
       this._buscarTimer = null;
@@ -1728,6 +1798,7 @@ const Web = {
     const c = document.getElementById('web-lista');
     if (c) c.innerHTML = this._tabla();
     this._pintarBarraSel();
+    this._actualizarUrl();
     if (this.tab === 'animal' && this._filtroServidor) return this._refrescarServidor();
   },
 
@@ -1809,6 +1880,7 @@ const Web = {
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
     this._pintarBarraSel();
     if (this.tab === 'animal' && this._filtroServidor) this._refrescarServidor();
+    this._actualizarUrl();
     const input = document.getElementById('web-buscar');
     if (input && typeof input.focus === 'function') input.focus();
   },
@@ -2080,6 +2152,7 @@ const Web = {
     const contacto = animal.contact || {};
     const health = animal.health || {};
     this._webFichaForm = d.ficha || d.ficha_json || null;
+    this._webOrigen = origen || {};
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
@@ -2114,18 +2187,24 @@ const Web = {
       ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.', origen.foto || '')}
       ${this._avanzadoIntroHtml()}
 
-      <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
+      <details class="detail-collapse" open><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
         <div class="detail-collapse-body">
-          <div class="form-group"><label for="web-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="web-galeria" class="form-input" rows="3">${this._esc(this.mediaTextoGaleria(gallery))}</textarea></div>
+          <p class="web-nota">Sube archivos o reutiliza las fotos de la ficha del animal. La galería acepta cualquier proporción; si recortas, usa recorte libre (no cuadrado fijo). Recomendado para web: imágenes horizontales 16:9 o 4:3, mínimo 1200 px de ancho.</p>
+          <div class="form-group"><label for="web-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="web-galeria" class="form-input" rows="3">${this._esc(this.mediaTextoGaleria(gallery))}</textarea>
+            <div class="form-row" style="margin-top:6px">
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="usarFotosAnimalWeb">Usar fotos de la ficha del animal</button>
+              <span class="web-slug-hint">Añade la foto principal y la galería del animal a la lista (puedes editar alt y pie).</span>
+            </div>
+          </div>
+          <div class="web-media-lista" id="web-media-lista" aria-live="polite"></div>
+          <div class="form-group"><label for="web-file-galeria">Subir imágenes a la galería</label><input type="file" id="web-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
           <div class="form-group"><label for="web-videos">Vídeos (título|url por línea)</label><textarea id="web-videos" class="form-input" rows="2">${this._esc(videos.map(v => (v.title || '') + '|' + (v.url || '')).join('\n'))}</textarea></div>
-          <div class="form-group"><label for="web-iconos">Iconos (icono|etiqueta|valor por línea)</label><textarea id="web-iconos" class="form-input" rows="2" placeholder="vacuna|Vacunado|Sí">${this._esc(icons.map(i => (i.icon || '') + '|' + (i.label || '') + '|' + (i.value || '')).join('\n'))}</textarea><p class="web-slug-hint">Claves de icono: edad, ubicacion, caracter, salud, adopcion, acogida, contacto, urgente, hogar.</p></div>
-          <div class="form-group"><label for="web-file-galeria">Subir a la galería</label><input type="file" id="web-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
           <div class="form-row">
             <div class="form-group"><label for="web-file-video">Subir vídeo</label><input type="file" id="web-file-video" class="form-input" accept="video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
             <div class="form-group"><label for="web-file-doc">Subir documento</label><input type="file" id="web-file-doc" class="form-input" accept="application/pdf,image/*,video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
           </div>
           <div class="form-group"><label for="web-docs">Documentos de la ficha (nombre|url por línea)</label><textarea id="web-docs" class="form-input" rows="2">${this._esc(docsTexto)}</textarea></div>
-          <div class="web-media-lista" id="web-media-lista" aria-live="polite"></div>
+          <div class="form-group"><label for="web-iconos">Iconos (icono|etiqueta|valor por línea)</label><textarea id="web-iconos" class="form-input" rows="2" placeholder="vacuna|Vacunado|Sí">${this._esc(icons.map(i => (i.icon || '') + '|' + (i.label || '') + '|' + (i.value || '')).join('\n'))}</textarea><p class="web-slug-hint">Claves de icono: edad, ubicacion, caracter, salud, adopcion, acogida, contacto, urgente, hogar.</p></div>
           <p class="web-nota">Los archivos se guardan en Drive, en la carpeta «${this._esc(carpetaFicha)}». Se comparten las imágenes y los vídeos (los usa la web), no la carpeta; los documentos quedan privados. La portada, la galería y los vídeos se enlazan solos. Los enlaces de carpeta de Drive se ignoran: pega el enlace del archivo.${d.id ? '' : ' Guarda la publicación para poder subir archivos.'}</p>
         </div>
       </details>
