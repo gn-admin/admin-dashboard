@@ -16,10 +16,11 @@
   const ZOOM_MIN = 100;
   const ZOOM_MAX = 300;
 
-  /** Proporción válida del marco; si llega mal, se usa un cuadrado. */
+  /** Proporción válida del marco. Si no es válida, se usa la proporción original de la imagen. */
   function normalizarRatio(frameRatio) {
     const n = Number(frameRatio);
-    return (isFinite(n) && n > 0.2 && n < 5) ? n : 1;
+    if (isFinite(n) && n > 0) return Math.max(0.2, Math.min(5, n));
+    return null;
   }
 
   /**
@@ -30,7 +31,7 @@
     const ancho = Number(W);
     const alto = Number(H);
     if (!(ancho > 0) || !(alto > 0)) return null;
-    const relacion = normalizarRatio(frameRatio);
+    const relacion = normalizarRatio(frameRatio) || (ancho / alto);
     let cw = ancho;
     let ch = alto;
     if (ancho / alto > relacion) cw = alto * relacion;

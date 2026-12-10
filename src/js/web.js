@@ -252,8 +252,8 @@ const Web = {
     ${editor}`;
   },
 
-  /** Editor inline de la portada: ventana cuadrada con centro y zoom. */
-  _portadaEditorHtml(prefix, id, fallback) {
+  /** Editor inline de recorte: ventana con la proporción elegida, centro y zoom. */
+  _portadaEditorHtml(prefix, id, fallback, botonTexto) {
     return `<div class="web-portada-editor" id="${prefix}-portada-editor" data-fallback="${this._esc(fallback || '')}" hidden>
       <p class="web-nota">La zona clara es lo que se verá en la web. Arrastra sobre la foto o usa los controles. Si la publicación aún no está guardada, al aplicar se guardará un borrador para poder subir la imagen.</p>
       <div class="web-portada-editor-preview" id="${prefix}-portada-preview">
@@ -266,7 +266,7 @@ const Web = {
         <div class="form-group web-portada-editor-zoom"><label for="${prefix}-portada-zoom">Zoom <span id="${prefix}-portada-zoom-val">100%</span></label><input type="range" id="${prefix}-portada-zoom" min="100" max="300" step="5" value="100"></div>
       </div>
       <div class="web-portada-editor-acciones">
-        <button type="button" class="btn btn-primary btn-sm" data-action="aplicarAjustePortadaWeb" data-arg0="${prefix}" data-arg1="${this._esc(id || '')}">Usar imagen cuadrada</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="aplicarAjustePortadaWeb" data-arg0="${prefix}" data-arg1="${this._esc(id || '')}">${this._esc(botonTexto || 'Usar imagen cuadrada')}</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="centrarAjustePortadaWeb" data-arg0="${prefix}">Centrar</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarAjustePortadaWeb" data-arg0="${prefix}">Cancelar</button>
       </div>
@@ -282,15 +282,18 @@ const Web = {
     return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(m[1]) + '=w1600';
   },
 
-  /** Recorta la portada a un cuadrado JPEG. Devuelve '' si no puede. */
-  async _recortarPortadaCuadrada(src, x, y, zoom) {
+  /** Recorta la imagen a la proporción indicada (1 = cuadrado). Devuelve '' si no puede. */
+  async _recortarPortadaCuadrada(src, x, y, zoom, ratio) {
     const img = await CropUtils.cargarImagen(src);
     const W = img && Number(img.naturalWidth);
     const H = img && Number(img.naturalHeight);
     if (!(W > 0) || !(H > 0)) return '';
-    const r = CropUtils.rectRecorteCuadrado(W, H, x, y, zoom);
+    const r = CropUtils.rectRecorte(W, H, (ratio === undefined || ratio === null || ratio === '') ? 1 : ratio, x, y, zoom);
     if (!r) return '';
     return CropUtils.recortarCanvas(img, r, { maxLado: 1200, calidad: 0.92 });
+  },
+  async _recortarPortada(src, x, y, zoom, ratio) {
+    return this._recortarPortadaCuadrada(src, x, y, zoom, ratio);
   },
 
   _webPortadaEstado(prefijo) {
@@ -306,7 +309,7 @@ const Web = {
     const W = Number(foto.naturalWidth);
     const H = Number(foto.naturalHeight);
     if (!(W > 0) || !(H > 0)) { ventana.style.display = 'none'; return; }
-    const r = CropUtils.rectRecorteCuadrado(W, H, st.x, st.y, st.zoom);
+    const r = CropUtils.rectRecorte(W, H, (st && st.ratio) || 1, st.x, st.y, st.zoom);
     if (!r) return;
     ventana.style.display = 'block';
     ventana.style.left = (r.left / W * 100) + '%';
@@ -380,15 +383,16 @@ const Web = {
     this._webPortadaControles(prefijo);
   },
 
-  abrirAjustePortadaWeb(prefijo) {
+  abrirAjustePortadaWeb(prefijo, srcOverride, ratioOverride) {
     const p = prefijo || 'web';
     const editor = document.getElementById(p + '-portada-editor');
     if (!editor) return;
     const input = document.getElementById(p + '-cover');
     const fallback = String(editor.getAttribute('data-fallback') || '').trim();
-    const src = String((input && input.value) || fallback || '').trim();
-    if (!src) { this._snack('Añade una portada o una foto principal antes de ajustar', 'warning'); return; }
-    this._portadaAjuste = { prefijo: p, src: this._portadaSrcRecorte(src), x: 50, y: 50, zoom: 100 };
+    const src = String(srcOverride || (input && input.value) || fallback || '').trim();
+    if (!src) { this._snack('Añade una imagen antes de ajustar', 'warning'); return; }
+    const ratio = (ratioOverride === undefined || ratioOverride === null || ratioOverride === '') ? 1 : ratioOverride;
+    this._portadaAjuste = { prefijo: p, src: this._portadaSrcRecorte(src), x: 50, y: 50, zoom: 100, ratio: ratio };
     const foto = document.getElementById(p + '-portada-foto');
     if (foto) {
       foto.crossOrigin = 'anonymous';
@@ -409,6 +413,13 @@ const Web = {
     st.y = 50;
     st.zoom = 100;
     this._webPortadaControles(p);
+  },
+
+  abrirAjusteGaleriaWeb() {
+    const src = (document.getElementById('web-galeria-crop-src') || {}).value || '';
+    const ratioRaw = (document.getElementById('web-galeria-crop-ratio') || {}).value || '0';
+    const ratio = ratioRaw === '0' ? 0 : Number(ratioRaw);
+    this.abrirAjustePortadaWeb('webg', src.trim(), ratio);
   },
 
   cerrarAjustePortadaWeb(prefijo) {
@@ -467,13 +478,29 @@ const Web = {
         this._snack('Guardando un borrador para subir la portada…');
         pubId = await this._guardarBorradorPortadaWeb(p);
       }
-      this._snack('Recortando la portada…');
-      const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom);
+      const esGaleria = String(p || '').indexOf('webg') === 0;
+      this._snack(esGaleria ? 'Recortando la imagen…' : 'Recortando la portada…');
+      const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom, st.ratio);
       if (!dataUrl) throw new Error('No se pudo leer la imagen para recortarla');
-      const nombre = 'portada-cuadrada-' + Date.now() + '.jpg';
-      const res = await API.subirMediaWeb(pubId, 'portada', dataUrl, nombre, 'image/jpeg');
+      const nombre = (esGaleria ? 'galeria-recorte-' : 'portada-cuadrada-') + Date.now() + '.jpg';
+      const tipoSubida = esGaleria ? 'galeria' : 'portada';
+      const res = await API.subirMediaWeb(pubId, tipoSubida, dataUrl, nombre, 'image/jpeg');
       const d = (res && res.data) || {};
       if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
+      if (esGaleria) {
+        const ta = document.getElementById('web-galeria');
+        const alt = (document.getElementById('web-galeria-crop-alt') || {}).value || '';
+        const linea = d.url + '|' + (String(alt || '').trim() || 'Imagen recortada');
+        if (ta) {
+          const lineas = String(ta.value || '').split(/\n/).map(l => l.trim()).filter(Boolean);
+          lineas.push(linea);
+          ta.value = lineas.join('\n');
+        }
+        this._pintarMediaFormulario('web');
+        this.cerrarAjustePortadaWeb(p);
+        this._snack('Imagen recortada añadida a la galería. Guarda la publicación para aplicarla.');
+        return;
+      }
       const campo = document.getElementById(p + '-cover');
       if (campo) campo.value = d.url;
       const alt = document.getElementById(p + '-cover-alt');
@@ -2196,6 +2223,27 @@ const Web = {
               <span class="web-slug-hint">Añade la foto principal y la galería del animal a la lista (puedes editar alt y pie).</span>
             </div>
           </div>
+          <details class="detail-collapse"><summary>${Icons.upload} Recortar imagen para la galería (opcional)</summary>
+            <div class="detail-collapse-body">
+              <p class="web-nota">Elige una imagen y una proporción. El editor centra y hace zoom libre; al aplicar se sube una copia recortada y se añade a la galería. Puedes usar la imagen original si no necesitas recorte.</p>
+              <div class="form-row">
+                <div class="form-group"><label for="web-galeria-crop-src">Imagen (URL)</label><input type="text" id="web-galeria-crop-src" class="form-input" placeholder="https://..."></div>
+                <div class="form-group"><label for="web-galeria-crop-ratio">Proporción</label>
+                  <select id="web-galeria-crop-ratio" class="form-input">
+                    <option value="0">Original (sin recorte)</option>
+                    <option value="1.7777778">16:9</option>
+                    <option value="1.3333333">4:3</option>
+                    <option value="1.5">3:2</option>
+                    <option value="1">1:1</option>
+                    <option value="0.75">4:3 vertical</option>
+                    <option value="0.5625">9:16</option>
+                  </select></div>
+                <div class="form-group"><label for="web-galeria-crop-alt">Alt de la imagen recortada</label><input type="text" id="web-galeria-crop-alt" class="form-input" placeholder="Descripción breve"></div>
+              </div>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAjusteGaleriaWeb" style="margin-bottom:8px">Abrir editor de recorte</button>
+              ${this._portadaEditorHtml('webg', d.id || '', origen.foto || '', 'Usar imagen recortada')}
+            </div>
+          </details>
           <div class="web-media-lista" id="web-media-lista" aria-live="polite"></div>
           <div class="form-group"><label for="web-file-galeria">Subir imágenes a la galería</label><input type="file" id="web-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
           <div class="form-group"><label for="web-videos">Vídeos (título|url por línea)</label><textarea id="web-videos" class="form-input" rows="2">${this._esc(videos.map(v => (v.title || '') + '|' + (v.url || '')).join('\n'))}</textarea></div>
