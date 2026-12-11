@@ -8,7 +8,10 @@
   <!-- Seguridad: no enviar Referer a sitios externos (evita filtrar ?token= en la URL) -->
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=(), payment=(), usb=()">
-  <!-- Seguridad: CSP activa (con limitaciones de GitHub Pages; no sustituye cabeceras HTTP). -->
+  <!-- Seguridad: CSP activa (con limitaciones de GitHub Pages; no sustituye cabeceras HTTP).
+       `frame-ancestors` solo vale en una cabecera HTTP y GitHub Pages no permite
+       cabeceras propias, así que no se declara aquí: en una etiqueta meta el
+       navegador la ignora y avisa en la consola. -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
     script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://www.google.com https://www.recaptcha.net;
@@ -18,7 +21,6 @@
     connect-src 'self' https://script.google.com https://script.googleusercontent.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://www.google.com https://www.recaptcha.net;
     frame-src https://www.google.com https://www.recaptcha.net;
     worker-src 'self' blob:;
-    frame-ancestors 'none';
     base-uri 'self';
     form-action 'self';
     object-src 'none';
