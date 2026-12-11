@@ -4,6 +4,13 @@
 (function () {
   'use strict';
 
+  // Sin `frame-ancestors` (GitHub Pages no envía cabeceras), el panel sale del
+  // iframe; si el padre es de otro origen no se puede y se oculta la vista.
+  if (window.top !== window.self) {
+    try { window.top.location = window.location.href; }
+    catch (e) { document.documentElement.style.display = 'none'; }
+  }
+
   var KEY = 'gn_theme';
   var LIGHT_META = '#0A431E';
   var DARK_META = '#0A110D';
