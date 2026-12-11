@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v701';
+const CACHE_NAME = 'gn-encuestas-v702';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -121,7 +121,19 @@ self.addEventListener('message', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const destino = (event.notification.data && event.notification.data.url) || './';
-  const url = new URL(destino, self.registration.scope).href;
+  let url;
+  try {
+    const parsed = new URL(destino, self.registration.scope);
+    // Si el enlace apunta a otro origen (p. ej. la web pública), se abre el
+    // gestor en el mismo hash/ruta: evita que la alerta abra gruponebak.net.
+    if (parsed.origin !== self.location.origin) {
+      url = new URL(self.location.origin + '/admin-dashboard/' + (parsed.hash || '')).href;
+    } else {
+      url = parsed.href;
+    }
+  } catch (e) {
+    url = new URL('./', self.registration.scope).href;
+  }
   event.waitUntil((async () => {
     const ventanas = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const ventana of ventanas) {
