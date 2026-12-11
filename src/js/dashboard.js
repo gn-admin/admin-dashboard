@@ -16993,7 +16993,9 @@ const Dashboard = {
           const est = this._voluntarioActividadEstadoInfo(a.estado);
           const evId = String(a.publicacion_id || '');
           const titulo = a.actividad_titulo || (a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento');
-          const nombre = evId
+          // Si el evento se eliminó, el título queda como texto: la fila
+          // conserva el nombre y la fecha aunque ya no exista el evento.
+          const nombre = (evId && this._voluntarioEventoExiste(evId))
             ? `<button type="button" data-action="viewVoluntarioEvento" data-arg0="${this._esc(evId)}" style="background:none;border:0;padding:0;color:var(--blue-700,#1d4ed8);cursor:pointer;text-align:left">${this._esc(titulo)}</button>`
             : this._esc(titulo);
           return `<tr><td data-label="Evento">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td></tr>`;
@@ -17084,6 +17086,14 @@ const Dashboard = {
 
   _voluntarioEventoId(ev) {
     return String((ev && (ev.id || ev.publicacion_id)) || '');
+  },
+
+  // La ficha de un voluntario solo enlaza al evento si sigue existiendo: si se
+  // eliminó, conserva el nombre y la fecha guardados en su actividad.
+  _voluntarioEventoExiste(id) {
+    const key = String(id || '');
+    if (!key) return false;
+    return (this._voluntarioEventosLista || []).some(ev => this._voluntarioEventoId(ev) === key);
   },
 
   // Una preinscripción solo tiene sentido en eventos no retirados y con la
@@ -17234,8 +17244,10 @@ const Dashboard = {
       const inscritos = Number(resumen.inscritos || 0);
       const asistieron = Number(resumen.asistieron || 0);
       const busqueda = this._esc([ev.titulo, ev.categoria, this._voluntarioEventoFecha(ev), info.label].join(' '));
+      const puedeBorrar = !retirado && String(ev.estado_publicacion || 'borrador') !== 'publicado';
       const acciones = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.eye} Ver</button>` +
-        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>` : '');
+        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>` : '') +
+        (puedeEditar && puedeBorrar ? `<button type="button" class="btn btn-danger btn-sm" data-action="eliminarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.trash} Eliminar</button>` : '');
       return `<tr data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}" style="cursor:pointer">
         <td class="personas-name-cell" data-label="Evento"><div style="min-width:0"><span class="personas-name-main">${this._esc(ev.titulo || 'Evento sin título')}</span><span class="personas-name-sub">${this._esc(ev.categoria || 'Eventos')}${avisos.length ? ' · ' + avisos.join(' ') : ''}</span></div></td>
         <td data-label="Fecha">${this._esc(this._voluntarioEventoFecha(ev))}</td>
@@ -17281,6 +17293,37 @@ const Dashboard = {
   recargarVoluntarioEventos() {
     this._voluntarioEventosLista = null;
     this.renderVoluntarios(this._voluntariosEl(), 'eventos');
+  },
+
+  // Elimina un evento o historia sin publicar. El modal explica las
+  // consecuencias; las personas inscritas conservan nombre y fecha en su ficha.
+  async eliminarEventoVoluntariado(id) {
+    const key = String(id || '');
+    const ev = (this._voluntarioEventosLista || []).find(e => this._voluntarioEventoId(e) === key);
+    const titulo = (ev && ev.titulo) || 'este evento';
+    const fecha = ev ? this._voluntarioEventoFecha(ev) : '';
+    const inscritos = Number((ev && ev.resumen_voluntariado && ev.resumen_voluntariado.inscritos) || 0);
+    const texto = 'Se eliminará «' + titulo + '»' +
+      (fecha && fecha !== 'Sin fecha' ? ' (' + fecha + ')' : '') +
+      ' del listado y del gestor web; su ficha dejará de existir. ' +
+      (inscritos
+        ? (inscritos === 1 ? '1 persona inscrita conservará' : inscritos + ' personas inscritas conservarán') +
+          ' el nombre y la fecha del evento en su ficha, pero el evento ya no se podrá abrir. '
+        : 'No hay personas inscritas. ') +
+      'Esta acción no se puede deshacer.';
+    if (!(await this._confirm(texto, 'Eliminar evento', 'Eliminar'))) return;
+    const busyKey = 'del-evento-vol:' + key;
+    if (!this._busyStart(busyKey)) return;
+    try {
+      try { const res = await API.eliminarWebEvento(key); this._assertDeleted(res, 'El evento'); }
+      catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
+      this._voluntarioEventosLista = null;
+      this._voluntarioEventoActual = null;
+      await this.renderVoluntarios(this._voluntariosEl(), 'eventos');
+      this.showSnackbar('Evento eliminado', 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   async viewVoluntarioEvento(id) {

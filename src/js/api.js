@@ -560,6 +560,7 @@ const API = {
   async saveWebEvento(data) { return this._post('web-eventos', data); },
   async setWebEventoEstado(id, estado, opciones) { return this._post('web-eventos-estado', { id, estado_publicacion: estado }, opciones); },
   async previewWebEvento(id) { return this._get('web-eventos-preview', { id }); },
+  async eliminarWebEvento(id) { return this._post('web-eventos', { id, accion: 'eliminar' }); },
   async deleteWebEvento(id) { return this._post('web-eventos', { id, accion: 'archivar' }); },
   async restaurarWebEvento(id) { return this._post('web-eventos', { id, accion: 'restaurar' }); },
   async checkWebSlug(tipo, slug, id) { return this._get('web-slug-check', { tipo, slug, id: id || '' }); },
