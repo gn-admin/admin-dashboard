@@ -1924,7 +1924,7 @@ const Dashboard = {
       const tab = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
       if (!tab) return;
       const tablist = tab.closest('[role="tablist"]');
-      if (!tablist || !tablist.querySelector('[data-action="switchTab"]')) return;
+      if (!tablist || !tablist.querySelector('[data-action="switchTab"], [data-action="cambiarTabWeb"]')) return;
       const tabs = [...tablist.querySelectorAll('[role="tab"]')].filter(t => !t.disabled && t.offsetParent !== null);
       const idx = tabs.indexOf(tab);
       if (idx < 0) return;
@@ -1940,7 +1940,7 @@ const Dashboard = {
       nextTab.focus();
       const action = nextTab.dataset.action;
       const arg0 = nextTab.dataset.arg0;
-      if (action === 'switchTab' && typeof this[action] === 'function') {
+      if ((action === 'switchTab' || action === 'cambiarTabWeb') && typeof this[action] === 'function') {
         try { this[action](arg0); } catch (err) { console.error('Tab keyboard nav failed:', err); }
       }
     });

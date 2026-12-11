@@ -229,8 +229,28 @@ const Web = {
     </div>`;
   },
 
+  /** Primera foto disponible de los miembros; misma regla que webPortadaGrupo. */
+  _respaldoGrupo(miembros) {
+    const ms = Array.isArray(miembros) ? miembros : [];
+    for (let i = 0; i < ms.length; i++) {
+      const foto = String((ms[i] && ms[i].foto) || '').trim();
+      if (foto) return foto;
+    }
+    return '';
+  },
+
+  /** En una publicación virtual de grupo, la portada que llega ya es el respaldo:
+   *  no se pinta en el campo como si fuera una portada propia. */
+  _coverGrupoFormulario(d, miembros) {
+    const cover = (d && d.media && d.media.coverImage) || {};
+    const respaldo = this._respaldoGrupo(miembros);
+    const src = String(cover.src || '').trim();
+    if (!d.id && src && respaldo && src === respaldo) return Object.assign({}, cover, { src: '' });
+    return cover;
+  },
+
   /** Portada en la zona básica: URL, alt, subida directa y recorte cuadrado. */
-  _portadaBasicaHtml(prefix, cover, id, hint, fallback) {
+  _portadaBasicaHtml(prefix, cover, id, hint, fallback, respaldoTexto) {
     const c = cover || {};
     const src = String(c.src || '').trim();
     const respaldo = String(fallback || '').trim();
@@ -243,9 +263,13 @@ const Web = {
     </div>
     <div class="form-group"><label for="${prefix}-file-portada">Subir portada</label><input type="file" id="${prefix}-file-portada" class="form-input" accept="image/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="portada" data-carg1="${prefix}" data-carg2="${this._esc(id || '')}"></div>
     <div class="web-portada-ajuste">
-      <div class="web-portada-actual">${vista ? `<img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="Portada actual">` : '<span class="web-sub">Sin portada propia: se usará la foto principal del animal.</span>'}</div>
+      ${vista ? `<div class="web-portada-actual"><img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="Portada actual"></div>` : ''}
       <div class="web-portada-ajuste-copy">
-        <p class="web-nota">La web principal muestra la portada en cuadrado. Si la foto no es cuadrada, ajusta el centro y el zoom antes de guardar.</p>
+        <p class="web-nota">${src
+          ? 'La web principal muestra la portada en cuadrado. Si la foto no es cuadrada, ajusta el centro y el zoom antes de guardar.'
+          : (respaldo
+            ? 'No hay portada propia: se usará ' + String(respaldoTexto || 'la foto de la ficha del animal') + '. La web la muestra en cuadrado; ajusta el centro y el zoom si hace falta.'
+            : 'Todavía no hay portada propia. Añade una imagen o pega una URL; después podrás ajustar el encuadre.')}</p>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAjustePortadaWeb" data-arg0="${prefix}">${icono} Ajustar imagen</button>
       </div>
     </div>
@@ -672,6 +696,7 @@ const Web = {
     this._borradorClaveActual = this._claveBorrador(form);
     this._borradorBase = this._serializarFormulario(form);
     this._borradorPendiente = null;
+    this._initEstadoBorrador(form);
     this._initContadores(form);
     try {
       const raw = localStorage.getItem(this._borradorClaveActual);
@@ -686,6 +711,7 @@ const Web = {
     };
     form.addEventListener('input', auto);
     form.addEventListener('change', auto);
+    form.addEventListener('keydown', (ev) => { this._atajoGuardado(ev, form); });
   },
 
   _guardarBorrador() {
@@ -695,9 +721,15 @@ const Web = {
     const datos = this._serializarFormulario(form);
     if (!this._borradorDifiere(datos, this._borradorBase)) {
       try { localStorage.removeItem(clave); } catch (e) {}
+      this._pintarEstadoBorrador('');
       return;
     }
-    try { localStorage.setItem(clave, JSON.stringify({ t: Date.now(), datos })); } catch (e) {}
+    try {
+      localStorage.setItem(clave, JSON.stringify({ t: Date.now(), datos }));
+      this._pintarEstadoBorrador('Borrador local guardado. Se borra al guardar la publicación.');
+    } catch (e) {
+      this._pintarEstadoBorrador('No se pudo guardar el borrador local.');
+    }
   },
 
   _limpiarBorrador() {
@@ -706,6 +738,7 @@ const Web = {
     if (this._borradorClaveActual) { try { localStorage.removeItem(this._borradorClaveActual); } catch (e) {} }
     this._borradorPendiente = null;
     this._quitarBannerBorrador();
+    this._pintarEstadoBorrador('');
   },
 
   _haceTexto(ts) {
@@ -760,12 +793,42 @@ const Web = {
     this._borradorPendiente = null;
     this._quitarBannerBorrador();
     this._snack('Borrador restaurado. Revisa los cambios y guarda.');
+    this._pintarEstadoBorrador('Borrador restaurado. Guarda para aplicarlo.');
   },
 
   _descartarBorrador() {
     if (this._borradorClaveActual) { try { localStorage.removeItem(this._borradorClaveActual); } catch (e) {} }
     this._borradorPendiente = null;
     this._quitarBannerBorrador();
+    this._pintarEstadoBorrador('');
+  },
+
+  /** Estado discreto del autoguardado, junto al pie del formulario. */
+  _initEstadoBorrador(form) {
+    if (!form || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    if (typeof document.getElementById === 'function' && document.getElementById('web-draft-estado')) return;
+    const acciones = form.querySelector('.form-actions');
+    if (!acciones || !acciones.parentNode) return;
+    const p = document.createElement('p');
+    p.id = 'web-draft-estado';
+    p.className = 'web-draft-estado';
+    p.setAttribute('aria-live', 'polite');
+    acciones.parentNode.insertBefore(p, acciones);
+  },
+
+  _pintarEstadoBorrador(texto) {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const el = document.getElementById('web-draft-estado');
+    if (el) el.textContent = texto || '';
+  },
+
+  /** Ctrl/Cmd+S guarda el formulario abierto sin abrir el diálogo del navegador. */
+  _atajoGuardado(ev, form) {
+    if (!ev || !(ev.ctrlKey || ev.metaKey) || String(ev.key || '').toLowerCase() !== 's') return false;
+    if (!form || typeof form.requestSubmit !== 'function') return false;
+    ev.preventDefault();
+    form.requestSubmit();
+    return true;
   },
 
   /** Contador bajo cada campo con `maxlength` (títulos y metadatos SEO). */
@@ -985,6 +1048,8 @@ const Web = {
     }
     lista.innerHTML = this._tabla();
     lista.setAttribute('aria-busy', this._cargando ? 'true' : 'false');
+    this._pintarFiltrosActivos();
+    this._actualizarResultadoStatus();
     const meta = el.querySelector('#web-meta-texto');
     if (meta) meta.textContent = this._metaHtml();
     const pills = el.querySelector('#web-resumen-pills');
@@ -1091,6 +1156,7 @@ const Web = {
     const c = this._cargando
       ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' } }
       : this._contadoresTab();
+    const filtrosActivos = this._filtrosActivosHtml();
     return `<div class="page-list-container">
       <section class="web-page-head">
         <div class="web-page-copy">
@@ -1134,6 +1200,7 @@ const Web = {
           <a class="btn btn-outline-green btn-sm" href="https://gruponebak.net" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
         </div>
       </div>
+      <div id="web-filtros-activos" class="web-filtros-activos" role="group" aria-label="Filtros activos"${filtrosActivos ? '' : ' hidden'}>${filtrosActivos}</div>
       <div id="web-aviso">${this._avisoPublicados()}</div>
       <div id="web-sel-barra" class="web-sel-barra" ${this._seleccion.length ? '' : 'hidden'}>
         <span class="web-sel-texto" aria-live="polite">${this._seleccion.length} ${this._seleccion.length === 1 ? 'publicación seleccionada' : 'publicaciones seleccionadas'}</span>
@@ -1143,6 +1210,7 @@ const Web = {
           <button type="button" class="btn btn-outline-green btn-sm" data-action="limpiarSeleccionWeb">Quitar selección</button>
         </div>
       </div>
+      <p class="sr-only" id="web-resultado-status" role="status" aria-live="polite"></p>
       <div id="web-lista" class="web-lista" aria-busy="${this._cargando ? 'true' : 'false'}">${this._cargando ? this._esqueletoLista() : this._tabla()}</div>
       <p class="web-nota">La guía SEO de cada ficha explica qué se rellena solo. La previsualización muestra exactamente el payload que entregará el canal público.</p>
       </div>
@@ -1254,6 +1322,22 @@ const Web = {
     if (Number(t.sin_seo)) secundarios.push(Number(t.sin_seo) + ' sin SEO');
     partes.push.apply(partes, secundarios);
     return partes.join(' · ');
+  },
+
+  _textoResultado(n) {
+    const total = Number(n) || 0;
+    const donde = this.tab === 'grupo' ? 'Grupos' : (this.tab === 'evento' ? 'Eventos e historias' : 'Animales');
+    return total + (total === 1 ? ' publicación' : ' publicaciones') + ' en ' + donde;
+  },
+
+  _actualizarResultadoStatus() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const el = document.getElementById('web-resultado-status');
+    if (!el) return;
+    let n = 0;
+    const filas = document.querySelectorAll('#web-lista tbody tr');
+    if (filas && typeof filas.forEach === 'function') filas.forEach(() => { n += 1; });
+    el.textContent = this._textoResultado(n);
   },
 
   _haceCuanto(iso) {
@@ -1680,6 +1764,65 @@ const Web = {
     return faltan.map(f => this._campoLabel(f));
   },
 
+  /** Campo del formulario que resuelve cada pendiente de publicación. */
+  _campoDestino(campo, prefijo) {
+    const clave = campo && typeof campo === 'object' ? String(campo.campo || '') : String(campo || '');
+    const p = String(prefijo || 'web');
+    if (clave === 'estado_publicacion') return p === 'web' ? 'web-estado-publicacion' : p + '-estado';
+    const mapa = {
+      titulo: p + '-titulo',
+      slug: p + '-slug',
+      categoria: p + '-categoria',
+      estado_publico: p + '-estado-publico',
+      contenido: p + '-contenido-visual',
+      contenido_html: p + '-contenido-visual',
+      imagen: p + '-cover',
+      coverImage: p + '-cover',
+      portada: p + '-cover',
+      seo: p + '-seo-title',
+      'seo.metaDescription': p + '-seo-desc',
+      extracto: p + '-extracto',
+      miembros: ''
+    };
+    return mapa[clave] || '';
+  },
+
+  /** Lista de lo que falta para publicar; cada campo lleva a su control. */
+  _pendientesHtml(faltan, prefijo) {
+    const lista = Array.isArray(faltan) ? faltan : [];
+    if (!lista.length) return '';
+    const chips = lista.map(f => {
+      const label = this._campoLabel(f);
+      const destino = this._campoDestino(f, prefijo);
+      return destino
+        ? `<button type="button" class="web-pendiente-chip" data-action="irCampoWeb" data-arg0="${this._esc(destino)}" title="Ir a ${this._esc(label)}">${this._esc(label)}</button>`
+        : `<span class="web-pendiente-chip is-static">${this._esc(label)}</span>`;
+    }).join('');
+    return `<div class="web-pendientes" role="note"><span class="web-pendientes-titulo">Para publicar faltan:</span><div class="web-pendientes-chips">${chips}</div><span class="web-sub">Pulsa un campo para ir a rellenarlo.</span></div>`;
+  },
+
+  /** Abre el desplegable que lo contiene, desplaza y enfoca el campo. */
+  irCampo(id) {
+    if (!id || typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    let padre = el.parentElement;
+    while (padre) {
+      if (padre.tagName === 'DETAILS' && !padre.open) padre.open = true;
+      padre = padre.parentElement;
+    }
+    if (typeof el.scrollIntoView === 'function') {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+    }
+    if (typeof el.focus === 'function') {
+      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    }
+    if (el.classList) {
+      el.classList.add('web-campo-destacado');
+      setTimeout(() => { if (el.classList) el.classList.remove('web-campo-destacado'); }, 1600);
+    }
+  },
+
   _vacio(titulo, texto, accion, accionTexto) {
     return `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.eye}</div><h3>${this._esc(titulo)}</h3><p>${this._esc(texto)}</p>${accion ? `<button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="${this._esc(accion)}">${Icons.plus} ${this._esc(accionTexto || 'Crear')}</button>` : ''}</div>`;
   },
@@ -1789,6 +1932,7 @@ const Web = {
       const el = document.getElementById('page-web');
       if (el) el.innerHTML = this._html();
       if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
+      this._actualizarResultadoStatus();
       const activo = document.getElementById('web-tab-' + this.tab);
       if (activo && typeof activo.focus === 'function') activo.focus();
     };
@@ -1837,6 +1981,8 @@ const Web = {
     if (pills) pills.innerHTML = this._pillsHtml();
     const c = document.getElementById('web-lista');
     if (c) c.innerHTML = this._tabla();
+    this._pintarFiltrosActivos();
+    this._actualizarResultadoStatus();
     this._pintarBarraSel();
     this._actualizarUrl();
     if (this.tab === 'animal' && this._filtroServidor) return this._refrescarServidor();
@@ -1908,6 +2054,47 @@ const Web = {
     </div>`;
   },
 
+  /** Chips de los filtros activos, para no perder la orientación en el listado. */
+  _filtrosActivosHtml() {
+    const chips = [];
+    const q = String(this._filtros.q || '').trim();
+    if (q) chips.push({ clave: 'q', texto: 'Búsqueda: «' + q + '»' });
+    if (this._filtros.estado) chips.push({ clave: 'estado', texto: 'Estado: ' + this.estadoLabel(this._filtros.estado) });
+    if (this._filtros.incompletas) chips.push({ clave: 'incompletas', texto: 'Con pendientes' });
+    if (!chips.length) return '';
+    const botones = chips.map(c => `<span class="web-filtro-chip">${this._esc(c.texto)}<button type="button" class="web-filtro-quitar" data-action="quitarFiltroWeb" data-arg0="${c.clave}" aria-label="Quitar filtro: ${this._esc(c.texto)}" title="Quitar filtro">×</button></span>`).join('');
+    const limpiar = chips.length > 1 ? '<button type="button" class="web-filtros-limpiar" data-action="limpiarFiltrosWeb">Limpiar todo</button>' : '';
+    return `${botones}${limpiar}`;
+  },
+
+  _pintarFiltrosActivos() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const host = document.getElementById('web-filtros-activos');
+    if (!host) return;
+    const html = this._filtrosActivosHtml();
+    host.innerHTML = html;
+    host.hidden = !html;
+  },
+
+  /** Quita un filtro concreto y deja el foco en su control. */
+  quitarFiltro(clave) {
+    if (clave === 'q') {
+      this._filtros.q = '';
+      const input = document.getElementById('web-buscar');
+      if (input) input.value = '';
+    } else if (clave === 'estado') {
+      this._filtros.estado = '';
+    } else if (clave === 'incompletas') {
+      this._filtros.incompletas = false;
+    } else {
+      return;
+    }
+    this._cancelarBusqueda();
+    this._aplicarFiltros();
+    const destino = document.getElementById(clave === 'q' ? 'web-buscar' : 'web-estado');
+    if (destino && typeof destino.focus === 'function') destino.focus();
+  },
+
   /** Quita búsqueda y estado y repinta la página con el buscador vacío. */
   limpiarFiltros() {
     this._filtros.q = '';
@@ -1919,6 +2106,7 @@ const Web = {
     el.innerHTML = this._html();
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
     this._pintarBarraSel();
+    this._actualizarResultadoStatus();
     if (this.tab === 'animal' && this._filtroServidor) this._refrescarServidor();
     this._actualizarUrl();
     const input = document.getElementById('web-buscar');
@@ -2198,6 +2386,7 @@ const Web = {
       <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       <p class="web-nota">Ficha pública de <b>${this._esc(origen.nombre || '')}</b>. Los datos de identidad y salud salen de la ficha interna y no se editan aquí; puedes sobrescribir lo que admite override.</p>
+      ${this._pendientesHtml(faltan, 'web')}
       <div class="form-row">
         <div class="form-group"><label for="web-estado-publicacion">Estado de publicación *</label>
           <select id="web-estado-publicacion" class="form-input">
@@ -2373,9 +2562,8 @@ const Web = {
         </div>
       </div>
 
-      ${faltan.length ? `<p class="web-nota">Pendiente para publicar: ${faltan.map(f => this._esc(f)).join(', ')}.</p>` : ''}
       <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada/galería/vídeos y documentos en la ficha interna del animal <span class="web-sub">(opcional, desactivado por defecto; reutiliza los mismos archivos)</span></span></label></div>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Animal'), html);
     this._initBorradorFormulario();
@@ -2959,6 +3147,7 @@ const Web = {
     const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(d.id || '')}">
       <input type="hidden" id="we-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
+      ${this._pendientesHtml(faltan || [], 'we')}
       <div class="form-row">
         <div class="form-group"><label for="we-tipo">Tipo de contenido *</label>
           <select id="we-tipo" class="form-input" data-change="onWebTipoChange" data-cpass="value">
@@ -3078,8 +3267,7 @@ const Web = {
         </div>
       </div>
 
-      ${faltan && faltan.length ? `<p class="web-nota">Pendiente para publicar: ${faltan.map(f => this._esc(f)).join(', ')}.</p>` : ''}
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((d.tipo === 'historia' ? 'Historia web' : 'Evento web') + (d.id ? '' : ' · nueva'), html);
     this._initBorradorFormulario();
@@ -3259,7 +3447,9 @@ const Web = {
     const media = d.media || {};
     const seo = d.seo || {};
     const group = d.group || d.animal || {};
-    const cover = media.coverImage || {};
+    const miembros = Array.isArray(origen.miembros) ? origen.miembros : [];
+    const cover = this._coverGrupoFormulario(d, miembros);
+    const respaldoGrupo = this._respaldoGrupo(miembros);
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
     const icons = Array.isArray(media.icons) ? media.icons : [];
     const videos = Array.isArray(media.videos) ? media.videos : [];
@@ -3272,7 +3462,6 @@ const Web = {
     const foster = group.foster || {};
     const loc = group.location || {};
     const contacto = group.contact || {};
-    const miembros = Array.isArray(origen.miembros) ? origen.miembros : [];
     const modoAuto = d.estado_publico_modo !== 'manual';
     const derivado = d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion';
     this._webFichaForm = d.ficha || d.ficha_json || null;
@@ -3281,6 +3470,7 @@ const Web = {
       <input type="hidden" id="wg-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       <p class="web-nota">Ficha pública del grupo <b>${this._esc(origen.nombre || d.titulo || '')}</b> · ${Number(origen.miembros_count) || miembros.length} miembro${(Number(origen.miembros_count) || miembros.length) === 1 ? '' : 's'}. Los datos de cada animal salen de su ficha interna y aquí solo se edita la presentación conjunta.</p>
+      ${this._pendientesHtml(faltan, 'wg')}
       <div class="form-row">
         <div class="form-group"><label for="wg-estado">Estado de publicación *</label>
           <select id="wg-estado" class="form-input">
@@ -3307,7 +3497,7 @@ const Web = {
       </div>
       <div class="form-group"><label for="wg-extracto">Extracto</label><textarea id="wg-extracto" class="form-input" rows="2" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea></div>
       ${this._editorHtml('wg-contenido', 'Descripción pública *', d.contenido_html, '<p>Historia del grupo, cómo son y qué buscan...</p>')}
-      ${this._portadaBasicaHtml('wg', cover, d.id, 'si está vacía se usa la primera foto disponible de los miembros.')}
+      ${this._portadaBasicaHtml('wg', cover, d.id, 'si está vacía se usa la primera foto disponible de los miembros.', respaldoGrupo, 'la primera foto disponible de los miembros')}
       ${this._avanzadoIntroHtml()}
 
       <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
@@ -3406,8 +3596,7 @@ const Web = {
         </div>
       </div>
 
-      ${faltan.length ? `<p class="web-nota">Pendiente para publicar: ${faltan.map(f => this._esc(this._campoLabel(f))).join(', ')}.</p>` : ''}
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar publicación</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Grupo'), html);
     this._initBorradorFormulario();
