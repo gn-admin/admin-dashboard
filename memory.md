@@ -933,7 +933,7 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Prueba:** `tests/sync-vistas.test.js` (versionado, corre en CI) recorre los 10 formularios de alta en `dashboard.js` y `dashboard-finanzas.js`, exige la marca y, si el formulario tiene edición, que la marca dependa de `isEdit` (la edición nunca la lleva). También comprueba la condición del despachador. **50/50 pass** en el archivo; `npm test` en verde (6 omitidas) y build correcto.
 - **Comprobado en Chromium (local):** las cinco altas nuevas llevan la marca; editar un artículo de inventario no; sin errores de consola.
 - **Producción:** commits `ef81165` (animales y socios, **v686**; run `48771542906` success), `3df0ef3` (familias y adopciones + prueba, **v687**; run `48772591348` success) y `20ce677` (aviso y fecha, **v689**; run `48775439684` success). Verificado por API y en el sitio: `sw.js` con la versión y `js/dashboard.js` con las marcas.
-- **Pendiente al escribirlo:** gastos, donaciones, inventario, camadas y seguimientos con **v690** y su prueba, sin commit ni push. Otras altas del mismo guard sin revisar: `savePrueba`, recordatorios, documentos, pagos de apadrinamiento y lista negra.
+- **Siguiente tanda:** gastos, donaciones, inventario, camadas y seguimientos llegaron con **v690**; prueba, recordatorios, documentos, pagos de apadrinamiento y lista negra, con **v691** (entrada siguiente).
 
 ## 2026-12-11 — Aviso de cambios ajenos: no bloquea y dura 6 s
 
@@ -950,3 +950,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Datos antiguos:** `_fmtFecha` (`dashboard.js`) y `Utils.fmtFecha` ocultan la hora cuando es `00:00`, así un campo que solo guarda el día no pinta una hora falsa. Los registros nuevos muestran la hora real.
 - **Comprobado en Chromium:** un alta simulada envía `2026-12-11 12:39:32` y la ficha la pinta como `2026/12/11 12:39 PM`; un valor `00:00:00` se pinta como `2026/12/11`. `npm test` y build correctos.
 - **Despliegue:** el cambio de `Voluntarios.gs` se pega aparte en Apps Script; el panel ya funciona sin él porque manda la hora. En producción, commit `20ce677` (**v689**, run `48775439684` success).
+
+## 2026-12-11 — Resto de altas sin control de conflicto (v691)
+
+- **Altas marcadas:** prueba de adaptación (`savePrueba`), documento del animal (`saveDocumento`) y cobro de cuota de apadrinamiento (`savePagoApadrinamiento`): siempre omiten el control. Recordatorios (`saveRecordatorio`) y lista negra manual (`saveBlacklistItem`): solo el alta; al editar siguen comprobando. Lista negra desde una solicitud (`saveBlacklistFromSolicitud`) y en lote (`saveBulkBlacklist`): también omiten.
+- **Dónde viven:** `saveRecordatorio`, `saveDocumento` y `savePrueba` en `dashboard.js`; `savePagoApadrinamiento` en `dashboard-apadrinamientos.js`; las tres de lista negra en `dashboard-blacklist.js`.
+- **Prueba:** `tests/sync-vistas.test.js` cubre ya **17 formularios** de cuatro módulos (`dashboard.js`, `dashboard-finanzas.js`, `dashboard-apadrinamientos.js`, `dashboard-blacklist.js`). Para los que tienen edición exige que la marca esté dentro del hueco `\${isEdit ? '' : …}` o `\${editando ? '' : …}`, así la edición nunca la lleva. **57/57 pass** en el archivo; `npm test` en verde (6 omitidas) y build correcto.
+- **Comprobado en Chromium (local, con datos simulados):** las seis altas llevan `data-omitir-conflicto="1"`; editar un recordatorio o una entrada de lista negra no la lleva; las variantes desde solicitud y en lote también la llevan; sin errores de consola.
+- **Producción:** `CACHE_NAME` **v691**.

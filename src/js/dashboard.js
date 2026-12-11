@@ -4459,7 +4459,7 @@ const Dashboard = {
     const notas = r ? r.notas || '' : '';
     const fecha = r ? (this._fechaDia(r.fecha) || this._fechaDia(new Date())) : this._fechaDia(new Date());
     this.showFormModal(editando ? 'Editar recordatorio' : 'Nuevo recordatorio', `
-      <form data-submit="saveRecordatorio">
+      <form data-submit="saveRecordatorio"${editando ? '' : ' data-omitir-conflicto="1"'}>
       ${editando ? `<input type="hidden" id="rc-id" value="${this._esc(r.id)}">` : ''}
       <div class="form-group"><label for="rc-titulo">Título *</label><input type="text" id="rc-titulo" required placeholder="Ej: Vacuna anual Luna" value="${this._esc(titulo)}"></div>
       <div class="form-row"><div class="form-group"><label for="rc-fecha">Fecha *</label><input type="date" id="rc-fecha" required value="${this._esc(fecha)}"></div>
@@ -7375,7 +7375,7 @@ const Dashboard = {
     const a = this._byId(this.animales, animalId);
     if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
     this.showFormModal('Nuevo documento · ' + a.nombre, `
-      <form data-submit="saveDocumento" data-sarg0="${a.id}">
+      <form data-submit="saveDocumento" data-sarg0="${a.id}" data-omitir-conflicto="1">
       <div class="form-row"><div class="form-group"><label for="dc-nombre">Nombre *</label><input type="text" id="dc-nombre" required placeholder="Ej: Cartilla 2026"></div>
       <div class="form-group"><label for="dc-tipo">Tipo *</label><select id="dc-tipo" required><option value="Cartilla">Cartilla</option><option value="Vacunas">Vacunas</option><option value="Analitica">Analitica</option><option value="Otro">Otro</option></select></div></div>
       <div class="form-group"><label for="dc-archivo">Fichero (PDF o imagen) *</label><input type="file" id="dc-archivo" accept="application/pdf,image/*" required><p style="font-size:var(--text-xs);color:var(--gray-500)">Se guarda en la carpeta de Drive y requiere conexion.</p></div>
@@ -13627,7 +13627,7 @@ const Dashboard = {
     if (!p.fecha_entrega) { this.showSnackbar('Registra primero la fecha de entrega para poder añadir la prueba de adaptación.', 'warning'); return; }
     await this._ensureListas(['seguimientos']);
     this.showFormModal('Prueba de adaptacion · ' + (p.animal || ''), `
-      <form data-submit="savePrueba" data-sarg0="${id}">
+      <form data-submit="savePrueba" data-sarg0="${id}" data-omitir-conflicto="1">
         <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>La <b>prueba</b> es el periodo corto de adaptacion (15-30 dias). El <b>seguimiento</b> se registra despues, a 1, 3, 6 y 12 meses.</span></div>
         <div class="form-row"><div class="form-group"><label for="pb-fecha">Fecha *</label><input type="date" id="pb-fecha" value="${new Date().toISOString().slice(0,10)}" required></div><div class="form-group"><label for="pb-resultado">Resultado *</label><select id="pb-resultado" required><option value="Continua la adopcion">Continua la adopcion</option><option value="Seguimiento especial">Seguimiento especial</option><option value="Devolucion recomendada">Devolucion recomendada</option></select></div></div>
         <div class="form-group"><label>Checklist de adaptacion</label><div class="check-grid">${this._pruebaChecklist().map(it => `<label class="check-item"><input type="checkbox" id="pb-chk-${it.id}"><span>${this._esc(it.label)}</span></label>`).join('')}</div></div>

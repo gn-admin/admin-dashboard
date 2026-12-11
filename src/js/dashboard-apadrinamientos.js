@@ -492,7 +492,7 @@
       const importe = this._apdImporte(p.aporte_mensual);
       const hoy = new Date().toISOString().slice(0, 10);
       this.showFormModal('Cobrar cuota · ' + this._apdNombreAnimal(p), `
-        <form data-submit="savePagoApadrinamiento" data-sarg0="${this._esc(p.id)}" data-sarg1="${mes}">
+        <form data-submit="savePagoApadrinamiento" data-sarg0="${this._esc(p.id)}" data-sarg1="${mes}" data-omitir-conflicto="1">
           <p class="apadrinamiento-nota">${this._esc(p.padrino_nombre || 'Padrino')} · ${this._esc(this._apdMesLabel(mes, true))}</p>
           <div class="form-row">
             <div class="form-group"><label for="apd-importe">Importe (€) *</label><input type="text" id="apd-importe" value="${this._esc(importe ? importe.toFixed(2) : '')}" inputmode="decimal" required></div>

@@ -276,27 +276,34 @@ describe('_dominiosDeGuardado: entidades críticas', () => {
 describe('altas de entidades críticas: control de conflicto omitido', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const fuentes = ['dashboard.js', 'dashboard-finanzas.js']
+  const fuentes = ['dashboard.js', 'dashboard-finanzas.js', 'dashboard-apadrinamientos.js', 'dashboard-blacklist.js']
     .map(f => fs.readFileSync(path.join(__dirname, '..', 'src', 'js', f), 'utf8'))
     .join('\n');
+  // El segundo valor marca los formularios que también sirven para editar:
+  // en esos la marca solo se pinta al crear y la edición conserva el control.
   const altas = [
-    'saveVoluntario', 'saveAnimal', 'saveSocio', 'saveFamilia', 'saveAdopcion',
-    'saveGasto', 'saveDonacion', 'saveInventario', 'saveCamada', 'saveSeguimiento'
+    ['saveVoluntario', true], ['saveAnimal', true], ['saveSocio', true],
+    ['saveFamilia', true], ['saveAdopcion', true],
+    ['saveGasto', false], ['saveDonacion', false], ['saveInventario', true],
+    ['saveCamada', false], ['saveSeguimiento', false],
+    ['savePrueba', false], ['saveRecordatorio', true], ['saveDocumento', false],
+    ['savePagoApadrinamiento', false], ['saveBlacklistItem', true],
+    ['saveBlacklistFromSolicitud', false], ['saveBulkBlacklist', false]
   ];
 
   it('el despachador omite la comprobación solo con la marca', () => {
     assert.match(fuentes, /d\.omitirConflicto !== '1' && this\._dominiosDeGuardado\(action\)\.length/);
   });
 
-  for (const accion of altas) {
+  for (const [accion, conEdicion] of altas) {
     it(`${accion}: el alta no comprueba conflictos`, () => {
       const formulario = fuentes.match(new RegExp(`<form data-submit="${accion}"[^>]*>`));
       assert.ok(formulario, `sin formulario para ${accion}`);
       assert.match(formulario[0], /data-omitir-conflicto="1"/);
-      if (/isEdit/.test(formulario[0])) {
-        // La marca va en el hueco que solo se pinta con isEdit falso: la
-        // edición nunca la lleva y sigue comprobando conflictos.
-        assert.match(formulario[0], /isEdit \? '' : ' data-omitir-conflicto="1"'/);
+      if (conEdicion) {
+        // La marca va en el hueco que solo se pinta al crear (`isEdit` o
+        // `editando`): la edición nunca la lleva y sigue comprobando.
+        assert.match(formulario[0], /\$\{\w+ \? '' : ' data-omitir-conflicto="1"'\}/);
       }
     });
   }
