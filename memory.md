@@ -43,6 +43,8 @@ El flujo gestor -> canal público -> visor funciona de punta a punta en `https:/
 - **Tablet (768-1023):** se oculta el botón de colapsar el sidebar, que no podía cambiar su ancho en esa franja y no hacía nada.
 - **Ficha:** se quita la etiqueta «Principal» de la foto del héroe; se solapaba con la imagen redondeada y era redundante.
 - **Verificación:** capturas reales a 1440/834/390/320; sin desbordamiento horizontal. `npm test` **1952 (1946 pass, 6 skip, 0 fail)**; E2E de baja en los tres anchos verde; `npm run build` correcto. `CACHE_NAME` **v701**.
+- **Desplegado:** commit `fc117db` en `main`; GitHub Pages sirve v701 y el `dashboard.js` público ya tiene `reactivarAnimal`. En la URL pública, 76 tarjetas, filtros completos y sin scroll horizontal a 390 px.
+- **Producción:** flujo completo de baja y reactivación verde en la web pública, incluido el cierre del apadrinamiento desde la UI. Sigue pendiente crear la versión nueva del Web App: el `Code.gs` desplegado aún no cierra apadrinamientos en `update-animal`.
 
 ## 2026-12-11 — Prueba real de baja en producción
 
