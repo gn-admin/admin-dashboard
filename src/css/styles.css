@@ -7885,8 +7885,8 @@ html[data-theme="dark"] .dash-delta.down { color: #fca5a5; }
    recortaba. Se ajusta la tipografía para que quepa sin perder meses. */
 @media (max-width: 480px) {
   .dash-chart-label {
-    font-size: 9px;
-    letter-spacing: -0.03em;
+    font-size: 10.5px;
+    letter-spacing: -0.02em;
   }
 }
 
@@ -12911,7 +12911,7 @@ body { background: var(--ui-bg); }
   .pipeline { gap: 4px; overflow: visible; }
   .pipeline-step { flex: 1 1 0; min-width: 0; padding: 8px 4px; }
   .pipeline-value { font-size: 1.05rem; }
-  .pipeline-label { font-size: 8.5px; line-height: 1.15; overflow-wrap: anywhere; }
+  .pipeline-label { font-size: 10.5px; line-height: 1.2; overflow-wrap: anywhere; }
 
   /* Tablas: filas que no se salen y acciones alineadas a la derecha.
      El ancho automático evita el margen de 12 px que recortaba la tarjeta. */
@@ -16036,6 +16036,7 @@ html[data-theme="dark"] .qr-result-icon { background: rgba(255, 255, 255, .06); 
 .screen-pill,
 .screen-sub,
 .response-date,
+.proceso-card .response-date,
 .response-count,
 .stat-card-label,
 .stat-card-change,
