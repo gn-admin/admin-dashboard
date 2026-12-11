@@ -9519,6 +9519,26 @@ body.pwa-modal-open {
   margin-bottom: 16px;
 }
 
+/* Espera de una ficha que aún depende de la red. */
+.ficha-cargando {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 4px;
+  /* Evita el parpadeo en cargas rápidas: el indicador solo se hace visible
+     si la espera supera ~150 ms. */
+  opacity: 0;
+  animation: ficha-cargando-in 0s linear 150ms forwards;
+}
+@keyframes ficha-cargando-in {
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ficha-cargando { opacity: 1; animation: none; }
+}
+.ficha-cargando b { display: block; font-size: .95rem; color: var(--gray-900); }
+.ficha-cargando p { margin: 2px 0 0; font-size: .82rem; color: var(--gray-500); }
+
 /* Acciones de las pantallas de Socios y Voluntariado. En escritorio se
    mantienen en linea; en movil la accion principal ocupa toda la fila y las
    secundarias se reparten en dos columnas para no apretarse ni desbordar. */
@@ -9535,7 +9555,7 @@ body.pwa-modal-open {
   gap: 6px;
 }
 
-.personas-more-label { display: none; }
+.personas-more-label { display: inline; margin-left: 6px; font-size: .82rem; font-weight: 600; }
 
 .personas-hero {
   display: flex;
@@ -9634,12 +9654,7 @@ body.pwa-modal-open {
     padding: 0 10px;
   }
 
-  .personas-detail-actions .personas-more-label {
-    display: inline;
-    margin-left: 6px;
-    font-size: .82rem;
-    font-weight: 600;
-  }
+  .personas-detail-actions .personas-more-label { margin-left: 4px; }
 
   .personas-detail-actions > .personas-link-actions {
     grid-column: 1 / -1;

@@ -77,6 +77,8 @@ describe('Voluntarios · Eventos · Reabrir convocatoria', () => {
 
       const notaPrivada = page.locator('#page-voluntarios-eventos .web-nota').filter({ hasText: 'Este evento es privado' });
       await notaPrivada.waitFor({ state: 'visible' });
+      // «Convertir en público» vive en el menú «Más» de la ficha.
+      await page.locator('#page-voluntarios-eventos .personas-detail-actions summary').click();
       const convertir = page.locator('#page-voluntarios-eventos [data-action="abrirEventoWeb"]');
       await convertir.waitFor({ state: 'visible' });
       assert.equal(await convertir.getAttribute('data-arg0'), EVENTO_ID);

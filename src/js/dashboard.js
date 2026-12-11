@@ -2792,6 +2792,26 @@ const Dashboard = {
     });
   },
 
+  // Acciones de una ficha: pocas visibles y el resto dentro del menú «Más».
+  _accionesFichaHtml(principales, secundarias) {
+    const pri = (principales || []).filter(Boolean).join('');
+    const sec = (secundarias || []).filter(Boolean).join('');
+    if (!pri && !sec) return '';
+    return `<div class="detail-actions-wrap personas-detail-actions">${pri}${sec ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">${sec}</div></details>` : ''}</div>`;
+  },
+
+  // Pantalla de espera de una ficha que depende de la red.
+  _fichaCargandoHtml(titulo, detalle) {
+    return `<div class="ficha-cargando" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <div><b>${this._esc(titulo || 'Cargando ficha…')}</b><p>${this._esc(detalle || 'Un momento.')}</p></div>
+    </div>`;
+  },
+
+  _eventoNoAbreHtml(pageId) {
+    return `<div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.alertTriangle || ''}</span><h3>No se pudo abrir el evento</h3><p>Vuelve al listado e inténtalo de nuevo.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="_hideDetail" data-arg0="${this._esc(pageId)}">${Icons.arrowLeft} Volver</button></div>`;
+  },
+
   // True si la ficha indicada sigue abierta (evita repintar otra pantalla
   // cuando llega una carga en segundo plano).
   _detailVigente(pageId, detailKey) {
@@ -5325,10 +5345,12 @@ const Dashboard = {
           <div class="animal-card-pills solicitud-hero-pills"><span class="estado-badge ${this._estadoCls(e)}">${this._estadoLabel(e)}</span><span class="chip-neutral">${this._esc(surveyName)}</span></div>
         </div>
       </div>
-      <div class="detail-actions-wrap">
+      <div class="detail-actions-wrap personas-detail-actions">
         ${actionButtons}
-        ${blacklistBtn}
-        <button type="button" class="btn btn-sm detail-actions-pdf" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
+        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
+          ${blacklistBtn}
+          <button type="button" class="btn btn-sm detail-actions-pdf" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
+        </div></details>
       </div>
       ${blBanner}
       ${devolucionBanner}
@@ -6969,7 +6991,7 @@ const Dashboard = {
       : this._hoyInput();
     const aporte = p ? p.aporte_mensual || '' : '';
     this.showFormModal((p ? 'Editar' : 'Nuevo') + ' apadrinamiento · ' + (a && a.nombre ? a.nombre : 'Animal'), `
-      <form data-submit="${p ? 'saveApadrinamientoEditar' : 'saveApadrinamiento'}" data-sarg0="${this._esc(a && a.id ? a.id : '')}" data-sarg1="${p ? this._esc(p.id) : ''}">
+      <form data-submit="${p ? 'saveApadrinamientoEditar' : 'saveApadrinamiento'}" data-sarg0="${this._esc(a && a.id ? a.id : '')}" data-sarg1="${p ? this._esc(p.id) : ''}"${p ? '' : ' data-omitir-conflicto="1"'}>
       ${p ? '<p class="apadrinamiento-nota">Los cobros ya registrados se conservan. Cambiar la fecha de inicio recalcula las cuotas pendientes.</p>' : ''}
       <div class="form-group"><label for="ap-tipo">Tipo de padrino *</label><select id="ap-tipo" data-change="_togglePadrino"><option value="Socio"${tipo === 'Socio' ? ' selected' : ''}>Socio existente</option><option value="Externo"${tipo === 'Externo' ? ' selected' : ''}>Externo</option></select></div>
       <div class="form-group" id="ap-socio-wrap" style="${tipo === 'Externo' ? 'display:none' : ''}"><label for="ap-socio">Socio *</label><select id="ap-socio">${opts || '<option value="">Sin socios</option>'}</select></div>
@@ -9478,7 +9500,7 @@ const Dashboard = {
       <div class="detail-actions-wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>
         ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirCartelAnimal" data-arg0="${a.id}" title="Elige el encuadre de la foto y genera el PDF del cartel (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${cartelInfo ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(cartelInfo))}" target="_blank" rel="noopener" download="${this._esc(cartelInfo.nombre || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>${cartelStale ? `<span class="urgente-badge" title="El animal se modificó después de generar el cartel: conviene regenerarlo" aria-label="Cartel desactualizado">Cartel desactualizado</span>` : ''}` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
+        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>
         </div></details>
@@ -10827,7 +10849,7 @@ const Dashboard = {
     this._showDetail('acogidas-familias', f.nombre, `
       <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
         <button type="button" class="btn btn-primary btn-sm" data-action="showFamiliaFormById" data-arg0="${f.id}">${Icons.pencil} Editar</button>
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list"><button type="button" class="btn btn-danger btn-sm" data-action="deleteFamilia" data-arg0="${f.id}">${Icons.trash} Eliminar</button></div></details>
+        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list"><button type="button" class="btn btn-danger btn-sm" data-action="deleteFamilia" data-arg0="${f.id}">${Icons.trash} Eliminar</button></div></details>
       </div>
       <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
         <button type="button" class="tab-btn active" role="tab" id="familia-tab-datos" aria-controls="familia-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">Datos</button>
@@ -11088,7 +11110,7 @@ const Dashboard = {
           <div class="response-email">${this._esc(c.familia)} &middot; desde ${this._esc(this._fmtFecha(c.inicio))}${c.fin ? ' &middot; hasta ' + this._esc(this._fmtFecha(c.fin)) : ''}</div>
         </div>
         <div class="acogida-card-pct">${cerrada ? (this._acogidaAnulada(c) ? '—' : '100%') : pct + '%'}</div>
-        <details class="action-menu acogida-card-menu"><summary class="btn btn-sm btn-outline-green" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
+        <details class="action-menu acogida-card-menu"><summary class="btn btn-sm btn-outline-green" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
           <button type="button" class="btn btn-sm btn-outline-green" data-action="showContratoAcogida" data-arg0="${this._esc(c.id)}">${snapshot ? Icons.checkCircle : Icons.fileText} ${snapshot ? 'Contrato guardado' : 'Contrato de acogida'}</button>
         </div></details>
       </div>
@@ -11219,7 +11241,7 @@ const Dashboard = {
       <div class="detail-actions-wrap">
         ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-primary btn-sm" data-action="showActivarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.checkCircle} Activar acogida</button>` : ''}
         ${!cerrada ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showCerrarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.check} Cerrar acogida</button>` : ''}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
+        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoAcogida" data-arg0="${this._esc(c.id)}">${guardado ? Icons.checkCircle : Icons.fileText} ${guardado ? 'Ver contrato' : 'Contrato de acogida'}</button>
           ${a ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(a.id)}">${Icons.paw} Ver ficha del animal</button>` : ''}
         </div></details>
@@ -11395,7 +11417,7 @@ const Dashboard = {
     if (!c.fecha_entrega && !this._acogidaActiva(c)) { this.showSnackbar('Activa la acogida (entrega) para registrar seguimientos.', 'warning'); return; }
     const hoy = new Date().toISOString().slice(0, 10);
     this.showFormModal('Nuevo seguimiento de acogida · ' + (c.animal || ''), `
-      <form data-submit="guardarSeguimientoAcogida" data-sarg0="${this._esc(c.id)}">
+      <form data-submit="guardarSeguimientoAcogida" data-sarg0="${this._esc(c.id)}" data-omitir-conflicto="1">
         <div class="form-row"><div class="form-group"><label for="sga-fecha">Fecha *</label><input type="date" id="sga-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="sga-fase">Fase *</label><select id="sga-fase" required><option value="prueba">Prueba (adaptación)</option><option value="seguimiento">Seguimiento (rutina)</option></select></div></div>
         <div class="form-group"><label for="sga-resultado">Resultado / observaciones</label><textarea id="sga-resultado" rows="3" placeholder="Estado del animal, incidencias, acuerdos..."></textarea></div>
@@ -12641,7 +12663,7 @@ const Dashboard = {
         ${!cerrado ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showAdopcionFormById" data-arg0="${p.id}">${Icons.pencil} Editar</button>` : ''}
         ${avanceBtn}
         ${cerrarBtn}
-        ${(currentIdx > 0 && !cerrado) || (faseTemprana && origenAccion) ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list">
+        ${(currentIdx > 0 && !cerrado) || (faseTemprana && origenAccion) ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
           ${currentIdx > 0 && !cerrado ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRetrocederFaseForm" data-arg0="${p.id}">${Icons.arrowLeft} Retroceder</button>` : ''}
           ${faseTemprana && origenAccion ? origenAccion : ''}
         </div></details>` : ''}
@@ -16941,7 +16963,7 @@ const Dashboard = {
         ? (d.querySelector('.tab-btn.active')?.dataset.arg0 || '') : '';
     })();
     // Pantalla de carga mientras se piden actividades y eventos.
-    this._showDetail(_volPageId, v.nombre || 'Voluntario/a', `<div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.refresh || ''}</span><h3>Cargando ficha…</h3><p>Se están cargando las actividades y eventos.</p></div>`, _volDetailKey);
+    this._showDetail(_volPageId, v.nombre || 'Voluntario/a', this._fichaCargandoHtml('Cargando ficha…', 'Se están cargando las actividades y eventos.'), _volDetailKey);
     // Actividades y preinscripciones de esta persona (una ficha, N eventos).
     // Si el backend aún no tiene la hoja, la ficha sigue abriéndose.
     let actividades = [];
@@ -16954,37 +16976,39 @@ const Dashboard = {
     const estado = String(v.estado || '').toUpperCase();
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
     const recurrente = v.recurrente ? '<span class="estado-badge elegida">Recurrente</span>' : '';
-    const acciones = [];
+    const principales = [];
+    const secundarias = [];
     const rechazar = `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRechazarVoluntarioForm" data-arg0="${this._esc(v.id)}">Rechazar</button>`;
-    if (estado === 'SOLICITUD') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Aprobar e iniciar curso</button>`);
+    if (estado === 'SOLICITUD') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Aprobar e iniciar curso</button>`);
     if (estado === 'PENDIENTE_CURSO') {
-      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}" title="Regenerar el enlace y permitir corregir el DNI">${Icons.refresh} Regenerar enlace de curso</button>`);
-      acciones.push(rechazar);
+      principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}" title="Regenerar el enlace y permitir corregir el DNI">${Icons.refresh} Regenerar enlace de curso</button>`);
+      secundarias.push(rechazar);
     }
     if (estado === 'CURSO_PENDIENTE_VALIDACION') {
-      acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="validarCursoVoluntario" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Validar curso y abrir compromiso</button>`);
-      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="curso">${Icons.refresh} Pedir de nuevo el curso</button>`);
-      acciones.push(rechazar);
+      principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="validarCursoVoluntario" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Validar curso y abrir compromiso</button>`);
+      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="curso">${Icons.refresh} Pedir de nuevo el curso</button>`);
+      secundarias.push(rechazar);
     }
     if (estado === 'PENDIENTE_COMPROMISO') {
-      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
-      acciones.push(rechazar);
+      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
+      secundarias.push(rechazar);
     }
     if (estado === 'COMPROMISO_PENDIENTE_VALIDACION') {
-      acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="validarCompromisoVoluntario" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Validar compromiso y activar</button>`);
-      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
-      acciones.push(rechazar);
+      principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="validarCompromisoVoluntario" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Validar compromiso y activar</button>`);
+      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
+      secundarias.push(rechazar);
     }
-    if (estado === 'ACTIVO') acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
-    if (estado === 'BAJA') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reactivarVoluntario" data-arg0="${this._esc(v.id)}">${Icons.refresh} Reactivar ficha</button>`);
-    if (estado === 'RECHAZADO') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="nuevaSolicitudVoluntario" data-arg0="${this._esc(v.id)}">${Icons.plus} Nueva solicitud</button>`);
+    if (estado === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
+    if (estado === 'BAJA') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reactivarVoluntario" data-arg0="${this._esc(v.id)}">${Icons.refresh} Reactivar ficha</button>`);
+    if (estado === 'RECHAZADO') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="nuevaSolicitudVoluntario" data-arg0="${this._esc(v.id)}">${Icons.plus} Nueva solicitud</button>`);
     if (['SOLICITUD', 'PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION', 'ACTIVO'].indexOf(estado) !== -1) {
-      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarEventosVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.calendar || Icons.fileText} Asignar a evento</button>`);
+      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarEventosVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.calendar || Icons.fileText} Asignar a evento</button>`);
     }
-    if (estado === 'ACTIVO') acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showActividadVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.plus} Registrar actividad</button>`);
+    if (estado === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showActividadVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.plus} Registrar actividad</button>`);
     const accionesEnlace = this._voluntarioEnlaceAccionesHtml(v);
-    if (accionesEnlace) acciones.push(accionesEnlace);
-    acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showVoluntarioFormById" data-arg0="${this._esc(v.id)}">${Icons.pencil} Editar</button>`);
+    if (accionesEnlace) secundarias.push(accionesEnlace);
+    principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showVoluntarioFormById" data-arg0="${this._esc(v.id)}">${Icons.pencil} Editar</button>`);
+    secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteVoluntario" data-arg0="${this._esc(v.id)}">${Icons.trash} Eliminar</button>`);
     const faseActual = String(v.fase_enlace || '').toLowerCase() === 'compromiso' || estado === 'PENDIENTE_COMPROMISO' || estado === 'COMPROMISO_PENDIENTE_VALIDACION' ? 'compromiso' : 'curso';
     const enlaceSesion = this._ultimoEnlaceVoluntario && String(this._ultimoEnlaceVoluntario.id) === String(v.id)
       ? `<div class="detail-section"><div class="detail-section-title">Enlace de ${this._ultimoEnlaceVoluntario.fase === 'compromiso' ? 'compromiso' : 'curso'}</div><p style="margin-top:0">Generado en esta sesión${this._ultimoEnlaceVoluntario.expira ? `; caduca el ${this._esc(this._fmtFecha(this._ultimoEnlaceVoluntario.expira))}` : ''}.</p><button type="button" class="btn btn-primary btn-sm" data-action="verEnlaceVoluntario" data-arg0="${this._esc(v.id)}">Ver mensaje y enlace</button></div>`
@@ -17020,12 +17044,7 @@ const Dashboard = {
         }).join('')}</tbody></table></div>`
       : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos ni actividades</h3><p>Asigna a un evento o registra una actividad interna desde las acciones de la ficha.</p></div>`;
     this._showDetail(this._voluntariosPageId(), v.nombre || 'Voluntario/a', `
-      <div class="detail-actions-wrap personas-detail-actions">
-        ${acciones.join('')}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
-          <button type="button" class="btn btn-danger btn-sm" data-action="deleteVoluntario" data-arg0="${this._esc(v.id)}">${Icons.trash} Eliminar</button>
-        </div></details>
-      </div>
+      ${this._accionesFichaHtml(principales, secundarias)}
       <div class="personas-hero">
         <div class="personas-avatar personas-avatar--xl" aria-hidden="true">${this._esc(this._inicialesNombre(v.nombre))}</div>
         <div class="personas-hero-info" style="flex:1;min-width:200px">
@@ -17347,6 +17366,8 @@ const Dashboard = {
   async viewVoluntarioEvento(id) {
     // La ficha necesita la lista de voluntarios para asignar y la de eventos
     // para el botón de volver al listado con datos frescos.
+    const paginaEvento = this._voluntariosPageId();
+    this._showDetail(paginaEvento, 'Evento', this._fichaCargandoHtml('Cargando evento…', 'Se están cargando la asistencia y el resumen.'), 'voluntario-evento:' + id);
     await Promise.all([
       Promise.resolve(this._loadList('voluntarios', () => API.getVoluntarios())).catch(() => []),
       this._cargarVoluntarioEventos()
@@ -17357,9 +17378,14 @@ const Dashboard = {
       data = res && res.data;
     } catch (err) {
       this._snackErr(err, 'No se pudo abrir el evento');
+      this._showDetail(paginaEvento, 'Evento', this._eventoNoAbreHtml(paginaEvento));
       return;
     }
-    if (!data || !data.evento) { this.showSnackbar('Evento no encontrado', 'warning'); return; }
+    if (!data || !data.evento) {
+      this.showSnackbar('Evento no encontrado', 'warning');
+      this._showDetail(paginaEvento, 'Evento', this._eventoNoAbreHtml(paginaEvento));
+      return;
+    }
     const ev = data.evento;
     this._voluntarioEventoActual = ev;
     const resumen = data.resumen || {};
@@ -17381,24 +17407,25 @@ const Dashboard = {
       ? `<p class="web-nota" style="margin:0 0 12px">Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, pulsa «Convertir en público»; allí se pedirán el contenido, la media y el SEO.</p>`
       : '';
     const completo = String(ev.estado_voluntariado || 'abierto').toLowerCase() === 'completo';
-    const acciones = [];
+    const principales = [];
+    const secundarias = [];
     if (puedeEditar) {
       if (this._voluntarioEventoPuedeInscribir(ev)) {
-        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
+        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
       }
       if (!retirado) {
-        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Registrar asistencia</button>`);
-        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirLectorQR" data-arg0="${this._esc(id)}">${Icons.checkCircle} Escanear QR</button>`);
+        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Registrar asistencia</button>`);
+        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirLectorQR" data-arg0="${this._esc(id)}">${Icons.checkCircle} Escanear QR</button>`);
       }
-      acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar evento</button>`);
+      principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar evento</button>`);
       if (!retirado) {
-        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(id)}">${Icons.eye} ${esFichaPublica ? 'Editar ficha pública' : 'Convertir en público'}</button>`);
+        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(id)}">${Icons.eye} ${esFichaPublica ? 'Editar ficha pública' : 'Convertir en público'}</button>`);
       }
       if (cerrado) {
-        acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reabrirVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.refresh} Reabrir convocatoria</button>`);
+        principales.unshift(`<button type="button" class="btn btn-primary btn-sm" data-action="reabrirVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.refresh} Reabrir convocatoria</button>`);
       } else {
-        acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Cerrar convocatoria</button>`);
-        acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioEventoEstado" data-arg0="${this._esc(id)}" data-arg1="${completo ? 'abierto' : 'completo'}">${completo ? 'Marcar abierta' : 'Marcar completo'}</button>`);
+        principales.unshift(`<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Cerrar convocatoria</button>`);
+        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioEventoEstado" data-arg0="${this._esc(id)}" data-arg1="${completo ? 'abierto' : 'completo'}">${completo ? 'Marcar abierta' : 'Marcar completo'}</button>`);
       }
     }
     const filas = actividades.map(a => {
@@ -17422,9 +17449,8 @@ const Dashboard = {
       : '';
     // La ficha se pinta en la pantalla desde la que se abrió (listado de
     // eventos o ficha de un voluntario), no siempre en el listado de eventos.
-    const paginaEvento = this._voluntariosPageId();
     this._showDetail(paginaEvento, ev.titulo || 'Evento', `
-      <div class="detail-actions-wrap personas-detail-actions">${acciones.join('')}</div>
+      ${this._accionesFichaHtml(principales, secundarias)}
       <div class="personas-hero">
         <div class="personas-avatar personas-avatar--xl" aria-hidden="true">${this._esc(this._inicialesNombre(ev.titulo))}</div>
         <div class="personas-hero-info" style="flex:1;min-width:200px">
@@ -17561,7 +17587,7 @@ const Dashboard = {
 
   showActividadVoluntarioForm(volId) {
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>Registrar actividad interna</h3>
-      <form data-submit="saveActividadVoluntario" data-sarg0="${this._esc(volId)}">
+      <form data-submit="saveActividadVoluntario" data-sarg0="${this._esc(volId)}" data-omitir-conflicto="1">
         <div class="form-group"><label for="vol-act-titulo">Descripción *</label><input type="text" id="vol-act-titulo" required placeholder="Ej: Paseo especial, traslado, feria"></div>
         <div class="form-row">
           <div class="form-group"><label for="vol-act-fecha">Fecha</label><input type="date" id="vol-act-fecha" value="${new Date().toISOString().slice(0, 10)}"></div>

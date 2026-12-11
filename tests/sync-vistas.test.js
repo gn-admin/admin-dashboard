@@ -288,7 +288,9 @@ describe('altas de entidades críticas: control de conflicto omitido', () => {
     ['saveCamada', false], ['saveSeguimiento', false],
     ['savePrueba', false], ['saveRecordatorio', true], ['saveDocumento', false],
     ['savePagoApadrinamiento', false], ['saveBlacklistItem', true],
-    ['saveBlacklistFromSolicitud', false], ['saveBulkBlacklist', false]
+    ['saveBlacklistFromSolicitud', false], ['saveBulkBlacklist', false],
+    ['saveApadrinamiento', true], ['guardarSeguimientoAcogida', false],
+    ['saveActividadVoluntario', false]
   ];
 
   it('el despachador omite la comprobación solo con la marca', () => {
@@ -297,7 +299,9 @@ describe('altas de entidades críticas: control de conflicto omitido', () => {
 
   for (const [accion, conEdicion] of altas) {
     it(`${accion}: el alta no comprueba conflictos`, () => {
-      const formulario = fuentes.match(new RegExp(`<form data-submit="${accion}"[^>]*>`));
+      // La accion puede ir literal o dentro de un ternario (alta/edición,
+      // como saveApadrinamiento).
+      const formulario = fuentes.match(new RegExp(`<form[^>]*data-submit="[^"]*${accion}[^"]*"[^>]*>`));
       assert.ok(formulario, `sin formulario para ${accion}`);
       assert.match(formulario[0], /data-omitir-conflicto="1"/);
       if (conEdicion) {
