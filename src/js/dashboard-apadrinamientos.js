@@ -185,6 +185,7 @@
             padrinos: new Set(),
             ids: new Set(),
             activo: false,
+            ap_activo: false,
             aporte: 0,
             desde: '',
             hasta: '',
@@ -204,6 +205,7 @@
         const fin = this._apdMesKey(p.fecha_fin);
         if (p.estado === 'activo') {
           row.activo = true;
+          row.ap_activo = true;
           row.aporte += this._apdImporte(p.aporte_mensual);
           if (ini && ini > row.ultimoActivo) row.ultimoActivo = ini;
         }
@@ -215,8 +217,12 @@
           const info = this._apdPagoInfo(d);
           return info && row.ids.has(info.apId);
         });
+        const terminal = !this._esAnimalActivo({ estado: row.animal_estado });
         return {
           ...row,
+          // `ap_activo` es la fila tal cual; `activo` cuenta solo si el animal
+          // sigue en gestión activa.
+          activo: row.ap_activo && !terminal,
           padrinos: [...row.padrinos],
           cobrado: pagos.reduce((n, d) => n + this._apdImporte(d.importe), 0),
           pagos: pagos.length,
@@ -275,8 +281,8 @@
         this._loadList('donaciones', () => API.getDonaciones()),
         this._loadList('animales', () => API.getAnimales())
       ]);
-      const activos = (this.apadrinamientos || []).filter(p => p.estado === 'activo');
-      const finalizados = (this.apadrinamientos || []).filter(p => p.estado !== 'activo');
+      const activos = (this.apadrinamientos || []).filter(p => this._apadrinamientoActivo(p));
+      const finalizados = (this.apadrinamientos || []).filter(p => !this._apadrinamientoActivo(p));
       const historico = this._apdHistorico();
       const mes = this._apdMesActual();
       const cuotas = this._apdCuotasTodas();
@@ -382,7 +388,7 @@
       const mes = this._apdMesActual();
       const cuotasMes = all.filter(c => c.mes === mes);
       const pendientesMes = cuotasMes.filter(c => !c.pagado);
-      const activos = (this.apadrinamientos || []).filter(p => p.estado === 'activo');
+      const activos = (this.apadrinamientos || []).filter(p => this._apadrinamientoActivo(p));
       const aporte = activos.reduce((n, p) => n + this._apdImporte(p.aporte_mensual), 0);
       const filas = rows.map(c => {
         const pagado = c.pagado;
@@ -437,18 +443,21 @@
       const rows = filter === 'activos' ? activos : filter === 'cerrados' ? cerrados : all;
       const filas = rows.map(h => {
         const baja = h.animal_estado === 'adoptado' ? 'animal adoptado'
-          : h.animal_estado === 'fallecido' ? 'animal fallecido' : '';
+          : h.animal_estado === 'fallecido' ? 'animal fallecido'
+          : h.animal_estado === 'baja' ? 'animal de baja' : '';
         const notaAnimal = h.animal_existe === false ? 'Animal eliminado'
-          : h.activo && baja ? 'Cierre pendiente · ' + baja
+          : h.ap_activo && baja ? 'Cierre pendiente · ' + baja
           : h.animal_existe ? (h.animal_apadrinable ? 'Apadrinable' : 'No apadrinable ahora')
           : '';
+        const estadoApadrinamiento = h.activo ? 'Activo' : (h.ap_activo ? 'Cierre pendiente' : 'Finalizado');
+        const claseEstado = h.activo ? 'aprobada' : (h.ap_activo ? 'descartada' : 'finalizada');
         return `<tr>
         <td data-label="Animal"><div class="apadrinamiento-animal"><span class="apadrinamiento-animal-icon">${Icons.paw}</span><span><b>${this._esc(h.animal)}</b><small class="apadrinamiento-meta">${h.padrinos.length} ${h.padrinos.length === 1 ? 'padrino' : 'padrinos'}${notaAnimal ? ' · ' + this._esc(notaAnimal) : ''}</small></span></div></td>
         <td data-label="Padrinos">${this._esc(h.padrinos.join(', '))}</td>
-        <td data-label="Periodo">${h.desde ? this._esc(this._apdMesLabel(h.desde)) : '—'} — ${h.activo ? 'actualidad' : (h.hasta ? this._esc(this._apdMesLabel(h.hasta)) : '—')}</td>
+        <td data-label="Periodo">${h.desde ? this._esc(this._apdMesLabel(h.desde)) : '—'} — ${h.ap_activo ? 'actualidad' : (h.hasta ? this._esc(this._apdMesLabel(h.hasta)) : '—')}</td>
         <td data-label="Aporte">${h.activo ? this._esc(this._eur(h.aporte)) + '/mes' : '—'}</td>
         <td data-label="Cobrado">${this._esc(this._eur(h.cobrado))}</td>
-        <td data-label="Estado"><span class="estado-badge ${h.activo ? 'aprobada' : 'finalizada'}">${h.activo ? 'Activo' : 'Finalizado'}</span>${h.animal_existe ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(h.animal_id)}">Ver ficha</button>` : ''}</td>
+        <td data-label="Estado"><span class="estado-badge ${claseEstado}">${estadoApadrinamiento}</span>${h.animal_existe ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(h.animal_id)}">Ver ficha</button>` : ''}</td>
       </tr>`;
       }).join('');
       el.innerHTML = `<div class="page-list-container">

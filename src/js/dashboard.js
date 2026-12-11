@@ -796,7 +796,7 @@ const Dashboard = {
       const currentMod = pageToMod[hash] || hash;
       const actionToMod = {
         showAnimalForm: 'animales', showNuevoAnimal: 'animales', showCamadaForm: 'animales', showAnimalFormById: 'animales', showAnimalFormInGroup: 'animales', wizardGoto: 'animales', wizardNext: 'animales', wizardPrev: 'animales',
-        saveAnimal: 'animales', saveCamada: 'animales', deleteAnimal: 'animales',
+        saveAnimal: 'animales', saveCamada: 'animales', deleteAnimal: 'animales', darDeBajaAnimal: 'animales', guardarBajaAnimal: 'animales', reactivarAnimal: 'animales', guardarReactivarAnimal: 'animales',
         showGastoForm: 'animales', saveGasto: 'animales', deleteGasto: 'animales',
         showDocumentoForm: 'animales', saveDocumento: 'animales', deleteDocumento: 'animales',
         showApadrinamientoForm: 'apadrinamientos', saveApadrinamiento: 'apadrinamientos', deleteApadrinamiento: 'apadrinamientos', finalizarApadrinamiento: 'apadrinamientos', convertirPadrino: 'socios',
@@ -3083,7 +3083,7 @@ const Dashboard = {
     const enProceso = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'en_proceso').length;
     const enAcogida = this._animalesEnAcogida().length;
     const familiasLibres = (this.familias || []).filter(f => f.capacidad === 'Libre').length;
-    const apadActivos = (this.apadrinamientos || []).filter(p => p.estado === 'activo');
+    const apadActivos = (this.apadrinamientos || []).filter(p => this._apadrinamientoActivo(p));
     const apadEuros = this._totalAportes(this.apadrinamientos);
     const solNuevas = this._cuentaMes(activas, r => r.fecha_creacion);
     const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
@@ -3131,7 +3131,8 @@ const Dashboard = {
       heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoContratos, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`);
     }
     if (!heroStats.length) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, (this.animales || []).length)}</span><span class="dash-hero-stat-label">Animales</span></div>`);
+      const activos = (this.animales || []).filter(a => a && a.estado !== 'baja').length;
+      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, activos)}</span><span class="dash-hero-stat-label">Animales</span></div>`);
     }
 
     const heroBtns = [];
@@ -3489,6 +3490,7 @@ const Dashboard = {
 
   _paintVoluntarioHome(el) {
     const animales = this.animales || [];
+    const activos = animales.filter(a => a && a.estado !== 'baja');
     const enAcogida = this._animalesEnAcogida();
     const disponibles = animales.filter(a => a.estado === 'disponible');
     const urgentes = animales.filter(a => this._esPrioritario(a));
@@ -3517,7 +3519,7 @@ const Dashboard = {
         this._homeKpi('animales', Icons.heart, 'blue', enAcogida.length, 'Animales en acogida', `${this._dashVal(listoAnimales, disponibles.length)} disponibles`, listoAnimales),
         this._homeKpi('animales', Icons.alertTriangle, 'orange', urgentes.length, 'Urgentes', 'Prioridad de acogida', listoAnimales),
         this._homeKpi('actividad', Icons.activity, 'green', tareas.length, 'Tareas abiertas', listoRecordatorios ? `${vencidos} ${vencidos === 1 ? 'vencida' : 'vencidas'}` : '—', listoRecordatorios),
-        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', animales.length, 'Animales en el refugio', 'Fichas activas', listoAnimales)
+        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', activos.length, 'Animales en el refugio', 'Fichas activas', listoAnimales)
       ],
       panels: [
         this._homePanel({ title: 'Prioridad de hoy', sub: 'Urgentes y animales en acogida', body: this._homeAnimalList([...urgentes, ...enAcogida]), wide: true }),
@@ -3576,6 +3578,7 @@ const Dashboard = {
 
   _paintConsultaHome(el) {
     const animales = this.animales || [];
+    const activos = animales.filter(a => a && a.estado !== 'baja');
     const disponibles = animales.filter(a => a.estado === 'disponible');
     const enAcogida = this._animalesEnAcogida();
     const adoptados = animales.filter(a => a.estado === 'adoptado');
@@ -3586,14 +3589,14 @@ const Dashboard = {
       rol: 'consulta', eyebrow: 'Consulta', nombre,
       sub: `${fecha} · Catálogo en solo lectura. Puedes consultar fichas, no editarlas.`,
       stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, animales.length)}</span><span class="dash-hero-stat-label">Animales</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, activos.length)}</span><span class="dash-hero-stat-label">Animales</span></div>`,
         `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, disponibles.length)}</span><span class="dash-hero-stat-label">Disponibles</span></div>`,
         `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
         `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, adoptados.length)}</span><span class="dash-hero-stat-label">Adoptados</span></div>`
       ],
       actions: [`<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Ver animales</a>`],
       kpis: [
-        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', animales.length, 'Fichas de animales', 'Catálogo completo', listoAnimales),
+        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', activos.length, 'Fichas de animales', 'Catálogo completo', listoAnimales),
         this._homeKpi('animales', Icons.checkCircle, 'green', disponibles.length, 'Disponibles', 'Buscan hogar', listoAnimales),
         this._homeKpi('animales', Icons.home, 'blue', enAcogida.length, 'En acogida', 'Seguimiento temporal', listoAnimales),
         this._homeKpi('animales', Icons.heart, 'orange', adoptados.length, 'Adoptados', 'Con su familia', listoAnimales)
@@ -5380,7 +5383,7 @@ const Dashboard = {
 
   _animalName(id) { const a=this.animales.find(x=>x.id===id); return a?a.nombre:'(sin animal)'; },
 
-  _animalEstadoLabel(e) { const m={disponible:'Disponible',en_acogida:'En acogida',en_adopcion:'En adopcion',adoptado:'Adoptado',fallecido:'Fallecido'}; return m[e]||e||'Sin estado'; },
+  _animalEstadoLabel(e) { const m={disponible:'Disponible',en_acogida:'En acogida',en_adopcion:'En adopcion',adoptado:'Adoptado',fallecido:'Fallecido',baja:'Baja'}; return m[e]||e||'Sin estado'; },
 
   // ==================== GUIA DE PROCESOS / PERFIL / ASIGNACION ====================
 
@@ -7095,12 +7098,10 @@ const Dashboard = {
   // con su fecha_fin y los cobros siguen en Donaciones.
   async _cerrarApadrinamientosDeAnimal(animalId, motivo) {
     if (!animalId) return 0;
-    if (!this._loaded || !this._loaded.apadrinamientos) {
-      // Voluntariado puede leer apadrinamientos aunque no pueda escribirlos.
-      // El cierre remoto lo hace update-animal en el backend; aquí solo
-      // actualizamos la copia local para que la ficha no muestre datos viejos.
-      try { await this._loadList('apadrinamientos', () => API.getApadrinamientos()); } catch { /* best effort */ }
-    }
+    // Se refresca siempre: otra sesión pudo crear el apadrinamiento después
+    // de cargar la lista y el cierre no debe depender de una copia vieja.
+    // Voluntariado puede leer apadrinamientos aunque no pueda escribirlos.
+    try { await this._ensureListas(['apadrinamientos'], true); } catch { /* best effort */ }
     const list = (this.apadrinamientos || []).filter(p =>
       String(p.animal_id) === String(animalId) && p.estado === 'activo'
     );
@@ -7556,30 +7557,30 @@ const Dashboard = {
     let especie = this._currentEspecieFilter;
     const prioridad = this._currentPrioridadFilter;
     const procedencia = this._currentProcedenciaFilter;
+    // Base del listado: las bajas solo cuentan en su propio filtro.
+    const base = (this.animales || []).filter(a => a && a.estado !== 'baja');
     // Filtro de especie dinamico: Perro/Gato primero y luego cualquier otra
     // especie que haya en el inventario (conejo, pajaro, tortuga...).
     const conocidas = this._especiesDomesticas();
-    const presentes = Array.from(new Set((this.animales || []).map(a => a.especie).filter(Boolean)));
+    const presentes = Array.from(new Set(base.map(a => a.especie).filter(Boolean)));
     const rank = s => { const i = conocidas.indexOf(s); return i === -1 ? 999 : i; };
     const listaEsp = presentes.slice().sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b), 'es'));
-    const nEsp = sp => this.animales.filter(a => a.especie === sp).length;
-    const nAyto = this.animales.filter(a => this._esAyuntamiento(a)).length;
+    const nEsp = sp => base.filter(a => a.especie === sp).length;
+    const nAyto = base.filter(a => this._esAyuntamiento(a)).length;
     // Lote de carteles: disponibles y del Ayuntamiento (los unicos con referencia municipal).
     const nCarteles = this._cartelesDisponiblesAyuntamiento().length;
     if (especie !== 'all' && listaEsp.indexOf(especie) === -1) especie = 'all';
     // «En acogida» incluye el estado y los casos activos (disponible + acogida),
     // igual que el contador del dashboard que enlaza a este filtro.
     const enAcogidaIds = new Set(this._animalesEnAcogida().map(a => String(a.id)));
-    let filtered = filter==='all'
-      ? this.animales
-      : (filter==='en_acogida' ? this.animales.filter(a=>enAcogidaIds.has(String(a.id))) : this.animales.filter(a=>a.estado===filter));
+    let filtered = this._filtroAnimalesListado(this.animales, filter, enAcogidaIds);
     if (especie!=='all') filtered = filtered.filter(a=>(a.especie||'')===especie);
     if (prioridad==='solo') filtered = filtered.filter(a=>this._esPrioritario(a));
     if (procedencia === 'ayuntamiento') filtered = filtered.filter(a => this._esAyuntamiento(a));
     else if (procedencia === 'propios') filtered = filtered.filter(a => !this._esAyuntamiento(a));
     const qAnimal = String(this._currentAnimalSearch || '').toLowerCase().trim();
     if (qAnimal) filtered = filtered.filter(a => [a.nombre, a.raza, a.especie, a.microchip, a.referencia, a.grupo].join(' ').toLowerCase().includes(qAnimal));
-    const counts = {all:this.animales.length, disponible:this.animales.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:this.animales.filter(a=>a.estado==='en_adopcion').length, adoptado:this.animales.filter(a=>a.estado==='adoptado').length, fallecido:this.animales.filter(a=>a.estado==='fallecido').length};
+    const counts = {all:base.length, disponible:base.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:base.filter(a=>a.estado==='en_adopcion').length, adoptado:base.filter(a=>a.estado==='adoptado').length, fallecido:base.filter(a=>a.estado==='fallecido').length, baja:this.animales.filter(a=>a.estado==='baja').length};
     const nUrgentes=this.animales.filter(a=>this._esPrioritario(a)).length;
     // Los urgentes se adelantan dentro de cada bloque (no muta el original).
     filtered = this._ordenaUrgentes(filtered);
@@ -7615,7 +7616,7 @@ const Dashboard = {
           title: 'Animales',
           sub: 'Fichas, estados, grupos y acogidas. Los urgentes se muestran primero.',
           pills: [
-            this._screenPill(this.animales.length, 'en total'),
+            this._screenPill(base.length, 'en total'),
             this._screenPill(counts.disponible, 'disponibles', counts.disponible ? 'live' : ''),
             this._screenPill(nUrgentes, 'urgentes', nUrgentes ? 'warn' : ''),
             this._screenPill(counts.en_acogida, 'en acogida')
@@ -7630,15 +7631,16 @@ const Dashboard = {
             <option value="en_adopcion" ${filter==='en_adopcion'?'selected':''}>Reservados (${counts.en_adopcion})</option>
             <option value="adoptado" ${filter==='adoptado'?'selected':''}>Adoptados (${counts.adoptado})</option>
             <option value="fallecido" ${filter==='fallecido'?'selected':''}>Fallecidos (${counts.fallecido})</option>
+            <option value="baja" ${filter==='baja'?'selected':''}>Bajas (${counts.baja})</option>
           </select>
           <select data-change="onAnimalEspecieFilterChange" data-cpass="el" aria-label="Filtrar por especie">
-            <option value="all" ${especie==='all'?'selected':''}>Especie: Todas (${this.animales.length})</option>
+            <option value="all" ${especie==='all'?'selected':''}>Especie: Todas (${base.length})</option>
             ${listaEsp.map(sp=>`<option value="${this._esc(sp)}" ${especie===sp?'selected':''}>${this._esc(sp)} (${nEsp(sp)})</option>`).join('')}
           </select>
           <select data-change="onAnimalProcedenciaFilterChange" data-cpass="el" aria-label="Filtrar por procedencia">
-            <option value="all" ${procedencia==='all'?'selected':''}>Procedencia: Todas (${this.animales.length})</option>
+            <option value="all" ${procedencia==='all'?'selected':''}>Procedencia: Todas (${base.length})</option>
             <option value="ayuntamiento" ${procedencia==='ayuntamiento'?'selected':''}>Ayuntamiento de Irun (${nAyto})</option>
-            <option value="propios" ${procedencia==='propios'?'selected':''}>Propios (${this.animales.length - nAyto})</option>
+            <option value="propios" ${procedencia==='propios'?'selected':''}>Propios (${base.length - nAyto})</option>
           </select>
           <select data-change="onAnimalPrioridadFilterChange" data-cpass="el" aria-label="Filtrar por prioridad">
             <option value="all" ${prioridad==='all'?'selected':''}>Prioridad: Todas</option>
@@ -7690,7 +7692,7 @@ const Dashboard = {
     } else if (empty) empty.remove();
   },
 
-  _grupoSize(gid) { return (this.animales||[]).filter(x=>x.grupo_id===gid).length; },
+  _grupoSize(gid) { return (this.animales||[]).filter(x=>x.grupo_id===gid && x.estado !== 'baja').length; },
 
   // Nombre de grupo normalizado: mayusculas, acentos y espacios dobles no deben
   // partir en dos lo que el usuario escribe como un mismo grupo.
@@ -7851,7 +7853,7 @@ const Dashboard = {
   },
 
   _grupoResumen(gid) {
-    const ms = this._grupoMiembros(gid);
+    const ms = this._grupoMiembros(gid).filter(m => m && m.estado !== 'baja');
     const disp = ms.filter(m => m.estado === 'disponible').length;
     const esp = [...new Set(ms.map(m => m.especie).filter(Boolean))];
     let s = ms.length + (ms.length === 1 ? ' animal' : ' animales') + ' · ' + disp + ' disponible' + (disp === 1 ? '' : 's');
@@ -8138,7 +8140,7 @@ const Dashboard = {
       return `<div style="width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:${perro ? 'var(--primary-lighter)' : 'var(--info-light)'};color:${perro ? 'var(--primary-hover)' : 'var(--info)'};flex-shrink:0">${gato ? Icons.cat : (perro ? Icons.dog : Icons.paw)}</div>`;
     }
     const nombre = (a && a.nombre) || '';
-    return `<button type="button" class="foto-hero" title="Ver foto completa" aria-label="Ver foto de ${this._esc(nombre)}" data-action="verFotoAnimal" data-arg0="${this._esc(a.id)}" style="position:relative"><img src="${this._esc(src)}" alt="${this._esc(altFoto)}"><span class="foto-principal-badge">Principal</span></button>`;
+    return `<button type="button" class="foto-hero" title="Ver foto completa" aria-label="Ver foto de ${this._esc(nombre)}" data-action="verFotoAnimal" data-arg0="${this._esc(a.id)}"><img src="${this._esc(src)}" alt="${this._esc(altFoto)}"></button>`;
   },
 
   // Especies domesticas del selector de la ficha de animal. "Otro..." sigue
@@ -8214,7 +8216,7 @@ const Dashboard = {
       </div>
       <div class="wizard-step${isEdit ? ' is-active' : ''}" data-wizard-step="3">
       <fieldset class="form-section"><legend>Salud y estado</legend>
-      <div class="form-row"><div class="form-group"><label for="an-estado">Estado <span aria-hidden="true">*</span></label><select id="an-estado" required aria-required="true"><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido (baja)</option></select></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div></div>
+      <div class="form-row"><div class="form-group"><label for="an-estado">Estado <span aria-hidden="true">*</span></label><select id="an-estado" required aria-required="true" ${data?.estado==='baja'?'disabled':''}><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido</option>${data?.estado==='baja'?'<option value="baja" selected>Baja</option>':''}</select>${data?.estado==='baja'?'<div class="form-hint">El animal está de baja. Para volver a la gestión activa, usa <b>Reactivar</b> en su ficha.</div>':''}</div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div></div>
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopción urgente</label></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-contrato-ayto" ${this._contratoAyuntamiento(data)?'checked':''}> Contrato de adopción cedible al Ayuntamiento de Irun</label><div class="form-hint">Si está activo, al llegar a la fase Contrato se podrá elegir entre nuestro protocolo o cerrar el caso y ceder la contratación al Ayuntamiento.</div></div></div>
       </fieldset>
       <fieldset class="form-section"><legend>Foto principal</legend>
@@ -8379,6 +8381,50 @@ const Dashboard = {
     let s = ''; let x = n;
     r.forEach(([v, l]) => { while (x >= v) { s += l; x -= v; } });
     return s;
+  },
+
+  // Listado base de animales: «Todos» deja fuera las bajas. El chip «Bajas»
+  // las muestra. «En acogida» usa los ids efectivos (estado + casos activos).
+  _filtroAnimalesListado(animales, filter, enAcogidaIds) {
+    const lista = animales || [];
+    if (filter === 'all') return lista.filter(a => a && a.estado !== 'baja');
+    if (filter === 'en_acogida') return lista.filter(a => a && enAcogidaIds && enAcogidaIds.has(String(a.id)));
+    return lista.filter(a => a && a.estado === filter);
+  },
+
+  /** Motivos de baja que se ofrecen en el formulario. */
+  _motivosBajaAnimal() {
+    return [
+      'Cedido a otra protectora/entidad',
+      'Autogestión del adoptante o acogedor',
+      'Perdido',
+      'Robado',
+      'Devuelto al ayuntamiento/origen',
+      'Trasladado a otra sede',
+      'Duplicado/error de alta',
+      'Otro'
+    ];
+  },
+
+  /** Datos que se guardan al dar de baja. Puro para poder probarlo. */
+  _datosBajaAnimal(motivo, nota, fechaISO) {
+    return {
+      estado: 'baja',
+      fecha_baja: fechaISO || '',
+      motivo_baja: String(motivo || '').trim(),
+      nota_baja: String(nota || '').trim(),
+      fecha_reactivacion: '',
+      nota_reactivacion: ''
+    };
+  },
+
+  /** Datos que se guardan al reactivar. Puro para poder probarlo. */
+  _datosReactivacionAnimal(estado, nota, fechaISO) {
+    return {
+      estado: estado || 'disponible',
+      fecha_reactivacion: fechaISO || '',
+      nota_reactivacion: String(nota || '').trim()
+    };
   },
 
   async saveAnimal(e, isEdit, id) {
@@ -8602,7 +8648,216 @@ const Dashboard = {
     }
   },
 
+  /** Cierra los casos abiertos del animal al darlo de baja. No los borra. */
+  async _cerrarCasosAbiertosBaja(a, motivo) {
+    if (!a) return 0;
+    const hoy = new Date().toISOString();
+    const motivoCierre = 'Baja del animal: ' + (motivo || 'salida de gestión');
+    let cerrados = 0;
+    const familiasTocadas = new Set();
+    const casos = (this.acogidas || []).filter(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
+    for (const c of casos) {
+      const data = { fase: 'finalizada', estado: 'anulada', desenlace: 'anulada', fin: hoy, fecha_cierre: hoy, motivo_cierre: motivoCierre };
+      try { await API.updateAcogida(c.id, data); Object.assign(c, data); }
+      catch (err) { this._enqueueOp({ m: 'updateAcogida', a: [c.id, data] }); Object.assign(c, data); }
+      // La solicitud no puede seguir vinculada a un caso anulado: vuelve a
+      // «En proceso» y su candidatura queda en lista, sin animal.
+      if (c.solicitud_id) await this._rollbackSolicitud(c.solicitud_id, { estado: 'en_proceso' });
+      if (c.familia_id) familiasTocadas.add(String(c.familia_id));
+      cerrados++;
+    }
+    familiasTocadas.forEach(fid => {
+      const fam = (this.familias || []).find(f => String(f.id) === fid);
+      if (!fam) return;
+      const casosFam = casos.filter(c => String(c.familia_id) === fid);
+      const plazas = casosFam.reduce((s, c) => s + this._acogidaPlazas(c), 0) || 1;
+      fam.animales_actuales = Math.max(0, (parseInt(fam.animales_actuales, 10) || 0) - plazas);
+      fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
+      this._updateLocalYApi('familias', fam);
+    });
+    const adps = (this.adopciones || []).filter(x => String(x.animal_id) === String(a.id) && !x.desenlace);
+    for (const p of adps) {
+      const data = { desenlace: 'anulado', motivo_devolucion: motivoCierre, fecha_devolucion: hoy, estado: 'Anulado' };
+      try { await API.updateAdopcion(p.id, data); Object.assign(p, data); }
+      catch (err) { this._enqueueOp({ m: 'updateAdopcion', a: [p.id, data] }); Object.assign(p, data); }
+      if (p.solicitud_id) await this._rollbackSolicitud(p.solicitud_id, { estado: 'en_proceso' });
+      cerrados++;
+    }
+    // Candidaturas que apuntaban al animal sin caso (asignación a medias).
+    for (const cd of (this.candidaturas || [])) {
+      if (String(cd.animal_id) !== String(a.id)) continue;
+      cd.animal_id = '';
+      cd.estado = 'en_lista';
+      await this._updateLocalYApi('candidaturas', cd);
+    }
+    return cerrados;
+  },
+
+  /** Retira la publicación web si existe y no está ya retirada. */
+  async _retirarPublicacionPorBaja(id) {
+    if (typeof API === 'undefined' || typeof API.retirarWebAnimal !== 'function') return false;
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('web')) return false;
+    try {
+      const res = typeof API.getWebAnimal === 'function' ? await API.getWebAnimal(id) : null;
+      const pub = res && res.data;
+      if (!pub || !pub.estado_publicacion || pub.estado_publicacion === 'retirado') return false;
+      await API.retirarWebAnimal(id);
+      return true;
+    } catch (err) { return false; }
+  },
+
+  /** Restaura a borrador la publicación retirada por una baja. No publica. */
+  async _restaurarPublicacionPorBaja(id) {
+    if (typeof API === 'undefined' || typeof API.restaurarWebAnimal !== 'function') return false;
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('web')) return false;
+    try {
+      const res = typeof API.getWebAnimal === 'function' ? await API.getWebAnimal(id) : null;
+      const pub = res && res.data;
+      if (!pub || pub.estado_publicacion !== 'retirado') return false;
+      await API.restaurarWebAnimal(id);
+      return true;
+    } catch (err) { return false; }
+  },
+
+  /** Abre el formulario de baja de un animal. */
+  darDeBajaAnimal(id) {
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    if (a.estado === 'baja') { this.showSnackbar('El animal ya está de baja', 'warning'); return; }
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para cambiar animales', 'warning'); return;
+    }
+    const hoy = this._hoyInput();
+    const motivos = this._motivosBajaAnimal().map(m => `<option value="${this._esc(m)}">${this._esc(m)}</option>`).join('');
+    this.showFormModal('Dar de baja · ' + (a.nombre || ''), `
+      <form data-submit="guardarBajaAnimal" data-sarg0="${this._esc(id)}">
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>El animal sale de la gestión activa, pero <b>no se borra</b>: conserva su ficha y su historial. Si estaba publicado, su publicación web se retira.</span></div>
+        <div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(a.nombre || '—')} · ${this._esc(this._animalEstadoLabel(a.estado))}</div></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="ba-motivo">Motivo *</label><select id="ba-motivo" required aria-required="true">${motivos}</select></div>
+          <div class="form-group"><label for="ba-fecha">Fecha de baja</label><input type="date" id="ba-fecha" value="${hoy}"></div>
+        </div>
+        <div class="form-group"><label for="ba-nota">Nota</label><textarea id="ba-nota" rows="3" placeholder="Detalle de la salida (persona, entidad, circunstancias...)"></textarea><div class="form-hint">Queda en el historial del animal.</div></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger">${Icons.ban} Dar de baja</button></div>
+      </form>`);
+  },
+
+  /** Guarda la baja: estado, nota, cierre de casos, apadrinamientos y web. */
+  async guardarBajaAnimal(e, id) {
+    e.preventDefault();
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    const motivo = (document.getElementById('ba-motivo')?.value || '').trim();
+    const nota = (document.getElementById('ba-nota')?.value || '').trim();
+    const fecha = (document.getElementById('ba-fecha')?.value || '').trim() || this._hoyInput();
+    if (!motivo) { this.showSnackbar('Indica el motivo de la baja', 'warning'); return; }
+    const busyKey = 'baja-animal:' + id;
+    if (!this._busyStart(busyKey)) return;
+    // La confirmación va antes de mostrar el overlay de guardado: si no, el
+    // overlay tapa el diálogo y no se puede decidir si cerrar los casos.
+    const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && p.fase !== 'Seguimiento');
+    const casoAcogida = (this.acogidas || []).find(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
+    if (casoAdopcion || casoAcogida) {
+      const ok = await this._confirm('Hay un caso de ' + (casoAdopcion ? 'adopción' : 'acogida') + ' abierto. Se cerrará como anulado con el motivo de la baja; la solicitud volverá a «En proceso» y su candidatura quedará libre para otro animal. ¿Continuar?', 'Casos abiertos', 'Cerrar caso y dar de baja');
+      if (!ok) { this._busyEnd(busyKey); return; }
+    }
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) { this._busyEnd(busyKey); return; }
+    const snap = JSON.parse(JSON.stringify(a));
+    const data = Object.assign(this._datosBajaAnimal(motivo, nota, this._fechaEventoISO(fecha)), { acogida_familia: '' });
+    Object.assign(a, data);
+    let cerrados = 0;
+    let retirada = false;
+    try {
+      await API.updateAnimal(id, data);
+      try { if (typeof this._ensureListas === 'function') await this._ensureListas(['acogidas', 'adopciones', 'familias']); } catch (err) { /* best effort */ }
+      cerrados = await this._cerrarCasosAbiertosBaja(a, motivo);
+      await this._cerrarApadrinamientosDeAnimal(id, 'animal dado de baja');
+      retirada = await this._retirarPublicacionPorBaja(id);
+      this._regLog('animal-baja', 'Baja de ' + (a.nombre || 'animal') + ' · ' + motivo + (nota ? ' · ' + nota : ''), 'animal', id);
+      if (typeof this.closeFormModal === 'function') this.closeFormModal();
+      const aviso = 'Animal dado de baja' + (cerrados ? ' · ' + cerrados + ' caso(s) cerrado(s)' : '') + (retirada ? ' · publicación web retirada' : '');
+      this.showSnackbar(aviso, 'success');
+      const page = document.getElementById('page-animales');
+      if (page) { try { await this.renderAnimales(page, false); } catch (err) { /* sin lista visible */ } }
+      if (typeof this.viewAnimal === 'function') this.viewAnimal(id);
+    } catch (err) {
+      Object.assign(a, snap);
+      this._snackErr(err, 'No se pudo dar de baja: ' + this._errMsg(err));
+    } finally {
+      this._busyEnd(busyKey);
+      finGuardar();
+    }
+  },
+
+  /** Abre el formulario de reactivación de un animal dado de baja. */
+  reactivarAnimal(id) {
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    if (a.estado !== 'baja') { this.showSnackbar('El animal no está de baja', 'warning'); return; }
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para cambiar animales', 'warning'); return;
+    }
+    const hoy = this._hoyInput();
+    this.showFormModal('Reactivar · ' + (a.nombre || ''), `
+      <form data-submit="guardarReactivarAnimal" data-sarg0="${this._esc(id)}">
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>El animal vuelve a la gestión activa. La publicación web <b>no se republica sola</b>: se restaura como borrador y se publica manualmente desde Web/Contenido.</span></div>
+        <div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-field"><div class="detail-question">Baja</div><div class="detail-answer">${a.fecha_baja ? this._esc(this._fmtFecha(a.fecha_baja)) : '—'} · ${this._esc(a.motivo_baja || 'Sin motivo')}</div></div>
+          ${a.nota_baja ? `<div class="detail-field detail-field--wide"><div class="detail-question">Nota de baja</div><div class="detail-answer">${this._esc(a.nota_baja)}</div></div>` : ''}
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="ra-estado">Estado inicial</label><select id="ra-estado"><option value="disponible">Disponible</option><option value="en_acogida">En acogida</option></select></div>
+          <div class="form-group"><label for="ra-fecha">Fecha de reactivación</label><input type="date" id="ra-fecha" value="${hoy}"></div>
+        </div>
+        <div class="form-group"><label for="ra-nota">Nota de reactivación</label><textarea id="ra-nota" rows="3" placeholder="Por qué vuelve a la gestión (devolución, aparición, cambio de circunstancias...)"></textarea><div class="form-hint">Queda en el historial del animal.</div></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.check} Reactivar</button></div>
+      </form>`);
+  },
+
+  /** Guarda la reactivación y restaura la publicación web como borrador. */
+  async guardarReactivarAnimal(e, id) {
+    e.preventDefault();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
+    if (a.estado !== 'baja') { this.showSnackbar('El animal no está de baja', 'warning'); finGuardar(); return; }
+    const estado = document.getElementById('ra-estado')?.value === 'en_acogida' ? 'en_acogida' : 'disponible';
+    const nota = (document.getElementById('ra-nota')?.value || '').trim();
+    const fecha = (document.getElementById('ra-fecha')?.value || '').trim() || this._hoyInput();
+    const busyKey = 'reactivar-animal:' + id;
+    if (!this._busyStart(busyKey)) { finGuardar(); return; }
+    const snap = JSON.parse(JSON.stringify(a));
+    const data = this._datosReactivacionAnimal(estado, nota, this._fechaEventoISO(fecha));
+    Object.assign(a, data);
+    let restaurada = false;
+    try {
+      await API.updateAnimal(id, data);
+      restaurada = await this._restaurarPublicacionPorBaja(id);
+      this._regLog('animal-reactivar', 'Reactivación de ' + (a.nombre || 'animal') + ' · ' + estado + (nota ? ' · ' + nota : ''), 'animal', id);
+      if (typeof this.closeFormModal === 'function') this.closeFormModal();
+      this.showSnackbar('Animal reactivado' + (restaurada ? ' · publicación restaurada a borrador (publícala a mano)' : ''), 'success');
+      const page = document.getElementById('page-animales');
+      if (page) { try { await this.renderAnimales(page, false); } catch (err) { /* sin lista visible */ } }
+      if (typeof this.viewAnimal === 'function') this.viewAnimal(id);
+    } catch (err) {
+      Object.assign(a, snap);
+      this._snackErr(err, 'No se pudo reactivar: ' + this._errMsg(err));
+    } finally {
+      this._busyEnd(busyKey);
+      finGuardar();
+    }
+  },
+
   // Apadrinable = check activo Y estado disponible/en_acogida.
+  // Animal en gestión activa: ni adoptado, ni fallecido, ni de baja.
+  _esAnimalActivo(a) {
+    return !!a && !['adoptado', 'fallecido', 'baja'].includes(String(a.estado || '').toLowerCase());
+  },
+
   _esApadrinable(a) {
     if (!a) return false;
     const ok = a.apadrinable === true || a.apadrinable === 'TRUE' || a.apadrinable === 'true' || a.apadrinable === 1;
@@ -8699,8 +8954,16 @@ const Dashboard = {
     return (this.apadrinamientos || []).filter(x => String(x.animal_id) === String(animalId));
   },
 
+  // Un apadrinamiento activo deja de contar si su animal ya no está en gestión
+  // activa (adoptado, fallecido o de baja), aunque la fila siga sin cerrar.
+  _apadrinamientoActivo(p) {
+    if (!p || p.estado !== 'activo') return false;
+    const a = p.animal_id ? this._byId(this.animales || [], p.animal_id) : null;
+    return !a || this._esAnimalActivo(a);
+  },
+
   _totalAportes(list) {
-    return (list || []).filter(p => p.estado === 'activo').reduce((s, p) => s + (parseFloat(p.aporte_mensual) || 0), 0);
+    return (list || []).filter(p => this._apadrinamientoActivo(p)).reduce((s, p) => s + (parseFloat(p.aporte_mensual) || 0), 0);
   },
 
   // Abre la foto de la ficha en modal a tamaño completo. El src usa la
@@ -9478,6 +9741,22 @@ const Dashboard = {
     const fotoHero = this._fotoHero(a);
     const cartelInfo = this._esAyuntamiento(a) ? this._cartelGuardado(a.id) : null;
     const cartelStale = !!(cartelInfo && this._cartelDesactualizado(a, cartelInfo));
+    const esBaja = a.estado === 'baja';
+    const cartelAcciones = this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirCartelAnimal" data-arg0="${a.id}" title="Elige el encuadre de la foto y genera el PDF del cartel (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${cartelInfo ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(cartelInfo))}" target="_blank" rel="noopener" download="${this._esc(cartelInfo.nombre || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>${cartelStale ? `<span class="urgente-badge" title="El animal se modificó después de generar el cartel: conviene regenerarlo" aria-label="Cartel desactualizado">Cartel desactualizado</span>` : ''}` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : '';
+    const accionesAnimal = this._accionesFichaHtml([
+      esBaja
+        ? `<button type="button" class="btn btn-primary btn-sm" data-action="reactivarAnimal" data-arg0="${a.id}">${Icons.check} Reactivar</button>`
+        : `<button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>`,
+      esBaja ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>` : '',
+      cartelAcciones
+    ], [
+      !esBaja && a.estado !== 'fallecido' ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="darDeBajaAnimal" data-arg0="${a.id}">${Icons.ban} Dar de baja</button>` : '',
+      !esBaja ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>` : '',
+      `<button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>`
+    ]);
+    const bajaBanner = esBaja
+      ? `<div class="animal-context-banner"><span class="estado-badge descartada">Baja</span><span>${this._esc(a.motivo_baja || 'Salida de gestión')}${a.fecha_baja ? ' · ' + this._esc(this._fmtFecha(a.fecha_baja)) : ''}${a.nota_baja ? ' · ' + this._esc(a.nota_baja) : ''}</span></div>`
+      : '';
     // Caso activo (adopcion o acogida) para dar contexto desde la ficha.
     const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && p.fase !== 'Seguimiento');
     const casoAcogida = (this.acogidas || []).find(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
@@ -9496,15 +9775,9 @@ const Dashboard = {
         </div>
       </div>
       ${estadoBanner}
+      ${bajaBanner}
       <div id="animal-web-estado" class="animal-web-estado" aria-live="polite"></div>
-      <div class="detail-actions-wrap">
-        <button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormById" data-arg0="${a.id}">${Icons.pencil} Editar</button>
-        ${this._esAyuntamiento(a) ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirCartelAnimal" data-arg0="${a.id}" title="Elige el encuadre de la foto y genera el PDF del cartel (Ayuntamiento de Irun)">${Icons.fileText} Cartel PDF</button>${cartelInfo ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(this._cartelUrlDescarga(cartelInfo))}" target="_blank" rel="noopener" download="${this._esc(cartelInfo.nombre || 'cartel.pdf')}">${Icons.download} Descargar cartel</a>${cartelStale ? `<span class="urgente-badge" title="El animal se modificó después de generar el cartel: conviene regenerarlo" aria-label="Cartel desactualizado">Cartel desactualizado</span>` : ''}` : ''}<div id="cartel-estado" class="form-hint" role="status" aria-live="polite" style="flex-basis:100%"></div>` : ''}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>
-          <button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>
-        </div></details>
-      </div>
+      ${accionesAnimal}
       <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
         <button type="button" class="tab-btn active" role="tab" id="animal-tab-datos" aria-controls="animal-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">Datos y salud</button>
         <button type="button" class="tab-btn" role="tab" id="animal-tab-galeria" aria-controls="animal-panel-galeria" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="galeria">Galería</button>
@@ -9538,6 +9811,13 @@ const Dashboard = {
           <div class="detail-field"><div class="detail-question">N.º de referencia (Ayuntamiento)</div><div class="detail-answer">${this._esc(a.referencia)||'—'}</div></div>
           <div class="detail-field"><div class="detail-question">Marcas / señas</div><div class="detail-answer">${this._esc(a.marcas)||'—'}</div></div>
         </div>
+        ${(esBaja || a.fecha_baja) ? `<div class="detail-section detail-section--fields">
+          <div class="detail-section-title">${Icons.ban} ${esBaja ? 'Baja de gestión' : 'Historial de baja'}</div>
+          <div class="detail-field"><div class="detail-question">Fecha de baja</div><div class="detail-answer">${a.fecha_baja ? this._esc(this._fmtFecha(a.fecha_baja)) : '—'}</div></div>
+          <div class="detail-field"><div class="detail-question">Motivo</div><div class="detail-answer">${this._esc(a.motivo_baja) || '—'}</div></div>
+          <div class="detail-field detail-field--wide"><div class="detail-question">Nota</div><div class="detail-answer">${this._esc(a.nota_baja) || '—'}</div></div>
+          ${a.fecha_reactivacion ? `<div class="detail-field"><div class="detail-question">Reactivado</div><div class="detail-answer">${this._esc(this._fmtFecha(a.fecha_reactivacion))}</div></div><div class="detail-field detail-field--wide"><div class="detail-question">Nota de reactivación</div><div class="detail-answer">${this._esc(a.nota_reactivacion) || '—'}</div></div>` : ''}
+        </div>` : ''}
         ${this._notasFichaHtml('animal', a.id, { title: 'Notas del animal' })}
       </div>
       <div class="tab-panel" id="animal-panel-galeria" role="tabpanel" aria-labelledby="animal-tab-galeria" data-tab-panel="galeria" hidden>
@@ -11004,11 +11284,11 @@ const Dashboard = {
       return this._acogidaAnimales(x).some(a => propios.has(String(a.id)));
     }) || null;
   },
-  // Miembros del caso que no pueden entrar en acogida (adoptados o fallecidos).
+  // Miembros del caso que no pueden entrar en acogida (adoptados, fallecidos o de baja).
   _acogidaMiembrosBloqueados(c) {
     return this._acogidaAnimales(c).filter(a => {
       const estado = String((a && a.estado) || '').toLowerCase();
-      return estado === 'adoptado' || estado === 'fallecido';
+      return estado === 'adoptado' || estado === 'fallecido' || estado === 'baja';
     });
   },
   // Animales que cuentan como «en acogida»: los que tienen ese estado y los
@@ -11020,7 +11300,7 @@ const Dashboard = {
     const add = a => {
       if (!a) return;
       const estado = String(a.estado || '').toLowerCase();
-      if (estado === 'adoptado' || estado === 'fallecido') return;
+      if (estado === 'adoptado' || estado === 'fallecido' || estado === 'baja') return;
       out.set(String(a.id), a);
     };
     (this.animales || []).forEach(a => { if (a && a.estado === 'en_acogida') add(a); });
@@ -18926,7 +19206,8 @@ const Dashboard = {
     const enAcogida = this._animalesEnAcogida().length;
     const disponibles = this.animales.filter(a => a.estado === 'disponible').length;
     const sociosActivos = this.socios.filter(s => s.activo).length;
-    const tasaAdopcion = this.animales.length ? Math.round(adoptados/this.animales.length*100) : 0;
+    const animalesActivos = this.animales.filter(a => a && a.estado !== 'baja');
+    const tasaAdopcion = animalesActivos.length ? Math.round(adoptados/animalesActivos.length*100) : 0;
     const enProceso = activas.filter(r => this.getEstado(r.id, r._surveyId)==='en_proceso').length;
     const tasaConversion = total ? Math.round(enProceso/total*100) : 0;
 
@@ -18942,7 +19223,7 @@ const Dashboard = {
         ]
       })}
       <div class="stats-grid stats-grid--3" style="margin-bottom:16px">
-        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de adopción</div><div class="stat-card-value">${tasaAdopcion}%</div><div class="stat-card-change">${adoptados} adoptados / ${this.animales.length} total</div></div></div>
+        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de adopción</div><div class="stat-card-value">${tasaAdopcion}%</div><div class="stat-card-change">${adoptados} adoptados / ${animalesActivos.length} total</div></div></div>
         <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.clipboard}</div><div class="stat-card-info"><div class="stat-card-label">Total Encuestas</div><div class="stat-card-value">${total}</div><div class="stat-card-change">${perros} perros · ${gatos} gatos · ${acogida} acogida</div></div></div>
         <div class="stat-card screen-stat screen-stat--amber"><div class="stat-card-icon orange">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de conversión</div><div class="stat-card-value">${tasaConversion}%</div><div class="stat-card-change">${enProceso} en proceso de ${total}</div></div></div>
       </div>
@@ -18950,7 +19231,7 @@ const Dashboard = {
         <div class="alert-item info">${Icons.dog} <span>${perros} encuestas perros</span></div>
         <div class="alert-item info">${Icons.cat} <span>${gatos} encuestas gatos</span></div>
         <div class="alert-item info">${Icons.home} <span>${acogida} solicitudes acogida</span></div>
-        <div class="alert-item info">${Icons.heart} <span>${this.animales.length} animales (${disponibles} disponibles, ${enAcogida} en acogida, ${adoptados} adoptados)</span></div>
+        <div class="alert-item info">${Icons.heart} <span>${animalesActivos.length} animales (${disponibles} disponibles, ${enAcogida} en acogida, ${adoptados} adoptados)</span></div>
         <div class="alert-item info">${Icons.users} <span>${this.socios.length} socios (${sociosActivos} activos)</span></div>
         <div class="alert-item info">${Icons.calendar} <span>${this.adopciones.length} adopciones en curso</span></div>
       </div></div>
