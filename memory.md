@@ -1015,3 +1015,5 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Prueba:** `tests/sync-vistas.test.js` cubre ya **17 formularios** de cuatro módulos (`dashboard.js`, `dashboard-finanzas.js`, `dashboard-apadrinamientos.js`, `dashboard-blacklist.js`). Para los que tienen edición exige que la marca esté dentro del hueco `\${isEdit ? '' : …}` o `\${editando ? '' : …}`, así la edición nunca la lleva. **57/57 pass** en el archivo; `npm test` en verde (6 omitidas) y build correcto.
 - **Comprobado en Chromium (local, con datos simulados):** las seis altas llevan `data-omitir-conflicto="1"`; editar un recordatorio o una entrada de lista negra no la lleva; las variantes desde solicitud y en lote también la llevan; sin errores de consola.
 - **Producción:** `CACHE_NAME` **v691**.
+
+- **Push y voluntariado (v702):** `src/sw.js` reescribe a la base del gestor cualquier enlace de notificación que apunte a otro origen (evita que se abra gruponebak.net). `apps-script/Voluntarios.gs` usa `https://www.gruponebak.net` por defecto para el enlace de curso/compromiso. `CACHE_NAME` **v702**.
