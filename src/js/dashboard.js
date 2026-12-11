@@ -8161,7 +8161,7 @@ const Dashboard = {
     const tamOpts = `<option value="">(Sin especificar)</option>`
       + tamLista.map(t => `<option value="${t}" ${tamActual === t ? 'selected' : ''}>${t}</option>`).join('')
       + (tamActual && !tamLista.includes(tamActual) ? `<option value="${this._esc(tamActual)}" selected>${this._esc(tamActual)}</option>` : '');
-    this.showFormModal(isEdit ? 'Editar Animal' : 'Nuevo Animal', `<form data-submit="saveAnimal" novalidate data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
+    this.showFormModal(isEdit ? 'Editar Animal' : 'Nuevo Animal', `<form data-submit="saveAnimal" novalidate data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
       ${isEdit ? '' : `<div class="wizard-progress" role="tablist" aria-label="Pasos del formulario">
         <button type="button" class="wizard-step-btn active" data-action="wizardGoto" data-arg0="1">1. Identificación</button>
         <button type="button" class="wizard-step-btn" data-action="wizardGoto" data-arg0="2">2. Características</button>
@@ -16118,7 +16118,7 @@ const Dashboard = {
     const g = grupo || this._sociosGrupo || 'activos';
     const estadoActual = isEdit ? this._socioEstado(data) : (g === 'solicitudes' ? 'SOLICITUD' : 'ACTIVO');
     const fotoPreview = data?.foto ? `<img src="${this._esc(data.foto)}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--primary);margin-bottom:8px;display:block">` : '';
-    this._renderForm(this._sociosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar socio' : (estadoActual === 'SOLICITUD' ? 'Nueva solicitud de socio' : 'Nuevo socio')}</h3><form data-submit="saveSocio" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}" data-sarg2="${this._esc(g)}">
+          this._renderForm(this._sociosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar socio' : (estadoActual === 'SOLICITUD' ? 'Nueva solicitud de socio' : 'Nuevo socio')}</h3><form data-submit="saveSocio" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}" data-sarg2="${this._esc(g)}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
       <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
         <div class="form-group"><label for="so-foto">Foto</label>${fotoPreview}<input type="file" id="so-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="so-foto-preview"><p class="personas-form-hint">Opcional. Se recorta a un tamaño cuadrado para el carnet.</p><div id="so-foto-preview"></div></div>
         <div class="form-row"><div class="form-group"><label for="so-nombre">Nombre *</label><input type="text" id="so-nombre" value="${this._esc(data?.nombre||'')}" autocomplete="name" required></div><div class="form-group"><label for="so-email">Email</label><input type="email" id="so-email" value="${this._esc(data?.email||'')}" autocomplete="email" inputmode="email"></div></div>
