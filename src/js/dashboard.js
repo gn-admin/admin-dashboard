@@ -7267,7 +7267,7 @@ const Dashboard = {
     const a = this._byId(this.animales, animalId);
     if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
     this.showFormModal('Nuevo gasto · ' + a.nombre, `
-      <form data-submit="saveGasto" data-sarg0="${a.id}">
+      <form data-submit="saveGasto" data-sarg0="${a.id}" data-omitir-conflicto="1">
       <div class="form-row"><div class="form-group"><label for="gs-fecha">Fecha *</label><input type="date" id="gs-fecha" value="${new Date().toISOString().slice(0, 10)}" required></div>
       <div class="form-group"><label for="gs-importe">Importe (€) *</label><input type="text" id="gs-importe" required placeholder="Ej: 45.50" inputmode="decimal"></div></div>
       <div class="form-group"><label for="gs-concepto">Concepto *</label><input type="text" id="gs-concepto" required placeholder="Ej: Vacuna rabia"></div>
@@ -8311,7 +8311,7 @@ const Dashboard = {
   },
 
   showCamadaForm() {
-    this.showFormModal('Alta de camada', `<form data-submit="saveCamada">
+    this.showFormModal('Alta de camada', `<form data-submit="saveCamada" data-omitir-conflicto="1">
       <div class="form-row"><div class="form-group"><label for="cm-grupo">Nombre del grupo *</label><input type="text" id="cm-grupo" required placeholder="Ej: Camada Luna Mayo 2026"></div><div class="form-group"><label for="cm-base">Nombre base *</label><input type="text" id="cm-base" required placeholder="Ej: Luna"></div></div>
       <div class="form-row"><div class="form-group"><label for="cm-cantidad">Cantidad *</label><input type="number" id="cm-cantidad" min="1" max="12" value="3" required></div><div class="form-group"><label for="cm-especie">Especie *</label><select id="cm-especie" required>${this._especiesDomesticas().map(s=>`<option value="${s}">${s}</option>`).join('')}</select></div></div>
       <div class="form-row"><div class="form-group"><label for="cm-raza">Raza</label><input type="text" id="cm-raza" placeholder="Ej: Mestizo"></div><div class="form-group"><label for="cm-edad">Edad</label><input type="text" id="cm-edad" placeholder="Ej: 2 meses"></div></div>
@@ -14150,7 +14150,7 @@ const Dashboard = {
     const opciones = [['', 'Sin hito (extra)'], ['1m', '1 mes'], ['3m', '3 meses'], ['6m', '6 meses'], ['12m', '12 meses']]
       .map(([v, l]) => `<option value="${v}" ${siguiente && siguiente.hito === v ? 'selected' : ''}>${l}</option>`).join('');
     this.showFormModal('Nuevo seguimiento', `
-      <form data-submit="saveSeguimiento" data-sarg0="${p.id}">
+      <form data-submit="saveSeguimiento" data-sarg0="${p.id}" data-omitir-conflicto="1">
       <div class="alert-item info" style="margin-bottom:14px">${Icons.calendar} <span>El <b>seguimiento</b> es el acompanamiento a largo plazo (1, 3, 6 y 12 meses). La <b>prueba</b> de adaptacion es el periodo corto de 15-30 dias y se registra en su propia seccion.</span></div>
       <div class="form-row"><div class="form-group"><label for="sg-fecha">Fecha *</label><input type="date" id="sg-fecha" value="${new Date().toISOString().slice(0, 10)}" required></div>
       <div class="form-group"><label for="sg-tipo">Tipo *</label><select id="sg-tipo" required><option value="Llamada">Llamada</option><option value="Visita">Visita</option><option value="Email">Email</option><option value="Otro">Otro</option></select></div></div>

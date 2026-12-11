@@ -924,3 +924,29 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Fallos:** la señal reintenta una vez y lanza un error visible si no puede escribir, igual que la señal de encuestas.
 - **Pruebas:** `node --test tests/sync-version.test.js tests/voluntarios-backend.test.js` **87/87 pass**; `npm test` **1839 tests, 1834 pass, 5 skip, 0 fail**; `node --check` de `SyncComun.gs` y `Voluntarios.gs` (copias `.js`) correcto; `git diff --check` limpio.
 - **Despliegue:** subir `SyncComun.gs` y `Voluntarios.gs`, ejecutar `instalarTriggerVoluntariosForm1()` si no está instalado y crear una versión nueva del Web App. No cambia el frontend ni `CACHE_NAME`.
+
+## 2026-12-11 — Altas sin control de conflicto (falso aviso de «otra persona»)
+
+- **Criterio:** crear no pisa nada, así que el alta no comprueba la versión de la lista. Un formulario de alta lleva `data-omitir-conflicto="1"` y el despachador (`dashboard.js`, guard de ~1962) salta `_sinConflictos` solo en ese caso: `if (d.omitirConflicto !== '1' && this._dominiosDeGuardado(action).length)`. La edición sigue comprobando.
+- **Altas marcadas:** voluntarios, animales, socios, familias y adopciones; después gastos veterinarios, donaciones, inventario (solo el alta; la edición mantiene el control), camadas y seguimientos. `saveDonacion` y `saveInventario` viven en `dashboard-finanzas.js`.
+- **Motivo del falso aviso:** la lista se mueve sola (importaciones de Forms, sincronización con otros usuarios) entre que se abre el formulario y se guarda; el backend recibía el alta como si pudiera pisar esos cambios.
+- **Prueba:** `tests/sync-vistas.test.js` (versionado, corre en CI) recorre los 10 formularios de alta en `dashboard.js` y `dashboard-finanzas.js`, exige la marca y, si el formulario tiene edición, que la marca dependa de `isEdit` (la edición nunca la lleva). También comprueba la condición del despachador. **50/50 pass** en el archivo; `npm test` en verde (6 omitidas) y build correcto.
+- **Comprobado en Chromium (local):** las cinco altas nuevas llevan la marca; editar un artículo de inventario no; sin errores de consola.
+- **Producción:** commits `ef81165` (animales y socios, **v686**; run `48771542906` success), `3df0ef3` (familias y adopciones + prueba, **v687**; run `48772591348` success) y `20ce677` (aviso y fecha, **v689**; run `48775439684` success). Verificado por API y en el sitio: `sw.js` con la versión y `js/dashboard.js` con las marcas.
+- **Pendiente al escribirlo:** gastos, donaciones, inventario, camadas y seguimientos con **v690** y su prueba, sin commit ni push. Otras altas del mismo guard sin revisar: `savePrueba`, recordatorios, documentos, pagos de apadrinamiento y lista negra.
+
+## 2026-12-11 — Aviso de cambios ajenos: no bloquea y dura 6 s
+
+- **El fallo:** `#sync-live-banner` (`.sync-live-banner`) flota con `z-index: 900` sobre el modal (`450`) y no tenía `pointer-events`, así que en el móvil se comía los toques del pie del modal (Copiar mensaje, Email, Cancelar) mientras había cambios pendientes.
+- **Arreglo:** `pointer-events: none` en la clase (también vale para `.sync-version-warning`, que la reutiliza). El aviso es solo informativo y nunca intercepta nada.
+- **No se muestra de más:** sale 6 s por cada tanda nueva de cambios; no se repite en cada poll con la misma tanda y no se muestra si no hay dominios pendientes. La clave es `Object.keys(_cambiosPendientes).sort().join(',')` en `_bannerSyncPendientes`; `_bannerSync(false)` la limpia y cancela el temporizador. La lógica vive en `_bannerSync`.
+- **Posición:** `bottom: calc(84px + env(safe-area-inset-bottom, 0px))` para quedar por encima del pie sticky y de la barra del iPhone; el aviso de versión sube a `calc(148px + …)` para no solaparse.
+- **Comprobado con iPhone 13 emulado (Chromium):** el centro del aviso cae sobre el pie del modal, el `elementFromPoint` devuelve el botón y el clic llega al pie; se oculta a los 6 s; no reaparece con la misma tanda; sí con una nueva; no sale sin cambios pendientes. Sin errores propios de consola.
+
+## 2026-12-11 — Fecha de alta del voluntariado con hora real
+
+- **Síntoma:** un alta manual mostraba «12:00 AM». La ficha «Jon Egaña» tenía `fecha_solicitud = "2026-12-11 00:00:00"` y `creado_en = "2026-12-11T11:21:58Z"` (12:21 local): el alta guardaba solo el día y la ficha pintaba la medianoche.
+- **Arreglo:** el alta manual envía `fecha_solicitud` con fecha y hora local (`Utils.fechaHoraLocal()`, formato `YYYY-MM-DD HH:mm:ss`, el de las hojas). `Voluntarios.gs` usa `_voluntariosAhoraLocal_()` como valor por defecto para cualquier otra llamada (alta pública o importación). No se usa `toISOString()`: pasa a UTC y en invierno la ficha mostraría una hora menos.
+- **Datos antiguos:** `_fmtFecha` (`dashboard.js`) y `Utils.fmtFecha` ocultan la hora cuando es `00:00`, así un campo que solo guarda el día no pinta una hora falsa. Los registros nuevos muestran la hora real.
+- **Comprobado en Chromium:** un alta simulada envía `2026-12-11 12:39:32` y la ficha la pinta como `2026/12/11 12:39 PM`; un valor `00:00:00` se pinta como `2026/12/11`. `npm test` y build correctos.
+- **Despliegue:** el cambio de `Voluntarios.gs` se pega aparte en Apps Script; el panel ya funciona sin él porque manda la hora. En producción, commit `20ce677` (**v689**, run `48775439684` success).

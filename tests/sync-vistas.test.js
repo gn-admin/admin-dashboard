@@ -276,21 +276,28 @@ describe('_dominiosDeGuardado: entidades críticas', () => {
 describe('altas de entidades críticas: control de conflicto omitido', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const fuente = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'dashboard.js'), 'utf8');
-  const altas = ['saveVoluntario', 'saveAnimal', 'saveSocio', 'saveFamilia', 'saveAdopcion'];
+  const fuentes = ['dashboard.js', 'dashboard-finanzas.js']
+    .map(f => fs.readFileSync(path.join(__dirname, '..', 'src', 'js', f), 'utf8'))
+    .join('\n');
+  const altas = [
+    'saveVoluntario', 'saveAnimal', 'saveSocio', 'saveFamilia', 'saveAdopcion',
+    'saveGasto', 'saveDonacion', 'saveInventario', 'saveCamada', 'saveSeguimiento'
+  ];
 
   it('el despachador omite la comprobación solo con la marca', () => {
-    assert.match(fuente, /d\.omitirConflicto !== '1' && this\._dominiosDeGuardado\(action\)\.length/);
+    assert.match(fuentes, /d\.omitirConflicto !== '1' && this\._dominiosDeGuardado\(action\)\.length/);
   });
 
   for (const accion of altas) {
-    it(`${accion}: el alta la omite y la edición la mantiene`, () => {
-      const formulario = fuente.match(new RegExp(`<form data-submit="${accion}"[^>]*>`));
+    it(`${accion}: el alta no comprueba conflictos`, () => {
+      const formulario = fuentes.match(new RegExp(`<form data-submit="${accion}"[^>]*>`));
       assert.ok(formulario, `sin formulario para ${accion}`);
       assert.match(formulario[0], /data-omitir-conflicto="1"/);
-      // La marca va en el hueco que solo se pinta cuando isEdit es falso;
-      // por tanto la edición nunca la lleva y sigue comprobando conflictos.
-      assert.match(formulario[0], /isEdit \? '' : ' data-omitir-conflicto="1"'/);
+      if (/isEdit/.test(formulario[0])) {
+        // La marca va en el hueco que solo se pinta con isEdit falso: la
+        // edición nunca la lleva y sigue comprobando conflictos.
+        assert.match(formulario[0], /isEdit \? '' : ' data-omitir-conflicto="1"'/);
+      }
     });
   }
 });

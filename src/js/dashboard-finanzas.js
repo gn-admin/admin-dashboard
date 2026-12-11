@@ -59,7 +59,7 @@ showDonacionForm(opciones) {
   const mesActual = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
   const periodo = /^\d{4}-\d{2}$/.test(String(o.periodo || '')) ? String(o.periodo) : mesActual;
   this.showFormModal(teaming ? 'Liquidación de Teaming' : 'Nueva donacion', `
-    <form data-submit="saveDonacion">
+    <form data-submit="saveDonacion" data-omitir-conflicto="1">
     <div class="form-group"><label for="dn-tipo">Tipo *</label><select id="dn-tipo" data-change="_toggleDonacionTipo"><option value="general"${teaming ? '' : ' selected'}>Donación general</option><option value="teaming"${teaming ? ' selected' : ''}>Liquidación de Teaming</option></select></div>
     <div id="dn-general-fields" style="${teaming ? 'display:none' : ''}">
       <div class="form-row"><div class="form-group"><label for="dn-donante">Donante *</label><input type="text" id="dn-donante" placeholder="Nombre o Anonimo"></div>
@@ -220,7 +220,7 @@ showInventarioForm(id) {
   const data = id ? this._byId(this.inventario, id) : null;
   const isEdit = !!data;
   this.showFormModal(isEdit ? 'Editar artículo' : 'Nuevo artículo', `
-    <form data-submit="saveInventario" data-sarg0="${data ? this._esc(data.id) : ''}">
+    <form data-submit="saveInventario" data-sarg0="${data ? this._esc(data.id) : ''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
     <div class="form-row"><div class="form-group"><label for="iv-nombre">Artículo *</label><input type="text" id="iv-nombre" required value="${this._esc(data?.nombre || '')}" placeholder="Ej: Pienso cachorro"></div>
     <div class="form-group"><label for="iv-unidad">Unidad</label><input type="text" id="iv-unidad" value="${this._esc(data?.unidad || '')}" placeholder="Ej: sacos, latas"></div></div>
     <div class="form-row"><div class="form-group"><label for="iv-cantidad">Cantidad *</label><input type="number" id="iv-cantidad" required step="any" value="${data?.cantidad ?? ''}" placeholder="Ej: 12"></div>
