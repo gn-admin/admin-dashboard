@@ -162,6 +162,7 @@ const backendConfig = `var CONFIG = {
   // Teléfono que aparece en los contratos y en los correos. Vacío = no se pinta.
   CONTACTO_TELEFONO: '${env('CONTACTO_TELEFONO', '')}',
   PUBLIC_WEB_BASE_URL: '${env('PUBLIC_WEB_BASE_URL', 'https://gruponebak.net')}',
+  GESTOR_BASE_URL: '${env('GESTOR_BASE_URL', 'https://gn-admin.github.io/admin-dashboard')}',
   // Web pública externa (proyecto main) para el alta de voluntariado.
   PUBLIC_WEB_VOLUNTARIOS_URL: '${env('PUBLIC_WEB_VOLUNTARIOS_URL', 'https://gn-admin.github.io/main')}',
   // Onboarding de voluntariado: versión vigente y caducidad del enlace.
