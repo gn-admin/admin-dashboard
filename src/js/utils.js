@@ -71,7 +71,17 @@ const Utils = {
       if (p) d = new Date(p.y, p.m, p.d);
     }
     if (!d || isNaN(d.getTime())) return s;
+    // Un campo que solo guarda el día (p. ej. «2026-12-11 00:00:00») no debe
+    // mostrar una hora que no existe.
+    if (conHora && !d.getHours() && !d.getMinutes()) conHora = false;
     return Utils.fechaCorta(d, conHora);
+  },
+
+  // Fecha y hora local en el formato que guardan las hojas. `toISOString()`
+  // pasa a UTC y en invierno la ficha mostraría una hora menos.
+  fechaHoraLocal(d = new Date()) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   },
 
   fmtFechaHora(v) {

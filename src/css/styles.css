@@ -2835,7 +2835,8 @@ body {
 .sync-live-banner {
   position: fixed;
   left: 50%;
-  bottom: 84px;
+  /* Por encima del pie sticky del modal y de la barra del móvil. */
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -2851,12 +2852,15 @@ body {
   line-height: 1.35;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
   z-index: 900;
+  /* Flota sobre el modal: sin esto tapa los botones del pie en móvil y las
+     pulsaciones no llegan (Copiar, Email, Cancelar). Es solo un aviso. */
+  pointer-events: none;
   animation: syncBannerIn 0.2s ease-out;
 }
 .sync-live-banner[hidden] { display: none; }
 /* Aviso de versión no confirmada: encima del aviso de cambios ajenos para que
    ambos puedan verse a la vez sin taparse. */
-.sync-version-warning { bottom: 148px; z-index: var(--z-toast); }
+.sync-version-warning { bottom: calc(148px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-toast); }
 .sync-version-warning .sync-live-dot { background: var(--warning); }
 .sync-live-text { min-width: 0; }
 .sync-live-dot {

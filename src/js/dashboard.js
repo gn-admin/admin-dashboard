@@ -6578,6 +6578,9 @@ const Dashboard = {
     else if ((m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/))) { d = new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)); conHora = !!m[4]; }
     else { const p = this._partesFecha(s); if (p) d = new Date(p.y, p.m, p.d); }
     if (!d || isNaN(d.getTime())) return s;
+    // Un campo que solo guarda el día (p. ej. «2026-12-11 00:00:00») no debe
+    // mostrar una hora que no existe.
+    if (conHora && !d.getHours() && !d.getMinutes()) conHora = false;
     return this._fechaCorta(d, conHora);
   },
 
@@ -9230,7 +9233,17 @@ const Dashboard = {
   _bannerSync(mostrar) {
     if (typeof document === 'undefined' || !document.body) return;
     let el = document.getElementById('sync-live-banner');
-    if (!mostrar) { if (el) el.hidden = true; return; }
+    if (!mostrar) {
+      this._bannerSyncPendientes = '';
+      clearTimeout(this._bannerSyncTimer);
+      if (el) el.hidden = true;
+      return;
+    }
+    // El aviso solo informa: se enseña 6 s por cada tanda nueva de cambios y
+    // no se repite en cada poll mientras la tanda sea la misma.
+    const clave = Object.keys(this._cambiosPendientes || {}).sort().join(',');
+    if (!clave || (el && this._bannerSyncPendientes === clave)) return;
+    this._bannerSyncPendientes = clave;
     if (!el) {
       el = document.createElement('div');
       el.id = 'sync-live-banner';
@@ -9243,6 +9256,8 @@ const Dashboard = {
     const texto = el.querySelector('.sync-live-text');
     if (texto) texto.textContent = 'Hay cambios de otros usuarios. Se aplicarán al cerrar lo que estás editando.';
     el.hidden = false;
+    clearTimeout(this._bannerSyncTimer);
+    this._bannerSyncTimer = setTimeout(() => { el.hidden = true; }, 6000);
   },
 
   // Aviso independiente del snackbar: el guardado se confirmó, pero la versión
@@ -16887,6 +16902,9 @@ const Dashboard = {
         const item = this._byId(this.voluntarios, id);
         if (item) Object.assign(item, data);
       } else {
+        // El alta manual no tiene campo de fecha: se guarda el momento real
+        // (en hora local; una ISO en UTC mostraría una hora menos).
+        data.fecha_solicitud = Utils.fechaHoraLocal();
         const res = await API.createVoluntario(data);
         if (res && res.data) this.voluntarios.push(res.data);
       }
