@@ -1956,8 +1956,10 @@ const Dashboard = {
       try {
         this._syncHtmlEditors(form);
         // Los guardados críticos esperan a comprobar que nadie cambió los
-        // datos desde que se cargó la lista (ver `_sinConflictos`).
-        if (this._dominiosDeGuardado(action).length) {
+        // datos desde que se cargó la lista (ver `_sinConflictos`). Un alta
+        // nueva no pisa nada: su formulario lo marca con
+        // `data-omitir-conflicto`.
+        if (d.omitirConflicto !== '1' && this._dominiosDeGuardado(action).length) {
           form.dataset.conflictoCheck = '1';
           try {
             if (!(await this._sinConflictos(action))) return;
@@ -16835,7 +16837,7 @@ const Dashboard = {
   showVoluntarioForm(data) {
     const isEdit = !!(data && data.id);
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar ficha de voluntariado' : 'Nueva ficha de voluntariado'}</h3>
-      <form data-submit="saveVoluntario" data-sarg0="${isEdit ? 'true' : 'false'}" data-sarg1="${this._esc(data && data.id || '')}">
+      <form data-submit="saveVoluntario" data-sarg0="${isEdit ? 'true' : 'false'}" data-sarg1="${this._esc(data && data.id || '')}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
         <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
           <div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(data && data.nombre || '')}" autocomplete="name" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(data && data.email || '')}" autocomplete="email" inputmode="email" required></div></div>
           <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(data && data.telefono || '')}" autocomplete="tel" inputmode="tel"></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(data && data.dni_nie || '')}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
