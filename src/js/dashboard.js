@@ -10738,7 +10738,7 @@ const Dashboard = {
 
   showFamiliaForm(data) {
     const isEdit = !!data;
-    this._renderForm('acogidas-familias', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Familia Acogedora</h3><form data-submit="saveFamilia" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
+    this._renderForm('acogidas-familias', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Familia Acogedora</h3><form data-submit="saveFamilia" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
       <div class="form-row"><div class="form-group"><label for="fa-nombre">Nombre *</label><input type="text" id="fa-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="fa-email">Email *</label><input type="email" id="fa-email" value="${this._esc(data?.email||'')}" required></div></div>
       <div class="form-row"><div class="form-group"><label for="fa-telefono">Telefono</label><input type="text" id="fa-telefono" value="${this._esc(data?.telefono||'')}"></div><div class="form-group"><label for="fa-ubicacion">Ubicacion *</label><input type="text" id="fa-ubicacion" value="${this._esc(data?.ubicacion||'')}" required></div></div>
       <div class="form-row"><div class="form-group"><label for="fa-especialidad">Especialidad</label><input type="text" id="fa-especialidad" value="${this._esc(data?.especialidad||'')}" placeholder="Ej: Gatos, Perros pequenos"></div><div class="form-group"><label for="fa-max">Max animales</label><input type="number" id="fa-max" value="${this._esc(data?.max_capacity||2)}" min="1"></div></div>
@@ -12342,7 +12342,7 @@ const Dashboard = {
     const isEdit = editMode === undefined ? !!data : !!editMode;
     const fases = this._fasesAdopcion();
     await this._ensureListas(['animales']);
-    this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopción</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}">
+    this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopción</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
       <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max" data-input="onAnimalAdopcionTexto"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
       <div class="form-group adopcion-animal-campo"><label for="ad-animal-buscar">Animal del sistema</label>${this._adopcionAnimalPickerHtml(data)}<div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:6px">Al elegirlo se vincula y reserva su estado; si no está en el sistema, deja el nombre escrito a mano.</div></div>
       <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Teléfono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>

@@ -269,6 +269,32 @@ describe('_dominiosDeGuardado: entidades críticas', () => {
   });
 });
 
+// Un alta no puede pisar cambios ajenos, así que no debe mostrar el aviso de
+// «otra persona» cuando la lista cambia sola (importaciones, sincronización).
+// La marca `data-omitir-conflicto` debe estar solo en el alta: si alguien la
+// pone también en la edición, esta prueba falla.
+describe('altas de entidades críticas: control de conflicto omitido', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const fuente = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'dashboard.js'), 'utf8');
+  const altas = ['saveVoluntario', 'saveAnimal', 'saveSocio', 'saveFamilia', 'saveAdopcion'];
+
+  it('el despachador omite la comprobación solo con la marca', () => {
+    assert.match(fuente, /d\.omitirConflicto !== '1' && this\._dominiosDeGuardado\(action\)\.length/);
+  });
+
+  for (const accion of altas) {
+    it(`${accion}: el alta la omite y la edición la mantiene`, () => {
+      const formulario = fuente.match(new RegExp(`<form data-submit="${accion}"[^>]*>`));
+      assert.ok(formulario, `sin formulario para ${accion}`);
+      assert.match(formulario[0], /data-omitir-conflicto="1"/);
+      // La marca va en el hueco que solo se pinta cuando isEdit es falso;
+      // por tanto la edición nunca la lleva y sigue comprobando conflictos.
+      assert.match(formulario[0], /isEdit \? '' : ' data-omitir-conflicto="1"'/);
+    });
+  }
+});
+
 describe('detección de cambios pendientes', () => {
   it('sin versiones conocidas no hay conflicto', () => {
     assert.equal(Dashboard._conflictoDeGuardado(['animales']), false);
