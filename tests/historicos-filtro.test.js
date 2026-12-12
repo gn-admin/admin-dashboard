@@ -94,6 +94,7 @@ describe('Listados principales excluyen finalizada (como descartada)', () => {
     d.responses = {
       'pre-adopcion-perros': [{ id: 'a', fecha_creacion: '2026-11-20T10:00:00', _surveyId: 'pre-adopcion-perros' }, { id: 'b', fecha_creacion: '2026-11-21T10:00:00', _surveyId: 'pre-adopcion-perros' }]
     };
+    d.ENCUESTAS_DESDE_FECHA = '2020-01-01';
     d.states = { 'pre-adopcion-perros::a': 'pendiente', 'pre-adopcion-perros::b': 'finalizada' };
     d.getEstado = (id, sid) => d.states[sid + '::' + id] || 'pendiente';
     const serie = d._serieSolicitudes();
