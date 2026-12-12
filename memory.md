@@ -1103,3 +1103,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Sesiones:** sin cambios en el editor, la lectura o el contrato de `sessions`. Al guardar se conservan sus fechas, horas, plazas y enlaces; probado en los dos formularios.
 - **Verificación real:** navegador con los dos modales; guardado de un evento con horas y de otro todo el día, sesión intacta, avisos y errores; 390 px sin desbordamiento y sin errores de página. `tests/web-eventos.test.js` cubre backend y ficha pública.
 - **Tests:** `npm test` 1985 (1979 pasan, 6 omitidas, 0 fallan); `npm run build` correcto. `CACHE_NAME` **v711**. Sin commit ni despliegue.
+
+## 2026-12-12 — Despliegue de los lotes v705–v711 y firma online
+
+- **Commit:** `2f2a762` (`Publica los lotes pendientes de publicaciones, eventos y firma`). Workflow de GitHub Pages `48975685321`, run 855, **success**.
+- **Producción:** Pages sirve `sw.js` **v711**; `firma.html`, `js/firma.js`, `css/firma.css`, `publico.html`, `publicaciones/index.json` y `sitemap.xml` responden 200.
+- **Firma online:** la página nueva se publicó con el backend ya desplegado. En local se recorrió el flujo completo con la API simulada: verificación, contrato con datos, canvas, envío de firma PNG y modelo/HTML (9.690 y 34.993 caracteres). En producción, un token inexistente devuelve `Enlace no valido o caducado` y la página queda usable a 390 y 1280 px, sin errores de consola ni desbordamiento. **No se probó una firma real** para no crear un contrato ni enviar correo.
+- **Humo de producción:** `publico.html` y el login del gestor cargan a 1280 y 390 px, sin overflow ni errores de página; el visor pinta las publicaciones reales.
+- **Pendiente de backend:** `Code.gs`, `WebPublicaciones.gs` y `SyncComun.gs` siguen pendientes de pegar en Apps Script para que el canal público lea `allDay`, horas y zona de los eventos y para el resto del lote. El frontend ya está preparado.
+- **Pendiente de prueba real:** una firma con token válido y la ficha pública de un evento con horario; no se tocaron datos de producción.
