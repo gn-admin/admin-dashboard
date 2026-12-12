@@ -361,6 +361,9 @@ const API = {
   async updateContrato(id, data) { const r = await this._post('update-contrato', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },
   async deleteContrato(id) { return this._post('delete-contrato', { id }); },
     async sendContratoEmail(data) { return this._post('send-contrato-email', data); },
+    async iniciarFirmaContrato(data) { return this._post('contrato-firma-iniciar', data); },
+    // Lectura de una imagen de Drive en base64 para recortarla sin CORS.
+    async leerMediaWeb(data) { return this._post('web-media-leer', data, { sinCarga: true }); },
   // Comprobación previa: indica si la cuenta del despliegue puede usar MailApp
   // y si el modo de pruebas está activo, sin enviar ningún correo.
   async emailStatus() { return this._get('email-status'); },

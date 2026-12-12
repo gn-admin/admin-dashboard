@@ -2046,7 +2046,12 @@ const Dashboard = {
       e.preventDefault();
       const html = e.clipboardData.getData('text/html');
       const texto = e.clipboardData.getData('text/plain');
-      const limpio = html ? this._sanitizePastedHtml(html) : '';
+      const norm = html ? this.normalizarHtmlPublicacion(html) : { html: '', css: '' };
+      const limpio = norm.html ? this._sanitizePastedHtml(norm.html) : '';
+      if (norm.css) {
+        const editor = surface.closest('[data-html-editor]');
+        if (editor) this._aplicarCssExtraido(editor, norm.css);
+      }
       if (limpio) document.execCommand('insertHTML', false, limpio);
       else if (texto) document.execCommand('insertText', false, texto);
       this.htmlEditorInput(surface);
@@ -5743,6 +5748,13 @@ const Dashboard = {
     if (!modal || !body) return;
     if (titleEl) titleEl.textContent = title || 'Formulario';
     body.innerHTML = html;
+    // Los formularios de publicación convierten sus bloques externos en
+    // secciones y dejan la barra de navegación a la izquierda en escritorio.
+    try {
+      if (typeof Web !== 'undefined' && Web && typeof Web._prepararSeccionesPublicacion === 'function') {
+        Web._prepararSeccionesPublicacion(body);
+      }
+    } catch (e) {}
     this._initHtmlEditors(body);
     body.classList.add('modal-body--form');
     // Sombra del pie sticky solo cuando hay contenido por encima (pie 'pegado').
@@ -5796,9 +5808,133 @@ const Dashboard = {
       const surface = editor.querySelector('.html-editor-surface');
       const source = editor.querySelector('.html-editor-source');
       if (!surface || !source) return;
-      if (!this._valorHtml(surface.innerHTML)) surface.innerHTML = source.value;
+      const norm = this.normalizarHtmlPublicacion(source.value);
+      if (norm.completo) {
+        source.value = norm.html;
+        this._aplicarCssExtraido(editor, norm.css);
+        const hint = editor.closest('.html-editor-field')?.querySelector('.html-editor-help');
+        if (hint) hint.textContent = 'HTML completo detectado: se usa el body y el CSS se guarda aparte.';
+      }
+      if (!this._valorHtml(surface.innerHTML)) surface.innerHTML = norm.html;
       editor.dataset.ready = '1';
+      const cssField = editor.closest('.html-editor-field')?.querySelector('[data-css-editor]');
+      if (cssField) this.validarCssPublicacion(cssField);
     });
+  },
+
+  /** Normaliza un HTML completo: usa el body y separa los <style> a CSS. */
+  normalizarHtmlPublicacion(raw) {
+    const s = String(raw || '');
+    if (!s.trim()) return { html: '', css: '', completo: false };
+    const completo = /<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(s);
+    if (!completo) return { html: s, css: '', completo: false };
+    try {
+      const doc = new DOMParser().parseFromString(s, 'text/html');
+      const css = [...doc.querySelectorAll('style')].map(x => x.textContent || '').join('\n').trim();
+      doc.querySelectorAll('script,style,link,meta,base,iframe,object,embed,form,input,button,textarea,select').forEach(x => x.remove());
+      return { html: doc.body.innerHTML.trim(), css, completo: true };
+    } catch (e) {
+      return { html: s, css: '', completo: true };
+    }
+  },
+
+  _aplicarCssExtraido(editor, css) {
+    const texto = String(css || '').trim();
+    if (!editor || !texto) return;
+    const campo = editor.closest('.html-editor-field');
+    const ta = campo && campo.querySelector('[data-css-editor]');
+    if (!ta) return;
+    const actual = String(ta.value || '').trim();
+    if (actual.indexOf(texto) === -1) ta.value = actual ? actual + '\n' + texto : texto;
+    this.validarCssPublicacion(ta);
+  },
+
+  /** Valida el CSS de la publicación y pinta el aviso junto al campo. */
+  validarCssPublicacion(el) {
+    const campo = el && el.closest ? el.closest('.html-editor-field') : null;
+    const ta = campo && campo.querySelector('[data-css-editor]');
+    if (!ta) return null;
+    const resultado = (typeof Web !== 'undefined' && typeof Web._validarCssPublicacion === 'function')
+      ? Web._validarCssPublicacion(ta.value)
+      : { valido: true, vacio: !String(ta.value || '').trim(), avisos: [], css: String(ta.value || '') };
+    this._pintarEstadoCss(campo, resultado);
+    return resultado;
+  },
+
+  _pintarEstadoCss(campo, resultado) {
+    if (!campo) return;
+    const estado = campo.querySelector('[data-css-estado]');
+    if (!estado || !resultado) return;
+    if (resultado.avisos && resultado.avisos.length) {
+      estado.textContent = (resultado.valido ? 'CSS con avisos: ' : 'Revisa el CSS: ') + resultado.avisos.join(' ');
+      estado.dataset.estado = resultado.valido ? 'aviso' : 'error';
+      return;
+    }
+    if (resultado.vacio) {
+      estado.textContent = 'Sin CSS propio.';
+      estado.dataset.estado = 'vacio';
+      return;
+    }
+    estado.textContent = 'CSS válido.';
+    estado.dataset.estado = 'ok';
+  },
+
+  /** Genera la vista previa aislada con el HTML y el CSS actuales. */
+  previewHtmlPublicacion(btn, id) {
+    const campo = btn && btn.closest ? btn.closest('.html-editor-field') : null;
+    const editor = id ? this._htmlEditor(id) : (campo && campo.querySelector('[data-html-editor]'));
+    if (!campo || !editor) return;
+    const panel = campo.querySelector('[data-html-preview]');
+    const iframe = panel && panel.querySelector('iframe');
+    if (!panel || !iframe) return;
+    const source = editor.querySelector('.html-editor-source');
+    const surface = editor.querySelector('.html-editor-surface');
+    if (!source) return;
+    const enCodigo = editor.classList.contains('is-source');
+    const raw = enCodigo ? source.value : (surface ? this._valorHtml(surface.innerHTML) : source.value);
+    const norm = this.normalizarHtmlPublicacion(raw);
+    if (norm.completo) {
+      source.value = norm.html;
+      if (!enCodigo && surface) surface.innerHTML = norm.html;
+      this._aplicarCssExtraido(editor, norm.css);
+    }
+    const doc = new DOMParser().parseFromString(norm.html, 'text/html');
+    doc.querySelectorAll('script,style,link,meta,base,iframe,object,embed,form,input,button,textarea,select').forEach(x => x.remove());
+    doc.querySelectorAll('*').forEach(el => {
+      [...el.attributes].forEach(attr => {
+        const nombre = attr.name.toLowerCase();
+        if (nombre.indexOf('on') === 0 || nombre === 'srcdoc' ||
+            ((nombre === 'href' || nombre === 'src') && /^\s*(?:javascript|data):/i.test(attr.value))) {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    const cssField = campo.querySelector('[data-css-editor]');
+    const validacion = this.validarCssPublicacion(cssField || btn);
+    const ambito = 'pub-preview-html';
+    const css = (typeof Web !== 'undefined' && typeof Web._cssConAmbito === 'function')
+      ? Web._cssConAmbito(validacion ? validacion.css : (cssField ? cssField.value : ''), ambito)
+      : (validacion ? validacion.css : '');
+    const nota = campo.querySelector('[data-preview-nota]');
+    if (nota) {
+      nota.hidden = !norm.completo;
+      nota.textContent = norm.completo ? 'HTML completo: se muestra solo el body.' : '';
+    }
+    iframe.srcdoc = this._documentoPreviewHtml(doc.body.innerHTML.trim(), css);
+    panel.hidden = false;
+    try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  },
+
+  cerrarPreviewHtmlPublicacion(btn) {
+    const campo = btn && btn.closest ? btn.closest('.html-editor-field') : null;
+    const panel = campo && campo.querySelector('[data-html-preview]');
+    if (panel) panel.hidden = true;
+  },
+
+  _documentoPreviewHtml(html, css) {
+    const base = 'html,body{margin:0}body{background:#fff;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.6}.pub-preview-html{max-width:760px;margin:0 auto;padding:24px}.pub-preview-html img{max-width:100%;height:auto}.pub-preview-html table{max-width:100%;border-collapse:collapse}.pub-preview-html th,.pub-preview-html td{border:1px solid #d1d5db;padding:6px 8px}.pub-preview-html a{color:#15863d}.pub-preview-html blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #d1d5db;color:#4b5563}';
+    const seguro = String(css || '').replace(/<\/style/gi, '');
+    return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + base + (seguro ? '\n' + seguro : '') + '</style></head><body><main class=\'pub-preview-html\'>' + (html || '<p>Sin contenido para previsualizar.</p>') + '</main></body></html>';
   },
 
   _syncHtmlEditors(root) {
@@ -5809,6 +5945,7 @@ const Dashboard = {
       const source = editor.querySelector('.html-editor-source');
       if (surface && source) source.value = this._valorHtml(surface.innerHTML);
     });
+    scope.querySelectorAll('[data-css-editor]').forEach(css => this.validarCssPublicacion(css));
   },
 
   htmlEditorInput(el) {
@@ -5826,7 +5963,14 @@ const Dashboard = {
     if (!surface || !source) return;
     const aCodigo = !editor.classList.contains('is-source');
     if (aCodigo) source.value = this._valorHtml(surface.innerHTML);
-    else surface.innerHTML = source.value;
+    else {
+      const norm = this.normalizarHtmlPublicacion(source.value);
+      if (norm.completo) {
+        source.value = norm.html;
+        this._aplicarCssExtraido(editor, norm.css);
+      }
+      surface.innerHTML = source.value;
+    }
     editor.classList.toggle('is-source', aCodigo);
     surface.hidden = aCodigo;
     source.hidden = !aCodigo;
@@ -13438,11 +13582,12 @@ const Dashboard = {
       ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, lienzo.width, lienzo.height);
-      ctx.drawImage(img, 0, 0, W, H, 0, 0, lienzo.width, lienzo.height);
+      ctx.drawImage(img.fuente || img, 0, 0, W, H, 0, 0, lienzo.width, lienzo.height);
       return lienzo.toDataURL('image/jpeg', Number(quality) || 0.8);
     } catch (e) {
       return '';
     } finally {
+      if (img && typeof img.cerrar === 'function') img.cerrar();
       lienzo.width = 0;
       lienzo.height = 0;
     }
@@ -14782,7 +14927,11 @@ const Dashboard = {
   },
 
   _contratoDeAdopcion(adopcionId) {
-    return this._contratosAdopcion().find(c => c.adopcion_id === adopcionId);
+    // Un contrato enviado para firma online (aun sin firmar) no cuenta como
+    // firmado: no debe bloquear «Nuevo contrato» ni avanzar la fase.
+    return this._contratosAdopcion().find(c => c.adopcion_id === adopcionId
+      && String(c.firma_estado || '') !== 'pendiente'
+      && String(c.estado || '') !== 'pendiente_firma');
   },
 
   // Datos del contrato guardados sin firmar. Viven en la fila de la adopción
@@ -15115,6 +15264,7 @@ const Dashboard = {
               <button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button>
               <button type="button" class="btn btn-outline-green" data-action="guardarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.checkCircle} Guardar datos sin firmar</button>
               <button type="button" class="btn btn-outline-green" data-action="descargarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.download} Descargar PDF para firmar</button>
+              <button type="button" class="btn btn-outline-green" data-action="enviarContratoFirmaOnline" data-arg0="${adopcionId}">${Icons.mail} Enviar para firma online</button>
               <button type="submit" class="btn btn-primary">${Icons.checkCircle} Firmar y guardar</button>
             </div>
           </form>
@@ -15349,6 +15499,67 @@ const Dashboard = {
     this._modalScrollLock(false);
     this._modalRemove('contrato-modal');
     this._modalRestoreFocus('contrato-modal');
+  },
+
+  // Crea el contrato con los datos ya rellenos, sin firma, y manda al
+  // adoptante un enlace con token + OTP. El PDF se genera cuando firma.
+  async enviarContratoFirmaOnline(adopcionId) {
+    const p = this._byId(this.adopciones, adopcionId);
+    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    const d = this._contratoPreviewData(p);
+    d.f1_firma = '';
+    d.f2_firma = '';
+    if (!String(d.f1_nombre || '').trim()) { this.showSnackbar('Indica el nombre del adoptante', 'warning'); return; }
+    if (!String(d.f1_dni || '').trim()) { this.showSnackbar('Indica el DNI del adoptante para verificarlo', 'warning'); return; }
+    if (!String(d.f1_email || '').trim()) { this.showSnackbar('Indica el email del adoptante', 'warning'); return; }
+    const finGuardar = this._guardando();
+    if (!finGuardar) return;
+    try {
+      const entidad = this._contratoEntidadDatos();
+      const common = {
+        estado: 'pendiente_firma',
+        firma_estado: 'pendiente',
+        terminos_aceptados: false,
+        entidad_nombre: entidad.nombre,
+        entidad_cif: entidad.cif,
+        entidad_domicilio: entidad.domicilio,
+        entidad_email: entidad.email,
+        entidad_telefono: entidad.telefono,
+        entidad_registro: entidad.registro,
+        entidad_web: entidad.web
+      };
+      if (!this.contratos) this.contratos = [];
+      // Reutiliza el enlace pendiente si ya se envió antes para este caso: así
+      // no se crean contratos duplicados al reintentar.
+      const pendiente = this.contratos.find(c => c.adopcion_id === adopcionId
+        && String(c.firma_estado || '') === 'pendiente');
+      let contratoId;
+      if (pendiente) {
+        Object.assign(pendiente, d, common);
+        this.saveLocal();
+        await this._updateLocalYApi('contratos', pendiente);
+        contratoId = pendiente.id;
+      } else {
+        const c = Object.assign({}, d, common, {
+          id: 'ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          adopcion_id: adopcionId,
+          creado: new Date().toISOString()
+        });
+        this.contratos.push(c);
+        this.saveLocal();
+        await this._apiCreateRow(() => API.createContrato(c), { m: 'createContrato', a: [c] });
+        contratoId = c.id;
+      }
+      const r = await API.iniciarFirmaContrato({ contrato_id: contratoId });
+      const email = (r && r.data && r.data.email) || d.f1_email;
+      this.showSnackbar('Enlace de firma enviado a ' + email, 'success');
+      this.closeContratoForm();
+      this.viewAdopcion(adopcionId);
+    } catch (err) {
+      this._snackErr(err, 'No se pudo enviar el contrato para firma: ' + this._errMsg(err));
+    } finally {
+      finGuardar();
+    }
   },
 
   async guardarContrato(e, adopcionId) {
@@ -17493,8 +17704,13 @@ const Dashboard = {
     const i = ini === '—' ? '' : ini;
     const f = fin === '—' ? '' : fin;
     if (!i && !f) return 'Sin fecha';
-    if (!f || f === i) return i || f;
-    return i + ' – ' + f;
+    const rango = (!f || f === i) ? (i || f) : (i + ' – ' + f);
+    const allDay = e.allDay === true || ((e.allDay === undefined || e.allDay === null || e.allDay === '') && !(e.startTime || e.endTime));
+    const hi = String(e.startTime || '').slice(0, 5);
+    const hf = String(e.endTime || '').slice(0, 5);
+    if (allDay) return rango + ' · Todo el día';
+    if (hi || hf) return rango + ' · ' + hi + (hi && hf ? '–' : '') + hf;
+    return rango;
   },
 
   _voluntarioEventoEstadoInfo(ev) {

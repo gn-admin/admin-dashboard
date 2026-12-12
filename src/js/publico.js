@@ -652,6 +652,17 @@ const Publico = {
     return inicio + ' – ' + fin;
   },
 
+  /** Horario legible; «Todo el día» si no hay horas. */
+  horarioEvento(ev) {
+    const e = ev || {};
+    const allDay = e.allDay === true || ((e.allDay === undefined || e.allDay === null || e.allDay === '') && !(e.startTime || e.endTime));
+    if (allDay) return 'Todo el día';
+    const inicio = String(e.startTime || '').slice(0, 5);
+    const fin = String(e.endTime || '').slice(0, 5);
+    if (!inicio && !fin) return '';
+    return inicio + (inicio && fin ? '–' : '') + fin;
+  },
+
   _card(p, opciones) {
     const img = this.urlSegura((p.coverImage && p.coverImage.src) || p.image);
     const alt = (p.coverImage && p.coverImage.alt) || p.title || '';
@@ -664,7 +675,9 @@ const Publico = {
     // Agenda: un evento se fecha por su día, no por el de publicación, y dice
     // si ya se celebró (deriva del mismo criterio que `desde`).
     const evento = p.type === 'evento' ? (p.event || null) : null;
-    const cuando = evento ? this.rangoEvento(evento) : this.fecha(p.publishedAt);
+    const cuando = evento
+      ? [this.rangoEvento(evento), this.horarioEvento(evento)].filter(Boolean).join(' · ')
+      : this.fecha(p.publishedAt);
     const meta = [cuando, animal].filter(Boolean).join(' · ');
     const celebrado = (evento && evento.pasado)
       ? `<span class="pub-tag pub-tag--pasado">Ya celebrado</span>`
@@ -774,6 +787,9 @@ const Publico = {
     const videos = tiene('videos') ? (cfg.videos || []) : (Array.isArray(p.videos) ? p.videos : []);
     const tags = tiene('tags') ? (cfg.tags || []) : (Array.isArray(p.tags) ? p.tags : []);
     const ctaFuente = tiene('cta') ? cfg.cta : p.cta;
+    // CSS propio de la publicación: ya viene saneado y con ámbito `.pub-<slug>`.
+    const cssScope = 'pub-' + String(p.slug || '').toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
 
     const img = this.urlSegura((p.coverImage && p.coverImage.src) || p.image);
     const alt = (p.coverImage && p.coverImage.alt) || p.title || '';
@@ -845,7 +861,8 @@ const Publico = {
       etiquetas: etiquetas ? `<div class="pub-etiquetas">${etiquetas}</div>` : '',
       contenido: (b.contenido && p.contentHtml) ? `<section class="pub-section">
           <div class="pub-section-head"><h2>Sobre este caso</h2></div>
-          <div class="pub-body pub-html">${p.contentHtml}</div>
+          ${p.css ? `<style>${p.css}</style>` : ''}
+          <div class="pub-body pub-html ${this.esc(cssScope)}">${p.contentHtml}</div>
         </section>` : '',
       galeria: galeria ? `<section class="pub-section" aria-label="Galería de imágenes"><div class="pub-section-head"><h2>Galería</h2></div><div class="pub-galeria">${galeria}</div></section>` : '',
       videos: videosHtml ? `<section class="pub-section" aria-label="Vídeos"><div class="pub-section-head"><h2>Vídeo</h2></div><div class="pub-videos">${videosHtml}</div></section>` : '',
@@ -1017,6 +1034,8 @@ const Publico = {
     push('Tipo', ev.kind || 'Evento');
     push('Inicio', this.fecha(ev.startDate));
     push('Fin', this.fecha(ev.endDate));
+    push('Horario', this.horarioEvento(ev));
+    if (ev.timezone && ev.timezone !== 'Europe/Madrid') push('Zona horaria', ev.timezone);
     push('Lugar', [loc.name, loc.address, loc.city].filter(Boolean).join(' · '));
     push('Online', '', loc.onlineUrl && this.urlSegura(loc.onlineUrl) ? `<a href="${this.esc(this.urlSegura(loc.onlineUrl))}" target="_blank" rel="noopener noreferrer">Acceso online</a>` : '');
     push('Organiza', org.name);
@@ -1025,7 +1044,18 @@ const Publico = {
     const inscripcion = (reg.required || this.urlSegura(reg.url)) && this.urlSegura(reg.url)
       ? `<div class="pub-cta"><a class="pub-btn" href="${this.esc(this.urlSegura(reg.url))}" target="_blank" rel="noopener noreferrer">${this.esc(reg.label || 'Inscribirse')}</a></div>`
       : '';
-    const cuando = this.rangoEvento(ev);
+    const sesiones = Array.isArray(ev.sessions) ? ev.sessions : [];
+    const sesionesHtml = sesiones.length ? `<h3 class="pub-subtitulo">Sesiones</h3><ul class="pub-sesiones">${sesiones.map(s => {
+      const fecha = this.rangoEvento({ startDate: s.startDate, endDate: s.endDate });
+      const hora = [s.startTime, s.endTime].filter(Boolean).join('–');
+      const plazas = s.capacity ? ` · ${this.esc(String(s.capacity))} plazas` : '';
+      const enlace = this.urlSegura(s.registrationUrl)
+        ? ` · <a href="${this.esc(this.urlSegura(s.registrationUrl))}" target="_blank" rel="noopener noreferrer">Inscribirse</a>`
+        : '';
+      const nota = s.note ? `<p class="pub-sesion-nota">${this.esc(s.note)}</p>` : '';
+      return `<li><strong>${this.esc(s.title || fecha || 'Sesión')}</strong>${fecha && s.title ? ` · ${this.esc(fecha)}` : ''}${hora ? ` · ${this.esc(hora)}` : ''}${plazas}${enlace}${nota}</li>`;
+    }).join('')}</ul>` : '';
+    const cuando = [this.rangoEvento(ev), this.horarioEvento(ev)].filter(Boolean).join(' · ');
     const estado = ev.pasado === true
       ? `<p class="pub-evento-estado">Ya celebrado${cuando ? ' · ' + this.esc(cuando) : ''}</p>`
       : ((ev.pasado === false && cuando) ? `<p class="pub-evento-estado">Próximo evento · ${this.esc(cuando)}</p>` : '');
@@ -1033,6 +1063,7 @@ const Publico = {
       <h2>Datos del evento</h2>
       ${estado}
       <dl class="pub-dl">${filas.join('')}</dl>
+      ${sesionesHtml}
       ${inscripcion}
     </section>`;
   },

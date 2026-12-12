@@ -225,7 +225,7 @@ const Web = {
   _avanzadoIntroHtml() {
     return `<div class="web-avanzado-intro">
       <p class="web-avanzado-titulo">Avanzado <span class="web-avanzado-pill">Opcional</span></p>
-      <p class="web-nota">Para publicar basta con lo de arriba. Abre solo lo que necesites: media extra, ficha, CTA, etiquetas o SEO.</p>
+      <p class="web-nota">Para publicar basta con lo de arriba. El resto es opcional; usa la barra de secciones para ir a Media, Ficha, CTA o SEO.</p>
     </div>`;
   },
 
@@ -314,7 +314,8 @@ const Web = {
     if (!(W > 0) || !(H > 0)) return '';
     const r = CropUtils.rectRecorte(W, H, (ratio === undefined || ratio === null || ratio === '') ? 1 : ratio, x, y, zoom);
     if (!r) return '';
-    return CropUtils.recortarCanvas(img, r, { maxLado: 1200, calidad: 0.92 });
+    // `auto` conserva el PNG si la imagen tiene transparencia; si no, JPEG.
+    return CropUtils.recortarCanvas(img, r, { maxLado: 1200, calidad: 0.92, formato: 'auto' });
   },
 
   _webPortadaEstado(prefijo) {
@@ -404,7 +405,7 @@ const Web = {
     this._webPortadaControles(prefijo);
   },
 
-  abrirAjustePortadaWeb(prefijo, srcOverride, ratioOverride) {
+  async abrirAjustePortadaWeb(prefijo, srcOverride, ratioOverride) {
     const p = prefijo || 'web';
     const editor = document.getElementById(p + '-portada-editor');
     if (!editor) return;
@@ -413,12 +414,27 @@ const Web = {
     const src = String(srcOverride || (input && input.value) || fallback || '').trim();
     if (!src) { this._snack('Añade una imagen antes de ajustar', 'warning'); return; }
     const ratio = (ratioOverride === undefined || ratioOverride === null || ratioOverride === '') ? 1 : ratioOverride;
-    this._portadaAjuste = { prefijo: p, src: this._portadaSrcRecorte(src), x: 50, y: 50, zoom: 100, ratio: ratio };
+    const estado = { prefijo: p, src: this._portadaSrcRecorte(src), x: 50, y: 50, zoom: 100, ratio: ratio };
+    this._portadaAjuste = estado;
+    // Las fotos de Drive pueden fallar por CORS en el canvas. Se piden al
+    // backend en base64 y se recortan desde un data URL.
+    if (/(?:drive|docs)\.google\.com|googleusercontent\.com/i.test(src)) {
+      try {
+        const r = await API.leerMediaWeb({ url: src });
+        const d = (r && r.data) || {};
+        if (d.base64) estado.src = 'data:' + (d.mime || 'image/jpeg') + ';base64,' + d.base64;
+      } catch (e) { /* se queda la URL directa como respaldo */ }
+    }
+    // Cerrar el editor anula el estado y abrir otra imagen lo sustituye por
+    // un objeto nuevo. Si el formulario se cerró y se volvió a abrir, el
+    // editor viejo ya no está en el documento. En ambos casos la respuesta
+    // vieja termina aquí y no toca la foto ni vuelve a abrir el editor.
+    if (this._portadaAjuste !== estado || editor.isConnected === false) return;
     const foto = document.getElementById(p + '-portada-foto');
     if (foto) {
       foto.crossOrigin = 'anonymous';
       foto.addEventListener('load', () => this._webPortadaPintar(p), { once: true });
-      foto.src = this._portadaAjuste.src;
+      foto.src = estado.src;
     }
     this._webPortadaControles(p);
     this._webPortadaBind(p);
@@ -519,9 +535,10 @@ const Web = {
       }
       this._snack(esGaleria ? 'Recortando la imagen…' : 'Recortando la portada…');
       const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom, ratio === 0 ? 1 : ratio);
-      const nombre = (esGaleria ? 'galeria-recorte-' : 'portada-cuadrada-') + Date.now() + '.jpg';
+      const mime = String(dataUrl).indexOf('data:image/png') === 0 ? 'image/png' : 'image/jpeg';
+      const nombre = (esGaleria ? 'galeria-recorte-' : 'portada-cuadrada-') + Date.now() + (mime === 'image/png' ? '.png' : '.jpg');
       const tipoSubida = esGaleria ? 'galeria' : 'portada';
-      const res = await API.subirMediaWeb(pubId, tipoSubida, dataUrl, nombre, 'image/jpeg');
+      const res = await API.subirMediaWeb(pubId, tipoSubida, dataUrl, nombre, mime);
       const d = (res && res.data) || {};
       if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
       if (esGaleria) {
@@ -759,7 +776,8 @@ const Web = {
     div.innerHTML = '<span>Hay un borrador sin guardar (' + this._esc(this._haceTexto(guardado.t)) + ').</span>' +
       '<div><button type="button" class="btn btn-sm btn-primary" data-borrador="restaurar">Restaurar</button>' +
       '<button type="button" class="btn btn-sm btn-outline-green" data-borrador="descartar">Descartar</button></div>';
-    form.insertBefore(div, form.firstChild);
+    const destino = form.querySelector('.pub-form-main') || form;
+    destino.insertBefore(div, destino.firstChild);
     div.addEventListener('click', (e) => {
       const b = e.target.closest('[data-borrador]');
       if (!b) return;
@@ -790,6 +808,8 @@ const Web = {
       if (surface && source) surface.innerHTML = source.value;
     });
     form.querySelectorAll('[maxlength]').forEach((el) => this._pintarContador(el));
+    this._actualizarEstadosSecciones(form);
+    this._actualizarResumenEvento(form);
     this._borradorPendiente = null;
     this._quitarBannerBorrador();
     this._snack('Borrador restaurado. Revisa los cambios y guarda.');
@@ -1804,18 +1824,33 @@ const Web = {
   /** Abre el desplegable que lo contiene, desplaza y enfoca el campo. */
   irCampo(id) {
     if (!id || typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
-    const el = document.getElementById(id);
+    let el = document.getElementById(id);
+    // El editor HTML tiene un textarea oculto y una superficie visible.
+    if (el && el.hidden) {
+      const visual = document.getElementById(id + '-visual');
+      if (visual) el = visual;
+    }
     if (!el) return;
     let padre = el.parentElement;
     while (padre) {
       if (padre.tagName === 'DETAILS' && !padre.open) padre.open = true;
       padre = padre.parentElement;
     }
+    const esSeccion = !!(el.classList && el.classList.contains('pub-section'));
     if (typeof el.scrollIntoView === 'function') {
-      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+      try { el.scrollIntoView({ behavior: 'smooth', block: esSeccion ? 'start' : 'center' }); } catch (e) { el.scrollIntoView(); }
     }
     if (typeof el.focus === 'function') {
       try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    }
+    const form = el.closest ? el.closest('form') : null;
+    if (form) {
+      const seccion = el.closest ? el.closest('.pub-section') : null;
+      const destino = seccion ? seccion.id : id.replace(/-visual$/, '');
+      this._activarNavSeccion(form.querySelector('.web-form-nav'), destino);
+      this._guardarUltimaSeccion(this._claveUltimaSeccion(form), destino);
+      // Evita que el scrollspy cambie de sección a mitad del desplazamiento suave.
+      this._pubSpyNavUntil = Date.now() + 900;
     }
     if (el.classList) {
       el.classList.add('web-campo-destacado');
@@ -2330,9 +2365,81 @@ const Web = {
     }
   },
 
+  /**
+   * Valida el CSS de una publicación y devuelve una copia sin lo que el backend
+   * elimina. No bloquea el guardado: solo genera avisos para el editor.
+   */
+  _validarCssPublicacion(css) {
+    const original = String(css === undefined || css === null ? '' : css);
+    const avisos = [];
+    const avisar = texto => { if (avisos.indexOf(texto) === -1) avisos.push(texto); };
+    if (!original.trim()) return { valido: true, vacio: true, avisos: [], css: '' };
+    let s = original.replace(/\/\*[\s\S]*?\*\//g, '');
+    if (s.length > 100000) { avisar('El CSS supera 100.000 caracteres; se recortará al guardar.'); s = s.slice(0, 100000); }
+    if (/@import\b/i.test(s)) { avisar('Se quitará @import al guardar.'); s = s.replace(/@import[^;]*(?:;|$)/gi, ''); }
+    if (/@font-face\s*\{/i.test(s)) { avisar('Se quitará @font-face al guardar.'); s = s.replace(/@font-face\s*\{[\s\S]*?\}/gi, ''); }
+    if (/@keyframes\s+[\w-]+\s*\{/i.test(s)) { avisar('Se quitarán @keyframes al guardar.'); s = s.replace(/@keyframes\s+[\w-]+\s*\{[\s\S]*?\}\s*\}/gi, ''); }
+    if (/expression\s*\(/i.test(s)) { avisar('Se quitará expression() al guardar.'); s = s.replace(/expression\s*\(/gi, ''); }
+    if (/javascript\s*:/i.test(s)) { avisar('Se quitará javascript: al guardar.'); s = s.replace(/javascript\s*:/gi, ''); }
+    if (/(?:behavior|-moz-binding)\s*:/i.test(s)) { avisar('Se quitará behavior/-moz-binding al guardar.'); s = s.replace(/(?:behavior|-moz-binding)\s*:[^;}]+/gi, ''); }
+    if (/position\s*:\s*fixed/i.test(s)) { avisar('position: fixed se convertirá en static.'); s = s.replace(/position\s*:\s*fixed/gi, 'position: static'); }
+    if (/url\s*\(\s*['"]?(?!https?:\/\/)[^)]*\)/i.test(s)) { avisar('Se quitarán las URL que no usen https.'); s = s.replace(/url\s*\(\s*['"]?(?!https?:\/\/)[^)]*\)/gi, 'none'); }
+    if (/<\/style/i.test(s)) { avisar('Se quitará el cierre </style> del CSS.'); s = s.replace(/<\/style/gi, ''); }
+    const abre = (s.match(/\{/g) || []).length;
+    const cierra = (s.match(/\}/g) || []).length;
+    const equilibrado = abre === cierra;
+    if (!equilibrado) avisar('Hay llaves sin cerrar; revisa el CSS.');
+    if (/@(?!media\b)[\w-]+/i.test(s)) avisar('Solo se aplican reglas y @media; otras @reglas se quitarán al guardar.');
+    return { valido: equilibrado, vacio: !s.trim(), avisos, css: s.trim() };
+  },
+
+  /** Prefija los selectores del CSS con el ámbito de la publicación. */
+  _cssConAmbito(css, ambito) {
+    const scope = '.' + String(ambito || 'pub-preview')
+      .replace(/^\./, '').replace(/[^a-z0-9_-]+/gi, '-');
+    const texto = String(css || '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    if (!texto) return '';
+    const prefijar = selector => String(selector || '').split(',').map(sel => {
+      sel = String(sel || '').trim();
+      if (!sel) return '';
+      if (/^(html|body|:root)$/i.test(sel)) return scope;
+      if (/^(html|body)\b/i.test(sel)) return scope + sel.replace(/^(html|body)/i, '');
+      if (sel.indexOf(scope) === 0) return sel;
+      return scope + ' ' + sel;
+    }).filter(Boolean).join(',');
+    const limpiar = bloque => {
+      let salida = '';
+      let i = 0;
+      while (i < bloque.length) {
+        const abre = bloque.indexOf('{', i);
+        if (abre === -1) break;
+        const selector = bloque.slice(i, abre).trim();
+        let nivel = 1;
+        let j = abre + 1;
+        while (j < bloque.length && nivel > 0) {
+          if (bloque.charAt(j) === '{') nivel += 1;
+          else if (bloque.charAt(j) === '}') nivel -= 1;
+          j += 1;
+        }
+        const cuerpo = bloque.slice(abre + 1, j - 1);
+        if (/^@media\b/i.test(selector)) {
+          const dentro = limpiar(cuerpo);
+          if (dentro) salida += selector + '{' + dentro + '}';
+        } else if (!/^@/.test(selector)) {
+          const sellos = prefijar(selector);
+          if (sellos) salida += sellos + '{' + cuerpo + '}';
+        }
+        i = j;
+      }
+      return salida;
+    };
+    return limpiar(texto);
+  },
+
   /** Editor visual reutilizable para las descripciones HTML de Publicaciones. */
-  _editorHtml(id, label, value, placeholder) {
+  _editorHtml(id, label, value, placeholder, css) {
     const contenido = String(value || '');
+    const cssContenido = String(css || '');
     const visualId = id + '-visual';
     const labelId = id + '-label';
     return `<div class="form-group html-editor-field">
@@ -2357,6 +2464,24 @@ const Web = {
         <textarea id="${id}" class="form-input html-editor-source" rows="8" hidden aria-label="${label} en HTML">${this._esc(contenido)}</textarea>
       </div>
       <p class="html-editor-help" data-html-editor-help>Selecciona texto y usa la barra. El botón «HTML» muestra el código.</p>
+      <div class="form-group html-editor-css">
+        <label for="${id}-css">CSS de la publicación</label>
+        <textarea id="${id}-css" class="form-input html-editor-css-input" rows="5" data-css-editor="1" data-input="validarCssPublicacion" aria-describedby="${id}-css-estado" placeholder="/* Opcional: estilos solo para esta publicación */">${this._esc(cssContenido)}</textarea>
+        <p class="html-editor-help">Solo se aplica a esta publicación. La vista previa es aislada y no ejecuta scripts.</p>
+        <div class="html-editor-css-acciones">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="validarCssPublicacion" data-pass="el" data-arg0="${id}">Validar CSS</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="previewHtmlPublicacion" data-pass="el" data-arg0="${id}" aria-controls="${id}-preview">Ver como en la web</button>
+        </div>
+        <p id="${id}-css-estado" class="html-editor-estado" data-css-estado aria-live="polite"></p>
+        <div id="${id}-preview" class="html-editor-preview" data-html-preview hidden>
+          <div class="html-editor-preview-head">
+            <span><strong>Vista previa aislada</strong> · sin scripts</span>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarPreviewHtmlPublicacion" data-pass="el">Cerrar</button>
+          </div>
+          <p class="html-editor-preview-nota" data-preview-nota hidden></p>
+          <iframe class="html-editor-preview-frame" title="Vista previa aislada de la publicación" sandbox="" referrerpolicy="no-referrer"></iframe>
+        </div>
+      </div>
     </div>`;
   },
 
@@ -2385,6 +2510,7 @@ const Web = {
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
+      ${this._webFormNavHtml([['web-estado-publicacion', 'Estado'], ['web-titulo', 'Título'], ['web-contenido', 'Descripción'], ['web-cover', 'Portada'], ['web-galeria', 'Galería'], ['web-seo-title', 'SEO']])}
       <p class="web-nota">Ficha pública de <b>${this._esc(origen.nombre || '')}</b>. Los datos de identidad y salud salen de la ficha interna y no se editan aquí; puedes sobrescribir lo que admite override.</p>
       ${this._pendientesHtml(faltan, 'web')}
       <div class="form-row">
@@ -2412,7 +2538,7 @@ const Web = {
         </div>
       </div>
       <div class="form-group"><label for="web-extracto">Extracto</label><textarea id="web-extracto" class="form-input" rows="2" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea></div>
-      ${this._editorHtml('web-contenido', 'Descripción pública *', d.contenido_html, '<p>Texto de la ficha pública...</p>')}
+      ${this._editorHtml('web-contenido', 'Descripción pública *', d.contenido_html, '<p>Texto de la ficha pública...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.', origen.foto || '')}
       ${this._avanzadoIntroHtml()}
 
@@ -2605,6 +2731,7 @@ const Web = {
       estado_publico_modo: txt('web-estado-publico') === 'auto' ? 'auto' : 'manual',
       extracto: txt('web-extracto'),
       contenido_html: v('web-contenido') ? v('web-contenido').value : '',
+      css_publicacion: v('web-contenido-css') ? String(v('web-contenido-css').value || '') : '',
       indexable: checked('web-indexable'),
       listed: checked('web-listed'),
       featured: checked('web-featured'),
@@ -3021,9 +3148,13 @@ const Web = {
     this._webEventoVoluntariadoBase = pub;
     const ev = (pub && (pub.evento || pub.event)) || {};
     const loc = ev.location || {};
-    const hoy = new Date().toISOString().slice(0, 10);
+    const timezone = ev.timezone || 'Europe/Madrid';
+    const hoy = this._hoyEnZonaEvento(timezone);
     const inicio = String(ev.startDate || hoy).slice(0, 10);
     const fin = String(ev.endDate || '').slice(0, 10);
+    const allDay = this._eventoAllDay(ev);
+    const startTime = this._horaEvento(ev.startTime);
+    const endTime = this._horaEvento(ev.endTime);
     const plazas = pub && pub.plazas_voluntarios !== '' && pub.plazas_voluntarios !== undefined && pub.plazas_voluntarios !== null
       ? this._esc(pub.plazas_voluntarios)
       : '';
@@ -3034,8 +3165,23 @@ const Web = {
       <p class="web-form-nivel"><span>Básico</span> ${pub ? 'Datos internos de la convocatoria' : 'Nueva convocatoria interna'}</p>
       <div class="form-group"><label for="wev-titulo">Título *</label><input type="text" id="wev-titulo" class="form-input" value="${this._esc(pub && pub.titulo || '')}" required autocomplete="off"></div>
       <div class="form-row">
-        <div class="form-group"><label for="wev-inicio">Fecha de inicio *</label><input type="date" id="wev-inicio" class="form-input" value="${this._esc(inicio)}" required></div>
-        <div class="form-group"><label for="wev-fin">Fecha de fin</label><input type="date" id="wev-fin" class="form-input" value="${this._esc(fin)}"></div>
+        <div class="form-group"><label for="wev-inicio">Fecha de inicio *</label><input type="date" id="wev-inicio" class="form-input" data-evento-campo="startDate" value="${this._esc(inicio)}" required></div>
+        <div class="form-group"><label for="wev-fin">Fecha de fin</label><input type="date" id="wev-fin" class="form-input" data-evento-campo="endDate" value="${this._esc(fin)}"></div>
+      </div>
+      <div class="web-evento-tiempo">
+        <div class="form-group">
+          <label class="web-evento-check"><input type="checkbox" id="wev-allday" data-evento-campo="allDay" ${allDay ? 'checked' : ''}> Todo el día</label>
+          <p class="web-slug-hint">Marca «Todo el día» para ocultar las horas. El fin del rango es inclusivo.</p>
+        </div>
+        <div class="form-row web-evento-horas" data-evento-horas ${allDay ? 'hidden' : ''}>
+          <div class="form-group"><label for="wev-start-time">Hora de inicio</label><input type="time" id="wev-start-time" class="form-input" data-evento-campo="startTime" value="${this._esc(startTime)}"></div>
+          <div class="form-group"><label for="wev-end-time">Hora de fin</label><input type="time" id="wev-end-time" class="form-input" data-evento-campo="endTime" value="${this._esc(endTime)}"></div>
+        </div>
+        <p class="web-evento-resumen" data-evento-resumen aria-live="polite"></p>
+        <p class="web-evento-aviso" data-evento-aviso aria-live="polite" hidden></p>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="wev-timezone">Zona horaria</label><input type="text" id="wev-timezone" class="form-input" data-evento-campo="timezone" list="wev-timezones" value="${this._esc(timezone)}" placeholder="Europe/Madrid"><datalist id="wev-timezones"><option value="Europe/Madrid"><option value="Atlantic/Canary"><option value="Europe/London"><option value="UTC"></datalist></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label for="wev-lugar">Lugar</label><input type="text" id="wev-lugar" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Ej: Parque de la Amistad"></div>
@@ -3055,6 +3201,7 @@ const Web = {
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
       Dashboard.showFormModal(pub ? 'Editar evento de voluntariado' : 'Nuevo evento de voluntariado', html);
       this._initBorradorFormulario();
+      this._initResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
     }
   },
 
@@ -3069,11 +3216,28 @@ const Web = {
     if (!inicio) { this._snack('Falta la fecha de inicio', 'warning'); fin(); return; }
     const base = this._webEventoVoluntariadoBase || {};
     const eventoSepa = base.evento || base.event || {};
+    const allDay = !!(document.getElementById('wev-allday') || {}).checked;
+    const startTime = allDay ? '' : txt('wev-start-time');
+    const endTime = allDay ? '' : txt('wev-end-time');
+    const timezone = txt('wev-timezone') || 'Europe/Madrid';
+    const finEvento = txt('wev-fin');
+    const check = this._validarEvento({ allDay, startDate: inicio, endDate: finEvento, startTime, endTime, timezone });
+    if (!check.ok) {
+      this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
+      this._snack(check.errores[0], 'warning');
+      fin();
+      return;
+    }
     // Se reenvía la ficha completa: `webUpsertEvento` reconstruye la fila y un
     // payload parcial borraría contenido, media y SEO de una ficha ya publicada.
+    // `sessions` se conserva tal cual: este modal no edita las sesiones.
     const evento = Object.assign({}, eventoSepa, {
+      allDay: allDay,
       startDate: inicio,
-      endDate: txt('wev-fin'),
+      endDate: finEvento,
+      startTime: startTime,
+      endTime: endTime,
+      timezone: timezone,
       location: Object.assign({}, eventoSepa.location || {}, { name: txt('wev-lugar') })
     });
     const media = Object.assign({}, base.media || {});
@@ -3128,6 +3292,681 @@ const Web = {
     }
   },
 
+  /** Navegación por secciones dentro del formulario de publicación. */
+  _webFormNavHtml(items) {
+    return `<nav class="web-form-nav" aria-label="Secciones de la publicación">${(items || []).map(([id, label]) =>
+      `<button type="button" class="web-form-nav-item" data-action="irCampoWeb" data-arg0="${this._esc(id)}">${this._esc(label)}</button>`).join('')}</nav>`;
+  },
+
+  _claveUltimaSeccion(form) {
+    if (!form || !form.dataset) return '';
+    const tipo = String(form.dataset.submit || '');
+    if (!tipo) return '';
+    // La publicación concreta evita que el último campo de una ficha se
+    // aplique a otra distinta al abrir el editor.
+    const id = String(form.dataset.sarg0 || form.dataset.id || '');
+    return 'web-ultima-seccion:' + tipo + (id ? ':' + id : '');
+  },
+
+  _leerUltimaSeccion(clave) {
+    if (!clave) return '';
+    try { return (typeof localStorage !== 'undefined' && localStorage.getItem(clave)) || ''; } catch (e) { return ''; }
+  },
+
+  _guardarUltimaSeccion(clave, id) {
+    if (!clave || !id) return;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(clave, id); } catch (e) {}
+  },
+
+  /** Marca el chip activo y lo deja visible si la barra desborda en móvil. */
+  _activarNavSeccion(nav, id) {
+    if (!nav || !nav.querySelectorAll) return null;
+    let activo = null;
+    Array.from(nav.querySelectorAll('.web-form-nav-item')).forEach(item => {
+      if (item.dataset.arg0 === id) {
+        item.setAttribute('aria-current', 'true');
+        activo = item;
+      } else {
+        item.removeAttribute('aria-current');
+      }
+    });
+    if (activo && nav.scrollWidth > nav.clientWidth && typeof activo.getBoundingClientRect === 'function') {
+      const a = activo.getBoundingClientRect();
+      const n = nav.getBoundingClientRect();
+      if (a.left < n.left || a.right > n.right) nav.scrollLeft += a.left - n.left - 12;
+    }
+    // Resalta también la sección, no solo el chip de la barra.
+    if (typeof document !== 'undefined' && document.getElementById) {
+      const seccion = document.getElementById(id);
+      if (seccion && seccion.classList && seccion.classList.contains('pub-section')) {
+        const form = seccion.closest ? seccion.closest('form') : null;
+        if (form && form.querySelectorAll) {
+          Array.from(form.querySelectorAll('.pub-section')).forEach(s => {
+            if (s !== seccion) s.removeAttribute('data-visible');
+          });
+        }
+        seccion.dataset.visible = 'true';
+      }
+    }
+    return activo;
+  },
+
+  /** Nombre corto que se muestra en la barra de secciones. */
+  _etiquetaNavSeccion(seccion) {
+    if (!seccion) return 'Sección';
+    if (seccion.dataset && seccion.dataset.navLabel) return seccion.dataset.navLabel;
+    const titulo = seccion.querySelector ? seccion.querySelector('.pub-section-title') : null;
+    let texto = String(titulo ? titulo.textContent : 'Sección').replace(/\s+/g, ' ').trim();
+    texto = texto.replace(/\s*\([^)]*\)\s*$/, '').trim();
+    const reglas = [
+      [/^Media extra/i, 'Media'],
+      [/^Datos del evento/i, 'Evento'],
+      [/^Voluntariado/i, 'Voluntariado'],
+      [/^Presentación de la ficha/i, 'Presentación'],
+      [/^Presentación conjunta/i, 'Conjunta'],
+      [/^Ficha/i, 'Ficha'],
+      [/^Miembros/i, 'Miembros'],
+      [/^CTA/i, 'CTA'],
+      [/^SEO/i, 'SEO']
+    ];
+    for (let i = 0; i < reglas.length; i++) {
+      if (reglas[i][0].test(texto)) return reglas[i][1];
+    }
+    return texto || 'Sección';
+  },
+
+  _decorarSeccionPublicacion(seccion) {
+    if (!seccion) return seccion;
+    seccion.tabIndex = -1;
+    if (!seccion.dataset.navLabel) seccion.dataset.navLabel = this._etiquetaNavSeccion(seccion);
+    const head = seccion.querySelector('.pub-section-head');
+    if (head && !head.querySelector('.pub-section-estado')) {
+      const estado = document.createElement('span');
+      estado.className = 'pub-section-estado';
+      estado.dataset.estado = 'opcional';
+      estado.innerHTML = this._estadoHtml('opcional');
+      estado.title = 'Sección opcional';
+      head.appendChild(estado);
+    }
+    return seccion;
+  },
+
+  /** Armazón común de una sección: cabecera, título, estado y cuerpo. */
+  _nuevaSeccionPublicacion(id, tituloHtml, navLabel, requerido) {
+    const section = document.createElement('section');
+    section.className = 'pub-section';
+    section.id = id;
+    if (navLabel) section.dataset.navLabel = navLabel;
+    if (requerido) section.dataset.required = '1';
+
+    const head = document.createElement('div');
+    head.className = 'pub-section-head';
+    const h3 = document.createElement('h3');
+    h3.className = 'pub-section-title';
+    h3.id = id + '-titulo';
+    h3.innerHTML = tituloHtml || 'Más datos';
+    head.appendChild(h3);
+    section.setAttribute('aria-labelledby', h3.id);
+    section.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'pub-section-body';
+    section.appendChild(body);
+    this._decorarSeccionPublicacion(section);
+    return section;
+  },
+
+  _crearSeccionPublicacion(nodos, id, titulo, icono, navLabel, requerido) {
+    if (!nodos || !nodos.length) return null;
+    const ancla = nodos[0];
+    if (!ancla || !ancla.parentNode) return null;
+    const section = this._nuevaSeccionPublicacion(
+      id,
+      (icono ? icono + ' ' : '') + this._esc(titulo),
+      navLabel || titulo,
+      requerido
+    );
+    ancla.parentNode.insertBefore(section, ancla);
+    const body = section.querySelector('.pub-section-body');
+    nodos.forEach(n => body.appendChild(n));
+    return section;
+  },
+
+  _destinosPendientes(form) {
+    const out = new Set();
+    if (!form || !form.querySelectorAll) return out;
+    Array.from(form.querySelectorAll('.web-pendiente-chip[data-arg0]')).forEach(el => {
+      const id = String(el.dataset.arg0 || '');
+      if (!id) return;
+      out.add(id);
+      out.add(id.replace(/-visual$/, ''));
+    });
+    return out;
+  },
+
+  _valorCampoPublicacion(el) {
+    if (!el) return '';
+    if (el.type === 'checkbox' || el.type === 'radio') return el.checked ? '1' : '';
+    if (el.isContentEditable) return String(el.textContent || '').trim();
+    return String(el.value || '').trim();
+  },
+
+  _resolverCampoPendiente(id) {
+    if (!id || typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+    let el = document.getElementById(id);
+    if (!el) return null;
+    if (el.hidden && /-visual$/.test(id)) {
+      const fuente = document.getElementById(id.slice(0, -7));
+      if (fuente) return fuente;
+    }
+    if (el.hidden && !el.isContentEditable) {
+      const visual = document.getElementById(id + '-visual');
+      if (visual) return visual;
+    }
+    return el;
+  },
+
+  _actualizarPendientesFormulario(form) {
+    if (!form || typeof form.querySelector !== 'function') return;
+    const caja = form.querySelector('.web-pendientes');
+    if (!caja) return;
+    let faltan = 0;
+    Array.from(caja.querySelectorAll('.web-pendiente-chip')).forEach(chip => {
+      const el = this._resolverCampoPendiente(chip.dataset.arg0);
+      const resuelto = !!this._valorCampoPublicacion(el);
+      chip.hidden = resuelto;
+      if (!resuelto) faltan += 1;
+    });
+    caja.hidden = faltan === 0;
+  },
+
+  _estadoSeccion(seccion, pendientes) {
+    if (!seccion) return 'opcional';
+    let requerido = seccion.dataset.required === '1';
+    let tiene = false;
+    let falta = false;
+    const obligatorio = el => {
+      if (!el) return false;
+      if (el.required) return true;
+      if (!el.id) return false;
+      const label = seccion.querySelector('label[for="' + String(el.id).replace(/"/g, '\\"') + '"]');
+      return !!(label && /\*/.test(String(label.textContent || '')));
+    };
+    Array.from(seccion.querySelectorAll('input,select,textarea')).forEach(el => {
+      const tipo = String(el.type || '').toLowerCase();
+      if (tipo === 'hidden' || tipo === 'file' || tipo === 'range' || el.hidden || el.disabled) return;
+      if (tipo === 'checkbox' || tipo === 'radio') {
+        if (el.checked) tiene = true;
+        if (obligatorio(el) && !el.checked) falta = true;
+        return;
+      }
+      const valor = String(el.value || '').trim();
+      const requeridoCampo = obligatorio(el);
+      // Un select suele ser configuración con valor por defecto: solo cuenta
+      // como contenido si el campo es obligatorio.
+      if (String(el.tagName || '').toUpperCase() === 'SELECT' && !requeridoCampo) return;
+      if (valor) tiene = true;
+      if (requeridoCampo && !valor) falta = true;
+    });
+    Array.from(seccion.querySelectorAll('[contenteditable="true"]')).forEach(el => {
+      if (el.hidden) return;
+      const valor = String(el.textContent || '').trim();
+      if (valor) tiene = true;
+      const label = el.id ? seccion.querySelector('label[for="' + String(el.id).replace(/"/g, '\\"') + '"]') : null;
+      if (label && /\*/.test(String(label.textContent || '')) && !valor) falta = true;
+    });
+    Array.from(pendientes || []).forEach(id => {
+      const el = this._resolverCampoPendiente(id);
+      if (!el || !seccion.contains || !seccion.contains(el)) return;
+      const valor = this._valorCampoPublicacion(el);
+      if (valor) tiene = true;
+      else falta = true;
+    });
+    // Una sección requerida sin ningún dato no está «pendiente»: está vacía.
+    // «Pendiente» queda para una sección empezada a la que le falta algo.
+    if (falta) return tiene ? 'pendiente' : 'vacia';
+    if (requerido && !tiene) return 'vacia';
+    if (tiene) return 'completa';
+    return 'opcional';
+  },
+
+  _estadoInfo(estado) {
+    const estados = {
+      completa: { texto: 'Completa', icono: 'checkCircle', titulo: 'Sección completa' },
+      pendiente: { texto: 'Pendiente', icono: 'alertTriangle', titulo: 'Falta un dato para publicar' },
+      vacia: { texto: 'Vacía', icono: 'box', titulo: 'Sin datos todavía' },
+      opcional: { texto: 'Opcional', icono: 'info', titulo: 'Sección opcional' }
+    };
+    return estados[estado] || estados.opcional;
+  },
+
+  _estadoHtml(estado) {
+    const info = this._estadoInfo(estado);
+    const icono = (typeof Icons !== 'undefined' && Icons[info.icono]) || '';
+    return `<span class="pub-estado-ico" aria-hidden="true">${icono}</span>${this._esc(info.texto)}`;
+  },
+
+  _pintarEstadoSeccion(seccion, estado) {
+    if (!seccion) return;
+    const info = this._estadoInfo(estado);
+    seccion.dataset.estado = estado;
+    const badge = seccion.querySelector('.pub-section-estado');
+    if (badge) {
+      badge.innerHTML = this._estadoHtml(estado);
+      badge.dataset.estado = estado;
+      badge.title = info.titulo;
+    }
+    const form = seccion.closest ? seccion.closest('form') : null;
+    const nav = form && form.querySelector ? form.querySelector('.web-form-nav') : null;
+    if (!nav) return;
+    const item = Array.from(nav.querySelectorAll('.web-form-nav-item')).find(b => b.dataset.arg0 === seccion.id);
+    if (!item) return;
+    item.dataset.estado = estado;
+    const chipEstado = item.querySelector('.pub-nav-estado');
+    if (chipEstado) {
+      chipEstado.innerHTML = this._estadoHtml(estado);
+      chipEstado.dataset.estado = estado;
+      chipEstado.title = info.titulo;
+    }
+    const label = item.querySelector('.web-form-nav-label');
+    const nombre = label ? label.textContent : (item.dataset.arg0 || 'Sección');
+    item.title = info.titulo;
+    const sufijo = estado === 'pendiente' ? ' (falta un dato)' : estado === 'vacia' ? ' (sin datos)' : '';
+    item.setAttribute('aria-label', nombre + ': ' + info.texto + sufijo);
+  },
+
+  _actualizarEstadosSecciones(form) {
+    if (!form || typeof form.querySelectorAll !== 'function') return;
+    const pendientes = this._destinosPendientes(form);
+    Array.from(form.querySelectorAll('.pub-section')).forEach(seccion => {
+      this._pintarEstadoSeccion(seccion, this._estadoSeccion(seccion, pendientes));
+    });
+    this._actualizarPendientesFormulario(form);
+  },
+
+  _bindEstadosSecciones(form) {
+    if (!form || form.dataset.pubEstadoInit === '1') return;
+    form.dataset.pubEstadoInit = '1';
+    const refrescar = () => this._actualizarEstadosSecciones(form);
+    form.addEventListener('input', refrescar);
+    form.addEventListener('change', refrescar);
+  },
+
+  /** Resalta la sección visible mientras se desplaza el cuerpo del modal. */
+  _initScrollSpyPublicacion(form, nav, inicial) {
+    if (!form || !nav || form.dataset.pubSpyInit === '1') return;
+    form.dataset.pubSpyInit = '1';
+    const secciones = Array.from(form.querySelectorAll('.pub-section'));
+    if (!secciones.length) return;
+    const scroller = (form.closest ? form.closest('.modal-body') : null) || (typeof window !== 'undefined' ? window : null);
+    if (!scroller || !scroller.addEventListener) return;
+    if (this._pubSpy && this._pubSpy.scroller && this._pubSpy.onScroll) {
+      try { this._pubSpy.scroller.removeEventListener('scroll', this._pubSpy.onScroll); } catch (e) {}
+    }
+    let tick = false;
+    this._pubSpyNavUntil = 0;
+    const onScroll = () => {
+      if (!form.isConnected) {
+        try { scroller.removeEventListener('scroll', onScroll); } catch (e) {}
+        return;
+      }
+      if (Date.now() < (this._pubSpyNavUntil || 0)) return;
+      if (tick) return;
+      tick = true;
+      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn => setTimeout(fn, 16));
+      raf(() => {
+        tick = false;
+        const visibles = secciones.filter(s => s.style.display !== 'none' && s.getClientRects && s.getClientRects().length);
+        if (!visibles.length) return;
+        const base = scroller === window ? 0 : scroller.getBoundingClientRect().top;
+        const limite = base + 80;
+        let activa = visibles[0];
+        visibles.forEach(s => { if (s.getBoundingClientRect().top <= limite) activa = s; });
+        if (scroller !== window) {
+          const abajo = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+          if (abajo) activa = visibles[visibles.length - 1];
+        }
+        if (activa) this._activarNavSeccion(nav, activa.id);
+      });
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    this._pubSpy = { scroller, onScroll };
+    if (inicial !== false) {
+      onScroll();
+      // El modal puede estar oculto al preparar el formulario: se recalcula
+      // cuando ya tiene tamaño visible.
+      setTimeout(onScroll, 60);
+    }
+  },
+
+  /**
+   * Convierte los bloques externos del formulario en secciones visibles y
+   * envuelve el contenido para que la barra de secciones quede a la izquierda
+   * en escritorio. No toca los `<details>` internos (recortes, SEO avanzado).
+   */
+  _prepararSeccionesPublicacion(root) {
+    if (!root || typeof root.querySelector !== 'function') return;
+    const form = root.querySelector('form[data-submit="saveWebAnimal"], form[data-submit="saveWebEvento"], form[data-submit="guardarGrupoWeb"]');
+    if (!form || form.dataset.pubSeccionesInit === '1') return;
+
+    const hijos = Array.from(form.children || []);
+    const nav = hijos.find(el => el.classList && el.classList.contains('web-form-nav'));
+    const editor = hijos.find(el => el.classList && el.classList.contains('html-editor-field'));
+    const avanzado = hijos.find(el => el.classList && el.classList.contains('web-avanzado-intro'));
+    const coverInput = form.querySelector('input[id$="-cover"]');
+    let cover = null;
+    if (coverInput) {
+      cover = coverInput;
+      while (cover && cover.parentElement !== form) cover = cover.parentElement;
+    }
+    // Estas piezas fijan el orden Publicación → Contenido → Portada. Si falta
+    // una, el formulario se deja intacto en vez de transformarlo a medias.
+    const iEditor = hijos.indexOf(editor);
+    const iCover = hijos.indexOf(cover);
+    const iAvanzado = hijos.indexOf(avanzado);
+    if (!nav || !editor || !cover || !avanzado) return;
+    if (!(iEditor < iCover && iCover < iAvanzado)) return;
+
+    hijos.filter(el => el.classList && el.classList.contains('detail-collapse')).forEach((bloque, i) => {
+      const details = String(bloque.tagName || '').toUpperCase() === 'DETAILS';
+      const cabecera = details
+        ? Array.from(bloque.children || []).find(el => String(el.tagName || '').toUpperCase() === 'SUMMARY')
+        : bloque.querySelector('.detail-section-title');
+      const cuerpo = Array.from(bloque.children || [])
+        .find(el => el.classList && el.classList.contains('detail-collapse-body'));
+      if (!cuerpo) return;
+      const titulo = cabecera ? cabecera.innerHTML : '';
+      if (!details && cabecera) cabecera.remove();
+      const section = this._nuevaSeccionPublicacion(
+        bloque.id || ('pub-seccion-' + (i + 1)),
+        titulo
+      );
+      const body = section.querySelector('.pub-section-body');
+      while (cuerpo.firstChild) body.appendChild(cuerpo.firstChild);
+      if (bloque.style.display === 'none') section.style.display = 'none';
+      bloque.parentNode.replaceChild(section, bloque);
+    });
+
+    // Agrupa los campos básicos, el editor y la portada en sus secciones.
+    const base = Array.from(form.children || []).filter(el =>
+      el !== nav && !(el.classList && el.classList.contains('pub-section'))
+    );
+    const iEditorBase = base.indexOf(editor);
+    const iCoverBase = base.indexOf(cover);
+    const iAvanzadoBase = base.indexOf(avanzado);
+    const iconos = (typeof Icons !== 'undefined') ? Icons : {};
+    this._crearSeccionPublicacion(
+      base.slice(0, iEditorBase), 'pub-seccion-publicacion', 'Publicación', iconos.fileText || '', 'Publicación', true
+    );
+    this._crearSeccionPublicacion(
+      [editor], 'pub-seccion-contenido', 'Contenido', iconos.pencil || '', 'Contenido', true
+    );
+    this._crearSeccionPublicacion(
+      base.slice(iCoverBase, iAvanzadoBase), 'pub-seccion-portada', 'Portada', iconos.eye || '', 'Portada', false
+    );
+
+    // Barra de secciones + contenido: dos columnas en escritorio, una en móvil.
+    const main = document.createElement('div');
+    main.className = 'pub-form-main';
+    Array.from(form.children || []).forEach(el => { if (el !== nav) main.appendChild(el); });
+    form.appendChild(main);
+
+    const secciones = Array.from(main.querySelectorAll('.pub-section'));
+    nav.innerHTML = '';
+    secciones.forEach(seccion => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'web-form-nav-item';
+      btn.dataset.action = 'irCampoWeb';
+      btn.dataset.arg0 = seccion.id;
+      const label = document.createElement('span');
+      label.className = 'web-form-nav-label';
+      label.textContent = this._etiquetaNavSeccion(seccion);
+      const estado = document.createElement('span');
+      estado.className = 'pub-nav-estado';
+      estado.setAttribute('aria-hidden', 'true');
+      btn.appendChild(label);
+      btn.appendChild(estado);
+      if (seccion.style.display === 'none') btn.hidden = true;
+      nav.appendChild(btn);
+    });
+    this._bindEstadosSecciones(form);
+    this._actualizarEstadosSecciones(form);
+
+    const claveUltima = this._claveUltimaSeccion(form);
+    let ultimo = this._leerUltimaSeccion(claveUltima);
+    let restaurado = false;
+    const items = Array.from(nav.querySelectorAll('.web-form-nav-item'));
+    if (ultimo && !items.some(item => item.dataset.arg0 === ultimo)) {
+      const el = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ultimo) : null;
+      const seccion = el && el.closest ? el.closest('.pub-section') : null;
+      ultimo = seccion ? seccion.id : '';
+    }
+    const activo = ultimo ? items.find(item => item.dataset.arg0 === ultimo) : null;
+    if (activo) {
+      this._activarNavSeccion(nav, ultimo);
+      this._guardarUltimaSeccion(claveUltima, ultimo);
+      restaurado = true;
+    }
+    this._initScrollSpyPublicacion(form, nav, !restaurado);
+    form.dataset.pubSeccionesInit = '1';
+  },
+
+  /** ¿El evento se muestra como todo el día? Sin campos nuevos, los eventos
+   * antiguos sin horas se consideran de día completo. */
+  _eventoAllDay(ev) {
+    const e = ev || {};
+    if (e.allDay === true || e.allDay === 'true') return true;
+    if (e.allDay === false || e.allDay === 'false') return false;
+    return !(e.startTime || e.endTime);
+  },
+
+  /** Hora HH:MM válida; acepta HH:MM:SS y devuelve HH:MM. */
+  _horaEvento(valor) {
+    const m = String(valor === undefined || valor === null ? '' : valor).trim().match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+    return m ? m[1] + ':' + m[2] : '';
+  },
+
+  _zonaHorariaValida(zona) {
+    const z = String(zona || '').trim();
+    if (!z) return true;
+    try { new Intl.DateTimeFormat('es-ES', { timeZone: z }).format(new Date()); return true; } catch (e) { return false; }
+  },
+
+  _hoyEnZonaEvento(zona) {
+    const z = this._zonaHorariaValida(zona) ? (String(zona || '').trim() || 'Europe/Madrid') : 'Europe/Madrid';
+    try {
+      const partes = new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date());
+      const p = {};
+      partes.forEach(x => { p[x.type] = x.value; });
+      if (p.year && p.month && p.day) return p.year + '-' + p.month + '-' + p.day;
+    } catch (e) {}
+    return new Date().toISOString().slice(0, 10);
+  },
+
+  _fechaEventoLarga(iso) {
+    const s = String(iso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+    const d = new Date(s + 'T12:00:00');
+    if (isNaN(d.getTime())) return s;
+    try {
+      const texto = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+      const limpio = texto.replace(/^([^,]+),\s*/, '$1 ');
+      return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+    } catch (e) { return s; }
+  },
+
+  /** Validación pura del evento: errores bloquean; avisos no. */
+  _validarEvento(ev) {
+    const e = ev || {};
+    const errores = [];
+    const avisos = [];
+    const allDay = this._eventoAllDay(e);
+    const inicio = String(e.startDate || '').trim().slice(0, 10);
+    const fin = String(e.endDate || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) errores.push('Indica la fecha de inicio.');
+    if (fin && !/^\d{4}-\d{2}-\d{2}$/.test(fin)) errores.push('La fecha de fin no es válida.');
+    if (fin && /^\d{4}-\d{2}-\d{2}$/.test(fin) && inicio && fin < inicio) {
+      errores.push('La fecha de fin no puede ser anterior a la de inicio.');
+    }
+    if (!allDay) {
+      const horaInicio = this._horaEvento(e.startTime);
+      const horaFin = this._horaEvento(e.endTime);
+      if (!horaInicio) errores.push('Indica la hora de inicio.');
+      if (!horaFin) errores.push('Indica la hora de fin.');
+      if (horaInicio && horaFin && horaFin <= horaInicio) {
+        const mismoDia = !fin || fin === inicio;
+        avisos.push(mismoDia
+          ? 'La hora de fin no es posterior al inicio; el evento termina al día siguiente.'
+          : 'La hora de fin no es posterior al inicio; revisa el horario del último día.');
+      }
+    }
+    const zona = String(e.timezone || 'Europe/Madrid').trim() || 'Europe/Madrid';
+    if (!this._zonaHorariaValida(zona)) errores.push('La zona horaria no es válida (ej: Europe/Madrid).');
+    const hoy = this._hoyEnZonaEvento(zona);
+    if (inicio && /^\d{4}-\d{2}-\d{2}$/.test(inicio) && inicio < hoy) avisos.push('La fecha de inicio ya pasó.');
+    return { ok: errores.length === 0, errores, avisos };
+  },
+
+  /** Resumen legible para el formulario y las fichas. */
+  _resumenEvento(ev) {
+    const e = ev || {};
+    const allDay = this._eventoAllDay(e);
+    const inicio = this._fechaEventoLarga(e.startDate);
+    const fin = this._fechaEventoLarga(e.endDate);
+    if (!inicio) return 'Sin fecha';
+    const rango = fin && fin !== inicio ? inicio + ' – ' + fin : inicio;
+    const detalles = [];
+    if (allDay) detalles.push('Todo el día');
+    else {
+      const hi = this._horaEvento(e.startTime);
+      const hf = this._horaEvento(e.endTime);
+      if (hi || hf) detalles.push((hi || '') + (hi && hf ? '–' : '') + (hf || ''));
+      else detalles.push('Horario pendiente');
+      if (hi && hf && hf <= hi && (!fin || fin === inicio)) detalles.push('termina al día siguiente');
+    }
+    const zona = String(e.timezone || 'Europe/Madrid').trim() || 'Europe/Madrid';
+    if (zona !== 'Europe/Madrid') detalles.push(zona);
+    const texto = [rango].concat(detalles).join(' · ');
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  },
+
+  /** Lee los campos de fecha y hora de un formulario de evento. */
+  _eventoFormulario(form) {
+    if (!form) return {};
+    const leer = campo => {
+      const el = form.querySelector('[data-evento-campo="' + campo + '"]');
+      if (!el) return '';
+      if (el.type === 'checkbox') return !!el.checked;
+      return String(el.value || '').trim();
+    };
+    return {
+      allDay: leer('allDay'),
+      startDate: leer('startDate'),
+      endDate: leer('endDate'),
+      startTime: leer('startTime'),
+      endTime: leer('endTime'),
+      timezone: leer('timezone')
+    };
+  },
+
+  _initResumenEvento(form) {
+    if (!form || form.dataset.eventoResumenInit === '1') return;
+    if (!form.querySelector('[data-evento-campo]')) return;
+    form.dataset.eventoResumenInit = '1';
+    const refrescar = () => this._actualizarResumenEvento(form);
+    form.addEventListener('input', refrescar);
+    form.addEventListener('change', refrescar);
+    refrescar();
+  },
+
+  _actualizarResumenEvento(form) {
+    if (!form) return;
+    const ev = this._eventoFormulario(form);
+    const allDay = this._eventoAllDay(ev);
+    const horas = form.querySelector('[data-evento-horas]');
+    if (horas) horas.hidden = allDay;
+    const check = this._validarEvento(ev);
+    const resumen = form.querySelector('[data-evento-resumen]');
+    if (resumen) resumen.textContent = this._resumenEvento(ev);
+    const aviso = form.querySelector('[data-evento-aviso]');
+    if (!aviso) return;
+    const mensajes = check.errores.length ? check.errores : check.avisos;
+    if (!mensajes.length) {
+      aviso.hidden = true;
+      aviso.textContent = '';
+      aviso.removeAttribute('data-estado');
+      return;
+    }
+    aviso.hidden = false;
+    aviso.dataset.estado = check.errores.length ? 'error' : 'aviso';
+    aviso.textContent = (check.errores.length ? 'Revisa: ' : 'Aviso: ') + mensajes.join(' ');
+  },
+
+  /** Fila editable de una sesión de evento. */
+  _sessionRowHtml(s) {
+    const v = s || {};
+    const fecha = String(v.startDate || '').slice(0, 10);
+    const cap = (v.capacity === 0 || v.capacity) ? String(v.capacity) : '';
+    return `<div class="web-session-row" data-session-row>
+      <div class="web-session-cabecera">
+        <span class="web-session-etiqueta">Sesión</span>
+        <button type="button" class="btn btn-danger btn-sm web-session-quitar" data-action="removeEventSession" data-pass="el">Quitar</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Fecha</label><input type="date" class="form-input" data-session="startDate" value="${this._esc(fecha)}"></div>
+        <div class="form-group"><label>Hora inicio</label><input type="time" class="form-input" data-session="startTime" value="${this._esc(v.startTime || '')}"></div>
+        <div class="form-group"><label>Hora fin</label><input type="time" class="form-input" data-session="endTime" value="${this._esc(v.endTime || '')}"></div>
+        <div class="form-group"><label>Plazas</label><input type="number" min="0" step="1" class="form-input" data-session="capacity" value="${this._esc(cap)}" placeholder="Sin límite"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Título</label><input type="text" class="form-input" data-session="title" value="${this._esc(v.title || '')}" placeholder="Ej: Sesión de mañana"></div>
+        <div class="form-group"><label>Enlace de inscripción</label><input type="text" class="form-input" data-session="registrationUrl" value="${this._esc(v.registrationUrl || '')}" placeholder="https://…"></div>
+      </div>
+    </div>`;
+  },
+
+  _leerSesionesEvento() {
+    const rows = document.querySelectorAll('#we-sessions-list [data-session-row]');
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const val = k => {
+        const el = row.querySelector('[data-session="' + k + '"]');
+        return el ? String(el.value || '').trim() : '';
+      };
+      const cap = val('capacity');
+      const sesion = {
+        startDate: val('startDate'),
+        endDate: val('startDate'),
+        startTime: val('startTime'),
+        endTime: val('endTime'),
+        title: val('title'),
+        capacity: cap === '' ? '' : Number(cap),
+        registrationUrl: val('registrationUrl')
+      };
+      if (sesion.startDate || sesion.title || sesion.startTime) out.push(sesion);
+    }
+    return out;
+  },
+
+  addEventSession() {
+    const list = document.getElementById('we-sessions-list');
+    if (!list) return;
+    const inicio = (document.getElementById('we-start') || {}).value || '';
+    list.insertAdjacentHTML('beforeend', this._sessionRowHtml({ startDate: inicio }));
+    const rows = list.querySelectorAll('[data-session-row]');
+    const row = rows[rows.length - 1];
+    const campo = row && row.querySelector('[data-session="startDate"]');
+    if (campo) campo.focus();
+  },
+
+  removeEventSession(btn) {
+    const row = btn && btn.closest ? btn.closest('[data-session-row]') : null;
+    if (row) row.remove();
+  },
+
   _mostrarFormEvento(d, faltan) {
     const media = d.media || {};
     const seo = d.seo || {};
@@ -3140,13 +3979,20 @@ const Web = {
     const loc = ev.location || {};
     const org = ev.organizer || {};
     const reg = ev.registration || {};
+    const sesiones = Array.isArray(ev.sessions) ? ev.sessions : [];
+    const sesionesHtml = sesiones.map(s => this._sessionRowHtml(s)).join('');
     const cta = d.cta || {};
-    const hoy = new Date().toISOString().slice(0, 10);
+    const allDay = this._eventoAllDay(ev);
+    const startTime = this._horaEvento(ev.startTime);
+    const endTime = this._horaEvento(ev.endTime);
+    const timezone = ev.timezone || 'Europe/Madrid';
+    const hoy = this._hoyEnZonaEvento(timezone);
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
     const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(d.id || '')}">
       <input type="hidden" id="we-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
+      ${this._webFormNavHtml([['we-estado', 'Estado'], ['we-titulo', 'Título'], ['we-contenido', 'Contenido'], ['we-cover', 'Portada'], ['we-galeria', 'Galería'], ['we-sessions', 'Sesiones'], ['we-seo-title', 'SEO']])}
       ${this._pendientesHtml(faltan || [], 'we')}
       <div class="form-row">
         <div class="form-group"><label for="we-tipo">Tipo de contenido *</label>
@@ -3168,7 +4014,7 @@ const Web = {
         <div class="form-group"><label for="we-estado-publico">Estado público</label><input type="text" id="we-estado-publico" class="form-input" value="${this._esc(d.estado_publico || (d.tipo === 'historia' ? 'publicado' : 'programado'))}" placeholder="programado / activo / finalizado"></div>
       </div>
       <div class="form-group"><label for="we-extracto">Extracto</label><textarea id="we-extracto" class="form-input" rows="2">${this._esc(d.extracto || '')}</textarea></div>
-      ${this._editorHtml('we-contenido', 'Contenido *', d.contenido_html, '<p>Cuenta la historia, el evento o la novedad...</p>')}
+      ${this._editorHtml('we-contenido', 'Contenido *', d.contenido_html, '<p>Cuenta la historia, el evento o la novedad...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('we', cover, d.id, 'si está vacía, no se añade una portada nueva.')}
       ${this._avanzadoIntroHtml()}
 
@@ -3189,11 +4035,29 @@ const Web = {
         <div class="detail-collapse-body">
           <div class="form-row">
             <div class="form-group"><label for="we-kind">Modalidad / tipo</label><input type="text" id="we-kind" class="form-input" value="${this._esc(ev.kind || '')}" placeholder="jornada, mercadillo, puertas abiertas"></div>
-            <div class="form-group"><label for="we-timezone">Zona horaria</label><input type="text" id="we-timezone" class="form-input" value="${this._esc(ev.timezone || 'Europe/Madrid')}"></div>
+            <div class="form-group"><label for="we-timezone">Zona horaria</label><input type="text" id="we-timezone" class="form-input" data-evento-campo="timezone" list="we-timezones" value="${this._esc(timezone)}" placeholder="Europe/Madrid"><datalist id="we-timezones"><option value="Europe/Madrid"><option value="Atlantic/Canary"><option value="Europe/London"><option value="UTC"></datalist><p class="web-slug-hint">Por defecto Europe/Madrid. Se muestra en la ficha solo si es otra.</p></div>
           </div>
           <div class="form-row">
-            <div class="form-group"><label for="we-start">Inicio</label><input type="date" id="we-start" class="form-input" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
-            <div class="form-group"><label for="we-end">Fin</label><input type="date" id="we-end" class="form-input" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
+            <div class="form-group"><label for="we-start">Inicio</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
+            <div class="form-group"><label for="we-end">Fin</label><input type="date" id="we-end" class="form-input" data-evento-campo="endDate" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
+          </div>
+          <div class="web-evento-tiempo">
+            <div class="form-group">
+              <label class="web-evento-check"><input type="checkbox" id="we-allday" data-evento-campo="allDay" ${allDay ? 'checked' : ''}> Todo el día</label>
+              <p class="web-slug-hint">Marca «Todo el día» para ocultar las horas. El fin del rango es inclusivo.</p>
+            </div>
+            <div class="form-row web-evento-horas" data-evento-horas ${allDay ? 'hidden' : ''}>
+              <div class="form-group"><label for="we-start-time">Hora de inicio</label><input type="time" id="we-start-time" class="form-input" data-evento-campo="startTime" value="${this._esc(startTime)}"></div>
+              <div class="form-group"><label for="we-end-time">Hora de fin</label><input type="time" id="we-end-time" class="form-input" data-evento-campo="endTime" value="${this._esc(endTime)}"></div>
+            </div>
+            <p class="web-evento-resumen" data-evento-resumen aria-live="polite"></p>
+            <p class="web-evento-aviso" data-evento-aviso aria-live="polite" hidden></p>
+          </div>
+          <div class="form-group web-sessions" id="we-sessions" tabindex="-1">
+            <label>Sesiones</label>
+            <div id="we-sessions-list" data-sessions-list>${sesionesHtml}</div>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="addEventSession">Añadir sesión</button>
+            <p class="web-slug-hint">Cada sesión puede tener su fecha, hora, plazas y enlace. El inicio y fin de arriba son el rango general.</p>
           </div>
           <div class="form-row">
             <div class="form-group"><label for="we-loc-name">Lugar</label><input type="text" id="we-loc-name" class="form-input" value="${this._esc(loc.name || '')}"></div>
@@ -3272,6 +4136,7 @@ const Web = {
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((d.tipo === 'historia' ? 'Historia web' : 'Evento web') + (d.id ? '' : ' · nueva'), html);
     this._initBorradorFormulario();
     this._pintarMediaFormulario('we');
+    this._initResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
   },
 
   async _propagarMediaAFicha(animalId, datos, res) {
@@ -3300,6 +4165,7 @@ const Web = {
     const checked = id => !!(v(id) && v(id).checked);
     const alt = txt('we-cover-alt') || txt('we-titulo');
     const tipo = txt('we-tipo') === 'historia' ? 'historia' : 'evento';
+    const allDay = checked('we-allday');
     this._mediaIgnorados = 0;
     const norm = (valor, t) => {
       const url = this.normalizarMediaUrl(valor, t);
@@ -3324,6 +4190,7 @@ const Web = {
       estado_publico: txt('we-estado-publico'),
       extracto: txt('we-extracto'),
       contenido_html: v('we-contenido') ? v('we-contenido').value : '',
+      css_publicacion: v('we-contenido-css') ? String(v('we-contenido-css').value || '') : '',
       indexable: checked('we-indexable'),
       listed: checked('we-listed'),
       featured: checked('we-featured'),
@@ -3340,13 +4207,17 @@ const Web = {
       },
       event: {
         kind: txt('we-kind'),
+        allDay,
         startDate: txt('we-start'),
         endDate: txt('we-end'),
-        timezone: txt('we-timezone'),
+        startTime: allDay ? '' : txt('we-start-time'),
+        endTime: allDay ? '' : txt('we-end-time'),
+        timezone: txt('we-timezone') || 'Europe/Madrid',
         location: { name: txt('we-loc-name'), address: txt('we-loc-address'), city: txt('we-loc-city'), onlineUrl: txt('we-loc-online') },
         organizer: { name: txt('we-org-name'), contactEmail: txt('we-org-email'), phone: txt('we-org-phone') },
         audience: this.parseLista(txt('we-audience')),
-        registration: { required: checked('we-reg-required'), url: txt('we-reg-url'), label: txt('we-reg-label') }
+        registration: { required: checked('we-reg-required'), url: txt('we-reg-url'), label: txt('we-reg-label') },
+        sessions: this._leerSesionesEvento()
       },
       // Convocatoria de voluntariado (solo eventos). El backend conserva los
       // campos previos si no se envían, pero aquí viajan siempre para que el
@@ -3368,6 +4239,13 @@ const Web = {
     const datos = this._leerFormEvento();
     const ignorados = this._mediaIgnorados;
     if (!datos.titulo) { this._snack('Falta el título', 'warning'); fin(); return; }
+    const check = this._validarEvento(datos.event);
+    if (!check.ok) {
+      this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
+      this._snack(check.errores[0], 'warning');
+      fin();
+      return;
+    }
     try {
       const res = await API.saveWebEvento({ id: id || undefined, ...datos });
       fin();
@@ -3469,6 +4347,7 @@ const Web = {
     const html = `<form data-submit="guardarGrupoWeb" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="wg-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
+      ${this._webFormNavHtml([['wg-estado', 'Estado'], ['wg-titulo', 'Título'], ['wg-contenido', 'Descripción'], ['wg-cover', 'Portada'], ['wg-galeria', 'Galería'], ['wg-seo-title', 'SEO']])}
       <p class="web-nota">Ficha pública del grupo <b>${this._esc(origen.nombre || d.titulo || '')}</b> · ${Number(origen.miembros_count) || miembros.length} miembro${(Number(origen.miembros_count) || miembros.length) === 1 ? '' : 's'}. Los datos de cada animal salen de su ficha interna y aquí solo se edita la presentación conjunta.</p>
       ${this._pendientesHtml(faltan, 'wg')}
       <div class="form-row">
@@ -3496,7 +4375,7 @@ const Web = {
         </div>
       </div>
       <div class="form-group"><label for="wg-extracto">Extracto</label><textarea id="wg-extracto" class="form-input" rows="2" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea></div>
-      ${this._editorHtml('wg-contenido', 'Descripción pública *', d.contenido_html, '<p>Historia del grupo, cómo son y qué buscan...</p>')}
+      ${this._editorHtml('wg-contenido', 'Descripción pública *', d.contenido_html, '<p>Historia del grupo, cómo son y qué buscan...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('wg', cover, d.id, 'si está vacía se usa la primera foto disponible de los miembros.', respaldoGrupo, 'la primera foto disponible de los miembros')}
       ${this._avanzadoIntroHtml()}
 
@@ -3630,6 +4509,7 @@ const Web = {
       estado_publico_modo: txt('wg-estado-publico') === 'auto' ? 'auto' : 'manual',
       extracto: txt('wg-extracto'),
       contenido_html: v('wg-contenido') ? v('wg-contenido').value : '',
+      css_publicacion: v('wg-contenido-css') ? String(v('wg-contenido-css').value || '') : '',
       indexable: checked('wg-indexable'),
       listed: checked('wg-listed'),
       featured: checked('wg-featured'),
@@ -4110,16 +4990,11 @@ const Web = {
   },
 
   onChangeTipo(valor) {
-    const det = document.querySelector('#form-body #we-event-details') || document.querySelector('#form-body details.detail-collapse');
-    if (det) {
-      if (valor === 'historia') det.removeAttribute('open');
-      else det.setAttribute('open', '');
-    }
     const vol = document.getElementById('we-voluntariado-details');
-    if (vol) {
-      vol.style.display = valor === 'historia' ? 'none' : '';
-      if (valor === 'historia') vol.removeAttribute('open');
-    }
+    if (!vol) return;
+    vol.style.display = valor === 'historia' ? 'none' : '';
+    const navItem = document.querySelector('#form-body .web-form-nav-item[data-arg0="we-voluntariado-details"]');
+    if (navItem) navItem.hidden = valor === 'historia';
   }
 };
 

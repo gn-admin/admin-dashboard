@@ -1,7 +1,7 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-11. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-12. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 ## Estado en una frase
 
@@ -1017,3 +1017,89 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Producción:** `CACHE_NAME` **v691**.
 
 - **Push y voluntariado (v702):** `src/sw.js` reescribe a la base del gestor cualquier enlace de notificación que apunte a otro origen (evita que se abra gruponebak.net). `apps-script/Voluntarios.gs` usa `https://www.gruponebak.net` por defecto para el enlace de curso/compromiso. `CACHE_NAME` **v702**.
+
+## 2026-12-12 — Publicaciones: HTML/CSS, media de Drive, sesiones y barra de secciones (v705)
+
+- **HTML/CSS:** `class` permitido en la lista blanca; `css_publicacion` en lectura y constructores; `webSanearCss` con ámbito `.pub-<slug>`, bloqueo de `@import`, `@font-face`, `@keyframes`, `position:fixed` y `url()` no https. El CSS solo viaja en detalle, vista previa y prerender. Editor con campo CSS y extracción del `<style>` al pegar un HTML completo.
+- **Media y recorte:** `web-media-leer` (POST, admin/coordinación) devuelve una imagen de Drive en base64 (solo `image/*`, máx. 10 MB). El recorte de portada y galería lo usa cuando la URL es de Drive; la copia sale en JPEG, máx. 1200 px y calidad 0,92.
+- **Eventos con sesiones:** `sessions[]` con fecha, horas, título, plazas, enlace y nota; valida horas (`HH:MM` o `HH:MM:SS`), URLs seguras y límite de 30. Formulario con filas de sesión y botones Añadir/Quitar; la ficha pública pinta la lista.
+- **UX del modal:** barra sticky de secciones en los formularios de animal, evento y grupo; abre el acordeón y lleva al campo. En evento incluye «Sesiones». En móvil se desplaza en horizontal y no muestra barra de scroll.
+- **Corregido en la prueba:** el botón «Quitar» no recibía el elemento porque faltaba `data-pass="el"`; la fila de sesión se compactó con cabecera y el botón arriba a la derecha.
+- **Comprobado en Chromium local** con un banco que usa el código real y `Dashboard`/`API` simulados: 25 comprobaciones en verde (barra, foco, acordeón, alta/edición/borrado de sesiones, lectura del formulario, lectura de Drive, recorte JPEG y URL final). Sin errores de consola. El recorte se probó con una imagen simulada, no con Drive real.
+- **Pruebas:** `npm test` 1960, 1954 pasan, 6 omitidas, 0 fallan; `npm run build` correcto.
+- **Producción:** pendiente subir `Code.gs`, `WebPublicaciones.gs` y `SyncComun.gs` a Apps Script y desplegar el frontend. Sin commit ni push.
+
+## 2026-12-12 — Recorte de portada: una respuesta tardía de Drive no pisa el editor
+
+- **La carrera:** `abrirAjustePortadaWeb` pedía la imagen de Drive y, al volver, escribía en `_portadaAjuste` y abría el editor. Si se cerraba mientras esperaba, `_portadaAjuste` era `null` y la respuesta rompía el recorte. Si se abría otra imagen, la respuesta vieja pisaba la nueva.
+- **Arreglo:** cada apertura crea un objeto de estado nuevo y guarda una referencia local. La respuesta solo se aplica si `_portadaAjuste` sigue siendo ese objeto y el editor sigue en el documento (`isConnected !== false`). Cerrar anula el estado; abrir otra imagen lo sustituye. Así una respuesta vieja no toca la foto, no pinta la vista previa y no vuelve a abrir el editor.
+- **Prueba:** tres casos en `tests/web.test.js` con respuestas diferidas: cerrar mientras llega la imagen; cerrar + abrir otra + resolver primero la vieja; y cerrar el formulario + abrir otro (el editor viejo sale del DOM). Comprueban que no hay excepción, que el editor correcto sigue cerrado y que la imagen vieja no entra en el formulario nuevo.
+- **Resultado:** `npm test` 1963, 1957 pasan, 6 omitidas, 0 fallan; build correcto. Sin subir `.gs` ni desplegar.
+
+## 2026-12-12 — Media P0: EXIF, transparencia y canvas grande (v705)
+
+- **EXIF:** `CropUtils.cargarImagen` usa `fetch` + `createImageBitmap(blob, { imageOrientation: 'from-image' })`. Si el navegador no lo soporta o falla CORS, vuelve a `Image`, que ya respeta la orientación en navegadores modernos.
+- **Canvas grande:** antes de recortar, la fuente se reduce a 4096 px de lado con un canvas intermedio. Así iOS no recibe una imagen enorme.
+- **Transparencia:** `recortarCanvas` acepta `formato: 'auto'`. Si la imagen tiene algún píxel con alfa, no rellena de blanco y devuelve PNG; si no, JPEG con fondo blanco. La portada web usa `auto`; el cartel sigue en JPEG por defecto.
+- **Subida:** `aplicarAjustePortadaWeb` deduce `image/png` o `image/jpeg` del data URL y usa `.png` o `.jpg` en el nombre.
+- **Otros llamadores:** `_downscaleImage` dibuja `img.fuente || img` y cierra el bitmap al terminar.
+- **Pruebas:** unitarias de PNG/JPEG, orientación EXIF y reducción a 4096; prueba de subida PNG con MIME y extensión. Banco en Chromium con una imagen de datos: 4/4 (ImageBitmap, PNG con alfa, JPEG sin alfa). `npm test` 1968, 1962 pasan, 6 omitidas, 0 fallan; build correcto.
+- **Producción:** sin cambios en `.gs`; el frontend sigue pendiente de despliegue.
+
+## 2026-12-12 — UX modal publicaciones: secciones, sidebar y memoria (v706)
+
+- **Secciones:** `Web._prepararSeccionesPublicacion` convierte los `.detail-collapse` externos de los formularios de animal, evento y grupo en `<section class="pub-section">` con título y `aria-labelledby`. Los `<details>` internos (recorte, SEO avanzado) se mantienen.
+- **Escritorio:** el formulario se envuelve en `.pub-form-main`; la barra de secciones queda en una columna sticky a la izquierda. En móvil/tablet sigue como chips horizontales con scroll.
+- **Última sección:** al pulsar un chip se guarda en `localStorage` con la clave `web-ultima-seccion:<save>:<publicación>`; al abrir la misma publicación se restaura el chip activo y se centra si la barra desborda. No se hace scroll automático para no abrir el teclado en móvil.
+- **Estado visual:** chip activo con `aria-current`; punto naranja y aviso accesible en los chips con datos pendientes de `_pendientesHtml`.
+- **Barra de acciones:** ya era sticky; se mantiene dentro de la columna de contenido en escritorio.
+- **Pruebas:** unitarias de clave por publicación y de `onChangeTipo` con secciones. Navegador real con Playwright: formulario real de evento con 6 secciones, 0 acordeones externos, 1 interno, 7 chips, sin desbordamiento a 1280 y 390 px, sticky al hacer scroll, clic y restauración de la última sección. `npm test` 1971, 1965 pasan, 6 omitidas, 0 fallan; build correcto.
+- **Pendiente:** estado completo/pendiente por sección, scrollspy, confirmación al cerrar con cambios y vista previa (P1). Sin cambios de backend.
+
+## 2026-12-12 — Barra de secciones reales, estado y scrollspy (v707)
+
+- **Secciones reales:** `_prepararSeccionesPublicacion` crea las secciones Publicación, Contenido y Portada, convierte los bloques externos y reconstruye la barra desde las secciones (no desde los campos). Etiquetas cortas: Publicación, Contenido, Portada, Media, Evento, Voluntariado, Ficha/Presentación/Conjunta, CTA y SEO.
+- **Estado por sección:** cada sección calcula Completa, Pendiente u Opcional con sus campos actuales y los avisos de `faltan`. Los chips de «Para publicar faltan» se ocultan cuando su campo ya tiene valor; la caja desaparece si no falta nada. El estado se actualiza en `input`/`change` y al restaurar un borrador.
+- **Scrollspy:** la sección visible se marca según el scroll del cuerpo del modal; se pausa durante el desplazamiento suave de un clic para no parpadear. La última sección se guarda por publicación y se restaura; también migra claves antiguas de campo a sección.
+- **Borradores:** el banner se inserta dentro de `.pub-form-main` (no rompe la rejilla); la restauración refresca estados. Probado el autoguardado real y la restauración.
+- **Guardado:** `_serializarFormulario` y `_leerFormEvento` conservan todos los campos y sesiones tras moverlos a secciones.
+- **Pruebas:** formularios reales de animal, evento y grupo sin errores; 9/8/9 secciones; 1280 y 390 sin desbordamiento; scrollspy arriba/medio/fondo; modo código del editor; borrador autoguardado y restaurado. `npm test` 1974, 1968 pasan, 6 omitidas, 0 fallan; build correcto.
+- **Pendiente:** confirmación al cerrar con cambios, vista previa aislada, modo Todo y validación CSS (P1).
+
+## 2026-12-12 — Cuatro estados por sección, iconos y sección visible (v708)
+
+- **Estados:** Completa (tiene datos y nada obligatorio falta), Pendiente (empezada con un dato obligatorio o pendiente sin resolver), Vacía (sección obligatoria sin ningún dato) y Opcional (sección no obligatoria sin datos). Se aplican en la cabecera de cada sección y en su chip de la barra.
+- **Icono y texto:** cada estado lleva icono (`checkCircle`, `alertTriangle`, `box`, `info`) y texto; no depende solo del color. El `aria-label` del chip incluye el estado y el aviso.
+- **Sección visible:** el scrollspy marca el chip activo y añade `data-visible="true"` a la sección, con borde y sombra. Se probó el cambio al hacer scroll hasta Portada.
+- **Barra:** el ancho de escritorio pasa a 240 px para que «Publicación», «Voluntariado» y «Presentación» no se recorten con el estado al lado.
+- **Prueba real de evento:** 9 secciones; estados iniciales Pendiente (Publicación), Vacía (Contenido), Opcional (Portada) y Completa (Evento), entre otros. Iconos y texto en las 9 cabeceras y chips. Al rellenar el slug, Publicación pasa a Completa. Sin errores de página; 1024, 1280 y 390 sin desbordamiento ni etiquetas truncadas.
+- **Tests:** `npm test` 1975, 1969 pasan, 6 omitidas, 0 fallan; build final correcto.
+
+## 2026-12-12 — Transformador de secciones simplificado (v709)
+
+- **Solo tres formularios:** el selector se limita a `saveWebAnimal`, `saveWebEvento` y `guardarGrupoWeb`. La convocatoria interna de voluntariado ya no entra en el transformador.
+- **Validación previa:** antes de tocar el DOM se exigen barra, editor, portada y separador avanzado, en ese orden. Si falta algo, el formulario queda intacto.
+- **Menos duplicación y casos:** `_nuevaSeccionPublicacion` crea la cabecera y el cuerpo comunes; se eliminan el fallback sin editor, `Math.max` de portada, `data-pub-seccion`, `yaEnvuelto`, el cuerpo alternativo de los bloques, el ajuste de `<details>` en `onChangeTipo` y la resolución de chips por ID de campo.
+- **Verificado con los tres formularios reales:** animal 8 secciones, evento 9, grupo 9; 0 bloques externos; 2/1/1 `<details>` internos conservados. Campos antes/después: 74/74, 66/66, 57/57. `data-submit` y `data-sarg0` no cambian.
+- **Guardado:** los tres handlers envían título, slug y contenido correctos; evento conserva 1 sesión. El borrador de evento se guarda, muestra el banner dentro de `pub-form-main` y se restaura. La última sección guardada con un ID de campo antiguo migra a `pub-seccion-publicacion`.
+- **Cambio de tipo de evento:** Voluntariado se oculta y su chip desaparece; al volver a evento reaparecen. La convocatoria interna no se transforma.
+- **Tests:** `npm test` 1975, 1969 pasan, 6 omitidas, 0 fallan; build correcto.
+
+## 2026-12-12 — Lote HTML: validación de CSS y vista previa aislada (v710)
+
+- **Validación:** `Web._validarCssPublicacion` devuelve `{ valido, vacio, avisos, css }`, limpia lo mismo que el backend (`@import`, `@font-face`, `@keyframes`, `expression()`, `javascript:`, `behavior`, `position: fixed`, `url()` no https y `</style>`) y avisa de llaves desbalanceadas y del límite de 100.000 caracteres. No bloquea el guardado.
+- **Ámbito:** `Web._cssConAmbito` prefija selectores, convierte `html`/`body`/`:root` al contenedor, conserva `@media` y descarta otras @reglas. El iframe usa `.pub-preview-html`.
+- **Editor:** el bloque CSS tiene «Validar CSS» y «Ver como en la web», estado `aria-live` y panel de vista previa. Valida al abrir, al escribir, con el botón y antes de guardar.
+- **Vista previa:** `iframe sandbox=""` con `srcdoc` y `referrerpolicy="no-referrer"`; se quitan scripts, formularios, `iframe` y atributos `on*`/`javascript:`. Un HTML completo se normaliza, se muestra solo el body y su `<style>` pasa al CSS.
+- **Verificación real:** animal, evento y grupo abren el editor; sandbox vacío, sin scripts, color CSS con ámbito dentro del iframe, avisos de `@import`/`position: fixed`, cierre correcto y sin errores de consola. A 390 px no hay desbordamiento horizontal. Comprobado con la CSP real de `index.html`: `srcdoc` carga sin errores; no hizo falta cambiarla.
+- **Tests:** `npm test` 1978 (1972 pasan, 6 omitidas, 0 fallan); `npm run build` correcto. Sin commit ni despliegue.
+
+## 2026-12-12 — Eventos: todo el día, horas, zona y resumen (v711)
+
+- **Campos aditivos:** `event.allDay`, `event.startTime`, `event.endTime` y `event.timezone`. `startDate`/`endDate` se mantienen. Los eventos antiguos sin horas se leen como todo el día; con horas, como evento con horario.
+- **Formularios:** ficha web del evento y alta/edición de Voluntarios · Eventos tienen «Todo el día», horas de inicio/fin, zona horaria (Europe/Madrid por defecto) y resumen en vivo. El resumen muestra rango, «Todo el día» u horario y zona si no es la de Madrid.
+- **Validación:** bloquea fecha de inicio ausente, fin anterior al inicio y horas ausentes cuando no es todo el día; avisa de fecha pasada y de fin nocturno (hora fin ≤ inicio) sin bloquear. Valida la zona IANA.
+- **Backend y público:** `webBloqueEvento` normaliza los campos; la ficha pública y las tarjetas muestran «Todo el día» u horario. La zona solo se muestra si no es Europe/Madrid.
+- **Sesiones:** sin cambios en el editor, la lectura o el contrato de `sessions`. Al guardar se conservan sus fechas, horas, plazas y enlaces; probado en los dos formularios.
+- **Verificación real:** navegador con los dos modales; guardado de un evento con horas y de otro todo el día, sesión intacta, avisos y errores; 390 px sin desbordamiento y sin errores de página. `tests/web-eventos.test.js` cubre backend y ficha pública.
+- **Tests:** `npm test` 1985 (1979 pasan, 6 omitidas, 0 fallan); `npm run build` correcto. `CACHE_NAME` **v711**. Sin commit ni despliegue.

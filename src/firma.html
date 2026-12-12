@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0F5F31">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' https://script.google.com https://script.googleusercontent.com;
+    style-src 'self' 'unsafe-inline';
+    img-src 'self' data: https:;
+    font-src 'self' data:;
+    connect-src 'self' https://script.google.com https://script.googleusercontent.com;
+    frame-src 'self' data: blob:;
+    base-uri 'self';
+    form-action 'self';
+    object-src 'none';
+  ">
+  <title>Firma de contrato · Grupo Nebak</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="assets/icons/logo-nebak.jpg">
+  <link rel="stylesheet" href="css/firma.css">
+</head>
+<body>
+  <a class="skip" href="#firma-main">Saltar al contenido</a>
+  <header class="top">
+    <a class="brand" href="publico.html">
+      <img src="assets/icons/logo-nebak.jpg" alt="Grupo Nebak" width="42" height="42">
+      <span><strong>Grupo Nebak</strong><small>Firma de contrato de adopción</small></span>
+    </a>
+  </header>
+
+  <main id="firma-main" class="wrap" aria-live="polite">
+    <section id="paso-verificar" class="card">
+      <h1>Verifica tu identidad</h1>
+      <p class="lead">Introduce los datos del contrato y el código que te hemos enviado por email.</p>
+      <form id="form-verificar" novalidate>
+        <label for="dni">DNI / NIE</label>
+        <input id="dni" name="dni" type="text" autocomplete="off" required placeholder="12345678A">
+        <label for="email">Email del contrato</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com">
+        <label for="otp">Código de verificación</label>
+        <input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" placeholder="000000">
+        <p class="error" id="error-verificar" role="alert" hidden></p>
+        <button type="submit" class="btn primary" id="btn-verificar">Verificar</button>
+      </form>
+      <p class="hint">El enlace caduca a las 24 horas. Si caduca, pide uno nuevo a Grupo Nebak.</p>
+    </section>
+
+    <section id="paso-firmar" class="card" hidden>
+      <div class="step-head">
+        <div>
+          <h1>Revisa y firma</h1>
+          <p class="lead">Comprueba que los datos son correctos. Después firma en el recuadro.</p>
+        </div>
+        <button type="button" class="btn ghost" id="btn-recargar">Actualizar vista</button>
+      </div>
+      <div class="doc-wrap">
+        <iframe id="firma-preview" title="Contrato de adopción" sandbox="allow-same-origin"></iframe>
+      </div>
+      <div class="firma-pad is-empty" id="firma-pad">
+        <div class="firma-head">
+          <span>Firma del adoptante *</span>
+          <button type="button" class="btn ghost sm" id="btn-limpiar">Limpiar</button>
+        </div>
+        <div class="firma-lienzo">
+          <canvas id="firma-canvas" width="640" height="260" touch-action="none" aria-label="Firma del adoptante"></canvas>
+          <span class="firma-hint" aria-hidden="true">Firma aquí con el dedo o el ratón</span>
+        </div>
+        <p class="hint">La firma se colocará en el contrato. Si te equivocas, pulsa «Limpiar».</p>
+      </div>
+      <p class="error" id="error-firmar" role="alert" hidden></p>
+      <button type="button" class="btn primary" id="btn-firmar">Firmar y enviar contrato</button>
+    </section>
+
+    <section id="paso-hecho" class="card done" hidden>
+      <h1>Contrato firmado</h1>
+      <p class="lead">Hemos guardado tu contrato firmado. Te hemos enviado una confirmación por email.</p>
+      <p class="hint">Si necesitas corregir algo, responde al correo de Grupo Nebak.</p>
+    </section>
+  </main>
+
+  <footer class="foot">Grupo Nebak · Documento privado. No compartas este enlace.</footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/contrato-textos.js"></script>
+  <script src="js/contrato-modelo.js"></script>
+  <script src="js/pdf-export.js"></script>
+  <script src="js/firma.js"></script>
+</body>
+</html>

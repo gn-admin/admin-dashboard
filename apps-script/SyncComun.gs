@@ -85,6 +85,7 @@ var DATA_ENDPOINTS_EXCLUIDOS = {
   'upload-foto-animal': 1,
   'upload-documento': 1,
   'upload-contrato-pdf': 1,
+  'web-media-leer': 1,
   // Genera un PDF en Drive pero no escribe en ninguna hoja: no mueve versiones.
   'cartel-adopcion': 1,
   // Solo mide el marco de la plantilla: no escribe.
@@ -115,6 +116,7 @@ var DATA_DOMINIOS_POR_ENDPOINT = {
   'update-historial-fase-adopcion': ['historial'],
   'delete-historial-fase-adopcion': ['historial'],
   'contratos': ['contratos'],
+  'contrato-firma-iniciar': ['contratos'],
   'update-contrato': ['contratos'],
   'delete-contrato': ['contratos'],
   'acogidas': ['acogidas'],
@@ -188,12 +190,12 @@ var DATA_POST_ENDPOINTS = [
   'upload-contrato-pdf', 'cartel-adopcion', 'cartel-marco', 'delete-animal', 'delete-familia',
   'delete-adopcion', 'delete-socio', 'delete-blacklist', 'delete-candidatura',
   'delete-grupo', 'delete-acogida', 'delete-apadrinamiento', 'delete-contrato',
-  'send-contrato-email', 'contrato-pdf-preview', 'delete-gasto',
+  'send-contrato-email', 'contrato-pdf-preview', 'contrato-firma-iniciar', 'delete-gasto',
   'delete-recordatorio', 'delete-donacion', 'delete-seguimiento',
   'delete-historial-fase-adopcion', 'delete-documento', 'delete-inventario',
   'reset-datos', 'push-subscribe', 'push-unsubscribe', 'estados', 'notas',
   'web-animales', 'web-animales-estado', 'web-grupos', 'web-grupos-estado',
-  'web-eventos', 'web-eventos-estado', 'web-media-subir', 'web-media-eliminar',
+  'web-eventos', 'web-eventos-estado', 'web-media-subir', 'web-media-eliminar', 'web-media-leer',
   'web-deploy', 'web-deploy-acogida', 'web-deploy-estado', 'web-deploy-cuerpo'
 ];
 
