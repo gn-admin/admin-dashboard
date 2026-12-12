@@ -4,6 +4,19 @@
 > Última actualización: 2026-12-12. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-12 - Fase E: asistencia por sesión con QR
+
+- **Sesiones con id:** `Web._sessionRowHtml` guarda un `data-session="id"` oculto; `_leerSesionesEvento` lo devuelve y `addEventSession` genera uno nuevo. Las fichas antiguas usan el orden (`s1`, `s2`...) y lo persisten al guardar. `webBloqueEvento` añade el mismo `id` por orden si falta.
+- **Backend:** `VoluntarioActividades` añade la columna `sesion_id` al final (aditiva); valida que la sesión pertenezca al evento; dedupe por voluntario + evento + sesión; el primer check-in de una sesión reutiliza la preinscripción (`inscrito` sin sesión); dos sesiones del mismo evento son dos asistencias. `Asignar` detecta cualquier registro del evento para no duplicar la preinscripción.
+- **QR:** el modal muestra un selector de sesión cuando el evento las tiene; por defecto elige la sesión en curso, la siguiente del día o la primera. El registro envía `sesion_id`.
+- **Manual:** el formulario de asistencia muestra el mismo selector y envía `sesion_id`.
+- **Ficha del evento:** nueva columna «Sesión» en la tabla y bloque «Asistentes por sesión» con nombres y total; los registros antiguos aparecen como «Sin sesión».
+- **Resumen:** «Inscritos», «Asistieron» y la ocupación cuentan personas únicas (voluntario + evento), no filas por sesión. `total` sigue contando filas. El reporte por sesión sigue contando asistencias por bloque.
+- **Comprobación en navegador:** `index.html` real con datos simulados a 390/768/1280 px. La tabla de asistencia se apila como tarjetas hasta 1023 px (5 columnas no caben con el rail de tablet); las acciones vacías no dejan una fila «Acciones». La columna «Sesión» usa el título y el reporte la etiqueta completa. Los selectores del QR y del formulario usan una etiqueta corta («Mañana · 10/12 · 09:30–11:30»). Sin desbordes horizontales; el modal QR cabe en la pantalla; el botón «Registrar» queda visible al desplazar el formulario en móvil.
+- **Revisión:** una sola búsqueda interna (`_voluntarioActividadesBuscar_`) sirve para duplicado, evento y preinscripción; el backend de sesiones solo devuelve IDs. En el frontend, una sola `etiquetaSesion(sesion, formato)` cubre ficha, selector y tabla; `sesionActivaId` devuelve el id; `_voluntarioEventoPorId` centraliza la búsqueda del evento. Se comprueba que el check-in conserva el id de la preinscripción y que asignar después no crea otra fila.
+- **Verificación:** `npm test` **2004 pass, 0 fail** (6 skip); `npm run build` correcto. Pruebas nuevas de dedupe por sesión, sesión inválida, reutilización de preinscripción, sesión activa, resumen con personas únicas y etiquetas de sesión.
+- **Caché:** `CACHE_NAME` **v722**. Backend `.gs` pendiente de desplegar. Commit de Fase E; sin push.
+
 ## 2026-12-12 - Firma del contrato en la web publica
 
 - **Flujo nuevo:** el enlace del correo apunta a `https://www.gruponebak.net/firma-contrato/?token=...` (`CONFIG.PUBLIC_WEB_BASE_URL`). La pagina antigua `src/firma.html` carga `js/firma-redirect.js` y redirige en produccion (`gn-admin.github.io`, `gruponebak.net`, `www.gruponebak.net`); en localhost sigue disponible para las pruebas.

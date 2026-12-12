@@ -7449,6 +7449,61 @@ html[data-theme="dark"] .firma-pad-lienzo {
   }
 }
 
+/* Asistencia del evento: 5 columnas no caben con el rail de tablet.
+   Se apila como tarjetas hasta 1023 px. */
+@media (max-width: 1023px) {
+  .asistencia-sesiones-card .data-table,
+  .asistencia-sesiones-card .data-table thead,
+  .asistencia-sesiones-card .data-table tbody,
+  .asistencia-sesiones-card .data-table th,
+  .asistencia-sesiones-card .data-table tr,
+  .asistencia-sesiones-card .data-table td {
+    display: block;
+    width: 100%;
+  }
+  .asistencia-sesiones-card .data-table { min-width: 0; }
+  .asistencia-sesiones-card .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    border: 0;
+  }
+  .asistencia-sesiones-card .data-table tbody tr {
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    margin: 10px 12px;
+    padding: 8px 10px;
+    background: var(--white);
+  }
+  .asistencia-sesiones-card .data-table tbody tr:hover td { background: transparent; }
+  .asistencia-sesiones-card .data-table td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 2px;
+    border-bottom: 1px dashed var(--gray-200);
+    text-align: right;
+  }
+  .asistencia-sesiones-card .data-table td:last-child { border-bottom: none; }
+  .asistencia-sesiones-card .data-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--gray-600);
+    text-align: left;
+    flex: 0 0 42%;
+  }
+  .asistencia-sesiones-card .data-table td[data-label="Acciones"] { flex-wrap: wrap; }
+  .asistencia-sesiones-card .data-table td[data-label="Acciones"]:empty { display: none; }
+  .asistencia-sesiones-card .data-table td[data-label="Acciones"] .personas-row-actions {
+    justify-content: flex-end;
+  }
+}
+
 /* Foco visible reforzado (Fase 2/6) */
 :focus-visible {
   outline: 2px solid var(--primary);
@@ -15945,6 +16000,25 @@ html[data-theme="dark"] .theme-label--dark { display: inline; }
 .qr-status--error { color: var(--danger-hover); font-weight: 600; }
 .qr-side-panel {
   min-width: 0;
+}
+.qr-sesion {
+  margin: 0 0 12px;
+}
+.qr-sesion label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--gray-700);
+}
+.qr-sesion select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--gray-900);
+  font-size: .9rem;
 }
 .qr-manual {
   margin: 0 0 12px;

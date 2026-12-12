@@ -17653,6 +17653,16 @@ const Dashboard = {
     return String((ev && (ev.id || ev.publicacion_id)) || '');
   },
 
+  /** Evento por id: la ficha abierta manda; si no, el listado. */
+  _voluntarioEventoPorId(id) {
+    const key = String(id || '');
+    if (!key) return null;
+    if (this._voluntarioEventoActual && this._voluntarioEventoId(this._voluntarioEventoActual) === key) {
+      return this._voluntarioEventoActual;
+    }
+    return (this._voluntarioEventosLista || []).find(ev => this._voluntarioEventoId(ev) === key) || null;
+  },
+
   // La ficha de un voluntario solo enlaza al evento si sigue existiendo: si se
   // eliminó, conserva el nombre y la fecha guardados en su actividad.
   _voluntarioEventoExiste(id) {
@@ -17925,6 +17935,18 @@ const Dashboard = {
     const resumen = data.resumen || {};
     const cupo = data.cupo || {};
     const actividades = Array.isArray(data.actividades) ? data.actividades : [];
+    const sesiones = (typeof Web !== 'undefined' && Web.sesionesEventoConId)
+      ? Web.sesionesEventoConId(ev)
+      : [];
+    const sesionPorId = {};
+    sesiones.forEach(s => { sesionPorId[s.id] = s; });
+    const etiquetaSesion = (a) => {
+      const sid = String(a.sesion_id || '');
+      if (!sid) return 'Sin sesión';
+      return sesionPorId[sid]
+        ? Web.etiquetaSesion(sesionPorId[sid], 'tabla')
+        : 'Sesión no disponible';
+    };
     const info = this._voluntarioEventoEstadoInfo(ev);
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
     const cerrado = this._voluntarioEventoEsCerrado(ev);
@@ -17971,7 +17993,7 @@ const Dashboard = {
             <button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="cancelado">Cancelar</button>
           </span>`
         : '';
-      return `<tr><td data-label="Voluntario"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
+      return `<tr><td data-label="Voluntario"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Sesión">${this._esc(etiquetaSesion(a))}</td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
     }).join('');
     const cierre = cerrado
       ? `<div class="detail-section detail-section--fields"><div class="detail-section-title">Cierre de convocatoria</div>
@@ -17979,6 +18001,18 @@ const Dashboard = {
           <div class="detail-field"><div class="detail-question">Tipo</div><div class="detail-answer">${this._esc(ev.cierre_tipo || 'manual')}</div></div>
           <div class="detail-field detail-field--wide"><div class="detail-question">Notas de cierre</div><div class="detail-answer">${ev.cierre_notas ? this._esc(ev.cierre_notas).replace(/\n/g, '<br>') : '—'}</div></div>
           <div class="detail-field"><div class="detail-question">Valoración</div><div class="detail-answer">${this._esc(ev.cierre_valoracion || '—')}</div></div>
+        </div>`
+      : '';
+    const asistentes = actividades.filter(a => String(a.estado || '').toLowerCase() === 'asistio');
+    const filasReporte = sesiones.map(s => ({
+      etiqueta: Web.etiquetaSesion(s, 'completa'),
+      gente: asistentes.filter(a => String(a.sesion_id || '') === s.id)
+    }));
+    const sinSesion = asistentes.filter(a => !String(a.sesion_id || ''));
+    if (sinSesion.length) filasReporte.push({ etiqueta: 'Sin sesión', gente: sinSesion });
+    const reporteSesiones = sesiones.length
+      ? `<div class="detail-section detail-section--fields"><div class="detail-section-title">Asistentes por sesión</div>
+          ${filasReporte.map(g => `<div class="detail-field detail-field--wide"><div class="detail-question">${this._esc(g.etiqueta)}</div><div class="detail-answer">${g.gente.length ? this._esc(g.gente.map(a => a.voluntario_nombre || '—').join(', ')) : 'Sin asistentes'} <span style="color:var(--gray-500)">(${g.gente.length})</span></div></div>`).join('')}
         </div>`
       : '';
     // La ficha se pinta en la pantalla desde la que se abrió (listado de
@@ -18005,8 +18039,9 @@ const Dashboard = {
       </div>
       ${cierre}
       <div class="detail-section"><div class="detail-section-title">Preinscripciones y asistencia</div>
-        ${actividades.length ? `<div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin voluntarios asignados</h3><p>Asigna voluntarios o registra su asistencia cuando lleguen al evento.</p></div>`}
-      </div>`, 'voluntario-evento:' + id);
+        ${actividades.length ? `<div class="card asistencia-sesiones-card"><div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Sesión</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table></div></div>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin voluntarios asignados</h3><p>Asigna voluntarios o registra su asistencia cuando lleguen al evento.</p></div>`}
+      </div>
+      ${reporteSesiones}`, 'voluntario-evento:' + id);
   },
 
   showAsignarVoluntarioEventoForm(id) {
@@ -18079,9 +18114,13 @@ const Dashboard = {
 
   showRegistrarAsistenciaVoluntarioForm(id) {
     const activos = (this.voluntarios || []).filter(v => String(v.estado || '').toUpperCase() === 'ACTIVO');
+    const ev = this._voluntarioEventoPorId(id) || {};
+    const sesiones = (typeof Web !== 'undefined' && Web.sesionesEventoConId) ? Web.sesionesEventoConId(ev) : [];
+    const activa = sesiones.length ? Web.sesionActivaId(ev) : '';
     this._renderForm('voluntarios-eventos', `<div class="form-card" style="margin-bottom:16px"><h3>Registrar asistencia</h3>
       <form data-submit="saveRegistrarAsistenciaVoluntario" data-sarg0="${this._esc(id)}">
-        <p style="margin-top:0;color:var(--gray-600)">Solo se registra a voluntarios ACTIVO. Si ya estaba inscrito, pasa a «asistió»; si ya asistió, no se duplica.</p>
+        <p style="margin-top:0;color:var(--gray-600)">Solo se registra a voluntarios ACTIVO. La asistencia se guarda por sesión; si ya estaba inscrito, pasa a «asistió»; si ya asistió en esa sesión, no se duplica.</p>
+        ${sesiones.length ? `<div class="form-group"><label for="vol-as-sesion">Sesión *</label><select id="vol-as-sesion">${sesiones.map(s => `<option value="${this._esc(s.id)}"${s.id === activa ? ' selected' : ''}>${this._esc(Web.etiquetaSesion(s, 'corta'))}</option>`).join('')}</select></div>` : ''}
         <div class="form-group"><label for="vol-as-vol">Voluntario/a *</label>
           <select id="vol-as-vol" required>${activos.map(v => `<option value="${this._esc(v.id)}">${this._esc(v.nombre || '—')}</option>`).join('')}</select>
           ${activos.length ? '' : '<p class="personas-form-hint">No hay voluntarios ACTIVO.</p>'}
@@ -18103,6 +18142,7 @@ const Dashboard = {
     const data = {
       voluntario_id,
       publicacion_id: id,
+      sesion_id: document.getElementById('vol-as-sesion')?.value || '',
       modo_registro: document.getElementById('vol-as-modo')?.value || 'manual',
       notas: (document.getElementById('vol-as-notas')?.value || '').trim()
     };
@@ -18834,16 +18874,17 @@ const Dashboard = {
     // Contexto opcional: desde la ficha de un evento, el QR registra la
     // asistencia en esa convocatoria; desde la topbar es modo general.
     const pid = typeof publicacionId === 'string' ? publicacionId : '';
-    const evento = pid
-      ? ((this._voluntarioEventosLista || []).find(e => this._voluntarioEventoId(e) === pid)
-        || (this._voluntarioEventoActual && this._voluntarioEventoId(this._voluntarioEventoActual) === pid ? this._voluntarioEventoActual : null))
-      : null;
+    const evento = this._voluntarioEventoPorId(pid);
     // Cerrar el modal anterior primero: `cerrarLectorQR` limpia el contexto,
     // así que el evento se asigna después para no perderlo.
     this._qrEventoRefrescar = '';
     this.cerrarLectorQR();
     this._qrEventoId = pid;
     this._qrEventoTitulo = evento ? String(evento.titulo || '') : '';
+    const sesiones = (evento && typeof Web !== 'undefined' && Web.sesionesEventoConId)
+      ? Web.sesionesEventoConId(evento)
+      : [];
+    this._qrSesionId = sesiones.length ? Web.sesionActivaId(evento) : '';
     const modal = document.createElement('div');
     modal.id = 'qr-modal';
     modal.className = 'modal-overlay qr-modal';
@@ -18857,7 +18898,7 @@ const Dashboard = {
           <button type="button" class="btn-icon modal-close" title="Cerrar" aria-label="Cerrar lector QR" data-action="cerrarLectorQR">${typeof Icons !== 'undefined' && Icons.x ? Icons.x : '&times;'}</button>
         </div>
         <div class="modal-body qr-body">
-          <p class="qr-contexto ${this._qrEventoId ? 'qr-contexto--evento' : ''}">${this._qrEventoId ? `Evento: <b>${this._esc(this._qrEventoTitulo || 'convocatoria seleccionada')}</b> · la asistencia se registra en esta convocatoria.` : 'Modo general: la asistencia se registra como actividad del día, sin evento.'}</p>
+          <p class="qr-contexto ${this._qrEventoId ? 'qr-contexto--evento' : ''}">${this._qrEventoId ? `Evento: <b>${this._esc(this._qrEventoTitulo || 'convocatoria seleccionada')}</b> · la asistencia se registra en la sesión elegida.` : 'Modo general: la asistencia se registra como actividad del día, sin evento.'}</p>
           <div class="qr-layout">
             <div class="qr-camera-panel">
               <div class="qr-video-wrap">
@@ -18867,6 +18908,10 @@ const Dashboard = {
               <p id="qr-status" class="qr-status" role="status" aria-live="polite">Solicitando permiso de camara...</p>
             </div>
             <div class="qr-side-panel">
+              ${sesiones.length ? `<div class="qr-sesion">
+                <label for="qr-sesion">Sesión</label>
+                <select id="qr-sesion">${sesiones.map(s => `<option value="${this._esc(s.id)}"${s.id === this._qrSesionId ? ' selected' : ''}>${this._esc(Web.etiquetaSesion(s, 'corta'))}</option>`).join('')}</select>
+              </div>` : ''}
               <form class="qr-manual" data-submit="qrResolverManual">
                 <label for="qr-manual">Introduce el codigo del carnet</label>
                 <div class="qr-manual-row">
@@ -18882,6 +18927,8 @@ const Dashboard = {
       </div>`;
     document.body.appendChild(modal);
     modal.addEventListener('click', (e) => { if (e.target === modal) this.cerrarLectorQR(); });
+    const selSesion = typeof modal.querySelector === 'function' ? modal.querySelector('#qr-sesion') : null;
+    if (selSesion) selSesion.addEventListener('change', () => { this._qrSesionId = selSesion.value; });
     if (typeof this._modalScrollLock === 'function') this._modalScrollLock(true);
     if (typeof this._modalPush === 'function') this._modalPush('qr-modal');
     if (typeof this._modalCaptureFocus === 'function') this._modalCaptureFocus('qr-modal');
@@ -18901,6 +18948,7 @@ const Dashboard = {
     this._qrConfirmacion = null;
     this._qrEventoId = '';
     this._qrEventoTitulo = '';
+    this._qrSesionId = '';
     this._qrRegistrando = false;
     this._qrEventoRefrescar = '';
     if (refrescar && String((typeof location !== 'undefined' && location.hash) || '').indexOf('#voluntarios') === 0) {
@@ -19180,6 +19228,7 @@ const Dashboard = {
       res = await API.registrarAsistenciaVoluntario({
         voluntario_id: id,
         publicacion_id: eventoId,
+        sesion_id: eventoId ? (this._qrSesionId || '') : '',
         modo_registro: 'qr'
       });
     } catch (err) {
@@ -19196,8 +19245,9 @@ const Dashboard = {
     this._qrRegistrando = false;
     const repetida = !!(res && res.duplicado);
     const actualizada = !!(res && res.actualizada);
+    const enSesion = !!(eventoId && this._qrSesionId);
     const mensaje = repetida
-      ? 'La asistencia ya estaba registrada; no se ha duplicado.'
+      ? 'La asistencia ya estaba registrada' + (enSesion ? ' en esta sesión' : '') + '; no se ha duplicado.'
       : (actualizada ? 'Preinscripción confirmada como asistencia.' : 'Asistencia registrada.');
     this._qrEstado('Asistencia registrada.', 'ok');
     this._qrEventoRefrescar = eventoId;

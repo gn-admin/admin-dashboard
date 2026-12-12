@@ -4146,12 +4146,71 @@ const Web = {
     aviso.textContent = (check.errores.length ? 'Revisa: ' : 'Aviso: ') + mensajes.join(' ');
   },
 
+  /** Identificador estable de una sesión nueva. */
+  _nuevaSesionId() {
+    return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  },
+
+  /** Sesiones del evento con `id`; si falta, usa el orden (`s1`, `s2`...). */
+  sesionesEventoConId(evento) {
+    const ev = evento || {};
+    const lista = Array.isArray(ev.sessions) ? ev.sessions
+      : (ev.evento && Array.isArray(ev.evento.sessions) ? ev.evento.sessions : []);
+    return lista.map((s, i) => Object.assign({}, s || {}, {
+      id: String((s && s.id) || '').trim() || ('s' + (i + 1))
+    }));
+  },
+
+  /**
+   * Texto de una sesión. `formato`: `completa` (ficha), `corta` (selector)
+   * o `tabla` (solo el título si existe).
+   */
+  etiquetaSesion(sesion, formato) {
+    const s = sesion || {};
+    const titulo = String(s.title || '').trim();
+    const iso = String(s.startDate || '').slice(0, 10);
+    const corta = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : iso;
+    const hora = [s.startTime, s.endTime].filter(Boolean).join('–');
+    if (formato === 'tabla') return titulo || [corta, hora].filter(Boolean).join(' · ') || 'Sesión';
+    return [titulo, formato === 'completa' ? iso : corta, hora].filter(Boolean).join(' · ') || 'Sesión';
+  },
+
+  /** ID de la sesión en curso; si no hay, la siguiente del día o la primera. */
+  sesionActivaId(evento, ahora) {
+    const sesiones = this.sesionesEventoConId(evento);
+    if (!sesiones.length) return '';
+    const d = (ahora instanceof Date && !isNaN(ahora)) ? ahora : new Date();
+    const dos = (n) => String(n).padStart(2, '0');
+    const hoy = d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate());
+    const minutos = d.getHours() * 60 + d.getMinutes();
+    const minutosDe = (hora) => {
+      const m = String(hora || '').match(/^(\d{1,2}):(\d{2})/);
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    };
+    const deHoy = sesiones.filter((s) => String(s.startDate || '').slice(0, 10) === hoy);
+    const enCurso = deHoy.find((s) => {
+      const ini = minutosDe(s.startTime);
+      const fin = minutosDe(s.endTime);
+      return ini !== null && fin !== null && minutos >= ini && minutos <= fin;
+    });
+    if (enCurso) return enCurso.id;
+    const siguiente = deHoy.find((s) => {
+      const ini = minutosDe(s.startTime);
+      return ini !== null && minutos < ini;
+    });
+    if (siguiente) return siguiente.id;
+    const futura = sesiones.find((s) => String(s.startDate || '').slice(0, 10) >= hoy);
+    return (futura || sesiones[0]).id;
+  },
+
   /** Fila editable de una sesión de evento. */
-  _sessionRowHtml(s) {
+  _sessionRowHtml(s, index) {
     const v = s || {};
     const fecha = String(v.startDate || '').slice(0, 10);
     const cap = (v.capacity === 0 || v.capacity) ? String(v.capacity) : '';
+    const id = String(v.id || '').trim() || ('s' + ((Number(index) || 0) + 1));
     return `<div class="web-session-row" data-session-row>
+      <input type="hidden" data-session="id" value="${this._esc(id)}">
       <div class="web-session-cabecera">
         <span class="web-session-etiqueta">Sesión</span>
         <button type="button" class="btn btn-danger btn-sm web-session-quitar" data-action="removeEventSession" data-pass="el">Quitar</button>
@@ -4180,6 +4239,7 @@ const Web = {
       };
       const cap = val('capacity');
       const sesion = {
+        id: val('id'),
         startDate: val('startDate'),
         endDate: val('startDate'),
         startTime: val('startTime'),
@@ -4197,7 +4257,7 @@ const Web = {
     const list = document.getElementById('we-sessions-list');
     if (!list) return;
     const inicio = (document.getElementById('we-start') || {}).value || '';
-    list.insertAdjacentHTML('beforeend', this._sessionRowHtml({ startDate: inicio }));
+    list.insertAdjacentHTML('beforeend', this._sessionRowHtml({ startDate: inicio, id: this._nuevaSesionId() }));
     const rows = list.querySelectorAll('[data-session-row]');
     const row = rows[rows.length - 1];
     const campo = row && row.querySelector('[data-session="startDate"]');
@@ -4222,7 +4282,7 @@ const Web = {
     const org = ev.organizer || {};
     const reg = ev.registration || {};
     const sesiones = Array.isArray(ev.sessions) ? ev.sessions : [];
-    const sesionesHtml = sesiones.map(s => this._sessionRowHtml(s)).join('');
+    const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
     const cta = d.cta || {};
     const allDay = this._eventoAllDay(ev);
     const startTime = this._horaEvento(ev.startTime);
