@@ -2,6 +2,8 @@ var CropUtils = (typeof module !== 'undefined' && module.exports)
   ? require('./crop-utils.js')
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
 
+const ENCUESTAS_DESDE_FECHA = '2026-11-28';
+
 const Dashboard = {
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
   // Campos obligatorios de cada formulario (se carga desde
@@ -1355,7 +1357,7 @@ const Dashboard = {
     this._cached.surveys = true;
     this._loaded.surveys = true;
     Object.keys(responses).forEach(sid => {
-      this.responses[sid] = (responses[sid] || []).map(r => ({ ...r, _surveyId: sid }));
+      this.responses[sid] = (responses[sid] || []).filter(r => this._encuestaRecibidaDesde(r && r.fecha_creacion)).map(r => ({ ...r, _surveyId: sid }));
       this._loaded['responses_' + sid] = true;
     });
     this._cacheSet('responses', this.responses);
@@ -1435,7 +1437,7 @@ const Dashboard = {
     const hasCache = this._cached.responses === true && Array.isArray(this.responses[surveyId]);
     const load = (async () => {
       const res = await API.getResponses(surveyId);
-      this.responses[surveyId] = (res.data || []).map(r => ({ ...r, _surveyId: surveyId }));
+      this.responses[surveyId] = (res.data || []).filter(r => this._encuestaRecibidaDesde(r && r.fecha_creacion)).map(r => ({ ...r, _surveyId: surveyId }));
       this._cacheSet('responses', this.responses);
       this._cached.responses = true;
       this._loaded[key] = true;
@@ -2444,6 +2446,7 @@ const Dashboard = {
     const idx = Math.min(this._galeriaIndex(animalId), Math.max(0, fotos.length - 1));
     this._galeriaSetIndex(animalId, Math.max(0, idx));
     const total = fotos.length;
+    const puedeGaleria = (typeof this.puedeEditar === 'function') ? this.puedeEditar('animales') : true;
 
     if (!total) {
       return `<div class="galeria-vacio">
@@ -2454,10 +2457,10 @@ const Dashboard = {
           <div class="progress-text">Subiendo 0 de 0...</div>
           <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
         </div>
-        <div class="galeria-actions" style="margin-top:12px">
+        ${puedeGaleria ? `<div class="galeria-actions" style="margin-top:12px">
           <button type="button" class="btn btn-primary btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="foto">+ Foto</button>
           <button type="button" class="btn btn-outline-green btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="video">+ Video</button>
-        </div>
+        </div>` : ''}
       </div>`;
     }
 
@@ -2499,13 +2502,13 @@ const Dashboard = {
         <div class="progress-text">Subiendo 0 de 0...</div>
         <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
       </div>
-      <div class="galeria-actions">
+      ${puedeGaleria ? `<div class="galeria-actions">
         ${total < 10 ? `
           <button type="button" class="btn btn-primary btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="foto">+ Foto</button>
           <button type="button" class="btn btn-outline-green btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="video">+ Video</button>
         ` : '<span class="galeria-limite">Límite de 10 archivos alcanzado</span>'}
         ${total > 0 ? `<button type="button" class="btn btn-danger btn-sm" data-action="_galeriaBorrar" data-arg0="${this._esc(animalId)}">Borrar actual</button>` : ''}
-      </div>
+      </div>` : ''}
     `;
   },
 
@@ -2599,6 +2602,7 @@ const Dashboard = {
   },
 
   async _galeriaSubir(animalId, tipo) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) { this.showSnackbar('No tienes permiso para modificar la galería', 'warning'); return; }
     const a = this._byId(this.animales, animalId);
     if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
     await this._ensureListas(['documentos']);
@@ -2684,6 +2688,7 @@ const Dashboard = {
   },
 
   async _galeriaBorrar(animalId) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) { this.showSnackbar('No tienes permiso para borrar archivos', 'warning'); return; }
     const fotos = this._galeriaFotos(animalId);
     const idx = this._galeriaIndex(animalId);
     const current = fotos[idx];
@@ -3238,7 +3243,7 @@ const Dashboard = {
           <header class="dash-panel-head">
             <div>
               <h3 class="dash-panel-title">Solicitudes</h3>
-              <p class="dash-panel-sub">Últimos 12 meses</p>
+              <p class="dash-panel-sub">${encuestasCargando ? 'Últimos 12 meses' : (serie.length ? (serie[0].label + ' – ' + serie[serie.length - 1].label) : 'Últimos 12 meses')}</p>
             </div>
             <span class="dash-panel-total">${encuestasCargando ? '—' : totalSerie}<small>recibidas</small></span>
           </header>
@@ -3650,15 +3655,24 @@ const Dashboard = {
     });
   },
 
-  // Serie mensual de los ultimos 12 meses para cualquier lista (solicitudes,
-  // procesos de adopcion o casos de acogida).
-  _seriePorFecha(items, getFecha) {
+  // Serie mensual para cualquier lista (solicitudes, procesos de adopcion o
+  // casos de acogida). Por defecto son los ultimos 12 meses; si se pasa
+  // `desdeFecha`, el inicio se desplaza al mes de esa fecha cuando es mas
+  // reciente que hace 12 meses (para no dibujar meses sin datos).
+  _seriePorFecha(items, getFecha, desdeFecha) {
     const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+    const nowIdx = now.getFullYear() * 12 + now.getMonth();
+    let startIdx = nowIdx - 11;
+    const desde = desdeFecha ? new Date(String(desdeFecha).replace(' ', 'T')) : null;
+    if (desde && !isNaN(desde.getTime())) {
+      const desdeIdx = desde.getFullYear() * 12 + desde.getMonth();
+      if (desdeIdx > startIdx) startIdx = desdeIdx;
+    }
+    if (startIdx > nowIdx) startIdx = nowIdx;
     const buckets = [];
-    for (let i = 0; i < 12; i++) {
-      const d = new Date(start.getFullYear(), start.getMonth() + i, 1);
+    for (let i = startIdx; i <= nowIdx; i++) {
+      const d = new Date(Math.floor(i / 12), i % 12, 1);
       buckets.push({
         key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'),
         label: months[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2),
@@ -3678,12 +3692,25 @@ const Dashboard = {
     return buckets;
   },
 
-  // Serie de solicitudes de los ultimos 12 meses (sin descartadas).
+  // Fecha a partir de la cual se cargan las encuestas (constante editable).
+  _encuestasDesdeFecha() {
+    return (this && this.ENCUESTAS_DESDE_FECHA) || (typeof ENCUESTAS_DESDE_FECHA !== 'undefined' ? ENCUESTAS_DESDE_FECHA : '2025-12-28');
+  },
+
+  // Comprueba si una encuesta se recibio a partir de la fecha configurada.
+  _encuestaRecibidaDesde(fecha) {
+    const desde = new Date(String(this._encuestasDesdeFecha() || '').replace(' ', 'T'));
+    if (isNaN(desde.getTime())) return true;
+    const dt = new Date(String(fecha || '').replace(' ', 'T'));
+    if (isNaN(dt.getTime())) return true;
+    return dt.getTime() >= desde.getTime();
+  },
+
+  // Serie de solicitudes de los ultimos 12 meses (todas las recibidas,
+  // incluidas las descartadas/finalizadas, para coherencia con el total).
   _serieSolicitudes() {
-    const activas = Object.entries(this.responses || {}).filter(([k]) => k !== 'voluntariado-solicitud').flatMap(([,v]) => v || []).filter(r => {
-      const e = this.getEstado(r.id, r._surveyId); return e !== 'descartada' && e !== 'finalizada';
-    });
-    return this._seriePorFecha(activas, r => r.fecha_creacion);
+    const todas = Object.entries(this.responses || {}).filter(([k]) => k !== 'voluntariado-solicitud').flatMap(([,v]) => v || []);
+    return this._seriePorFecha(todas, r => r.fecha_creacion, this._encuestasDesdeFecha());
   },
 
   _diasDesde(fecha) {
@@ -3712,7 +3739,7 @@ const Dashboard = {
     const o = opts || {};
     const unit = o.unit || 'solicitud';
     const plural = o.plural || (unit === 'solicitud' ? 'solicitudes' : unit + 's');
-    const label = o.label || 'Solicitudes de los ultimos 12 meses';
+    const label = o.label || 'Solicitudes recibidas';
     const W = 580, H = 220, L = 42, R = 12, T = 12, B = 16;
     const max = Math.max(...buckets.map(b => b.count), 1);
     // Tope redondo y múltiplo de 4: las cuatro marcas intermedias caen en
@@ -4654,10 +4681,10 @@ const Dashboard = {
     const nuevas7 = all.filter(r => { const d = this._diasDesde(r.fecha_creacion); return d !== null && d <= 7; }).length;
     // Acceso directo a Historicos desde el hub: en movil el menu lateral no
     // existe y esta es la unica puerta a las descartadas.
-         const totalDescartadas = stats.reduce((n, s) => n + s.list.filter(r => { const e = this.getEstado(r.id, s.surveyId); return e === 'descartada' || e === 'finalizada'; }).length, 0);
+         const totalDescartadas = stats.reduce((n, s) => n + s.list.filter(r => this._encuestaRecibidaDesde(r && r.fecha_creacion) && (this.getEstado(r.id, s.surveyId) === 'descartada' || this.getEstado(r.id, s.surveyId) === 'finalizada')).length, 0);
     const series = stats.map(s => ({
       ...s,
-      buckets: this._seriePorFecha(s.list, r => r.fecha_creacion)
+      buckets: this._seriePorFecha(s.list, r => r.fecha_creacion, this._encuestasDesdeFecha())
     }));
     const totalSerie = series.reduce((n, s) => n + s.buckets.reduce((m, b) => m + b.count, 0), 0);
     const carga = stats.map(s => {
@@ -4729,12 +4756,12 @@ const Dashboard = {
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.checkCircle}</span><span class="dash-delta flat">últimos 7 días</span></span>
           <span class="dash-kpi-value">${nuevas7}</span>
           <span class="dash-kpi-label">Nuevas esta semana</span>
-          <span class="dash-kpi-foot">${totalSerie} recibidas en 12 meses</span>
+          <span class="dash-kpi-foot">${totalSerie} recibidas${series.length && series[0].buckets && series[0].buckets.length ? ' · ' + series[0].buckets[0].label + ' – ' + series[0].buckets[series[0].buckets.length - 1].label : ''}</span>
         </div>
       </div>
       <div class="dash-grid">
         <section class="dash-panel dash-panel--wide">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Evolución por encuesta</h3><p class="dash-panel-sub">Respuestas recibidas cada mes · últimos 12 meses</p></div><span class="dash-panel-total">${totalSerie}<small>recibidas</small></span></header>
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Evolución por encuesta</h3><p class="dash-panel-sub">Respuestas recibidas cada mes${series.length && series[0].buckets && series[0].buckets.length ? ' · ' + series[0].buckets[0].label + ' – ' + series[0].buckets[series[0].buckets.length - 1].label : ''}</p></div><span class="dash-panel-total">${totalSerie}<small>recibidas</small></span></header>
           <div class="dash-chart">${this._multiChartSvg(series, { label: 'Solicitudes recibidas cada mes por encuesta' })}</div>
         </section>
         <section class="dash-panel">
@@ -4931,7 +4958,7 @@ const Dashboard = {
           ]
         })}
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onEncuestaSearchInput" data-survey="${surveyId}"></div><div class="filter-row"><select aria-label="Filtrar por estado" data-change="onEncuestaFilterChange" data-cpass="el" data-survey="${surveyId}"><option value="">Todos</option><option value="pendiente">Pendientes</option><option value="en_proceso">En proceso</option><option value="aprobada">Aprobadas</option></select></div></div>
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><div class="list-header-actions"><button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><div class="list-header-actions">${this.puedeEditar('encuestas') ? `<button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button>` : ''}<button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar</button></div></div>
         ${this._bulkBarHtml(surveyId)}
         <div class="response-list${this._modoSeleccionActivo(surveyId) ? ' is-selecting' : ''}" id="response-list-${surveyId}">${this._renderResponseList(responses,surveyId)}</div>
       </div>
@@ -4962,6 +4989,7 @@ const Dashboard = {
     const items = [];
     defs.forEach(d => {
       (this.responses[d.surveyId] || []).forEach(r => {
+        if (!this._encuestaRecibidaDesde(r && r.fecha_creacion)) return;
         const e = this.getEstado(r.id, d.surveyId);
         if (e !== 'descartada' && e !== 'finalizada') return;
         items.push({ ...r, _surveyId: d.surveyId, _surveyShort: d.short });
@@ -20059,6 +20087,9 @@ if (typeof document !== 'undefined') {
     if (!document.getElementById('topbar-menu')?.hidden) Dashboard.closeTopbarMenu(true);
   });
 }
+
+Dashboard.ENCUESTAS_DESDE_FECHA = '2026-11-28';
+Dashboard._encuestasDesde = '2026-11-28';
 
 if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./dashboard-actividad.js')); } catch (e) { /* browser-only load */ }

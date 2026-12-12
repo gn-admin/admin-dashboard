@@ -89,7 +89,7 @@ describe('Listados principales excluyen finalizada (como descartada)', () => {
     assert.deepEqual(items.map(x => x.id).sort(), ['a']);
   });
 
-  it('_serieSolicitudes excluye finalizadas', () => {
+  it('_serieSolicitudes incluye todas las recibidas', () => {
     const d = Object.create(Dashboard);
     d.responses = {
       'pre-adopcion-perros': [{ id: 'a', fecha_creacion: '2026-11-20T10:00:00', _surveyId: 'pre-adopcion-perros' }, { id: 'b', fecha_creacion: '2026-11-21T10:00:00', _surveyId: 'pre-adopcion-perros' }]
@@ -98,6 +98,6 @@ describe('Listados principales excluyen finalizada (como descartada)', () => {
     d.getEstado = (id, sid) => d.states[sid + '::' + id] || 'pendiente';
     const serie = d._serieSolicitudes();
     const total = serie.reduce((acc, b) => acc + b.count, 0);
-    assert.equal(total, 1);
+    assert.equal(total, 2);
   });
 });
