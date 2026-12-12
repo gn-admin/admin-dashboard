@@ -16842,6 +16842,9 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
   .dash-chart-labels--dense .dash-chart-label:nth-child(even) { visibility: hidden; }
 }
 
+/* El último mes siempre visible, aunque sea par, para no ocultar el mes actual. */
+.dash-chart-labels--dense .dash-chart-label:last-child { visibility: visible; }
+
 @media (max-width: 767px), (pointer: coarse) {
   .sidebar-group-items .sidebar-link { min-height: 46px; }
   .sidebar-section-title.sidebar-section-toggle { min-height: 46px; }
