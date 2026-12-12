@@ -16839,7 +16839,7 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3; }
 /* El gráfico de 12 meses comparte fila con el donut desde 1024 px: con la
    letra nueva se ocultan las marcas pares para que no se pisen. */
 @media (max-width: 1199px) {
-  .dash-chart-labels .dash-chart-label:nth-child(even) { visibility: hidden; }
+  .dash-chart-labels--dense .dash-chart-label:nth-child(even) { visibility: hidden; }
 }
 
 @media (max-width: 767px), (pointer: coarse) {

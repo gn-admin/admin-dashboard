@@ -3774,7 +3774,7 @@ const Dashboard = {
       ${buckets.map((b, i) => `<circle class="dash-chart-dot" data-label="${this._esc(b.label)}" data-count="${b.count}" data-unit="${this._esc(unit)}" data-plural="${this._esc(plural)}" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="4.5" tabindex="0" role="button" aria-label="${this._esc(b.label)}: ${b.count} ${this._esc(b.count === 1 ? unit : plural)}" data-action="_chartTip" data-pass="el"><title>${this._esc(b.label)}: ${b.count}</title></circle>`).join('')}
     </svg>
     <div class="dash-chart-tooltip" aria-live="polite"></div>
-    <div class="dash-chart-labels" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${buckets.length || 12},minmax(0,1fr))">${buckets.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
+    <div class="dash-chart-labels${buckets.length > 6 ? ' dash-chart-labels--dense' : ''}" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${buckets.length || 12},minmax(0,1fr))">${buckets.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
   </div>`;
   },
 
@@ -3809,7 +3809,7 @@ const Dashboard = {
         ${grid}${lines}
       </svg>
       <div class="dash-chart-tooltip" aria-live="polite"></div>
-      <div class="dash-chart-labels" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${base.length || 12},minmax(0,1fr))">${base.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
+      <div class="dash-chart-labels${base.length > 6 ? ' dash-chart-labels--dense' : ''}" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${base.length || 12},minmax(0,1fr))">${base.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
     </div>`;
   },
 
