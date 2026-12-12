@@ -78,6 +78,8 @@ videotutorial/
 # Tests y scripts auxiliares: solo locales, salvo las regresiones de Voluntariado
 tests/*
 !tests/voluntarios-eventos-reabrir-click.test.js
+# Firma online: flujo completo de verificación, dibujo y envío.
+!tests/firma-online.test.js
 !tests/voluntarios-navegacion.test.js
 !tests/voluntarios-formacion.test.js
 # Sync: se ejecutan en CI. `sync-version` prueba el módulo real SyncComun.gs.
