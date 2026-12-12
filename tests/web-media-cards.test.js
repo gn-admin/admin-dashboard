@@ -1,0 +1,406 @@
+/**
+ * Gestor web · tarjetas visuales de media (Fase G): sync, edición, reorden y borrado.
+ * Cubre los helpers que parsean/serializan entre tarjetas y textareas, y las
+ * acciones de edición, movimiento y borrado por índice.
+ * Ejecutar: npm test (node --test tests/*.test.js)
+ */
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+
+const Web = require('../src/js/web.js');
+const DashboardWeb = require('../src/js/dashboard-web.js');
+
+function makeDoc(elements) {
+  return { getElementById: id => (elements && elements[id]) || null };
+}
+
+function makeEl(attrs) {
+  return {
+    getAttribute: name => (attrs && Object.prototype.hasOwnProperty.call(attrs, name)) ? attrs[name] : null,
+    closest: () => null,
+    value: ''
+  };
+}
+
+function restoreDocument(prev) {
+  if (prev === undefined) delete global.document;
+  else global.document = prev;
+}
+
+describe('Web: media cards sync (galería)', () => {
+  it('_parseGaleriaTexto / _serializarGaleria ida y vuelta', () => {
+    const texto = 'https://a.jpg|Alt A|Pie A\nhttps://b.jpg';
+    const items = Web._parseGaleriaTexto(texto);
+    assert.equal(items.length, 2);
+    assert.equal(items[0].src, 'https://a.jpg');
+    assert.equal(items[0].alt, 'Alt A');
+    assert.equal(items[0].caption, 'Pie A');
+    assert.equal(items[1].alt, '');
+    assert.equal(Web._serializarGaleria(items), 'https://a.jpg|Alt A|Pie A\nhttps://b.jpg');
+  });
+
+  it('_leerGaleriaItems lee el textarea y _escribirGaleriaItems lo actualiza', () => {
+    const prev = global.document;
+    const ta = { value: 'https://a.jpg|Alt' };
+    const cont = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-galeria-cards': cont });
+    try {
+      const leidos = Web._leerGaleriaItems('web');
+      assert.equal(leidos.length, 1);
+      assert.equal(leidos[0].src, 'https://a.jpg');
+      Web._escribirGaleriaItems('web', [{ src: 'https://b.jpg', alt: 'B', caption: 'Pie B' }]);
+      assert.equal(ta.value, 'https://b.jpg|B|Pie B');
+      assert.match(cont.innerHTML, /https:\/\/b\.jpg/);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('_pintarMediaFormulario renderiza las tres secciones', () => {
+    const prev = global.document;
+    const g = { value: 'https://a.jpg' };
+    const v = { value: 'T|https://v.mp4' };
+    const d = { value: 'Doc|https://d.pdf' };
+    const cg = { innerHTML: '', querySelectorAll: () => [] };
+    const cv = { innerHTML: '', querySelectorAll: () => [] };
+    const cd = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({
+      'web-galeria': g, 'web-galeria-cards': cg,
+      'web-videos': v, 'web-videos-cards': cv,
+      'web-docs': d, 'web-docs-cards': cd,
+      'web-media-lista': { innerHTML: '' }
+    });
+    try {
+      Web._pintarMediaFormulario('web');
+      assert.match(cg.innerHTML, /https:\/\/a\.jpg/);
+      assert.match(cv.innerHTML, /https:\/\/v\.mp4/);
+      assert.match(cd.innerHTML, /https:\/\/d\.pdf/);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+});
+
+describe('Web: media cards sync (vídeos y documentos)', () => {
+  it('vídeos: parse/serialize y round trip', () => {
+    const texto = 'Presentación|https://youtu.be/abc\nVimeo|https://vimeo.com/1';
+    const items = Web._parseVideosTexto(texto);
+    assert.equal(items.length, 2);
+    assert.equal(items[0].provider, 'youtube');
+    assert.equal(items[1].provider, 'vimeo');
+    assert.equal(Web._serializarVideos(items), 'Presentación|https://youtu.be/abc\nVimeo|https://vimeo.com/1');
+  });
+
+  it('documentos: parse/serialize y round trip', () => {
+    const texto = 'Contrato|https://x/a.pdf\nActa | https://x/b.pdf';
+    const items = Web._parseDocsTexto(texto);
+    assert.equal(items.length, 2);
+    assert.equal(items[0].name, 'Contrato');
+    assert.equal(items[1].name, 'Acta');
+    assert.equal(Web._serializarDocs(items), 'Contrato|https://x/a.pdf\nActa|https://x/b.pdf');
+  });
+
+  it('_leer/_escribir videos y docs actualizan textarea y tarjetas', () => {
+    const prev = global.document;
+    const vt = { value: '' };
+    const dt = { value: '' };
+    const vc = { innerHTML: '', querySelectorAll: () => [] };
+    const dc = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'we-videos': vt, 'we-videos-cards': vc, 'we-docs': dt, 'we-docs-cards': dc });
+    try {
+      Web._escribirVideosItems('we', [{ title: 'T', url: 'https://v.mp4' }]);
+      assert.equal(vt.value, 'T|https://v.mp4');
+      assert.match(vc.innerHTML, /https:\/\/v\.mp4/);
+      Web._escribirDocsItems('we', [{ name: 'Doc', url: 'https://d.pdf' }]);
+      assert.equal(dt.value, 'Doc|https://d.pdf');
+      assert.match(dc.innerHTML, /https:\/\/d\.pdf/);
+      assert.equal(Web._leerVideosItems('we').length, 1);
+      assert.equal(Web._leerDocsItems('we').length, 1);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+});
+
+describe('Web: edición de tarjetas de media', () => {
+  it('editarAltGaleriaWeb y editarCaptionGaleriaWeb actualizan el textarea sin re-render', () => {
+    const prev = global.document;
+    const ta = { value: 'https://a.jpg|Alt viejo|Pie viejo' };
+    global.document = makeDoc({ 'web-galeria': ta });
+    try {
+      const elAlt = makeEl({ 'data-prefijo': 'web', 'data-arg0': '0' });
+      elAlt.value = 'Alt nuevo';
+      Web.editarAltGaleriaWeb(elAlt);
+      assert.equal(ta.value, 'https://a.jpg|Alt nuevo|Pie viejo');
+
+      const elCap = makeEl({ 'data-prefijo': 'web', 'data-arg0': '0' });
+      elCap.value = 'Pie nuevo';
+      Web.editarCaptionGaleriaWeb(elCap);
+      assert.equal(ta.value, 'https://a.jpg|Alt nuevo|Pie nuevo');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('editarAlt/Caption con índice fuera de rango no toca el textarea', () => {
+    const prev = global.document;
+    const ta = { value: 'https://a.jpg|Alt' };
+    global.document = makeDoc({ 'web-galeria': ta });
+    try {
+      const el = makeEl({ 'data-prefijo': 'web', 'data-arg0': '5' });
+      el.value = 'X';
+      Web.editarAltGaleriaWeb(el);
+      assert.equal(ta.value, 'https://a.jpg|Alt');
+      Web.editarCaptionGaleriaWeb(el);
+      assert.equal(ta.value, 'https://a.jpg|Alt');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('vídeos: editar título y URL', () => {
+    const prev = global.document;
+    const ta = { value: 'T viejo|https://v.mp4' };
+    global.document = makeDoc({ 'we-videos': ta });
+    try {
+      const elT = makeEl({ 'data-prefijo': 'we', 'data-arg0': '0' });
+      elT.value = 'T nuevo';
+      Web.editarTituloVideosWeb(elT);
+      assert.equal(ta.value, 'T nuevo|https://v.mp4');
+
+      const elU = makeEl({ 'data-prefijo': 'we', 'data-arg0': '0' });
+      elU.value = 'https://w.mp4';
+      Web.editarUrlVideosWeb(elU);
+      assert.equal(ta.value, 'T nuevo|https://w.mp4');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('documentos: editar nombre y URL', () => {
+    const prev = global.document;
+    const ta = { value: 'Doc viejo|https://d.pdf' };
+    global.document = makeDoc({ 'we-docs': ta });
+    try {
+      const elN = makeEl({ 'data-prefijo': 'we', 'data-arg0': '0' });
+      elN.value = 'Doc nuevo';
+      Web.editarNombreDocsWeb(elN);
+      assert.equal(ta.value, 'Doc nuevo|https://d.pdf');
+
+      const elU = makeEl({ 'data-prefijo': 'we', 'data-arg0': '0' });
+      elU.value = 'https://e.pdf';
+      Web.editarUrlDocsWeb(elU);
+      assert.equal(ta.value, 'Doc nuevo|https://e.pdf');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+});
+
+describe('Web: reordenación de tarjetas de media', () => {
+  it('moverGaleriaWeb intercambia y persiste', () => {
+    const prev = global.document;
+    const ta = { value: 'a.jpg\nb.jpg\nc.jpg' };
+    const cont = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-galeria-cards': cont });
+    try {
+      const el = makeEl({ 'data-prefijo': 'web', 'data-arg0': '1', 'data-arg1': '-1' });
+      Web.moverGaleriaWeb(el);
+      assert.equal(ta.value, 'b.jpg\na.jpg\nc.jpg');
+      assert.match(cont.innerHTML, /b\.jpg/);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('moverGaleriaWeb con movimiento inválido no cambia nada', () => {
+    const prev = global.document;
+    const ta = { value: 'a.jpg\nb.jpg' };
+    const cont = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-galeria-cards': cont });
+    try {
+      const el = makeEl({ 'data-prefijo': 'web', 'data-arg0': '0', 'data-arg1': '-1' });
+      Web.moverGaleriaWeb(el);
+      assert.equal(ta.value, 'a.jpg\nb.jpg');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('moverVideosWeb y moverDocsWeb reordenan', () => {
+    const prev = global.document;
+    const vt = { value: 'A|https://a.mp4\nB|https://b.mp4' };
+    const dt = { value: 'X|https://x.pdf\nY|https://y.pdf' };
+    const vc = { innerHTML: '', querySelectorAll: () => [] };
+    const dc = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'we-videos': vt, 'we-videos-cards': vc, 'we-docs': dt, 'we-docs-cards': dc });
+    try {
+      const elV = makeEl({ 'data-prefijo': 'we', 'data-arg0': '1', 'data-arg1': '-1' });
+      Web.moverVideosWeb(elV);
+      assert.equal(vt.value, 'B|https://b.mp4\nA|https://a.mp4');
+
+      const elD = makeEl({ 'data-prefijo': 'we', 'data-arg0': '0', 'data-arg1': '1' });
+      Web.moverDocsWeb(elD);
+      assert.equal(dt.value, 'Y|https://y.pdf\nX|https://x.pdf');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+});
+
+describe('Web: borrado de tarjetas de media', () => {
+  it('borrarGaleriaWeb elimina por índice y re-renderiza', () => {
+    const prev = global.document;
+    const ta = { value: 'a.jpg\nb.jpg\nc.jpg' };
+    const cont = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-galeria-cards': cont });
+    try {
+      const el = makeEl({ 'data-prefijo': 'web', 'data-arg0': '1' });
+      Web.borrarGaleriaWeb(el);
+      assert.equal(ta.value, 'a.jpg\nc.jpg');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('borrarGaleriaWeb con índice inválido no cambia nada', () => {
+    const prev = global.document;
+    const ta = { value: 'a.jpg\nb.jpg' };
+    const cont = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-galeria-cards': cont });
+    try {
+      const el = makeEl({ 'data-prefijo': 'web', 'data-arg0': '9' });
+      Web.borrarGaleriaWeb(el);
+      assert.equal(ta.value, 'a.jpg\nb.jpg');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('borrarVideosWeb y borrarDocsWeb eliminan por índice', () => {
+    const prev = global.document;
+    const vt = { value: 'A|https://a.mp4\nB|https://b.mp4' };
+    const dt = { value: 'X|https://x.pdf\nY|https://y.pdf' };
+    const vc = { innerHTML: '', querySelectorAll: () => [] };
+    const dc = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'we-videos': vt, 'we-videos-cards': vc, 'we-docs': dt, 'we-docs-cards': dc });
+    try {
+      Web.borrarVideosWeb(makeEl({ 'data-prefijo': 'we', 'data-arg0': '0' }));
+      assert.equal(vt.value, 'B|https://b.mp4');
+      Web.borrarDocsWeb(makeEl({ 'data-prefijo': 'we', 'data-arg0': '1' }));
+      assert.equal(dt.value, 'X|https://x.pdf');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+});
+
+describe('Web: añadir por URL y portada desde galería', () => {
+  it('confirmarUrlGaleriaWeb añade y limpia el input', () => {
+    const prev = global.document;
+    const ta = { value: 'https://a.jpg' };
+    const input = { value: '  https://b.jpg  ' };
+    const cont = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-galeria-cards': cont, 'web-galeria-url-add': input });
+    try {
+      Web.confirmarUrlGaleriaWeb(makeEl({ 'data-prefijo': 'web' }));
+      assert.equal(ta.value, 'https://a.jpg\nhttps://b.jpg');
+      assert.equal(input.value, '');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('confirmarUrlVideosWeb y confirmarUrlDocsWeb añaden con nombre por defecto', () => {
+    const prev = global.document;
+    const vt = { value: '' };
+    const dt = { value: '' };
+    const vi = { value: 'https://v.mp4' };
+    const di = { value: 'https://d.pdf' };
+    const vc = { innerHTML: '', querySelectorAll: () => [] };
+    const dc = { innerHTML: '', querySelectorAll: () => [] };
+    global.document = makeDoc({
+      'we-videos': vt, 'we-videos-cards': vc, 'we-videos-url-add': vi,
+      'we-docs': dt, 'we-docs-cards': dc, 'we-docs-url-add': di
+    });
+    try {
+      Web.confirmarUrlVideosWeb(makeEl({ 'data-prefijo': 'we' }));
+      assert.equal(vt.value, 'Vídeo 1|https://v.mp4');
+      assert.equal(vi.value, '');
+      Web.confirmarUrlDocsWeb(makeEl({ 'data-prefijo': 'we' }));
+      assert.equal(dt.value, 'Documento 1|https://d.pdf');
+      assert.equal(di.value, '');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('ponerPortadaGaleriaWeb actualiza portada, alt y preview', () => {
+    const prev = global.document;
+    const ta = { value: 'https://img.jpg|Alt texto' };
+    const cover = { value: '' };
+    const coverAlt = { value: '   ' };
+    const actual = { src: '' };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-cover': cover, 'web-cover-alt': coverAlt, 'web-portada-actual': actual });
+    const prevSnack = Web._snack;
+    Web._snack = () => {};
+    try {
+      Web.ponerPortadaGaleriaWeb(makeEl({ 'data-prefijo': 'web', 'data-arg0': '0' }));
+      assert.equal(cover.value, 'https://img.jpg');
+      assert.equal(coverAlt.value, 'Alt texto');
+      assert.equal(actual.src, 'https://img.jpg');
+    } finally {
+      Web._snack = prevSnack;
+      restoreDocument(prev);
+    }
+  });
+
+  it('ponerPortadaVideosWeb actualiza portada con el vídeo', () => {
+    const prev = global.document;
+    const ta = { value: 'Título|https://v.mp4' };
+    const cover = { value: '' };
+    const coverAlt = { value: '   ' };
+    const actual = { src: '' };
+    global.document = makeDoc({ 'we-videos': ta, 'we-cover': cover, 'we-cover-alt': coverAlt, 'we-portada-actual': actual });
+    const prevSnack = Web._snack;
+    Web._snack = () => {};
+    try {
+      Web.ponerPortadaVideosWeb(makeEl({ 'data-prefijo': 'we', 'data-arg0': '0' }));
+      assert.equal(cover.value, 'https://v.mp4');
+      assert.equal(coverAlt.value, 'Título');
+      assert.equal(actual.src, 'https://v.mp4');
+    } finally {
+      Web._snack = prevSnack;
+      restoreDocument(prev);
+    }
+  });
+
+});
+
+describe('Web: delegaciones de media en DashboardWeb', () => {
+  it('todas las acciones de tarjetas de media existen en Web y DashboardWeb', () => {
+    const acciones = {
+      moverGaleriaWeb: 'moverGaleriaWeb',
+      borrarGaleriaWeb: 'borrarGaleriaWeb',
+      editarAltGaleriaWeb: 'editarAltGaleriaWeb',
+      editarCaptionGaleriaWeb: 'editarCaptionGaleriaWeb',
+      confirmarUrlGaleriaWeb: 'confirmarUrlGaleriaWeb',
+      ponerPortadaGaleriaWeb: 'ponerPortadaGaleriaWeb',
+      ponerPortadaVideosWeb: 'ponerPortadaVideosWeb',
+      moverVideosWeb: 'moverVideosWeb',
+      borrarVideosWeb: 'borrarVideosWeb',
+      editarTituloVideosWeb: 'editarTituloVideosWeb',
+      editarUrlVideosWeb: 'editarUrlVideosWeb',
+      confirmarUrlVideosWeb: 'confirmarUrlVideosWeb',
+      moverDocsWeb: 'moverDocsWeb',
+      borrarDocsWeb: 'borrarDocsWeb',
+      editarNombreDocsWeb: 'editarNombreDocsWeb',
+      editarUrlDocsWeb: 'editarUrlDocsWeb',
+      confirmarUrlDocsWeb: 'confirmarUrlDocsWeb'
+    };
+    Object.keys(acciones).forEach(accion => {
+      assert.equal(typeof DashboardWeb[accion], 'function', 'falta la acción delegada ' + accion);
+      assert.equal(typeof Web[acciones[accion]], 'function', 'falta Web.' + acciones[accion]);
+    });
+  });
+});

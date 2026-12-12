@@ -2558,6 +2558,7 @@ const Web = {
       <details class="detail-collapse" open><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
         <div class="detail-collapse-body">
           <p class="web-nota">Sube archivos o reutiliza las fotos de la ficha del animal. La galería acepta cualquier proporción; si recortas, usa recorte libre (no cuadrado fijo). Recomendado para web: imágenes horizontales 16:9 o 4:3, mínimo 1200 px de ancho.</p>
+          <div class="form-group"><label>Galería (visual)</label><div id="web-galeria-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="web-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="web-galeria" class="form-input" rows="3">${this._esc(this.mediaTextoGaleria(gallery))}</textarea>
             <div class="form-row" style="margin-top:6px">
               <button type="button" class="btn btn-outline-green btn-sm" data-action="usarFotosAnimalWeb">Usar fotos de la ficha del animal</button>
@@ -2587,11 +2588,13 @@ const Web = {
           </details>
           <div class="web-media-lista" id="web-media-lista" aria-live="polite"></div>
           <div class="form-group"><label for="web-file-galeria">Subir imágenes a la galería</label><input type="file" id="web-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
+          <div class="form-group"><label>Vídeos (visual)</label><div id="web-videos-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="web-videos">Vídeos (título|url por línea)</label><textarea id="web-videos" class="form-input" rows="2">${this._esc(videos.map(v => (v.title || '') + '|' + (v.url || '')).join('\n'))}</textarea></div>
           <div class="form-row">
             <div class="form-group"><label for="web-file-video">Subir vídeo</label><input type="file" id="web-file-video" class="form-input" accept="video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
             <div class="form-group"><label for="web-file-doc">Subir documento</label><input type="file" id="web-file-doc" class="form-input" accept="application/pdf,image/*,video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
           </div>
+          <div class="form-group"><label>Documentos (visual)</label><div id="web-docs-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="web-docs">Documentos de la ficha (nombre|url por línea)</label><textarea id="web-docs" class="form-input" rows="2">${this._esc(docsTexto)}</textarea></div>
           <div class="form-group"><label for="web-iconos">Iconos (icono|etiqueta|valor por línea)</label><textarea id="web-iconos" class="form-input" rows="2" placeholder="vacuna|Vacunado|Sí">${this._esc(icons.map(i => (i.icon || '') + '|' + (i.label || '') + '|' + (i.value || '')).join('\n'))}</textarea><p class="web-slug-hint">Claves de icono: edad, ubicacion, caracter, salud, adopcion, acogida, contacto, urgente, hogar.</p></div>
           <p class="web-nota">Los archivos se guardan en Drive, en la carpeta «${this._esc(carpetaFicha)}». Se comparten las imágenes y los vídeos (los usa la web), no la carpeta; los documentos quedan privados. La portada, la galería y los vídeos se enlazan solos. Los enlaces de carpeta de Drive se ignoran: pega el enlace del archivo.${d.id ? '' : ' Guarda la publicación para poder subir archivos.'}</p>
@@ -3045,6 +3048,9 @@ const Web = {
   _pintarMediaFormulario(prefijo) {
     const cont = document.getElementById(prefijo + '-media-lista');
     if (cont) cont.innerHTML = this._mediaFormularioHtml(prefijo);
+    this._renderGaleriaCards(prefijo);
+    this._renderVideosCards(prefijo);
+    this._renderDocsCards(prefijo);
   },
 
   /** Borra el archivo de Drive y lo quita de los campos del formulario. */
@@ -3067,6 +3073,429 @@ const Web = {
     } catch (err) {
       this._snackErr(err, 'No se pudo borrar el archivo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     }
+  },
+
+  /** Renderiza la galería como tarjetas visuales (Fase G1). Sincroniza con el textarea. */
+  _renderGaleriaCards(prefijo = 'web') {
+    const cont = document.getElementById(prefijo + '-galeria-cards');
+    if (!cont) return;
+    const ta = document.getElementById(prefijo + '-galeria');
+    const items = this._parseGaleriaTexto(ta ? ta.value : '');
+    const cards = items.map((g, i) => `
+      <div class="web-media-card" draggable="true" data-drag-idx="${i}">
+        <img class="web-media-card-thumb" src="${this._esc(g.src)}" alt="" loading="lazy">
+        <div class="web-media-card-body">
+          <input type="text" class="form-input web-media-card-alt" placeholder="Alt (descripción)" value="${this._esc(g.alt)}" data-input="editarAltGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+          <input type="text" class="form-input web-media-card-caption" placeholder="Pie (opcional)" value="${this._esc(g.caption)}" data-input="editarCaptionGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+        </div>
+        <div class="web-media-card-actions">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverGaleriaWeb" data-pass="el" data-arg0="${i}" data-arg1="-1" data-prefijo="${this._esc(prefijo)}" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverGaleriaWeb" data-pass="el" data-arg0="${i}" data-arg1="1" data-prefijo="${this._esc(prefijo)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="ponerPortadaGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Usar como portada">Portada</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="borrarGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
+        </div>
+      </div>`).join('');
+    const addCard = `
+      <div class="web-media-card web-media-card-add">
+        <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
+        <div class="web-media-card-body">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="subirGaleriaWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir imagen</button>
+          <div class="web-media-add-url">
+            <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-galeria-url-add" placeholder="Pegar URL de imagen">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlGaleriaWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir</button>
+          </div>
+        </div>
+      </div>`;
+    if (!items.length) {
+      cont.innerHTML = '<p class="web-media-empty">Sin imágenes todavía. Usa «Subir imagen» o pega una URL.</p>' + addCard;
+      return;
+    }
+    cont.innerHTML = cards + addCard;
+    this._bindMediaDrag(cont, prefijo, 'galeria');
+  },
+
+  /* ---------- Vídeos como tarjetas ---------- */
+  _parseVideosTexto(texto) {
+    return this.parseVideos(texto);
+  },
+  _serializarVideos(items) {
+    return (items || []).filter(v => v && v.url).map(v => String(v.title || '').trim() + '|' + String(v.url || '').trim()).join('\n');
+  },
+  _leerVideosItems(prefijo) {
+    const ta = document.getElementById(prefijo + '-videos');
+    return this._parseVideosTexto(ta ? ta.value : '');
+  },
+  _escribirVideosItems(prefijo, items) {
+    const ta = document.getElementById(prefijo + '-videos');
+    if (ta) ta.value = this._serializarVideos(items);
+    this._renderVideosCards(prefijo);
+  },
+  _renderVideosCards(prefijo = 'web') {
+    const cont = document.getElementById(prefijo + '-videos-cards');
+    if (!cont) return;
+    const ta = document.getElementById(prefijo + '-videos');
+    const items = this._parseVideosTexto(ta ? ta.value : '');
+    const cards = items.map((v, i) => `
+      <div class="web-media-card" draggable="true" data-drag-idx="${i}">
+        <div class="web-media-card-thumb web-media-card-icon" aria-hidden="true">▶</div>
+        <div class="web-media-card-body">
+          <input type="text" class="form-input web-media-card-title" placeholder="Título" value="${this._esc(v.title)}" data-input="editarTituloVideosWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+          <input type="text" class="form-input web-media-card-url" placeholder="URL" value="${this._esc(v.url)}" data-input="editarUrlVideosWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+        </div>
+        <div class="web-media-card-actions">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverVideosWeb" data-pass="el" data-arg0="${i}" data-arg1="-1" data-prefijo="${this._esc(prefijo)}" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverVideosWeb" data-pass="el" data-arg0="${i}" data-arg1="1" data-prefijo="${this._esc(prefijo)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="ponerPortadaVideosWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Usar como portada">Portada</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="borrarVideosWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
+        </div>
+      </div>`).join('');
+    const addCard = `
+      <div class="web-media-card web-media-card-add">
+        <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
+        <div class="web-media-card-body">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="subirVideosWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir vídeo</button>
+          <div class="web-media-add-url">
+            <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-videos-url-add" placeholder="Pegar URL de vídeo">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlVideosWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir</button>
+          </div>
+        </div>
+      </div>`;
+    if (!items.length) { cont.innerHTML = '<p class="web-media-empty">Sin vídeos todavía. Usa «Subir vídeo» o pega una URL.</p>' + addCard; return; }
+    cont.innerHTML = cards + addCard;
+    this._bindMediaDrag(cont, prefijo, 'video');
+  },
+  /* ---------- Documentos como tarjetas ---------- */
+  _parseDocsTexto(texto) {
+    return this.parseDocumentos(texto);
+  },
+  _serializarDocs(items) {
+    return (items || []).filter(d => d && d.url).map(d => String(d.name || 'Documento').trim() + '|' + String(d.url || '').trim()).join('\n');
+  },
+  _leerDocsItems(prefijo) {
+    const ta = document.getElementById(prefijo + '-docs');
+    return this._parseDocsTexto(ta ? ta.value : '');
+  },
+  _escribirDocsItems(prefijo, items) {
+    const ta = document.getElementById(prefijo + '-docs');
+    if (ta) ta.value = this._serializarDocs(items);
+    this._renderDocsCards(prefijo);
+  },
+  _renderDocsCards(prefijo = 'web') {
+    const cont = document.getElementById(prefijo + '-docs-cards');
+    if (!cont) return;
+    const ta = document.getElementById(prefijo + '-docs');
+    const items = this._parseDocsTexto(ta ? ta.value : '');
+    const cards = items.map((d, i) => `
+      <div class="web-media-card" draggable="true" data-drag-idx="${i}">
+        <div class="web-media-card-thumb web-media-card-icon" aria-hidden="true">📄</div>
+        <div class="web-media-card-body">
+          <input type="text" class="form-input web-media-card-title" placeholder="Nombre" value="${this._esc(d.name)}" data-input="editarNombreDocsWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+          <input type="text" class="form-input web-media-card-url" placeholder="URL" value="${this._esc(d.url)}" data-input="editarUrlDocsWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+        </div>
+        <div class="web-media-card-actions">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverDocsWeb" data-pass="el" data-arg0="${i}" data-arg1="-1" data-prefijo="${this._esc(prefijo)}" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverDocsWeb" data-pass="el" data-arg0="${i}" data-arg1="1" data-prefijo="${this._esc(prefijo)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="borrarDocsWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
+        </div>
+      </div>`).join('');
+    const addCard = `
+      <div class="web-media-card web-media-card-add">
+        <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
+        <div class="web-media-card-body">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="subirDocsWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir documento</button>
+          <div class="web-media-add-url">
+            <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-docs-url-add" placeholder="Pegar URL de documento">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlDocsWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir</button>
+          </div>
+        </div>
+      </div>`;
+    if (!items.length) { cont.innerHTML = '<p class="web-media-empty">Sin documentos todavía. Usa «Subir documento» o pega una URL.</p>' + addCard; return; }
+    cont.innerHTML = cards + addCard;
+    this._bindMediaDrag(cont, prefijo, 'doc');
+  },
+
+  _bindMediaDrag(cont, prefijo, tipo) {
+    if (!cont) return;
+    const cards = cont.querySelectorAll('.web-media-card:not(.web-media-card-add)');
+    if (!cards.length) return;
+    const io = {
+      galeria: [this._leerGaleriaItems.bind(this), this._escribirGaleriaItems.bind(this)],
+      video: [this._leerVideosItems.bind(this), this._escribirVideosItems.bind(this)],
+      doc: [this._leerDocsItems.bind(this), this._escribirDocsItems.bind(this)]
+    }[tipo || 'galeria'];
+    if (!io) return;
+    const leer = io[0];
+    const escribir = io[1];
+    let srcIdx = null;
+    cards.forEach(card => {
+      card.addEventListener('dragstart', (e) => {
+        srcIdx = Number(card.getAttribute('data-drag-idx'));
+        card.classList.add('dragging');
+        if (e && e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(srcIdx)); } catch (err) {} }
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        cards.forEach(c => c.classList.remove('drag-over'));
+        srcIdx = null;
+      });
+      card.addEventListener('dragover', (e) => {
+        if (!e) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        const idx = Number(card.getAttribute('data-drag-idx'));
+        if (srcIdx !== null && srcIdx !== idx) card.classList.add('drag-over');
+      });
+      card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+      card.addEventListener('drop', (e) => {
+        if (e) e.preventDefault();
+        card.classList.remove('drag-over');
+        const targetIdx = Number(card.getAttribute('data-drag-idx'));
+        if (srcIdx === null || srcIdx === targetIdx) return;
+        const items = leer(prefijo);
+        if (srcIdx < 0 || srcIdx >= items.length || targetIdx < 0 || targetIdx >= items.length) return;
+        const moved = items.splice(srcIdx, 1)[0];
+        items.splice(targetIdx, 0, moved);
+        escribir(prefijo, items);
+      });
+    });
+  },
+
+  _parseGaleriaTexto(texto) {
+    return String(texto || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+      const p = l.split('|');
+      return { src: (p[0] || '').trim(), alt: (p[1] || '').trim(), caption: (p[2] || '').trim() };
+    }).filter(g => g.src);
+  },
+
+  _serializarGaleria(items) {
+    return this.mediaTextoGaleria(items);
+  },
+
+  _leerGaleriaItems(prefijo) {
+    const ta = document.getElementById(prefijo + '-galeria');
+    return this._parseGaleriaTexto(ta ? ta.value : '');
+  },
+
+  _escribirGaleriaItems(prefijo, items) {
+    const ta = document.getElementById(prefijo + '-galeria');
+    if (ta) ta.value = this._serializarGaleria(items);
+    this._renderGaleriaCards(prefijo);
+  },
+
+  moverGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute('data-arg0'));
+    const dir = Number(el && el.getAttribute('data-arg1'));
+    const items = this._leerGaleriaItems(prefijo);
+    const ni = idx + dir;
+    if (ni < 0 || ni >= items.length) return;
+    const tmp = items[idx]; items[idx] = items[ni]; items[ni] = tmp;
+    this._escribirGaleriaItems(prefijo, items);
+  },
+
+  borrarGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute('data-arg0'));
+    const items = this._leerGaleriaItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items.splice(idx, 1);
+    this._escribirGaleriaItems(prefijo, items);
+  },
+
+  editarAltGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute('data-arg0'));
+    const items = this._leerGaleriaItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items[idx].alt = (el.value || '').trim();
+    // sync without re-render to keep focus
+    const ta = document.getElementById(prefijo + '-galeria');
+    if (ta) ta.value = this._serializarGaleria(items);
+  },
+
+  editarCaptionGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute('data-arg0'));
+    const items = this._leerGaleriaItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items[idx].caption = (el.value || '').trim();
+    const ta = document.getElementById(prefijo + '-galeria');
+    if (ta) ta.value = this._serializarGaleria(items);
+  },
+
+  /** Abre el selector de archivos del sistema para añadir imágenes a la galería desde la tarjeta visual. */
+  subirGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const input = document.getElementById(prefijo + '-file-galeria');
+    if (input) input.click();
+  },
+
+  /** Añade a la galería una imagen pegando su URL. */
+  confirmarUrlGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const input = document.getElementById(prefijo + '-galeria-url-add');
+    const url = input ? String(input.value || '').trim() : '';
+    if (!url) return;
+    const items = this._leerGaleriaItems(prefijo);
+    items.push({ src: url, alt: '', caption: '' });
+    this._escribirGaleriaItems(prefijo, items);
+    if (input) input.value = '';
+  },
+
+  /** Pone `src`/`alt` como portada y actualiza la vista previa. */
+  _ponerPortadaDesdeMedia(prefijo, src, alt, el, mensaje) {
+    const url = String(src || '').trim();
+    if (!url) return;
+    const textoAlt = String(alt || '').trim();
+    const cover = document.getElementById(prefijo + '-cover');
+    if (cover) cover.value = url;
+    const coverAlt = document.getElementById(prefijo + '-cover-alt');
+    if (coverAlt && textoAlt && !String(coverAlt.value || '').trim()) coverAlt.value = textoAlt;
+    const actual = document.getElementById(prefijo + '-portada-actual');
+    if (actual) {
+      actual.src = url;
+    } else {
+      const form = el && typeof el.closest === 'function' ? el.closest('form') : null;
+      const ajuste = form ? form.querySelector('.web-portada-ajuste') : null;
+      if (ajuste) {
+        const div = document.createElement('div');
+        div.className = 'web-portada-actual';
+        const img = document.createElement('img');
+        img.id = prefijo + '-portada-actual';
+        img.src = url;
+        img.alt = 'Portada actual';
+        div.appendChild(img);
+        ajuste.insertBefore(div, ajuste.firstChild);
+      }
+    }
+    this._snack(mensaje || 'Portada actualizada. Guarda la publicación para aplicarla.');
+  },
+
+  ponerPortadaGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerGaleriaItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    const src = String(items[idx].src || '').trim();
+    if (!src) return;
+    this._ponerPortadaDesdeMedia(prefijo, src, items[idx].alt, el, 'Portada actualizada desde la galería. Guarda la publicación para aplicarla.');
+  },
+
+  /** Pone como portada de la publicación la URL de una tarjeta de vídeo. */
+  ponerPortadaVideosWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerVideosItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    const src = String(items[idx].url || '').trim();
+    if (!src) return;
+    this._ponerPortadaDesdeMedia(prefijo, src, items[idx].title, el, 'Portada actualizada desde el vídeo. Guarda la publicación para aplicarla.');
+  },
+
+  /* ---- Vídeos: handlers de tarjeta ---- */
+  moverVideosWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const dir = Number(el && el.getAttribute && el.getAttribute('data-arg1'));
+    const items = this._leerVideosItems(prefijo);
+    const ni = idx + dir;
+    if (ni < 0 || ni >= items.length) return;
+    const tmp = items[idx]; items[idx] = items[ni]; items[ni] = tmp;
+    this._escribirVideosItems(prefijo, items);
+  },
+  borrarVideosWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerVideosItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items.splice(idx, 1);
+    this._escribirVideosItems(prefijo, items);
+  },
+  editarTituloVideosWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerVideosItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items[idx].title = String(el.value || '').trim();
+    const ta = document.getElementById(prefijo + '-videos');
+    if (ta) ta.value = this._serializarVideos(items);
+  },
+  editarUrlVideosWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerVideosItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items[idx].url = String(el.value || '').trim();
+    const ta = document.getElementById(prefijo + '-videos');
+    if (ta) ta.value = this._serializarVideos(items);
+  },
+  subirVideosWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const input = document.getElementById(prefijo + '-file-video');
+    if (input) input.click();
+  },
+  confirmarUrlVideosWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const input = document.getElementById(prefijo + '-videos-url-add');
+    const url = input ? String(input.value || '').trim() : '';
+    if (!url) return;
+    const items = this._leerVideosItems(prefijo);
+    items.push({ title: 'Vídeo ' + (items.length + 1), url });
+    this._escribirVideosItems(prefijo, items);
+    if (input) input.value = '';
+  },
+
+  /* ---- Documentos: handlers de tarjeta ---- */
+  moverDocsWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const dir = Number(el && el.getAttribute && el.getAttribute('data-arg1'));
+    const items = this._leerDocsItems(prefijo);
+    const ni = idx + dir;
+    if (ni < 0 || ni >= items.length) return;
+    const tmp = items[idx]; items[idx] = items[ni]; items[ni] = tmp;
+    this._escribirDocsItems(prefijo, items);
+  },
+  borrarDocsWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerDocsItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items.splice(idx, 1);
+    this._escribirDocsItems(prefijo, items);
+  },
+  editarNombreDocsWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerDocsItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items[idx].name = String(el.value || '').trim();
+    const ta = document.getElementById(prefijo + '-docs');
+    if (ta) ta.value = this._serializarDocs(items);
+  },
+  editarUrlDocsWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerDocsItems(prefijo);
+    if (idx < 0 || idx >= items.length) return;
+    items[idx].url = String(el.value || '').trim();
+    const ta = document.getElementById(prefijo + '-docs');
+    if (ta) ta.value = this._serializarDocs(items);
+  },
+  subirDocsWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const input = document.getElementById(prefijo + '-file-doc');
+    if (input) input.click();
+  },
+  confirmarUrlDocsWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const input = document.getElementById(prefijo + '-docs-url-add');
+    const url = input ? String(input.value || '').trim() : '';
+    if (!url) return;
+    const items = this._leerDocsItems(prefijo);
+    items.push({ name: 'Documento ' + (items.length + 1), url });
+    this._escribirDocsItems(prefijo, items);
+    if (input) input.value = '';
   },
 
   /** Conflicto de versión: ofrece recargar la ficha con los datos actuales. */
@@ -4322,11 +4751,13 @@ const Web = {
 
       <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería y documentos)</summary>
         <div class="detail-collapse-body">
+          <div class="form-group"><label>Galería (visual)</label><div id="we-galeria-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="we-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="we-galeria" class="form-input" rows="2">${this._esc(this.mediaTextoGaleria(gallery))}</textarea></div>
           <div class="form-row">
             <div class="form-group"><label for="we-file-galeria">Subir a la galería</label><input type="file" id="we-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="we" data-carg2="${this._esc(d.id || '')}"></div>
             <div class="form-group"><label for="we-file-doc">Subir documento</label><input type="file" id="we-file-doc" class="form-input" accept="application/pdf,image/*,video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="we" data-carg2="${this._esc(d.id || '')}"></div>
           </div>
+          <div class="form-group"><label>Documentos (visual)</label><div id="we-docs-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="we-docs">Documentos (nombre|url por línea)</label><textarea id="we-docs" class="form-input" rows="2">${this._esc(docsTexto)}</textarea></div>
           <div class="web-media-lista" id="we-media-lista" aria-live="polite"></div>
           <p class="web-nota">Los archivos se guardan en Drive, en la carpeta «${this._esc(carpetaFicha)}». Se comparten las imágenes y los vídeos, no la carpeta; los documentos quedan privados. Los enlaces de carpeta de Drive se ignoran: pega el enlace del archivo.${d.id ? '' : ' Guarda la publicación para poder subir archivos.'}</p>
@@ -4690,7 +5121,9 @@ const Web = {
 
       <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
         <div class="detail-collapse-body">
+          <div class="form-group"><label>Galería (visual)</label><div id="wg-galeria-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="wg-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="wg-galeria" class="form-input" rows="3">${this._esc(this.mediaTextoGaleria(gallery))}</textarea></div>
+          <div class="form-group"><label>Vídeos (visual)</label><div id="wg-videos-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="wg-videos">Vídeos (título|url por línea)</label><textarea id="wg-videos" class="form-input" rows="2">${this._esc(videos.map(v => (v.title || '') + '|' + (v.url || '')).join('\n'))}</textarea></div>
           <div class="form-group"><label for="wg-iconos">Iconos (icono|etiqueta|valor por línea)</label><textarea id="wg-iconos" class="form-input" rows="2" placeholder="vacuna|Vacunado|Sí">${this._esc(icons.map(i => (i.icon || '') + '|' + (i.label || '') + '|' + (i.value || '')).join('\n'))}</textarea><p class="web-slug-hint">Claves de icono: edad, ubicacion, caracter, salud, adopcion, acogida, contacto, urgente, hogar.</p></div>
           <div class="form-group"><label for="wg-file-galeria">Subir a la galería</label><input type="file" id="wg-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="wg" data-carg2="${this._esc(d.id || '')}"></div>
@@ -4698,6 +5131,7 @@ const Web = {
             <div class="form-group"><label for="wg-file-video">Subir vídeo</label><input type="file" id="wg-file-video" class="form-input" accept="video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="wg" data-carg2="${this._esc(d.id || '')}"></div>
             <div class="form-group"><label for="wg-file-doc">Subir documento</label><input type="file" id="wg-file-doc" class="form-input" accept="application/pdf,image/*,video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="wg" data-carg2="${this._esc(d.id || '')}"></div>
           </div>
+          <div class="form-group"><label>Documentos (visual)</label><div id="wg-docs-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="wg-docs">Documentos de la ficha (nombre|url por línea)</label><textarea id="wg-docs" class="form-input" rows="2">${this._esc(docsTexto)}</textarea></div>
           <div class="web-media-lista" id="wg-media-lista" aria-live="polite"></div>
           <p class="web-nota">Los archivos se guardan en Drive, en la carpeta «${this._esc(carpetaFicha)}». Se comparten las imágenes y los vídeos (los usa la web), no la carpeta; los documentos quedan privados. Los enlaces de carpeta de Drive se ignoran: pega el enlace del archivo.${d.id ? '' : ' Guarda la publicación para poder subir archivos.'}</p>
