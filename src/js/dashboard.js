@@ -3657,64 +3657,39 @@ const Dashboard = {
     });
   },
 
-  // Serie para cualquier lista (solicitudes, procesos de adopcion o casos de
-  // acogida). Si el tramo desde `desdeFecha` (o los ultimos 12 meses) dura
-  // 90 dias o menos, agrupa por semana; si no, por mes. `granularidad`
-  // permite forzar 'mes' o 'semana'. Un `desdeFecha` futuro se acota a hoy
-  // para que el grafico siga mostrando el periodo actual.
-  _seriePorFecha(items, getFecha, desdeFecha, granularidad) {
+  // Serie mensual para cualquier lista (solicitudes, procesos de adopcion o
+  // casos de acogida). Por defecto son los ultimos 12 meses; si se pasa
+  // `desdeFecha`, el inicio se desplaza al mes de esa fecha cuando es mas
+  // reciente que hace 12 meses (para no dibujar meses sin datos). Un
+  // `desdeFecha` futuro se acota al mes actual.
+  _seriePorFecha(items, getFecha, desdeFecha) {
     const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const now = new Date();
-    let desde = desdeFecha ? new Date(String(desdeFecha).replace(' ', 'T')) : null;
-    if (desde && !isNaN(desde.getTime()) && desde.getTime() > now.getTime()) desde = new Date(now.getTime());
-    const rangeStart = (desde && !isNaN(desde.getTime())) ? desde : new Date(now.getFullYear(), now.getMonth() - 11, 1);
-    const spanDays = Math.round((now - rangeStart) / 86400000);
-    const force = granularidad === 'mes' ? 'mes' : (granularidad === 'semana' ? 'semana' : null);
-    const weekly = force ? (force === 'semana') : (spanDays <= 90);
-    const mondayOf = (d) => {
-      const r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-      const day = r.getDay();
-      r.setDate(r.getDate() + (day === 0 ? -6 : 1 - day));
-      r.setHours(0, 0, 0, 0);
-      return r;
-    };
+    const nowIdx = now.getFullYear() * 12 + now.getMonth();
+    let startIdx = nowIdx - 11;
+    const desde = desdeFecha ? new Date(String(desdeFecha).replace(' ', 'T')) : null;
+    if (desde && !isNaN(desde.getTime())) {
+      // Acotar fecha futura al mes actual.
+      const d = desde.getTime() > now.getTime() ? now : desde;
+      const desdeIdx = d.getFullYear() * 12 + d.getMonth();
+      if (desdeIdx > startIdx) startIdx = desdeIdx;
+    }
+    if (startIdx > nowIdx) startIdx = nowIdx;
     const buckets = [];
     const idx = {};
-    if (weekly) {
-      let cur = mondayOf(rangeStart);
-      const end = mondayOf(now);
-      while (cur.getTime() <= end.getTime()) {
-        const key = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0');
-        buckets.push({ key, label: cur.getDate() + ' ' + months[cur.getMonth()], count: 0 });
-        idx[key] = buckets.length - 1;
-        cur = new Date(cur.getTime() + 7 * 86400000);
-      }
-    } else {
-      const nowIdx = now.getFullYear() * 12 + now.getMonth();
-      let startIdx = nowIdx - 11;
-      const desdeIdx = (desde && !isNaN(desde.getTime())) ? (desde.getFullYear() * 12 + desde.getMonth()) : (nowIdx - 11);
-      if (desdeIdx > startIdx) startIdx = desdeIdx;
-      if (startIdx > nowIdx) startIdx = nowIdx;
-      for (let i = startIdx; i <= nowIdx; i++) {
-        const d = new Date(Math.floor(i / 12), i % 12, 1);
-        const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-        buckets.push({ key, label: months[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2), count: 0 });
-        idx[key] = buckets.length - 1;
-      }
+    for (let i = startIdx; i <= nowIdx; i++) {
+      const d = new Date(Math.floor(i / 12), i % 12, 1);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      buckets.push({ key, label: months[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2), count: 0 });
+      idx[key] = buckets.length - 1;
     }
     (items || []).forEach(item => {
       const fecha = typeof getFecha === 'function' ? getFecha(item) : '';
       if (!fecha) return;
       const dt = new Date(String(fecha).replace(' ', 'T'));
       if (isNaN(dt.getTime())) return;
-      let key;
-      if (weekly) {
-        const m = mondayOf(dt);
-        key = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
-      } else {
-        key = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
-      }
-      if (key in idx) buckets[idx[key]].count++;
+      const k = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+      if (k in idx) buckets[idx[k]].count++;
     });
     return buckets;
   },
@@ -4047,9 +4022,11 @@ const Dashboard = {
   },
 
   _buildBarChart() {
+    const now = new Date();
     const buckets = this._serieSolicitudes();
+    const curKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
     const max = Math.max(...buckets.map(b => b.count), 1);
-    return `<div class="bar-chart">${buckets.map((b, i) => {const h=(b.count/max*120);const cur = i === buckets.length - 1;return`<div class="bar-chart-col"><div class="bar-chart-value">${b.count}</div><div class="bar-chart-bar" style="height:${h}px${cur?';background:var(--primary-hover)':''}"><span class="bar-tooltip">${b.label}: ${b.count}</span></div><span class="bar-chart-label">${b.label}</span></div>`;}).join('')}</div>`;
+    return `<div class="bar-chart">${buckets.map(b=>{const h=(b.count/max*120);return`<div class="bar-chart-col"><div class="bar-chart-value">${b.count}</div><div class="bar-chart-bar" style="height:${h}px${b.key===curKey?';background:var(--primary-hover)':''}"><span class="bar-tooltip">${b.label}: ${b.count}</span></div><span class="bar-chart-label">${b.label}</span></div>`;}).join('')}</div>`;
   },
 
   _recentRows() {
@@ -4709,7 +4686,7 @@ const Dashboard = {
          const totalDescartadas = stats.reduce((n, s) => n + s.list.filter(r => this._encuestaRecibidaDesde(r && r.fecha_creacion) && (this.getEstado(r.id, s.surveyId) === 'descartada' || this.getEstado(r.id, s.surveyId) === 'finalizada')).length, 0);
     const series = stats.map(s => ({
       ...s,
-      buckets: this._seriePorFecha(s.list, r => r.fecha_creacion, this._encuestasDesdeFecha(), 'mes')
+      buckets: this._seriePorFecha(s.list, r => r.fecha_creacion, this._encuestasDesdeFecha())
     }));
     const totalSerie = series.reduce((n, s) => n + s.buckets.reduce((m, b) => m + b.count, 0), 0);
     const carga = stats.map(s => {

@@ -103,59 +103,38 @@ describe('Listados principales excluyen finalizada (como descartada)', () => {
   });
 });
 
-describe('_seriePorFecha: agrupacion dinamica', () => {
+describe('_seriePorFecha: arranque en ENCUESTAS_DESDE_FECHA', () => {
   const now = new Date();
-  const iso = (d) => d.toISOString();
   const hace = (dias) => new Date(now.getTime() - dias * 86400000);
 
-  it('agrupa por semana cuando el tramo dura 90 dias o menos', () => {
+  it('empieza en el mes de la fecha configurada cuando es mas reciente', () => {
     const d = Object.create(Dashboard);
-    const desde = hace(30);
+    const desde = hace(60);
     const serie = d._seriePorFecha([], () => '', desde.toISOString().slice(0, 10));
-    // Etiquetas semanales: "<dia> <Mes>" sin año.
-    assert.ok(serie.length > 1);
-    assert.match(serie[0].label, /^\d{1,2} [A-Z][a-z]{2}$/);
+    const esperado = desde.getFullYear() + '-' + String(desde.getMonth() + 1).padStart(2, '0');
+    assert.equal(serie[0].key, esperado);
   });
 
-  it('agrupa por mes cuando el tramo dura mas de 90 dias', () => {
+  it('mantiene 12 meses cuando la fecha es anterior a hace 12 meses', () => {
     const d = Object.create(Dashboard);
-    const desde = hace(200);
+    const desde = hace(400);
     const serie = d._seriePorFecha([], () => '', desde.toISOString().slice(0, 10));
-    // Etiquetas mensuales: "<Mes> <aa>".
-    assert.ok(serie.length > 1);
-    assert.match(serie[0].label, /^[A-Z][a-z]{2} \d{2}$/);
+    assert.equal(serie.length, 12);
   });
 
-  it('acota un desde futuro a hoy y sigue mostrando el periodo actual', () => {
+  it('acota un desde futuro al mes actual', () => {
     const d = Object.create(Dashboard);
     const futuro = new Date(now.getTime() + 30 * 86400000).toISOString().slice(0, 10);
     const serie = d._seriePorFecha([], () => '', futuro);
-    assert.ok(serie.length >= 1);
-    // El ultimo bucket cubre la fecha actual.
     const hoyKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-    const last = serie[serie.length - 1];
-    assert.ok(last.key === hoyKey || last.key.startsWith(hoyKey));
+    assert.equal(serie[0].key, hoyKey);
+    assert.equal(serie.length, 1);
   });
 
-  it('fuerza meses con granularidad=mes aunque el tramo sea corto', () => {
+  it('las etiquetas son mensuales (Mes aa)', () => {
     const d = Object.create(Dashboard);
-    const desde = hace(30);
-    const serie = d._seriePorFecha([], () => '', desde.toISOString().slice(0, 10), 'mes');
+    const desde = hace(60);
+    const serie = d._seriePorFecha([], () => '', desde.toISOString().slice(0, 10));
     assert.match(serie[0].label, /^[A-Z][a-z]{2} \d{2}$/);
-  });
-
-  it('fuerza semanas con granularidad=semana aunque el tramo sea largo', () => {
-    const d = Object.create(Dashboard);
-    const desde = hace(200);
-    const serie = d._seriePorFecha([], () => '', desde.toISOString().slice(0, 10), 'semana');
-    assert.match(serie[0].label, /^\d{1,2} [A-Z][a-z]{2}$/);
-  });
-
-  it('las etiquetas del rango coinciden con la primera y ultima columna', () => {
-    const d = Object.create(Dashboard);
-    const desde = hace(30);
-    const serie = d._seriePorFecha([{ fecha_creacion: hace(5).toISOString() }], r => r.fecha_creacion, desde.toISOString().slice(0, 10));
-    assert.equal(serie[0].label + ' – ' + serie[serie.length - 1].label, serie[0].label + ' – ' + serie[serie.length - 1].label);
-    assert.ok(serie.length >= 1);
   });
 });
