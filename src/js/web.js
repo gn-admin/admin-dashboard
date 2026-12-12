@@ -1704,7 +1704,8 @@ const Web = {
         ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebEvento" data-arg0="${this._esc(e.id)}" data-arg1="${this._esc(e.titulo || '')}">Restaurar</button>`
-          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
+          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.copy || Icons.plus} Duplicar</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
         <details class="action-menu">
           <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
           <div class="action-menu-list">
@@ -3163,10 +3164,23 @@ const Web = {
     const html = `<form data-submit="saveWebEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
       <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> ${pub ? 'Datos internos de la convocatoria' : 'Nueva convocatoria interna'}</p>
+      <div class="web-evento-pasos" data-evento-pasos>
+        <span class="web-evento-paso is-active" data-paso-indicador="1">1. Cuándo</span>
+        <span class="web-evento-paso" data-paso-indicador="2">2. Dónde y plazas</span>
+        <span class="web-evento-paso" data-paso-indicador="3">3. Convocatoria</span>
+      </div>
+      <div data-evento-paso="1">
       <div class="form-group"><label for="wev-titulo">Título *</label><input type="text" id="wev-titulo" class="form-input" value="${this._esc(pub && pub.titulo || '')}" required autocomplete="off"></div>
       <div class="form-row">
         <div class="form-group"><label for="wev-inicio">Fecha de inicio *</label><input type="date" id="wev-inicio" class="form-input" data-evento-campo="startDate" value="${this._esc(inicio)}" required></div>
         <div class="form-group"><label for="wev-fin">Fecha de fin</label><input type="date" id="wev-fin" class="form-input" data-evento-campo="endDate" value="${this._esc(fin)}"></div>
+      </div>
+      <div class="web-evento-presets">
+        <span class="web-evento-presets-label">Preset:</span>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="hoy">Hoy</button>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="manana">Mañana</button>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="sabado">Este sábado</button>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="mes">Próximo mes</button>
       </div>
       <div class="web-evento-tiempo">
         <div class="form-group">
@@ -3183,6 +3197,9 @@ const Web = {
       <div class="form-row">
         <div class="form-group"><label for="wev-timezone">Zona horaria</label><input type="text" id="wev-timezone" class="form-input" data-evento-campo="timezone" list="wev-timezones" value="${this._esc(timezone)}" placeholder="Europe/Madrid"><datalist id="wev-timezones"><option value="Europe/Madrid"><option value="Atlantic/Canary"><option value="Europe/London"><option value="UTC"></datalist></div>
       </div>
+        <div class="form-actions"><button type="button" class="btn btn-primary" data-action="siguientePasoEvento" data-arg0="2">Siguiente</button></div>
+      </div>
+      <div data-evento-paso="2" hidden>
       <div class="form-row">
         <div class="form-group"><label for="wev-lugar">Lugar</label><input type="text" id="wev-lugar" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Ej: Parque de la Amistad"></div>
         <div class="form-group"><label for="wev-plazas">Plazas de voluntariado</label><input type="number" id="wev-plazas" min="0" step="1" class="form-input" inputmode="numeric" value="${plazas}" placeholder="Sin límite"></div>
@@ -3190,20 +3207,94 @@ const Web = {
       <div class="form-group"><label for="wev-estado-vol">Convocatoria</label><select id="wev-estado-vol" class="form-input">
         ${[['abierto', 'Abierta'], ['completo', 'Completa (avisa, no bloquea)'], ['cerrado', 'Cerrada']].map(([v, t]) => `<option value="${v}" ${estadoVol === v ? 'selected' : ''}>${t}</option>`).join('')}
       </select></div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="1">Atrás</button><button type="button" class="btn btn-primary" data-action="siguientePasoEvento" data-arg0="3">Siguiente</button></div>
+      </div>
+      <div data-evento-paso="3" hidden>
       <div class="form-group"><label for="wev-notas">Notas internas</label><textarea id="wev-notas" class="form-input" rows="3" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc((pub && pub.notas_voluntariado) || '')}</textarea></div>
       <p class="web-nota">${publicado
         ? 'Esta ficha ya está en la web pública. Aquí solo se editan los datos internos de la convocatoria; el contenido, la media, el SEO y la publicación se gestionan en la ficha pública.'
         : (pub
           ? 'Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, usa «Convertir en público» en su ficha; allí se pedirán el contenido, la media y el SEO.'
           : 'El evento se guarda como privado: no aparece en la web. El contenido, la media (portada, galería y documentos) y el SEO se pedirán cuando lo conviertas en público.')}</p>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="2">Atrás</button><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
       Dashboard.showFormModal(pub ? 'Editar evento de voluntariado' : 'Nuevo evento de voluntariado', html);
       this._initBorradorFormulario();
       this._initResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
+      this._mostrarPasoEvento(1);
     }
   },
+
+  _aplicarPresetEvento(preset) {
+    const fecha = this._fechaPresetEvento(preset);
+    if (!fecha) return;
+    const voluntariado = !!document.getElementById('wev-inicio');
+    const inicio = voluntariado ? document.getElementById('wev-inicio') : document.getElementById('we-start');
+    const fin = voluntariado ? document.getElementById('wev-fin') : document.getElementById('we-end');
+    if (inicio) inicio.value = fecha;
+    if (fin) fin.value = fecha;
+    if (voluntariado) this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
+    else this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
+  },
+
+  _fechaPresetEvento(preset) {
+    const hoy = new Date();
+    const iso = (d) => d.toISOString().slice(0, 10);
+    if (preset === 'hoy') return iso(hoy);
+    if (preset === 'manana') { const d = new Date(hoy); d.setDate(d.getDate() + 1); return iso(d); }
+    if (preset === 'sabado') {
+      const d = new Date(hoy);
+      const dia = d.getDay();
+      const delta = dia === 6 ? 7 : (6 - dia + 7) % 7 || 7;
+      d.setDate(d.getDate() + delta);
+      return iso(d);
+    }
+    if (preset === 'mes') {
+      const d = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);
+      return iso(d);
+    }
+    return '';
+  },
+
+  async duplicarEventoWeb(id) {
+    try {
+      const res = await API.getWebEvento(id);
+      const d = res && res.data ? res.data : {};
+      this._mostrarFormEvento(Object.assign({}, d, {
+        id: '', version: '', slug: '', titulo: (d.titulo || 'Evento') + ' (copia)'
+      }), []);
+    } catch (err) {
+      this._snackErr(err, 'No se pudo duplicar el evento');
+    }
+  },
+
+  async duplicarEventoVoluntariado(id) {
+    try {
+      const res = await API.getWebEvento(id);
+      const d = res && res.data ? res.data : {};
+      this._mostrarFormEventoVoluntariado(Object.assign({}, d, {
+        id: '', version: '', slug: '', titulo: (d.titulo || 'Evento') + ' (copia)'
+      }));
+    } catch (err) {
+      this._snackErr(err, 'No se pudo duplicar el evento');
+    }
+  },
+
+  _mostrarPasoEvento(n) {
+    const form = document.querySelector('form[data-submit="saveWebEventoVoluntariado"]');
+    if (!form) return;
+    const paso = Number(n) || 1;
+    form.querySelectorAll('[data-evento-paso]').forEach((el) => {
+      el.hidden = Number(el.getAttribute('data-evento-paso')) !== paso;
+    });
+    form.querySelectorAll('[data-paso-indicador]').forEach((el) => {
+      el.classList.toggle('is-active', Number(el.getAttribute('data-paso-indicador')) === paso);
+    });
+  },
+
+  _siguientePasoEvento(n) { this._mostrarPasoEvento(n); },
+  _anteriorPasoEvento(n) { this._mostrarPasoEvento(n); },
 
   async guardarEventoVoluntariado(e, id) {
     if (e && e.preventDefault) e.preventDefault();
@@ -4040,6 +4131,13 @@ const Web = {
           <div class="form-row">
             <div class="form-group"><label for="we-start">Inicio</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
             <div class="form-group"><label for="we-end">Fin</label><input type="date" id="we-end" class="form-input" data-evento-campo="endDate" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
+          </div>
+          <div class="web-evento-presets">
+            <span class="web-evento-presets-label">Preset:</span>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="hoy">Hoy</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="manana">Mañana</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="sabado">Este sábado</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="mes">Próximo mes</button>
           </div>
           <div class="web-evento-tiempo">
             <div class="form-group">

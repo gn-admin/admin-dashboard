@@ -875,9 +875,9 @@ const Publico = {
     orden.forEach(k => {
       if (k === 'cta') return; // el CTA final cierra la ficha
       if (secciones[k]) cuerpo.push(secciones[k]);
-      if (k === 'fichaAnimal' && p.event) { cuerpo.push(this._bloqueEvento(p.event)); eventoPintado = true; }
+      if (k === 'fichaAnimal' && p.event) { cuerpo.push(this._bloqueEvento(p.event, p.title)); eventoPintado = true; }
     });
-    if (p.event && !eventoPintado) cuerpo.push(this._bloqueEvento(p.event));
+    if (p.event && !eventoPintado) cuerpo.push(this._bloqueEvento(p.event, p.title));
 
     const ctaFinal = cta
       ? `<div class="pub-cta pub-cta--final">${cta}<a class="pub-btn pub-btn--ghost" href="${enlaceLista}">Ver todas las publicaciones</a></div>`
@@ -1025,7 +1025,7 @@ const Publico = {
     </section>`;
   },
 
-  _bloqueEvento(ev) {
+  _bloqueEvento(ev, titulo) {
     const loc = ev.location || {};
     const org = ev.organizer || {};
     const reg = ev.registration || {};
@@ -1065,7 +1065,87 @@ const Publico = {
       <dl class="pub-dl">${filas.join('')}</dl>
       ${sesionesHtml}
       ${inscripcion}
+      ${this._botonCalendario(ev, titulo)}
     </section>`;
+  },
+
+  _botonCalendario(ev, titulo) {
+    const url = this._icsDataUrl(ev, titulo);
+    if (!url) return '';
+    return `<div class="pub-cta"><a class="pub-btn pub-btn--ghost" href="${this.esc(url)}" download="${this.esc((titulo || 'evento') + '.ics')}">Añadir al calendario (.ics)</a></div>`;
+  },
+
+  _icsDataUrl(ev, titulo) {
+    const ics = this._icsEvento(ev, titulo);
+    if (!ics) return '';
+    return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+  },
+
+  _icsEvento(ev, titulo) {
+    const e = ev || {};
+    const tz = String(e.timezone || 'Europe/Madrid').trim() || 'Europe/Madrid';
+    const base = Array.isArray(e.sessions) && e.sessions.length ? e.sessions : [e];
+    const vevents = base.map((s) => this._icsVevent(s, e, tz, titulo)).filter(Boolean).join('\n');
+    if (!vevents) return '';
+    return [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Grupo Nebak//Eventos//ES',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      vevents,
+      'END:VCALENDAR'
+    ].join('\r\n');
+  },
+
+  _icsVevent(s, base, tz, titulo) {
+    const ev = Object.assign({}, base || {}, s || {});
+    const inicio = String(ev.startDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) return '';
+    const fin = String(ev.endDate || ev.startDate || '').slice(0, 10);
+    const allDay = (ev.allDay === true) || (!ev.startTime && !ev.endTime);
+    const uid = ('nebak-' + inicio + '-' + Math.random().toString(36).slice(2)) + '@gruponebak';
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const summary = this._icsEscapar(titulo || ev.kind || 'Evento');
+    const location = this._icsEscapar([ev.location && ev.location.name, ev.location && ev.location.city].filter(Boolean).join(', '));
+    const lines = [
+      'BEGIN:VEVENT',
+      'UID:' + uid,
+      'DTSTAMP:' + stamp,
+      'SUMMARY:' + summary
+    ];
+    if (allDay) {
+      lines.push('DTSTART;VALUE=DATE:' + inicio.replace(/-/g, ''));
+      lines.push('DTEND;VALUE=DATE:' + this._icsDiaSiguiente(fin || inicio));
+    } else {
+      const hi = String(ev.startTime || '').slice(0, 5);
+      const hf = String(ev.endTime || '').slice(0, 5);
+      if (!/^\d{2}:\d{2}$/.test(hi)) return '';
+      const fechaFin = (hf && hf <= hi) ? this._icsDiaSiguienteIso(fin || inicio) : (fin || inicio);
+      lines.push('DTSTART;TZID=' + tz + ':' + inicio.replace(/-/g, '') + 'T' + hi.replace(':', '') + '00');
+      lines.push('DTEND;TZID=' + tz + ':' + String(fechaFin).replace(/-/g, '') + 'T' + (hf || hi).replace(':', '') + '00');
+    }
+    if (location) lines.push('LOCATION:' + location);
+    lines.push('END:VEVENT');
+    return lines.join('\r\n');
+  },
+
+  _icsDiaSiguiente(iso) {
+    return this._icsDiaSiguienteIso(iso).replace(/-/g, '');
+  },
+
+  _icsDiaSiguienteIso(iso) {
+    const d = new Date(String(iso).slice(0, 10) + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  },
+
+  _icsEscapar(valor) {
+    return String(valor == null ? '' : valor)
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\n/g, '\\n');
   },
 
   // ==================== SEO ====================

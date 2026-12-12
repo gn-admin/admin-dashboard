@@ -11045,6 +11045,11 @@ html[data-theme="dark"] .pub-section-estado[data-estado="opcional"] { color: #cb
 }
 .web-evento-aviso[data-estado="error"] { color: var(--danger, #b91c1c); }
 .web-evento-aviso[data-estado="aviso"] { color: #9a6700; }
+.web-evento-pasos { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.web-evento-paso { padding: 6px 10px; border-radius: 999px; background: var(--gray-100, #f3f4f6); color: var(--gray-600, #4b5563); font-size: var(--text-xs, 0.75rem); font-weight: 700; }
+.web-evento-paso.is-active { background: var(--primary); color: #fff; }
+.web-evento-presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 12px; }
+.web-evento-presets-label { font-size: var(--text-xs, 0.75rem); font-weight: 700; color: var(--gray-600, #4b5563); }
 html[data-theme="dark"] .web-evento-aviso { color: #f5c26b; }
 html[data-theme="dark"] .web-evento-aviso[data-estado="error"] { color: #fca5a5; }
 .web-sessions { margin-top: 4px; }

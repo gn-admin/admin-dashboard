@@ -833,11 +833,11 @@ const Dashboard = {
         showRegistrarAsistenciaVoluntarioForm: 'voluntarios', saveRegistrarAsistenciaVoluntario: 'voluntarios',
         showActividadVoluntarioForm: 'voluntarios', saveActividadVoluntario: 'voluntarios',
         setVoluntarioActividadEstado: 'voluntarios', recargarVoluntarioEventos: 'voluntarios',
-        abrirEventoVoluntariadoWeb: 'voluntarios', saveWebEventoVoluntariado: 'voluntarios',
+        abrirEventoVoluntariadoWeb: 'voluntarios', duplicarEventoVoluntariadoWeb: 'voluntarios', aplicarPresetEvento: 'voluntarios', siguientePasoEvento: 'voluntarios', anteriorPasoEvento: 'voluntarios', saveWebEventoVoluntariado: 'voluntarios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
-        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
+        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', duplicarEventoWeb: 'web', aplicarPresetEvento: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
         showInventarioForm: 'almacen', saveInventario: 'almacen', deleteInventario: 'almacen',
@@ -17779,6 +17779,7 @@ const Dashboard = {
       const busqueda = this._esc([ev.titulo, ev.categoria, this._voluntarioEventoFecha(ev), info.label].join(' '));
       const puedeBorrar = !retirado && String(ev.estado_publicacion || 'borrador') !== 'publicado';
       const acciones = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.eye} Ver</button>` +
+        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.copy || Icons.plus} Duplicar</button>` : '') +
         (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>` : '') +
         (puedeEditar && puedeBorrar ? `<button type="button" class="btn btn-danger btn-sm" data-action="eliminarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.trash} Eliminar</button>` : '');
       return `<tr data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}" style="cursor:pointer">
