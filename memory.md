@@ -15,7 +15,9 @@
 - **Comprobación en navegador:** `index.html` real con datos simulados a 390/768/1280 px. La tabla de asistencia se apila como tarjetas hasta 1023 px (5 columnas no caben con el rail de tablet); las acciones vacías no dejan una fila «Acciones». La columna «Sesión» usa el título y el reporte la etiqueta completa. Los selectores del QR y del formulario usan una etiqueta corta («Mañana · 10/12 · 09:30–11:30»). Sin desbordes horizontales; el modal QR cabe en la pantalla; el botón «Registrar» queda visible al desplazar el formulario en móvil.
 - **Revisión:** una sola búsqueda interna (`_voluntarioActividadesBuscar_`) sirve para duplicado, evento y preinscripción; el backend de sesiones solo devuelve IDs. En el frontend, una sola `etiquetaSesion(sesion, formato)` cubre ficha, selector y tabla; `sesionActivaId` devuelve el id; `_voluntarioEventoPorId` centraliza la búsqueda del evento. Se comprueba que el check-in conserva el id de la preinscripción y que asignar después no crea otra fila.
 - **Verificación:** `npm test` **2004 pass, 0 fail** (6 skip); `npm run build` correcto. Pruebas nuevas de dedupe por sesión, sesión inválida, reutilización de preinscripción, sesión activa, resumen con personas únicas y etiquetas de sesión.
-- **Despliegue:** `CACHE_NAME` **v722**. Frontend publicado (commit `e9f2128`, push a `main`); backend `.gs` subido y columna `sesion_id` verificada con una llamada real. Falta la prueba de escritura con un evento de dos sesiones.
+- **Despliegue:** `CACHE_NAME` **v722**. Frontend publicado (commit `e9f2128`, push a `main`); backend `.gs` subido y columna `sesion_id` verificada con una llamada real.
+- **Evento del 19/12:** añadidas dos sesiones (`s1` 09:30–11:30 y `s2` 11:30–13:30, 10 plazas). Guardado verificado; portada y media conservadas.
+- **Pendiente:** prueba de escritura. No hay ningún voluntario ACTIVO: los dos están en `PENDIENTE_CURSO` y `PENDIENTE_COMPROMISO`.
 
 ## 2026-12-12 - Firma del contrato en la web publica
 
