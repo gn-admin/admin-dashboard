@@ -1085,7 +1085,7 @@ const Publico = {
     const e = ev || {};
     const tz = String(e.timezone || 'Europe/Madrid').trim() || 'Europe/Madrid';
     const base = Array.isArray(e.sessions) && e.sessions.length ? e.sessions : [e];
-    const vevents = base.map((s) => this._icsVevent(s, e, tz, titulo)).filter(Boolean).join('\n');
+    const vevents = base.map((s) => this._icsVevent(s, e, tz, titulo)).filter(Boolean).join('\r\n');
     if (!vevents) return '';
     return [
       'BEGIN:VCALENDAR',
@@ -1106,7 +1106,7 @@ const Publico = {
     const allDay = (ev.allDay === true) || (!ev.startTime && !ev.endTime);
     const uid = ('nebak-' + inicio + '-' + Math.random().toString(36).slice(2)) + '@gruponebak';
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-    const summary = this._icsEscapar(titulo || ev.kind || 'Evento');
+    const summary = this._icsEscapar(titulo || ev.title || ev.kind || 'Evento');
     const location = this._icsEscapar([ev.location && ev.location.name, ev.location && ev.location.city].filter(Boolean).join(', '));
     const lines = [
       'BEGIN:VEVENT',
