@@ -8437,7 +8437,7 @@ html[data-theme="dark"] .dash-delta.down { color: #fca5a5; }
     display: none;
   }
 
-  .dash-chart-labels .dash-chart-label:nth-child(even) {
+  .dash-chart-labels--dense .dash-chart-label:nth-child(even) {
     visibility: hidden;
   }
 }
