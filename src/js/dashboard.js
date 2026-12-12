@@ -13359,12 +13359,12 @@ const Dashboard = {
         ${borradorGuardado ? `<div class="detail-field"><div class="detail-question">Datos guardados</div><div class="detail-answer">Hay datos del contrato guardados sin firmar. La fase no cambia; puedes descargar el PDF o enviarlo por email para firmar.</div></div>` : ''}
         ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Si la contratación la asume el Ayuntamiento, ciérrala aquí. Si seguís con nuestro protocolo, elige abajo cómo formalizar el contrato.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
         ${cerrado ? '' : (adelantado
-          ? `<div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button>
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF para firmar</button>
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (para firmar)</button>
-            </div>`
-          : `<fieldset class="contrato-eleccion" id="contrato-eleccion-${p.id}">
+                     ? `<div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:10px">
+               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="estado-badge en_proceso">1. Preparar</span><button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF para firmar</button><button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (para firmar)</button></div>
+               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="estado-badge en_proceso">2. Firmar</span><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button></div>
+             </div>`
+          : `<p class="contrato-eleccion-hint" style="padding:0 16px 8px;margin:0">Pasos: 1) elige una opción, 2) prepara el PDF (descargar o enviar), 3) pulsa Continuar.</p>
+          <fieldset class="contrato-eleccion" id="contrato-eleccion-${p.id}">
               <legend class="contrato-eleccion-title">¿Cómo quieres formalizar el contrato?</legend>
               <p class="contrato-eleccion-hint">Elige una opción y pulsa Continuar. Si necesitas enviarlo para firmar en papel, descarga primero el borrador para firmar.</p>
               <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="pdf"><span><b>Subir el PDF ya firmado</b><small>Contrato en papel o aportado por el Ayuntamiento. No hay que rellenar datos ni firmar en pantalla.</small></span></label>
