@@ -1352,6 +1352,7 @@ const Dashboard = {
     const surveys = res && Array.isArray(res.surveys) ? res.surveys : null;
     const responses = (res && res.responses) || null;
     if (!surveys || !responses) return false;
+    if (res && res.desde) this.ENCUESTAS_DESDE_FECHA = res.desde;
     this.surveys = surveys;
     this._cacheSet('surveys', this.surveys);
     this._cached.surveys = true;
@@ -1437,6 +1438,7 @@ const Dashboard = {
     const hasCache = this._cached.responses === true && Array.isArray(this.responses[surveyId]);
     const load = (async () => {
       const res = await API.getResponses(surveyId);
+      if (res && res.desde) this.ENCUESTAS_DESDE_FECHA = res.desde;
       this.responses[surveyId] = (res.data || []).filter(r => this._encuestaRecibidaDesde(r && r.fecha_creacion)).map(r => ({ ...r, _surveyId: surveyId }));
       this._cacheSet('responses', this.responses);
       this._cached.responses = true;
