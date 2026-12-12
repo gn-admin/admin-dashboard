@@ -80,6 +80,7 @@ tests/*
 !tests/voluntarios-eventos-reabrir-click.test.js
 # Firma online: flujo completo de verificación, dibujo y envío.
 !tests/firma-online.test.js
+!tests/firma-redirect.test.js
 !tests/voluntarios-navegacion.test.js
 !tests/voluntarios-formacion.test.js
 # Sync: se ejecutan en CI. `sync-version` prueba el módulo real SyncComun.gs.
@@ -101,6 +102,7 @@ scripts/*
 
 # Históricos: filtro de estado y exclusión de finalizadas en listados.
 !tests/historicos-filtro.test.js
+!tests/publico-ics.test.js
 
 # Caso abierto: guards de bloqueo y filtro finalizada en encuestas.
 !tests/caso-abierto-guards.test.js
