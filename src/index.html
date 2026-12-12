@@ -588,11 +588,28 @@
       <div class="modal-box modal-box--wide">
         <div class="modal-header">
           <h3 id="form-title">Formulario</h3>
-          <button type="button" class="btn-icon modal-close" title="Cerrar" aria-label="Cerrar formulario" data-action="closeFormModal">
+          <button type="button" class="btn-icon modal-close" title="Cerrar" aria-label="Cerrar formulario" data-action="solicitarCerrarFormModal">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
         <div class="modal-body" id="form-body"></div>
+      </div>
+    </div>
+    <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pub-preview-title" id="pub-preview-modal" style="display:none">
+      <div class="modal-box modal-box--preview">
+        <div class="modal-header">
+          <h3 id="pub-preview-title">Vista previa de la publicación</h3>
+          <button type="button" class="btn-icon modal-close" id="pub-preview-close" title="Cerrar" aria-label="Cerrar vista previa" data-action="cerrarPreviewPublicacion">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body pub-preview-body">
+          <iframe id="pub-preview-frame" class="pub-preview-frame" title="Vista previa aislada de la publicación" sandbox="" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <div class="modal-footer">
+          <p class="pub-preview-nota">Vista aislada · no ejecuta scripts</p>
+          <button type="button" class="btn btn-primary btn-sm" data-action="cerrarPreviewPublicacion">Cerrar</button>
+        </div>
       </div>
     </div>
   </div>

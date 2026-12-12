@@ -833,11 +833,11 @@ const Dashboard = {
         showRegistrarAsistenciaVoluntarioForm: 'voluntarios', saveRegistrarAsistenciaVoluntario: 'voluntarios',
         showActividadVoluntarioForm: 'voluntarios', saveActividadVoluntario: 'voluntarios',
         setVoluntarioActividadEstado: 'voluntarios', recargarVoluntarioEventos: 'voluntarios',
-        abrirEventoVoluntariadoWeb: 'voluntarios', duplicarEventoVoluntariadoWeb: 'voluntarios', aplicarPresetEvento: 'voluntarios', siguientePasoEvento: 'voluntarios', anteriorPasoEvento: 'voluntarios', saveWebEventoVoluntariado: 'voluntarios',
+        abrirEventoVoluntariadoWeb: 'voluntarios', duplicarEventoVoluntariadoWeb: 'voluntarios', siguientePasoEvento: 'voluntarios', anteriorPasoEvento: 'voluntarios', saveWebEventoVoluntariado: 'voluntarios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
-        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', duplicarEventoWeb: 'web', aplicarPresetEvento: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
+        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
         showInventarioForm: 'almacen', saveInventario: 'almacen', deleteInventario: 'almacen',
@@ -1840,8 +1840,9 @@ const Dashboard = {
     const map = {
       'confirm-modal': () => this.cancelConfirm(false),
       'contrato-modal': () => this.closeContratoForm(),
-      'form-modal': () => this.closeFormModal(),
+      'form-modal': () => this.solicitarCerrarFormModal(),
       'info-modal': () => this.closeInfoModal(),
+      'pub-preview-modal': () => this.cerrarPreviewPublicacion(),
       'profile-modal': () => this.closeProfile(),
       'tutorial-modal': () => this.closeTutorial(),
       'carnet-modal': () => this.closeCarnetModal(),
@@ -2201,6 +2202,9 @@ const Dashboard = {
       if (ok) { ok.textContent = o.okLabel || 'Confirmar'; ok.onclick = () => this._closeConfirm(true); }
       if (cancel) cancel.onclick = () => this._closeConfirm(false);
       modal.onclick = (e) => { if (e.target === modal) this._closeConfirm(false); };
+      // El aviso puede abrirse desde otro modal (p. ej. al cerrar una
+      // publicación con cambios): queda por encima de él.
+      modal.style.zIndex = '1200';
       if (modal.style.display !== 'flex') this._modalCaptureFocus('confirm-modal');
       if (modal.style.display !== 'flex') this._modalScrollLock(true);
       modal.style.display = 'flex';
@@ -5755,6 +5759,11 @@ const Dashboard = {
         Web._prepararSeccionesPublicacion(body);
       }
     } catch (e) {}
+    // Las publicaciones usan un modal más ancho (960 px); el resto sigue a 760.
+    try {
+      const caja = modal.querySelector('.modal-box');
+      if (caja) caja.classList.toggle('modal-box--xl', !!body.querySelector('.pub-form-main'));
+    } catch (e) {}
     this._initHtmlEditors(body);
     body.classList.add('modal-body--form');
     // Sombra del pie sticky solo cuando hay contenido por encima (pie 'pegado').
@@ -5787,6 +5796,19 @@ const Dashboard = {
     // Al cerrar el editor se comprueba si hay cambios ajenos ahora, sin
     // esperar al intervalo de 60 s que se usa con el modal abierto.
     this._syncAlCerrarEditor();
+  },
+
+  /** Cierre pedido por el usuario: avisa si la publicación tiene cambios sin guardar. */
+  async solicitarCerrarFormModal() {
+    if (typeof Web !== 'undefined' && Web && typeof Web._hayCambiosSinGuardar === 'function' && Web._hayCambiosSinGuardar()) {
+      const cerrar = await this._confirm(
+        'Hay cambios sin guardar en esta publicación. ¿Cerrar de todos modos? Pulsa «Cancelar» para seguir editando.',
+        'Cambios sin guardar',
+        'Cerrar sin guardar'
+      );
+      if (!cerrar) return;
+    }
+    this.closeFormModal();
   },
 
   // ==================== EDITOR VISUAL DE HTML ====================
@@ -5887,9 +5909,25 @@ const Dashboard = {
     const panel = campo.querySelector('[data-html-preview]');
     const iframe = panel && panel.querySelector('iframe');
     if (!panel || !iframe) return;
+    const { html, completo } = this._htmlPublicacionSeguro(editor);
+    const cssField = campo.querySelector('[data-css-editor]');
+    const css = Web._cssConAmbito(this.validarCssPublicacion(cssField || btn)?.css, 'pub-preview-html');
+    const nota = campo.querySelector('[data-preview-nota]');
+    if (nota) {
+      nota.hidden = !completo;
+      nota.textContent = completo ? 'HTML completo: se muestra solo el body.' : '';
+    }
+    iframe.srcdoc = this._documentoPreviewHtml(html, css);
+    panel.hidden = false;
+    try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  },
+
+  /** HTML saneado del editor (sin scripts ni manejadores) para las vistas previas. */
+  _htmlPublicacionSeguro(editor) {
+    if (!editor) return { html: '', completo: false };
     const source = editor.querySelector('.html-editor-source');
     const surface = editor.querySelector('.html-editor-surface');
-    if (!source) return;
+    if (!source) return { html: '', completo: false };
     const enCodigo = editor.classList.contains('is-source');
     const raw = enCodigo ? source.value : (surface ? this._valorHtml(surface.innerHTML) : source.value);
     const norm = this.normalizarHtmlPublicacion(raw);
@@ -5909,20 +5947,19 @@ const Dashboard = {
         }
       });
     });
-    const cssField = campo.querySelector('[data-css-editor]');
-    const validacion = this.validarCssPublicacion(cssField || btn);
-    const ambito = 'pub-preview-html';
-    const css = (typeof Web !== 'undefined' && typeof Web._cssConAmbito === 'function')
-      ? Web._cssConAmbito(validacion ? validacion.css : (cssField ? cssField.value : ''), ambito)
-      : (validacion ? validacion.css : '');
-    const nota = campo.querySelector('[data-preview-nota]');
-    if (nota) {
-      nota.hidden = !norm.completo;
-      nota.textContent = norm.completo ? 'HTML completo: se muestra solo el body.' : '';
-    }
-    iframe.srcdoc = this._documentoPreviewHtml(doc.body.innerHTML.trim(), css);
-    panel.hidden = false;
-    try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    return { html: doc.body.innerHTML.trim(), completo: norm.completo };
+  },
+
+  /** Cierra la vista previa de la publicación y devuelve el foco al botón. */
+  cerrarPreviewPublicacion() {
+    const modal = document.getElementById('pub-preview-modal');
+    if (!modal || modal.style.display === 'none') return;
+    modal.style.display = 'none';
+    const iframe = document.getElementById('pub-preview-frame');
+    if (iframe) iframe.srcdoc = '';
+    this._modalRemove('pub-preview-modal');
+    this._modalRestoreFocus('pub-preview-modal');
+    this._modalScrollLock(false);
   },
 
   cerrarPreviewHtmlPublicacion(btn) {
@@ -17779,7 +17816,7 @@ const Dashboard = {
       const busqueda = this._esc([ev.titulo, ev.categoria, this._voluntarioEventoFecha(ev), info.label].join(' '));
       const puedeBorrar = !retirado && String(ev.estado_publicacion || 'borrador') !== 'publicado';
       const acciones = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.eye} Ver</button>` +
-        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.copy || Icons.plus} Duplicar</button>` : '') +
+        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.copy} Duplicar</button>` : '') +
         (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>` : '') +
         (puedeEditar && puedeBorrar ? `<button type="button" class="btn btn-danger btn-sm" data-action="eliminarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.trash} Eliminar</button>` : '');
       return `<tr data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}" style="cursor:pointer">
@@ -19895,7 +19932,8 @@ if (typeof document !== 'undefined') {
     const open = id => document.getElementById(id)?.style.display === 'flex';
     if (open('confirm-modal')) { Dashboard.cancelConfirm(false); return; }
     if (open('info-modal')) { Dashboard.closeInfoModal(); return; }
-    if (open('form-modal')) { Dashboard.closeFormModal(); return; }
+    if (open('pub-preview-modal')) { Dashboard.cerrarPreviewPublicacion(); return; }
+    if (open('form-modal')) { Dashboard.solicitarCerrarFormModal(); return; }
     if (open('tutorial-modal')) { Dashboard.closeTutorial(); return; }
     if (open('profile-modal')) { Dashboard.closeProfile(); return; }
     if (document.querySelector('#carnet-modal')) { Dashboard.closeCarnetModal(); return; }

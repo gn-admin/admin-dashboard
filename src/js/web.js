@@ -704,6 +704,13 @@ const Web = {
     return false;
   },
 
+  /** ¿El formulario de publicación abierto tiene cambios sin guardar? */
+  _hayCambiosSinGuardar() {
+    const form = this._borradorForm;
+    if (!form || !form.isConnected || !this._borradorBase) return false;
+    return this._borradorDifiere(this._serializarFormulario(form), this._borradorBase);
+  },
+
   _initBorradorFormulario() {
     if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
     const form = document.querySelector('#form-body form');
@@ -1704,7 +1711,7 @@ const Web = {
         ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebEvento" data-arg0="${this._esc(e.id)}" data-arg1="${this._esc(e.titulo || '')}">Restaurar</button>`
-          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.copy || Icons.plus} Duplicar</button>
+          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.copy} Duplicar</button>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
         <details class="action-menu">
           <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
@@ -1849,6 +1856,11 @@ const Web = {
       const seccion = el.closest ? el.closest('.pub-section') : null;
       const destino = seccion ? seccion.id : id.replace(/-visual$/, '');
       this._activarNavSeccion(form.querySelector('.web-form-nav'), destino);
+      if (seccion) {
+        // En «por secciones» se cierra el resto; en «todo» solo se abre.
+        if (form.dataset.modoTodo === '1') this._alternarSeccion(seccion, true);
+        else this._modoTodo(form, false);
+      }
       this._guardarUltimaSeccion(this._claveUltimaSeccion(form), destino);
       // Evita que el scrollspy cambie de sección a mitad del desplazamiento suave.
       this._pubSpyNavUntil = Date.now() + 900;
@@ -2690,7 +2702,7 @@ const Web = {
       </div>
 
       <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada/galería/vídeos y documentos en la ficha interna del animal <span class="web-sub">(opcional, desactivado por defecto; reutiliza los mismos archivos)</span></span></label></div>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Animal'), html);
     this._initBorradorFormulario();
@@ -3216,7 +3228,7 @@ const Web = {
         : (pub
           ? 'Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, usa «Convertir en público» en su ficha; allí se pedirán el contenido, la media y el SEO.'
           : 'El evento se guarda como privado: no aparece en la web. El contenido, la media (portada, galería y documentos) y el SEO se pedirán cuando lo conviertas en público.')}</p>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="2">Atrás</button><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="2">Atrás</button><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
       Dashboard.showFormModal(pub ? 'Editar evento de voluntariado' : 'Nuevo evento de voluntariado', html);
@@ -3240,13 +3252,13 @@ const Web = {
 
   _fechaPresetEvento(preset) {
     const hoy = new Date();
-    const iso = (d) => d.toISOString().slice(0, 10);
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     if (preset === 'hoy') return iso(hoy);
     if (preset === 'manana') { const d = new Date(hoy); d.setDate(d.getDate() + 1); return iso(d); }
     if (preset === 'sabado') {
       const d = new Date(hoy);
       const dia = d.getDay();
-      const delta = dia === 6 ? 7 : (6 - dia + 7) % 7 || 7;
+      const delta = (6 - dia + 7) % 7;
       d.setDate(d.getDate() + delta);
       return iso(d);
     }
@@ -3389,6 +3401,55 @@ const Web = {
       `<button type="button" class="web-form-nav-item" data-action="irCampoWeb" data-arg0="${this._esc(id)}">${this._esc(label)}</button>`).join('')}</nav>`;
   },
 
+  /** Preferencia «Todo» por tipo de formulario de publicación. */
+  _claveModoTodo(form) {
+    return 'web-modo-todo:' + String((form && form.dataset && form.dataset.submit) || 'web');
+  },
+
+  /** Por defecto, todas las secciones abiertas. */
+  _leerModoTodo(form) {
+    try {
+      const v = (typeof localStorage !== 'undefined') ? localStorage.getItem(this._claveModoTodo(form)) : null;
+      return v === null ? true : v === '1';
+    } catch (e) { return true; }
+  },
+
+  /** Abre o cierra una sección. Sin `forzar`, alterna su estado actual. */
+  _alternarSeccion(seccion, forzar) {
+    if (!seccion) return;
+    const abrir = forzar === undefined ? seccion.dataset.colapsada === '1' : !!forzar;
+    if (abrir) seccion.removeAttribute('data-colapsada');
+    else seccion.dataset.colapsada = '1';
+    const toggle = seccion.querySelector('.pub-section-toggle');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      toggle.setAttribute('aria-label', abrir ? 'Contraer sección' : 'Expandir sección');
+    }
+  },
+
+  /**
+   * «Todo» abre todas las secciones; «por secciones» deja solo la activa.
+   * Sin `on`, alterna y guarda la preferencia.
+   */
+  _modoTodo(form, on) {
+    if (!form) return;
+    const abrirTodo = on === undefined ? form.dataset.modoTodo !== '1' : !!on;
+    form.dataset.modoTodo = abrirTodo ? '1' : '0';
+    const btn = form.querySelector('[data-modo-todo-btn]');
+    if (btn) {
+      btn.textContent = abrirTodo ? 'Ver por secciones' : 'Ver todo';
+      btn.setAttribute('aria-pressed', abrirTodo ? 'true' : 'false');
+    }
+    const activo = form.querySelector('.web-form-nav-item[aria-current="true"]');
+    const activoId = activo && activo.dataset.arg0;
+    form.querySelectorAll('.pub-section').forEach((s, i) => {
+      this._alternarSeccion(s, abrirTodo || (activoId ? s.id === activoId : i === 0));
+    });
+    if (on === undefined) {
+      try { localStorage.setItem(this._claveModoTodo(form), abrirTodo ? '1' : '0'); } catch (e) {}
+    }
+  },
+
   _claveUltimaSeccion(form) {
     if (!form || !form.dataset) return '';
     const tipo = String(form.dataset.submit || '');
@@ -3442,6 +3503,57 @@ const Web = {
     return activo;
   },
 
+  /** URL de portada válida para la vista previa: http(s) o relativa. */
+  _urlPortadaSegura(url) {
+    const u = String(url || '').trim();
+    return /^(https?:\/\/|\/|\.{1,2}\/)/i.test(u) ? u : '';
+  },
+
+  /** Cabecera de la vista previa: portada, título y extracto. */
+  _cabeceraPreviewPublicacion(datos) {
+    const d = datos || {};
+    const titulo = String(d.titulo || '');
+    const extracto = String(d.extracto || '');
+    const alt = String(d.alt || titulo || 'Portada');
+    const portada = this._urlPortadaSegura(d.portada);
+    const partes = [];
+    if (portada) partes.push(`<img src="${this._esc(portada)}" alt="${this._esc(alt)}" style="display:block;width:100%;max-height:340px;object-fit:cover;border-radius:12px;margin:0 0 18px">`);
+    if (titulo) partes.push(`<h1 style="margin:0 0 10px;font-size:1.8rem;line-height:1.25;letter-spacing:-.01em">${this._esc(titulo)}</h1>`);
+    if (extracto) partes.push(`<p style="margin:0 0 18px;color:#4b5563;font-size:1.05rem">${this._esc(extracto).replace(/\n/g, '<br>')}</p>`);
+    return partes.length ? `<header style="margin:0 0 20px">${partes.join('')}</header>` : '';
+  },
+
+  /** Vista previa de la publicación completa en un iframe aislado, sin scripts. */
+  previewPublicacion(form) {
+    if (!form || typeof Dashboard === 'undefined') return;
+    const editor = form.querySelector('[data-html-editor]');
+    const modal = document.getElementById('pub-preview-modal');
+    const iframe = document.getElementById('pub-preview-frame');
+    if (!editor || !modal || !iframe) return;
+    const txt = (selector) => {
+      const el = form.querySelector(selector);
+      return el ? String(el.value || '').trim() : '';
+    };
+    const seguro = Dashboard._htmlPublicacionSeguro(editor);
+    const cssField = editor.querySelector('[data-css-editor]');
+    const css = this._cssConAmbito(Dashboard.validarCssPublicacion(cssField || editor)?.css, 'pub-preview-html');
+    const titulo = txt('input[id$="-titulo"]');
+    const extracto = txt('textarea[id$="-extracto"]');
+    const alt = txt('input[id$="-cover-alt"]');
+    const portadaInput = txt('input[id$="-cover"]');
+    const portadaImg = form.querySelector('img[id$="-portada-actual"]');
+    const portada = portadaInput || (portadaImg ? portadaImg.getAttribute('src') : '') || '';
+    const cuerpo = this._cabeceraPreviewPublicacion({ portada, titulo, extracto, alt }) +
+      (seguro.html || '<p>Sin contenido para previsualizar.</p>');
+    iframe.srcdoc = Dashboard._documentoPreviewHtml(cuerpo, css);
+    modal.style.display = 'flex';
+    Dashboard._modalPush('pub-preview-modal');
+    Dashboard._modalCaptureFocus('pub-preview-modal');
+    Dashboard._modalScrollLock(true);
+    const cerrar = document.getElementById('pub-preview-close');
+    if (cerrar && cerrar.focus) { try { cerrar.focus({ preventScroll: true }); } catch (e) { cerrar.focus(); } }
+  },
+
   /** Nombre corto que se muestra en la barra de secciones. */
   _etiquetaNavSeccion(seccion) {
     if (!seccion) return 'Sección';
@@ -3471,13 +3583,27 @@ const Web = {
     seccion.tabIndex = -1;
     if (!seccion.dataset.navLabel) seccion.dataset.navLabel = this._etiquetaNavSeccion(seccion);
     const head = seccion.querySelector('.pub-section-head');
-    if (head && !head.querySelector('.pub-section-estado')) {
-      const estado = document.createElement('span');
-      estado.className = 'pub-section-estado';
-      estado.dataset.estado = 'opcional';
-      estado.innerHTML = this._estadoHtml('opcional');
-      estado.title = 'Sección opcional';
-      head.appendChild(estado);
+    if (head) {
+      if (!head.querySelector('.pub-section-estado')) {
+        const estado = document.createElement('span');
+        estado.className = 'pub-section-estado';
+        estado.dataset.estado = 'opcional';
+        estado.innerHTML = this._estadoHtml('opcional');
+        estado.title = 'Sección opcional';
+        head.appendChild(estado);
+      }
+      if (!head.querySelector('.pub-section-toggle')) {
+        const body = seccion.querySelector('.pub-section-body');
+        if (body && !body.id) body.id = seccion.id + '-cuerpo';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'pub-section-toggle';
+        toggle.setAttribute('aria-expanded', 'true');
+        toggle.setAttribute('aria-label', 'Contraer sección');
+        if (body && body.id) toggle.setAttribute('aria-controls', body.id);
+        toggle.addEventListener('click', () => this._alternarSeccion(seccion));
+        head.appendChild(toggle);
+      }
     }
     return seccion;
   },
@@ -3821,6 +3947,15 @@ const Web = {
       if (seccion.style.display === 'none') btn.hidden = true;
       nav.appendChild(btn);
     });
+    // Conmutador «Todo» / «Por secciones»: sin data-action para no pasar por
+    // el enrutador global; el listener va directo al botón.
+    const modoBtn = document.createElement('button');
+    modoBtn.type = 'button';
+    modoBtn.className = 'web-form-nav-item web-form-nav-modo';
+    modoBtn.setAttribute('data-modo-todo-btn', '1');
+    modoBtn.textContent = 'Ver todo';
+    modoBtn.addEventListener('click', () => this._modoTodo(form));
+    nav.appendChild(modoBtn);
     this._bindEstadosSecciones(form);
     this._actualizarEstadosSecciones(form);
 
@@ -3840,6 +3975,22 @@ const Web = {
       restaurado = true;
     }
     this._initScrollSpyPublicacion(form, nav, !restaurado);
+    // Se aplica al final para respetar la sección restaurada o activa.
+    this._modoTodo(form, this._leerModoTodo(form));
+
+    // Vista previa completa en el pie sticky: visible en móvil y tablet.
+    const acciones = form.querySelector('.form-actions');
+    if (acciones && !acciones.querySelector('[data-preview-publicacion]')) {
+      const previewBtn = document.createElement('button');
+      previewBtn.type = 'button';
+      previewBtn.className = 'btn btn-outline-green btn-sm';
+      previewBtn.dataset.previewPublicacion = '1';
+      previewBtn.textContent = 'Vista previa';
+      previewBtn.title = 'Ver la publicación como en la web';
+      previewBtn.addEventListener('click', () => this.previewPublicacion(form));
+      acciones.insertBefore(previewBtn, acciones.firstChild);
+    }
+
     form.dataset.pubSeccionesInit = '1';
   },
 
@@ -4229,7 +4380,7 @@ const Web = {
         </div>
       </div>
 
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((d.tipo === 'historia' ? 'Historia web' : 'Evento web') + (d.id ? '' : ' · nueva'), html);
     this._initBorradorFormulario();
@@ -4573,7 +4724,7 @@ const Web = {
         </div>
       </div>
 
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Grupo'), html);
     this._initBorradorFormulario();

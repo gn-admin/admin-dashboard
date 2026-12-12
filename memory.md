@@ -3,7 +3,47 @@
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
 > Última actualización: 2026-12-12. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
-## Estado en una frase
+
+## 2026-12-12 - Firma del contrato en la web publica
+
+- **Flujo nuevo:** el enlace del correo apunta a `https://www.gruponebak.net/firma-contrato/?token=...` (`CONFIG.PUBLIC_WEB_BASE_URL`). La pagina antigua `src/firma.html` carga `js/firma-redirect.js` y redirige en produccion (`gn-admin.github.io`, `gruponebak.net`, `www.gruponebak.net`); en localhost sigue disponible para las pruebas.
+- **Pasos:** DNI/NIE -> codigo OTP por email -> descarga/firma manual o editor PDF. El reenvio del codigo exige el email del contrato y un DNI correcto. Cada DNI valido emite un OTP nuevo y lo deja en estado `pendiente`; al verificar se borra el hash (un solo uso).
+- **Limites:** 10 intentos de DNI, 5 de OTP, 8 envios de codigo por contrato y 24 h de caducidad. El DNI usa un contador aparte (`firma_dni_intentos`) para que un error de email no bloquee el codigo.
+- **Backend (`Code.gs`):** endpoints publicos `contrato-firma-estado`, `contrato-firma-dni`, `contrato-firma-reenviar`, `contrato-firma-documento`, `contrato-firma-verificar` y `contrato-firma-guardar`. `guardar` acepta `pdf_base64` (editor), `archivo_base64` + `mime_type` (subida manual, PDF/JPG/PNG/WebP) y el modo legado `firma` + `contrato_modelo`/`contrato_html`. Comprueba la cabecera real del archivo y guarda en Drive/Contratos.
+- **reCAPTCHA:** v2 invisible en DNI, reenvio, verificacion y guardado. Secreto `RECAPTCHA_SECRET_CONTRATO`; si falta se usa `RECAPTCHA_SECRET_VOLUNTARIADO` y, si tampoco existe, se deja pasar.
+- **Pendiente de desplegar:** publicar primero la web de `main` y despues subir `Code.gs` al Web App. Los enlaces antiguos solo redirigen cuando la pagina nueva ya esta publicada.
+- **Verificacion local:** E2E con Playwright del flujo manual (DNI, OTP, reenvio rechazado/aceptado, subida) y del editor PDF (firma dibujada, colocacion y `pdf_base64`); sin errores de consola.
+
+## 2026-12-12 - Fase B: vista previa de la publicación
+
+- **Botón:** «Vista previa» en el pie del formulario de publicación, visible en móvil y tablet. Abre `#pub-preview-modal` con `#pub-preview-frame`.
+- **Iframe aislado:** `sandbox=""` y `srcdoc`; no ejecuta scripts ni manejadores. El contenido se sanea en `Dashboard._htmlPublicacionSeguro` (scripts, estilos, formularios y atributos `on*`/`javascript:` fuera). Esa función centraliza el saneado que antes vivía en `previewHtmlPublicacion`.
+- **Contenido:** título, extracto y portada actuales del formulario, más el HTML y el CSS de la publicación con ámbito. La portada solo se pinta si la URL es http(s) o relativa; `javascript:` y `data:` se rechazan.
+- **Orden:** `#pub-preview-modal` va después de `#form-modal` en el DOM y usa `z-index: 460`. Antes quedaba detrás porque era anterior y compartía el 450 del formulario.
+- **Cierre:** X, «Cerrar» y Esc cierran la vista previa y dejan el formulario abierto. `Dashboard.cerrarPreviewPublicacion` libera el scroll y devuelve el foco.
+- **Esc del formulario:** el manejador global ahora llama a `solicitarCerrarFormModal` (antes llamaba a `closeFormModal` y cerraba sin avisar). La vista previa se comprueba antes que el formulario.
+- **Verificación:** `npm run build` correcto; `npm test` **1984 pass, 0 fail** (6 skip). Harness con `web.js` y `dashboard.js` reales: botón visible a 1280 y 390 px; clic real abre el modal y «Cerrar» lo cierra; iframe con título, extracto, contenido y CSS con ámbito; `sandbox=""`; sin `<script>` ni `onerror`; portada `javascript:` no se pinta; Esc cierra la vista previa y deja el formulario; Esc con cambios abre el aviso y «Cancelar» sigue editando. Harness borrado.
+- **Pruebas:** `tests/web-preview-seguro.test.js` cubre `_htmlPublicacionSeguro` (script, `onerror`, `javascript:`, `style`), `_cssConAmbito` y la portada no segura de `_cabeceraPreviewPublicacion`.
+- **Revisión:** `previewPublicacion` ya no tiene guardas duplicadas; el CSS del modal usa un solo `max-width`. Comprobado con el `index.html` real a 390/768/1280 px: la vista previa va después del formulario, `z-index` 460 frente a 450, el iframe mide 594/756/648 px y el pie no tapa el contenido (0 px de solape).
+- **Caché:** `CACHE_NAME` **v720**. Sin commit ni despliegue.
+
+## 2026-12-12 — Fase A del plan unificado: modal de publicaciones
+
+- **Ancho:** nueva clase `.modal-box--xl` (960 px). `showFormModal` la aplica solo cuando el cuerpo tiene `.pub-form-main` (publicaciones); el resto de formularios sigue a 760 px. En móvil el modal sigue a ancho completo.
+- **Tema de galería:** en oscuro, `.form-input`, `.web-media-chip`, `.web-portada-ajuste`, `.web-portada-editor`, `.web-portada-actual` y `.web-portada-editor-preview` usan `--surface`, `--surface-muted` y `--surface-border`. Antes los campos sueltos quedaban blancos sobre fondo oscuro.
+- **Cierre:** `Dashboard.closeFormModal` solo cierra (síncrono); lo usan los cierres programáticos. `Dashboard.solicitarCerrarFormModal` es el cierre del usuario (X, Cancelar y Esc): pregunta si hay cambios con `Web._hayCambiosSinGuardar` y deja seguir editando. Así los guardados y el conflicto de versión no preguntan ni dependen de limpiar el borrador antes.
+- **Secciones plegables:** cada sección tiene su botón en el encabezado. `Web._modoTodo(form, on)` abre todas o deja solo la activa; sin `on` alterna y guarda la preferencia. El botón global se oculta en móvil y tablet (≤1023 px). `irCampo` reutiliza `_modoTodo` al navegar.
+- **Aviso al cerrar:** el diálogo se abre por encima del formulario (`z-index` propio). El botón rojo dice «Cerrar sin guardar» y «Cancelar» deja seguir editando; el texto lo explica.
+- **Verificación:** `npm run build` correcto; `npm test` **1984 pass, 0 fail** (6 skip). Harness con `web.js` y `dashboard.js` reales: 8 secciones; plegar/desplegar una; «Ver por secciones» deja 7 cerradas; «Ver todo» abre todas; a 390 px el botón global no se muestra; al editar y cerrar aparece «Cambios sin guardar», «Cancelar» mantiene el modal y el texto, «Cerrar sin guardar» cierra; el cierre programático (`closeFormModal`) no pregunta. Harness borrado.
+- **Caché:** `CACHE_NAME` **v716**. Sin commit ni despliegue.
+
+## 2026-12-12 — Plan unificado de desarrollo (ampliado)
+
+- Reescrito `.internal-docs/PLAN_UNIFICADO.md` para incluir **todos** los planes vigentes: UX modal, eventos, sesiones+QR, HTML completo, media web, contrato online (firma) y mejoras futuras. Ahora es la hoja de ruta única con estado hecho/pendiente por fase (A–H) y una sección de operación/backend.
+- Hecho: contrato online, eventos (presets/duplicar/modal por pasos/.ics), HTML completo (núcleo+validación+vista previa), media (núcleo+P0), UX modal (fases 1–4).
+- Pendiente: Fase A (modal: ancho, galería, paneles, confirmación, modo Todo), Fase B (vista previa), Fase E (QR por sesión), Fase G (media gestor visual), Fase H (HTML E2E).
+- Decisión mantenida: sesiones + QR por sesión en alcance mínimo, sin migrar datos antiguos.
+
 
 El flujo gestor -> canal público -> visor funciona de punta a punta en `https://gn-admin.github.io/admin-dashboard/`. **Replanificación con grupos integrada:** **F0–F5 cerradas en código local** (contrato unificado 1:1+grupos, UX/flujos, composición/whitelist y esquema aditivo; implementación end-to-end de grupos `animal_grupo`/G1: backend `apps-script/WebPublicaciones.gs`+`Code.gs`, API `src/js/api.js`, gestor `src/js/web.js`+`src/js/dashboard-web.js`, visor/prerender `src/js/publico.js`). **F5** (endurecimiento y QA 1:1+grupos) cerrada. Base 1:1 conservada. **Compartir/copiar enlace de ficha cerrado** (aviso «Enlace copiado» visible y anunciado). `npm test` **1594 (1593 pass, 1 skip, 0 fallos)** (2026-12-05), `CACHE_NAME` **v539**; el alta básica de eventos y su conversión pública están desplegadas y verificadas en producción. Interfaz de Socios/Voluntariado revisada (hubs, listados, ficha y formularios) y lector QR con confirmación de tres lecturas; el backend se actualizó con los `.gs` de voluntariado (implementación nueva, confirmada por el usuario) y el frontend **v539** está desplegado y verificado en GitHub Pages. **Contratación revisada (2026-11-19):** adopción y acogida persisten en la hoja `contratos` (la acogida con `tipo: 'acogida'` y `datos_json`), el PDF se genera bajo demanda y el PDF firmado escaneado es opcional y privado en Drive; los casos no se borran: se cierran con resultado y motivo y se conservan como historial. **Gate P0 F0–F5: cerrado el 2026-11-23 y reabierto al repetirlo esa misma noche.** En las dos pasadas de cierre, contra producción con token de `gn.test.admin@example.test`, `EXPECTED_BACKEND_VERSION=2026-11-15.7`, `--retired-slug demo-lua` y `--columns-report test-results/columnas.json`: **28 PASS, 0 WARN, 1 SKIP (`P0-09b` demo), 0 FAIL**. Evidencias en `test-results/contract-after.json` y `contract-after-2.json`. Se creó la historia temporal `caso-externo-gate` para `P0-07`. Columnas aditivas verificadas: `WebPublicaciones` (`ficha_json`, `documents_json`, `media_folder_id`, `origen_tipo`) mediante round-trip de escritura/lectura, y `Animales` (`portada_url`, `portada_alt`, `galeria`, `videos`, `documentos_internos`) mediante actualización de una fila; informe en `test-results/columnas.json` (no versionado; hoy ausente, ver [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md) §0.2). **Última pasada 2026-11-23 (solo lectura, con token, `--expected-version "2026-11-15.7"` y `--retired-slug demo-lua`):** **26 PASS, 1 WARN, 1 FAIL, 1 SKIP** (`P0-14` sin `test-results/columnas.json` y `P0-07` sin filas «Caso externo»; evidencia `test-results/contract-20261123.json`). El gate **no está en PASS** hasta aportar el informe de columnas y una publicación «Caso externo» publicada durante la pasada (ver [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md) §0.2). Roles: `consulta` y revocado reciben 403 lógico en escritura/gestor. UI: producción carga sin overflow a 360/768/1280, sin errores de consola salvo el aviso CSP de `frame-ancestors`. Media/Drive: subida y borrado real de `portada-gate-media-*.png` en `historias/caso-externo-gate`. Ciclo `publicado → oculto → publicado → retirado → borrador → retirado` verificado; el primer cambio disparó deploy (`codigo: 204`) y el resto quedó en cola. El fixture `caso-externo-gate` quedó retirado (410, `noindex`, fuera de listado y sitemap). Contracto público de grupos en `main`: coordinar vía `.internal-docs/PENDIENTES.md` §4 (sin cambios en `main` desde este repo).
 
@@ -1112,3 +1152,26 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Humo de producción:** `publico.html` y el login del gestor cargan a 1280 y 390 px, sin overflow ni errores de página; el visor pinta las publicaciones reales.
 - **Pendiente de backend:** `Code.gs`, `WebPublicaciones.gs` y `SyncComun.gs` siguen pendientes de pegar en Apps Script para que el canal público lea `allDay`, horas y zona de los eventos y para el resto del lote. El frontend ya está preparado.
 - **Pendiente de prueba real:** una firma con token válido y la ficha pública de un evento con horario; no se tocaron datos de producción.
+
+## 2026-12-12 — Firma online: prueba automatizada versionada
+
+- **Prueba:** `tests/firma-online.test.js` (Playwright) cubre verificación del token, dibujo en el canvas y envío del contrato con firma PNG, modelo y bloques. Excepción en `.gitignore` para que quede versionada.
+- **Simplificación:** se conservan solo verificación, tinta en canvas y envío con firma PNG, modelo y bloques; se eliminaron aserciones frágiles.
+- **Verificación:** `npm test` **1980 pass, 0 fail** (6 skipped). Sin cambios de backend.
+
+## 2026-12-12 — Eventos: fases pendientes (presets, duplicar, modal por pasos, .ics)
+
+- **Commit:** `1ebdeee` — presets de fecha, duplicación de eventos web y de voluntariado, modal por pasos para convocatorias, exportación `.ics` en la ficha pública, icono `copy`, estilos y subida de `CACHE_NAME` a `v712`.
+- **Presets:** Hoy, Mañana, Este sábado y Próximo mes en los formularios web y de voluntariado.
+- **Duplicar:** botón en listados web y de voluntariado; abre un formulario nuevo con los datos copiados.
+- **Modal por pasos:** 3 pasos (Cuándo, Dónde y plazas, Convocatoria) con indicador y botones Siguiente/Atrás, solo en convocatorias de voluntariado.
+- **.ics:** enlace «Añadir al calendario (.ics)» en la ficha pública, una entrada por sesión, con soporte para todo el día. Sesiones existentes sin cambios.
+- **Verificación:** `npm run build` correcto; `npm test` **1980 pass, 0 fail**. CI de GitHub Pages no se pudo consultar en ese momento por límite de la API.
+
+## 2026-12-12 — Eventos: correcciones y simplificación posterior
+
+- **ICS:** separación de bloques VEVENT con CRLF consistente; resumen usa `titulo || ev.title || ev.kind || 'Evento'`. Pruebas unitarias en `tests/publico-ics.test.js` (todo el día, con horas, varias sesiones, entrada no válida) y excepción en `.gitignore`.
+- **Presets:** fechas en hora local; «Este sábado» devuelve el sábado actual si hoy es sábado; botón no se oculta por permisos de módulo.
+- **Limpieza:** proxies duplicados eliminados en `dashboard-web.js`; alias duplicado eliminado en `dashboard.js`; icono simplificado a `Icons.copy`.
+- **Caché:** `CACHE_NAME` subido a `v715`.
+- **Verificación:** `npm run build` correcto; `npm test` **1984 pass, 0 fail** (6 skipped).

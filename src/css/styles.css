@@ -3144,6 +3144,24 @@ body {
   box-shadow: 0 0 0 3px var(--primary-lighter);
 }
 
+/* Tema oscuro · la galería y la media del modal usan las mismas superficies
+   que el resto del panel. Sin esto, los campos sueltos con .form-input y la
+   zona de recorte se quedaban blancos sobre el fondo oscuro. */
+html[data-theme="dark"] .form-input {
+  background: var(--surface);
+  border-color: var(--surface-border);
+  color: var(--text-color);
+}
+html[data-theme="dark"] .web-media-chip,
+html[data-theme="dark"] .web-portada-ajuste,
+html[data-theme="dark"] .web-portada-editor,
+html[data-theme="dark"] .web-portada-actual,
+html[data-theme="dark"] .web-portada-editor-preview {
+  background: var(--surface-muted);
+  border-color: var(--surface-border);
+  color: var(--text-color);
+}
+
 select.form-input {
   appearance: none;
   -webkit-appearance: none;
@@ -3333,6 +3351,49 @@ select.form-input {
 
 .modal-box--wide {
   max-width: 760px;
+}
+
+.modal-box--xl {
+  max-width: 960px;
+}
+
+/* Vista previa de la publicación: iframe aislado, sin scripts. */
+#pub-preview-modal {
+  z-index: 460;
+}
+
+.modal-box--preview {
+  max-width: min(960px, 94vw);
+  height: min(88dvh, 900px);
+}
+
+.modal-body.pub-preview-body {
+  flex: 1 1 auto;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+
+.pub-preview-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.pub-preview-nota {
+  margin: 0 auto 0 0;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 767px) {
+  .modal-box--preview {
+    width: 100%;
+    height: 92dvh;
+    max-width: none;
+  }
 }
 
 .modal-subtitle {
@@ -11022,6 +11083,45 @@ html[data-theme="dark"] .pub-section-estado[data-estado="opcional"] { color: #cb
     padding-left: 0;
     padding-right: 0;
   }
+}
+
+/* Secciones plegables: el botón del encabezado contrae o expande cada sección
+   y «Ver todo / Ver por secciones» abre todas a la vez. */
+.pub-section-toggle {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+.pub-section-toggle::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(225deg);
+  transition: transform 0.2s;
+}
+.pub-section-toggle[aria-expanded="false"]::before { transform: rotate(45deg); }
+.pub-section-toggle:hover { background: var(--gray-100); }
+.pub-section-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pub-section[data-colapsada="1"] .pub-section-body { display: none; }
+.pub-section[data-colapsada="1"] .pub-section-head { border-bottom: 0; }
+.web-form-nav-modo {
+  font-weight: 800;
+  border-style: dashed;
+}
+/* En móvil y tablet el conmutador global no aporta: cada sección ya se contrae
+   con su propio botón. */
+@media (max-width: 1023px) {
+  .web-form-nav-modo { display: none; }
 }
 
 .web-evento-tiempo { margin: 0 0 10px; }
