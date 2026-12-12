@@ -22,9 +22,16 @@ function _canReadEndpoint(endpoint, user) {
   // consulta: lectura general (acotada por DataFilter donde aplique)
   if (role === 'consulta') return true;
   if (role === 'voluntario') {
-    // Sin datos sensibles/finanzas globales/blacklist/contratos según política; lectura operativa básica
-    var deny = { 'blacklist':1, 'donaciones':1, 'gastos':1, 'inventario':1, 'contratos':1 };
-    return !deny[endpoint];
+    // Lectura de solo consulta: encuestas, animales, adopciones y acogidas.
+    // Lista blanca para no abrir endpoints nuevos por accidente.
+    var allow = {
+      'user-profile':1, 'inicio':1, 'sync':1, 'listas':1,
+      'animales':1, 'familias':1, 'grupos':1,
+      'adopciones':1, 'candidaturas':1, 'seguimientos':1, 'historial-fases-adopcion':1,
+      'acogidas':1, 'surveys':1, 'responses':1, 'encuestas-datos':1,
+      'estados':1, 'notas':1
+    };
+    return !!allow[endpoint];
   }
   if (role === 'tesoreria') {
     var allow = { 'donaciones':1, 'gastos':1, 'apadrinamientos':1, 'inventario':1, 'actividad':1, 'user-profile':1, 'inicio':1, 'surveys':1, 'responses':1, 'animales':1, 'adopciones':1, 'socios':1, 'documento-archivo':1, 'listas':1, 'sync':1 };

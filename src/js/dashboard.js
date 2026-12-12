@@ -135,13 +135,13 @@ const Dashboard = {
       acogidas: () => any('acogidas', 'acogidas-activas'),
       candidaturas: () => can('adopciones'),
       adopciones: () => can('adopciones'),
-      contratos: () => can('adopciones'),
+      contratos: () => can('adopciones') && rol !== 'voluntario',
       seguimientos: () => any('adopciones', 'acogidas', 'acogidas-activas'),
       historialFasesAdopcion: () => can('adopciones'),
       grupos: () => can('animales') && rol !== 'tesoreria' && rol !== 'consulta',
-      documentos: () => any('animales', 'adopciones') && rol !== 'tesoreria' && rol !== 'consulta',
+      documentos: () => any('animales', 'adopciones') && rol !== 'tesoreria' && rol !== 'consulta' && rol !== 'voluntario',
       apadrinamientos: () => can('apadrinamientos') || can('socios'),
-      recordatorios: () => can('animales') && rol !== 'consulta' && rol !== 'tesoreria',
+      recordatorios: () => can('animales') && rol !== 'consulta' && rol !== 'tesoreria' && rol !== 'voluntario',
       gastos: () => can('donaciones'),
       actividad: () => any('actividad', 'reportes')
     };
@@ -644,7 +644,7 @@ const Dashboard = {
   _paginasPorRol: {
     admin: '*',
     coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web'],
-    voluntario: ['dashboard','animales','reportes','actividad'],
+    voluntario: ['dashboard','encuestas','animales','adopciones','acogidas'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
@@ -655,6 +655,14 @@ const Dashboard = {
 
   _rolEsSinAcceso() {
     return this._rolActual() === 'sin_acceso';
+  },
+
+  _rolSoloLectura() {
+    return this._rolActual() === 'voluntario';
+  },
+
+  _puedeBorrarNota() {
+    return !this._rolSoloLectura();
   },
 
   // `estados` y `notas` los deniega el backend a tesorería (y a sin_acceso).
@@ -699,7 +707,7 @@ const Dashboard = {
     if (rol === 'admin') return true;
     if (rol === 'consulta') return false;
     if (rol === 'coordinador') return ['encuestas','animales','acogidas','apadrinamientos','adopciones','socios','voluntarios','blacklist','reportes','actividad','web'].indexOf(modulo) !== -1;
-    if (rol === 'voluntario') return ['animales','reportes','actividad'].indexOf(modulo) !== -1;
+    if (rol === 'voluntario') return false;
     if (rol === 'tesoreria') return ['donaciones','apadrinamientos','almacen'].indexOf(modulo) !== -1;
     return false;
   },
@@ -3499,44 +3507,69 @@ const Dashboard = {
 
   _paintVoluntarioHome(el) {
     const animales = this.animales || [];
-    const activos = animales.filter(a => a && a.estado !== 'baja');
     const enAcogida = this._animalesEnAcogida();
     const disponibles = animales.filter(a => a.estado === 'disponible');
     const urgentes = animales.filter(a => this._esPrioritario(a));
-    const tareas = (this.recordatorios || []).filter(r => !r.hecho);
-    const vencidos = tareas.filter(r => (this._diasHasta(r.fecha) ?? 99) < 0).length;
+    const activas = Object.values(this.responses || {}).flat().filter(r => {
+      const e = this.getEstado(r.id, r._surveyId);
+      return e !== 'descartada' && e !== 'finalizada';
+    });
+    const pendientes = activas.filter(r => this.getEstado(r.id, r._surveyId) === 'pendiente').length;
+    const adopcionesAbiertas = (this.adopciones || []).filter(p => !this._adopcionCerrada(p)).length;
+    const acogidasActivas = (this.acogidas || []).filter(c => this._acogidaActiva(c)).length;
+    const avisosAdopcion = this._adopcionAvisos(5);
     const listoAnimales = this._dashListo('animales');
-    const listoRecordatorios = this._dashListo('recordatorios');
-    const clsTareas = listoRecordatorios && vencidos ? ' dash-hero-stat-value--alert' : '';
+    const listoEncuestas = !this._encuestasDelHomePendientes();
+    const listoAdopciones = this._dashListo(['adopciones', 'seguimientos']);
+    const listoAcogidas = this._dashListo('acogidas');
+    const clsUrgentes = listoAnimales && urgentes.length ? ' dash-hero-stat-value--alert' : '';
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
+    const alertas = [];
+    if (listoAnimales && urgentes.length) {
+      alertas.push(`<a class="dash-action" href="#animales"><span class="dash-action-icon orange">${Icons.alertTriangle}</span><span class="dash-action-main"><span class="dash-action-title">${urgentes.length} ${urgentes.length === 1 ? 'animal urgente' : 'animales urgentes'}</span><span class="dash-action-sub">Revisa su prioridad de acogida</span></span></a>`);
+    }
+    if (listoEncuestas && pendientes) {
+      alertas.push(`<a class="dash-action" href="#encuestas"><span class="dash-action-icon green">${Icons.clipboard}</span><span class="dash-action-main"><span class="dash-action-title">${pendientes} ${pendientes === 1 ? 'encuesta pendiente' : 'encuestas pendientes'}</span><span class="dash-action-sub">Solicitudes sin revisar</span></span></a>`);
+    }
+    if (listoAdopciones && avisosAdopcion.length) {
+      alertas.push(`<a class="dash-action" href="#adopciones"><span class="dash-action-icon blue">${Icons.checkCircle}</span><span class="dash-action-main"><span class="dash-action-title">${avisosAdopcion.length} ${avisosAdopcion.length === 1 ? 'aviso de adopción' : 'avisos de adopción'}</span><span class="dash-action-sub">Pruebas o seguimiento pendientes</span></span></a>`);
+    }
+    if (listoAcogidas && acogidasActivas) {
+      alertas.push(`<a class="dash-action" href="#acogidas-activas"><span class="dash-action-icon green">${Icons.home}</span><span class="dash-action-main"><span class="dash-action-title">${acogidasActivas} ${acogidasActivas === 1 ? 'acogida activa' : 'acogidas activas'}</span><span class="dash-action-sub">Animales con familia de acogida</span></span></a>`);
+    }
+    const alertasHtml = `<div class="home-list">${alertas.length ? alertas.join('') : '<div class="home-list-empty">No hay alertas pendientes.</div>'}</div>`;
     el.innerHTML = this._homeShell({
-      rol: 'voluntario', eyebrow: 'Voluntariado', nombre,
-      sub: `${fecha} · ${this._dashVal(listoAnimales, urgentes.length)} ${urgentes.length === 1 ? 'urgente' : 'urgentes'} y ${this._dashVal(listoRecordatorios, tareas.length)} ${tareas.length === 1 ? 'tarea abierta' : 'tareas abiertas'}`,
+      rol: 'voluntario', eyebrow: 'Voluntariado · Solo lectura', nombre,
+      sub: `${fecha} · ${this._dashVal(listoAnimales, urgentes.length)} ${urgentes.length === 1 ? 'urgente' : 'urgentes'} y ${this._dashVal(listoEncuestas, pendientes)} ${pendientes === 1 ? 'encuesta pendiente' : 'encuestas pendientes'}`,
       stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${listoAnimales && urgentes.length ? ' dash-hero-stat-value--alert' : ''}">${this._dashVal(listoAnimales, urgentes.length)}</span><span class="dash-hero-stat-label">Urgentes</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsUrgentes}">${this._dashVal(listoAnimales, urgentes.length)}</span><span class="dash-hero-stat-label">Urgentes</span></div>`,
         `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, disponibles.length)}</span><span class="dash-hero-stat-label">Disponibles</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsTareas}">${this._dashVal(listoRecordatorios, tareas.length)}</span><span class="dash-hero-stat-label">Tareas</span></div>`
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoEncuestas, pendientes)}</span><span class="dash-hero-stat-label">Encuestas</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, disponibles.length)}</span><span class="dash-hero-stat-label">Disponibles</span></div>`
       ],
       actions: [
-        `<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Ver animales</a>`,
-        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#actividad">${Icons.activity} Actividad</a>`,
-        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#reportes">${Icons.barChart} Reportes</a>`
+        `<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Animales</a>`,
+        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#encuestas">${Icons.clipboard} Encuestas</a>`,
+        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#adopciones">${Icons.checkCircle} Adopciones</a>`,
+        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#acogidas">${Icons.home} Acogidas</a>`
       ],
       kpis: [
-        this._homeKpi('animales', Icons.heart, 'blue', enAcogida.length, 'Animales en acogida', `${this._dashVal(listoAnimales, disponibles.length)} disponibles`, listoAnimales),
-        this._homeKpi('animales', Icons.alertTriangle, 'orange', urgentes.length, 'Urgentes', 'Prioridad de acogida', listoAnimales),
-        this._homeKpi('actividad', Icons.activity, 'green', tareas.length, 'Tareas abiertas', listoRecordatorios ? `${vencidos} ${vencidos === 1 ? 'vencida' : 'vencidas'}` : '—', listoRecordatorios),
-        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', activos.length, 'Animales en el refugio', 'Fichas activas', listoAnimales)
+        this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Encuestas pendientes', listoEncuestas ? `${activas.length} activas` : '—', listoEncuestas),
+        this._homeKpi('animales', Icons.alertTriangle, 'orange', urgentes.length, 'Animales urgentes', 'Prioridad de acogida', listoAnimales),
+        this._homeKpi('adopciones', Icons.checkCircle, 'blue', adopcionesAbiertas, 'Adopciones abiertas', 'Casos en curso', listoAdopciones),
+        this._homeKpi('acogidas-activas', Icons.home, 'green', acogidasActivas, 'Acogidas activas', `${this._dashVal(listoAnimales, enAcogida.length)} animales en acogida`, listoAcogidas)
       ],
       panels: [
-        this._homePanel({ title: 'Prioridad de hoy', sub: 'Urgentes y animales en acogida', body: this._homeAnimalList([...urgentes, ...enAcogida]), wide: true }),
-        this._homePanel({ title: 'Actividad reciente', sub: 'Últimos movimientos del equipo', body: this._homeActividadList(5) }),
+        this._homePanel({ title: 'Mis alertas', sub: 'Resumen de lo que requiere revisión', body: alertasHtml, wide: true }),
+        ...(avisosAdopcion.length ? [this._homePanel({ title: 'Pruebas y seguimiento', sub: 'Adopciones con seguimiento pendiente', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
+        this._homePanel({ title: 'Prioridad de hoy', sub: 'Urgentes y animales en acogida', body: this._homeAnimalList([...urgentes, ...enAcogida]) }),
+        this._homePanel({ title: 'Encuestas recientes', sub: 'Últimas solicitudes recibidas', body: this._recentListHtml(), full: true }),
         this._homePanel({ title: 'Accesos rápidos', sub: 'Tu trabajo diario', body: this._homeQuick([
+          { href: 'encuestas', label: 'Encuestas', icon: Icons.clipboard },
           { href: 'animales', label: 'Animales', icon: Icons.paw || Icons.heart },
-          { href: 'actividad', label: 'Actividad', icon: Icons.activity },
-          { href: 'reportes', label: 'Reportes', icon: Icons.barChart }
+          { href: 'adopciones', label: 'Adopciones', icon: Icons.checkCircle },
+          { href: 'acogidas', label: 'Acogidas', icon: Icons.home }
         ]) })
       ]
     });
@@ -6618,7 +6651,18 @@ const Dashboard = {
     return [{ id: 'legacy', texto: s, autor: '', fecha: '' }];
   },
 
-  _notasDe(key) { return this._notasParse((this.notes || {})[key]); },
+  _notaKindPermitida(kind) {
+    if (!this._rolSoloLectura()) return true;
+    const k = String(kind || '').trim();
+    return ['animal', 'adopcion', 'acogida', 'pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida'].indexOf(k) !== -1;
+  },
+
+  _notasDe(key) {
+    const sep = String(key || '').indexOf('::');
+    const kind = sep === -1 ? '' : String(key).slice(0, sep);
+    if (!this._notaKindPermitida(kind)) return [];
+    return this._notasParse((this.notes || {})[key]);
+  },
 
   _notasTexto(key) { return this._notasDe(key).map(n => n.texto).join('\n\n'); },
 
@@ -6634,6 +6678,10 @@ const Dashboard = {
     const sep = key.indexOf('::');
     const kind = sep === -1 ? '' : key.slice(0, sep);
     const id = sep === -1 ? key : key.slice(sep + 2);
+    if (!this._notaKindPermitida(kind)) {
+      this.showSnackbar('No tienes permiso para notas de este tipo.', 'warning');
+      return false;
+    }
     this._notasGuardarLocal(key, lista);
     try {
       await API.setNota(id, kind, (this.notes || {})[key] || '');
@@ -6671,6 +6719,7 @@ const Dashboard = {
   // Linea temporal + caja para anadir. En modo `readonly` (modal de solo
   // lectura) solo muestra las notas.
   _notasFichaHtml(kind, id, opts) {
+    if (!this._notaKindPermitida(kind)) return '';
     const o = opts || {};
     const key = kind + '::' + id;
     const lista = this._notasDe(key);
@@ -6685,7 +6734,7 @@ const Dashboard = {
           <div class="nota-head">
             <span class="nota-autor">${this._esc(autor)}</span>
             ${n.fecha ? `<span class="nota-fecha">${this._esc(this._fmtFecha(n.fecha))}</span>` : ''}
-            ${o.readonly || n.id === 'legacy' ? '' : `<button type="button" class="nota-del" title="Eliminar nota" aria-label="Eliminar nota de ${this._esc(autor)}" data-action="notaEliminarUI" data-arg0="${this._esc(kind)}" data-arg1="${this._esc(id)}" data-arg2="${this._esc(n.id)}" data-arg3="${this._esc(ctx)}">${Icons.trash}</button>`}
+            ${o.readonly || n.id === 'legacy' || !this._puedeBorrarNota() ? '' : `<button type="button" class="nota-del" title="Eliminar nota" aria-label="Eliminar nota de ${this._esc(autor)}" data-action="notaEliminarUI" data-arg0="${this._esc(kind)}" data-arg1="${this._esc(id)}" data-arg2="${this._esc(n.id)}" data-arg3="${this._esc(ctx)}">${Icons.trash}</button>`}
           </div>
           <div class="nota-texto">${this._esc(n.texto)}</div>
         </div>
@@ -6717,6 +6766,7 @@ const Dashboard = {
 
   // `data-pass="el"` entrega el botón como primer argumento.
   async notaAddUI(btn, kind, id, ctx) {
+    if (this._rolEsSinAcceso() || !this._notaKindPermitida(kind)) { this.showSnackbar('No tienes permiso para añadir notas de este tipo.', 'warning'); return; }
     if (kind === 'adopcion') {
       const p = this._byId(this.adopciones, id);
       if (p && p.desenlace) { this.showSnackbar('El caso está cerrado; no se pueden añadir notas.', 'warning'); return; }
@@ -6735,6 +6785,7 @@ const Dashboard = {
   },
 
   async notaEliminarUI(kind, id, notaId, ctx) {
+    if (!this._puedeBorrarNota()) { this.showSnackbar('No tienes permiso para eliminar notas.', 'warning'); return; }
     if (kind === 'adopcion') {
       const p = this._byId(this.adopciones, id);
       if (p && p.desenlace) { this.showSnackbar('El caso está cerrado; no se pueden eliminar notas.', 'warning'); return; }
@@ -13084,7 +13135,7 @@ const Dashboard = {
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarAdopcionForm" data-arg0="${p.id}">${Icons.checkCircle} Cerrar adopción</button>`
       : '';
     // Cada bloque aparece cuando ya tiene sentido en el flujo.
-    const verContrato = !!contrato || currentIdx >= this._faseIdx('Visita domiciliaria');
+    const verContrato = !this._rolSoloLectura() && (!!contrato || currentIdx >= this._faseIdx('Visita domiciliaria'));
     const verEntrega = !!p.fecha_entrega || currentIdx >= idxEntrega;
     const verPrueba = this._pruebaRegistrada(p.id) || currentIdx >= idxPrueba;
     // Un caso finalizado también puede devolverse: la vida cambia después del
