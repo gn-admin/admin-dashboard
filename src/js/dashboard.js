@@ -13380,8 +13380,7 @@ const Dashboard = {
                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="estado-badge en_proceso">1. Preparar</span><button type="button" class="btn btn-outline-green btn-sm" data-action="descargarContratoBorrador" data-arg0="${p.id}">${Icons.download} Descargar PDF para firmar</button><button type="button" class="btn btn-outline-green btn-sm" data-action="enviarBorradorContratoEmail" data-arg0="${p.id}">${Icons.mail} Enviar por email (para firmar)</button></div>
                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="estado-badge en_proceso">2. Firmar</span><button type="button" class="btn btn-primary btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.pencil} Firmar contrato</button></div>
              </div>`
-          : `<p class="contrato-eleccion-hint" style="padding:0 16px 8px;margin:0">Pasos: 1) elige una opción, 2) prepara el PDF (descargar o enviar), 3) pulsa Continuar.</p>
-          <fieldset class="contrato-eleccion" id="contrato-eleccion-${p.id}">
+          : `<fieldset class="contrato-eleccion" id="contrato-eleccion-${p.id}">
               <legend class="contrato-eleccion-title">¿Cómo quieres formalizar el contrato?</legend>
               <p class="contrato-eleccion-hint">Elige una opción y pulsa Continuar. Si necesitas enviarlo para firmar en papel, descarga primero el borrador para firmar.</p>
               <label class="decision-option contrato-eleccion-opcion"><input type="radio" name="contrato-formalizar" value="pdf"><span><b>Subir el PDF ya firmado</b><small>Contrato en papel o aportado por el Ayuntamiento. No hay que rellenar datos ni firmar en pantalla.</small></span></label>

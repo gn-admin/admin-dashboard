@@ -3083,7 +3083,7 @@ const Web = {
     const items = this._parseGaleriaTexto(ta ? ta.value : '');
     const cards = items.map((g, i) => `
       <div class="web-media-card" draggable="true" data-drag-idx="${i}">
-        <img class="web-media-card-thumb" src="${this._esc(g.src)}" alt="" loading="lazy">
+        <img class="web-media-card-thumb" src="${this._esc(g.src)}" alt="${this._esc(g.alt)}" loading="lazy">
         <div class="web-media-card-body">
           <input type="text" class="form-input web-media-card-alt" placeholder="Alt (descripción)" value="${this._esc(g.alt)}" data-input="editarAltGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
           <input type="text" class="form-input web-media-card-caption" placeholder="Pie (opcional)" value="${this._esc(g.caption)}" data-input="editarCaptionGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
