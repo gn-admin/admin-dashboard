@@ -12873,12 +12873,29 @@ const Dashboard = {
       fecha: (document.getElementById('ad-fecha')?.value || '').trim() || this._hoyInput(),
       animal_id: document.getElementById('ad-animal-id').value
     };
+    // Si el id se perdió al editar el nombre, intenta recuperarlo por el nombre,
+    // pero solo cuando hay una única coincidencia; si no, avisa y lo deja vacío.
+    if (isEdit && !String(data.animal_id || '').trim() && String(data.animal || '').trim()) {
+      const norm = (s) => String(s || '').trim().toLowerCase();
+      const matches = (this.animales || []).filter(x => norm(x.nombre || x.animal) === norm(data.animal));
+      if (matches.length === 1 && matches[0].id) {
+        data.animal_id = matches[0].id;
+      } else {
+        this.showSnackbar('No se pudo vincular el animal automáticamente: elige el animal correcto en el selector.', 'warning');
+        data.animal_id = '';
+      }
+    }
     try {
       if (isEdit) {
-        const prevAnimal = (this._byId(this.adopciones, id) || {}).animal_id || '';
+        const prevItem = this._byId(this.adopciones, id) || {};
+        const prevAnimal = prevItem.animal_id || '';
+        const prevSolicitud = prevItem.solicitud_id || '';
         const resAd = await API.updateAdopcion(id, data);
         const freshAd = (resAd && resAd.data) ? resAd.data : data;
-        const item = this._byId(this.adopciones, id); if (item) Object.assign(item, freshAd); else if (freshAd) this.adopciones.push(freshAd);
+        if (freshAd && prevSolicitud && !freshAd.solicitud_id) freshAd.solicitud_id = prevSolicitud;
+        const item = this._byId(this.adopciones, id);
+        if (item) { Object.assign(item, freshAd || {}); if (prevSolicitud && !item.solicitud_id) item.solicitud_id = prevSolicitud; }
+        else if (freshAd) this.adopciones.push(freshAd);
         if (prevAnimal !== (data.animal_id || '')) {
           await this._liberarAnimal(prevAnimal, id);
           if (data.animal_id) await this._reservarAnimal(data.animal_id, id);
