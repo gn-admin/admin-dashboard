@@ -5464,6 +5464,8 @@ const Dashboard = {
     const el = document.getElementById('tutorial-modal');
     const body = document.getElementById('tutorial-content');
     if (!el || !body) return;
+    const permitidas = this._tutorialGuiasPermitidas();
+    if (tab && permitidas && !permitidas.includes(tab)) { tab = null; }
     if (!tab) {
       body.innerHTML = this._tutorialMenu();
     } else {
@@ -5491,6 +5493,15 @@ const Dashboard = {
     this._focusModal(el);
   },
 
+  _tutorialGuiasPermitidas() {
+    const rol = this._rolActual();
+    if (rol === 'admin' || rol === 'coordinador') return null; // todas
+    if (rol === 'voluntario') return ['general', 'animales', 'estados'];
+    if (rol === 'tesoreria') return ['general', 'animales', 'apadrinamiento', 'gestion', 'estados'];
+    if (rol === 'consulta') return ['general', 'animales', 'estados'];
+    return ['general', 'animales', 'estados'];
+  },
+
   _tutorialMenu() {
     const guides = [
       ['general', 'Flujo general', 'Vision global del proceso.', Icons.dashboard, 'var(--primary-lighter)', 'var(--success)'],
@@ -5501,7 +5512,9 @@ const Dashboard = {
       ['gestion', 'Gestion diaria', 'Gastos, vencimientos, donaciones y socios.', Icons.calendar, 'var(--info-light)', 'var(--info-strong)'],
       ['estados', 'Estados y consejos', 'Que significa cada estado.', Icons.checkCircle, 'var(--primary-lighter)', 'var(--success)']
     ];
-    return `<div class="guide-menu">${guides.map(([k, t, d, ic, bg, fg]) => `<button type="button" class="guide-menu-item" data-action="showTutorial" data-arg0="${k}"><span class="guide-menu-icon" style="background:${bg};color:${fg}">${ic}</span><span class="guide-menu-text"><b>${t}</b><small>${d}</small></span><span class="guide-menu-chevron">${Icons.chevronRight}</span></button>`).join('')}</div>
+    const permitidas = this._tutorialGuiasPermitidas();
+    const filtradas = permitidas ? guides.filter(([k]) => permitidas.includes(k)) : guides;
+    return `<div class="guide-menu">${filtradas.map(([k, t, d, ic, bg, fg]) => `<button type="button" class="guide-menu-item" data-action="showTutorial" data-arg0="${k}"><span class="guide-menu-icon" style="background:${bg};color:${fg}">${ic}</span><span class="guide-menu-text"><b>${t}</b><small>${d}</small></span><span class="guide-menu-chevron">${Icons.chevronRight}</span></button>`).join('')}</div>
     <div class="guide-note">${Icons.info} <span>Los estados se pueden mover hacia delante y hacia atras en cualquier momento desde la ficha de cada solicitud.</span></div>
     <h4 class="tutorial-section-title">Accesos directos</h4>
     ${this._tutorialIndex()}`;
