@@ -102,7 +102,7 @@ try {
         await pagina.waitForSelector('#loading:not(.active)', { timeout: 15000 }).catch(() => {});
         ok('abrir publicación web');
         // guardar borrador (botón Guardar)
-        const guardar = pagina.locator('#form-body button[type="submit"]').first();
+        const guardar = pagina.locator('#form-body button[type="submit"]').filter({ hasText: /Guardar publicaci[oó]n/i }).first();
         if (await guardar.isVisible().catch(() => false)) {
           await guardar.click();
           await pagina.waitForTimeout(2500);
