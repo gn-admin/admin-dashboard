@@ -1274,3 +1274,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **API:** las lecturas `GET` usan `cache: 'no-store'` para que el navegador no sirva una respuesta antigua de la lista.
 - **Ficha:** se añade «Actualizar» en las acciones. Vuelve a leer la lista y repinta la ficha, incluidos los documentos y su aviso.
 - **Verificación:** pruebas enfocadas 158/158; `npm test` **2078 pasan, 0 fallan** (6 omitidas). `CACHE_NAME` en `v811`. Cambios locales; `.gs` sin desplegar.
+
+## 2026-12-13 — Sustitución manual con la ficha ACTIVA y despliegue
+
+- **Regla:** en las fases de formación solo se sustituye el documento de la fase actual. En `ACTIVO` se pueden sustituir a mano curso y compromiso sin desactivar la ficha; el archivo anterior se archiva y el estado sigue `ACTIVO`.
+- **Backend local:** `voluntariosSubirDocumentoGestor` admite `ACTIVO` para ambos tipos y conserva el estado. La reapertura del curso desde una fase posterior sigue siendo solo con «Pedir de nuevo», que reinicia el alta.
+- **Despliegue:** `admin-dashboard` `557dd36` y `main` `7c6f69b` subidos a `main`; GitHub Pages terminó en verde. El panel sirve `CACHE_NAME` `v812` y el alta referencia `alta-voluntariado.js?v=5`.
+- **E2E desplegado:** login, crear animal, editar animal y abrir publicación web pasan. Fallan «botón Guardar de publicación no visible» y tres respuestas 404 de consola; no hay evidencia de que vengan de este cambio. No se pudo probar la sustitución en `ACTIVO` contra producción porque el lote `.gs` no se ha desplegado.
