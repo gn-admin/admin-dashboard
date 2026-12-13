@@ -1234,3 +1234,29 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Auditoría de UI con presupuestos:** `npm run auditar:ui` recorre 13 rutas en 1440 y 390 px y falla con desbordamiento, texto por debajo de 11 px o controles por debajo de 24×24 px (WCAG 2.2). Se validó que detecta: con presupuestos de 44 px/12 px marca las dianas pequeñas de hoy y vuelve a verde al restaurarlos.
 - **CI:** `.github/workflows/auditoria-ui.yml` lanza `--completa` contra el panel publicado a mano y los lunes. No bloquea el deploy; para eso se añadiría el trabajo a `deploy.yml`. Necesita los secretos `GN_TUT_EMAIL_ADMIN`, `GN_TUT_EMAIL_CONSULTA` y `GN_TUT_PASS`; sin ellos avisa y termina en verde.
 - **Verificación:** `npm test` **2054 pruebas, 0 fallos** (dos nuevas del chip). `probar:ui` y `auditar:ui` en verde contra el panel local. `CACHE_NAME` en `v770`.
+
+## 2026-12-13 — Reabrir el compromiso de un voluntario ACTIVO
+
+- **Acción controlada:** `voluntarios-reabrir-compromiso` solo admite fichas ACTIVO. Archiva el compromiso actual (privado, a la papelera), deja la ficha en `PENDIENTE_COMPROMISO`, limpia el documento y las fechas de validación/alta, guarda el motivo en notas y genera un enlace nuevo de compromiso.
+- **Gestor:** botón «Reabrir compromiso» dentro de «Más acciones» de la ficha ACTIVO, con confirmación. El modal muestra el enlace nuevo para copiar o enviar por email/WhatsApp. Al subir y validar el documento real, la ficha vuelve a ACTIVO y se fecha el alta de nuevo.
+- **Verificación:** `npm test` **2069 pasan, 0 fallan** (6 omitidas); `npm run build` correcto; botón visible y confirmación comprobados en el panel local a 1440 y 390 px, sin desbordamiento. `CACHE_NAME` en `v807`.
+
+## 2026-12-13 — Validación de estructura PDF en la subida de voluntariado
+
+- **Backend:** antes de crear el archivo en Drive, `_voluntariosPdfEstructura_` exige cierre `%%EOF` en los últimos 4 KB, catálogo `/Root` y al menos una página (`/Type /Page` o `/Pages` con `/Count` positivo). Devuelve 422 y no toca Drive ni la ficha. Las imágenes no pasan por esta comprobación.
+- **Límite:** un PDF con el árbol de páginas comprimido en object streams se rechaza porque el backend no puede descomprimirlo. El editor guarda con `useObjectStreams:false`, así que su salida tiene páginas legibles y sí pasa.
+- **Editor:** los botones «Enviar» y «Descargar» de `main/js/editor-pdf.js` quedan desactivados hasta que termina de renderizar y detectar casillas; un PDF roto los mantiene desactivados y no envía. Versión `editor-pdf.js?v=2` en alta de voluntariado y firma de contrato.
+- **Verificación:** admin `npm test` **2070 pasan, 0 fallan** (6 omitidas); main `node --test` **83/83**; Playwright en local: «Enviar» desactivado al abrir, activo tras cargar 1 página, desactivado con PDF roto; descarga de 981 bytes con `/Type /Page`, `/Root` y `%%EOF`, sin `/Type /ObjStm`, aceptada por el backend. Sin commit, push ni despliegue; los `.gs` no se han subido. `CACHE_NAME` del panel sigue en `v807`.
+
+## 2026-12-13 — Aviso de documento sospechoso en la ficha del voluntario
+
+- **Revisión:** `_voluntariosPdfRevision_` marca un archivo guardado como no PDF, como PDF anormalmente pequeño (menos de 1 KB) o como PDF sin estructura válida (`%%EOF`, `/Root` y páginas). Devuelve `ok`, `bytes` y `aviso`; no bloquea la validación.
+- **Endpoint:** `documento-archivo?info=1` solo para `origen=voluntario`; mantiene el permiso de voluntarios, lee el archivo de Drive y devuelve la revisión sin `base64`.
+- **Ficha:** al abrirse pide la revisión de cada documento guardado y pinta el aviso dentro de su bloque. Si la revisión no se puede hacer, también avisa. La comprobación es asíncrona y no retrasa la ficha.
+- **Verificación:** pruebas enfocadas 160/160; `npm test` **2074 pasan, 0 fallan** (6 omitidas). `CACHE_NAME` en `v808`. Sin commit, push ni despliegue; `Code.gs` y `Voluntarios.gs` solo en local.
+
+## 2026-12-13 — Revisión de la acción reabrir compromiso
+
+- **Simplificación:** se eliminó el guardia redundante `if (v)` en `Dashboard.reabrirCompromisoVoluntario` (la ficha ya se ha comprobado) y se mantuvo la limpieza completa del compromiso en frontend para que coincida con el backend (`compromiso_aceptado_at` incluido).
+- **Comprobaciones:** el botón solo aparece en fichas `ACTIVO`; el backend rechaza cualquier otro estado con 409; el documento anterior se archiva únicamente después de guardar la ficha (si `actualizar` falla, no se archiva); la ruta queda en el permiso de escritura de voluntariado, reservando el borrado a admin.
+- **Verificación:** pruebas enfocadas 143/143 y `npm test` **2074 pasan, 0 fallan** (6 omitidas). Sin commit, push ni despliegue; `Code.gs` y `Voluntarios.gs` solo en local.

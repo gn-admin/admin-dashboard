@@ -500,7 +500,7 @@ const Dashboard = {
       console.error('Error cargando ' + page + ':', err);
       if (token !== this._pageToken) return;
       this._snackErr(err, 'No se pudo cargar esta pantalla');
-      el.innerHTML = `<div class="empty-state empty-state-illustrated" role="alert"><div class="empty-state-icon">${Icons.alertTriangle}</div><h3>Error al cargar</h3><p>${this._esc(err.message || 'Error desconocido')}</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="loadPage" data-arg0="${page}">Reintentar</button></div>`;
+      el.innerHTML = this._emptyState('Error al cargar', err && err.message ? err.message : 'Error desconocido', 'Reintentar', 'loadPage', page);
       return;
     } finally {
       if (token === this._pageToken) el.removeAttribute('aria-busy');
@@ -563,12 +563,16 @@ const Dashboard = {
         </div>
       </div>`;
     }
-    const cards = 3;
+    // Las pantallas con tabla (animales, socios, almacén, etc.) pintan un
+    // esqueleto de filas para que no haya salto de diseño al cargar.
+    const filas = 6;
     return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
       <div class="skeleton-line skeleton-line--title"></div>
       <div class="skeleton-line skeleton-line--sub"></div>
       <div class="skeleton-toolbar"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip skeleton-chip--wide"></span></div>
-      <div class="skeleton-grid">${Array.from({ length: cards }, () => `<div class="skeleton-card"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div>`).join('')}</div>
+      <div class="card" style="margin-top:12px"><div class="card-body-flush">
+        ${Array.from({ length: filas }, () => '<div class="skeleton-line" style="margin:10px 14px"></div>').join('')}
+      </div></div>
     </div>`;
   },
 
@@ -581,6 +585,14 @@ const Dashboard = {
       <div class="skeleton-line"></div>
       <div class="skeleton-line skeleton-line--medium"></div>
     </div>`;
+  },
+
+  // Estado vacio/error compartido por todos los listados.
+  _emptyState(titulo, texto, accionLabel, accion, arg0) {
+    const btn = accion
+      ? `<button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="${this._esc(accion)}" data-arg0="${this._esc(arg0 == null ? '' : arg0)}">${this._esc(accionLabel || 'Reintentar')}</button>`
+      : '';
+    return `<div class="empty-state empty-state-illustrated" role="alert"><div class="empty-state-icon">${Icons.alertTriangle}</div><h3>${this._esc(titulo || 'Sin datos')}</h3><p>${this._esc(texto || '')}</p>${btn}</div>`;
   },
 
   injectIcons() {
@@ -894,7 +906,7 @@ const Dashboard = {
         reenviarEmailVoluntario: 'voluntarios', copiarEnlaceVoluntario: 'voluntarios',
         showCarnetVoluntario: 'voluntarios', descargarCarnetVoluntario: 'voluntarios', enviarCarnetVoluntario: 'voluntarios',
         verEnlaceVoluntario: 'voluntarios', nuevaSolicitudVoluntario: 'voluntarios', sincronizarForm1Voluntarios: 'voluntarios',
-        reactivarVoluntario: 'voluntarios',
+        reactivarVoluntario: 'voluntarios', reabrirCompromisoVoluntario: 'voluntarios',
         viewVoluntarioEvento: 'voluntarios', showCerrarVoluntarioEventoForm: 'voluntarios', saveCerrarVoluntarioEvento: 'voluntarios',
         reabrirVoluntarioEvento: 'voluntarios', setVoluntarioEventoEstado: 'voluntarios',
         showAsignarVoluntarioEventoForm: 'voluntarios', saveAsignarVoluntarioEvento: 'voluntarios',
@@ -907,6 +919,7 @@ const Dashboard = {
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
         abrirAnimalWeb: 'web', abrirEventoWeb: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
+        subirPortadaWeb: 'web', recortarGaleriaWeb: 'web', ocultarImportarFotosWeb: 'web', usarFotosAnimalWeb: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
         showInventarioForm: 'almacen', saveInventario: 'almacen', deleteInventario: 'almacen',
@@ -5626,6 +5639,7 @@ const Dashboard = {
   },
 
   _jumpTo(page) {
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina(page)) return;
     this.closeTutorial();
     this.closeProfile();
     location.hash = '#' + page;
@@ -5665,7 +5679,7 @@ const Dashboard = {
       ${this._guideStep(Icons.clipboard, '2. Revisa la solicitud', 'En el detalle puedes leer sus respuestas, dejar una <b>nota</b> y pasarla a <b>En proceso</b> mientras la valoras. Usa el buscador y los filtros para ordenar la lista (pendientes, aprobadas, etc.).', 'Detalle: botones Nota y En proceso', true)}
       ${this._guideStep(Icons.checkCircle, '3. Aprueba o descarta', 'Cuando termines pulsa <b>Aprobar</b>: se crea su candidatura automaticamente y pasa a la lista de aprobados. Con <b>Descartar</b> se aparta. <br><b>Importante:</b> si la solicitud vuelve a Pendiente (o se descarta), deja de ser candidata y ya no podra asignarsele animal.', 'Detalle: botones Aprobar / Descartar', true)}
       ${this._guideStep(Icons.paw, '4. Asigna el animal', 'Reabre el detalle de la persona ya aprobada: veras el bloque <b>Asignar animal</b>. Elige un animal disponible y guarda. El estado pasa a <b>Elegida</b> y se crea el caso en Adopciones.', 'Ficha de la solicitud aprobada', true)}
-      ${this._guideStep(Icons.fileText, '5. Contrato de adopcion', 'En <b>Adopciones</b>, abre el caso y pulsa <b>Nuevo contrato</b>. El documento exige la <b>foto del animal</b> (si no tiene, se sube ahi) y permite corregir su <b>nombre</b>; despues se firma en pantalla, se marcan los <b>terminos y condiciones</b> y, si hay tutor, se anaden sus datos y firma. El PDF incluye el anexo de terminos y <b>Enviar por email</b> manda contrato + terminos.', 'Adopciones > caso > Contrato', true)}
+      ${this._guideStep(Icons.fileText, '5. Contrato de adopcion', 'En <b>Adopciones</b>, abre el caso y pulsa <b>Nuevo contrato</b>. El documento exige la <b>foto del animal</b> (si no tiene, se sube ahi) y permite corregir su <b>nombre</b>; despues se firma en pantalla, se marcan los <b>terminos y condiciones</b> y, si hay tutor, se anaden sus datos y <b>su firma</b>. Al guardarlo la fase no cambia: revisa el documento y avanza a Entrega cuando este todo bien.', 'Adopciones > caso > Contrato', true)}
       ${this._guideStep(Icons.checkCircle, '6. Entrega, prueba y seguimiento', 'El caso avanza por el <b>stepper de 7 fases</b> y cada salto tiene requisito: desde <b>Contrato</b> hace falta el contrato firmado; desde <b>Entrega</b>, la fecha y el <b>checklist obligatorio</b> (los opcionales no bloquean); desde <b>Prueba</b>, registrar la adaptacion de <b>15-30 dias</b>. En <b>Seguimiento</b> se marcan los hitos de <b>1, 3, 6 y 12 meses</b>. <b>Retroceder</b> pide confirmacion y conserva los datos.', 'Adopciones > caso > fases', true)}
       ${this._guideStep(Icons.eye, '7. Ver el cuestionario desde el caso', 'En el detalle del caso, el bloque <b>Solicitud de origen</b> tiene el boton <b>Ver cuestionario</b>: abre las respuestas tal cual se ven en Encuestas, con opcion a PDF o a saltar a su ficha.', 'Adopciones > caso', true)}
       ${this._guideStep(Icons.trash, '8. Anular un caso', 'Con <b>Eliminar</b> se borra el caso (y su contrato si lo hay) con rollback automatico: el animal vuelve a <b>Disponible</b>, la solicitud pasa de Aprobada a <b>En proceso</b> y la candidatura se libera. Puedes reasignar desde cero.', 'Adopciones > caso > Eliminar', false)}
@@ -5801,25 +5815,31 @@ const Dashboard = {
   },
 
   _tutorialIndex() {
-    return `
-      <div class="guide-index">
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="encuestas-perros"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.dog}</span><div><b>Encuestas > Perros</b><small>Revisar solicitudes, aprobar/descartar, notas y asignar animal en la ficha.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="encuestas-gatos"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.cat}</span><div><b>Encuestas > Gatos</b><small>Igual que perros, para la encuesta de gatos.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="encuestas-acogida"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</span><div><b>Encuestas > Acogida</b><small>Solicitudes de acogida. Al aprobar se crea la familia.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="animales"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.heart}</span><div><b>Animales</b><small>Registrar animales, camadas/grupos y ver disponibilidad (Disponible / En acogida / Adoptado).</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="acogidas"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</span><div><b>Acogidas (resumen)</b><small>Dashboard de familias, casos activos, cierres y alertas.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="acogidas-familias"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.users}</span><div><b>Familias de acogida</b><small>Familias acogedoras, su capacidad y animales que tienen.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="acogidas-activas"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</span><div><b>Acogidas activas</b><small>Casos en curso: avanzar la fase y generar el contrato de acogida opcional.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="adopciones"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.fileText}</span><div><b>Adopciones</b><small>Casos de adopcion y contratos con firma en pantalla + PDF.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="socios"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.users}</span><div><b>Socios</b><small>Socios activos/inactivos con generacion del carnet.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="blacklist"><span class="guide-index-icon" style="background:#fee2e2;color:#dc2626">${Icons.ban}</span><div><b>Lista negra</b><small>Personas apartadas: apareceran avisos al abrir su solicitud.</small></div></button>
-        <!-- Redes oculto temporalmente -->
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="reportes"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.barChart}</span><div><b>Reportes</b><small>Analitica, memoria anual y exportaciones por ejercicio.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="actividad"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.clipboard}</span><div><b>Registro de actividad</b><small>Traza de cambios con filtro y exportacion CSV.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="donaciones"><span class="guide-index-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.heart}</span><div><b>Donaciones</b><small>Libro de donaciones puntuales con total.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="almacen"><span class="guide-index-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.box}</span><div><b>Almacén</b><small>Inventario compartido con aviso de bajo stock.</small></div></button>
-        <button type="button" class="guide-index-item" data-action="showTutorial" data-arg0="apadrinamiento"><span class="guide-index-icon" style="background:#f3e8ff;color:#7c3aed">${Icons.paw}</span><div><b>Apadrinamiento</b><small>Varios padrinos (socios o externos) por animal, con aporte mensual.</small></div></button>
-      </div>`;
+    const items = [
+      ['encuestas-perros', Icons.dog, 'var(--primary-lighter)', 'var(--success)', 'Encuestas > Perros', 'Revisar solicitudes, aprobar/descartar, notas y asignar animal en la ficha.'],
+      ['encuestas-gatos', Icons.cat, 'var(--primary-lighter)', 'var(--success)', 'Encuestas > Gatos', 'Igual que perros, para la encuesta de gatos.'],
+      ['encuestas-acogida', Icons.home, 'var(--info-light)', 'var(--info-strong)', 'Encuestas > Acogida', 'Solicitudes de acogida. Al aprobar se crea la familia.'],
+      ['animales', Icons.heart, 'var(--primary-lighter)', 'var(--success)', 'Animales', 'Registrar animales, camadas/grupos y ver disponibilidad (Disponible / En acogida / Adoptado).'],
+      ['acogidas', Icons.home, 'var(--info-light)', 'var(--info-strong)', 'Acogidas (resumen)', 'Dashboard de familias, casos activos, cierres y alertas.'],
+      ['acogidas-familias', Icons.users, 'var(--info-light)', 'var(--info-strong)', 'Familias de acogida', 'Familias acogedoras, su capacidad y animales que tienen.'],
+      ['acogidas-activas', Icons.home, 'var(--info-light)', 'var(--info-strong)', 'Acogidas activas', 'Casos en curso: avanzar la fase y generar el contrato de acogida opcional.'],
+      ['adopciones', Icons.fileText, 'var(--primary-lighter)', 'var(--success)', 'Adopciones', 'Casos de adopcion y contratos con firma en pantalla + PDF.'],
+      ['socios', Icons.users, 'var(--primary-lighter)', 'var(--success)', 'Socios', 'Socios activos/inactivos con generacion del carnet.'],
+      ['blacklist', Icons.ban, '#fee2e2', '#dc2626', 'Lista negra', 'Personas apartadas: apareceran avisos al abrir su solicitud.'],
+      ['reportes', Icons.barChart, 'var(--info-light)', 'var(--info-strong)', 'Reportes', 'Analitica, memoria anual y exportaciones por ejercicio.'],
+      ['actividad', Icons.clipboard, 'var(--primary-lighter)', 'var(--success)', 'Registro de actividad', 'Traza de cambios con filtro y exportacion CSV.'],
+      ['donaciones', Icons.heart, 'var(--primary-lighter)', 'var(--success)', 'Donaciones', 'Libro de donaciones puntuales con total.'],
+      ['almacen', Icons.box, 'var(--info-light)', 'var(--info-strong)', 'Almacén', 'Inventario compartido con aviso de bajo stock.'],
+    ];
+    const puede = (p) => (typeof this.puedeAccederPagina !== 'function') || this.puedeAccederPagina(p);
+    const filtrados = items.filter(([p]) => puede(p));
+    const links = filtrados.map(([p, ic, bg, fg, t, d]) =>
+      `<button type="button" class="guide-index-item" data-action="_jumpTo" data-arg0="${p}"><span class="guide-index-icon" style="background:${bg};color:${fg}">${ic}</span><div><b>${t}</b><small>${d}</small></div></button>`
+    ).join('');
+    const apadrinamiento = puede('apadrinamientos')
+      ? `<button type="button" class="guide-index-item" data-action="showTutorial" data-arg0="apadrinamiento"><span class="guide-index-icon" style="background:#f3e8ff;color:#7c3aed">${Icons.paw}</span><div><b>Apadrinamiento</b><small>Varios padrinos (socios o externos) por animal, con aporte mensual.</small></div></button>`
+      : '';
+    return `<div class="guide-index">${links}${apadrinamiento}</div>`;
   },
 
   closeTutorial() {
@@ -13484,6 +13504,16 @@ const Dashboard = {
     const cerrado = !!o.cerrado;
     const emails = (firmado && !soloPdf) ? this._contratoEmails(p) : [];
     const pdfUrl = firmado ? String(contrato.pdf_url || '') : '';
+    const tutor = firmado ? this._contratoTutor(contrato) : null;
+    const pdfSinFirma = firmado && this._contratoPdfSinFirma(contrato);
+    const faltaFirma = firmado ? this._contratoFirmaPendiente(contrato) : '';
+    const estadoContrato = !firmado ? null
+      : pdfSinFirma ? { cls: 'pendiente', label: 'PDF guardado · pendiente de revisión' }
+      : faltaFirma === 'tutor' ? { cls: 'pendiente', label: 'Firma del tutor pendiente' }
+      : faltaFirma === 'adoptante' ? { cls: 'pendiente', label: 'Firma del adoptante pendiente' }
+      : { cls: 'aprobada', label: 'Contrato firmado' };
+    const enFaseContrato = !cerrado && this._faseIdx(p.fase) === this._faseIdx('Contrato');
+    const bloqueoAvance = (firmado && enFaseContrato) ? this._requisitoAvance(p, contrato) : '';
     const pdfFirmado = firmado ? `<div class="detail-actions-inline">
           ${pdfUrl
             ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(pdfUrl)}" target="_blank" rel="noopener noreferrer">${Icons.eye} Abrir PDF firmado</a>`
@@ -13511,16 +13541,18 @@ const Dashboard = {
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoIdentidad" data-arg0="${p.id}">${Icons.pencil} Foto / nombre</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="anularContrato" data-arg0="${p.id}">${Icons.xCircle} Anular firma</button>
         </div>`);
-    return `<div class="detail-section contrato-seccion" id="contrato-${p.id}"><div class="detail-section-title">${Icons.fileText} Contrato de adopcion</div>
+    return `<div class="detail-section contrato-seccion" id="contrato-${p.id}"><div class="detail-section-title">${Icons.fileText} Contrato de adopcion ${firmado ? `<span class="estado-badge ${estadoContrato.cls}">${estadoContrato.label}</span>` : ''}</div>
       ${firmado ? `
-        <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge aprobada">Contrato firmado</span>${soloPdf ? ' · PDF subido' : ''} · ${this._fmtFecha(contrato.fecha)}</div></div>
+        <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge ${estadoContrato.cls}">${estadoContrato.label}</span>${soloPdf ? ' · PDF subido' : ''} · ${this._fmtFecha(contrato.fecha)}</div></div>
         <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(contrato.f1_nombre) || '—'}${contrato.f1_email ? ` · ${this._esc(contrato.f1_email)}` : ''}</div></div>
-        ${(soloPdf || !this._contratoTutor(contrato)) ? '' : `<div class="detail-field"><div class="detail-question">Tutor / persona de apoyo</div><div class="detail-answer">${this._esc(contrato.f2_nombre)}${contrato.f2_email ? ` · ${this._esc(contrato.f2_email)}` : ''}</div></div>`}
+        ${pdfSinFirma ? '' : `<div class="detail-field"><div class="detail-question">Firmas</div><div class="detail-answer"><span class="${contrato.f1_firma ? 'chip-ok' : 'chip-pending'}">${contrato.f1_firma ? Icons.check : Icons.x} Adoptante</span>${tutor ? ` <span class="${contrato.f2_firma ? 'chip-ok' : 'chip-pending'}">${contrato.f2_firma ? Icons.check : Icons.x} Tutor</span>` : ''}</div></div>`}
+        ${(soloPdf || !tutor) ? '' : `<div class="detail-field"><div class="detail-question">Tutor / persona de apoyo</div><div class="detail-answer">${this._esc(contrato.f2_nombre)}${contrato.f2_email ? ` · ${this._esc(contrato.f2_email)}` : ''}</div></div>`}
         ${emails.length ? `<div class="detail-field"><div class="detail-question">Email del contrato</div><div class="detail-answer">${emails.map(e => this._esc(e.label)).join(' · ')}</div></div>` : ''}
         ${soloPdf ? `<div class="detail-field"><div class="detail-question">Documento</div><div class="detail-answer">Contrato firmado en papel o aportado por el Ayuntamiento. Los datos están en el PDF: este caso no genera un contrato desde la aplicación.</div></div>` : ''}
         <div class="detail-field"><div class="detail-question">${soloPdf ? 'PDF firmado' : 'PDF firmado (escaneado)'}</div><div class="detail-answer">${pdfFirmado}</div></div>
+        ${(firmado && enFaseContrato) ? `<div class="detail-field"><div class="detail-question">Siguiente paso</div><div class="detail-answer">${bloqueoAvance ? `<span class="chip-pending">${Icons.lock} ${this._esc(bloqueoAvance)}</span>` : `<b>La fase no cambia al guardar el documento.</b> Revísalo y avanza a Entrega cuando esté todo bien. <button type="button" class="btn btn-primary btn-sm" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Revisar y avanzar a Entrega</button>`}</div></div>` : ''}
         ${accionesFirmado}`
-      : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'}</div></div>
+      : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'} Al guardarlo, la fase no cambia: revisa el documento y avanza a Entrega cuando esté todo bien. Si hay tutor legal, se piden <b>dos firmas</b> (adoptante y tutor).</div></div>
         ${borradorGuardado ? `<div class="detail-field"><div class="detail-question">Datos guardados</div><div class="detail-answer">Hay datos del contrato guardados sin firmar. La fase no cambia; puedes descargar el PDF o enviarlo por email para firmar.</div></div>` : ''}
         ${(!adelantado && !firmado && !cerrado && this._contratoAyuntamiento(p.animal_id ? this._byId(this.animales, p.animal_id) : null)) ? `<div class="detail-field"><div class="detail-question">Ayuntamiento de Irun</div><div class="detail-answer">La ficha tiene activado el contrato cedible. Si la contratación la asume el Ayuntamiento, ciérrala aquí. Si seguís con nuestro protocolo, elige abajo cómo formalizar el contrato.<div style="margin-top:8px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showCederAyuntamientoForm" data-arg0="${p.id}">${Icons.checkCircle} Ceder al Ayuntamiento</button></div></div></div>` : ''}
         ${cerrado ? '' : (adelantado
@@ -14258,6 +14290,15 @@ const Dashboard = {
     catch (err) { this._snackErr(err, 'No se pudo guardar la entrega: ' + this._errMsg(err)); finGuardar(); return; }
     Object.assign(p, data);
     this.saveLocal();
+    // El animal pasa a adoptado al registrar la entrega, no al firmar el
+    // contrato: el contrato puede guardarse antes y la fase no cambia sola.
+    const a = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
+    if (a && a.estado !== 'adoptado') {
+      a.estado = 'adoptado';
+      await this._updateLocalYApi('animales', a);
+      await this._cerrarAcogidasPorAdopcion(p, a);
+    }
+    if (a) await this._cerrarApadrinamientosDeAnimal(a.id, 'animal adoptado');
     this._regLog('adopcion', 'Entrega registrada (' + (p.animal || '') + ')', 'adopcion', id);
     const faltan = this._entregaFaltantes({ entrega_checklist: data.entrega_checklist });
     finGuardar();
@@ -14400,7 +14441,7 @@ const Dashboard = {
       'Encuesta recibida': { desc: 'Solicitud recibida desde el formulario. Revisa los datos de contacto y el animal solicitado.', tono: 'info' },
       'Revision': { desc: 'Revisa el cuestionario, contacta con el adoptante y valora la idoneidad antes de la visita.', tono: 'info' },
       'Visita domiciliaria': { desc: 'Comprueba el entorno donde vivirá el animal. Anota fecha y observaciones en las notas del caso.', tono: 'info' },
-      'Contrato': { desc: 'Firma del contrato de adopción. Es obligatorio firmarlo antes de pasar a Entrega.', tono: 'warning' },
+      'Contrato': { desc: 'Firma o sube el contrato de adopción. Al guardarlo, la fase no cambia: revisa el documento y avanza a Entrega cuando esté todo bien.', tono: 'warning' },
       'Entrega': { desc: 'Entrega física del animal. Registra la fecha, completa el checklist (los opcionales no bloquean) y adjunta una foto si quieres.', tono: 'warning' },
       'Prueba': { desc: 'Periodo de adaptación (15-30 días). Comprueba alimentación, descanso, convivencia y salud. Registra la prueba antes de pasar a Seguimiento.', tono: 'info' },
       'Seguimiento': { desc: 'Seguimiento post-adopción a largo plazo (1, 3, 6 y 12 meses). Registra llamadas, visitas o emails en cada hito.', tono: 'success' }
@@ -14412,7 +14453,12 @@ const Dashboard = {
   // Devuelve null cuando se puede avanzar. Puro para poder testearlo.
   _requisitoAvance(p, contrato, seguimientos) {
     const fase = p && p.fase;
-    if (fase === 'Contrato' && !contrato) return 'Firma el contrato de adopcion antes de pasar a la fase Entrega.';
+    if (fase === 'Contrato') {
+      if (!contrato) return 'Firma o sube el contrato de adopcion antes de pasar a la fase Entrega.';
+      const falta = this._contratoFirmaPendiente(contrato);
+      if (falta === 'adoptante') return 'Falta la firma del adoptante en el contrato.';
+      if (falta === 'tutor') return 'Falta la firma del tutor en el contrato.';
+    }
     if (fase === 'Entrega') {
       if (!(p && p.fecha_entrega)) return 'Registra la fecha de entrega antes de pasar a la fase Prueba.';
       const faltan = this._entregaFaltantes(p);
@@ -14496,13 +14542,15 @@ const Dashboard = {
   _faseGuia(p, contrato) {
     const fase = p && p.fase;
     if (fase === 'Contrato') {
-      if (!contrato) return { tono: 'warning', title: 'Firma pendiente', text: 'Elige en la sección Contrato si subes el PDF ya firmado o creas el contrato ahora.', cta: 'contratoOpciones', ctaLabel: 'Ir al contrato' };
-      // El PDF subido ya es el documento firmado: no se ofrece generar ni
-      // enviar un contrato nuevo con datos que quizá no se rellenaron.
-      if (this._contratoPdfSubido(contrato)) {
-        return { tono: 'success', title: 'Contrato firmado', text: 'PDF firmado subido. Puedes avanzar a Entrega cuando quieras.' };
+      if (!contrato) return { tono: 'warning', title: 'Contrato pendiente', text: 'Elige cómo formalizarlo. Al guardarlo la fase no cambia: revisa el documento y avanza a Entrega cuando esté todo bien.', cta: 'contratoOpciones', ctaLabel: 'Ir al contrato' };
+      // El PDF (nuevo o antiguo) es el documento firmado: se revisa a mano.
+      if (this._contratoPdfSinFirma(contrato)) {
+        return { tono: 'warning', title: 'PDF guardado, pendiente de revisión', text: 'El PDF firmado está guardado y pendiente de revisión. Revísalo y, si está todo bien, avanza a Entrega.', cta: 'avanzar', ctaLabel: 'Revisar y avanzar' };
       }
-      return { tono: 'success', title: 'Contrato firmado', text: 'Documento listo. Puedes enviarlo por email o avanzar a Entrega.', cta: 'email', ctaLabel: 'Enviar por email' };
+      if (this._contratoFirmaPendiente(contrato) === 'tutor') {
+        return { tono: 'warning', title: 'Firma del tutor pendiente', text: 'Falta la firma del tutor. Anula la firma y repite «Firmar y guardar» con las dos firmas, o adjunta el PDF firmado.', cta: 'contratoOpciones', ctaLabel: 'Ir al contrato' };
+      }
+      return { tono: 'success', title: 'Contrato firmado', text: 'Revisa el documento y las firmas. Si todo está bien, avanza a Entrega; la fase no cambia sola.', cta: 'avanzar', ctaLabel: 'Revisar y avanzar' };
     }
     if (fase === 'Entrega') {
       const faltan = this._entregaFaltantes(p);
@@ -14526,7 +14574,7 @@ const Dashboard = {
   },
 
   _faseCtaAction(cta) {
-    const map = { contrato: 'showContratoForm', contratoOpciones: 'irAContrato', entrega: 'showEntregaForm', prueba: 'showPruebaForm', seguimiento: 'showSeguimientoForm', email: 'showContratoEmailForm' };
+    const map = { contrato: 'showContratoForm', contratoOpciones: 'irAContrato', avanzar: 'showAvanzarFaseForm', entrega: 'showEntregaForm', prueba: 'showPruebaForm', seguimiento: 'showSeguimientoForm', email: 'showContratoEmailForm' };
     return map[cta] || 'viewAdopcion';
   },
 
@@ -15160,6 +15208,28 @@ const Dashboard = {
     return !!(c && c.pdf_file_id && !c.f1_firma && !c.datos_json);
   },
 
+  // Cualquier contrato con PDF guardado (subido ahora o en versiones
+  // anteriores) cuenta como documento revisado: los contratos antiguos que
+  // solo tienen pdf_url no bloquean el avance.
+  _contratoTienePdf(c) {
+    return !!(c && (c.pdf_file_id || c.pdf_url));
+  },
+
+  // Un PDF sin firma en pantalla es un documento firmado en papel: el equipo
+  // lo revisa y decide, pero no falta ninguna firma digital.
+  _contratoPdfSinFirma(c) {
+    return !!(c && this._contratoTienePdf(c) && !String(c.f1_firma || '').trim());
+  },
+
+  // Firma que falta en un contrato sin PDF: 'adoptante', 'tutor' o ''.
+  // Con PDF no se exige firma digital (el documento se revisa a mano).
+  _contratoFirmaPendiente(c) {
+    if (!c || this._contratoTienePdf(c)) return '';
+    if (!String(c.f1_firma || '').trim()) return 'adoptante';
+    if (this._contratoTutor(c) && !String(c.f2_firma || '').trim()) return 'tutor';
+    return '';
+  },
+
   // Nombre legible y estable para el PDF: «Animal - Persona - fecha.pdf».
   _nombrePdfContrato(animal, persona, fecha) {
     const limpia = (s, max) => String(s || '')
@@ -15210,7 +15280,7 @@ const Dashboard = {
     const nombre = this._nombrePdfContrato(p.animal, p.adoptante, hoy);
     this.showFormModal('Subir contrato firmado', `
       <form data-submit="guardarContratoPdf" data-sarg0="${this._esc(adopcionId)}">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Sube el contrato ya firmado. Es la opción para contratos firmados en papel o aportados por el Ayuntamiento: no hace falta rellenar la ficha ni firmar en pantalla.</span></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Sube el contrato ya firmado. Es la opción para contratos firmados en papel o aportados por el Ayuntamiento: no hace falta rellenar la ficha ni firmar en pantalla. <b>La fase no cambia al subirlo</b>: podrás revisarlo y avanzar a Entrega cuando esté todo bien.</span></div>
         <label class="contrato-pdf-drop" for="ct-pdf-file">
           <span class="contrato-pdf-drop-icon">${Icons.upload}</span>
           <span class="contrato-pdf-drop-title">Selecciona el PDF firmado</span>
@@ -15307,21 +15377,13 @@ const Dashboard = {
       this.saveLocal();
       this._cacheSet('contratos', this.contratos);
       await this._apiCreateRow(() => API.createContrato(fila), { m: 'createContrato', a: [fila] });
-      p.estado = 'Contrato firmado';
       p.estado_firma = 'firmado';
       p.contrato_borrador_json = '';
-      try { await API.updateAdopcion(adopcionId, { estado: 'Contrato firmado', estado_firma: 'firmado', contrato_borrador_json: '' }); } catch (err) { /* local */ }
-      const a = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
-      if (a && a.estado !== 'adoptado') {
-        a.estado = 'adoptado';
-        await this._updateLocalYApi('animales', a);
-        await this._cerrarAcogidasPorAdopcion(p, a);
-      }
-      if (a) await this._cerrarApadrinamientosDeAnimal(a.id, 'animal adoptado');
-      this._regLog('contrato', 'Contrato firmado subido en PDF para ' + (p.animal || ''), 'contrato', fila.id);
+      try { await API.updateAdopcion(adopcionId, { estado_firma: 'firmado', contrato_borrador_json: '' }); } catch (err) { /* local */ }
+      this._regLog('contrato', 'PDF firmado guardado pendiente de revisión para ' + (p.animal || ''), 'contrato', fila.id);
       this.closeFormModal();
       this.viewAdopcion(adopcionId);
-      this.showSnackbar('Contrato guardado: se descargará el PDF subido', 'success');
+      this.showSnackbar('PDF guardado. La fase no cambia: revísalo y avanza a Entrega si todo está bien.', 'success');
     } catch (err) {
       this._snackErr(err, 'No se pudo guardar el contrato: ' + this._errMsg(err));
     } finally {
@@ -15425,7 +15487,7 @@ const Dashboard = {
             <iframe class="contrato-doc-frame" id="contrato-doc-frame" title="Vista previa del contrato"></iframe>
           </aside>
           <form class="contrato-form-pane" data-submit="guardarContrato" data-sarg0="${adopcionId}">
-            <div class="alert-item info" style="margin-bottom:14px">${Icons.pencil} <span>Revisa el documento y completa los datos. <b>Guardar datos sin firmar</b> conserva lo escrito sin firmar y sin cambiar la fase. Los campos con * solo son obligatorios al firmar.</span></div>
+            <div class="alert-item info" style="margin-bottom:14px">${Icons.pencil} <span>Revisa el documento y completa los datos. <b>Guardar datos sin firmar</b> conserva lo escrito sin firmar y sin cambiar la fase. Al firmar tampoco cambia la fase: revisa el documento y avanza a Entrega cuando esté todo bien. Los campos con * solo son obligatorios al firmar.</span></div>
             ${hayBorrador ? `<div class="alert-item info" style="margin-bottom:14px">${Icons.checkCircle} <span>Hay datos guardados sin firmar. Se han cargado en este formulario; puedes corregirlos y volver a guardarlos.</span></div>` : ''}
             ${this._contratoAnimalEditorHtml({ prefix: 'ct-animal', nombre: d.animal || p.animal || '', foto: d.animal_foto || '', raza: d.raza || '', edad: d.edad || '', sexo: d.animal_sexo || '', microchip: d.animal_microchip || '', contrato: d })}
             <div class="form-group"><label for="ct-animal-otras-resenas">Otras reseñas (contrato)</label><textarea id="ct-animal-otras-resenas" rows="3" placeholder="Texto que saldrá en OTRAS RESEÑAS">${this._esc(d.animal_descripcion || '')}</textarea><div class="form-hint">Solo cambia este texto en el contrato. No modifica la descripción del animal.</div></div>
@@ -15439,7 +15501,7 @@ const Dashboard = {
               ${this._firmaPadHtml('f1-firma', 'Firma del adoptante *')}
             </div>
 
-            <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-tutor" ${tutorActivo ? 'checked' : ''} data-change="_toggleContratoTutor" data-cpass="checked"><span>El adoptante tiene tutor legal o persona de apoyo. Se añadirá una página con sus datos y deberá firmar.</span></label>
+            <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-tutor" ${tutorActivo ? 'checked' : ''} data-change="_toggleContratoTutor" data-cpass="checked"><span>El adoptante tiene tutor legal o persona de apoyo. Se añadirá una página con sus datos y <b>también tendrá que firmar</b>: el contrato necesita las dos firmas.</span></label>
 
             <div class="detail-section" id="contrato-tutor-section" style="${tutorActivo ? '' : 'display:none'}"><div class="detail-section-title">Tutor / persona de apoyo</div>
               <div class="detail-section-note">Rellena esta seccion solo si el adoptante tiene tutor legal o una persona de apoyo. Sus datos y su firma apareceran en una pagina nueva del contrato y en el PDF.</div>
@@ -15707,6 +15769,8 @@ const Dashboard = {
   async enviarContratoFirmaOnline(adopcionId) {
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
+    const tutorActivo = !!(document.getElementById('ct-tutor') || {}).checked;
+    if (tutorActivo) { this.showSnackbar('Con tutor legal hay dos firmas. Usa «Firmar y guardar» para firmar las dos en pantalla, o sube el PDF ya firmado.', 'warning'); return; }
     const d = this._contratoPreviewData(p);
     d.f1_firma = '';
     d.f2_firma = '';
@@ -15884,18 +15948,10 @@ const Dashboard = {
     this.saveLocal();
     await this._apiCreateRow(() => API.createContrato(c), { m: 'createContrato', a: [c] });
     if (p) {
-      p.estado = 'Contrato firmado';
       p.estado_firma = 'firmado';
       p.contrato_borrador_json = '';
-      try { await API.updateAdopcion(adopcionId, { estado: 'Contrato firmado', estado_firma: 'firmado', contrato_borrador_json: '' }); } catch (err) { /* local only */ }
+      try { await API.updateAdopcion(adopcionId, { estado_firma: 'firmado', contrato_borrador_json: '' }); } catch (err) { /* local only */ }
     }
-    if (a && a.estado !== 'adoptado') {
-      a.estado = 'adoptado';
-      await this._updateLocalYApi('animales', a);
-      // La adopción completada cierra la acogida activa vinculada (si la hay).
-      await this._cerrarAcogidasPorAdopcion(p, a);
-    }
-    if (a) await this._cerrarApadrinamientosDeAnimal(a.id, 'animal adoptado');
     let enviado = false;
     let envioError = null;
     let envioPruebas = '';
@@ -15926,7 +15982,7 @@ const Dashboard = {
     if (envioError) this._snackErr(envioError, 'Contrato firmado, pero no se pudo enviar por email: ' + this._errMsg(envioError) + ' Puedes reintentarlo desde Enviar por email.');
     else if (envioSinPdf) this.showSnackbar('Contrato firmado y enviado, pero sin PDF: ' + envioSinPdf, 'warning');
     else if (enviado && envioPruebas) this.showSnackbar('Contrato firmado; correo de PRUEBA enviado a ' + envioPruebas + (conPdf ? ' (PDF adjunto)' : ''), 'warning');
-    else this.showSnackbar(enviado ? 'Contrato firmado y enviado por email' + (conPdf ? ' (PDF adjunto)' : '') : 'Contrato firmado y guardado', 'success');
+    else this.showSnackbar(enviado ? 'Contrato firmado y enviado por email' + (conPdf ? ' (PDF adjunto)' : '') + '. Revísalo y avanza a Entrega cuando esté todo bien.' : 'Contrato firmado y guardado. Revísalo y avanza a Entrega cuando esté todo bien.', 'success');
     } catch (err) {
       this._snackErr(err, 'No se pudo firmar el contrato: ' + this._errMsg(err));
     } finally {
@@ -16632,7 +16688,9 @@ const Dashboard = {
         try { await API.updateAdopcion(adopcionId, { estado: 'Fase: Contrato', estado_firma: '' }); } catch (err) { /* local only */ }
       }
       const a = p && p.animal_id ? this._byId(this.animales, p.animal_id) : null;
-      if (a && a.estado === 'adoptado') {
+      // Si ya se registró la entrega, el animal sigue adoptado: anular solo el
+      // contrato no debe devolverlo a disponible/en adopción.
+      if (a && a.estado === 'adoptado' && !(p && p.fecha_entrega)) {
         a.estado = 'en_adopcion';
         await this._updateLocalYApi('animales', a);
       }
@@ -17707,7 +17765,10 @@ const Dashboard = {
       secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
       secundarias.push(rechazar);
     }
-    if (estado === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
+    if (estado === 'ACTIVO') {
+      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="reabrirCompromisoVoluntario" data-arg0="${this._esc(v.id)}" title="Archiva el compromiso actual y genera un enlace nuevo para firmarlo">${Icons.refresh} Reabrir compromiso</button>`);
+      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
+    }
     if (estado === 'BAJA') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reactivarVoluntario" data-arg0="${this._esc(v.id)}">${Icons.refresh} Reactivar ficha</button>`);
     if (estado === 'RECHAZADO') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="nuevaSolicitudVoluntario" data-arg0="${this._esc(v.id)}">${Icons.plus} Nueva solicitud</button>`);
     if (['SOLICITUD', 'PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION', 'ACTIVO'].indexOf(estado) !== -1) {
@@ -17730,8 +17791,11 @@ const Dashboard = {
       const abrir = fileId
         ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="voluntario" data-arg1="${this._esc(v.id)}" data-arg2="${tipo}">${Icons.download} Abrir documento</button>`
         : '';
+      const aviso = fileId
+        ? `<div class="alert-item warning voluntario-doc-aviso" id="voluntario-doc-aviso-${tipo}" data-vol-doc-id="${this._esc(v.id)}" role="status" aria-live="polite" hidden></div>`
+        : '';
       const detalle = fileId
-        ? `<div style="font-size:.8rem;color:var(--gray-500);margin-top:6px">Subido${subidoEn ? ' el ' + this._esc(this._fmtFecha(subidoEn)) : ''} · ${validadoEn ? 'validado el ' + this._esc(this._fmtFecha(validadoEn)) : 'pendiente de validación'}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${abrir}${subir}</div>`
+        ? `<div style="font-size:.8rem;color:var(--gray-500);margin-top:6px">Subido${subidoEn ? ' el ' + this._esc(this._fmtFecha(subidoEn)) : ''} · ${validadoEn ? 'validado el ' + this._esc(this._fmtFecha(validadoEn)) : 'pendiente de validación'}</div>${aviso}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${abrir}${subir}</div>`
         : `<span style="color:var(--gray-500)">Sin subir</span>${subir ? `<div style="margin-top:8px">${subir}</div>` : ''}`;
       const nota = puedeSubir ? '<div style="font-size:.75rem;color:var(--gray-400);margin-top:6px">Si te lo han enviado por email o WhatsApp, puedes subirlo tú.</div>' : '';
       return `<div class="detail-field"><div class="detail-question">${etiqueta}</div><div class="detail-answer">${detalle}${nota}</div></div>`;
@@ -17809,6 +17873,32 @@ const Dashboard = {
       const _d = document.getElementById('page-' + _volPageId)?.querySelector('.page-detail-container');
       this._setDetailTab(_d, _volPrevTab);
     }
+    this._voluntarioRevisarDocumentos(v);
+  },
+
+  /** Revisa los PDF ya guardados y avisa si son pequeños o no son válidos. */
+  async _voluntarioRevisarDocumentos(v) {
+    if (typeof document === 'undefined') return;
+    const docs = [
+      { tipo: 'formacion', fileId: v.file_id_doc_formacion },
+      { tipo: 'compromiso', fileId: v.file_id_doc_compromiso }
+    ].filter(d => d.fileId);
+    await Promise.all(docs.map(async d => {
+      const el = document.getElementById('voluntario-doc-aviso-' + d.tipo);
+      if (!el || el.getAttribute('data-vol-doc-id') !== String(v.id)) return;
+      try {
+        const res = await API.getDocumentoArchivoInfo('voluntario', v.id, d.tipo);
+        if (!el.isConnected || el.getAttribute('data-vol-doc-id') !== String(v.id)) return;
+        const info = (res && res.data) || {};
+        if (!info.aviso) return;
+        el.innerHTML = `${Icons.alertTriangle || ''} <span>${this._esc(info.aviso)}</span>`;
+        el.hidden = false;
+      } catch (err) {
+        if (!el.isConnected || el.getAttribute('data-vol-doc-id') !== String(v.id)) return;
+        el.innerHTML = `${Icons.alertTriangle || ''} <span>No se pudo revisar el documento: ${this._esc(this._errMsg(err))}. Ábrelo antes de validar.</span>`;
+        el.hidden = false;
+      }
+    }));
   },
 
   /* ==================== Voluntariado · eventos y actividades ==================== */
@@ -19449,6 +19539,42 @@ const Dashboard = {
     this.showSnackbar(mensaje, 'success');
   },
 
+  async reabrirCompromisoVoluntario(id) {
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    if (String(v.estado || '').toUpperCase() !== 'ACTIVO') {
+      this.showSnackbar('Solo se puede reabrir el compromiso de un voluntario ACTIVO', 'warning');
+      return;
+    }
+    const ok = await this._confirm(
+      'La ficha dejará de estar ACTIVA y volverá a «Pendiente de compromiso». Se archivará el documento actual y se generará un enlace nuevo. La persona tendrá que firmar y subir el compromiso real; después hay que validarlo otra vez. ¿Continuar?',
+      'Reabrir compromiso',
+      'Reabrir y generar enlace'
+    );
+    if (!ok) return;
+    let res;
+    try { res = await API.reabrirCompromisoVoluntario(id, 'Reabierto desde el gestor para corregir el documento de compromiso'); }
+    catch (err) { this._snackErr(err, 'No se pudo reabrir el compromiso'); return; }
+    const d = (res && res.data) || {};
+    Object.assign(v, {
+      estado: d.estado || 'PENDIENTE_COMPROMISO',
+      fase_enlace: 'compromiso',
+      token_alta: 'activo',
+      token_expira_en: d.token_expira_en || '',
+      fecha_alta: '',
+      file_id_doc_compromiso: '',
+      url_doc_compromiso_firmado: '',
+      compromiso_doc_subido_at: '',
+      compromiso_validado_at: '',
+      compromiso_validado_en: '',
+      compromiso_aceptado_at: ''
+    });
+    this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'compromiso' };
+    this.viewVoluntario(id);
+    this.showInfoModal('Compromiso reabierto · enlace nuevo', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'compromiso'));
+    this.showSnackbar(d.archivo_archivado ? 'Documento anterior archivado; enlace nuevo generado' : 'Compromiso reabierto; enlace nuevo generado', 'success');
+  },
+
   async solicitarDocumentoVoluntario(id, tipo) {
     const fase = String(tipo || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
     const v = this._byId(this.voluntarios, id);
@@ -19951,7 +20077,7 @@ const Dashboard = {
     const minDia = dias.length ? Math.min.apply(null, dias) : null;
     const enCurso = acog.filter(c => c.fase !== 'finalizada' && c.estado !== 'finalizada').length;
     const acogHtml = [
-      `<div class="detail-field"><div class="detail-question">Duracion media de la acogida</div><div class="detail-answer">${media === null ? '<span style="color:var(--gray-400)">Todavia sin casos finalizados con fechas</span>' : `<b>${media} dias</b> (min ${minDia} · max ${maxDia}) en ${dias.length} casos cerrados`}</div></div>`,
+      `<div class="detail-field"><div class="detail-question">Duracion media de la acogida</div><div class="detail-answer">${media === null ? '<span style="color:var(--ui-muted)">Todavia sin casos finalizados con fechas</span>' : `<b>${media} dias</b> (min ${minDia} · max ${maxDia}) en ${dias.length} casos cerrados`}</div></div>`,
       `<div class="detail-field"><div class="detail-question">Casos</div><div class="detail-answer">${acog.length} en total · ${enCurso} en curso · ${acog.length - enCurso} cerrados</div></div>`
     ].join('');
 
@@ -19961,7 +20087,7 @@ const Dashboard = {
       `<div class="detail-field"><div class="detail-question">Voluntarios</div><div class="detail-answer"><b>${vols.length}</b> registrados (${vols.filter(s => s.activo).length} activos)</div></div>`,
       conPeriodo
         ? `<div class="detail-field"><div class="detail-question">Periodos</div><div class="detail-answer">${conPeriodo} con fechas de inicio/fin</div></div>`
-        : `<div class="detail-field"><div class="detail-question">Periodos</div><div class="detail-answer"><span style="color:var(--gray-400)">Sin periodos registrados aun. Se indican en la ficha de cada voluntario.</span></div></div>`
+        : `<div class="detail-field"><div class="detail-question">Periodos</div><div class="detail-answer"><span style="color:var(--ui-muted)">Sin periodos registrados aun. Se indican en la ficha de cada voluntario.</span></div></div>`
     ].join('');
 
     return `<div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Analitica</h3></div><div class="card-body">

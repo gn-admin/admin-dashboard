@@ -3,8 +3,8 @@
  *
  * Fachada propia: la página no hace ninguna petición al proveedor hasta que la
  * persona pulsa «Reproducir». Entonces se sustituye la fachada por un iframe
- * de `youtube-nocookie` o `player.vimeo.com`. Si la URL no es de un proveedor
- * conocido, el visor mantiene el enlace externo de siempre.
+ * de `youtube-nocookie`, `player.vimeo.com`, TikTok o Instagram. Si la URL no
+ * es de un proveedor conocido, el visor mantiene el enlace externo de siempre.
  *
  * UMD: se usa en el navegador (visor y páginas estáticas) y en los tests.
  */
@@ -16,6 +16,10 @@
 
   const RE_YOUTUBE = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i;
   const RE_VIMEO = /vimeo\.com\/(?:video\/)?(\d{5,})/i;
+  // Enlaces completos de TikTok. Los enlaces cortos (vm.tiktok.com) no
+  // permiten saber el id sin una petición: se quedan como enlace externo.
+  const RE_TIKTOK = /tiktok\.com\/(?:@[^/]+\/video\/|embed\/v2\/|player\/v1\/)(\d{6,})/i;
+  const RE_INSTAGRAM = /instagram\.com\/(p|reel|tv)\/([A-Za-z0-9_-]{5,})/i;
 
   function esc(valor) {
     if (valor == null) return '';
@@ -42,6 +46,22 @@
         provider: 'vimeo',
         id: vm[1],
         embedUrl: 'https://player.vimeo.com/video/' + vm[1] + '?autoplay=1'
+      };
+    }
+    const tk = s.match(RE_TIKTOK);
+    if (tk) {
+      return {
+        provider: 'tiktok',
+        id: tk[1],
+        embedUrl: 'https://www.tiktok.com/embed/v2/' + tk[1]
+      };
+    }
+    const ig = s.match(RE_INSTAGRAM);
+    if (ig) {
+      return {
+        provider: 'instagram',
+        id: ig[2],
+        embedUrl: 'https://www.instagram.com/' + ig[1] + '/' + ig[2] + '/embed/'
       };
     }
     return null;

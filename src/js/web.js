@@ -175,7 +175,70 @@ const Web = {
       .split(/\r?\n/)
       .map(l => l.split('|').map(x => String(x || '').trim()))
       .filter(p => p.length >= 2 && p[1])
-      .map(p => ({ title: p[0] || '', url: p[1], provider: /youtu/.test(p[1]) ? 'youtube' : (/vimeo/.test(p[1]) ? 'vimeo' : '') }));
+      .map(p => {
+        const u = String(p[1] || '').toLowerCase();
+        const provider = /youtu/.test(u) ? 'youtube'
+          : (/vimeo/.test(u) ? 'vimeo'
+            : (/tiktok/.test(u) ? 'tiktok'
+              : (/instagram/.test(u) ? 'instagram' : '')));
+        return { title: p[0] || '', url: p[1], provider };
+      });
+  },
+
+  /** Plataforma de un enlace de vídeo, para la etiqueta de la tarjeta. */
+  _plataformaVideo(url) {
+    const u = String(url || '').toLowerCase();
+    if (/youtu\.?be|youtube\.com/.test(u)) return 'YouTube';
+    if (/tiktok\.com/.test(u)) return 'TikTok';
+    if (/instagram\.com/.test(u)) return 'Instagram';
+    if (/vimeo\.com/.test(u)) return 'Vimeo';
+    if (/\.(mp4|webm|mov)(\?|$)/.test(u)) return 'Archivo';
+    return '';
+  },
+
+  /** Título sugerido para un enlace de vídeo sin título. */
+  _tituloVideoUrl(url) {
+    const plataforma = this._plataformaVideo(url);
+    return plataforma && plataforma !== 'Archivo' ? 'Vídeo de ' + plataforma : 'Vídeo';
+  },
+
+  /** Categoría pública que se deduce sola de la especie y el estado. */
+  categoriaSugerida(origen, tipo) {
+    const o = origen || {};
+    const t = String(tipo || o.tipo || 'animal');
+    if (t === 'evento') return 'Eventos';
+    if (t === 'historia') return 'Historias';
+    const estado = String(o.estado_publico_derivado || o.estado_publico || o.estado || '').toLowerCase();
+    if (estado === 'adoptado') return 'Adoptados';
+    if (estado === 'cerrado') return 'Cerrados';
+    if (estado === 'en_acogida' || estado === 'acogida') return 'Acogidas';
+    const esp = String(o.especie || '').toLowerCase();
+    if (/gato|gata/.test(esp)) return 'Gatos en adopción';
+    if (/perro|perra/.test(esp)) return 'Perros en adopción';
+    return 'Otros en adopción';
+  },
+
+  /** Fotos de la ficha interna que se pueden importar a la galería web. */
+  _fotosFichaAnimal(origen) {
+    const o = origen || {};
+    const out = [];
+    const vistos = {};
+    const add = (u, alt) => {
+      const src = String(u || '').trim();
+      if (!src || vistos[src]) return;
+      vistos[src] = true;
+      out.push({ src, alt: String(alt || o.nombre || '').trim() });
+    };
+    add(o.portada_url || o.foto, o.portada_alt || o.nombre);
+    let gal = o.galeria;
+    if (typeof gal === 'string') {
+      try { gal = JSON.parse(gal); } catch (e) { gal = []; }
+    }
+    (Array.isArray(gal) ? gal : []).forEach(g => {
+      if (g && typeof g === 'object') add(g.url || g.src || g.href, g.alt || o.nombre);
+      else add(g, o.nombre);
+    });
+    return out;
   },
 
   /* "nombre|url" por línea -> documents[] (solo gestor; no se publican). */
@@ -224,8 +287,8 @@ const Web = {
   /** Separador visual entre lo imprescindible y los datos opcionales. */
   _avanzadoIntroHtml() {
     return `<div class="web-avanzado-intro">
-      <p class="web-avanzado-titulo">Avanzado <span class="web-avanzado-pill">Opcional</span></p>
-      <p class="web-nota">Para publicar basta con lo de arriba. El resto es opcional; usa la barra de secciones para ir a Media, Ficha, CTA o SEO.</p>
+      <p class="web-avanzado-titulo">El resto es opcional <span class="web-avanzado-pill">Se completa solo</span></p>
+      <p class="web-nota">Puedes guardar con el título, la descripción y la portada. Las secciones siguientes añaden fotos, vídeos y datos extra; usa la barra de arriba para abrir solo la que necesites.</p>
     </div>`;
   },
 
@@ -250,47 +313,67 @@ const Web = {
   },
 
   /** Portada en la zona básica: URL, alt, subida directa y recorte cuadrado. */
-  _portadaBasicaHtml(prefix, cover, id, hint, fallback, respaldoTexto) {
+  _portadaBasicaHtml(prefix, cover, id, hint, fallback, respaldoTexto, opciones) {
+    const opts = opciones || {};
     const c = cover || {};
     const src = String(c.src || '').trim();
     const respaldo = String(fallback || '').trim();
     const vista = src || respaldo;
-    const icono = (typeof Icons !== 'undefined' && Icons.pencil) ? Icons.pencil : '';
-    const editor = this._portadaEditorHtml(prefix, id, respaldo);
-    return `<div class="form-row">
-      <div class="form-group"><label for="${prefix}-cover">Portada (URL)</label><input type="text" id="${prefix}-cover" class="form-input" value="${this._esc(src)}" placeholder="https://..."><p class="web-slug-hint">Opcional: ${this._esc(hint || 'si está vacía, la publicación se muestra sin portada nueva.')}</p></div>
-      <div class="form-group"><label for="${prefix}-cover-alt">Texto alternativo</label><input type="text" id="${prefix}-cover-alt" class="form-input" value="${this._esc(c.alt || '')}" placeholder="Ej: Luna, perra mestiza, sentada en el jardín"><p class="web-slug-hint">Describe la imagen en una frase.</p></div>
-    </div>
-    <div class="form-group"><label for="${prefix}-file-portada">Subir portada</label><input type="file" id="${prefix}-file-portada" class="form-input" accept="image/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="portada" data-carg1="${prefix}" data-carg2="${this._esc(id || '')}"></div>
-    <div class="web-portada-ajuste">
-      ${vista ? `<div class="web-portada-actual"><img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="Portada actual"></div>` : ''}
-      <div class="web-portada-ajuste-copy">
-        <p class="web-nota">${src
-          ? 'La web principal muestra la portada en cuadrado. Si la foto no es cuadrada, ajusta el centro y el zoom antes de guardar.'
-          : (respaldo
-            ? 'No hay portada propia: se usará ' + String(respaldoTexto || 'la foto de la ficha del animal') + '. La web la muestra en cuadrado; ajusta el centro y el zoom si hace falta.'
-            : 'Todavía no hay portada propia. Añade una imagen o pega una URL; después podrás ajustar el encuadre.')}</p>
-        <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAjustePortadaWeb" data-arg0="${prefix}">${icono} Ajustar imagen</button>
+    const altAuto = String(opts.altAuto || c.alt || '').trim();
+    const altValor = String(c.alt || altAuto || '').trim();
+    const requerida = !!opts.requerida;
+    const icono = (typeof Icons !== 'undefined' && Icons.pencil) || '';
+    const iconoSubir = (typeof Icons !== 'undefined' && Icons.upload) || '';
+    const iconoFoto = (typeof Icons !== 'undefined' && Icons.eye) || '';
+    const editor = this._portadaEditorHtml(prefix, id, respaldo, 'Usar imagen cuadrada');
+    const nota = src
+      ? 'La web la muestra en cuadrado. Puedes ajustar el encuadre cuando quieras.'
+      : (respaldo
+        ? 'Si no subes una, se usa ' + String(respaldoTexto || 'la foto de la ficha') + '.'
+        : 'Sin portada. Añade una foto para que la publicación destaque al compartirla.');
+    return `<div class="web-cover-card ${vista ? 'tiene-imagen' : 'sin-imagen'}" id="${prefix}-cover-card" data-required="${requerida ? '1' : '0'}">
+      <div class="web-cover-thumb">
+        <img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="${this._esc(altValor || 'Portada')}"${vista ? '' : ' hidden'}>
+        <span class="web-cover-placeholder" aria-hidden="true">${iconoFoto}</span>
+      </div>
+      <div class="web-cover-info">
+        <p class="web-cover-title">Portada${requerida ? ' *' : ''}</p>
+        <p class="web-cover-help">${requerida ? 'Obligatoria. ' : ''}${this._esc(nota)}</p>
+        <div class="web-cover-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-action="subirPortadaWeb" data-arg0="${prefix}">${iconoSubir} ${src ? 'Cambiar foto' : 'Subir foto'}</button>
+          ${vista ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAjustePortadaWeb" data-arg0="${prefix}">${icono} Ajustar imagen</button>` : ''}
+        </div>
+        <details class="web-cover-avanzado">
+          <summary>Usar una URL o cambiar el texto para Google</summary>
+          <div class="form-group"><label for="${prefix}-cover">URL de la imagen</label><input type="text" id="${prefix}-cover" class="form-input" value="${this._esc(src)}" placeholder="https://..."><p class="web-slug-hint">${this._esc(hint || 'Si está vacía, se usa la imagen de la ficha.')}</p></div>
+          <div class="form-group"><label for="${prefix}-cover-alt">Texto para Google (alt)</label><input type="text" id="${prefix}-cover-alt" class="form-input" value="${this._esc(altValor)}" placeholder="${this._esc(altAuto || 'Describe la imagen')}"><p class="web-slug-hint">Por defecto se usa el nombre.</p></div>
+        </details>
+        <input type="file" id="${prefix}-file-portada" accept="image/*" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="portada" data-carg1="${prefix}" data-carg2="${this._esc(id || '')}">
       </div>
     </div>
     ${editor}`;
   },
 
   /** Editor inline de recorte: ventana con la proporción elegida, centro y zoom. */
-  _portadaEditorHtml(prefix, id, fallback, botonTexto) {
+  _portadaEditorHtml(prefix, id, fallback, botonTexto, opciones) {
+    const opts = opciones || {};
+    const ratios = opts.ratio
+      ? `<div class="form-group web-portada-editor-ratio"><label for="${prefix}-portada-ratio">Proporción</label><select id="${prefix}-portada-ratio" class="form-input"><option value="1.7777778">16:9</option><option value="1.3333333" selected>4:3</option><option value="1.5">3:2</option><option value="1">1:1</option><option value="0.75">4:3 vertical</option><option value="0.5625">9:16</option></select></div>`
+      : '';
     return `<div class="web-portada-editor" id="${prefix}-portada-editor" data-fallback="${this._esc(fallback || '')}" hidden>
       <p class="web-nota">La zona clara es lo que se verá en la web. Arrastra sobre la foto o usa los controles. Si la publicación aún no está guardada, al aplicar se guardará un borrador para poder subir la imagen.</p>
       <div class="web-portada-editor-preview" id="${prefix}-portada-preview">
-        <img id="${prefix}-portada-foto" alt="Vista previa de la portada">
+        <img id="${prefix}-portada-foto" alt="Vista previa del recorte">
         <span class="web-portada-editor-ventana" id="${prefix}-portada-ventana" aria-hidden="true"></span>
       </div>
       <div class="web-portada-editor-rangos">
+        ${ratios}
         <div class="form-group"><label for="${prefix}-portada-x">Horizontal <span id="${prefix}-portada-x-val">50%</span></label><input type="range" id="${prefix}-portada-x" min="0" max="100" step="1" value="50"></div>
         <div class="form-group"><label for="${prefix}-portada-y">Vertical <span id="${prefix}-portada-y-val">50%</span></label><input type="range" id="${prefix}-portada-y" min="0" max="100" step="1" value="50"></div>
         <div class="form-group web-portada-editor-zoom"><label for="${prefix}-portada-zoom">Zoom <span id="${prefix}-portada-zoom-val">100%</span></label><input type="range" id="${prefix}-portada-zoom" min="100" max="300" step="5" value="100"></div>
       </div>
       <div class="web-portada-editor-acciones">
-        <button type="button" class="btn btn-primary btn-sm" data-action="aplicarAjustePortadaWeb" data-arg0="${prefix}" data-arg1="${this._esc(id || '')}">${this._esc(botonTexto || 'Usar imagen cuadrada')}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="aplicarAjustePortadaWeb" data-arg0="${prefix}" data-arg1="${this._esc(id || '')}">${this._esc(botonTexto || 'Aplicar recorte')}</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="centrarAjustePortadaWeb" data-arg0="${prefix}">Centrar</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarAjustePortadaWeb" data-arg0="${prefix}">Cancelar</button>
       </div>
@@ -368,9 +451,16 @@ const Web = {
     const rx = document.getElementById(prefijo + '-portada-x');
     const ry = document.getElementById(prefijo + '-portada-y');
     const rz = document.getElementById(prefijo + '-portada-zoom');
+    const rr = document.getElementById(prefijo + '-portada-ratio');
     if (rx) rx.addEventListener('input', () => this._webPortadaSet(prefijo, rx.value, ry ? ry.value : 50));
     if (ry) ry.addEventListener('input', () => this._webPortadaSet(prefijo, rx ? rx.value : 50, ry.value));
     if (rz) rz.addEventListener('input', () => this._webPortadaZoom(prefijo, rz.value));
+    if (rr) rr.addEventListener('change', () => {
+      const st = this._webPortadaEstado(prefijo);
+      if (!st) return;
+      st.ratio = Number(rr.value) || 1;
+      this._webPortadaPintar(prefijo);
+    });
     let arrastrando = false;
     const fijar = ev => {
       const r = preview.getBoundingClientRect();
@@ -416,6 +506,8 @@ const Web = {
     const ratio = (ratioOverride === undefined || ratioOverride === null || ratioOverride === '') ? 1 : ratioOverride;
     const estado = { prefijo: p, src: this._portadaSrcRecorte(src), x: 50, y: 50, zoom: 100, ratio: ratio };
     this._portadaAjuste = estado;
+    const ratioSel = document.getElementById(p + '-portada-ratio');
+    if (ratioSel && ratio) ratioSel.value = String(ratio);
     // Las fotos de Drive pueden fallar por CORS en el canvas. Se piden al
     // backend en base64 y se recortan desde un data URL.
     if (/(?:drive|docs)\.google\.com|googleusercontent\.com/i.test(src)) {
@@ -450,13 +542,6 @@ const Web = {
     st.y = 50;
     st.zoom = 100;
     this._webPortadaControles(p);
-  },
-
-  abrirAjusteGaleriaWeb() {
-    const src = (document.getElementById('web-galeria-crop-src') || {}).value || '';
-    const ratioRaw = (document.getElementById('web-galeria-crop-ratio') || {}).value || '0';
-    const ratio = ratioRaw === '0' ? 0 : Number(ratioRaw);
-    this.abrirAjustePortadaWeb('webg', src.trim(), ratio);
   },
 
   cerrarAjustePortadaWeb(prefijo) {
@@ -517,24 +602,8 @@ const Web = {
       }
       const esGaleria = String(p || '').indexOf('webg') === 0;
       const ratio = (st && st.ratio) || 1;
-      // Si se pide la proporción original, no hace falta recortar ni subir una copia.
-      if (esGaleria && ratio === 0) {
-        const ta = document.getElementById('web-galeria');
-        const alt = (document.getElementById('web-galeria-crop-alt') || {}).value || '';
-        const original = (document.getElementById('web-galeria-crop-src') || {}).value || st.src || '';
-        const linea = String(original || '').trim() + '|' + (String(alt || '').trim() || 'Imagen original');
-        if (ta && linea.trim() !== '|') {
-          const lineas = String(ta.value || '').split(/\n/).map(l => l.trim()).filter(Boolean);
-          lineas.push(linea);
-          ta.value = lineas.join('\n');
-        }
-        this._pintarMediaFormulario('web');
-        this.cerrarAjustePortadaWeb(p);
-        this._snack('Imagen original añadida a la galería. Guarda la publicación para aplicarla.');
-        return;
-      }
-      this._snack(esGaleria ? 'Recortando la imagen…' : 'Recortando la portada…');
-      const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom, ratio === 0 ? 1 : ratio);
+      this._snack(esGaleria ? 'Recortando la foto…' : 'Recortando la portada…');
+      const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom, ratio);
       const mime = String(dataUrl).indexOf('data:image/png') === 0 ? 'image/png' : 'image/jpeg';
       const nombre = (esGaleria ? 'galeria-recorte-' : 'portada-cuadrada-') + Date.now() + (mime === 'image/png' ? '.png' : '.jpg');
       const tipoSubida = esGaleria ? 'galeria' : 'portada';
@@ -542,25 +611,28 @@ const Web = {
       const d = (res && res.data) || {};
       if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
       if (esGaleria) {
-        const ta = document.getElementById('web-galeria');
-        const alt = (document.getElementById('web-galeria-crop-alt') || {}).value || '';
-        const linea = d.url + '|' + (String(alt || '').trim() || 'Imagen recortada');
-        if (ta) {
-          const lineas = String(ta.value || '').split(/\n/).map(l => l.trim()).filter(Boolean);
-          lineas.push(linea);
-          ta.value = lineas.join('\n');
+        const destino = this._galeriaCrop || { prefijo: 'web', idx: -1 };
+        const prefijoGal = destino.prefijo || 'web';
+        const items = this._leerGaleriaItems(prefijoGal);
+        const idx = Number(destino.idx);
+        const alt = (idx >= 0 && items[idx] && items[idx].alt) ? items[idx].alt : this._altBasePublicacion(prefijoGal);
+        if (idx >= 0 && idx < items.length) {
+          items[idx] = Object.assign({}, items[idx], { src: d.url, alt: alt || items[idx].alt || '' });
+        } else {
+          items.push({ src: d.url, alt: alt || '', caption: '' });
         }
-        this._pintarMediaFormulario('web');
+        this._escribirGaleriaItems(prefijoGal, items);
+        this._galeriaCrop = null;
         this.cerrarAjustePortadaWeb(p);
-        this._snack('Imagen recortada añadida a la galería. Guarda la publicación para aplicarla.');
+        this._snack('Foto recortada. Guarda la publicación para aplicarla.');
         return;
       }
       const campo = document.getElementById(p + '-cover');
       if (campo) campo.value = d.url;
       const alt = document.getElementById(p + '-cover-alt');
-      if (alt && !String(alt.value || '').trim()) alt.value = 'Portada de la publicación';
+      if (alt && !String(alt.value || '').trim()) alt.value = this._altBasePublicacion(p) || 'Portada de la publicación';
       const actual = document.getElementById(p + '-portada-actual');
-      if (actual) actual.src = d.url;
+      if (actual) { actual.src = d.url; actual.hidden = false; }
       this._pintarMediaFormulario(p);
       this.cerrarAjustePortadaWeb(p);
       this._snack('Portada recortada en cuadrado. Guarda la publicación para aplicarla.');
@@ -1804,9 +1876,9 @@ const Web = {
       estado_publico: p + '-estado-publico',
       contenido: p + '-contenido-visual',
       contenido_html: p + '-contenido-visual',
-      imagen: p + '-cover',
-      coverImage: p + '-cover',
-      portada: p + '-cover',
+      imagen: p + '-cover-card',
+      coverImage: p + '-cover-card',
+      portada: p + '-cover-card',
       seo: p + '-seo-title',
       'seo.metaDescription': p + '-seo-desc',
       extracto: p + '-extracto',
@@ -1816,8 +1888,24 @@ const Web = {
   },
 
   /** Lista de lo que falta para publicar; cada campo lleva a su control. */
+  /** Completa la lista del backend con lo básico que falta en el formulario. */
+  _faltantesFormulario(faltan, d, opts) {
+    const out = Array.isArray(faltan) ? faltan.slice() : [];
+    const clave = (f) => String(f && typeof f === 'object' ? (f.campo || '') : (f || ''));
+    const add = (k) => { if (!out.some(f => clave(f) === k)) out.push(k); };
+    const o = opts || {};
+    if (!String(d && d.titulo || o.titulo || '').trim()) add('titulo');
+    if (!String(d && (d.contenido_html || d.contenido) || '').trim()) add('contenido');
+    if (o.portadaObligatoria && !String(o.portada || '').trim()) add('coverImage');
+    return out;
+  },
+
   _pendientesHtml(faltan, prefijo) {
-    const lista = Array.isArray(faltan) ? faltan : [];
+    // Slug, categoría y estado público se calculan solos al guardar:
+    // no tiene sentido pedirlos como tarea pendiente.
+    const auto = new Set(['slug', 'categoria', 'estado_publico']);
+    const clave = (f) => String(f && typeof f === 'object' ? (f.campo || '') : (f || ''));
+    const lista = (Array.isArray(faltan) ? faltan : []).filter(f => !auto.has(clave(f)));
     if (!lista.length) return '';
     const chips = lista.map(f => {
       const label = this._campoLabel(f);
@@ -1906,27 +1994,16 @@ const Web = {
 
   usarFotosAnimalWeb() {
     const origen = this._webOrigen || {};
-    const urls = [];
-    const add = (u, alt) => {
-      const s = String(u || '').trim();
-      if (s && urls.every(x => x.src !== s)) urls.push({ src: s, alt: alt || origen.nombre || '' });
-    };
-    if (origen.portada_url) add(origen.portada_url, origen.portada_alt || origen.nombre);
-    else if (origen.foto) add(origen.foto, origen.nombre);
-    const gal = Array.isArray(origen.galeria) ? origen.galeria : [];
-    gal.forEach(g => {
-      const u = g && (g.url || g.src || g.href);
-      add(u, (g && g.alt) || origen.nombre);
-    });
-    if (!urls.length) { this._snack('La ficha del animal no tiene fotos para importar', 'warning'); return; }
-    const ta = document.getElementById('web-galeria');
-    const lineas = ta ? String(ta.value || '').split(/\n/).map(l => l.trim()).filter(Boolean) : [];
-    const existentes = new Set(lineas.map(l => l.split('|')[0].trim()).filter(Boolean));
-    const nuevas = urls.filter(u => !existentes.has(u.src)).map(u => u.src + '|' + (u.alt || ''));
-    if (!nuevas.length) { this._snack('Las fotos del animal ya están en la galería', 'info'); return; }
-    const valor = lineas.concat(nuevas).join('\n');
-    if (ta) ta.value = valor;
-    this._snack('Se añadieron ' + nuevas.length + ' foto(s) de la ficha. Guarda la publicación.', 'success');
+    const fotos = this._fotosFichaAnimal(origen);
+    if (!fotos.length) { this._snack('La ficha del animal no tiene fotos para importar', 'warning'); return; }
+    const items = this._leerGaleriaItems('web');
+    const existentes = new Set(items.map(x => String(x.src || '').trim()).filter(Boolean));
+    const nuevas = fotos.filter(f => !existentes.has(f.src));
+    if (!nuevas.length) { this._snack('Las fotos del animal ya están en la galería', 'info'); this.ocultarImportarFotosWeb(); return; }
+    nuevas.forEach(f => items.push({ src: f.src, alt: f.alt || origen.nombre || '', caption: '' }));
+    this._escribirGaleriaItems('web', items);
+    this.ocultarImportarFotosWeb();
+    this._snack((nuevas.length === 1 ? 'Se añadió 1 foto de la ficha.' : 'Se añadieron ' + nuevas.length + ' fotos de la ficha.') + ' Ordena o recorta cada una.', 'success');
   },
 
   _urlWebParams() {
@@ -2458,44 +2535,112 @@ const Web = {
     return `<div class="form-group html-editor-field">
       <div class="html-editor-head">
         <label class="form-label" id="${labelId}" for="${visualId}">${label}</label>
-        <button type="button" class="html-editor-btn html-editor-mode" data-pass="el" data-action="htmlEditorToggle" data-arg0="${id}" aria-pressed="false" aria-controls="${visualId}" title="Ver el código HTML">HTML</button>
       </div>
       <div class="html-editor" data-html-editor data-editor-id="${id}">
         <div class="html-editor-toolbar" role="toolbar" aria-label="Formato de la descripción">
           <button type="button" class="html-editor-btn" data-pass="el" data-action="htmlEditorCmd" data-arg0="bold" data-arg1="${id}" title="Negrita (Ctrl+B)" aria-label="Negrita"><strong>B</strong></button>
           <button type="button" class="html-editor-btn" data-pass="el" data-action="htmlEditorCmd" data-arg0="italic" data-arg1="${id}" title="Cursiva (Ctrl+I)" aria-label="Cursiva"><em>I</em></button>
-          <button type="button" class="html-editor-btn" data-pass="el" data-action="htmlEditorCmd" data-arg0="underline" data-arg1="${id}" title="Subrayado (Ctrl+U)" aria-label="Subrayado"><u>U</u></button>
-          <span class="html-editor-sep" aria-hidden="true"></span>
-          <select class="html-editor-select" data-change="htmlEditorBlock" data-cpass="value" data-carg0="${id}" aria-label="Formato del párrafo" title="Formato del párrafo"><option value="">Formato</option><option value="p">Texto normal</option><option value="h2">Título</option><option value="h3">Subtítulo</option></select>
           <span class="html-editor-sep" aria-hidden="true"></span>
           <button type="button" class="html-editor-btn" data-pass="el" data-action="htmlEditorCmd" data-arg0="insertUnorderedList" data-arg1="${id}" title="Lista con viñetas" aria-label="Lista con viñetas">• Lista</button>
-          <button type="button" class="html-editor-btn" data-pass="el" data-action="htmlEditorCmd" data-arg0="insertOrderedList" data-arg1="${id}" title="Lista numerada" aria-label="Lista numerada">1. Lista</button>
           <button type="button" class="html-editor-btn" data-pass="el" data-action="htmlEditorCmd" data-arg0="createLink" data-arg1="${id}" title="Insertar enlace" aria-label="Insertar enlace">Enlace</button>
           <button type="button" class="html-editor-btn" data-pass="el" data-action="htmlEditorCmd" data-arg0="removeFormat" data-arg1="${id}" title="Quitar formato" aria-label="Quitar formato">Limpiar</button>
         </div>
         <div id="${visualId}" class="html-editor-surface" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="${labelId}" data-placeholder="${this._esc(placeholder || '')}" data-input="htmlEditorInput" data-arg0="${id}" spellcheck="true"></div>
         <textarea id="${id}" class="form-input html-editor-source" rows="8" hidden aria-label="${label} en HTML">${this._esc(contenido)}</textarea>
       </div>
-      <p class="html-editor-help" data-html-editor-help>Selecciona texto y usa la barra. El botón «HTML» muestra el código.</p>
-      <div class="form-group html-editor-css">
-        <label for="${id}-css">CSS de la publicación</label>
-        <textarea id="${id}-css" class="form-input html-editor-css-input" rows="5" data-css-editor="1" data-input="validarCssPublicacion" aria-describedby="${id}-css-estado" placeholder="/* Opcional: estilos solo para esta publicación */">${this._esc(cssContenido)}</textarea>
-        <p class="html-editor-help">Solo se aplica a esta publicación. La vista previa es aislada y no ejecuta scripts.</p>
-        <div class="html-editor-css-acciones">
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="validarCssPublicacion" data-pass="el" data-arg0="${id}">Validar CSS</button>
-          <button type="button" class="btn btn-primary btn-sm" data-action="previewHtmlPublicacion" data-pass="el" data-arg0="${id}" aria-controls="${id}-preview">Ver como en la web</button>
-        </div>
-        <p id="${id}-css-estado" class="html-editor-estado" data-css-estado aria-live="polite"></p>
-        <div id="${id}-preview" class="html-editor-preview" data-html-preview hidden>
-          <div class="html-editor-preview-head">
-            <span><strong>Vista previa aislada</strong> · sin scripts</span>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarPreviewHtmlPublicacion" data-pass="el">Cerrar</button>
+      <p class="html-editor-help" data-html-editor-help>Escribe como en un documento. Selecciona texto para poner negrita o un enlace.</p>
+              <details class="html-editor-avanzado">
+        <summary>Opciones avanzadas de formato (HTML y CSS)</summary>
+        <div class="html-editor-css">
+          <select class="html-editor-select" data-change="htmlEditorBlock" data-cpass="value" data-carg0="${id}" aria-label="Formato del párrafo" title="Formato del párrafo"><option value="">Formato</option><option value="p">Texto normal</option><option value="h2">Título</option><option value="h3">Subtítulo</option></select>
+          <button type="button" class="html-editor-btn html-editor-mode" data-pass="el" data-action="htmlEditorToggle" data-arg0="${id}" aria-pressed="false" aria-controls="${visualId}" title="Ver el código HTML">Ver HTML</button>
+          <div class="form-group"><label for="${id}-css">CSS de la publicación</label><textarea id="${id}-css" class="form-input html-editor-css-input" rows="5" data-css-editor="1" data-input="validarCssPublicacion" aria-describedby="${id}-css-estado" placeholder="/* Opcional: estilos solo para esta publicación */">${this._esc(cssContenido)}</textarea></div>
+          <p class="html-editor-help">Solo se aplica a esta publicación. La vista previa es aislada y no ejecuta scripts.</p>
+          <div class="html-editor-css-acciones">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="validarCssPublicacion" data-pass="el" data-arg0="${id}">Validar CSS</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="previewHtmlPublicacion" data-pass="el" data-arg0="${id}" aria-controls="${id}-preview">Ver como en la web</button>
           </div>
-          <p class="html-editor-preview-nota" data-preview-nota hidden></p>
-          <iframe class="html-editor-preview-frame" title="Vista previa aislada de la publicación" sandbox="" referrerpolicy="no-referrer"></iframe>
+          <p id="${id}-css-estado" class="html-editor-estado" data-css-estado aria-live="polite"></p>
+          <div id="${id}-preview" class="html-editor-preview" data-html-preview hidden>
+            <div class="html-editor-preview-head">
+              <span><strong>Vista previa aislada</strong> · sin scripts</span>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="cerrarPreviewHtmlPublicacion" data-pass="el">Cerrar</button>
+            </div>
+            <p class="html-editor-preview-nota" data-preview-nota hidden></p>
+            <iframe class="html-editor-preview-frame" title="Vista previa aislada de la publicación" sandbox="" referrerpolicy="no-referrer"></iframe>
+          </div>
         </div>
-      </div>
+      </details>
     </div>`;
+  },
+
+  /** Sección de fotos: portada y galería con orden, alt automático y recorte. */
+  _galeriaSeccionHtml(prefijo, galeria, id, fotosFicha, altBase, soloAnimal) {
+    const p = String(prefijo || 'web');
+    const fotos = Array.isArray(fotosFicha) ? fotosFicha : [];
+    const importar = (soloAnimal && fotos.length && !this._fotosImportadasOcultas)
+      ? `<div class="web-import-fotos" id="${p}-importar-fotos">
+          <div><b>¿Quieres usar las fotos de la ficha?</b><p>Hay ${fotos.length} foto${fotos.length === 1 ? '' : 's'} del animal. Se añaden a esta galería y puedes ordenarlas y recortarlas.</p></div>
+          <div class="web-import-fotos-acciones">
+            <button type="button" class="btn btn-primary btn-sm" data-action="usarFotosAnimalWeb">Sí, usar estas fotos</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="ocultarImportarFotosWeb">Ahora no</button>
+          </div>
+        </div>`
+      : '';
+    const icono = (typeof Icons !== 'undefined' && Icons.eye) || '';
+    const texto = this._esc(this.mediaTextoGaleria(Array.isArray(galeria) ? galeria : []));
+    return `<details class="detail-collapse" id="${p}-galeria-seccion" data-pub-rol="galeria">
+      <summary>${icono} Imágenes</summary>
+      <div class="detail-collapse-body">
+        <p class="web-nota">Galería opcional. La portada se cambia en Publicación. Añade una o varias fotos; arrastra las tarjetas o usa las flechas para cambiar el orden. «Recortar» abre el encuadre y el zoom.</p>
+        ${importar}
+        <div id="${p}-galeria-cards" class="web-media-cards web-galeria-grid" aria-live="polite"></div>
+        <textarea id="${p}-galeria" hidden>${texto}</textarea>
+        <input type="hidden" id="${p}-galeria-crop-src">
+        <input type="hidden" id="${p}-galeria-crop-alt">
+        <input type="file" id="${p}-file-galeria" accept="image/*" multiple hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="${p}" data-carg2="${this._esc(id || '')}">
+        ${this._portadaEditorHtml('webg', id || '', '', 'Aplicar recorte', { ratio: true })}
+      </div>
+    </details>`;
+  },
+
+  /** Sección de vídeo: enlaces de plataformas o un archivo propio. */
+  _videosSeccionHtml(prefijo, videos, id) {
+    const p = String(prefijo || 'web');
+    const icono = (typeof Icons !== 'undefined' && Icons.activity) || '';
+    const texto = (Array.isArray(videos) ? videos : []).map(v => (v.title || '') + '|' + (v.url || '')).join('\n');
+    return `<details class="detail-collapse" id="${p}-videos-seccion">
+      <summary>${icono} Vídeo</summary>
+      <div class="detail-collapse-body">
+        <p class="web-nota">Pega un enlace de YouTube, TikTok o Instagram. Se incrusta solo y no hace falta subir el archivo. Para un vídeo propio, usa un archivo MP4 o WebM de 15 MB como máximo.</p>
+        <div id="${p}-videos-cards" class="web-media-cards" aria-live="polite"></div>
+        <textarea id="${p}-videos" hidden>${this._esc(texto)}</textarea>
+        <input type="file" id="${p}-file-video" accept="video/mp4,video/webm,video/quicktime" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="${p}" data-carg2="${this._esc(id || '')}">
+      </div>
+    </details>`;
+  },
+
+  /** Sección plegable para documentos, iconos y enlaces de Drive. */
+  _extraMediaSeccionHtml(prefijo, documents, icons, carpeta, id) {
+    const p = String(prefijo || 'web');
+    const docsTexto = (Array.isArray(documents) ? documents : []).map(x => (x.name || '') + '|' + (x.url || '')).join('\n');
+    const iconosTexto = (Array.isArray(icons) ? icons : []).map(i => (i.icon || '') + '|' + (i.label || '') + '|' + (i.value || '')).join('\n');
+    const icono = (typeof Icons !== 'undefined' && Icons.fileText) || '';
+    return `<details class="detail-collapse" id="${p}-extra-seccion">
+      <summary>${icono} Archivos y datos extra</summary>
+      <div class="detail-collapse-body">
+        <p class="web-nota">Opcional. Documentos privados o iconos de la ficha. No son necesarios para publicar.</p>
+        <div id="${p}-docs-cards" class="web-media-cards" aria-live="polite"></div>
+        <textarea id="${p}-docs" hidden>${this._esc(docsTexto)}</textarea>
+        <input type="file" id="${p}-file-doc" accept="application/pdf,image/*,video/*" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="${p}" data-carg2="${this._esc(id || '')}">
+        <div class="web-media-lista" id="${p}-media-lista" aria-live="polite"></div>
+        <details class="web-media-tecnico">
+          <summary>Iconos de la ficha</summary>
+          <div class="form-group"><label for="${p}-iconos">Iconos (icono|etiqueta|valor por línea)</label><textarea id="${p}-iconos" class="form-input" rows="2" placeholder="vacuna|Vacunado|Sí">${this._esc(iconosTexto)}</textarea><p class="web-slug-hint">Claves: edad, ubicacion, caracter, salud, adopcion, acogida, contacto, urgente, hogar.</p></div>
+        </details>
+        <p class="web-slug-hint">Archivos en Drive · carpeta «${this._esc(carpeta || 'publicaciones')}».</p>
+      </div>
+    </details>`;
   },
 
   _mostrarFormAnimal(d, origen, faltan) {
@@ -2517,89 +2662,53 @@ const Web = {
     const loc = animal.location || {};
     const contacto = animal.contact || {};
     const health = animal.health || {};
+    const fotosFicha = this._fotosFichaAnimal(origen);
+    const altAuto = String(origen.nombre || d.titulo || '').trim();
+    const categoria = d.categoria || this.categoriaSugerida(origen, 'animal');
     this._webFichaForm = d.ficha || d.ficha_json || null;
     this._webOrigen = origen || {};
+    this._fotosImportadasOcultas = false;
+    const faltanForm = this._faltantesFormulario(faltan, d, { titulo: origen.nombre });
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
-      <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
-      ${this._webFormNavHtml([['web-estado-publicacion', 'Estado'], ['web-titulo', 'Título'], ['web-contenido', 'Descripción'], ['web-cover', 'Portada'], ['web-galeria', 'Galería'], ['web-seo-title', 'SEO']])}
-      <p class="web-nota">Ficha pública de <b>${this._esc(origen.nombre || '')}</b>. Los datos de identidad y salud salen de la ficha interna y no se editan aquí; puedes sobrescribir lo que admite override.</p>
-      ${this._pendientesHtml(faltan, 'web')}
+      <p class="web-form-nivel"><span>Básico</span> Lo esencial</p>
+      <p class="web-intro">Solo necesitas un título, una descripción y una foto. La dirección web, la categoría y el SEO se generan solos.</p>
+      ${this._webFormNavHtml([['web-titulo', 'Publicación'], ['web-galeria-seccion', 'Imágenes'], ['web-videos-seccion', 'Vídeo'], ['web-seo-title', 'SEO']])}
+      ${this._pendientesHtml(faltanForm, 'web')}
+      <div class="form-group"><label for="web-titulo">Título *</label><input type="text" id="web-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" required><p class="web-slug-hint">El nombre que verá la gente. Por defecto, el del animal.</p></div>
       <div class="form-row">
-        <div class="form-group"><label for="web-estado-publicacion">Estado de publicación *</label>
+        <div class="form-group"><label for="web-estado-publicacion">Visibilidad *</label>
           <select id="web-estado-publicacion" class="form-input">
             ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-          </select></div>
-        <div class="form-group"><label for="web-slug">Slug *</label>
+          </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
+      </div>
+      <details class="web-opciones-basicas">
+        <summary>Cambiar la dirección, la categoría o el estado público</summary>
+        <div class="form-group"><label for="web-slug">Dirección web (slug)</label>
           <input type="text" id="web-slug" class="form-input" value="${this._esc(d.slug || '')}" placeholder="luna-en-adopcion" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
-          <p id="web-slug-hint" class="web-slug-hint"></p>${this.historialSlugHtml(d.slug_historial)}</div>
-      </div>
-      <div class="form-group"><label for="web-titulo">Título público *</label><input type="text" id="web-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" required></div>
-      <div class="form-row">
-        <div class="form-group"><label for="web-categoria">Categoría pública *</label>
-          <select id="web-categoria" class="form-input">
-            <option value="">Seleccionar...</option>
-            ${CATEGORIAS_PUBLICAS.map(c => `<option ${d.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
-          </select></div>
-        <div class="form-group"><label for="web-estado-publico">Estado público *</label>
-          <select id="web-estado-publico" class="form-input">
-            <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
-            ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
-          </select>
-          <p class="web-slug-hint">Automático: cambia solo cuando cambia la ficha del animal. Elige un valor para fijarlo (override manual).</p>
-        </div>
-      </div>
-      <div class="form-group"><label for="web-extracto">Extracto</label><textarea id="web-extracto" class="form-input" rows="2" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea></div>
-      ${this._editorHtml('web-contenido', 'Descripción pública *', d.contenido_html, '<p>Texto de la ficha pública...</p>', d.css_publicacion)}
-      ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.', origen.foto || '')}
-      ${this._avanzadoIntroHtml()}
-
-      <details class="detail-collapse" open><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
-        <div class="detail-collapse-body">
-          <p class="web-nota">Sube archivos o reutiliza las fotos de la ficha del animal. La galería acepta cualquier proporción; si recortas, usa recorte libre (no cuadrado fijo). Recomendado para web: imágenes horizontales 16:9 o 4:3, mínimo 1200 px de ancho.</p>
-          <div class="form-group"><label>Galería (visual)</label><div id="web-galeria-cards" class="web-media-cards" aria-live="polite"></div></div>
-          <div class="form-group"><label for="web-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="web-galeria" class="form-input" rows="3">${this._esc(this.mediaTextoGaleria(gallery))}</textarea>
-            <div class="form-row" style="margin-top:6px">
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="usarFotosAnimalWeb">Usar fotos de la ficha del animal</button>
-              <span class="web-slug-hint">Añade la foto principal y la galería del animal a la lista (puedes editar alt y pie).</span>
-            </div>
+          <p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título.</p>${this.historialSlugHtml(d.slug_historial)}</div>
+        <div class="form-row">
+          <div class="form-group"><label for="web-categoria">Categoría pública</label>
+            <select id="web-categoria" class="form-input">
+              ${CATEGORIAS_PUBLICAS.map(c => `<option ${categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
+            </select><p class="web-slug-hint">Se elige sola según la especie y el estado.</p></div>
+          <div class="form-group"><label for="web-estado-publico">Estado público</label>
+            <select id="web-estado-publico" class="form-input">
+              <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
+              ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
+            </select>
+            <p class="web-slug-hint">Automático: cambia solo cuando cambia la ficha del animal.</p>
           </div>
-          <details class="detail-collapse"><summary>${Icons.upload} Recortar imagen para la galería (opcional)</summary>
-            <div class="detail-collapse-body">
-              <p class="web-nota">Elige una imagen y una proporción. El editor centra y hace zoom libre; al aplicar se sube una copia recortada y se añade a la galería. Puedes usar la imagen original si no necesitas recorte.</p>
-              <div class="form-row">
-                <div class="form-group"><label for="web-galeria-crop-src">Imagen (URL)</label><input type="text" id="web-galeria-crop-src" class="form-input" placeholder="https://..."></div>
-                <div class="form-group"><label for="web-galeria-crop-ratio">Proporción</label>
-                  <select id="web-galeria-crop-ratio" class="form-input">
-                    <option value="0">Original (sin recorte)</option>
-                    <option value="1.7777778">16:9</option>
-                    <option value="1.3333333">4:3</option>
-                    <option value="1.5">3:2</option>
-                    <option value="1">1:1</option>
-                    <option value="0.75">4:3 vertical</option>
-                    <option value="0.5625">9:16</option>
-                  </select></div>
-                <div class="form-group"><label for="web-galeria-crop-alt">Alt de la imagen recortada</label><input type="text" id="web-galeria-crop-alt" class="form-input" placeholder="Descripción breve"></div>
-              </div>
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAjusteGaleriaWeb" style="margin-bottom:8px">Abrir editor de recorte</button>
-              ${this._portadaEditorHtml('webg', d.id || '', origen.foto || '', 'Usar imagen recortada')}
-            </div>
-          </details>
-          <div class="web-media-lista" id="web-media-lista" aria-live="polite"></div>
-          <div class="form-group"><label for="web-file-galeria">Subir imágenes a la galería</label><input type="file" id="web-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
-          <div class="form-group"><label>Vídeos (visual)</label><div id="web-videos-cards" class="web-media-cards" aria-live="polite"></div></div>
-          <div class="form-group"><label for="web-videos">Vídeos (título|url por línea)</label><textarea id="web-videos" class="form-input" rows="2">${this._esc(videos.map(v => (v.title || '') + '|' + (v.url || '')).join('\n'))}</textarea></div>
-          <div class="form-row">
-            <div class="form-group"><label for="web-file-video">Subir vídeo</label><input type="file" id="web-file-video" class="form-input" accept="video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
-            <div class="form-group"><label for="web-file-doc">Subir documento</label><input type="file" id="web-file-doc" class="form-input" accept="application/pdf,image/*,video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="web" data-carg2="${this._esc(d.id || '')}"></div>
-          </div>
-          <div class="form-group"><label>Documentos (visual)</label><div id="web-docs-cards" class="web-media-cards" aria-live="polite"></div></div>
-          <div class="form-group"><label for="web-docs">Documentos de la ficha (nombre|url por línea)</label><textarea id="web-docs" class="form-input" rows="2">${this._esc(docsTexto)}</textarea></div>
-          <div class="form-group"><label for="web-iconos">Iconos (icono|etiqueta|valor por línea)</label><textarea id="web-iconos" class="form-input" rows="2" placeholder="vacuna|Vacunado|Sí">${this._esc(icons.map(i => (i.icon || '') + '|' + (i.label || '') + '|' + (i.value || '')).join('\n'))}</textarea><p class="web-slug-hint">Claves de icono: edad, ubicacion, caracter, salud, adopcion, acogida, contacto, urgente, hogar.</p></div>
-          <p class="web-nota">Los archivos se guardan en Drive, en la carpeta «${this._esc(carpetaFicha)}». Se comparten las imágenes y los vídeos (los usa la web), no la carpeta; los documentos quedan privados. La portada, la galería y los vídeos se enlazan solos. Los enlaces de carpeta de Drive se ignoran: pega el enlace del archivo.${d.id ? '' : ' Guarda la publicación para poder subir archivos.'}</p>
         </div>
+        <div class="form-group"><label for="web-extracto">Resumen corto</label><textarea id="web-extracto" class="form-input" rows="2" placeholder="Opcional. Se usa en listados y en Google.">${this._esc(d.extracto || '')}</textarea></div>
       </details>
+      ${this._editorHtml('web-contenido', 'Descripción *', d.contenido_html, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
+      ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.', origen.portada_url || origen.foto || '', 'la foto de la ficha', { altAuto })}
+      ${this._avanzadoIntroHtml()}
+      ${this._galeriaSeccionHtml('web', gallery, d.id, fotosFicha, altAuto, true)}
+      ${this._videosSeccionHtml('web', videos, d.id)}
+      ${this._extraMediaSeccionHtml('web', documents, icons, carpetaFicha, d.id)}
 
       <div class="detail-collapse"><div class="detail-collapse-body">
           <h3 class="detail-section-title">${Icons.paw} Ficha pública del animal <span class="web-slug-hint">(opcional)</span></h3>
@@ -2704,7 +2813,10 @@ const Web = {
         </div>
       </div>
 
-      <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada/galería/vídeos y documentos en la ficha interna del animal <span class="web-sub">(opcional, desactivado por defecto; reutiliza los mismos archivos)</span></span></label></div>
+      <details class="web-opciones-basicas">
+        <summary>Opciones para la ficha interna del animal</summary>
+        <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada, galería, vídeos y documentos en la ficha interna. <span class="web-sub">Opcional. Reutiliza los mismos archivos.</span></span></label></div>
+      </details>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Animal'), html);
@@ -2716,7 +2828,7 @@ const Web = {
     const v = id => document.getElementById(id);
     const txt = id => (v(id) ? String(v(id).value || '').trim() : '');
     const checked = id => !!(v(id) && v(id).checked);
-    const alt = txt('web-cover-alt') || txt('web-titulo');
+    const alt = txt('web-cover-alt') || String((this._webOrigen && this._webOrigen.nombre) || '').trim() || txt('web-titulo');
     this._mediaIgnorados = 0;
     const norm = (valor, tipo) => {
       const url = this.normalizarMediaUrl(valor, tipo);
@@ -2741,7 +2853,7 @@ const Web = {
       estado_publicacion: txt('web-estado-publicacion') || txt('web-estado') || 'borrador',
       slug: this.normalizarSlug(txt('web-slug') || txt('web-titulo')),
       titulo: txt('web-titulo'),
-      categoria: txt('web-categoria'),
+      categoria: txt('web-categoria') || this.categoriaSugerida(this._webOrigen, 'animal'),
       // `auto` = derivar de la ficha; el resto es override manual.
       estado_publico: txt('web-estado-publico') === 'auto' ? '' : txt('web-estado-publico'),
       estado_publico_modo: txt('web-estado-publico') === 'auto' ? 'auto' : 'manual',
@@ -2804,14 +2916,14 @@ const Web = {
       plantilla: norm.plantilla,
       bloques: norm.bloques,
       orden: norm.orden,
-      videoModo: norm.videoModo === 'embed' ? 'embed' : 'enlace',
+      videoModo: norm.videoModo === 'enlace' ? 'enlace' : 'embed',
       mostrarLectura: norm.mostrarLectura
     };
     ['icons', 'gallery', 'videos', 'cta'].forEach(k => { if (base && base[k]) out[k] = base[k]; });
     // Etiquetas propias: vacío = heredar las de la publicación (no se envía).
     if (Array.isArray(norm.tags) && norm.tags.length) out.tags = norm.tags;
     const ordenDef = (FC && FC.ORDEN_DEF ? FC.ORDEN_DEF : ['datos', 'etiquetas', 'contenido', 'galeria', 'videos', 'fichaAnimal', 'cta']).join(',');
-    const porDefecto = out.plantilla === 'ficha' && out.mostrarLectura && out.videoModo === 'enlace' &&
+    const porDefecto = out.plantilla === 'ficha' && out.mostrarLectura && out.videoModo === 'embed' &&
       Object.keys(out.bloques || {}).every(k => out.bloques[k] === true) &&
       out.orden.join(',') === ordenDef && !out.tags;
     if (!base && porDefecto) return undefined;
@@ -2838,7 +2950,7 @@ const Web = {
       plantilla: sel && sel.value === 'historia' ? 'historia' : 'ficha',
       bloques: bloques,
       orden: orden,
-      videoModo: modo && modo.value === 'embed' ? 'embed' : 'enlace',
+      videoModo: modo && modo.value === 'enlace' ? 'enlace' : 'embed',
       mostrarLectura: lectura ? !!lectura.checked : true,
       tags: tagsInput ? this.parseLista(tagsInput.value) : []
     });
@@ -2884,7 +2996,7 @@ const Web = {
     };
     const ids = { datos: 'datos', etiquetas: 'etiquetas', contenido: 'contenido', galeria: 'galeria', videos: 'videos', fichaAnimal: 'animal', cta: 'cta' };
     const bloques = orden.filter(k => incluirAnimal !== false || k !== 'fichaAnimal');
-    const videoModo = cfg.videoModo === 'embed' ? 'embed' : 'enlace';
+    const videoModo = cfg.videoModo === 'enlace' ? 'enlace' : 'embed';
     const tags = Array.isArray(cfg.tags) ? cfg.tags.join(', ') : '';
     return `<div class="form-group"><label for="${prefijo}ficha-plantilla">Plantilla de la ficha</label>
         <select id="${prefijo}ficha-plantilla" class="form-input">
@@ -2970,17 +3082,36 @@ const Web = {
     return campos[tipo] || '';
   },
 
+  _valorCampo(id) {
+    const el = typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null;
+    return el ? String(el.value || '').trim() : '';
+  },
+
+  /** Texto alt por defecto: el nombre del animal o el título de la publicación. */
+  _altBasePublicacion(prefijo) {
+    const p = String(prefijo || 'web');
+    if (p === 'web') {
+      const origen = this._webOrigen || {};
+      return String(origen.nombre || '').trim() || this._valorCampo('web-titulo');
+    }
+    return this._valorCampo(p + '-titulo');
+  },
+
   /** Añade el resultado de una subida al campo de texto correspondiente. */
   _anadirMedia(campo, tipo, d, nombreOriginal, prefijo) {
     if (!campo) return;
     if (tipo === 'portada') {
       campo.value = d.url || '';
       const alt = document.getElementById(prefijo + '-cover-alt');
-      if (alt && !String(alt.value || '').trim()) alt.value = String(nombreOriginal || '').replace(/\.[^.]+$/, '');
+      if (alt && !String(alt.value || '').trim()) alt.value = this._altBasePublicacion(prefijo) || String(nombreOriginal || '').replace(/\.[^.]+$/, '');
+      const actual = document.getElementById(prefijo + '-portada-actual');
+      if (actual && d.url) { actual.src = d.url; actual.hidden = false; }
       return;
     }
     if (tipo === 'galeria') {
-      campo.value = [campo.value, d.url].filter(Boolean).join('\n');
+      const alt = this._altBasePublicacion(prefijo);
+      const linea = d.url + (alt ? '|' + alt : '');
+      campo.value = [campo.value, linea].filter(Boolean).join('\n');
       return;
     }
     if (tipo === 'video') {
@@ -2997,7 +3128,17 @@ const Web = {
     if (!files.length) return;
     const campo = document.getElementById(this._campoMedia(tipo, prefijo));
     if (el) el.value = '';
-    if (!publicacionId) { this._snack('Guarda la publicación antes de subir archivos', 'warning'); return; }
+    let pubId = publicacionId;
+    if (!pubId && (prefijo === 'web' || prefijo === 'we')) {
+      try {
+        this._snack('Guardando un borrador para subir el archivo…');
+        pubId = await this._guardarBorradorPortadaWeb(prefijo);
+      } catch (err) {
+        this._snackErr(err, 'No se pudo preparar la publicación para subir el archivo: ' + this._errTexto(err));
+        return;
+      }
+    }
+    if (!pubId) { this._snack('Guarda la publicación antes de subir archivos', 'warning'); return; }
     if (!campo) { this._snack('No se encontró el campo de destino', 'error'); return; }
     // Con varios archivos el avance es contable: barra en vez de spinner.
     const conProgreso = files.length > 1 && typeof Dashboard !== 'undefined'
@@ -3014,20 +3155,28 @@ const Web = {
       this._snack('Subiendo ' + files.length + ' archivo(s)…');
     }
     try {
+      let subidos = 0;
+      const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 10 : 5);
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         if (conProgreso) Dashboard.loadingProgreso(i, files.length, i
           ? (i + ' de ' + files.length + ' completados · subiendo ' + file.name)
           : ('Subiendo ' + file.name));
+        if (file.size > maxMB * 1024 * 1024) {
+          this._snack('«' + file.name + '» supera el máximo de ' + maxMB + ' MB. Elige un archivo más pequeño.', 'warning');
+          continue;
+        }
         const base64 = await this._leerArchivoBase64(file);
-        const res = await API.subirMediaWeb(publicacionId, tipo, base64, file.name, file.type || 'application/octet-stream');
+        const res = await API.subirMediaWeb(pubId, tipo, base64, file.name, file.type || 'application/octet-stream');
         const d = (res && res.data) || {};
         if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
         this._anadirMedia(campo, tipo, d, file.name, prefijo);
+        subidos += 1;
         if (conProgreso) Dashboard.loadingProgreso(i + 1, files.length, (i + 1) + ' de ' + files.length + ' archivos subidos');
       }
+      if (!subidos) { this._snack('No se subió ningún archivo. Revisa el tamaño o el formato.', 'warning'); return; }
       this._pintarMediaFormulario(prefijo);
-      this._snack('Archivo(s) subidos a la carpeta de la ficha');
+      this._snack(subidos === 1 ? 'Archivo subido' : subidos + ' archivos subidos');
     } catch (err) {
       this._snackErr(err, 'No se pudo subir: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -3051,6 +3200,7 @@ const Web = {
     this._renderGaleriaCards(prefijo);
     this._renderVideosCards(prefijo);
     this._renderDocsCards(prefijo);
+    this._refrescarEstadoFormulario();
   },
 
   /** Borra el archivo de Drive y lo quita de los campos del formulario. */
@@ -3075,43 +3225,69 @@ const Web = {
     }
   },
 
-  /** Renderiza la galería como tarjetas visuales (Fase G1). Sincroniza con el textarea. */
+  /** Renderiza la galería como tarjetas visuales. Sincroniza con el textarea. */
   _renderGaleriaCards(prefijo = 'web') {
     const cont = document.getElementById(prefijo + '-galeria-cards');
     if (!cont) return;
     const ta = document.getElementById(prefijo + '-galeria');
     const items = this._parseGaleriaTexto(ta ? ta.value : '');
+    const altBase = this._altBasePublicacion(prefijo);
     const cards = items.map((g, i) => `
-      <div class="web-media-card" draggable="true" data-drag-idx="${i}">
-        <img class="web-media-card-thumb" src="${this._esc(g.src)}" alt="${this._esc(g.alt)}" loading="lazy">
+      <div class="web-media-card web-galeria-card" draggable="true" data-drag-idx="${i}" aria-label="Foto ${i + 1}">
+        <span class="web-galeria-num" aria-hidden="true">${i + 1}</span>
+        <img class="web-media-card-thumb" src="${this._esc(g.src)}" alt="${this._esc(g.alt || altBase)}" loading="lazy">
         <div class="web-media-card-body">
-          <input type="text" class="form-input web-media-card-alt" placeholder="Alt (descripción)" value="${this._esc(g.alt)}" data-input="editarAltGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
-          <input type="text" class="form-input web-media-card-caption" placeholder="Pie (opcional)" value="${this._esc(g.caption)}" data-input="editarCaptionGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+          <label class="web-galeria-alt-label" for="${this._esc(prefijo)}-galeria-alt-${i}">Texto para Google</label>
+          <input type="text" id="${this._esc(prefijo)}-galeria-alt-${i}" class="form-input web-media-card-alt" placeholder="${this._esc(altBase || 'Describe la foto')}" value="${this._esc(g.alt)}" data-input="editarAltGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
         </div>
         <div class="web-media-card-actions">
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverGaleriaWeb" data-pass="el" data-arg0="${i}" data-arg1="-1" data-prefijo="${this._esc(prefijo)}" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverGaleriaWeb" data-pass="el" data-arg0="${i}" data-arg1="1" data-prefijo="${this._esc(prefijo)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="ponerPortadaGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Usar como portada">Portada</button>
-          <button type="button" class="btn btn-danger btn-sm" data-action="borrarGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverGaleriaWeb" data-pass="el" data-arg0="${i}" data-arg1="-1" data-prefijo="${this._esc(prefijo)}" ${i === 0 ? 'disabled' : ''} aria-label="Subir foto">↑</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverGaleriaWeb" data-pass="el" data-arg0="${i}" data-arg1="1" data-prefijo="${this._esc(prefijo)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Bajar foto">↓</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="recortarGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Recortar foto ${i + 1}">Recortar</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="ponerPortadaGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Usar la foto ${i + 1} como portada">Portada</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="borrarGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar foto ${i + 1}">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
         </div>
       </div>`).join('');
     const addCard = `
       <div class="web-media-card web-media-card-add">
         <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
         <div class="web-media-card-body">
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="subirGaleriaWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir imagen</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="subirGaleriaWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir imágenes</button>
+          <p class="web-media-add-help">Puedes elegir varias a la vez. Máximo 5 MB por foto.</p>
           <div class="web-media-add-url">
-            <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-galeria-url-add" placeholder="Pegar URL de imagen">
+            <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-galeria-url-add" placeholder="O pega una URL de imagen">
             <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlGaleriaWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir</button>
           </div>
         </div>
       </div>`;
     if (!items.length) {
-      cont.innerHTML = '<p class="web-media-empty">Sin imágenes todavía. Usa «Subir imagen» o pega una URL.</p>' + addCard;
+      cont.innerHTML = '<p class="web-media-empty">Sin fotos todavía. Sube una o varias, o pega una URL.</p>' + addCard;
       return;
     }
     cont.innerHTML = cards + addCard;
     this._bindMediaDrag(cont, prefijo, 'galeria');
+  },
+
+  /** Abre el recorte de una foto concreta de la galería. */
+  recortarGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute && el.getAttribute('data-arg0'));
+    const items = this._leerGaleriaItems(prefijo);
+    const item = items[idx];
+    if (!item) return;
+    this._galeriaCrop = { prefijo, idx };
+    const src = document.getElementById(prefijo + '-galeria-crop-src');
+    if (src) src.value = item.src || '';
+    const alt = document.getElementById(prefijo + '-galeria-crop-alt');
+    if (alt) alt.value = item.alt || '';
+    this.abrirAjustePortadaWeb('webg', item.src, 1.3333333);
+  },
+
+  /** Oculta la propuesta de importar las fotos de la ficha. */
+  ocultarImportarFotosWeb() {
+    this._fotosImportadasOcultas = true;
+    const caja = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.web-import-fotos') : null;
+    if (caja) caja.remove();
   },
 
   /* ---------- Vídeos como tarjetas ---------- */
@@ -3129,38 +3305,42 @@ const Web = {
     const ta = document.getElementById(prefijo + '-videos');
     if (ta) ta.value = this._serializarVideos(items);
     this._renderVideosCards(prefijo);
+    this._refrescarEstadoFormulario();
   },
   _renderVideosCards(prefijo = 'web') {
     const cont = document.getElementById(prefijo + '-videos-cards');
     if (!cont) return;
     const ta = document.getElementById(prefijo + '-videos');
     const items = this._parseVideosTexto(ta ? ta.value : '');
-    const cards = items.map((v, i) => `
+    const cards = items.map((v, i) => {
+      const plataforma = this._plataformaVideo(v.url) || 'Vídeo';
+      return `
       <div class="web-media-card" draggable="true" data-drag-idx="${i}">
-        <div class="web-media-card-thumb web-media-card-icon" aria-hidden="true">▶</div>
+        <div class="web-media-card-thumb web-media-card-icon web-video-thumb" aria-hidden="true"><span>${this._esc(plataforma)}</span></div>
         <div class="web-media-card-body">
-          <input type="text" class="form-input web-media-card-title" placeholder="Título" value="${this._esc(v.title)}" data-input="editarTituloVideosWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
-          <input type="text" class="form-input web-media-card-url" placeholder="URL" value="${this._esc(v.url)}" data-input="editarUrlVideosWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+          <input type="text" class="form-input web-media-card-title" placeholder="Título" value="${this._esc(v.title || '')}" data-input="editarTituloVideosWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
+          <input type="text" class="form-input web-media-card-url" placeholder="Enlace de YouTube, TikTok o Instagram" value="${this._esc(v.url)}" data-input="editarUrlVideosWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
         </div>
         <div class="web-media-card-actions">
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverVideosWeb" data-pass="el" data-arg0="${i}" data-arg1="-1" data-prefijo="${this._esc(prefijo)}" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverVideosWeb" data-pass="el" data-arg0="${i}" data-arg1="1" data-prefijo="${this._esc(prefijo)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="ponerPortadaVideosWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Usar como portada">Portada</button>
-          <button type="button" class="btn btn-danger btn-sm" data-action="borrarVideosWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverVideosWeb" data-pass="el" data-arg0="${i}" data-arg1="-1" data-prefijo="${this._esc(prefijo)}" ${i === 0 ? 'disabled' : ''} aria-label="Subir vídeo">↑</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverVideosWeb" data-pass="el" data-arg0="${i}" data-arg1="1" data-prefijo="${this._esc(prefijo)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Bajar vídeo">↓</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="borrarVideosWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar vídeo">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     const addCard = `
       <div class="web-media-card web-media-card-add">
         <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
         <div class="web-media-card-body">
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="subirVideosWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir vídeo</button>
           <div class="web-media-add-url">
-            <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-videos-url-add" placeholder="Pegar URL de vídeo">
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlVideosWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir</button>
+            <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-videos-url-add" placeholder="Pega un enlace de YouTube, TikTok o Instagram">
+            <button type="button" class="btn btn-primary btn-sm" data-action="confirmarUrlVideosWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir enlace</button>
           </div>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="subirVideosWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">O subir un vídeo propio</button>
+          <p class="web-media-add-help">MP4 o WebM · máximo 15 MB.</p>
         </div>
       </div>`;
-    if (!items.length) { cont.innerHTML = '<p class="web-media-empty">Sin vídeos todavía. Usa «Subir vídeo» o pega una URL.</p>' + addCard; return; }
+    if (!items.length) { cont.innerHTML = '<p class="web-media-empty">Sin vídeos todavía. Pega un enlace o sube un archivo.</p>' + addCard; return; }
     cont.innerHTML = cards + addCard;
     this._bindMediaDrag(cont, prefijo, 'video');
   },
@@ -3179,6 +3359,7 @@ const Web = {
     const ta = document.getElementById(prefijo + '-docs');
     if (ta) ta.value = this._serializarDocs(items);
     this._renderDocsCards(prefijo);
+    this._refrescarEstadoFormulario();
   },
   _renderDocsCards(prefijo = 'web') {
     const cont = document.getElementById(prefijo + '-docs-cards');
@@ -3280,6 +3461,15 @@ const Web = {
     const ta = document.getElementById(prefijo + '-galeria');
     if (ta) ta.value = this._serializarGaleria(items);
     this._renderGaleriaCards(prefijo);
+    this._refrescarEstadoFormulario();
+  },
+
+  /** Recalcula los estados de las secciones tras cambiar la galería. */
+  _refrescarEstadoFormulario() {
+    if (typeof document === 'undefined' || !document.querySelector) return;
+    const form = document.querySelector('#form-body form');
+    if (!form) return;
+    try { this._actualizarEstadosSecciones(form); } catch (e) {}
   },
 
   moverGaleriaWeb(el) {
@@ -3311,6 +3501,7 @@ const Web = {
     // sync without re-render to keep focus
     const ta = document.getElementById(prefijo + '-galeria');
     if (ta) ta.value = this._serializarGaleria(items);
+    this._refrescarEstadoFormulario();
   },
 
   editarCaptionGaleriaWeb(el) {
@@ -3321,6 +3512,13 @@ const Web = {
     items[idx].caption = (el.value || '').trim();
     const ta = document.getElementById(prefijo + '-galeria');
     if (ta) ta.value = this._serializarGaleria(items);
+  },
+
+  /** Abre el selector de archivos para cambiar la portada. */
+  subirPortadaWeb(el) {
+    const prefijo = (el && el.getAttribute && el.getAttribute('data-arg0')) || 'web';
+    const input = document.getElementById(prefijo + '-file-portada');
+    if (input) input.click();
   },
 
   /** Abre el selector de archivos del sistema para añadir imágenes a la galería desde la tarjeta visual. */
@@ -3354,6 +3552,7 @@ const Web = {
     const actual = document.getElementById(prefijo + '-portada-actual');
     if (actual) {
       actual.src = url;
+      actual.hidden = false;
     } else {
       const form = el && typeof el.closest === 'function' ? el.closest('form') : null;
       const ajuste = form ? form.querySelector('.web-portada-ajuste') : null;
@@ -3439,10 +3638,17 @@ const Web = {
     const input = document.getElementById(prefijo + '-videos-url-add');
     const url = input ? String(input.value || '').trim() : '';
     if (!url) return;
+    if (!/^(https?:\/\/|\/)/i.test(url) && !this.driveFileId(url)) {
+      this._snack('Pega un enlace completo (https://...) de YouTube, TikTok o Instagram', 'warning');
+      return;
+    }
     const items = this._leerVideosItems(prefijo);
-    items.push({ title: 'Vídeo ' + (items.length + 1), url });
+    const plataforma = this._plataformaVideo(url);
+    const titulo = plataforma && plataforma !== 'Archivo' ? this._tituloVideoUrl(url) : 'Vídeo ' + (items.length + 1);
+    items.push({ title: titulo, url });
     this._escribirVideosItems(prefijo, items);
     if (input) input.value = '';
+    this._snack('Vídeo añadido. Se incrusta al guardar la publicación.', 'success');
   },
 
   /* ---- Documentos: handlers de tarjeta ---- */
@@ -3835,12 +4041,12 @@ const Web = {
     return 'web-modo-todo:' + String((form && form.dataset && form.dataset.submit) || 'web');
   },
 
-  /** Por defecto, todas las secciones abiertas. */
+  /** Por defecto, una sección a la vez: el editor abre solo lo básico. */
   _leerModoTodo(form) {
     try {
       const v = (typeof localStorage !== 'undefined') ? localStorage.getItem(this._claveModoTodo(form)) : null;
-      return v === null ? true : v === '1';
-    } catch (e) { return true; }
+      return v === null ? false : v === '1';
+    } catch (e) { return false; }
   },
 
   /** Abre o cierra una sección. Sin `forzar`, alterna su estado actual. */
@@ -4092,6 +4298,12 @@ const Web = {
 
   _valorCampoPublicacion(el) {
     if (!el) return '';
+    if (el.classList && el.classList.contains('web-cover-card')) {
+      const input = el.querySelector('input[id$="-cover"]');
+      const img = el.querySelector('img[id$="-portada-actual"]');
+      return (input && String(input.value || '').trim()) || (img && img.src && !img.hidden ? img.src : '');
+    }
+    if (el.tagName && String(el.tagName).toUpperCase() === 'IMG') return el.src && !el.hidden ? el.src : '';
     if (el.type === 'checkbox' || el.type === 'radio') return el.checked ? '1' : '';
     if (el.isContentEditable) return String(el.textContent || '').trim();
     return String(el.value || '').trim();
@@ -4099,6 +4311,12 @@ const Web = {
 
   _resolverCampoPendiente(id) {
     if (!id || typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+    // La portada heredada de la ficha también cuenta: si hay vista previa,
+    // no se pide subir otra.
+    if (/-cover$/.test(id)) {
+      const img = document.getElementById(id.replace(/-cover$/, '-portada-actual'));
+      if (img && img.src && !img.hidden) return img;
+    }
     let el = document.getElementById(id);
     if (!el) return null;
     if (el.hidden && /-visual$/.test(id)) {
@@ -4168,6 +4386,16 @@ const Web = {
       if (valor) tiene = true;
       else falta = true;
     });
+    // La portada obligatoria (eventos) no es un input required para no abrir
+    // el diálogo nativo del navegador: se cuenta aquí.
+    const portada = seccion.querySelector('.web-cover-card[data-required="1"]');
+    if (portada && typeof portada.querySelector === 'function') {
+      const input = portada.querySelector('input[id$="-cover"]');
+      const img = portada.querySelector('img[id$="-portada-actual"]');
+      const hay = !!(input && String(input.value || '').trim()) || !!(img && img.src && !img.hidden);
+      if (hay) tiene = true;
+      else falta = true;
+    }
     // Una sección requerida sin ningún dato no está «pendiente»: está vacía.
     // «Pendiente» queda para una sección empezada a la que le falta algo.
     if (falta) return tiene ? 'pendiente' : 'vacia';
@@ -4327,6 +4555,7 @@ const Web = {
         bloque.id || ('pub-seccion-' + (i + 1)),
         titulo
       );
+      if (bloque.dataset && bloque.dataset.pubRol) section.dataset.pubRol = bloque.dataset.pubRol;
       const body = section.querySelector('.pub-section-body');
       while (cuerpo.firstChild) body.appendChild(cuerpo.firstChild);
       if (bloque.style.display === 'none') section.style.display = 'none';
@@ -4341,14 +4570,11 @@ const Web = {
     const iCoverBase = base.indexOf(cover);
     const iAvanzadoBase = base.indexOf(avanzado);
     const iconos = (typeof Icons !== 'undefined') ? Icons : {};
+    // Lo básico va en una sola sección: título, visibilidad, descripción y
+    // portada. Las fotos de la galería quedan en su propia sección.
     this._crearSeccionPublicacion(
-      base.slice(0, iEditorBase), 'pub-seccion-publicacion', 'Publicación', iconos.fileText || '', 'Publicación', true
-    );
-    this._crearSeccionPublicacion(
-      [editor], 'pub-seccion-contenido', 'Contenido', iconos.pencil || '', 'Contenido', true
-    );
-    this._crearSeccionPublicacion(
-      base.slice(iCoverBase, iAvanzadoBase), 'pub-seccion-portada', 'Portada', iconos.eye || '', 'Portada', false
+      base.slice(0, iEditorBase).concat([editor], base.slice(iCoverBase, iAvanzadoBase)),
+      'pub-seccion-publicacion', 'Publicación', iconos.fileText || '', 'Publicación', true
     );
 
     // Barra de secciones + contenido: dos columnas en escritorio, una en móvil.
@@ -4376,6 +4602,14 @@ const Web = {
       if (seccion.style.display === 'none') btn.hidden = true;
       nav.appendChild(btn);
     });
+    // Las secciones muy técnicas no ocupan un chip: siguen en la página y se
+    // abren desde su cabecera, pero la barra queda en lo esencial.
+    const avanzadas = /^(Ficha|Presentación|CTA|Voluntariado|Archivos y datos extra)$/;
+    Array.from(nav.querySelectorAll('.web-form-nav-item')).forEach(item => {
+      const label = item.querySelector('.web-form-nav-label');
+      if (label && avanzadas.test(String(label.textContent || '').trim())) item.hidden = true;
+    });
+
     // Conmutador «Todo» / «Por secciones»: sin data-action para no pasar por
     // el enrutador global; el listener va directo al botón.
     const modoBtn = document.createElement('button');
@@ -4389,7 +4623,9 @@ const Web = {
     this._actualizarEstadosSecciones(form);
 
     const claveUltima = this._claveUltimaSeccion(form);
-    let ultimo = this._leerUltimaSeccion(claveUltima);
+    // Para quien no conoce el editor, lo predecible es empezar siempre por
+    // «Publicación» (título, descripción y portada), no por la última sección.
+    let ultimo = 'pub-seccion-publicacion';
     let restaurado = false;
     const items = Array.from(nav.querySelectorAll('.web-form-nav-item'));
     if (ultimo && !items.some(item => item.dataset.arg0 === ultimo)) {
@@ -4406,6 +4642,10 @@ const Web = {
     this._initScrollSpyPublicacion(form, nav, !restaurado);
     // Se aplica al final para respetar la sección restaurada o activa.
     this._modoTodo(form, this._leerModoTodo(form));
+    // El editor de texto rellena su superficie después del montaje: se
+    // recalcula el estado para que «Publicación» no quede en «Pendiente»
+    // cuando ya hay título, descripción y portada.
+    setTimeout(() => { try { this._actualizarEstadosSecciones(form); this._actualizarPendientesFormulario(form); } catch (e) {} }, 180);
 
     // Vista previa completa en el pie sticky: visible en móvil y tablet.
     const acciones = form.querySelector('.form-actions');
@@ -4703,10 +4943,19 @@ const Web = {
     const seo = d.seo || {};
     const ev = d.evento || d.event || {};
     const cover = media.coverImage || {};
+    const faltanEvento = this._faltantesFormulario(faltan, d, {
+      portadaObligatoria: d.tipo !== 'historia',
+      portada: cover.src
+    });
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
+    const videos = Array.isArray(media.videos) ? media.videos : [];
     const documents = Array.isArray(media.documents) ? media.documents : [];
     const docsTexto = documents.map(x => (x.name || '') + '|' + (x.url || '')).join('\n');
+    const altAuto = String(d.titulo || '').trim();
+    const categoria = d.categoria || this.categoriaSugerida(null, d.tipo || 'evento');
     const carpetaFicha = this._carpetaFicha(d.tipo || 'evento', d.slug);
+    this._webOrigen = null;
+    this._fotosImportadasOcultas = false;
     const loc = ev.location || {};
     const org = ev.organizer || {};
     const reg = ev.registration || {};
@@ -4720,62 +4969,50 @@ const Web = {
     const hoy = this._hoyEnZonaEvento(timezone);
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
-    const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(d.id || '')}">
+    const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(d.id || '')}" data-cover-required="${d.tipo === 'historia' ? '0' : '1'}">
       <input type="hidden" id="we-version" value="${this._esc(d.version || '')}">
-      <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
-      ${this._webFormNavHtml([['we-estado', 'Estado'], ['we-titulo', 'Título'], ['we-contenido', 'Contenido'], ['we-cover', 'Portada'], ['we-galeria', 'Galería'], ['we-sessions', 'Sesiones'], ['we-seo-title', 'SEO']])}
-      ${this._pendientesHtml(faltan || [], 'we')}
+      <p class="web-form-nivel"><span>Básico</span> Lo esencial</p>
+      <p class="web-intro">Título, descripción y portada. En eventos, la portada es obligatoria; lo demás se puede completar después.</p>
+      ${this._webFormNavHtml([['we-titulo', 'Publicación'], ['we-galeria-seccion', 'Imágenes'], ['we-videos-seccion', 'Vídeo'], ['we-event-details', 'Evento'], ['we-seo-title', 'SEO']])}
+      ${this._pendientesHtml(faltanEvento, 'we')}
+      <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(d.titulo || '')}" required></div>
       <div class="form-row">
         <div class="form-group"><label for="we-tipo">Tipo de contenido *</label>
           <select id="we-tipo" class="form-input" data-change="onWebTipoChange" data-cpass="value">
             <option value="evento" ${d.tipo !== 'historia' ? 'selected' : ''}>Evento</option>
             <option value="historia" ${d.tipo === 'historia' ? 'selected' : ''}>Historia / blog</option>
           </select></div>
-        <div class="form-group"><label for="we-estado">Estado de publicación *</label>
+        <div class="form-group"><label for="we-estado">Visibilidad *</label>
           <select id="we-estado" class="form-input">
             ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-          </select></div>
+          </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(d.titulo || '')}" required></div>
-        <div class="form-group"><label for="we-slug">Slug *</label><input type="text" id="we-slug" class="form-input" value="${this._esc(d.slug || '')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="${this._esc(d.tipo || 'evento')}"><p id="web-slug-hint" class="web-slug-hint"></p>${this.historialSlugHtml(d.slug_historial)}</div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label for="we-categoria">Categoría *</label><input type="text" id="we-categoria" class="form-input" list="we-categorias" value="${this._esc(d.categoria || (d.tipo === 'historia' ? 'Historias' : 'Eventos'))}"><datalist id="we-categorias">${CATEGORIAS_PUBLICAS.map(c => `<option value="${c}">`).join('')}</datalist></div>
-        <div class="form-group"><label for="we-estado-publico">Estado público</label><input type="text" id="we-estado-publico" class="form-input" value="${this._esc(d.estado_publico || (d.tipo === 'historia' ? 'publicado' : 'programado'))}" placeholder="programado / activo / finalizado"></div>
-      </div>
-      <div class="form-group"><label for="we-extracto">Extracto</label><textarea id="we-extracto" class="form-input" rows="2">${this._esc(d.extracto || '')}</textarea></div>
-      ${this._editorHtml('we-contenido', 'Contenido *', d.contenido_html, '<p>Cuenta la historia, el evento o la novedad...</p>', d.css_publicacion)}
-      ${this._portadaBasicaHtml('we', cover, d.id, 'si está vacía, no se añade una portada nueva.')}
-      ${this._avanzadoIntroHtml()}
-
-      <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería y documentos)</summary>
-        <div class="detail-collapse-body">
-          <div class="form-group"><label>Galería (visual)</label><div id="we-galeria-cards" class="web-media-cards" aria-live="polite"></div></div>
-          <div class="form-group"><label for="we-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="we-galeria" class="form-input" rows="2">${this._esc(this.mediaTextoGaleria(gallery))}</textarea></div>
-          <div class="form-row">
-            <div class="form-group"><label for="we-file-galeria">Subir a la galería</label><input type="file" id="we-file-galeria" class="form-input" accept="image/*" multiple data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="we" data-carg2="${this._esc(d.id || '')}"></div>
-            <div class="form-group"><label for="we-file-doc">Subir documento</label><input type="file" id="we-file-doc" class="form-input" accept="application/pdf,image/*,video/*" data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="we" data-carg2="${this._esc(d.id || '')}"></div>
-          </div>
-          <div class="form-group"><label>Documentos (visual)</label><div id="we-docs-cards" class="web-media-cards" aria-live="polite"></div></div>
-          <div class="form-group"><label for="we-docs">Documentos (nombre|url por línea)</label><textarea id="we-docs" class="form-input" rows="2">${this._esc(docsTexto)}</textarea></div>
-          <div class="web-media-lista" id="we-media-lista" aria-live="polite"></div>
-          <p class="web-nota">Los archivos se guardan en Drive, en la carpeta «${this._esc(carpetaFicha)}». Se comparten las imágenes y los vídeos, no la carpeta; los documentos quedan privados. Los enlaces de carpeta de Drive se ignoran: pega el enlace del archivo.${d.id ? '' : ' Guarda la publicación para poder subir archivos.'}</p>
+      <details class="web-opciones-basicas">
+        <summary>Cambiar la dirección, la categoría o el resumen</summary>
+        <div class="form-row">
+          <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(d.slug || '')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="${this._esc(d.tipo || 'evento')}"><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título.</p>${this.historialSlugHtml(d.slug_historial)}</div>
+          <div class="form-group"><label for="we-categoria">Categoría</label><input type="text" id="we-categoria" class="form-input" list="we-categorias" value="${this._esc(categoria)}"><datalist id="we-categorias">${CATEGORIAS_PUBLICAS.map(c => `<option value="${c}">`).join('')}</datalist></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="we-estado-publico">Estado público</label><input type="text" id="we-estado-publico" class="form-input" value="${this._esc(d.estado_publico || (d.tipo === 'historia' ? 'publicado' : 'programado'))}" placeholder="programado / activo / finalizado"></div>
+          <div class="form-group"><label for="we-extracto">Resumen corto</label><textarea id="we-extracto" class="form-input" rows="2" placeholder="Opcional. Se usa en listados y en Google.">${this._esc(d.extracto || '')}</textarea></div>
         </div>
       </details>
+      ${this._editorHtml('we-contenido', 'Descripción *', d.contenido_html, '<p>Cuenta la historia, el evento o la novedad...</p>', d.css_publicacion)}
+      ${this._portadaBasicaHtml('we', cover, d.id, 'Obligatoria en eventos.', '', '', { altAuto, requerida: d.tipo !== 'historia' })}
+      ${this._avanzadoIntroHtml()}
+      ${this._galeriaSeccionHtml('we', gallery, d.id, [], altAuto, false)}
+      ${this._videosSeccionHtml('we', videos, d.id)}
+      ${this._extraMediaSeccionHtml('we', documents, (media.icons || []), carpetaFicha, d.id)}
 
-      <details class="detail-collapse" id="we-event-details"><summary>${Icons.calendar} Datos del evento</summary>
+      <details class="detail-collapse" id="we-event-details"${d.tipo === 'historia' ? ' style="display:none"' : ''}><summary>${Icons.calendar} Datos del evento</summary>
         <div class="detail-collapse-body">
-          <div class="form-row">
-            <div class="form-group"><label for="we-kind">Modalidad / tipo</label><input type="text" id="we-kind" class="form-input" value="${this._esc(ev.kind || '')}" placeholder="jornada, mercadillo, puertas abiertas"></div>
-            <div class="form-group"><label for="we-timezone">Zona horaria</label><input type="text" id="we-timezone" class="form-input" data-evento-campo="timezone" list="we-timezones" value="${this._esc(timezone)}" placeholder="Europe/Madrid"><datalist id="we-timezones"><option value="Europe/Madrid"><option value="Atlantic/Canary"><option value="Europe/London"><option value="UTC"></datalist><p class="web-slug-hint">Por defecto Europe/Madrid. Se muestra en la ficha solo si es otra.</p></div>
-          </div>
           <div class="form-row">
             <div class="form-group"><label for="we-start">Inicio</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
             <div class="form-group"><label for="we-end">Fin</label><input type="date" id="we-end" class="form-input" data-evento-campo="endDate" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
           </div>
           <div class="web-evento-presets">
-            <span class="web-evento-presets-label">Preset:</span>
+            <span class="web-evento-presets-label">Atajos:</span>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="hoy">Hoy</button>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="manana">Mañana</button>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="sabado">Este sábado</button>
@@ -4784,7 +5021,7 @@ const Web = {
           <div class="web-evento-tiempo">
             <div class="form-group">
               <label class="web-evento-check"><input type="checkbox" id="we-allday" data-evento-campo="allDay" ${allDay ? 'checked' : ''}> Todo el día</label>
-              <p class="web-slug-hint">Marca «Todo el día» para ocultar las horas. El fin del rango es inclusivo.</p>
+              <p class="web-slug-hint">Marca «Todo el día» para ocultar las horas.</p>
             </div>
             <div class="form-row web-evento-horas" data-evento-horas ${allDay ? 'hidden' : ''}>
               <div class="form-group"><label for="we-start-time">Hora de inicio</label><input type="time" id="we-start-time" class="form-input" data-evento-campo="startTime" value="${this._esc(startTime)}"></div>
@@ -4793,29 +5030,38 @@ const Web = {
             <p class="web-evento-resumen" data-evento-resumen aria-live="polite"></p>
             <p class="web-evento-aviso" data-evento-aviso aria-live="polite" hidden></p>
           </div>
-          <div class="form-group web-sessions" id="we-sessions" tabindex="-1">
-            <label>Sesiones</label>
-            <div id="we-sessions-list" data-sessions-list>${sesionesHtml}</div>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="addEventSession">Añadir sesión</button>
-            <p class="web-slug-hint">Cada sesión puede tener su fecha, hora, plazas y enlace. El inicio y fin de arriba son el rango general.</p>
-          </div>
           <div class="form-row">
-            <div class="form-group"><label for="we-loc-name">Lugar</label><input type="text" id="we-loc-name" class="form-input" value="${this._esc(loc.name || '')}"></div>
+            <div class="form-group"><label for="we-loc-name">Lugar</label><input type="text" id="we-loc-name" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Nombre del lugar"></div>
             <div class="form-group"><label for="we-loc-address">Dirección</label><input type="text" id="we-loc-address" class="form-input" value="${this._esc(loc.address || '')}"></div>
             <div class="form-group"><label for="we-loc-city">Ciudad</label><input type="text" id="we-loc-city" class="form-input" value="${this._esc(loc.city || '')}"></div>
-            <div class="form-group"><label for="we-loc-online">URL online</label><input type="text" id="we-loc-online" class="form-input" value="${this._esc(loc.onlineUrl || '')}"></div>
           </div>
-          <div class="form-row">
-            <div class="form-group"><label for="we-org-name">Organiza</label><input type="text" id="we-org-name" class="form-input" value="${this._esc(org.name || '')}"></div>
-            <div class="form-group"><label for="we-org-email">Email de contacto</label><input type="email" id="we-org-email" class="form-input" value="${this._esc(org.contactEmail || '')}"></div>
-            <div class="form-group"><label for="we-org-phone">Teléfono</label><input type="text" id="we-org-phone" class="form-input" value="${this._esc(org.phone || '')}"></div>
-          </div>
-          <div class="form-group"><label for="we-audience">Público destinatario (separado por comas)</label><input type="text" id="we-audience" class="form-input" value="${this._esc((ev.audience || []).join(', '))}"></div>
-          <div class="form-row">
-            <div class="form-group"><label><input type="checkbox" id="we-reg-required" ${reg.required ? 'checked' : ''}> Requiere inscripción</label></div>
-            <div class="form-group"><label for="we-reg-url">URL de inscripción</label><input type="text" id="we-reg-url" class="form-input" value="${this._esc(reg.url || '')}"></div>
-            <div class="form-group"><label for="we-reg-label">Texto del botón</label><input type="text" id="we-reg-label" class="form-input" value="${this._esc(reg.label || '')}"></div>
-          </div>
+          <details class="web-media-tecnico">
+            <summary>Más datos del evento (opcional)</summary>
+            <div class="web-evento-avanzado-body">
+              <div class="form-row">
+                <div class="form-group"><label for="we-kind">Modalidad / tipo</label><input type="text" id="we-kind" class="form-input" value="${this._esc(ev.kind || '')}" placeholder="jornada, mercadillo, puertas abiertas"></div>
+                <div class="form-group"><label for="we-timezone">Zona horaria</label><input type="text" id="we-timezone" class="form-input" data-evento-campo="timezone" list="we-timezones" value="${this._esc(timezone)}" placeholder="Europe/Madrid"><datalist id="we-timezones"><option value="Europe/Madrid"><option value="Atlantic/Canary"><option value="Europe/London"><option value="UTC"></datalist><p class="web-slug-hint">Por defecto Europe/Madrid.</p></div>
+              </div>
+              <div class="form-group web-sessions" id="we-sessions" tabindex="-1">
+                <label>Sesiones</label>
+                <div id="we-sessions-list" data-sessions-list>${sesionesHtml}</div>
+                <button type="button" class="btn btn-outline-green btn-sm" data-action="addEventSession">Añadir sesión</button>
+                <p class="web-slug-hint">Cada sesión puede tener su fecha, hora, plazas y enlace. El inicio y fin de arriba son el rango general.</p>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="we-loc-online">URL online</label><input type="text" id="we-loc-online" class="form-input" value="${this._esc(loc.onlineUrl || '')}"></div>
+                <div class="form-group"><label for="we-org-name">Organiza</label><input type="text" id="we-org-name" class="form-input" value="${this._esc(org.name || '')}"></div>
+                <div class="form-group"><label for="we-org-email">Email de contacto</label><input type="email" id="we-org-email" class="form-input" value="${this._esc(org.contactEmail || '')}"></div>
+                <div class="form-group"><label for="we-org-phone">Teléfono</label><input type="text" id="we-org-phone" class="form-input" value="${this._esc(org.phone || '')}"></div>
+              </div>
+              <div class="form-group"><label for="we-audience">Público destinatario (separado por comas)</label><input type="text" id="we-audience" class="form-input" value="${this._esc((ev.audience || []).join(', '))}"></div>
+              <div class="form-row">
+                <div class="form-group"><label><input type="checkbox" id="we-reg-required" ${reg.required ? 'checked' : ''}> Requiere inscripción</label></div>
+                <div class="form-group"><label for="we-reg-url">URL de inscripción</label><input type="text" id="we-reg-url" class="form-input" value="${this._esc(reg.url || '')}"></div>
+                <div class="form-group"><label for="we-reg-label">Texto del botón</label><input type="text" id="we-reg-label" class="form-input" value="${this._esc(reg.label || '')}"></div>
+              </div>
+            </div>
+          </details>
         </div>
       </details>
 
@@ -4914,11 +5160,15 @@ const Web = {
     };
     const galeria = this.parseGaleria(v('we-galeria') ? v('we-galeria').value : '', alt)
       .map(g => Object.assign({}, g, { src: norm(g.src, 'galeria') })).filter(g => g.src);
+    const videos = this.parseVideos(v('we-videos') ? v('we-videos').value : '')
+      .map(vid => Object.assign({}, vid, { url: norm(vid.url, 'video') })).filter(vid => vid.url);
     const documentos = this.parseDocumentos(v('we-docs') ? v('we-docs').value : '')
       .map(doc => Object.assign({}, doc, { url: norm(doc.url, 'documento') })).filter(doc => doc.url);
     const mediaOut = {
       coverImage: { src: norm(txt('we-cover'), 'portada'), alt },
-      gallery: galeria
+      gallery: galeria,
+      videos: videos,
+      icons: this.parseIconos(v('we-iconos') ? v('we-iconos').value : '')
     };
     const data = {
       version: txt('we-version'),
@@ -4926,7 +5176,7 @@ const Web = {
       estado_publicacion: txt('we-estado') || 'borrador',
       slug: this.normalizarSlug(txt('we-slug') || txt('we-titulo')),
       titulo: txt('we-titulo'),
-      categoria: txt('we-categoria'),
+      categoria: txt('we-categoria') || this.categoriaSugerida(null, tipo),
       estado_publico: txt('we-estado-publico'),
       extracto: txt('we-extracto'),
       contenido_html: v('we-contenido') ? v('we-contenido').value : '',
@@ -4979,6 +5229,14 @@ const Web = {
     const datos = this._leerFormEvento();
     const ignorados = this._mediaIgnorados;
     if (!datos.titulo) { this._snack('Falta el título', 'warning'); fin(); return; }
+    if (datos.tipo === 'evento' && !String((datos.media && datos.media.coverImage && datos.media.coverImage.src) || '').trim()) {
+      this._snack('Añade una portada. Es obligatoria para publicar un evento.', 'warning');
+      this.irCampo('we-cover');
+      const card = document.querySelector('form[data-submit="saveWebEvento"] .web-cover-card');
+      if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+      fin();
+      return;
+    }
     const check = this._validarEvento(datos.event);
     if (!check.ok) {
       this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
@@ -5733,11 +5991,32 @@ const Web = {
   },
 
   onChangeTipo(valor) {
+    const esHistoria = valor === 'historia';
     const vol = document.getElementById('we-voluntariado-details');
-    if (!vol) return;
-    vol.style.display = valor === 'historia' ? 'none' : '';
-    const navItem = document.querySelector('#form-body .web-form-nav-item[data-arg0="we-voluntariado-details"]');
-    if (navItem) navItem.hidden = valor === 'historia';
+    if (vol) vol.style.display = esHistoria ? 'none' : '';
+    const navVol = document.querySelector('#form-body .web-form-nav-item[data-arg0="we-voluntariado-details"]');
+    if (navVol) navVol.hidden = esHistoria;
+    const ev = document.getElementById('we-event-details');
+    if (ev) ev.style.display = esHistoria ? 'none' : '';
+    const navEv = document.querySelector('#form-body .web-form-nav-item[data-arg0="we-event-details"]');
+    if (navEv) navEv.hidden = esHistoria;
+    const form = document.querySelector('form[data-submit="saveWebEvento"]');
+    if (form && typeof form.setAttribute === 'function') form.setAttribute('data-cover-required', esHistoria ? '0' : '1');
+    const buscar = (sel) => (form && typeof form.querySelector === 'function') ? form.querySelector(sel) : null;
+    const tituloPortada = buscar('.web-cover-title');
+    if (tituloPortada) tituloPortada.textContent = esHistoria ? 'Portada' : 'Portada *';
+    const cardPortada = buscar('.web-cover-card');
+    if (cardPortada) cardPortada.setAttribute('data-required', esHistoria ? '0' : '1');
+    const ayudaPortada = buscar('.web-cover-help');
+    if (ayudaPortada) {
+      const obligatoria = 'Obligatoria. Es la imagen que se ve al compartir el evento.';
+      if (esHistoria && ayudaPortada.textContent.indexOf('Obligatoria.') === 0) {
+        ayudaPortada.textContent = 'Opcional. Es la imagen que se ve al compartir la historia.';
+      } else if (!esHistoria && ayudaPortada.textContent.indexOf('Opcional.') === 0) {
+        ayudaPortada.textContent = obligatoria;
+      }
+    }
+    if (form) this._actualizarEstadosSecciones(form);
   }
 };
 

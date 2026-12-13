@@ -719,7 +719,7 @@ const Publico = {
         plantilla: n.plantilla || 'ficha',
         bloques,
         orden: Array.isArray(orden) ? orden : [],
-        videoModo: n.videoModo === 'embed' ? 'embed' : 'enlace',
+        videoModo: n.videoModo === 'enlace' ? 'enlace' : 'embed',
         mostrarLectura: n.mostrarLectura !== false
       };
       // Solo se copian los campos que la ficha define: su ausencia hereda la base.
@@ -752,7 +752,7 @@ const Publico = {
       plantilla,
       bloques,
       orden,
-      videoModo: String(f.videoModo || '').toLowerCase() === 'embed' ? 'embed' : 'enlace',
+      videoModo: String(f.videoModo || '').toLowerCase() === 'enlace' ? 'enlace' : 'embed',
       mostrarLectura: !(f.mostrarLectura === false || f.mostrarLectura === 'false')
     };
     ['icons', 'gallery', 'videos', 'tags'].forEach(k => { if (Array.isArray(f[k])) out[k] = f[k]; });
@@ -777,7 +777,7 @@ const Publico = {
     const b = (cfg && cfg.bloques) || { datos: true, etiquetas: true, contenido: true, galeria: true, videos: true, fichaAnimal: true, cta: true };
     const mostrarLectura = cfg ? cfg.mostrarLectura : true;
     const plantilla = (cfg && cfg.plantilla) || 'ficha';
-    const videoModo = (cfg && cfg.videoModo) || 'enlace';
+    const videoModo = (cfg && cfg.videoModo) || 'embed';
     const orden = (cfg && Array.isArray(cfg.orden) && cfg.orden.length)
       ? cfg.orden
       : ['datos', 'etiquetas', 'contenido', 'galeria', 'videos', 'fichaAnimal', 'cta'];

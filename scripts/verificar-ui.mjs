@@ -131,6 +131,77 @@ async function probarRoles(browser) {
 
 // --- Auditoría --------------------------------------------------------------
 
+function medirContraste(tema) {
+  document.documentElement.setAttribute('data-theme', tema === 'dark' ? 'dark' : 'light');
+  document.documentElement.style.colorScheme = tema === 'dark' ? 'dark' : 'light';
+  void (document.body && document.body.offsetHeight);
+  function parseColor(str) {
+    str = String(str || '').trim();
+    let m = str.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      const p = m[1].split(',').map(x => x.trim());
+      return { r: Number(p[0]) || 0, g: Number(p[1]) || 0, b: Number(p[2]) || 0, a: p[3] === undefined ? 1 : Number(p[3]) };
+    }
+    m = str.match(/^#([0-9a-f]{3,8})$/i);
+    if (m) {
+      let h = m[1];
+      if (h.length === 3) h = h.split('').map(c => c + c).join('');
+      const n = parseInt(h.slice(0, 6), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1 };
+    }
+    return null;
+  }
+  function lum(c) {
+    const ch = [c.r, c.g, c.b].map(v => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+  function bgDe(el) {
+    let node = el;
+    while (node && node !== document.documentElement) {
+      const cs = getComputedStyle(node);
+      const p = parseColor(cs.backgroundColor);
+      // Los fondos con gradiente devuelven backgroundColor transparente: se
+      // omiten para no dar falsos positivos.
+      if (p && p.a > 0.05) { p.css = cs.backgroundColor; return p; }
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+      node = node.parentElement;
+    }
+    const p = parseColor(getComputedStyle(document.body).backgroundColor);
+    if (p) { p.css = getComputedStyle(document.body).backgroundColor; return p; }
+    return { r: 255, g: 255, b: 255, a: 1, css: '#fff' };
+  }
+  const root = document.getElementById('dashboard-view');
+  if (!root) return [];
+  const fallos = [];
+  for (const el of root.querySelectorAll('*')) {
+    let texto = '';
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { texto = n.textContent.trim(); break; }
+    if (!texto) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    if (el.classList && el.classList.contains('sr-only')) continue;
+    const fg = parseColor(cs.color);
+    const bg = bgDe(el);
+    if (!fg || !bg) continue;
+    if (!bg) continue;
+    const l1 = lum(fg), l2 = lum(bg);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const size = parseFloat(cs.fontSize);
+    const bold = parseInt(cs.fontWeight, 10) >= 700 || cs.fontWeight === 'bold';
+    const grande = size >= 18 || (size >= 14 && bold);
+    const umbral = grande ? 3 : 4.5;
+    if (ratio < umbral - 0.02) {
+      const par = el.parentElement;
+      fallos.push({ t: texto.slice(0, 20), r: ratio.toFixed(2), u: umbral, el: el.tagName + (el.className ? '.' + String(el.className).split(' ').join('.') : ''), bg: (bg && bg.css) || '', fg: cs.color, par: par ? par.tagName + (par.className ? '.' + String(par.className).split(' ').join('.') : '') : '' });
+      if (fallos.length >= 6) break;
+    }
+  }
+  return fallos;
+}
+
 function medir({ minToque, minTexto }) {
   const visible = (el) => {
     const r = el.getBoundingClientRect();
@@ -146,7 +217,7 @@ function medir({ minToque, minTexto }) {
     .map((el) => ({ px: parseFloat(getComputedStyle(el).fontSize), t: el.textContent.trim().slice(0, 18) }))
     .filter((x) => x.px < minTexto);
   const controles = [...raiz.querySelectorAll('a[href],button,input,select,textarea,[role="button"],[tabindex="0"]')]
-    .filter((el) => el.type !== 'hidden' && !el.closest('.sr-only') && !el.classList.contains('skip-link') && visible(el))
+    .filter((el) => el.namespaceURI !== 'http://www.w3.org/2000/svg' && el.type !== 'hidden' && !el.closest('.sr-only') && !el.classList.contains('skip-link') && visible(el))
     .map((el) => {
       const r = el.getBoundingClientRect();
       return { w: Math.round(r.width), h: Math.round(r.height), s: el.tagName.toLowerCase() + '.' + (String(el.className || '').split(' ')[0] || '') };
@@ -165,14 +236,30 @@ async function auditar(browser) {
     for (const ruta of RUTAS) {
       errores.length = 0;
       await pagina.evaluate((r) => { location.hash = r; }, ruta);
-      await pagina.waitForTimeout(1500);
+      await pagina.waitForTimeout(3000);
       const m = await pagina.evaluate(medir, { minToque: MIN_TOQUE, minTexto: MIN_TEXTO }).catch(() => null);
+      // Contraste WCAG AA en claro y oscuro.
+      const contrasteFallos = [];
+      for (const tema of ['light', 'dark']) {
+        await pagina.waitForTimeout(1500);
+        const cf = await pagina.evaluate(medirContraste, tema).catch(() => []);
+        if (Array.isArray(cf) && cf.length) contrasteFallos.push({ tema, items: cf });
+      }
+
+      const dbg7 = await pagina.evaluate(() => {
+        const el = document.querySelector('.filter-row .btn-outline-green');
+        if (!el) return 'none';
+        return { theme: document.documentElement.getAttribute('data-theme'), color: getComputedStyle(el).color, matchesDark: el.matches('html[data-theme="dark"] .btn-outline-green'), matchesLight: el.matches('html[data-theme="light"] .btn-outline-green') };
+      });
+      if (dbg7 && dbg7 !== 'none') console.log('DEBUG dbg7:', JSON.stringify(dbg7));
+      await pagina.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.style.colorScheme = 'light'; }).catch(() => {});
       const detalle = [];
       if (!m) detalle.push('sin contenido');
       if (m && m.overflow > 1) detalle.push(`desborde ${m.overflow}px`);
       if (m && m.texto.length) detalle.push('texto <' + MIN_TEXTO + 'px: ' + m.texto.slice(0, 3).map((x) => x.px + 'px «' + x.t + '»').join(', '));
       if (m && m.controles.length) detalle.push('controles <' + MIN_TOQUE + 'px: ' + m.controles.slice(0, 3).map((x) => x.s + ' ' + x.w + '×' + x.h).join(', '));
       if (errores.length) detalle.push('consola: ' + errores.slice(0, 2).join(' | '));
+      if (contrasteFallos.length) detalle.push('contraste AA: ' + contrasteFallos.map(c => c.tema + ' ' + c.items.slice(0, 2).map(x => x.r + ' ' + x.t + '(' + x.el + ' par=' + x.par + ' fg=' + x.fg + ' bg=' + x.bg + ')').join(', ')).join(' | '));
       detalle.length ? fallo(`${ancho.nombre} ${ruta} · ${detalle.join('; ')}`) : ok(`${ancho.nombre} ${ruta}`);
     }
     await contexto.close();

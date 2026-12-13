@@ -420,6 +420,9 @@ const API = {
   async validarCursoVoluntario(id) { return this._post('voluntarios-validar-curso', { id }); },
   async validarCompromisoVoluntario(id) { return this._post('voluntarios-validar-compromiso', { id }); },
   async solicitarDocumentoVoluntario(id, tipo) { return this._post('voluntarios-solicitar-documento', { id, tipo }); },
+  // Reabre el compromiso de una ficha ACTIVA: archiva el documento, desactiva
+  // el alta y genera un enlace nuevo. Después hay que validar el documento.
+  async reabrirCompromisoVoluntario(id, motivo) { return this._post('voluntarios-reabrir-compromiso', { id, motivo: motivo || '' }); },
   // Subida manual desde el gestor (documento recibido por email/WhatsApp).
   // Se guarda privado en Drive y deja la ficha pendiente de validación.
   async subirDocumentoVoluntarioGestor(id, tipo, base64, nombre, mimeType) {
@@ -485,6 +488,7 @@ const API = {
   async createDocumento(data) { return this._post('documentos', data); },
   // Archivo privado (documento del animal o factura): `origen` = documento | gasto.
   async getDocumentoArchivo(origen, id, tipo) { return this._get('documento-archivo', tipo ? { origen, id, tipo } : { origen, id }); },
+  async getDocumentoArchivoInfo(origen, id, tipo) { return this._get('documento-archivo', { origen, id, tipo, info: '1' }); },
   async uploadDocumento(base64, nombre, mimeType, tipo, animalId, animalNombre) {
     // Validacion de tamano en frontend (max 5MB aprox. -> ~6.800.000 chars base64)
     if (base64 && base64.length > 6800000) {

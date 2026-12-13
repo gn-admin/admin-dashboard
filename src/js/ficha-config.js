@@ -152,7 +152,7 @@
       plantilla,
       bloques: normalizarBloques(f.bloques),
       orden: normalizarOrden(f.orden),
-      videoModo: VIDEO_MODOS.includes(modoRaw) ? modoRaw : 'enlace',
+      videoModo: VIDEO_MODOS.includes(modoRaw) ? modoRaw : 'embed',
       mostrarLectura: bool(f.mostrarLectura, true)
     };
 

@@ -407,6 +407,8 @@ a:hover { color: var(--pub-primary-dark); }
   border-radius: 16px; border: 1px solid var(--pub-border);
   background: linear-gradient(135deg, #10331f 0%, #1d5a33 55%, #0f5f31 100%);
 }
+.pub-embed[data-video-provider="tiktok"] { aspect-ratio: 9 / 16; max-width: 380px; margin-inline: auto; }
+.pub-embed[data-video-provider="instagram"] { aspect-ratio: 4 / 5; max-width: 480px; margin-inline: auto; }
 .pub-embed-play {
   position: absolute; inset: 0; width: 100%; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem;
