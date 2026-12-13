@@ -135,6 +135,8 @@ const backendConfig = `var CONFIG = {
   FIREBASE_API_KEY: '${env('FIREBASE_API_KEY')}',
   ALLOWED_ORIGINS: ${env('APPS_SCRIPT_ALLOWED_ORIGINS', '["https://tusuario.github.io","http://localhost:8080","http://localhost:3000"]')},
   RATE_LIMIT: 100,
+  // Fecha a partir de la cual se cargan respuestas/procesos (YYYY-MM-DD).
+  ENCUESTAS_DESDE_FECHA: '${env('ENCUESTAS_DESDE_FECHA', '2026-11-15')}',
   REQUIRE_EMAIL_VERIFIED: ${env('APPS_SCRIPT_REQUIRE_EMAIL_VERIFIED', 'false') === 'true' ? 'true' : 'false'},
   ALLOW_ORIGIN_EMPTY: ${env('APPS_SCRIPT_ALLOW_ORIGIN_EMPTY', 'false') === 'true' ? 'true' : 'false'},
   // DRIVE_ANIMALES_FOLDER_ID: base para fichas de animales (una subcarpeta por animal).

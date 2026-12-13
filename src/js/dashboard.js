@@ -2,7 +2,7 @@ var CropUtils = (typeof module !== 'undefined' && module.exports)
   ? require('./crop-utils.js')
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
 
-const ENCUESTAS_DESDE_FECHA = '2026-11-28';
+const ENCUESTAS_DESDE_FECHA = '2026-11-15';
 
 const Dashboard = {
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
@@ -1510,6 +1510,7 @@ const Dashboard = {
         return Array.isArray(this.animales) ? this.animales : [];
       }
       const datos = (res && (res.data !== undefined)) ? res.data : (Array.isArray(res) ? res : []);
+      if (res && res.desde) this.ENCUESTAS_DESDE_FECHA = res.desde;
       const out = this._aplicarLista(key, datos);
       if (key === 'animales' && res && res.version) this._animalesVersion = res.version;
       return out;
@@ -12514,7 +12515,7 @@ const Dashboard = {
     const fases = this._fasesAdopcion();
     const colores = ['#9aa0a6', '#3498db', '#8b5cf6', '#f39c12', '#0ea5e9', '#1FC95B', '#0A431E'];
     const stages = fases.map((f, i) => [f, activos.filter(p => p.fase === f).length, colores[i] || '#9aa0a6']);
-    const serie = this._seriePorFecha(all, p => p.fecha);
+    const serie = this._seriePorFecha(all, p => p.fecha, this._encuestasDesdeFecha());
     const totalSerie = serie.reduce((n, b) => n + b.count, 0);
     const mes = this._cuentaMes(all, p => p.fecha);
     const avisos = this._adopcionAvisos(4);
@@ -12562,13 +12563,13 @@ const Dashboard = {
           <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.ban}</span><span class="dash-delta flat">cerrados</span></span>
           <span class="dash-kpi-value">${anulados.length}</span>
           <span class="dash-kpi-label">Procesos anulados</span>
-          <span class="dash-kpi-foot">${totalSerie} procesos en 12 meses</span>
+          <span class="dash-kpi-foot">${totalSerie} procesos en el período</span>
         </div>
       </div>
       <div class="dash-grid">
         <section class="dash-panel dash-panel--wide">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Altas de procesos</h3><p class="dash-panel-sub">Últimos 12 meses</p></div><span class="dash-panel-total">${totalSerie}<small>procesos</small></span></header>
-          <div class="dash-chart">${this._chartSvg(serie, { unit: 'proceso', plural: 'procesos', label: 'Procesos de adopción iniciados en los últimos 12 meses' })}</div>
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Altas de procesos</h3><p class="dash-panel-sub">${serie.length ? (serie[0].label + ' – ' + serie[serie.length - 1].label) : 'Últimos 12 meses'}</p></div><span class="dash-panel-total">${totalSerie}<small>procesos</small></span></header>
+          <div class="dash-chart">${this._chartSvg(serie, { unit: 'proceso', plural: 'procesos', label: 'Procesos de adopción iniciados en el período' })}</div>
         </section>
         <section class="dash-panel">
           <header class="dash-panel-head"><div><h3 class="dash-panel-title">Procesos activos por fase</h3><p class="dash-panel-sub">${activos.length} en curso</p></div></header>
@@ -20090,7 +20091,7 @@ if (typeof document !== 'undefined') {
   });
 }
 
-Dashboard.ENCUESTAS_DESDE_FECHA = '2026-11-28';
+Dashboard.ENCUESTAS_DESDE_FECHA = '2026-11-15';
 Dashboard._encuestasDesde = '2026-11-28';
 
 if (typeof module !== 'undefined' && module.exports) {
