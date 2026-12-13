@@ -188,7 +188,8 @@ const API = {
     const token = await Auth.getIdToken();
     const qs = new URLSearchParams({ endpoint, ...params, token }).toString();
     const auth = this._authHeaders(token);
-    const opts = Object.assign({}, opciones, Object.keys(auth).length ? { headers: auth } : {});
+    // Sin caché: tras una subida pública, la lista del gestor debe reflejarla.
+    const opts = Object.assign({ cache: 'no-store' }, opciones, Object.keys(auth).length ? { headers: auth } : {});
     const res = await this._fetch(`${CONFIG.apiUrl}?${qs}`, opts);
     return this._resultado(res);
   },

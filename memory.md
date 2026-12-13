@@ -1260,3 +1260,17 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Simplificación:** se eliminó el guardia redundante `if (v)` en `Dashboard.reabrirCompromisoVoluntario` (la ficha ya se ha comprobado) y se mantuvo la limpieza completa del compromiso en frontend para que coincida con el backend (`compromiso_aceptado_at` incluido).
 - **Comprobaciones:** el botón solo aparece en fichas `ACTIVO`; el backend rechaza cualquier otro estado con 409; el documento anterior se archiva únicamente después de guardar la ficha (si `actualizar` falla, no se archiva); la ruta queda en el permiso de escritura de voluntariado, reservando el borrado a admin.
 - **Verificación:** pruebas enfocadas 143/143 y `npm test` **2074 pasan, 0 fallan** (6 omitidas). Sin commit, push ni despliegue; `Code.gs` y `Voluntarios.gs` solo en local.
+
+## 2026-12-13 — Documentos y acciones de la ficha de voluntariado
+
+- **Curso reabrible:** `voluntarios-solicitar-documento` admite pedir de nuevo el curso también en `PENDIENTE_COMPROMISO` y `COMPROMISO_PENDIENTE_VALIDACION`. Al reabrirlo se archivan el curso y el compromiso, se limpian sus fechas y la ficha vuelve a `PENDIENTE_CURSO`; así no queda un compromiso huérfano ni un enlace que no puede subir. La sustitución manual, en cambio, solo ofrece el documento de la fase actual; en `ACTIVO` permite sustituir curso y compromiso sin desactivar la ficha.
+- **Ficha:** el documento de la fase actual mantiene su acción arriba; el documento de la otra fase muestra «Pedir de nuevo» y «Sustituir a mano» junto a su estado (`Validado`, `Pendiente de validación` o `Sin subir`). En `ACTIVO` aparece «Ver carnet y QR» en las acciones principales.
+- **Voluntario:** la página de alta ya no muestra «Fase 1 de 2 / Fase 2 de 2»; usa el nombre del documento. Al enviar el compromiso indica que, si todo está correcto, no tendrá que hacer nada más. Al validar el curso no revela la siguiente fase del gestor.
+- **Verificación:** `npm test` **2078 pasan, 0 fallan** (6 omitidas); `main` `node --test` **83/83**. `CACHE_NAME` en `v810`. Cambios locales; `.gs` sin desplegar.
+
+## 2026-12-13 — Refresco de la ficha tras una subida pública
+
+- **Lista:** al entrar en Voluntariado se fuerza la lectura de `getVoluntarios`; antes se reutilizaba la lista en memoria y una subida hecha desde el enlace público no aparecía hasta recargar.
+- **API:** las lecturas `GET` usan `cache: 'no-store'` para que el navegador no sirva una respuesta antigua de la lista.
+- **Ficha:** se añade «Actualizar» en las acciones. Vuelve a leer la lista y repinta la ficha, incluidos los documentos y su aviso.
+- **Verificación:** pruebas enfocadas 158/158; `npm test` **2078 pasan, 0 fallan** (6 omitidas). `CACHE_NAME` en `v811`. Cambios locales; `.gs` sin desplegar.

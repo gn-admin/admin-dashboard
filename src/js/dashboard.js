@@ -17199,10 +17199,21 @@ const Dashboard = {
 
   _voluntarioPuedeSubirDocumento(estado, tipo) {
     const e = String(estado || '').toUpperCase();
+    // ACTIVO puede sustituir cualquiera de los dos sin dejar de estar activo.
+    if (e === 'ACTIVO') return true;
     if (String(tipo || '').toLowerCase() === 'compromiso') {
       return e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION';
     }
     return e === 'PENDIENTE_CURSO' || e === 'CURSO_PENDIENTE_VALIDACION';
+  },
+
+  _voluntarioPuedePedirDocumento(estado, tipo) {
+    const e = String(estado || '').toUpperCase();
+    if (String(tipo || '').toLowerCase() === 'compromiso') {
+      return e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION';
+    }
+    return e === 'CURSO_PENDIENTE_VALIDACION' ||
+      e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION';
   },
 
   _voluntarioDocumentoResumen(v) {
@@ -17292,7 +17303,9 @@ const Dashboard = {
     this._voluntariosGrupo = grupoPedido;
     if (grupoPedido === 'solicitudes') return this._renderVoluntariosSolicitudes(el, grupoDef);
     if (grupoPedido === 'eventos') return this._renderVoluntarioEventos(el, grupoDef);
-    await this._loadList('voluntarios', () => API.getVoluntarios());
+    // Fuerza la lectura: el voluntario puede haber subido un documento desde
+    // el enlace público y la lista en memoria se quedaría sin ese cambio.
+    await this._loadList('voluntarios', () => API.getVoluntarios(), true);
     const todos = Array.isArray(this.voluntarios) ? this.voluntarios : [];
     const estadoDe = v => String(v.estado || '').toUpperCase();
     const base = grupoDef ? todos.filter(v => grupoDef.estados.indexOf(estadoDe(v)) !== -1) : todos;
@@ -17766,6 +17779,7 @@ const Dashboard = {
       secundarias.push(rechazar);
     }
     if (estado === 'ACTIVO') {
+      if (puedeEditar) principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showCarnetVoluntario" data-arg0="${this._esc(v.id)}" title="Abre el carnet con su QR">${Icons.eye} Ver carnet y QR</button>`);
       secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="reabrirCompromisoVoluntario" data-arg0="${this._esc(v.id)}" title="Archiva el compromiso actual y genera un enlace nuevo para firmarlo">${Icons.refresh} Reabrir compromiso</button>`);
       secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
     }
@@ -17777,16 +17791,24 @@ const Dashboard = {
     if (estado === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showActividadVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.plus} Registrar actividad</button>`);
     const accionesEnlace = this._voluntarioEnlaceAccionesHtml(v);
     if (accionesEnlace) secundarias.push(accionesEnlace);
+    secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="refreshVoluntarioFicha" data-arg0="${this._esc(v.id)}" title="Vuelve a leer la ficha y sus documentos">${Icons.refresh} Actualizar</button>`);
     principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showVoluntarioFormById" data-arg0="${this._esc(v.id)}">${Icons.pencil} Editar</button>`);
     secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteVoluntario" data-arg0="${this._esc(v.id)}">${Icons.trash} Eliminar</button>`);
-    const faseActual = String(v.fase_enlace || '').toLowerCase() === 'compromiso' || estado === 'PENDIENTE_COMPROMISO' || estado === 'COMPROMISO_PENDIENTE_VALIDACION' ? 'compromiso' : 'curso';
     const enlaceSesion = this._ultimoEnlaceVoluntario && String(this._ultimoEnlaceVoluntario.id) === String(v.id)
       ? `<div class="detail-section"><div class="detail-section-title">Enlace de ${this._ultimoEnlaceVoluntario.fase === 'compromiso' ? 'compromiso' : 'curso'}</div><p style="margin-top:0">Generado en esta sesión${this._ultimoEnlaceVoluntario.expira ? `; caduca el ${this._esc(this._fmtFecha(this._ultimoEnlaceVoluntario.expira))}` : ''}.</p><button type="button" class="btn btn-primary btn-sm" data-action="verEnlaceVoluntario" data-arg0="${this._esc(v.id)}">Ver mensaje y enlace</button></div>`
       : '';
+    const faseActual = String(v.fase_enlace || '').toLowerCase() === 'compromiso' || estado === 'PENDIENTE_COMPROMISO' || estado === 'COMPROMISO_PENDIENTE_VALIDACION' ? 'compromiso' : 'curso';
     const doc = (tipo, etiqueta, fileId, subidoEn, validadoEn) => {
       const puedeSubir = puedeEditar && this._voluntarioPuedeSubirDocumento(estado, tipo);
+      const esFaseActual = (tipo === 'compromiso') === (faseActual === 'compromiso');
+      // La acción de la fase actual ya está arriba; aquí se añade para el
+      // documento de la otra fase, para poder reabrirlo sin buscarla.
+      const puedePedir = puedeEditar && !esFaseActual && this._voluntarioPuedePedirDocumento(estado, tipo);
       const subir = puedeSubir
-        ? `<label class="btn btn-outline-green btn-sm" style="margin-top:8px">${Icons.upload} ${fileId ? 'Sustituir a mano' : 'Subir a mano'}<input type="file" accept="application/pdf,image/*" data-change="subirDocumentoVoluntarioManual" data-cpass="el" data-carg0="${this._esc(v.id)}" data-carg1="${tipo}" hidden></label>`
+        ? `<label class="btn btn-outline-green btn-sm">${Icons.upload} ${fileId ? 'Sustituir a mano' : 'Subir a mano'}<input type="file" accept="application/pdf,image/*" data-change="subirDocumentoVoluntarioManual" data-cpass="el" data-carg0="${this._esc(v.id)}" data-carg1="${tipo}" hidden></label>`
+        : '';
+      const pedir = puedePedir
+        ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="${tipo}" title="Archiva este documento y genera un enlace nuevo">${Icons.refresh} Pedir de nuevo</button>`
         : '';
       const abrir = fileId
         ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="voluntario" data-arg1="${this._esc(v.id)}" data-arg2="${tipo}">${Icons.download} Abrir documento</button>`
@@ -17794,9 +17816,10 @@ const Dashboard = {
       const aviso = fileId
         ? `<div class="alert-item warning voluntario-doc-aviso" id="voluntario-doc-aviso-${tipo}" data-vol-doc-id="${this._esc(v.id)}" role="status" aria-live="polite" hidden></div>`
         : '';
+      const estadoDoc = validadoEn ? 'Validado' : (fileId ? 'Pendiente de validación' : 'Sin subir');
       const detalle = fileId
-        ? `<div style="font-size:.8rem;color:var(--gray-500);margin-top:6px">Subido${subidoEn ? ' el ' + this._esc(this._fmtFecha(subidoEn)) : ''} · ${validadoEn ? 'validado el ' + this._esc(this._fmtFecha(validadoEn)) : 'pendiente de validación'}</div>${aviso}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${abrir}${subir}</div>`
-        : `<span style="color:var(--gray-500)">Sin subir</span>${subir ? `<div style="margin-top:8px">${subir}</div>` : ''}`;
+        ? `<div style="font-size:.8rem;color:var(--gray-500);margin-top:6px"><b>${estadoDoc}</b>${subidoEn ? ' · subido el ' + this._esc(this._fmtFecha(subidoEn)) : ''}${validadoEn ? ' · validado el ' + this._esc(this._fmtFecha(validadoEn)) : ''}</div>${aviso}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${abrir}${subir}${pedir}</div>`
+        : `<span style="color:var(--gray-500)">Sin subir</span>${subir || pedir ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${subir}${pedir}</div>` : ''}`;
       const nota = puedeSubir ? '<div style="font-size:.75rem;color:var(--gray-400);margin-top:6px">Si te lo han enviado por email o WhatsApp, puedes subirlo tú.</div>' : '';
       return `<div class="detail-field"><div class="detail-question">${etiqueta}</div><div class="detail-answer">${detalle}${nota}</div></div>`;
     };
@@ -17874,6 +17897,18 @@ const Dashboard = {
       this._setDetailTab(_d, _volPrevTab);
     }
     this._voluntarioRevisarDocumentos(v);
+  },
+
+  async refreshVoluntarioFicha(id) {
+    if (!this._byId(this.voluntarios, id)) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
+    try {
+      await this._loadList('voluntarios', () => API.getVoluntarios(), true);
+    } catch (err) {
+      this._snackErr(err, 'No se pudo actualizar la ficha');
+      return;
+    }
+    this.viewVoluntario(id);
+    this.showSnackbar('Ficha actualizada', 'success');
   },
 
   /** Revisa los PDF ya guardados y avisa si son pequeños o no son válidos. */
@@ -19582,9 +19617,14 @@ const Dashboard = {
     const esCurso = fase === 'curso';
     const etiqueta = esCurso ? 'curso' : 'compromiso';
     const fileId = esCurso ? v.file_id_doc_formacion : v.file_id_doc_compromiso;
-    if (fileId) {
+    const estadoActual = String(v.estado || '').toUpperCase();
+    // Reabrir el curso después de validarlo reinicia también el compromiso.
+    const reiniciaCompromiso = esCurso && (estadoActual === 'PENDIENTE_COMPROMISO' || estadoActual === 'COMPROMISO_PENDIENTE_VALIDACION');
+    if (fileId || reiniciaCompromiso) {
       const ok = await this._confirm(
-        'Se archivará el documento de ' + etiqueta + ' ya subido y se pedirá uno nuevo. La persona no podrá volver a subirlo hasta que reciba el enlace. ¿Continuar?',
+        'Se archivará el documento de ' + etiqueta + ' ya subido y se pedirá uno nuevo. La persona no podrá volver a subirlo hasta que reciba el enlace.' +
+          (reiniciaCompromiso ? ' También se archivará el compromiso y el alta volverá a empezar por el curso.' : '') +
+          ' ¿Continuar?',
         'Pedir de nuevo el ' + etiqueta,
         'Archivar y pedir de nuevo'
       );
@@ -19594,6 +19634,7 @@ const Dashboard = {
     try { res = await API.solicitarDocumentoVoluntario(id, fase); }
     catch (err) { this._snackErr(err, 'No se pudo generar el enlace'); return; }
     const d = (res && res.data) || {};
+    const reinicia = reiniciaCompromiso || !!d.reinicia_compromiso;
     if (v) {
       Object.assign(v, {
         estado: d.estado || (esCurso ? 'PENDIENTE_CURSO' : 'PENDIENTE_COMPROMISO'),
@@ -19601,13 +19642,24 @@ const Dashboard = {
         token_alta: 'activo',
         token_expira_en: d.token_expira_en || ''
       });
-      if (esCurso) Object.assign(v, { url_doc_formacion_firmado: '', file_id_doc_formacion: '', curso_doc_subido_at: '', curso_validado_at: '' });
-      else Object.assign(v, { url_doc_compromiso_firmado: '', file_id_doc_compromiso: '', compromiso_doc_subido_at: '', compromiso_validado_at: '' });
+      if (esCurso) {
+        Object.assign(v, {
+          url_doc_formacion_firmado: '', file_id_doc_formacion: '',
+          curso_doc_subido_at: '', curso_validado_at: '', curso_completado_en: ''
+        });
+        if (reinicia) Object.assign(v, {
+          url_doc_compromiso_firmado: '', file_id_doc_compromiso: '',
+          compromiso_doc_subido_at: '', compromiso_validado_at: '',
+          compromiso_validado_en: '', compromiso_aceptado_at: '', fecha_alta: ''
+        });
+      } else {
+        Object.assign(v, { url_doc_compromiso_firmado: '', file_id_doc_compromiso: '', compromiso_doc_subido_at: '', compromiso_validado_at: '' });
+      }
     }
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
     this.viewVoluntario(id);
     this.showInfoModal('Enlace de ' + etiqueta + ' generado', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', fase));
-    this.showSnackbar(fileId ? 'Documento archivado; enlace nuevo generado' : 'Enlace de ' + etiqueta + ' generado', 'success');
+    this.showSnackbar(reinicia ? 'Curso y compromiso reiniciados; enlace nuevo generado' : (fileId ? 'Documento archivado; enlace nuevo generado' : 'Enlace de ' + etiqueta + ' generado'), 'success');
   },
 
   async subirDocumentoVoluntarioManual(input, id, tipo) {
@@ -19622,9 +19674,10 @@ const Dashboard = {
     if (!esPdf && !esImagen) { this.showSnackbar('Adjunta el documento en PDF o una imagen', 'warning'); return; }
     if (file.size > 5 * 1024 * 1024) { this.showSnackbar('El archivo supera el máximo de 5 MB', 'warning'); return; }
     const actual = fase === 'compromiso' ? v.file_id_doc_compromiso : v.file_id_doc_formacion;
+    const activo = String(v.estado || '').toUpperCase() === 'ACTIVO';
     if (actual) {
       const ok = await this._confirm(
-        'Ya hay un documento de ' + fase + ' subido. ¿Sustituirlo? El anterior se archivará.',
+        'Ya hay un documento de ' + fase + ' subido. ¿Sustituirlo? El anterior se archivará.' + (activo ? ' La ficha seguirá ACTIVA.' : ''),
         'Sustituir documento',
         'Sustituir'
       );
