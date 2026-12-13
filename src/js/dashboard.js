@@ -1723,7 +1723,7 @@ const Dashboard = {
     const faltan = this._faltantesObligatorios(r, surveyId);
     const listaFaltan = faltan.slice(0, 6).map(x => this._esc(x)).join(', ') + (faltan.length > 6 ? ` y ${faltan.length - 6} más` : '');
     const avisoFaltan = faltan.length
-      ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Faltan <b>${faltan.length}</b> ${faltan.length === 1 ? 'campo obligatorio' : 'campos obligatorios'} por rellenar: ${listaFaltan}. Anótalo en la nota si es importante.</span></div>`
+      ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Faltan <b>${faltan.length}</b> ${faltan.length === 1 ? 'campo' : 'campos'} por rellenar: ${listaFaltan}. Anótalo en la nota si es importante.</span></div>`
       : '';
     this.showFormModal('Poner en proceso' + (nombre ? ' · ' + nombre : ''), `
       <form data-submit="guardarEnProceso" data-sarg0="${this._esc(surveyId)}" data-sarg1="${this._esc(responseId)}">
@@ -2315,6 +2315,27 @@ const Dashboard = {
     const btn = modal.querySelector('.modal-box button:not([disabled])');
     if (!btn) return;
     try { btn.focus({ preventScroll: true }); } catch (err) { try { btn.focus(); } catch (e2) {} }
+  },
+
+  _modalTrapFocus(modal) {
+    if (!modal || modal._trapHandler) return;
+    const handler = (ev) => {
+      if (ev.key !== 'Tab') return;
+      const focusables = [...modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(el => el.offsetParent !== null || el === document.activeElement);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    };
+    modal._trapHandler = handler;
+    modal.addEventListener('keydown', handler);
+  },
+  _modalTrapRelease(modal) {
+    if (!modal || !modal._trapHandler) return;
+    modal.removeEventListener('keydown', modal._trapHandler);
+    delete modal._trapHandler;
   },
 
   // Reglas de transicion ficha <-> formulario (puras, testeable).
@@ -5431,7 +5452,7 @@ const Dashboard = {
     // ultima nota (por ejemplo, la de la asignacion).
     const faltanCampos = this._faltantesObligatorios(r, surveyId);
     const avisoFaltantes = e === 'en_proceso' && faltanCampos.length
-      ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Esta solicitud sigue <b>en proceso</b> y tiene <b>${faltanCampos.length}</b> ${faltanCampos.length === 1 ? 'campo obligatorio sin rellenar' : 'campos obligatorios sin rellenar'}. Anótalo en <b>Notas</b> si es importante antes de aprobar.</span></div>`
+      ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Esta solicitud sigue <b>en proceso</b> y tiene <b>${faltanCampos.length}</b> ${faltanCampos.length === 1 ? 'campo sin rellenar' : 'campos sin rellenar'}. Anótalo en <b>Notas</b> si es importante antes de aprobar.</span></div>`
       : '';
     const notasSolicitud = this._notasDe(surveyId + '::' + responseId);
     const ultimaNota = (e === 'en_proceso' || e === 'aprobada') && notasSolicitud.length ? notasSolicitud[notasSolicitud.length - 1] : null;
@@ -5503,8 +5524,7 @@ const Dashboard = {
         const valor = f.value ?? '—';
         const wide = typeof valor === 'string' && (valor.length > 90 || valor.includes('\n'));
         const missing = f.missing === true;
-        const required = f.required === true;
-        return `<div class="detail-field${wide ? ' detail-field--wide' : ''}${missing ? ' detail-field--missing' : ''}"><div class="detail-question">${this._esc(f.label)}${required ? ' <span class="detail-required">Obligatorio</span>' : ''}</div><div class="detail-answer${missing ? ' detail-answer--missing' : ''}">${this._esc(valor)}</div></div>`;
+        return `<div class="detail-field${wide ? ' detail-field--wide' : ''}${missing ? ' detail-field--missing' : ''}"><div class="detail-question">${this._esc(f.label)}</div><div class="detail-answer${missing ? ' detail-answer--missing' : ''}">${this._esc(valor)}</div></div>`;
       }).join('');
       return `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${this._esc(s.title)}</div>${fields}</div>`;
     }).join('');
@@ -5915,6 +5935,7 @@ const Dashboard = {
     this.injectIcons();
     try { if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI(); } catch (e) {}
     this._focusModal(modal);
+    this._modalTrapFocus(modal);
   },
 
   closeFormModal() {
@@ -5923,6 +5944,7 @@ const Dashboard = {
     modal.style.display = 'none';
     const body = document.getElementById('form-body');
     if (body) body.classList.remove('modal-body--form');
+    this._modalTrapRelease(document.getElementById('form-modal'));
     this._modalScrollLock(false);
     this._modalRemove('form-modal');
     this._modalRestoreFocus('form-modal');
@@ -6994,30 +7016,6 @@ const Dashboard = {
       .toLowerCase().replace(/\s+/g, ' ').trim();
   },
 
-  // Normaliza una etiqueta obligatoria y quita puntos suspensivos finales. Una
-  // cabecera de hoja puede venir cortada; el prefijo se compara aparte.
-  _normObligatorio(v) {
-    return this._normCampo(v).replace(/[.:;]+$/, '').replace(/(?:\.\.\.|…)\s*$/, '').trim();
-  },
-
-  // Una cabecera larga puede estar truncada en la hoja. Solo se acepta si la
-  // cabecera es más corta que la pregunta obligatoria y es un prefijo suyo.
-  // Nunca se marca una pregunta opcional más larga que empiece por una
-  // obligatoria, ni una pregunta completa que termina en signo de cierre.
-  _esCampoObligatorio(label, requeridos) {
-    const n = this._normObligatorio(label);
-    if (requeridos.has(n)) return true;
-    if (/[?¿!]$/.test(String(label == null ? '' : label).trim())) return false;
-    let match = null;
-    for (const req of requeridos) {
-      if (n.length >= 30 && n.length < req.length && req.indexOf(n) === 0) {
-        if (match) return false; // prefijo ambiguo: no se marca
-        match = req;
-      }
-    }
-    return !!match;
-  },
-
   _campoVacio(v) {
     return v === undefined || v === null || String(v).trim() === '';
   },
@@ -7028,7 +7026,7 @@ const Dashboard = {
   _faltantesObligatorios(row, sid) {
     const out = [];
     (this._buildSections(row, sid) || []).forEach(sec => {
-      (sec.fields || []).forEach(f => { if (f && f.missing && f.required) out.push(f.label); });
+      (sec.fields || []).forEach(f => { if (f && f.missing) out.push(f.label); });
     });
     return out;
   },
@@ -7036,7 +7034,6 @@ const Dashboard = {
   _buildSections(row, sid) {
     const formatear = v => this._fmtFecha(String(v).replace(/^(-?\d+)\.0+$/, '$1'));
     const datos = row || {};
-    const requeridos = new Set(((this._encuestasObligatorias && this._encuestasObligatorias[sid]) || []).map(x => this._normObligatorio(x)));
     const mapa = (this._encuestasSecciones && this._encuestasSecciones[sid]) || [];
     const indice = new Map();
     const secciones = mapa.map((sec, i) => {
@@ -7061,7 +7058,7 @@ const Dashboard = {
       const field = {
         label: k,
         value: missing ? 'Falta rellenar' : formatear(valor),
-        required: this._esCampoObligatorio(k, requeridos),
+        required: true,
         missing
       };
       // Las cabeceras repetidas llegan como "Ventajas (2)": se mapean por su
@@ -19730,7 +19727,7 @@ const Dashboard = {
     const icono = activo ? (st.dir === 'asc' ? '▲' : '▼') : '⇅';
     const siguiente = activo && st.dir === 'asc' ? 'descendente' : 'ascendente';
     return `<th scope="col" class="th-orden${activo ? ' is-sorted' : ''}" aria-sort="${aria}">`
-      + `<button type="button" class="th-orden-btn" data-action="ordenarTabla" data-arg0="${this._esc(tabla)}" data-arg1="${this._esc(campo)}"`
+      + `<button type="button" class="th-orden-btn" data-action="ordenarTabla" data-arg0="${this._esc(tabla)}" data-arg1="${this._esc(campo)}" data-arg2="${this._esc(etiqueta)}"`
       + ` data-tipo="${this._esc(tipo || 'texto')}" aria-label="${this._esc('Ordenar por ' + etiqueta + ' (' + siguiente + ')')}"`
       + ` title="Ordenar por ${this._esc(etiqueta)}"><span>${this._esc(etiqueta)}</span><span class="th-orden-icono" aria-hidden="true">${icono}</span></button></th>`;
   },
@@ -19749,10 +19746,12 @@ const Dashboard = {
       + `</div>`;
   },
 
-  async ordenarTabla(tabla, campo) {
+  async ordenarTabla(tabla, campo, etiqueta) {
     this._tablaOrdenar(tabla, campo);
     await this._repintarTabla(tabla);
     this._enfocarOrden(tabla, campo);
+    const st = this._tablaOrden(tabla);
+    this._anunciarOrden(tabla, etiqueta || campo, st.dir);
   },
 
   async onTablaOrdenCampo(el, tabla) {
@@ -19763,20 +19762,41 @@ const Dashboard = {
     await this._repintarTabla(tabla);
     const sel = document.getElementById('orden-' + tabla);
     if (sel) { try { sel.focus({ preventScroll: true }); } catch (e) { sel.focus(); } }
+    const etiqueta = el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value;
+    this._anunciarOrden(tabla, etiqueta, st.dir);
   },
 
   async invertirOrdenTabla(tabla) {
     const st = this._tablaOrden(tabla);
     if (!st.campo) return;
+    const nuevoDir = st.dir === 'asc' ? 'desc' : 'asc';
     this._ordenTablas = this._ordenTablas || {};
-    this._ordenTablas[tabla] = { campo: st.campo, dir: st.dir === 'asc' ? 'desc' : 'asc' };
+    this._ordenTablas[tabla] = { campo: st.campo, dir: nuevoDir };
     await this._repintarTabla(tabla);
     this._enfocarOrden(tabla, st.campo);
+    const btn = document.querySelector('[data-action="ordenarTabla"][data-arg0="' + tabla + '"][data-arg1="' + st.campo + '"]');
+    const etiqueta = btn ? (btn.getAttribute('data-arg2') || st.campo) : st.campo;
+    this._anunciarOrden(tabla, etiqueta, nuevoDir);
   },
 
   _enfocarOrden(tabla, campo) {
     const b = document.querySelector('[data-action="ordenarTabla"][data-arg0="' + tabla + '"][data-arg1="' + campo + '"]');
     if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
+  },
+
+  // Región viva que anuncia el cambio de orden para lectores de pantalla.
+  _anunciarOrden(tabla, etiqueta, dir) {
+    let r = document.getElementById('tabla-orden-anuncio');
+    if (!r) {
+      r = document.createElement('div');
+      r.id = 'tabla-orden-anuncio';
+      r.className = 'sr-only';
+      r.setAttribute('aria-live', 'polite');
+      r.setAttribute('aria-atomic', 'true');
+      document.body.appendChild(r);
+    }
+    const direccion = dir === 'desc' ? 'descendente' : 'ascendente';
+    r.textContent = 'Tabla ordenada por ' + (etiqueta || tabla) + ', orden ' + direccion + '.';
   },
 
   async _repintarTabla(tabla) {
