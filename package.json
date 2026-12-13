@@ -10,6 +10,7 @@
     "dev": "npx serve src -p 8080",
     "dev:open": "npx serve src -p 8080 --open",
     "test": "node --test tests/*.test.js",
+    "auditar:ui": "node --env-file-if-exists=.env scripts/verificar-ui.mjs",
     "scrape:milanuncios": "node scripts/scrape-milanuncios.mjs",
     "importar:animales": "node scripts/importar-animales.mjs",
     "reset:datos": "node scripts/reset-datos.mjs",

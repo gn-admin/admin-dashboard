@@ -90,6 +90,8 @@ tests/*
 scripts/*
 !scripts/gen-config.js
 !scripts/prerender-publico.js
+# Comprobaciones de UI en navegador: las usa el workflow auditoria-ui.yml.
+!scripts/verificar-ui.mjs
 
 # Cartel de adopción: código sin IDs ni datos personales (los IDs siguen en
 # Config.gs, que queda fuera). Se versiona para no perderlo.

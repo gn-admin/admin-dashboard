@@ -26,7 +26,11 @@ async renderDonaciones(el) {
   const total = this._totalDonaciones(this.donaciones);
   const mes = this._sumaMes(this.donaciones, d => d.fecha, d => d.importe);
   // La fila de configuración del alta de Teaming no es una donación.
-  const items = (this.donaciones || []).filter(d => !(this._tmEsAlta && this._tmEsAlta(d))).slice().reverse();
+  this._tablaOrden('donaciones', 'fecha', 'desc');
+  const ordenDon = this._tablaOrden('donaciones');
+  const baseDon = (this.donaciones || []).filter(d => !(this._tmEsAlta && this._tmEsAlta(d)));
+  const tipoDon = ordenDon.campo === 'fecha' ? 'fecha' : (ordenDon.campo === 'importe' ? 'num' : 'texto');
+  const items = this._ordenarFilas(baseDon, ordenDon.campo, ordenDon.dir, tipoDon);
   el.innerHTML = `
     <div class="page-list-container">
       ${this._screenHead({
@@ -45,7 +49,7 @@ async renderDonaciones(el) {
       </div>
       ${typeof this._tmPanelHtml === 'function' ? this._tmPanelHtml() : ''}
       <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${items.length} donaciones</span><button type="button" class="btn btn-primary btn-sm" data-action="showDonacionForm">${Icons.plus} Nueva</button></div>
-      <div class="card"><div class="card-body-flush"><table class="data-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Donante</th><th scope="col">Importe</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.length ? items.map(d => `<tr><td data-label="Fecha">${d.fecha ? this._fmtFecha(d.fecha).split(' ')[0] : '—'}</td>      <td data-label="Donante">${this._esc(d.donante || '')}${this._apdEsPago && this._apdEsPago(d) ? ' <span class="apadrinamiento-tag" title="Cuota de apadrinamiento">Apadrinamiento</span>' : ''}${this._tmNormalizar && this._tmNormalizar(d) ? ' <span class="apadrinamiento-tag" title="Liquidación mensual de Teaming">Teaming</span>' : ''}</td><td data-label="Importe">${this._euros(d.importe)} €</td><td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-danger btn-sm" data-action="deleteDonacion" data-arg0="${this._esc(d.id)}" aria-label="Eliminar donación" title="Eliminar">${Icons.trash}</button></td></tr>`).join('') : `<tr><td colspan="4" class="table-empty">Aun no hay donaciones</td></tr>`}</tbody></table></div></div>
+      <div class="card">${this._tablaOrdenMovil('donaciones', [{ campo: 'fecha', etiqueta: 'Fecha' }, { campo: 'donante', etiqueta: 'Donante' }, { campo: 'importe', etiqueta: 'Importe' }])}<div class="card-body-flush"><table class="data-table"><thead><tr>${this._tablaTh('donaciones', 'fecha', 'Fecha', 'fecha')}${this._tablaTh('donaciones', 'donante', 'Donante', 'texto')}${this._tablaTh('donaciones', 'importe', 'Importe', 'num')}<th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.length ? items.map(d => `<tr><td data-label="Fecha">${d.fecha ? this._fmtFecha(d.fecha).split(' ')[0] : '—'}</td>      <td data-label="Donante">${this._esc(d.donante || '')}${this._apdEsPago && this._apdEsPago(d) ? ' <span class="apadrinamiento-tag" title="Cuota de apadrinamiento">Apadrinamiento</span>' : ''}${this._tmNormalizar && this._tmNormalizar(d) ? ' <span class="apadrinamiento-tag" title="Liquidación mensual de Teaming">Teaming</span>' : ''}</td><td data-label="Importe">${this._euros(d.importe)} €</td><td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-danger btn-sm" data-action="deleteDonacion" data-arg0="${this._esc(d.id)}" aria-label="Eliminar donación" title="Eliminar">${Icons.trash}</button></td></tr>`).join('') : `<tr><td colspan="4" class="table-empty">Aun no hay donaciones</td></tr>`}</tbody></table></div></div>
     </div>
     <div class="page-detail-container"></div>`;
 },
@@ -155,7 +159,9 @@ async renderAlmacen(el) {
     this._sinPermisoPage(el); this.injectIcons(); return;
   }
   await this._loadList('inventario', () => API.getInventario());
-  const items = (this.inventario || []).slice().sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || '')));
+  this._tablaOrden('almacen', 'nombre', 'asc');
+  const ordenAlm = this._tablaOrden('almacen');
+  const items = this._ordenarFilas(this.inventario || [], ordenAlm.campo, ordenAlm.dir, ordenAlm.campo === 'cantidad' ? 'num' : 'texto');
   const bajo = items.filter(it => this._bajoStock(it)).length;
   const unidades = items.reduce((n, it) => n + (parseFloat(it.cantidad) || 0), 0);
   const filas = items.map(it => {
@@ -211,7 +217,7 @@ async renderAlmacen(el) {
       </div>
       ${bajo ? `<div class="almacen-aviso" role="status">${Icons.alertTriangle}<div><b>${bajo === 1 ? '1 artículo necesita reposición' : bajo + ' artículos necesitan reposición'}</b><span>Revisa las existencias marcadas como «Bajo mínimo».</span></div></div>` : ''}
       <div class="list-header screen-list-head almacen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${items.length === 1 ? '1 artículo' : items.length + ' artículos'}</span><button type="button" class="btn btn-primary btn-sm" data-action="showInventarioForm">${Icons.plus} Nuevo artículo</button></div>
-      <div class="card almacen-card"><div class="card-body-flush"><table class="data-table almacen-tabla"><thead><tr><th scope="col">Artículo</th><th scope="col">Stock</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.length ? filas : `<tr><td colspan="3" class="table-empty"><div class="almacen-vacio">${Icons.box}<b>Almacén vacío</b><p>Añade el primer artículo para empezar a controlar su stock.</p><button type="button" class="btn btn-primary btn-sm" data-action="showInventarioForm">${Icons.plus} Nuevo artículo</button></div></td></tr>`}</tbody></table></div></div>
+      <div class="card almacen-card">${this._tablaOrdenMovil('almacen', [{ campo: 'nombre', etiqueta: 'Artículo' }, { campo: 'cantidad', etiqueta: 'Stock' }])}<div class="card-body-flush"><table class="data-table almacen-tabla"><thead><tr>${this._tablaTh('almacen', 'nombre', 'Artículo', 'texto')}${this._tablaTh('almacen', 'cantidad', 'Stock', 'num')}<th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.length ? filas : `<tr><td colspan="3" class="table-empty"><div class="almacen-vacio">${Icons.box}<b>Almacén vacío</b><p>Añade el primer artículo para empezar a controlar su stock.</p><button type="button" class="btn btn-primary btn-sm" data-action="showInventarioForm">${Icons.plus} Nuevo artículo</button></div></td></tr>`}</tbody></table></div></div>
     </div>
     <div class="page-detail-container"></div>`;
 },

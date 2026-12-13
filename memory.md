@@ -1190,3 +1190,47 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Limpieza:** proxies duplicados eliminados en `dashboard-web.js`; alias duplicado eliminado en `dashboard.js`; icono simplificado a `Icons.copy`.
 - **Caché:** `CACHE_NAME` subido a `v715`.
 - **Verificación:** `npm run build` correcto; `npm test` **1984 pass, 0 fail** (6 skipped).
+
+## 2026-12-13 — Revisión profunda: correo, UI/UX y pruebas
+
+- **Modo pruebas de correo cerrado del todo:** la confirmación de «contrato firmado» (`handleContratoFirmaGuardar`) era el único `MailApp.sendEmail` fuera de `_conModoPruebasCorreo`; ahora también se redirige a `EMAIL_PRUEBAS_TO`. Una prueba nueva recorre `Code.gs` y `Voluntarios.gs` y exige que **cada** envío use opciones preparadas por el interruptor, así que un envío nuevo sin modo pruebas rompe `npm test`. Estado real comprobado con `email-status`: `modo_pruebas: true`, `pruebas_a: granado92@gmail.com`.
+- **Cierre de modal siempre visible:** la X de `#form-modal` se ocultaba en el arranque (rol provisional «consulta» y la palabra `Form` en `solicitarCerrarFormModal`) y no volvía al resolver el perfil. `aplicarPermisosUI` ahora restaura lo que ocultó en la pasada anterior (`data-perm-hide`/`data-perm-disabled`) y nunca oculta `.modal-close`. Medido: 40×40 px, cierra con clic; consulta sigue sin ver «Nuevo».
+- **Tipografía mínima:** `--text-xs` 0.7rem → 0.75rem y `--text-2xs` 0.6rem → 0.7rem; etiquetas del embudo 10,5 → 11 px, fechas 11 → 11,5 px, títulos de sección del menú 10 → 11 px y etiqueta de la barra inferior 10,5 → 11,5 px. `0.58rem` del subtítulo de fecha en tarjetas de proceso pasa al token.
+- **Revisión medida (Playwright, admin real):** 18 rutas sin desbordamiento horizontal en 1440/834/390/320, una sola `h1` por pantalla, sin imágenes sin `alt`, sin botones sin nombre, sin campos sin etiqueta, sin errores de consola; foco atrapado en el modal (0 fugas en 25 tabs), ESC cierra, fondo bloqueado, foco visible (outline 3 px), búsqueda y estado vacío correctos, gráficos en SVG, y estado de error claro al bloquear el backend.
+- **Verificación:** `npm test` **2043 pruebas, 0 fallos** (6 omitidas). `CACHE_NAME` subido a `v762`.
+
+## 2026-12-13 — Columnas ordenables con aria-sort (donaciones, almacén, actividad y reportes)
+
+- **Cabecera ordenable compartida:** `_tablaTh` pinta el `th` con `aria-sort` (`ascending` / `descending` / `none`), un botón real dentro (teclado y lector de pantalla) y el icono ▲/▼/⇅ junto a la etiqueta. El estado vive por tabla en `_ordenTablas` y `_ordenarFilas` compara texto (sin mayúsculas), número (acepta coma decimal) o fecha real; los valores vacíos van siempre al final.
+- **Tablas:** Donaciones (Fecha, Donante, Importe; por defecto fecha descendente), Almacén (Artículo, Stock; por defecto nombre A-Z), Actividad (Fecha, Usuario, Tipo, Detalle; por defecto fecha descendente) y el registro de Reportes, que tiene su propio estado (`actividad-reportes`) y su propio control, sin ids repetidos.
+- **Móvil:** la cabecera se oculta al apilar las tablas, así que cada tabla muestra una barra «Ordenar por» con selector y botón ascendente/descendente; solo visible por debajo de 768 px. Medido: 320 y 390 px sin desbordamiento, botones de 40 px.
+- **Foco:** tras ordenar, el foco vuelve al mismo botón de la cabecera (0 saltos), así que se puede alternar con el teclado.
+- **Verificación:** `npm test` **2050 pruebas, 0 fallos**; en el panel real se comprobó el cambio de `aria-sort`, el orden de las filas (la más antigua primero al pulsar Fecha) y el selector móvil. `CACHE_NAME` subido a `v763`.
+
+## 2026-12-13 — Limpieza de la ronda de revisión (correo, permisos y tipografía)
+
+- **Correo, un solo punto de envío:** `_enviarCorreo_(opciones)` en `Code.gs` aplica el modo pruebas y reintenta sin `from` si el alias no está verificado; los cuatro envíos (OTP de firma, enlace de firma, confirmación de contrato firmado y envío de contrato) lo usan, así que el interruptor ya no se puede saltar. `Voluntarios.gs` (curso y carnet) llama a `_conModoPruebasCorreo` sin la guarda `typeof` y mantiene el fallo cerrado. El test estático exige que todo `MailApp.sendEmail` de `Code.gs` viva dentro del helper.
+- **Permisos, causa raíz:** la guarda `_perfilPendienteNav()` nunca existió, así que `aplicarPermisosUI` se ejecutaba al arrancar con el rol provisional «consulta» y nada volvía a aplicarlo al llegar el perfil; de ahí la X del formulario oculta para admin. Ahora `pending` es `this._profileResolved !== true`, `init` vuelve a llamar a `aplicarPermisosUI()` al resolver (y al fallar), y lo que se oculta se marca con `data-perm-hide` / `data-perm-disabled` (incluidos los campos deshabilitados) para poder restaurarlo con `_restaurarOcultosPorPermiso()` antes de recalcular. La X de un modal (`modal-close`) nunca se oculta.
+- **Tipografía, tokens únicos:** el `:root` duplicado anulaba `--text-2xs` y `--text-xs`; quedan una sola vez (`0.7rem` y `0.78rem`) y el icono de orden sube a 11 px. No queda texto por debajo de 11 px (solo etiquetas del eje del gráfico a 11 px).
+- **Verificación:** `npm test` **2052 pruebas, 0 fallos**. En el panel: admin con 13 secciones, «Nuevo» y X 40×40; consulta con 2 secciones, sin «Nuevo» y X visible; con el backend bloqueado el perfil se resuelve igual, sin quedarse en el esqueleto de navegación y sin errores de consola. Auditoría de 18 rutas sin desbordamiento. `CACHE_NAME` en `v766`. **Pendiente:** subir `Code.gs` y `Voluntarios.gs` a Apps Script para que el arreglo del correo llegue a producción.
+
+## 2026-12-13 — Señal de scroll en el menú lateral
+
+- **Qué:** cuando el menú no cabe (13 secciones en pantallas de 700-800 px), la última entrada se veía cortada sin pista. Ahora hay un degradado de 26 px en el borde inferior que se enciende solo mientras queda algo por ver.
+- **Cómo:** `.sidebar-nav::after` es un pseudo-elemento `position: sticky; bottom: 0` con `linear-gradient(transparente → var(--surface))` y `pointer-events: none`, así que no tapa clics ni cambia el layout. `Dashboard._senalScrollMenu()` pone `.is-scrollable` en el menú al arrancar, al hacer scroll, al redimensionar y al reaplicar permisos (el alto del menú cambia con el rol). Al llegar al final el degradado desaparece; si todo cabe, nunca aparece.
+- **Verificación:** 1440×800 y 1280×700 con degradado visible y opacidad 0 al llegar al final; 1440×1400 (sin scroll) sin degradado; tema oscuro correcto (usa `--surface`); 390 px en el menú lateral del móvil sin desbordamiento; el clic en la zona del degradado llega a la entrada. `npm test` **2052 pruebas, 0 fallos**. `CACHE_NAME` en `v767`.
+
+## 2026-12-13 — Señal de scroll del menú con la barra colapsada
+
+- **Ajuste:** el degradado baja de 26 a 12 px, por debajo de los 18 px del icono. Antes, con el menú colapsado (barra de 60 px entre 1024 y 1280 px), un icono completamente visible se quedaba a media opacidad si faltaban pocos píxeles. Ahora solo toca filas ya cortadas por el borde.
+- **Medido a 1280×700 (menú de 60 px):** con 26 px ocultos, el icono "Web" queda cortado y difuminado; con 6 px ocultos, su icono está entero y sin degradado. Al llegar al final, opacidad 0 y sin restos; el pie con el avatar y «Cerrar sesión» queda fuera del degradado.
+- **Simplificación:** el estado es una clase `is-scrollable` (antes un atributo con dos valores), quedan dos oyentes (scroll y resize) en vez de tres y desaparecen el `ResizeObserver` y la marca `_senalScroll` en el nodo; `init` y `aplicarPermisosUI` llaman al mismo método.
+- **También comprobado:** 1440×680 en modo extendido (fila «Reportes y actividad» cortada y difuminada), 1440×800 sin scroll (sin degradado) y tema oscuro (usa `--surface`). `npm test` **2052 pruebas, 0 fallos**. `CACHE_NAME` en `v768`.
+
+## 2026-12-13 — Aviso de modo pruebas, prueba de roles y auditoría de UI
+
+- **Aviso del modo pruebas de correo:** chip `#email-pruebas-badge` en la barra superior, con el icono de correo, «Modo pruebas» y el buzón de destino (en móvil solo el texto, con el destino en el `title`). `Dashboard._renderAvisoPruebasCorreo()` lo rellena con `email-status`: si el backend no confirma `modo_pruebas` o la llamada falla, sigue oculto, así que nunca afirma algo falso. Contraste AA verificado y en tema oscuro.
+- **Prueba de roles en navegador:** `npm run probar:ui` entra con admin y con consulta y comprueba rol, secciones del menú (13 frente a 2), «Nuevo» (visible solo para admin), la X del formulario (40×40, nunca oculta), que ESC cierra y que no hay errores de consola. Es el hueco que dejó el fallo de esta ronda: ningún test lo veía.
+- **Auditoría de UI con presupuestos:** `npm run auditar:ui` recorre 13 rutas en 1440 y 390 px y falla con desbordamiento, texto por debajo de 11 px o controles por debajo de 24×24 px (WCAG 2.2). Se validó que detecta: con presupuestos de 44 px/12 px marca las dianas pequeñas de hoy y vuelve a verde al restaurarlos.
+- **CI:** `.github/workflows/auditoria-ui.yml` lanza `--completa` contra el panel publicado a mano y los lunes. No bloquea el deploy; para eso se añadiría el trabajo a `deploy.yml`. Necesita los secretos `GN_TUT_EMAIL_ADMIN`, `GN_TUT_EMAIL_CONSULTA` y `GN_TUT_PASS`; sin ellos avisa y termina en verde.
+- **Verificación:** `npm test` **2054 pruebas, 0 fallos** (dos nuevas del chip). `probar:ui` y `auditar:ui` en verde contra el panel local. `CACHE_NAME` en `v770`.

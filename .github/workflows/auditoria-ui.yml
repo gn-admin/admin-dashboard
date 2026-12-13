@@ -1,0 +1,47 @@
+name: Auditoría UI
+
+# Red permanente para lo que la vista no ve en una revisión manual:
+# desbordes, textos por debajo de 11 px y controles por debajo de 24 px,
+# además de las comprobaciones de rol (admin y consulta).
+#
+# Se lanza a mano y una vez a la semana. No bloquea el deploy: si quieres que
+# lo bloquee, añade este trabajo a deploy.yml con `needs: ui`.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Se audita el panel publicado, así que no hace falta generar config:
+      # el sitio de Pages ya la trae. Las cuentas de prueba van en Secrets.
+      - name: Roles y auditoría del panel publicado
+        env:
+          PROD_URL: ${{ format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          GN_TUT_EMAIL_ADMIN: ${{ secrets.GN_TUT_EMAIL_ADMIN }}
+          GN_TUT_EMAIL_CONSULTA: ${{ secrets.GN_TUT_EMAIL_CONSULTA }}
+          GN_TUT_PASS: ${{ secrets.GN_TUT_PASS }}
+        run: |
+          if [ -z "$GN_TUT_PASS" ]; then
+            echo "::warning::Faltan GN_TUT_EMAIL_ADMIN/GN_TUT_PASS; se omite la auditoría."
+            exit 0
+          fi
+          node scripts/verificar-ui.mjs

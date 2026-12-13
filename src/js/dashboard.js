@@ -33,6 +33,8 @@ const Dashboard = {
     this._renderTopbarAlerts();
     this.injectIcons();
     this._initActionDelegation();
+    this._senalScrollMenu();
+    this._renderAvisoPruebasCorreo();
     this.showLoading();
     // Evitar filtrar menús del rol anterior: ocultar navegación hasta resolver perfil/rol.
     this._profileResolved = false;
@@ -46,6 +48,7 @@ const Dashboard = {
         this._profileResolved = true;
         this._guardarRolCacheado(this._rolActual());
         this.updateUserUI();
+        this.aplicarPermisosUI();
         const actual = (location.hash || '').replace('#', '') || 'dashboard';
         if (!this.puedeAccederPagina(actual)) {
           location.hash = this.primeraPaginaPermitida();
@@ -67,6 +70,7 @@ const Dashboard = {
             this._profileResolved = true;
             this._guardarRolCacheado(this._rolActual());
             this.updateUserUI();
+            this.aplicarPermisosUI();
             const actual = (location.hash || '').replace('#', '') || 'dashboard';
             if (!this.puedeAccederPagina(actual)) location.hash = this.primeraPaginaPermitida();
             else if (typeof App !== 'undefined' && App.currentPage === actual) this.loadPage(actual);
@@ -77,6 +81,7 @@ const Dashboard = {
         }
         this.userProfile = this.userProfile || null;
         this._profileResolved = true;
+        this.aplicarPermisosUI();
         this._snackErr(err, 'No se pudieron cargar los datos iniciales');
         return null;
       }
@@ -724,8 +729,63 @@ const Dashboard = {
     if (bottom) bottom.style.display = on ? '' : 'none';
   },
 
+  // El menú puede no caber (13 secciones en una pantalla baja): el degradado
+  // del borde inferior se enciende mientras quede algo por ver. El menú no se
+  // recrea, así que los oyentes se enganchan una sola vez.
+  _senalScrollMenu() {
+    const nav = document.querySelector('.sidebar-nav');
+    if (!nav) return;
+    const pintar = () => nav.classList.toggle('is-scrollable',
+      nav.scrollHeight - nav.scrollTop - nav.clientHeight > 4);
+    if (!this._senalScrollListo) {
+      this._senalScrollListo = true;
+      nav.addEventListener('scroll', pintar, { passive: true });
+      window.addEventListener('resize', pintar);
+    }
+    pintar();
+  },
+
+  // Lo que ocultó `aplicarPermisosUI` se marca para poder devolverlo: el rol
+  // puede cambiar en la misma pestaña (perfil pendiente → resuelto, otra
+  // cuenta) y sin marca un botón oculto no vuelve nunca.
+
+  _ocultarPorPermiso(el) {
+    if (!el) return;
+    // El botón de cerrar de un modal no depende del módulo: es la salida con
+    // ratón o dedo y nunca se oculta.
+    if (el.classList && el.classList.contains('modal-close')) return;
+    el.setAttribute('data-perm-hide', '1');
+    el.style.display = 'none';
+    el.setAttribute('aria-hidden', 'true');
+    el.setAttribute('tabindex', '-1');
+    if ('disabled' in el) {
+      if (!el.disabled) el.setAttribute('data-perm-disabled', '1');
+      el.disabled = true;
+    }
+  },
+
+  _restaurarOcultosPorPermiso() {
+    // Los formularios de solo lectura no se ocultan: se deshabilitan. Se
+    // restauran aquí también para que un cambio de rol no los deje bloqueados.
+    document.querySelectorAll('[data-perm-hide], [data-perm-disabled]').forEach(el => {
+      if (el.hasAttribute('data-perm-hide')) {
+        el.style.display = '';
+        el.removeAttribute('aria-hidden');
+        el.removeAttribute('tabindex');
+        el.removeAttribute('data-perm-hide');
+      }
+      if (el.hasAttribute('data-perm-disabled')) {
+        el.removeAttribute('data-perm-disabled');
+        el.removeAttribute('aria-readonly');
+        el.disabled = false;
+      }
+    });
+  },
+
   aplicarPermisosUI() {
-    const pending = typeof this._perfilPendienteNav === 'function' && this._perfilPendienteNav();
+    // Hasta que el perfil no llega, el rol no es fiable (por defecto sería
+    // «consulta»): la navegación queda en esqueleto y no se tocan acciones.
+    const pending = this._profileResolved !== true;
     this._setNavSkeleton(pending);
     const puede = (p) => !pending && this.puedeAccederPagina(p);
     const puedeEditMod = (m) => !pending && this.puedeEditar(m);
@@ -781,11 +841,10 @@ const Dashboard = {
       masToggle.style.display = anyMas ? '' : 'none';
     }
 
-    // Ocultar acciones de creaci?n/edici?n/borrado seg?n permisos por m?dulo
+    // Ocultar acciones de creación/edición/borrado según permisos por módulo.
     try {
-      // Mientras el perfil/rol está pendiente, solo se aplica skeleton de navegación.
-      // No ocultar acciones de contenido: no se restauran al resolver y pueden desaparecer (p.ej. admin).
       if (pending) return;
+      this._restaurarOcultosPorPermiso();
       const rol = this._rolActual ? this._rolActual() : 'consulta';
       const hash = String(location.hash || '#dashboard').replace('#','');
       const pageToMod = {
@@ -854,13 +913,7 @@ const Dashboard = {
         showRecordatorioForm: 'reportes', saveRecordatorio: 'reportes', deleteRecordatorio: 'reportes',
         descartar2025: 'reportes'
       };
-      const hideEl = (el) => {
-        if (!el) return;
-        el.style.display = 'none';
-        el.setAttribute('aria-hidden', 'true');
-        el.setAttribute('tabindex', '-1');
-        if ('disabled' in el) el.disabled = true;
-      };
+      const hideEl = (el) => this._ocultarPorPermiso(el);
       const isMutating = (a) => {
         if (!a) return false;
         if (actionToMod[a]) return true;
@@ -895,6 +948,7 @@ const Dashboard = {
           form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(hideEl);
           form.querySelectorAll('input,select,textarea').forEach(inp => {
             if (inp.type === 'hidden') return;
+            if (!inp.disabled) inp.setAttribute('data-perm-disabled', '1');
             inp.disabled = true;
             inp.setAttribute('aria-readonly', 'true');
           });
@@ -922,6 +976,8 @@ const Dashboard = {
         menu.style.display = visibles.length ? '' : 'none';
         if (!visibles.length) menu.removeAttribute('open');
       });
+      // Con los permisos cambian las entradas del menú: recalcular el aviso.
+      this._senalScrollMenu();
     } catch (e) { /* ignore */ }
   },
 
@@ -16446,6 +16502,23 @@ const Dashboard = {
     return err;
   },
 
+  // Señal permanente mientras el backend esté en modo pruebas: los correos no
+  // llegan a los destinatarios reales y no se debe leer un envío como real.
+  async _renderAvisoPruebasCorreo() {
+    const el = document.getElementById('email-pruebas-badge');
+    if (!el) return;
+    const estado = await this._estadoCorreo();
+    const activo = !!(estado && estado.modo_pruebas);
+    el.hidden = !activo;
+    if (!activo) return;
+    const destino = String(estado.pruebas_a || '').trim();
+    el.innerHTML = `${Icons.mail}<span>Modo pruebas</span>`
+      + (destino ? `<span class="email-pruebas-addr">${this._esc(destino)}</span>` : '');
+    el.title = destino
+      ? `Los correos se envían solo a ${destino}, no a los destinatarios reales.`
+      : 'Los correos no salen a los destinatarios reales.';
+  },
+
   _avisoCorreo(estado) {
     if (!estado) return '';
     if (estado.autorizado === false) {
@@ -19598,6 +19671,125 @@ const Dashboard = {
     }
   },
 
+  // ==================== ORDEN DE TABLAS ====================
+  // Estado por tabla: { campo, dir: 'asc' | 'desc' }. La primera llamada fija
+  // el orden por defecto de cada listado; luego manda lo que elija la persona.
+  _tablaOrden(tabla, campoDefecto, dirDefecto) {
+    this._ordenTablas = this._ordenTablas || {};
+    let st = this._ordenTablas[tabla];
+    if (!st && (campoDefecto || dirDefecto)) {
+      st = { campo: campoDefecto || '', dir: dirDefecto || 'asc' };
+      this._ordenTablas[tabla] = st;
+    }
+    return st || { campo: '', dir: 'asc' };
+  },
+
+  _tablaOrdenar(tabla, campo) {
+    if (!tabla || !campo) return;
+    const st = this._tablaOrden(tabla);
+    this._ordenTablas = this._ordenTablas || {};
+    this._ordenTablas[tabla] = { campo, dir: (st.campo === campo && st.dir === 'asc') ? 'desc' : 'asc' };
+  },
+
+  // Devuelve una copia ordenada. `campo` es la clave de la fila o una función;
+  // `tipo` decide la comparación: texto, número o fecha. Los vacíos van al final.
+  _ordenarFilas(rows, campo, dir, tipo) {
+    const lista = Array.isArray(rows) ? rows.slice() : [];
+    if (!campo) return lista;
+    const factor = dir === 'desc' ? -1 : 1;
+    const valor = (fila) => {
+      const v = typeof campo === 'function' ? campo(fila) : (fila ? fila[campo] : '');
+      if (tipo === 'fecha') {
+        if (v == null || String(v).trim() === '') return null;
+        const ts = this._tsFecha ? this._tsFecha(v) : 0;
+        return ts || null;
+      }
+      if (tipo === 'num') {
+        const n = parseFloat(String(v == null ? '' : v).replace(',', '.'));
+        return isNaN(n) ? null : n;
+      }
+      const s = String(v == null ? '' : v).trim().toLocaleLowerCase('es');
+      return s === '' ? null : s;
+    };
+    return lista.sort((a, b) => {
+      const x = valor(a), y = valor(b);
+      if (x === null && y === null) return 0;
+      if (x === null) return 1;
+      if (y === null) return -1;
+      if (x === y) return 0;
+      return (x > y ? 1 : -1) * factor;
+    });
+  },
+
+  // Cabecera ordenable: el botón va dentro del `th` y el estado vive en
+  // `aria-sort` (ascending / descending / none).
+  _tablaTh(tabla, campo, etiqueta, tipo) {
+    const st = this._tablaOrden(tabla);
+    const activo = st.campo === campo;
+    const aria = activo ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+    const icono = activo ? (st.dir === 'asc' ? '▲' : '▼') : '⇅';
+    const siguiente = activo && st.dir === 'asc' ? 'descendente' : 'ascendente';
+    return `<th scope="col" class="th-orden${activo ? ' is-sorted' : ''}" aria-sort="${aria}">`
+      + `<button type="button" class="th-orden-btn" data-action="ordenarTabla" data-arg0="${this._esc(tabla)}" data-arg1="${this._esc(campo)}"`
+      + ` data-tipo="${this._esc(tipo || 'texto')}" aria-label="${this._esc('Ordenar por ' + etiqueta + ' (' + siguiente + ')')}"`
+      + ` title="Ordenar por ${this._esc(etiqueta)}"><span>${this._esc(etiqueta)}</span><span class="th-orden-icono" aria-hidden="true">${icono}</span></button></th>`;
+  },
+
+  // En móvil la cabecera de la tabla se oculta (se apila como tarjetas), así
+  // que el orden se elige aquí. En escritorio esta barra no se muestra.
+  _tablaOrdenMovil(tabla, columnas) {
+    const st = this._tablaOrden(tabla);
+    const campo = st.campo || (columnas[0] && columnas[0].campo) || '';
+    const opciones = (columnas || []).map(c => `<option value="${this._esc(c.campo)}"${c.campo === campo ? ' selected' : ''}>${this._esc(c.etiqueta)}</option>`).join('');
+    const ascendente = st.dir === 'asc';
+    return `<div class="tabla-orden-movil no-print">`
+      + `<label class="tabla-orden-label" for="orden-${this._esc(tabla)}">Ordenar por</label>`
+      + `<select id="orden-${this._esc(tabla)}" data-change="onTablaOrdenCampo" data-cpass="el" data-carg0="${this._esc(tabla)}" aria-label="Ordenar la tabla por">${opciones}</select>`
+      + `<button type="button" class="btn btn-outline-green btn-sm tabla-orden-dir" data-action="invertirOrdenTabla" data-arg0="${this._esc(tabla)}" aria-label="${ascendente ? 'Cambiar a orden descendente' : 'Cambiar a orden ascendente'}">${ascendente ? '↑' : '↓'} ${ascendente ? 'Ascendente' : 'Descendente'}</button>`
+      + `</div>`;
+  },
+
+  async ordenarTabla(tabla, campo) {
+    this._tablaOrdenar(tabla, campo);
+    await this._repintarTabla(tabla);
+    this._enfocarOrden(tabla, campo);
+  },
+
+  async onTablaOrdenCampo(el, tabla) {
+    if (!el || !tabla) return;
+    const st = this._tablaOrden(tabla);
+    this._ordenTablas = this._ordenTablas || {};
+    this._ordenTablas[tabla] = { campo: el.value, dir: st.dir };
+    await this._repintarTabla(tabla);
+    const sel = document.getElementById('orden-' + tabla);
+    if (sel) { try { sel.focus({ preventScroll: true }); } catch (e) { sel.focus(); } }
+  },
+
+  async invertirOrdenTabla(tabla) {
+    const st = this._tablaOrden(tabla);
+    if (!st.campo) return;
+    this._ordenTablas = this._ordenTablas || {};
+    this._ordenTablas[tabla] = { campo: st.campo, dir: st.dir === 'asc' ? 'desc' : 'asc' };
+    await this._repintarTabla(tabla);
+    this._enfocarOrden(tabla, st.campo);
+  },
+
+  _enfocarOrden(tabla, campo) {
+    const b = document.querySelector('[data-action="ordenarTabla"][data-arg0="' + tabla + '"][data-arg1="' + campo + '"]');
+    if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
+  },
+
+  async _repintarTabla(tabla) {
+    if (tabla === 'donaciones') { await this.renderDonaciones(document.getElementById('page-donaciones')); return; }
+    if (tabla === 'almacen') { await this.renderAlmacen(document.getElementById('page-almacen')); return; }
+    if (tabla === 'actividad' || tabla === 'actividad-reportes') {
+      const p = document.getElementById('page-actividad');
+      if (tabla === 'actividad' && p && p.classList.contains('active')) { this.filterActividad(p); return; }
+      const r = document.getElementById('page-reportes');
+      if (tabla === 'actividad-reportes' && r && r.classList.contains('active')) { this.filterActividad(r); return; }
+    }
+  },
+
   // ==================== REPORTES ====================
   async renderReportes(el) {
     // Encuestas, estados, listas y respuestas salen a la vez: las respuestas
@@ -19678,7 +19870,7 @@ const Dashboard = {
           </div>
         </div>
         <div class="list-header"><span class="response-count" aria-live="polite" aria-atomic="true">${(this.actividad||[]).length} registros</span></div>
-        <div class="card-body-flush actividad-tabla" id="actividad-tabla-reportes">${(this.actividad||[]).length ? this._renderActividadTabla([...(this.actividad||[])].sort((a,b)=>{const tv=f=>{const d=Date.parse(String(f||'').replace(' ','T'));return isNaN(d)?0:d;};return tv(b.fecha)-tv(a.fecha);})) : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.activity}</div><h3>Sin actividad registrada</h3><p>Cada alta, cambio de fase, contrato o gasto deja aqui su rastro.</p></div>`}</div>
+        <div class="card-body-flush actividad-tabla" id="actividad-tabla-reportes">${(this.actividad||[]).length ? this._renderActividadTabla(this.actividad, 'actividad-reportes') : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.activity}</div><h3>Sin actividad registrada</h3><p>Cada alta, cambio de fase, contrato o gasto deja aqui su rastro.</p></div>`}</div>
       </div></div>`;
     this._pintarMemoria();
   },

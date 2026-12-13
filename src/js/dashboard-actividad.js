@@ -62,11 +62,34 @@
       <div class="page-detail-container"></div>`;
   },
 
-  _renderActividadTabla(rows) {
+  _renderActividadTabla(rows, tabla) {
+    // `tabla` separa el orden del listado de Actividad del de Reportes: cada
+    // tabla tiene su estado y su propio control (si no, comparten id).
+    const clave = tabla || 'actividad';
     if (!rows.length) {
       return `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.activity}</div><h3>Sin actividad registrada</h3><p>Cada alta, cambio de fase, contrato o gasto deja aqui su rastro. Si acabas de desplegar el backend, vuelve a entrar para cargar el historial.</p></div>`;
     }
-    return `<table class="data-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Tipo</th><th scope="col">Detalle</th></tr></thead><tbody>${rows.map(r => `
+    // Orden de la tabla (por defecto, lo más reciente primero). La fecha se
+    // compara como marca de tiempo y el tipo por su etiqueta visible.
+    const orden = this._tablaOrden(clave, 'fecha', 'desc');
+    const claves = {
+      fecha: r => this._tsFecha(r.fecha) || null,
+      usuario: r => r.usuario || '',
+      tipo: r => this._tipoLogLabel(r.tipo),
+      detalle: r => r.detalle || r.descripcion || ''
+    };
+    const lista = this._ordenarFilas(rows, claves[orden.campo] || claves.fecha, orden.dir, orden.campo === 'fecha' ? 'num' : 'texto');
+    const columnas = [
+      { campo: 'fecha', etiqueta: 'Fecha' },
+      { campo: 'usuario', etiqueta: 'Usuario' },
+      { campo: 'tipo', etiqueta: 'Tipo' },
+      { campo: 'detalle', etiqueta: 'Detalle' }
+    ];
+    const cabecera = this._tablaTh(clave, 'fecha', 'Fecha', 'fecha')
+      + this._tablaTh(clave, 'usuario', 'Usuario', 'texto')
+      + this._tablaTh(clave, 'tipo', 'Tipo', 'texto')
+      + this._tablaTh(clave, 'detalle', 'Detalle', 'texto');
+    return `${this._tablaOrdenMovil(clave, columnas)}<table class="data-table"><thead><tr>${cabecera}</tr></thead><tbody>${lista.map(r => `
       <tr>
         <td data-label="Fecha" style="white-space:nowrap">${this._esc(this._fmtLogFecha(r.fecha))}</td>
         <td data-label="Usuario">${this._esc(r.usuario || '—')}</td>
@@ -88,7 +111,8 @@
     let rows = [...(this.actividad || [])].sort((a, b) => tv(b.fecha) - tv(a.fecha));
     if (t) rows = rows.filter(r => r.tipo === t);
     if (q) rows = rows.filter(r => ((r.usuario || '') + ' ' + (r.detalle || '') + ' ' + (r.descripcion || '') + ' ' + (r.tipo || '')).toLowerCase().includes(q));
-    c.innerHTML = rows.length ? this._renderActividadTabla(rows) : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.search}</div><h3>Sin resultados</h3><p>Prueba con otra palabra o quita el filtro de tipo.</p></div>`;
+    const clave = c.id === 'actividad-tabla-reportes' ? 'actividad-reportes' : 'actividad';
+    c.innerHTML = rows.length ? this._renderActividadTabla(rows, clave) : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.search}</div><h3>Sin resultados</h3><p>Prueba con otra palabra o quita el filtro de tipo.</p></div>`;
     const n = container?.querySelector('.response-count');
     if (n) n.textContent = rows.length + ' registros';
   },
