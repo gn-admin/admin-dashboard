@@ -8133,7 +8133,7 @@ html[data-theme="dark"] .dash-delta.down { color: #fca5a5; }
 }
 
 @media (max-width: 767px) {
-  .animal-filter-details > summary.animal-filter-summary { display: block; }
+  .animal-filter-details > summary.animal-filter-summary { display: block !important; }
 }
 
 .dash-chart-empty {
