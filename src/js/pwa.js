@@ -143,9 +143,30 @@ const Pwa = {
     document.body.classList.remove('pwa-modal-open');
   },
 
+  /**
+   * La version nueva se recarga sola, sin cerrar la app. El SW nuevo toma el
+   * control (skipWaiting) y `controllerchange` dispara la recarga; si en ese
+   * momento hay un formulario abierto o el foco en un campo, se espera a que
+   * la app quede libre o pase a segundo plano para no perder lo escrito.
+   */
   registerSW() {
     if (!('serviceWorker' in navigator)) return;
+    const contenedor = navigator.serviceWorker;
+    this._huboControlador = !!contenedor.controller;
+    contenedor.addEventListener('controllerchange', () => {
+      if (!this._huboControlador) { this._huboControlador = true; return; }
+      this._programarRecarga();
+    });
     navigator.serviceWorker.register('sw.js').then(reg => {
+      this._reg = reg;
+      // Buscar version nueva al volver a la app, cada 15 minutos y una vez
+      // al minuto de abrir. Sin esto, el navegador solo mira en cada visita.
+      const comprobar = () => { try { reg.update(); } catch (e) {} };
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') comprobar();
+      });
+      setTimeout(comprobar, 60 * 1000);
+      this._cada = setInterval(comprobar, 15 * 60 * 1000);
       const check = () => {
         if (reg.waiting || reg.installing) this._updateReady = true;
       };
@@ -156,11 +177,48 @@ const Pwa = {
         sw.addEventListener('statechange', () => {
           if (sw.state === 'installed' && navigator.serviceWorker.controller) {
             this._updateReady = true;
-            this._toast('Hay una version nueva. Cierra y vuelve a abrir la app.', 'warning');
+            this._toast('Version nueva. Se actualiza sola en un momento.', 'warning');
           }
         });
       });
     }).catch(() => {});
+  },
+
+  /** Recarga cuando la version nueva toma el control y no hay trabajo en curso. */
+  _programarRecarga() {
+    if (this._recargando) return;
+    if (this._intentarRecarga()) return;
+    if (this._recargaTimer) return;
+    this._recargaTimer = setInterval(() => { this._intentarRecarga(); }, 3000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this._intentarRecarga();
+    });
+  },
+
+  _intentarRecarga() {
+    if (this._recargando) return true;
+    if (!this._puedeRecargar()) return false;
+    this._recargando = true;
+    if (this._recargaTimer) { clearInterval(this._recargaTimer); this._recargaTimer = null; }
+    this._toast('Actualizando a la version nueva...', 'info');
+    setTimeout(() => { try { location.reload(); } catch (e) {} }, 250);
+    return true;
+  },
+
+  /** Con un formulario abierto o el foco en un campo no se recarga. */
+  _puedeRecargar() {
+    try {
+      if (document.visibilityState === 'hidden') return true;
+      const abierto = Array.from(document.querySelectorAll('.modal-overlay')).some(el => {
+        const estilo = window.getComputedStyle(el);
+        return estilo.display !== 'none' && estilo.visibility !== 'hidden';
+      });
+      if (abierto) return false;
+      const activo = document.activeElement;
+      if (activo && /^(INPUT|TEXTAREA|SELECT)$/.test(String(activo.tagName || ''))) return false;
+      if (activo && activo.isContentEditable) return false;
+      return true;
+    } catch (e) { return false; }
   },
 
   _toast(msg, tipo) {
