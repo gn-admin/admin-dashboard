@@ -20258,6 +20258,9 @@ const Dashboard = {
     const plazas = cupo.plazas === '' || cupo.plazas === undefined || cupo.plazas === null ? null : Number(cupo.plazas);
     const ocupacion = Number(cupo.ocupacion || 0);
     const cupoTexto = plazas === null ? `${ocupacion} (sin límite)` : `${ocupacion} / ${plazas}${cupo.completo ? ' · completo' : ''}`;
+    // Frase propia para la cabecera: no mezcla el número de inscritos con las
+    // plazas ocupadas (los inscritos ya salen en el resumen de la ficha).
+    const ocupacionTxt = `${ocupacion} ${ocupacion === 1 ? 'plaza ocupada' : 'plazas ocupadas'}${plazas === null ? '' : ' de ' + plazas}`;
     const inscritosTxt = `${inscritos} ${inscritos === 1 ? 'inscrito' : 'inscritos'}`;
     const asistieronTxt = `${asistieron} ${asistieron === 1 ? 'asistió' : 'asistieron'}`;
     const lugar = ev.evento && ev.evento.location && ev.evento.location.name ? ev.evento.location.name : '';
@@ -20275,14 +20278,14 @@ const Dashboard = {
       siguiente = {
         tono: 'warn', icono: Icons.alertTriangle, titulo: 'Cupo completo',
         desc: 'Ya no entran más voluntarios con el cupo actual. Registra la asistencia o cierra la convocatoria cuando termine.',
-        meta: `${cupoTexto} · ${inscritosTxt}`,
+        meta: `${ocupacionTxt} · ${inscritosTxt}`,
         acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${id}">${Icons.checkCircle} Cerrar convocatoria</button>` : ''
       };
     } else {
       siguiente = {
         tono: 'info', icono: Icons.calendar, titulo: 'Convocatoria abierta',
         desc: 'Gestiona las preinscripciones y registra quién llega al evento. El cierre conserva la asistencia en el historial.',
-        meta: `${inscritosTxt} · ${cupoTexto}${lugar ? ' · ' + this._esc(lugar) : ''}`,
+        meta: `${ocupacionTxt}${lugar ? ' · ' + this._esc(lugar) : ''}`,
         acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${id}">${Icons.checkCircle} Registrar asistencia</button>` : ''
       };
     }
