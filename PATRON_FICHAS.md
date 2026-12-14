@@ -125,7 +125,7 @@ Comprobar siempre `scrollWidth - clientWidth === 0`.
 | --- | --- | --- |
 | Referencia | Animales, Voluntarios | Validado |
 | 1 | Familias de acogida, Socios | Aplicado y verificado |
-| 2 | Acogidas, Adopciones | Pendiente |
+| 2 | Acogidas, Adopciones | Aplicado y verificado |
 | 3 | Encuestas, Solicitudes de voluntariado | Pendiente |
 | 4 | Eventos, Grupos | Pendiente |
 | 5 | Apadrinamientos, Donaciones, Almacén | Pendiente si tienen ficha |
@@ -145,6 +145,14 @@ si necesitan una o si su modal actual es suficiente.
 - Las acciones peligrosas (baja, rechazo, eliminación) viven en «Más».
 - Verificado a 1440, 820 y 390 px con datos simulados de cada estado. Sin
   desbordamiento horizontal ni errores de consola. `npm test`: 240/240.
+
+### Bloque 2 · Acogidas y Adopciones
+
+- Acogida: cabecera con animal y familia, siguiente paso según contrato, entrega, seguimiento o cierre, y pestañas Resumen/Seguimientos/Datos. El contrato y el animal siguen accesibles desde «Más».
+- Adopción: cabecera con animal y adoptante, siguiente paso tomado de `_faseGuia`, pestañas Resumen/Proceso/Actividad y el contrato, la entrega y la prueba dentro de Proceso. El historial, los seguimientos y las notas viven en Actividad.
+- El stepper pasa a rejilla en tablet y móvil para no obligar a desplazamiento horizontal; en escritorio conserva la fila.
+- Las acciones peligrosas (anular, devolver, cerrar) están en «Más» o en el siguiente paso con confirmación. Las pestañas conservan la sección al repintar la ficha.
+- Verificado a 1440, 820 y 390 px con casos simulados de acogida pendiente, con contrato, activa y finalizada, y de adopción abierta y cerrada. 0 px de desbordamiento y sin errores de consola. `npm test`: 240/240.
 
 ## Peculiaridades por entidad
 

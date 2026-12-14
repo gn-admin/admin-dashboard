@@ -3327,7 +3327,7 @@ const Dashboard = {
     if (!listEl || !detailEl) return;
     const o = opts || {};
     const prevTab = detailEl.classList.contains('active') && detailEl.dataset.detailKey === (detailKey || '')
-      ? (detailEl.querySelector('.tab-btn.active')?.dataset.arg0 || '')
+      ? (detailEl.querySelector('.tab-btn.active, .ficha-tab.active')?.dataset.arg0 || '')
       : '';
     this._withViewTransition(() => {
       listEl.classList.add('hidden');
@@ -13128,65 +13128,168 @@ const Dashboard = {
     const cerrada = this._acogidaCerrada(c);
     const anulada = this._acogidaAnulada(c);
     const finalizada = cerrada && !anulada;
-    this._showDetail(pageId, c.animal || 'Caso de acogida', `
-      <div class="proceso-hero">
-        <div class="proceso-hero-foto">${foto ? `<img src="${this._esc(foto)}" alt="${this._esc(c.animal)}">` : Icons.home}</div>
-        <div class="proceso-hero-info">
-          <div class="proceso-hero-title">${this._esc(c.animal || 'Animal')} <span class="estado-badge ${this._acogidaEstadoCls(c)}">${this._esc(this._acogidaEstadoLabel(c))}</span>${guardado ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}</div>
-          <div class="proceso-hero-sub">${this._esc(c.familia || 'Familia')} &middot; desde ${this._esc(this._fmtFecha(c.inicio))}${c.fin ? ' &middot; hasta ' + this._esc(this._fmtFecha(c.fin)) : ''}</div>
-          <div class="proceso-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
-        </div>
-        <div class="proceso-hero-pct">${pct}%<small>${idx + 1}/${fases.length}</small></div>
-      </div>
-      ${anulada ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Acogida anulada${c.fecha_cierre ? ' el ' + this._fmtFecha(c.fecha_cierre) : ''}${c.motivo_cierre ? ': ' + this._esc(c.motivo_cierre) : ''}. El caso se conserva en el historial y el animal volvió a <b>Disponible</b>.</span></div>` : (finalizada ? `<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span>Acogida finalizada${c.fecha_cierre ? ' el ' + this._fmtFecha(c.fecha_cierre) : ''}. El animal volvió a <b>Disponible</b> y la familia quedó libre.</span></div>` : '')}
-      <div class="detail-actions-wrap">
-        ${!cerrada && c.fase === 'entrega' ? `<button type="button" class="btn btn-primary btn-sm" data-action="showActivarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.checkCircle} Activar acogida</button>` : ''}
-        ${!cerrada ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showCerrarAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.check} Cerrar acogida</button>` : ''}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoAcogida" data-arg0="${this._esc(c.id)}">${guardado ? Icons.checkCircle : Icons.fileText} ${guardado ? 'Ver contrato' : 'Contrato de acogida'}</button>
-          ${a ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(a.id)}">${Icons.paw} Ver ficha del animal</button>` : ''}
-        </div></details>
-      </div>
-      <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
-        <button type="button" class="tab-btn active" role="tab" id="acogida-tab-resumen" aria-controls="acogida-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">Resumen</button>
-        <button type="button" class="tab-btn" role="tab" id="acogida-tab-seguimientos" aria-controls="acogida-panel-seguimientos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="seguimientos">Seguimientos</button>
-        <button type="button" class="tab-btn" role="tab" id="acogida-tab-datos" aria-controls="acogida-panel-datos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="datos">Datos y notas</button>
-      </div>
-      <div class="tab-panel" id="acogida-panel-resumen" role="tabpanel" aria-labelledby="acogida-tab-resumen" data-tab-panel="resumen">
-        <div class="detail-section fase-stepper-card">
-          <div class="fase-stepper-head">
-            <div class="fase-stepper-title"><b>Acogida</b><span>${this._esc(this._faseAcogidaLabel(c.fase))}</span></div>
-            <div class="fase-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
-          </div>
-          ${this._faseStepperHtml(fases.map(f => this._faseAcogidaLabel(f)), this._faseAcogidaLabel(c.fase))}
-        </div>
-        <div class="detail-section detail-section--fields">
-          <div class="detail-section-title">${Icons.home} Animal y familia</div>
-        <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${a ? `<a href="javascript:void(0)" data-action="openAnimalFicha" data-arg0="${this._esc(a.id)}">${this._esc(a.nombre)}</a>` : this._esc(c.animal) || '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Familia</div><div class="detail-answer">${this._esc(c.familia) || '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Ubicación</div><div class="detail-answer">${this._esc((fam && fam.ubicacion) || '') || '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Contacto</div><div class="detail-answer">${this._esc((fam && (fam.telefono || fam.email)) || '') || '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Inicio</div><div class="detail-answer">${this._fmtFecha(c.inicio)}</div></div>
-        <div class="detail-field"><div class="detail-question">Fin</div><div class="detail-answer">${c.fin ? this._fmtFecha(c.fin) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Resultado</div><div class="detail-answer">${this._esc(this._acogidaEstadoLabel(c)) || '—'}</div></div>
-        <div class="detail-field detail-field--wide"><div class="detail-question">Motivo / observaciones de cierre</div><div class="detail-answer">${this._esc(c.motivo_cierre) || '—'}</div></div>
-      </div>
-      </div>
-      <div class="tab-panel" id="acogida-panel-seguimientos" role="tabpanel" aria-labelledby="acogida-tab-seguimientos" data-tab-panel="seguimientos" hidden>
-        <div class="detail-section"><div class="detail-section-title">${Icons.calendar} Seguimientos de acogida · ${this._seguimientosAcogida(c.id).length}</div>
-        ${this._seguimientosAcogida(c.id).length ? this._seguimientosAcogida(c.id).slice().reverse().map(s => `<div class="detail-field"><div class="detail-question">${this._fmtFecha(s.fecha)} · <span class="estado-badge ${s.fase === 'prueba' ? 'en_proceso' : 'pendiente'}">${this._esc(s.fase || 'seguimiento')}</span></div><div class="detail-answer">${this._esc(s.resultado || s.nota || '—')}</div></div>`).join('') : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Sin seguimientos todavía</div></div>`}
-        ${!cerrada ? `<div style="padding:10px 0 0"><button type="button" class="btn btn-primary btn-sm" data-action="showSeguimientoAcogidaForm" data-arg0="${this._esc(c.id)}">${Icons.plus} Nuevo seguimiento</button></div>` : ''}
-        </div>
-      </div>
-      <div class="tab-panel" id="acogida-panel-datos" role="tabpanel" aria-labelledby="acogida-tab-datos" data-tab-panel="datos" hidden>
-        ${this._notasFichaHtml('acogida', c.id, { title: 'Notas del caso' })}
-        <div class="detail-section detail-section--fields">
-          <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer">${this._esc(c.estado) || '—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Fase</div><div class="detail-answer">${this._esc(this._faseAcogidaLabel(c.fase))}</div></div>
-          ${c.notas ? `<div class="detail-field detail-field--wide"><div class="detail-question">Notas antiguas</div><div class="detail-answer">${this._esc(c.notas)}</div></div>` : ''}
-        </div>
-      </div>
-`, detailKey);
+    const activa = this._acogidaActiva(c);
+    const seguimientos = this._seguimientosAcogida(c.id).slice().reverse();
+    const estadoLabel = this._acogidaEstadoLabel(c);
+    const faseLabel = this._faseAcogidaLabel(c.fase);
+    const familiaNombre = c.familia || (fam && fam.nombre) || 'Familia';
+    const animalLink = a
+      ? `<a href="javascript:void(0)" data-action="openAnimalFicha" data-arg0="${this._esc(a.id)}">${this._esc(a.nombre)}</a>`
+      : this._esc(c.animal || '—');
+    const tabBase = 'acogida-' + String(c.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const accion = (name, label, arg0, clase) =>
+      `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" data-action="${name}" data-arg0="${this._esc(arg0 || c.id)}">${label}</button>`;
+
+    const contacto = [];
+    if (fam && fam.email) contacto.push(`<a class="ficha-contact" href="mailto:${this._esc(fam.email)}">${Icons.mail}<span>${this._esc(fam.email)}</span></a>`);
+    if (fam && fam.telefono) contacto.push(`<a class="ficha-contact" href="tel:${this._esc(String(fam.telefono).replace(/[^+\d]/g, ''))}">${Icons.phone}<span>${this._esc(fam.telefono)}</span></a>`);
+    if (fam && fam.ubicacion) contacto.push(`<span class="ficha-contact">${Icons.mapPin}<span>${this._esc(fam.ubicacion)}</span></span>`);
+
+    const chips = [
+      `<span class="ficha-chip">${Icons.home}<span>${this._esc(faseLabel || 'Sin fase')}</span></span>`,
+      c.inicio ? `<span class="ficha-chip">${Icons.calendar}<span>Desde ${this._esc(this._fmtFecha(c.inicio))}</span></span>` : '',
+      guardado ? `<span class="ficha-chip">${Icons.fileText}<span>Contrato guardado</span></span>` : ''
+    ].filter(Boolean).join('');
+
+    const hero = this._fichaHeroHtml({
+      title: c.animal || 'Caso de acogida',
+      media: foto ? `<img src="${this._esc(foto)}" alt="${this._esc(c.animal || 'Animal')}">` : Icons.home,
+      badges: `<span class="estado-badge ${this._acogidaEstadoCls(c)}">${this._esc(estadoLabel)}</span>${guardado ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}`,
+      subtitle: `${this._esc(familiaNombre)} · desde ${this._esc(this._fmtFecha(c.inicio))}${c.fin ? ' · hasta ' + this._esc(this._fmtFecha(c.fin)) : ''}`,
+      contact: contacto.join(''),
+      chips,
+      actions: this._accionesFichaHtml([
+        a ? accion('openAnimalFicha', `${Icons.paw} Ver animal`, a.id) : ''
+      ], [
+        guardado ? accion('showContratoAcogida', `${Icons.fileText} Ver contrato`) : accion('showContratoAcogida', `${Icons.fileText} Preparar contrato`),
+        !cerrada ? accion('showCerrarAcogidaForm', `${Icons.ban} Cerrar caso`, c.id, 'btn-danger') : ''
+      ])
+    });
+
+    let siguiente;
+    if (anulada) {
+      siguiente = {
+        tono: 'muted', icono: Icons.xCircle, titulo: 'Acogida anulada',
+        desc: 'El caso se conserva en el historial y el animal volvió a estar disponible.',
+        meta: c.fecha_cierre ? 'Cerrada el ' + this._esc(this._fmtFecha(c.fecha_cierre)) : '',
+        acciones: a ? accion('openAnimalFicha', `${Icons.paw} Ver ficha del animal`, a.id) : ''
+      };
+    } else if (finalizada) {
+      siguiente = {
+        tono: 'ok', icono: Icons.checkCircle, titulo: 'Acogida finalizada',
+        desc: 'El periodo de acogida terminó. El caso queda en el historial de la familia y del animal.',
+        meta: c.fecha_cierre ? 'Cerrada el ' + this._esc(this._fmtFecha(c.fecha_cierre)) : '',
+        acciones: a ? accion('openAnimalFicha', `${Icons.paw} Ver ficha del animal`, a.id) : ''
+      };
+    } else if (c.fase === 'entrega') {
+      if (!guardado) {
+        siguiente = {
+          tono: 'warn', icono: Icons.fileText, titulo: 'Contrato pendiente',
+          desc: 'Antes de entregar al animal, prepara y guarda el contrato de acogida. Después podrás registrar la entrega.',
+          meta: `Inicio previsto: ${this._esc(this._fmtFecha(c.inicio))}`,
+          acciones: accion('showContratoAcogida', `${Icons.fileText} Preparar contrato`, c.id, 'btn-primary')
+        };
+      } else {
+        siguiente = {
+          tono: 'info', icono: Icons.home, titulo: 'Lista para entregar',
+          desc: 'El contrato está guardado. Registra la fecha de entrega para activar la acogida.',
+          meta: `Inicio previsto: ${this._esc(this._fmtFecha(c.inicio))}`,
+          acciones: accion('showActivarAcogidaForm', `${Icons.checkCircle} Activar acogida`, c.id, 'btn-primary')
+            + accion('showContratoAcogida', `${Icons.fileText} Ver contrato`)
+        };
+      }
+    } else if (activa || c.fase === 'en_casa') {
+      siguiente = {
+        tono: 'ok', icono: Icons.checkCircle, titulo: 'Acogida en curso',
+        desc: 'El animal está con la familia. Registra los seguimientos y cierra el caso cuando termine el periodo.',
+        meta: c.fecha_entrega ? 'Entrega el ' + this._esc(this._fmtFecha(c.fecha_entrega)) : `Desde ${this._esc(this._fmtFecha(c.inicio))}`,
+        acciones: accion('showSeguimientoAcogidaForm', `${Icons.plus} Nuevo seguimiento`, c.id, 'btn-primary')
+          + accion('showCerrarAcogidaForm', `${Icons.check} Cerrar acogida`)
+      };
+    } else {
+      siguiente = {
+        tono: 'info', icono: Icons.info, titulo: 'Caso de acogida',
+        desc: 'Revisa el contrato y el estado del caso antes de continuar.',
+        meta: faseLabel ? 'Fase: ' + this._esc(faseLabel) : '',
+        acciones: !cerrada ? accion('showCerrarAcogidaForm', `${Icons.check} Cerrar acogida`, c.id, 'btn-primary') : ''
+      };
+    }
+    const next = this._fichaNextHtml(siguiente);
+
+    const progreso = `<section class="ficha-card ficha-card--wide">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Progreso de la acogida</h3><p>${this._esc(faseLabel || 'Sin fase')} · ${pct}%</p></div></header>
+      ${this._faseStepperHtml(fases.map(f => this._faseAcogidaLabel(f)), faseLabel)}
+    </section>`;
+
+    const animalFamilia = `<section class="ficha-card">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.home}</span><div class="ficha-card-head-text"><h3>Animal y familia</h3><p>Relación del caso.</p></div></header>
+      <dl class="ficha-data">
+        ${this._fichaDatoHtml('Animal', animalLink)}
+        ${this._fichaDatoHtml('Familia', this._esc(familiaNombre))}
+        ${this._fichaDatoHtml('Ubicación', fam && fam.ubicacion ? this._esc(fam.ubicacion) : '')}
+        ${this._fichaDatoHtml('Teléfono', fam && fam.telefono ? this._esc(fam.telefono) : '')}
+        ${this._fichaDatoHtml('Email', fam && fam.email ? `<a href="mailto:${this._esc(fam.email)}">${this._esc(fam.email)}</a>` : '', { wide: true })}
+      </dl>
+    </section>`;
+
+    const fechas = `<section class="ficha-card">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.calendar}</span><div class="ficha-card-head-text"><h3>Fechas y resultado</h3><p>Trazabilidad del caso.</p></div></header>
+      <dl class="ficha-data">
+        ${this._fichaDatoHtml('Inicio', c.inicio ? this._esc(this._fmtFecha(c.inicio)) : '')}
+        ${this._fichaDatoHtml('Entrega', c.fecha_entrega ? this._esc(this._fmtFecha(c.fecha_entrega)) : '')}
+        ${this._fichaDatoHtml('Fin', c.fin ? this._esc(this._fmtFecha(c.fin)) : '')}
+        ${this._fichaDatoHtml('Estado', `<span class="estado-badge ${this._acogidaEstadoCls(c)}">${this._esc(estadoLabel)}</span>`)}
+        ${this._fichaDatoHtml('Cierre', c.fecha_cierre ? this._esc(this._fmtFecha(c.fecha_cierre)) : '')}
+        ${this._fichaDatoHtml('Motivo de cierre', c.motivo_cierre ? this._esc(c.motivo_cierre) : '', { wide: true })}
+      </dl>
+    </section>`;
+
+    const contratoCard = `<section class="ficha-card ficha-card--wide">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.fileText}</span><div class="ficha-card-head-text"><h3>Contrato de acogida</h3><p>Documento de entrega y condiciones del caso.</p></div></header>
+      <p class="ficha-card-note">${guardado ? 'Contrato guardado. Puedes revisarlo o descargarlo.' : 'Todavía no hay un contrato guardado para este caso.'}</p>
+      <div class="ficha-card-actions">${accion('showContratoAcogida', guardado ? `${Icons.eye} Ver contrato` : `${Icons.fileText} Preparar contrato`)}</div>
+    </section>`;
+
+    const resumen = `<div class="tab-panel" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
+      <div class="ficha-grid">${progreso}${animalFamilia}${fechas}${contratoCard}</div>
+    </div>`;
+
+    const seguimientosHtml = seguimientos.length
+      ? `<div class="ficha-list">${seguimientos.map(s => {
+          const fase = s.fase === 'prueba' ? 'Prueba' : 'Seguimiento';
+          const badge = s.fase === 'prueba' ? 'en_proceso' : 'pendiente';
+          return `<div class="ficha-row"><div class="ficha-row-main"><p class="ficha-row-title">${this._esc(this._fmtFecha(s.fecha))} <span class="estado-badge ${badge}">${this._esc(fase)}</span></p><p class="ficha-row-meta">${this._esc(s.resultado || s.nota || 'Sin observaciones')}</p></div></div>`;
+        }).join('')}</div>`
+      : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.calendar}</span><h3>Sin seguimientos</h3><p>Registra la adaptación y las incidencias del caso.</p></div>`;
+    const puedeSeguimiento = !cerrada && (activa || !!c.fecha_entrega);
+    const seguimientosPanel = `<div class="tab-panel" id="${tabBase}-panel-seguimientos" role="tabpanel" aria-labelledby="${tabBase}-tab-seguimientos" data-tab-panel="seguimientos" hidden>
+      <section class="ficha-card">
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.calendar}</span><div class="ficha-card-head-text"><h3>Seguimientos de acogida</h3><p>${seguimientos.length} ${seguimientos.length === 1 ? 'registro' : 'registros'}.</p></div></header>
+        ${seguimientosHtml}
+        ${puedeSeguimiento ? `<div class="ficha-card-actions">${accion('showSeguimientoAcogidaForm', `${Icons.plus} Nuevo seguimiento`)}</div>` : ''}
+      </section>
+    </div>`;
+
+    const datosPanel = `<div class="tab-panel" id="${tabBase}-panel-datos" role="tabpanel" aria-labelledby="${tabBase}-tab-datos" data-tab-panel="datos" hidden>
+      ${this._notasFichaHtml('acogida', c.id, { title: 'Notas del caso' })}
+      <section class="ficha-card">
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.info}</span><div class="ficha-card-head-text"><h3>Datos técnicos</h3><p>Estado y campos heredados.</p></div></header>
+        <dl class="ficha-data">
+          ${this._fichaDatoHtml('Estado', this._esc(estadoLabel))}
+          ${this._fichaDatoHtml('Fase', this._esc(faseLabel))}
+          ${this._fichaDatoHtml('Solicitud de origen', this._esc(c.solicitud_id || ''))}
+          ${c.notas ? this._fichaDatoHtml('Notas antiguas', this._esc(c.notas), { wide: true }) : ''}
+        </dl>
+      </section>
+    </div>`;
+
+    const tabs = `<div class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
+      <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-resumen" aria-controls="${tabBase}-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">${Icons.user}<span>Resumen</span></button>
+      <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-seguimientos" aria-controls="${tabBase}-panel-seguimientos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="seguimientos" aria-label="Seguimientos${seguimientos.length ? `, ${seguimientos.length}` : ''}">${Icons.calendar}<span>Seguimientos</span>${seguimientos.length ? `<span class="ficha-tab-count" aria-hidden="true">${seguimientos.length}</span>` : ''}</button>
+      <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-datos" aria-controls="${tabBase}-panel-datos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="datos">${Icons.info}<span>Datos</span></button>
+    </div>`;
+
+    this._showDetail(pageId, c.animal || 'Caso de acogida', `${hero}${next}${tabs}${resumen}${seguimientosPanel}${datosPanel}`, detailKey);
   },
 
   showActivarAcogidaForm(id) {
@@ -14489,8 +14592,6 @@ const Dashboard = {
     const detailKey = 'adopcion:' + id;
     const faltan = ['contratos', 'seguimientos', 'animales', 'historialFasesAdopcion', 'notas'].filter(k => !this._loaded[k]);
     if (faltan.length && !(opts && opts.ready)) {
-      // Se pinta ya con lo que hay en memoria y se repinta cuando llega el
-      // resto: abrir una ficha no espera a la red.
       this._ensureListas(faltan.filter(k => k !== 'notas')).catch(() => {});
       if (faltan.indexOf('notas') !== -1) this.loadNotas().catch(() => {});
       Promise.all([
@@ -14517,99 +14618,168 @@ const Dashboard = {
     const idxEntrega = this._faseIdx('Entrega');
     const idxPrueba = this._faseIdx('Prueba');
     const faseTemprana = currentIdx <= this._faseIdx('Visita domiciliaria');
-    const avanceBtn = (!puedeAvanzar || cerrado) ? '' : (bloqueo
-      ? `<button type="button" class="btn btn-outline-green btn-sm" disabled aria-disabled="true" title="${this._esc(bloqueo)}">${Icons.lock} Avanzar fase</button>`
-      : `<button type="button" class="btn btn-primary btn-sm" title="Pasar a la siguiente fase" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Avanzar a ${this._esc(fases[currentIdx + 1])}</button>`);
-    const cerrarBtn = (!cerrado && currentIdx === fases.length - 1 && contrato)
-      ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarAdopcionForm" data-arg0="${p.id}">${Icons.checkCircle} Cerrar adopción</button>`
-      : '';
-    // Cada bloque aparece cuando ya tiene sentido en el flujo.
     const verContrato = !this._rolSoloLectura() && (!!contrato || currentIdx >= this._faseIdx('Visita domiciliaria'));
     const verEntrega = !!p.fecha_entrega || currentIdx >= idxEntrega;
     const verPrueba = this._pruebaRegistrada(p.id) || currentIdx >= idxPrueba;
-    // Un caso finalizado también puede devolverse: la vida cambia después del
-    // cierre. Se conserva el cierre en el historial y se añade la devolución.
     const puedeDevolucion = (!cerrado || finalizada) && (currentIdx >= idxEntrega || !!p.fecha_entrega);
-    // Seguimiento post-adopción: visible después de la fase de Entrega (Prueba/Seguimiento) o si ya hay seguimientos registrados.
     const verSeguimiento = currentIdx >= idxPrueba || (this.seguimientos || []).some(x => String(x.adopcion_id) === String(p.id) && String(x.tipo || '').toLowerCase() !== 'prueba');
-    const devueltoBanner = finalizada
-      ? `<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span><b>Adopción finalizada</b>${p.fecha_cierre ? ' el ' + this._fmtFecha(p.fecha_cierre) : ''}${p.motivo_cierre ? ': ' + this._esc(p.motivo_cierre) : ''}. El animal queda adoptado y el caso se conserva como historial.</span></div>`
-      : (devuelto
-        ? `<div class="alert-item danger" style="margin-bottom:16px">${Icons.alertTriangle} <span><b>Caso devuelto</b>${p.fecha_devolucion ? ' el ' + this._fmtFecha(p.fecha_devolucion) : ''}${p.motivo_devolucion ? ': ' + this._esc(p.motivo_devolucion) : ''}. El animal está disponible para una nueva adopción.${p.fecha_cierre ? ' <span style="color:var(--gray-600)">Cierre anterior: ' + this._esc(this._fmtFecha(p.fecha_cierre)) + '.</span>' : ''}</span></div>`
-        : (anulado ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span><b>Caso anulado</b>${p.fecha_devolucion ? ' el ' + this._fmtFecha(p.fecha_devolucion) : ''}${p.motivo_devolucion ? ': ' + this._esc(p.motivo_devolucion) : ''}. El caso se conserva en el historial.</span></div>` : ''));
+    const origenAccion = sol ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewCuestionarioModal" data-arg0="${sol.surveyId}" data-arg1="${sol.responseId}">${Icons.clipboard} Cuestionario de origen</button>` : '';
+    const tabBase = 'adopcion-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const accion = (name, label, arg0, clase) =>
+      `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" data-action="${name}" data-arg0="${this._esc(arg0 || p.id)}">${label}</button>`;
 
-    const notasSol = sol ? this._notasDe(sol.surveyId + '::' + sol.responseId) : [];
-    const origenAccion = sol ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewCuestionarioModal" data-arg0="${sol.surveyId}" data-arg1="${sol.responseId}">${Icons.clipboard} ${faseTemprana ? 'Ver cuestionario de origen' : 'Cuestionario'}</button>` : '';
-    const origenNotasHtml = sol
-      ? (notasSol.length
-        ? this._notasFichaHtml(sol.surveyId, sol.responseId, { readonly: true, ctx: 'adopcion-origen', title: 'Notas del cuestionario de origen' })
-        : `<div class="detail-section"><div class="detail-section-title">${Icons.clipboard} Notas del cuestionario de origen</div><div class="detail-section-note">No hay notas registradas en la solicitud de origen.</div>${origenAccion ? `<div style="padding:0 16px 16px">${origenAccion}</div>` : ''}</div>`)
+    const contacto = [];
+    if (p.email) contacto.push(`<a class="ficha-contact" href="mailto:${this._esc(p.email)}">${Icons.mail}<span>${this._esc(p.email)}</span></a>`);
+    if (p.telefono) contacto.push(`<a class="ficha-contact" href="tel:${this._esc(String(p.telefono).replace(/[^+\d]/g, ''))}">${Icons.phone}<span>${this._esc(p.telefono)}</span></a>`);
+    const chips = [
+      av && av.especie ? `<span class="ficha-chip">${Icons.paw}<span>${this._esc(av.especie)}</span></span>` : '',
+      p.fecha ? `<span class="ficha-chip">${Icons.calendar}<span>Inicio ${this._esc(this._fmtFecha(p.fecha))}</span></span>` : ''
+    ].filter(Boolean).join('');
+    const contratoBadge = contrato && currentIdx > this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : '';
+
+    const avanceBtn = (clase, mostrarBloqueo) => {
+      if (!puedeAvanzar || cerrado) return '';
+      if (bloqueo) return mostrarBloqueo ? `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" disabled aria-disabled="true" title="${this._esc(bloqueo)}">${Icons.lock} Avanzar fase</button>` : '';
+      return `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" title="Pasar a la siguiente fase" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Avanzar a ${this._esc(fases[currentIdx + 1])}</button>`;
+    };
+    const cerrarBtn = (!cerrado && currentIdx === fases.length - 1 && contrato)
+      ? accion('showCerrarAdopcionForm', `${Icons.checkCircle} Cerrar adopción`)
       : '';
+    const animalBtn = av ? accion('openAnimalFicha', `${Icons.paw} Ver animal`, av.id) : '';
+    const menu = [];
+    if (!cerrado && animalBtn) menu.push(animalBtn);
+    if (!cerrado && currentIdx > 0) menu.push(accion('showRetrocederFaseForm', `${Icons.arrowLeft} Retroceder fase`));
+    if (puedeDevolucion) menu.push(accion('showDevolucionForm', `${Icons.arrowLeft} Registrar devolución`));
+    if (!cerrado) menu.push(accion('showAnularCasoForm', `${Icons.ban} Anular caso`, p.id, 'btn-danger'));
+    if (origenAccion) menu.push(origenAccion);
+    const heroActions = this._accionesFichaHtml([!cerrado ? accion('showAdopcionFormById', `${Icons.pencil} Editar`) : animalBtn], menu);
 
-    const notasCasoReadonly = cerrado;
-    const notasCasoHtml = this._notasFichaHtml('adopcion', p.id, { title: 'Bitácora general del caso', readonly: notasCasoReadonly });
+    const hero = this._fichaHeroHtml({
+      title: p.animal || 'Caso de adopción',
+      media: foto ? `<img src="${this._esc(foto)}" alt="${this._esc(p.animal || 'Animal')}">` : Icons.heart,
+      badges: `<span class="estado-badge ${heroCls}">${this._esc(p.fase || 'Sin fase')}</span>${contratoBadge}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && finalizada ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}`,
+      subtitle: `${this._esc(p.adoptante || 'Adoptante')} · ${this._esc(this._fmtFecha(p.fecha))}`,
+      contact: contacto.join(''),
+      chips,
+      actions: heroActions
+    });
+
+    let siguiente;
+    if (finalizada) {
+      siguiente = {
+        tono: 'ok', icono: Icons.checkCircle, titulo: 'Adopción finalizada',
+        desc: 'El animal queda adoptado y el caso se conserva en el historial.',
+        meta: p.fecha_cierre ? 'Cerrada el ' + this._esc(this._fmtFecha(p.fecha_cierre)) : '',
+        acciones: animalBtn
+      };
+    } else if (devuelto) {
+      siguiente = {
+        tono: 'danger', icono: Icons.alertTriangle, titulo: 'Caso devuelto',
+        desc: p.motivo_devolucion ? 'Motivo: ' + this._esc(p.motivo_devolucion) : 'El animal vuelve a estar disponible para una nueva adopción.',
+        meta: p.fecha_devolucion ? 'Devuelto el ' + this._esc(this._fmtFecha(p.fecha_devolucion)) : '',
+        acciones: animalBtn
+      };
+    } else if (anulado) {
+      siguiente = {
+        tono: 'muted', icono: Icons.ban, titulo: 'Caso anulado',
+        desc: p.motivo_devolucion ? 'Motivo: ' + this._esc(p.motivo_devolucion) : 'El caso se conserva en el historial.',
+        meta: p.fecha_devolucion ? 'Anulado el ' + this._esc(this._fmtFecha(p.fecha_devolucion)) : '',
+        acciones: animalBtn
+      };
+    } else {
+      const g = this._faseGuia(p, contrato);
+      const tono = g && g.tono === 'success' ? 'ok' : (g && g.tono === 'warning' ? 'warn' : 'info');
+      const icono = g && g.tono === 'success' ? Icons.checkCircle : (g && g.tono === 'warning' ? Icons.alertTriangle : Icons.info);
+      let principal = '';
+      if (g && g.cta) {
+        principal = `<button type="button" class="btn btn-primary btn-sm" data-action="${this._faseCtaAction(g.cta)}" data-arg0="${p.id}">${this._esc(g.ctaLabel)}</button>`;
+      } else {
+        principal = avanceBtn('btn-primary', true);
+      }
+      const secundarias = [];
+      if (g && g.cta && g.cta !== 'avanzar') { const avanceSec = avanceBtn('btn-outline-green', false); if (avanceSec) secundarias.push(avanceSec); }
+      if (cerrarBtn) secundarias.push(cerrarBtn);
+      siguiente = {
+        tono: tono, icono: icono, titulo: (g && g.title) || 'Caso de adopción',
+        desc: (g && g.text) || 'Revisa la fase actual y completa los datos que falten.',
+        meta: bloqueo ? 'Pendiente: ' + this._esc(bloqueo) : `Fase ${currentIdx + 1} de ${fases.length}`,
+        acciones: principal + secundarias.join('')
+      };
+    }
+    const next = this._fichaNextHtml(siguiente);
+
+    const progresoCard = `<section class="ficha-card ficha-card--wide">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Fase ${currentIdx + 1} de ${fases.length}</h3><p>${this._esc(p.fase || 'Sin fase')} · ${prog.pct}%</p></div></header>
+      ${this._faseStepperHtml(fases, p.fase)}
+      <p class="ficha-card-note">${this._esc(this._faseInfo(p.fase).desc)}</p>
+    </section>`;
+
+    const animalAdoptante = `<section class="ficha-card">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.user}</span><div class="ficha-card-head-text"><h3>Animal y adoptante</h3><p>Relación del caso.</p></div></header>
+      <dl class="ficha-data">
+        ${this._fichaDatoHtml('Animal', av ? `<a href="javascript:void(0)" data-action="openAnimalFicha" data-arg0="${this._esc(av.id)}">${this._esc(av.nombre)}</a>` : this._esc(p.animal || '—'))}
+        ${this._fichaDatoHtml('Adoptante', this._esc(p.adoptante || ''))}
+        ${this._fichaDatoHtml('Email', p.email ? `<a href="mailto:${this._esc(p.email)}">${this._esc(p.email)}</a>` : '', { wide: true })}
+        ${this._fichaDatoHtml('Teléfono', p.telefono ? `<a href="tel:${this._esc(String(p.telefono).replace(/[^+\d]/g, ''))}">${this._esc(p.telefono)}</a>` : '')}
+        ${this._fichaDatoHtml('Especie', av && av.especie ? this._esc(av.especie) : '')}
+      </dl>
+    </section>`;
+
+    const fechasCard = `<section class="ficha-card">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.calendar}</span><div class="ficha-card-head-text"><h3>Fechas y estado</h3><p>Trazabilidad del proceso.</p></div></header>
+      <dl class="ficha-data">
+        ${this._fichaDatoHtml('Inicio', this._esc(this._fmtFecha(p.fecha)))}
+        ${this._fichaDatoHtml('Entrega', p.fecha_entrega ? this._esc(this._fmtFecha(p.fecha_entrega)) : '')}
+        ${this._fichaDatoHtml('Fase', this._esc(p.fase || ''))}
+        ${this._fichaDatoHtml('Desenlace', p.desenlace ? this._esc(p.desenlace) : 'En curso')}
+        ${this._fichaDatoHtml('Cierre', p.fecha_cierre ? this._esc(this._fmtFecha(p.fecha_cierre)) : '')}
+        ${this._fichaDatoHtml('Devolución', p.fecha_devolucion ? this._esc(this._fmtFecha(p.fecha_devolucion)) : '')}
+      </dl>
+    </section>`;
+
+    const origenCard = sol ? `<section class="ficha-card">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.clipboard}</span><div class="ficha-card-head-text"><h3>Solicitud de origen</h3><p>Cuestionario y notas de la candidatura.</p></div></header>
+      <p class="ficha-card-note">Consulta las respuestas que originaron este caso.</p>
+      <div class="ficha-card-actions">${origenAccion}</div>
+    </section>` : '';
+
+    const resumen = `<div class="tab-panel" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
+      <div class="ficha-grid">${progresoCard}${animalAdoptante}${fechasCard}${origenCard}</div>
+    </div>`;
+
+    const contratoHtml = verContrato
+      ? this._contratoFicha(p, contrato, { faseTemprana, cerrado })
+      : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Contrato todavía no disponible</h3><p>Se habilita cuando el caso llega a la visita domiciliaria.</p></div>`;
+    const entregaHtml = verEntrega ? this._entregaFicha(p, contrato, { cerrado }) : '';
+    const pruebaHtml = verPrueba ? this._pruebaFicha(p, { cerrado }) : '';
+    const proceso = `<div class="tab-panel" id="${tabBase}-panel-proceso" role="tabpanel" aria-labelledby="${tabBase}-tab-proceso" data-tab-panel="proceso" hidden>
+      ${contratoHtml}${entregaHtml}${pruebaHtml}
+    </div>`;
 
     const seguimientoHtml = verSeguimiento
       ? this._seguimientosFicha(p, { cerrado })
       : (currentIdx >= idxEntrega
-        ? `<div class="detail-section"><div class="detail-section-title">${Icons.calendar} Seguimiento post-adopción</div><div class="detail-section-note">El seguimiento a largo plazo (1, 3, 6 y 12 meses) se habilita tras completar la fase de <b>Entrega</b> (en fases de Prueba/Seguimiento).</div></div>`
+        ? `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.calendar}</span><h3>Seguimiento post-adopción</h3><p>Se habilita tras completar la fase de Entrega.</p></div>`
         : '');
-
-    const accionesPeligro = !cerrado
-      ? `<div class="detail-actions-inline detail-actions-inline--danger" style="margin-top:8px">
-          <button type="button" class="btn btn-danger btn-sm" data-anular="${p.id}" data-action="showAnularCasoForm" data-arg0="${p.id}">${Icons.ban} Anular caso</button>
-        </div>`
+    const notasCasoHtml = this._notasFichaHtml('adopcion', p.id, { title: 'Bitácora general del caso', readonly: cerrado });
+    const notasSol = sol ? this._notasDe(sol.surveyId + '::' + sol.responseId) : [];
+    const origenNotasHtml = sol
+      ? (notasSol.length
+        ? this._notasFichaHtml(sol.surveyId, sol.responseId, { readonly: true, ctx: 'adopcion-origen', title: 'Notas del cuestionario de origen' })
+        : '')
       : '';
-    const accionesSecundarias = puedeDevolucion
-      ? `<div class="detail-actions-inline" style="padding:8px 0 0">
-          <button type="button" class="btn btn-sm btn-outline-green" data-action="showDevolucionForm" data-arg0="${p.id}">${Icons.arrowLeft} Registrar devolución</button>
-        </div>`
-      : '';
+    const historialHtml = this._historialFasesAdopcionHtml(p);
+    const actividad = `<div class="tab-panel" id="${tabBase}-panel-actividad" role="tabpanel" aria-labelledby="${tabBase}-tab-actividad" data-tab-panel="actividad" hidden>
+      ${historialHtml}${seguimientoHtml}${notasCasoHtml}${origenNotasHtml}
+    </div>`;
 
-    this._showDetail(pageId, p.animal, `
-      <div class="proceso-hero">
-        <div class="proceso-hero-foto">${foto ? `<img src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
-        <div class="proceso-hero-info">
-          <div class="proceso-hero-title">${this._esc(p.animal)} <span class="estado-badge ${heroCls}">${this._esc(p.fase)}</span>${contrato && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
-          <div class="proceso-hero-sub">${this._esc(p.adoptante)} &middot; ${this._esc(this._fmtFecha(p.fecha))}</div>
-          <div class="proceso-progress" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
-        </div>
-        <div class="proceso-hero-pct">${prog.pct}%<small>${prog.idx + 1}/${prog.total}</small></div>
-      </div>
-      ${devueltoBanner}
-      <div class="detail-actions-wrap">
-        ${!cerrado ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showAdopcionFormById" data-arg0="${p.id}">${Icons.pencil} Editar</button>` : ''}
-        ${avanceBtn}
-        ${cerrarBtn}
-        ${(currentIdx > 0 && !cerrado) || (faseTemprana && origenAccion) ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
-          ${currentIdx > 0 && !cerrado ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRetrocederFaseForm" data-arg0="${p.id}">${Icons.arrowLeft} Retroceder</button>` : ''}
-          ${faseTemprana && origenAccion ? origenAccion : ''}
-        </div></details>` : ''}
-      </div>
-      ${this._faseGuiaHtml(p, contrato)}
-      ${this._faseStepperCardHtml(p, fases, currentIdx)}
-      ${this._collapseLazy(`${Icons.activity} Historial por fases`, '_historialFasesAdopcionHtml', [p], (p && p.id ? p.id : 'x') + '-historial-fases')}
-      ${verContrato ? this._contratoFicha(p, contrato, { faseTemprana, cerrado }) : ''}
-      ${verEntrega ? this._entregaFicha(p, contrato, { cerrado }) : ''}
-      ${verPrueba ? this._pruebaFicha(p, { cerrado }) : ''}
-      ${seguimientoHtml}
-      ${origenNotasHtml}
-      ${notasCasoHtml}
-      ${accionesPeligro}
-      ${accionesSecundarias}
-      ${this._collapse(`${Icons.info} Datos del caso y solicitud de origen`, `
-        <div class="detail-section detail-section--fields">
-          <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${p.animal_id ? `<a href="javascript:void(0)" data-action="openAnimalFicha" data-arg0="${this._esc(p.animal_id)}">${this._esc(p.animal)}</a>` : this._esc(p.animal)}</div></div>
-          <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante)}</div></div>
-          <div class="detail-field"><div class="detail-question">Email</div><div class="detail-answer">${this._esc(p.email) || '—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Teléfono</div><div class="detail-answer">${this._esc(p.telefono) || '—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Fecha inicio</div><div class="detail-answer">${this._fmtFecha(p.fecha)}</div></div>
-          <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer">${this._esc(p.estado) || '—'}</div></div>
-          ${p.notas ? `<div class="detail-field"><div class="detail-question">Notas antiguas</div><div class="detail-answer">${this._esc(p.notas)}</div></div>` : ''}
-        </div>
-        ${sol ? `<div class="detail-section"><div class="detail-section-title">${Icons.clipboard} Solicitud de origen</div><div class="detail-field"><div class="detail-question">Cuestionario</div><div class="detail-answer"><button type="button" class="btn btn-outline-green btn-sm" data-action="viewCuestionarioModal" data-arg0="${sol.surveyId}" data-arg1="${sol.responseId}">${Icons.eye} Ver cuestionario</button></div></div></div>` : ''}
-      `)}
-`, detailKey);
+    const tabs = `<div class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
+      <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-resumen" aria-controls="${tabBase}-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">${Icons.user}<span>Resumen</span></button>
+      <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-proceso" aria-controls="${tabBase}-panel-proceso" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="proceso">${Icons.fileText}<span>Proceso</span></button>
+      <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-actividad" aria-controls="${tabBase}-panel-actividad" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="actividad">${Icons.activity}<span>Actividad</span></button>
+    </div>`;
+
+    this._showDetail(pageId, p.animal || 'Caso de adopción', `${hero}${next}${tabs}${resumen}${proceso}${actividad}`, detailKey);
   },
 
   // Tarjeta compacta de progreso: fase actual, barra y pasos.
@@ -16724,8 +16894,12 @@ const Dashboard = {
   },
 
   irAContrato(id) {
-    const el = document.getElementById('contrato-' + id);
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const detail = document.querySelector('.page.active .page-detail-container.active');
+    if (detail && detail.querySelector('.ficha-tab[data-arg0="proceso"]')) this._setDetailTab(detail, 'proceso');
+    setTimeout(() => {
+      const el = document.getElementById('contrato-' + id);
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }, 60);
   },
 
   showContratoForm(adopcionId) {

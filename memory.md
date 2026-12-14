@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-13. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Patrón común de fichas · bloque 2: acogidas y adopciones
+
+- **Acogida:** ficha con cabecera de animal y familia, siguiente paso según contrato/entrega/seguimiento/cierre, y pestañas Resumen, Seguimientos y Datos. Contrato y ficha del animal siguen en «Más»; el cierre pide confirmación.
+- **Adopción:** ficha con cabecera de animal y adoptante, siguiente paso desde `_faseGuia`, y pestañas Resumen, Proceso y Actividad. Proceso contiene contrato, entrega y prueba; Actividad, historial, seguimientos y notas. «Ir al contrato» cambia a la pestaña correcta antes de desplazarse.
+- **Común:** `_showDetail` conserva la pestaña activa también en las fichas `ficha-tab`; nueva acción `.ficha-card-actions`; stepper en rejilla de 4 columnas en tablet y 2 en móvil para evitar scroll horizontal.
+- **Verificación:** acogida pendiente, con contrato, activa y finalizada; adopción abierta y cerrada, a 1440, 820 y 390 px. 0 px de desbordamiento, sin errores de consola, pestañas y teclado correctos. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. `CACHE_NAME` **v836**. Sin escrituras reales.
+
 ## 2026-12-14 — Patrón común de fichas · bloque 1: familias y socios
 
 - **Base de conocimiento:** nuevo [`PATRON_FICHAS.md`](PATRON_FICHAS.md) con la anatomía común (cabecera, siguiente paso, pestañas, tarjetas), las clases `ficha-*`, reglas responsive, accesibilidad, mapa de entidades y bloques de aplicación.
