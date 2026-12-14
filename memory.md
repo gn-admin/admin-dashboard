@@ -4,6 +4,21 @@
 > Última actualización: 2026-12-14. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Repaso de pantallas en producción (escritorio, tablet y móvil)
+
+- **Contexto:** tras `git pull`, repo en `ff454f9`; solo `apps-script/SyncComun.gs` quedaba modificado. Revisión con Playwright en producción: 34 rutas (incluidas subpáginas) a 1440, 820 y 390 px, más fichas de animal, grupo, encuesta y adopción.
+- **Fechas:** `Utils.fechaCorta` pasa de `2026/12/13 09:12 PM` a `13/12/2026 21:12` en todo el panel (fichas, listados, actividad, PDF). `fmtFechaHora` usa el mismo formato y las fechas de día (ingreso, baja) no muestran hora.
+- **Importes:** `Utils.euros` y `_euros` usan coma decimal (`1.234,50`); las tarjetas de Donaciones y los pies del inicio ya no mezclan punto y coma.
+- **Adopciones:** el stepper de siete fases pasa a rejilla 4+3 en móvil (las etiquetas ya no se parten por letras) y la tarjeta no repite la insignia «Contrato».
+- **Socios:** se quita la tarjeta «Distribución», que repetía las cifras de los tres KPIs; «Accesos directos» ocupa todo el ancho.
+- **Almacén:** la guía ya no repite la descripción de la cabecera.
+- **Accesibilidad:** contador de avisos a 11 px y rojo #b3261e (5,9:1); iniciales de los avatares en verde oscuro (7:1) y su versión oscura; pestaña activa del gestor web en blanco sobre verde (antes 2,2:1).
+- **Ficha de animal:** el estado web deja de ser un esqueleto grande durante segundos: marcador de una línea y retirada a los 6 s si el canal no responde.
+- **Login:** el mensaje de error conserva el detalle («Demasiados intentos…», «Email o contraseña incorrectos») en lugar de quedar genérico por traducirse dos veces.
+- **Tablet:** el gráfico de 12 meses de Apadrinamientos se desplaza dentro de la tarjeta y no se sale hasta el borde.
+- **Verificación:** `npm run auditar:ui` contra producción, 13 rutas × 3 anchos + roles admin y consulta: **49 comprobaciones en verde**, sin desbordes, textos <11 px, controles <24 px, contraste AA ni errores de consola. `npm test`: 2081 pasan; 29 fallan por pruebas locales desfasadas tras el pull (mismo número antes y después de estos cambios, no se tocaron). `CACHE_NAME`: **v882**.
+- **Pendiente:** no había registros para abrir las fichas de socio, voluntario, acogida y evento en producción; solo se revisaron con datos las de animal, grupo, encuesta y adopción.
+
 ## 2026-12-14 — Fichas: «Volver» sin el nombre repetido
 
 - **Causa:** `_showDetail` pintaba el título en la barra de «Volver» aunque la ficha ya tuviera su cabecera con el nombre. En la ficha de una encuesta el nombre salía dos veces y, en móvil, partía la fila del botón.
