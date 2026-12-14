@@ -1613,3 +1613,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Revisión:** aparece dos veces y es coherente: en «Se rellena solo» (`/animales/<slug>` + Origen) y como tarjeta del «Perfil público», junto a especie, edad, sexo, raza y estado web. No altera los avisos de datos que faltan (solo miran las tres primeras).
 - **Texto:** «Propios» se cambió a «Propio de la protectora», que se entiende mejor. Commit `d7e6d96` (v910).
 - **Comprobado en producción (`gn-encuestas-v910`)** con JUNIOR (Ayuntamiento) y Almo (propio): los dos textos salen bien en el modal, sin errores de consola y sin desbordes a 390 px (documento 390, caja 302, tarjeta 147). Capturas en `test-results/origen-perfil/`.
+
+## 2026-12-15 — Test del origen del animal en el canal público
+
+- **Motivo:** el canal en producción no manda `animal.origen` porque el `WebPublicaciones.gs` desplegado es anterior al local; la web de `main` filtra por ese campo, así que todos los animales salían como propios.
+- **Test nuevo:** `tests/web-origen-publico.test.js` carga `apps-script/WebPublicaciones.gs` en un contexto `vm`, construye la publicación con `webConstruirPublicacion` y comprueba `out.animal.origen`: `ayuntamiento` con el check del contrato (acepta `true`, `1`, `'1'`, `'SI'`, `'Sí'`, `'X'`, `'municipal'`), `nebak` sin él, y que no depende de categoría ni de estado público. También verifica que el bloque `animal` conserva sus campos.
+- **Se omite** si falta el `.gs` (no versionado), igual que `roles-auth.test.js`; en CI se salta y no bloquea el despliegue.
+- **Comprobado:** 6 pruebas en verde. Al quitar `origen: webOrigenPublico(o)` del compositor, 5 fallan; al reponerlo, 6 en verde. `npm test` sigue con los 49 fallos de base de este equipo.
+- **Límite:** el test vigila el código local, no la versión desplegada. La deriva del despliegue se comprueba a mano contra `endpoint=publicaciones` y `endpoint=publicacion`.

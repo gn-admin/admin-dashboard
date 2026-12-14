@@ -89,6 +89,7 @@ tests/*
 !tests/sync-vistas.test.js
 !tests/animales-refresh-fase1.test.js
 !tests/sync-version.test.js
+!tests/web-origen-publico.test.js
 scripts/*
 !scripts/gen-config.js
 !scripts/prerender-publico.js
