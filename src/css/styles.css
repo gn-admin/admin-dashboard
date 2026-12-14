@@ -18322,8 +18322,8 @@ html[data-theme="dark"] .vol-skel-dot { background: #1b2a21; animation: none; }
   .vol-tab-count { min-width: 18px; height: 18px; padding: 0 5px; font-size: .66rem; }
   .vol-hero-id { gap: 12px; }
   .vol-avatar { width: 54px; height: 54px; font-size: 1.15rem; }
-  .vol-step { font-size: .64rem; }
-  .vol-step-dot { width: 24px; height: 24px; font-size: .66rem; }
+  .vol-step { font-size: .7rem; }
+  .vol-step-dot { width: 24px; height: 24px; font-size: .7rem; }
   .vol-step::before { top: 11px; }
   .vol-next-actions { grid-template-columns: 1fr; }
   .vol-next-actions > .btn-primary { grid-column: auto; }
