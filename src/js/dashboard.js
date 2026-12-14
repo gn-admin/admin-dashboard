@@ -19133,7 +19133,7 @@ const Dashboard = {
               ${recientesSolicitud.length ? `<table class="data-table personas-table"><thead><tr><th scope="col">Solicitante</th><th scope="col">Fecha</th><th scope="col">Origen</th><th scope="col">Estado</th></tr></thead><tbody>${recientesSolicitud.map(it => {
                 const manual = it.origen === 'manual';
                 const fecha = it.fecha ? this._fmtFecha(it.fecha) : '—';
-                const origen = manual ? '<span class="estado-badge en_proceso" style="font-size:.68rem">Manual</span>' : '<span class="estado-badge elegida" style="font-size:.68rem">Formulario</span>';
+                const origen = manual ? '<span class="estado-badge en_proceso" style="font-size:.7rem">Manual</span>' : '<span class="estado-badge elegida" style="font-size:.7rem">Formulario</span>';
                 return `<tr role="button" tabindex="0" data-action="${manual ? 'viewVoluntario' : 'notifGo'}" data-arg0="${this._esc(manual ? it.id : 'voluntarios-solicitudes')}" style="cursor:pointer"><td class="personas-name-cell" data-label="Solicitante"><div class="personas-name-cell-inner"><span class="personas-avatar personas-avatar--sm" aria-hidden="true">${this._esc(this._inicialesNombre(it.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(it.nombre)}</span><span class="personas-name-sub">${this._esc(it.email || 'Sin email')}</span></span></div></td><td data-label="Fecha">${this._esc(fecha)}</td><td data-label="Origen">${origen}</td><td data-label="Estado"><span class="estado-badge pendiente">Pendiente</span></td></tr>`;
               }).join('')}</tbody></table>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin solicitudes pendientes</h3><p>Las altas del formulario y las manuales aparecerán aquí para revisarlas.</p><a class="btn btn-outline-green btn-sm" href="#voluntarios-formacion">Ver formación</a></div>`}
             </div>
@@ -19262,8 +19262,8 @@ const Dashboard = {
       const label = est === 'en_proceso' ? 'En proceso' : 'Pendiente';
       const fecha = i.fecha ? this._fmtFecha(i.fecha) : '—';
       const origen = i.origen === 'manual'
-        ? '<span class="estado-badge en_proceso" title="Alta manual" style="font-size:.68rem">Manual</span>'
-        : '<span class="estado-badge elegida" title="Respuesta del cuestionario" style="font-size:.68rem">Formulario</span>';
+        ? '<span class="estado-badge en_proceso" title="Alta manual" style="font-size:.7rem">Manual</span>'
+        : '<span class="estado-badge elegida" title="Respuesta del cuestionario" style="font-size:.7rem">Formulario</span>';
       let acciones = '';
       if (i.origen === 'form') {
         const ver = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioSolicitud" data-arg0="${this._esc(i.id)}">${Icons.eye} Ver solicitud</button>`;
@@ -19282,7 +19282,7 @@ const Dashboard = {
       const accionesCls = nAcciones === 3 ? ' personas-row-actions--3' : (nAcciones === 1 ? ' personas-row-actions--1' : '');
       return `<tr data-vol-row="1" data-vol-search="${this._esc([i.nombre, i.email, i.dni].join(' '))}">
         <td class="personas-name-cell" data-label="Nombre"><div class="personas-name-cell-inner"><span class="personas-avatar" aria-hidden="true">${this._esc(this._inicialesNombre(i.nombre))}</span><span style="min-width:0"><span class="personas-name-main">${this._esc(i.nombre)}</span><span class="personas-name-sub">${this._esc(i.email || 'Sin email')}</span></span></div><div style="margin-top:6px">${origen}</div></td>
-        <td data-label="DNI">${this._esc(i.dni || '—')}${i.origen === 'manual' && !i.dni ? ' <span class="estado-badge pendiente" style="font-size:.66rem">Falta DNI</span>' : ''}</td>
+        <td data-label="DNI">${this._esc(i.dni || '—')}${i.origen === 'manual' && !i.dni ? ' <span class="estado-badge pendiente" style="font-size:.7rem">Falta DNI</span>' : ''}</td>
         <td data-label="Fecha">${this._esc(fecha)}</td>
         <td data-label="Estado"><span class="estado-badge voluntario-estado ${cls}">${this._esc(label)}</span></td>
         <td class="personas-actions-cell" data-label="Acciones"><div class="personas-row-actions${accionesCls}">${acciones}</div></td>
@@ -20047,9 +20047,9 @@ const Dashboard = {
       const resumen = ev.resumen_voluntariado || {};
       const retirado = this._voluntarioEventoEsRetirado(ev);
       const avisos = [];
-      if (!retirado && ev.pendiente_cierre) avisos.push('<span class="estado-badge pendiente" style="font-size:.68rem">Pendiente de cierre</span>');
-      if (!retirado && ev.proximo) avisos.push('<span class="estado-badge elegida" style="font-size:.68rem">Próximo</span>');
-      if (!retirado && ev.estado_publicacion === 'privado') avisos.push('<span class="estado-badge en_proceso" style="font-size:.68rem">Privado</span>');
+      if (!retirado && ev.pendiente_cierre) avisos.push('<span class="estado-badge pendiente" style="font-size:.7rem">Pendiente de cierre</span>');
+      if (!retirado && ev.proximo) avisos.push('<span class="estado-badge elegida" style="font-size:.7rem">Próximo</span>');
+      if (!retirado && ev.estado_publicacion === 'privado') avisos.push('<span class="estado-badge en_proceso" style="font-size:.7rem">Privado</span>');
       const ocupacion = this._voluntarioEventoOcupacion(ev);
       const inscritos = Number(resumen.inscritos || 0);
       const asistieron = Number(resumen.asistieron || 0);
@@ -20225,7 +20225,7 @@ const Dashboard = {
             ${puedeQuitar ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="${this._esc(a.voluntario_nombre || '')}" data-arg3="${this._esc(a.voluntario_id || '')}" data-arg4="evento">${Icons.xCircle} Quitar</button>` : ''}
           </span>`
         : '';
-      return `<tr><td data-label="Voluntario"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Sesión">${this._esc(etiquetaSesion(a))}</td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
+      return `<tr><td data-label="Voluntario"><div class="asis-vol-nombre"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Sesión">${this._esc(etiquetaSesion(a))}</td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
     }).join('');
     const cierre = cerrado
       ? `<section class="ficha-card ficha-card--wide">
