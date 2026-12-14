@@ -1003,7 +1003,7 @@ const Web = {
     if (!form || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     form.querySelectorAll('[maxlength]').forEach((el) => {
       if (!el.id) return;
-      const max = Number(el.getAttribute('maxlength'));
+      const max = Number(el.getAttribute('maxlength') || el.getAttribute('data-max'));
       if (!max) return;
       const p = document.createElement('p');
       p.className = 'web-contador';
@@ -1019,7 +1019,7 @@ const Web = {
     if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
     const p = document.querySelector('[data-contador="' + el.id + '"]');
     if (!p) return;
-    const max = Number(el.getAttribute('maxlength')) || 0;
+    const max = Number(el.getAttribute('maxlength') || el.getAttribute('data-max')) || 0;
     const n = String(el.value || '').length;
     p.textContent = n + ' / ' + max;
     p.className = 'web-contador' + (max && n > max ? ' web-contador--alto' : '');
@@ -2898,7 +2898,7 @@ const Web = {
     const contenidoGuardado = String(d.contenido_html || '').trim();
     const contenidoInicial = contenidoGuardado || this._textoAHtmlParrafos(origen.descripcion || this.descripcionSugeridaAnimal(origen));
     const faltanForm = this._faltantesFormulario(faltan, d, { titulo: origen.nombre, contenido: contenidoInicial });
-    const metaInicial = String(seo.metaDescription || '').trim() || String(d.extracto || '').trim();
+    const metaInicial = (String(seo.metaDescription || '').trim() || String(d.extracto || '').trim()).slice(0, 160);
     const carpetaPublica = { animal: 'animales', evento: 'eventos', historia: 'historias' }[d.tipo || 'animal'] || 'animales';
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
@@ -2909,7 +2909,7 @@ const Web = {
       ${this._pendientesHtml(faltanForm, 'web')}
 
       <div class="form-group"><label for="web-titulo">Título *</label><input type="text" id="web-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" required><p class="web-slug-hint">El nombre que verá la gente. Por defecto, el del animal.</p></div>
-      <div class="form-group"><label for="web-extracto">Descripción corta *</label><textarea id="web-extracto" class="form-input" rows="2" maxlength="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: cómo es y qué familia busca.">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en Google. Máximo 160 caracteres.</p></div>
+      <div class="form-group"><label for="web-extracto">Descripción corta *</label><textarea id="web-extracto" class="form-input" rows="2" data-max="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: cómo es y qué familia busca.">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en Google. Ideal: hasta 160 caracteres; si se pasa, Google lo corta.</p></div>
       ${this._editorHtml('web-contenido', 'Descripción larga', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto })}
 
@@ -3136,7 +3136,7 @@ const Web = {
       // Solo lo editable: canonical, OG y robots los deriva el backend.
       seo: {
         metaTitle: txt('web-seo-title'),
-        metaDescription: txt('web-seo-desc') || txt('web-extracto')
+        metaDescription: (txt('web-seo-desc') || txt('web-extracto')).slice(0, 160)
       },
       animal: {
         size: txt('web-size'),

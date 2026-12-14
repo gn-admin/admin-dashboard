@@ -1577,9 +1577,9 @@ npx --no-install serve src -l 8099 --no-clipboard
 
 ## 2026-12-14 — El modal de publicación web, simplificado
 
-- **Lo esencial arriba:** «Publicación» queda en título, descripción corta (160 caracteres), descripción larga, portada y visibilidad. La descripción corta sale de «opciones básicas» y pasa al principio; la dirección web, la categoría y el estado público se dejan de pedir.
+- **Lo esencial arriba:** «Publicación» queda en título, descripción corta (ideal hasta 160 caracteres, sin bloquear textos antiguos más largos), descripción larga, portada y visibilidad. La descripción corta sale de «opciones básicas» y pasa al principio; la dirección web, la categoría y el estado público se dejan de pedir.
 - **Datos automáticos a la vista:** un bloque «Se rellena solo» enseña la dirección final (`/animales/<slug>`), que la descripción para Google es la corta y que la imagen al compartir es la portada. El slug sigue la regla de la ficha (nombre + referencia del Ayuntamiento o nombre + raza) y añade `-2`, `-3`… si ya existe.
-- **Meta description:** si nadie la escribe, se copia la descripción corta. Al editarla a mano deja de copiarse (`sincronizarDescripcionSeo`).
+- **Meta description:** si nadie la escribe, se copia la descripción corta (cortada a 160 caracteres). Al editarla a mano deja de copiarse (`sincronizarDescripcionSeo`).
 - **Una sola sección «Más opciones»:** vídeo, perfil en la web, presentación de la ficha, botón y etiquetas, SEO con la dirección web, archivos y datos extra, y la casilla de la ficha interna. Antes eran seis secciones sueltas.
 - **Portada:** por defecto la foto de la ficha del animal. Se puede cambiar y ajustar en cuadrado (arrastrar, centrar y zoom); el recorte se sube a la carpeta de la publicación.
 - **Galería:** al usar las fotos de la ficha se copian antes a la carpeta de la publicación (`_copiarFotoAPublicacion`), así un recorte cambia la publicación y nunca la ficha del animal. Si una copia falla, se avisa y se deja el enlace original.
