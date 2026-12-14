@@ -19375,13 +19375,13 @@ const Dashboard = {
     const badges = (campo) => lista(campo).map(t =>
       `<span class="tag-badge">${this._esc(t)}<button type="button" class="tag-badge-x" data-action="quitarTagVoluntario" data-arg0="${campo}" data-arg1="${this._esc(t)}" aria-label="Quitar ${this._esc(t)}" title="Quitar">×</button></span>`
     ).join('');
-    const campoLista = (campo, etiqueta, placeholder, ayuda) => `<div class="form-group">
+    const campoLista = (campo, clave, etiqueta, placeholder, ayuda) => `<div class="form-group">
       <label for="${campo}-texto">${etiqueta}</label>
       <div class="tag-input" data-tag-field="${campo}">
-        <div class="tag-list" data-tag-list>${badges(campo)}</div>
+        <div class="tag-list" data-tag-list>${badges(clave)}</div>
         <input type="text" id="${campo}-texto" class="tag-input-text" data-tag-text data-input="onVoluntarioTagInput" placeholder="${placeholder}" autocomplete="off" aria-describedby="${campo}-ayuda">
       </div>
-      <input type="hidden" id="${campo}" value="${this._esc(lista(campo).join(', '))}">
+      <input type="hidden" id="${campo}" value="${this._esc(lista(clave).join(', '))}">
       <p class="personas-form-hint" id="${campo}-ayuda">${ayuda}</p>
     </div>`;
     const datoFijo = (etiqueta, texto) => `<div class="form-group"><span class="form-label">${etiqueta}</span><p class="vol-form-ro">${this._esc(texto || '—')}</p></div>`;
@@ -19404,8 +19404,8 @@ const Dashboard = {
           ${datosPersonales}
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Voluntariado</div>
-          <div class="form-row">${campoLista('vol-seccion', 'Sección asignada', 'Ej: Perros', ayudaLista)}${campoLista('vol-area', 'Área de actividad', 'Ej: Paseos', ayudaLista)}</div>
-          ${campoLista('vol-disponibilidad', 'Disponibilidad horaria', 'Ej: tardes de lunes a jueves', ayudaLista)}
+          <div class="form-row">${campoLista('vol-seccion', 'seccion_asignada', 'Sección asignada', 'Ej: Perros', ayudaLista)}${campoLista('vol-area', 'area_actividad', 'Área de actividad', 'Ej: Paseos', ayudaLista)}</div>
+          ${campoLista('vol-disponibilidad', 'disponibilidad_horaria', 'Disponibilidad horaria', 'Ej: tardes de lunes a jueves', ayudaLista)}
           <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3" placeholder="Tareas que hace en la asociación">${this._esc(valor('descripcion_actividades'))}</textarea><p class="personas-form-hint">Resume las tareas que hace. Este campo se puede editar siempre.</p></div>
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Notas internas</div>
