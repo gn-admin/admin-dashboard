@@ -954,7 +954,7 @@ const Web = {
       const source = ed.querySelector('.html-editor-source');
       if (surface && source) surface.innerHTML = source.value;
     });
-    form.querySelectorAll('[maxlength]').forEach((el) => this._pintarContador(el));
+    form.querySelectorAll('[maxlength],[data-max]').forEach((el) => this._pintarContador(el));
     this._actualizarEstadosSecciones(form);
     this._actualizarResumenEvento(form);
     this._borradorPendiente = null;
@@ -1001,7 +1001,7 @@ const Web = {
   /** Contador bajo cada campo con `maxlength` (títulos y metadatos SEO). */
   _initContadores(form) {
     if (!form || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
-    form.querySelectorAll('[maxlength]').forEach((el) => {
+    form.querySelectorAll('[maxlength],[data-max]').forEach((el) => {
       if (!el.id) return;
       const max = Number(el.getAttribute('maxlength') || el.getAttribute('data-max'));
       if (!max) return;
