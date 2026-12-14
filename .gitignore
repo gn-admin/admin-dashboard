@@ -120,3 +120,5 @@ scripts/*
 !tests/dashboard-embudo.test.js
 # Inicio: los paneles vacíos no se pintan.
 !tests/dashboard-inicio-vacio.test.js
+# Fichas: la barra de «Volver» no repite el nombre.
+!tests/ficha-volver.test.js

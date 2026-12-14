@@ -4,6 +4,26 @@
 > Última actualización: 2026-12-14. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Fichas: «Volver» sin el nombre repetido
+
+- **Causa:** `_showDetail` pintaba el título en la barra de «Volver» aunque la ficha ya tuviera su cabecera con el nombre. En la ficha de una encuesta el nombre salía dos veces y, en móvil, partía la fila del botón.
+- **Arreglo:** el título se oculta cuando el contenido trae una cabecera propia (`ficha-hero`, `vol-hero`, `animal-hero` o `responder-hero`), con el criterio en `_detalleConCabecera`. Una ficha que aún carga no tiene cabecera y conserva su título, como «Evento».
+- **Alcance:** encuestas, animales, grupos, familias, casos de acogida y adopción, socios, voluntariado y solicitudes de voluntariado. Voluntariado y animales ya lo hacían con `hideTitle`.
+- **Verificación:** `npm test` **270/270** con `tests/ficha-volver.test.js`; `node --check` correcto. Revisadas las fichas de encuesta, voluntariado y animal a 1440 y 390 px: solo «Volver», el nombre una vez y 0 px de desbordamiento. `CACHE_NAME`: **v867**.
+
+## 2026-12-14 — Inicio: «Adoptados» con una fuente clara
+
+- **Voluntariado:** nuevo KPI «Adoptados» con la misma fuente que el embudo (`_adopcionesFinalizadas`, casos cerrados como `finalizada`) y pie «Casos cerrados».
+- **Consulta:** el KPI se etiqueta «Adoptados (censo)» y el pie dice «Por estado del animal», porque ese catálogo cuenta animales con `estado = adoptado`, no procesos.
+- **Verificación:** `npm test` **268/268**; `node --check` correcto. Revisadas las homes de voluntariado y consulta a 1440, 834 y 390 px: 0 px de desbordamiento, sin errores de consola y etiquetas completas. `CACHE_NAME`: **v866**.
+
+## 2026-12-14 — Inicio: cifras solo en los KPIs
+
+- **Hero sin cifras:** las cinco homes (admin, coordinación, voluntariado, tesorería y consulta) dejan de pintar la tira de cifras del hero. El hero queda con la fecha y una frase de resumen.
+- **Sin perder datos:** las cifras que solo estaban en el hero pasan a KPIs. Admin gana «Solicitudes pendientes» (con «N en proceso») y «Tareas vencidas»; voluntariado gana «Animales disponibles». Coordinación, tesorería y consulta ya tenían todo en KPIs.
+- **Limpieza:** se quita `stats` de `_homeShell` y todas las reglas `.dash-hero-stats`/`.dash-hero-stat` (base, tablet, móvil y oscuro). La rejilla del hero vuelve a una columna.
+- **Verificación:** `npm test` **268/268** con la prueba del hero sin cifras; `node --check` correcto. Revisadas las 5 homes a 1440, 834, 390 y 320 px: 0 px de desbordamiento, sin errores de consola y sin restos del bloque antiguo. `CACHE_NAME`: **v865**.
+
 ## 2026-12-14 — Inicio: trabajo primero en móvil y paneles vacíos
 
 - **Acción requerida arriba en móvil:** por debajo de 767 px el panel `#accion-card` va antes que el gráfico de solicitudes y el embudo (`order: -1`). La lista de trabajo cabe en la primera pantalla. En escritorio y tablet el orden no cambia.

@@ -3319,6 +3319,10 @@ const Dashboard = {
     if (el.open) this._loadLazyCollapse(el);
   },
 
+  _detalleConCabecera(html) {
+    return /class="(?:ficha-hero|vol-hero|animal-hero|responder-hero)[ "]/.test(String(html || ''));
+  },
+
   _showDetail(pageId, title, contentHTML, detailKey, opts) {
     const page = document.getElementById('page-' + pageId);
     if (!page) return;
@@ -3326,6 +3330,10 @@ const Dashboard = {
     const detailEl = page.querySelector('.page-detail-container');
     if (!listEl || !detailEl) return;
     const o = opts || {};
+    // Si la ficha ya pinta su propia cabecera con el nombre, no se repite en la
+    // barra de «Volver»: el nombre salía dos veces y, en móvil, partía la fila.
+    // Una ficha que aún carga no tiene cabecera y conserva su título.
+    const yaTieneCabecera = this._detalleConCabecera(contentHTML);
     const prevTab = detailEl.classList.contains('active') && detailEl.dataset.detailKey === (detailKey || '')
       ? (detailEl.querySelector('.tab-btn.active, .ficha-tab.active')?.dataset.arg0 || '')
       : '';
@@ -3337,7 +3345,7 @@ const Dashboard = {
       detailEl.innerHTML = `
       <div class="detail-actions${o.toolbarClass ? ' ' + o.toolbarClass : ''}">
         <button type="button" class="btn btn-outline-green btn-sm${o.backClass ? ' ' + o.backClass : ''}" data-action="_hideDetail" data-arg0="${pageId}">${Icons.arrowLeft} Volver</button>
-        ${o.hideTitle ? '' : `<span class="detail-toolbar-title">${this._esc(title)}</span>`}
+        ${(o.hideTitle || yaTieneCabecera) ? '' : `<span class="detail-toolbar-title">${this._esc(title)}</span>`}
       </div>
       ${contentHTML}`;
       this.injectIcons();
@@ -3811,25 +3819,6 @@ const Dashboard = {
     const dAdop = this._deltaInfo(adopMes.cur, adopMes.prev);
     const euro = n => this._eur(n);
 
-    const clsVencidos = listoRecordatorios && vencidos ? ' dash-hero-stat-value--alert' : '';
-    const heroStats = [];
-    if (showEncuestas) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${encuestasCargando ? '—' : pendientes}</span><span class="dash-hero-stat-label">Pendientes</span></div>`);
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${encuestasCargando ? '—' : enProceso}</span><span class="dash-hero-stat-label">En proceso</span></div>`);
-    }
-    if (showAnimales) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida)}</span><span class="dash-hero-stat-label">En acogida</span></div>`);
-    }
-    if (isAdmin) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsVencidos}">${this._dashVal(listoRecordatorios, vencidos)}</span><span class="dash-hero-stat-label">Vencidos</span></div>`);
-    } else if (isCoord) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAdopciones, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`);
-    }
-    if (!heroStats.length) {
-      const activos = (this.animales || []).filter(a => a && a.estado !== 'baja').length;
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, activos)}</span><span class="dash-hero-stat-label">Animales</span></div>`);
-    }
-
     const heroBtns = [];
     if (isCoord && showEncuestas) heroBtns.push(`<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`);
     if (showWeb) heroBtns.push(`<a class="dash-hero-btn" href="#web">${Icons.eye} Publicaciones</a>`);
@@ -3839,7 +3828,9 @@ const Dashboard = {
     if (!heroBtns.length) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#dashboard">${Icons.dashboard} Inicio</a>`);
 
     const kpis = [];
+    // Las cifras viven solo aquí: el hero se queda con la frase de resumen.
     if (showEncuestas) {
+      kpis.push(this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Solicitudes pendientes', !encuestasCargando ? `${enProceso} en proceso` : '—', !encuestasCargando));
       kpis.push(`<button type="button" class="dash-kpi" data-action="goHash" data-arg0="encuestas">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.clipboard}</span>${encuestasCargando ? '<span class="dash-delta flat">cargando</span>' : `<span class="dash-delta ${dSol.cls}">${dSol.text}</span>`}</span>
           <span class="dash-kpi-value">${encuestasCargando ? '—' : solNuevas.cur}</span>
@@ -3862,6 +3853,10 @@ const Dashboard = {
           <span class="dash-kpi-label">Adopciones este mes</span>
           <span class="dash-kpi-foot">${listoAdopciones ? adopMes.prev + ' el mes pasado' : '—'}</span>
         </button>`);
+    }
+    if (isAdmin) {
+      const abiertas = (this.recordatorios || []).filter(r => !r.hecho).length;
+      kpis.push(this._homeKpi('actividad', Icons.alertTriangle, vencidos ? 'orange' : 'green', vencidos, 'Tareas vencidas', listoRecordatorios ? `${abiertas} ${abiertas === 1 ? 'abierta' : 'abiertas'}` : '—', listoRecordatorios));
     }
     if (showSocios) {
       kpis.push(`<button type="button" class="dash-kpi" data-action="goHash" data-arg0="socios">
@@ -3896,7 +3891,6 @@ const Dashboard = {
     const funnelCargando = encuestasCargando || (showAdopciones && !listoAdopciones);
     const showRecent = showEncuestas;
     const showActionPanel = showEncuestas || showReportes || showActividad || vencidos > 0;
-    const hoyResumen = showEncuestas ? (pendientes + vencidos + enProceso) : vencidos;
     const adopcionAvisos = showAdopciones ? this._adopcionAvisos(5) : [];
     const sociosListos = (!showSocios || listoSocios) && (!showVoluntarios || (listoVoluntarios && !encuestasCargando));
     const mostrarSocios = (showSocios || showVoluntarios) && this._mostrarPanelDatos(sociosListos, [sociosActivos, sociosSolicitudes, cuotasPend, volsSolicitudesPend, volsFormacion, volsActivos]);
@@ -3907,10 +3901,9 @@ const Dashboard = {
         <div class="dash-hero-copy">
           <span class="dash-hero-eyebrow">${isAdmin ? 'Administración' : 'Coordinación'} · Grupo Nebak</span>
           <h2 class="dash-hero-title">${this._saludo()}${nombre ? `, ${this._esc(nombre)}` : ''}</h2>
-          <p class="dash-hero-sub">${this._esc(fechaHoy)} · ${isAdmin ? 'Control completo de operación, personas, finanzas y contenido público' : (encuestasCargando ? 'Cargando resumen de operación…' : `${hoyResumen} ${hoyResumen === 1 ? 'asunto' : 'asuntos'} de operación por revisar`)}</p>
+          <p class="dash-hero-sub">${this._esc(fechaHoy)} · ${isAdmin ? 'Operación, personas, finanzas y contenido público' : 'Solicitudes y vencimientos por revisar'}</p>
           <div class="dash-hero-actions">${heroBtns.join('')}</div>
         </div>
-        <div class="dash-hero-stats">${heroStats.join('')}</div>
       </section>
 
       ${kpis.length ? `<div class="dash-kpis">${kpis.join('')}</div>` : ''}
@@ -4040,7 +4033,6 @@ const Dashboard = {
 
   _homeShell(opts) {
     const o = opts || {};
-    const stats = (o.stats || []).join('');
     const actions = (o.actions || []).join('');
     const kpis = (o.kpis || []).filter(Boolean);
     return `<section class="dash-hero dash-hero--${this._esc(o.rol || 'consulta')}">
@@ -4050,7 +4042,6 @@ const Dashboard = {
         <p class="dash-hero-sub">${this._esc(o.sub || '')}</p>
         <div class="dash-hero-actions">${actions}</div>
       </div>
-      <div class="dash-hero-stats">${stats}</div>
     </section>
     ${kpis.length ? `<div class="dash-kpis">${kpis.join('')}</div>` : ''}
     <div class="dash-grid">${(o.panels || []).join('')}</div>`;
@@ -4134,20 +4125,12 @@ const Dashboard = {
     const listoRecordatorios = this._dashListo('recordatorios');
     const listoAdopciones = this._dashListo('adopciones');
     const prioridad = [...animales.filter(a => this._esPrioritario(a)), ...enAcogida];
-    const clsPendientes = !encuestasCargando && pendientes ? ' dash-hero-stat-value--alert' : '';
-    const clsVencidos = listoRecordatorios && vencidos ? ' dash-hero-stat-value--alert' : '';
     const avisosAdopcion = this._adopcionAvisos(5);
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     el.innerHTML = this._homeShell({
       rol: 'coordinador', eyebrow: 'Coordinación', nombre,
-      sub: `${fecha} · ${this._dashVal(!encuestasCargando, pendientes)} ${pendientes === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'} y ${this._dashVal(listoRecordatorios, vencidos)} ${vencidos === 1 ? 'vencimiento por revisar' : 'vencimientos por revisar'}`,
-      stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsPendientes}">${this._dashVal(!encuestasCargando, pendientes)}</span><span class="dash-hero-stat-label">Pendientes</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAdopciones, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsVencidos}">${this._dashVal(listoRecordatorios, vencidos)}</span><span class="dash-hero-stat-label">Vencidos</span></div>`
-      ],
+      sub: `${fecha} · Solicitudes pendientes y vencimientos por revisar`,
       actions: [
         `<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#acogidas">${Icons.home} Acogidas</a>`,
@@ -4194,7 +4177,6 @@ const Dashboard = {
     const listoEncuestas = !this._encuestasDelHomePendientes();
     const listoAdopciones = this._dashListo(['adopciones', 'seguimientos']);
     const listoAcogidas = this._dashListo('acogidas');
-    const clsUrgentes = listoAnimales && urgentes.length ? ' dash-hero-stat-value--alert' : '';
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     const alertas = [];
@@ -4213,13 +4195,7 @@ const Dashboard = {
     const alertasHtml = `<div class="home-list">${alertas.length ? alertas.join('') : '<div class="home-list-empty">No hay alertas pendientes.</div>'}</div>`;
     el.innerHTML = this._homeShell({
       rol: 'voluntario', eyebrow: 'Voluntariado · Solo lectura', nombre,
-      sub: `${fecha} · ${this._dashVal(listoAnimales, urgentes.length)} ${urgentes.length === 1 ? 'urgente' : 'urgentes'} y ${this._dashVal(listoEncuestas, pendientes)} ${pendientes === 1 ? 'encuesta pendiente' : 'encuestas pendientes'}`,
-      stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsUrgentes}">${this._dashVal(listoAnimales, urgentes.length)}</span><span class="dash-hero-stat-label">Urgentes</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoEncuestas, pendientes)}</span><span class="dash-hero-stat-label">Encuestas</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, disponibles.length)}</span><span class="dash-hero-stat-label">Disponibles</span></div>`
-      ],
+      sub: `${fecha} · Revisa las alertas, las encuestas y las acogidas activas`,
       actions: [
         `<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Animales</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#encuestas">${Icons.clipboard} Encuestas</a>`,
@@ -4229,7 +4205,10 @@ const Dashboard = {
       kpis: [
         this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Encuestas pendientes', listoEncuestas ? `${activas.length} activas` : '—', listoEncuestas),
         this._homeKpi('animales', Icons.alertTriangle, 'orange', urgentes.length, 'Animales urgentes', 'Prioridad de acogida', listoAnimales),
+        this._homeKpi('animales', Icons.paw || Icons.heart, 'green', disponibles.length, 'Animales disponibles', 'Buscan hogar', listoAnimales),
         this._homeKpi('adopciones', Icons.checkCircle, 'blue', adopcionesAbiertas, 'Adopciones abiertas', 'Casos en curso', listoAdopciones),
+        // Misma fuente que el embudo: casos cerrados como finalizada.
+        this._homeKpi('adopciones', Icons.checkCircle, 'green', this._adopcionesFinalizadas().length, 'Adoptados', 'Casos cerrados', listoAdopciones),
         this._homeKpi('acogidas-activas', Icons.home, 'green', acogidasActivas, 'Acogidas activas', `${this._dashVal(listoAnimales, enAcogida.length)} animales en acogida`, listoAcogidas)
       ],
       panels: [
@@ -4254,19 +4233,11 @@ const Dashboard = {
     const bajo = (this.inventario || []).filter(it => this._bajoStock(it));
     const listoFinanzas = this._dashListo(['donaciones', 'gastos']);
     const listoInventario = this._dashListo('inventario');
-    const clsBalance = listoFinanzas && balance < 0 ? ' dash-hero-stat-value--alert' : '';
-    const clsBajo = listoInventario && bajo.length ? ' dash-hero-stat-value--alert' : '';
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     el.innerHTML = this._homeShell({
       rol: 'tesoreria', eyebrow: 'Tesorería', nombre,
-      sub: `${fecha} · ${this._dashVal(listoFinanzas, this._eur(donMes.cur))} donados y ${this._dashVal(listoFinanzas, this._eur(gastoMes.cur))} gastados este mes`,
-      stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoFinanzas, this._esc(this._eur(donMes.cur)))}</span><span class="dash-hero-stat-label">Donado</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoFinanzas, this._esc(this._eur(gastoMes.cur)))}</span><span class="dash-hero-stat-label">Gastado</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsBalance}">${this._dashVal(listoFinanzas, this._esc(this._eur(balance)))}</span><span class="dash-hero-stat-label">Balance</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsBajo}">${this._dashVal(listoInventario, bajo.length)}</span><span class="dash-hero-stat-label">Bajo mínimo</span></div>`
-      ],
+      sub: `${fecha} · Donaciones, gastos y almacén del mes`,
       actions: [
         `<a class="dash-hero-btn" href="#donaciones">${Icons.trendingUp} Donaciones</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#almacen">${Icons.box} Almacén</a>`,
@@ -4302,18 +4273,14 @@ const Dashboard = {
     el.innerHTML = this._homeShell({
       rol: 'consulta', eyebrow: 'Consulta', nombre,
       sub: `${fecha} · Catálogo en solo lectura. Puedes consultar fichas, no editarlas.`,
-      stats: [
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, activos.length)}</span><span class="dash-hero-stat-label">Animales</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, disponibles.length)}</span><span class="dash-hero-stat-label">Disponibles</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, adoptados.length)}</span><span class="dash-hero-stat-label">Adoptados</span></div>`
-      ],
       actions: [`<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Ver animales</a>`],
       kpis: [
         this._homeKpi('animales', Icons.paw || Icons.heart, 'green', activos.length, 'Fichas de animales', 'Catálogo completo', listoAnimales),
         this._homeKpi('animales', Icons.checkCircle, 'green', disponibles.length, 'Disponibles', 'Buscan hogar', listoAnimales),
         this._homeKpi('animales', Icons.home, 'blue', enAcogida.length, 'En acogida', 'Seguimiento temporal', listoAnimales),
-        this._homeKpi('animales', Icons.heart, 'orange', adoptados.length, 'Adoptados', 'Con su familia', listoAnimales)
+        // Consulta es el catálogo: cuenta el censo por estado del animal, no los
+        // casos de adopción. La etiqueta lo dice para no confundirlo con el embudo.
+        this._homeKpi('animales', Icons.heart, 'orange', adoptados.length, 'Adoptados (censo)', 'Por estado del animal', listoAnimales)
       ],
       panels: [
         this._homePanel({ title: 'Fichas disponibles', sub: 'Animales que buscan hogar', body: this._homeConsultaGrid(6), full: true }),
