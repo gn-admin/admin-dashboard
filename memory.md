@@ -1523,3 +1523,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Cambio:** la cabecera de la ficha del evento dice «2 plazas ocupadas de 10» (singular «1 plaza ocupada»; sin límite, «N plazas ocupadas»). Antes mezclaba «1 inscrito · 2 / 10». Los inscritos siguen en la tarjeta «Resumen de la convocatoria» con su etiqueta.
 - **Verificación en producción (`gn-encuestas-v891`):** mismo texto a 1440, 820 y 390 px, sin desbordes; números coherentes (Inscritos 1, Asistieron 1, Ocupación 2 / 10). `auditar:ui` en verde (`auditoria-prod10.log`). Capturas en `test-results/revision4/`.
 - **Despliegue:** commit `981f777`.
+
+## 2026-12-14 — Volver a inscribir en un evento
+
+- **Botón:** una fila `cancelado` muestra «Inscribir de nuevo» en la ficha del evento (pestaña Asistencia) y en la del voluntario (pestaña Actividad). Solo con permiso de edición.
+- **Flujo:** confirmación con el modal común («¿Volver a inscribir a … en el evento? La plaza vuelve a quedar ocupada.»); al confirmar se llama a `setVoluntarioActividadEstado(id, 'inscrito')` y se recarga la ficha. La fila es la misma, así que el historial no se duplica y la ocupación vuelve a contar.
+- **Backend local:** la transición `cancelado → inscrito` ya existía en `apps-script/VoluntarioActividades.gs`; no hay cambio nuevo de `.gs`, pero sigue pendiente subir el lote que incluye `asistio → cancelado`.
+- **Verificación:** 21/21 de actividades y 2 pruebas nuevas de frontend en verde (53 con los 3 fallos de base); `auditar:ui` en verde (`auditoria-prod11.log`). En producción (`gn-encuestas-v892`) con una fila cancelada simulada y la API de escritura interceptada: el botón aparece en las dos fichas, el modal es el común, confirmar envía `inscrito` y muestra el aviso; sin errores de consola. Capturas en `test-results/revision5/`.
+- **Despliegue:** commit `5ec71e8`.
