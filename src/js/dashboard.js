@@ -2112,6 +2112,13 @@ const Dashboard = {
     // El botón nativo de limpiar un input[type=search] dispara `search` y no
     // siempre `input`; sin esto, al vaciar el campo quedaba el último filtro.
     document.addEventListener('search', inputDelegado);
+    // Etiquetas de la ficha de voluntariado: Intro añade y Retroceso quita.
+    document.addEventListener('keydown', (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('[data-tag-text]') : null;
+      if (!el) return;
+      if (e.key === 'Enter') { e.preventDefault(); this._voluntarioTagCommit(el); }
+      else if (e.key === 'Backspace' && !el.value) { e.preventDefault(); this._voluntarioTagQuitarUltimo(el); }
+    });
     // `toggle` no burbujea: se captura para cargar los acordeones diferidos.
     document.addEventListener('toggle', (e) => {
       const el = e.target;
@@ -19362,28 +19369,116 @@ const Dashboard = {
   showVoluntarioForm(data) {
     const isEdit = !!(data && data.id);
     const desdeSolicitud = !!(data && (data.origen_tipo === 'formulario' || data.form1_response_id));
-    // Los datos personales de una ficha del cuestionario no se editan: solo
-    // las notas internas, la sección asignada y el área de actividad.
-    const ro = desdeSolicitud ? ' readonly aria-readonly="true"' : '';
+    const valor = (k) => (data && data[k]) || '';
+    // Campos de lista: se escriben y se convierten en etiquetas al pulsar coma.
+    const lista = (k) => String(valor(k)).split(',').map(t => t.trim()).filter(Boolean);
+    const badges = (campo) => lista(campo).map(t =>
+      `<span class="tag-badge">${this._esc(t)}<button type="button" class="tag-badge-x" data-action="quitarTagVoluntario" data-arg0="${campo}" data-arg1="${this._esc(t)}" aria-label="Quitar ${this._esc(t)}" title="Quitar">×</button></span>`
+    ).join('');
+    const campoLista = (campo, etiqueta, placeholder, ayuda) => `<div class="form-group">
+      <label for="${campo}-texto">${etiqueta}</label>
+      <div class="tag-input" data-tag-field="${campo}">
+        <div class="tag-list" data-tag-list>${badges(campo)}</div>
+        <input type="text" id="${campo}-texto" class="tag-input-text" data-tag-text data-input="onVoluntarioTagInput" placeholder="${placeholder}" autocomplete="off" aria-describedby="${campo}-ayuda">
+      </div>
+      <input type="hidden" id="${campo}" value="${this._esc(lista(campo).join(', '))}">
+      <p class="personas-form-hint" id="${campo}-ayuda">${ayuda}</p>
+    </div>`;
+    const datoFijo = (etiqueta, texto) => `<div class="form-group"><span class="form-label">${etiqueta}</span><p class="vol-form-ro">${this._esc(texto || '—')}</p></div>`;
+    const ayudaLista = 'Escribe un valor y pulsa coma (,) o Intro para añadirlo como etiqueta. La × quita la etiqueta.';
+    // Una ficha del cuestionario no edita los datos personales: se muestran
+    // como texto, sin inputs que parezcan editables.
+    const datosPersonales = desdeSolicitud
+      ? `<div class="form-row">${datoFijo('Nombre', valor('nombre'))}${datoFijo('Email', valor('email'))}</div>
+         <div class="form-row">${datoFijo('Teléfono', valor('telefono'))}${datoFijo('DNI/NIE', valor('dni_nie'))}</div>
+         <div class="form-row">${datoFijo('Fecha de nacimiento', valor('fecha_nacimiento') ? this._fmtFecha(valor('fecha_nacimiento')) : '')}${datoFijo('Localidad', valor('localidad'))}</div>
+         <div class="form-row">${datoFijo('Dirección postal', valor('direccion_postal'))}${datoFijo('Código postal', valor('codigo_postal'))}</div>`
+      : `<div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(valor('nombre'))}" autocomplete="name" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(valor('email'))}" autocomplete="email" inputmode="email" required></div></div>
+         <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(valor('telefono'))}" autocomplete="tel" inputmode="tel"></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(valor('dni_nie'))}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
+         <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(this._fechaDia(valor('fecha_nacimiento')))}" autocomplete="bday"></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(valor('localidad'))}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
+         <div class="form-row"><div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(valor('direccion_postal'))}" autocomplete="street-address"></div><div class="form-group"><label for="vol-cp">Código postal</label><input type="text" id="vol-cp" value="${this._esc(valor('codigo_postal'))}" inputmode="numeric" autocomplete="postal-code"></div></div>`;
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar ficha de voluntariado' : 'Nueva ficha de voluntariado'}</h3>
-      ${desdeSolicitud ? `<div class="alert-item info" style="margin-bottom:12px;flex-wrap:wrap">${Icons.info} <span>Esta ficha viene del cuestionario de solicitud. Solo se editan la sección asignada, el área de actividad y las notas internas.</span><button type="button" class="btn btn-outline-green btn-sm" style="margin-left:auto" data-action="verCuestionarioVoluntario" data-arg0="${this._esc(data.id)}">${Icons.clipboard} Ver cuestionario</button></div>` : ''}
+      ${desdeSolicitud ? `<div class="alert-item info" style="margin-bottom:12px;flex-wrap:wrap">${Icons.info} <span>Esta ficha viene del cuestionario de solicitud. Los datos personales no se editan; sí la sección, el área, la disponibilidad, la descripción de actividades y las notas internas.</span><button type="button" class="btn btn-outline-green btn-sm" style="margin-left:auto" data-action="verCuestionarioVoluntario" data-arg0="${this._esc(data.id)}">${Icons.clipboard} Ver cuestionario</button></div>` : ''}
       <form data-submit="saveVoluntario" data-sarg0="${isEdit ? 'true' : 'false'}" data-sarg1="${this._esc(data && data.id || '')}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
         <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
-          <div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(data && data.nombre || '')}" autocomplete="name"${ro} required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(data && data.email || '')}" autocomplete="email" inputmode="email"${ro} required></div></div>
-          <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(data && data.telefono || '')}" autocomplete="tel" inputmode="tel"${ro}></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(data && data.dni_nie || '')}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"${ro}><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
-          <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(this._fechaDia(data && data.fecha_nacimiento))}" autocomplete="bday"${ro}></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(data && data.localidad || '')}" placeholder="Ej: Irun" autocomplete="address-level2"${ro}></div></div>
-          <div class="form-row"><div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(data && data.direccion_postal || '')}" autocomplete="street-address"${ro}></div><div class="form-group"><label for="vol-cp">Código postal</label><input type="text" id="vol-cp" value="${this._esc(data && data.codigo_postal || '')}" inputmode="numeric" autocomplete="postal-code"${ro}></div></div>
+          ${datosPersonales}
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Voluntariado</div>
-          <div class="form-row"><div class="form-group"><label for="vol-seccion">Sección asignada</label><input type="text" id="vol-seccion" value="${this._esc(data && data.seccion_asignada || '')}" placeholder="Ej: Perros"></div><div class="form-group"><label for="vol-area">Área de actividad</label><input type="text" id="vol-area" value="${this._esc(data && data.area_actividad || '')}" placeholder="Ej: Paseos"></div></div>
-          <div class="form-group"><label for="vol-disponibilidad">Disponibilidad horaria</label><input type="text" id="vol-disponibilidad" value="${this._esc(data && data.disponibilidad_horaria || '')}" placeholder="Ej: tardes de lunes a jueves"${ro}></div>
-          <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3"${ro}>${this._esc(data && data.descripcion_actividades || '')}</textarea></div>
+          <div class="form-row">${campoLista('vol-seccion', 'Sección asignada', 'Ej: Perros', ayudaLista)}${campoLista('vol-area', 'Área de actividad', 'Ej: Paseos', ayudaLista)}</div>
+          ${campoLista('vol-disponibilidad', 'Disponibilidad horaria', 'Ej: tardes de lunes a jueves', ayudaLista)}
+          <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3" placeholder="Tareas que hace en la asociación">${this._esc(valor('descripcion_actividades'))}</textarea><p class="personas-form-hint">Resume las tareas que hace. Este campo se puede editar siempre.</p></div>
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Notas internas</div>
-          <div class="form-group"><label for="vol-notas">Notas internas</label><textarea id="vol-notas" rows="3">${this._esc(data && data.notas || '')}</textarea></div>
+          <div class="form-group"><label for="vol-notas">Notas internas</label><textarea id="vol-notas" rows="3">${this._esc(valor('notas'))}</textarea></div>
         </div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._voluntariosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
       </form></div>`);
+  },
+
+  // Etiquetas de los campos de lista (sección, área y disponibilidad).
+  onVoluntarioTagInput(el) {
+    const cont = el && el.closest ? el.closest('[data-tag-field]') : null;
+    if (!cont || !el.value.includes(',')) return;
+    const partes = el.value.split(',');
+    const resto = partes.pop();
+    partes.forEach((p) => this._voluntarioTagAdd(cont, p));
+    el.value = resto.replace(/^\s+/, '');
+  },
+
+  _voluntarioTagAdd(cont, texto) {
+    const t = String(texto || '').replace(/\s+/g, ' ').trim();
+    if (!t) return;
+    const campo = cont.getAttribute('data-tag-field');
+    const oculto = document.getElementById(campo);
+    if (!oculto) return;
+    const actuales = String(oculto.value || '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (actuales.some((x) => x.toLowerCase() === t.toLowerCase())) return;
+    actuales.push(t);
+    oculto.value = actuales.join(', ');
+    const lista = cont.querySelector('[data-tag-list]');
+    if (!lista) return;
+    const badge = document.createElement('span');
+    badge.className = 'tag-badge';
+    badge.textContent = t;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'tag-badge-x';
+    x.textContent = '×';
+    x.title = 'Quitar';
+    x.setAttribute('aria-label', 'Quitar ' + t);
+    x.dataset.action = 'quitarTagVoluntario';
+    x.dataset.arg0 = campo;
+    x.dataset.arg1 = t;
+    badge.appendChild(x);
+    lista.appendChild(badge);
+  },
+
+  _voluntarioTagCommit(el) {
+    const cont = el && el.closest ? el.closest('[data-tag-field]') : null;
+    if (!cont) return;
+    this._voluntarioTagAdd(cont, el.value);
+    el.value = '';
+  },
+
+  _voluntarioTagQuitarUltimo(el) {
+    const cont = el && el.closest ? el.closest('[data-tag-field]') : null;
+    if (!cont) return;
+    const badges = cont.querySelectorAll('.tag-badge');
+    const ultimo = badges[badges.length - 1];
+    if (!ultimo) return;
+    this.quitarTagVoluntario(cont.getAttribute('data-tag-field'), ultimo.firstChild ? ultimo.firstChild.textContent : '');
+  },
+
+  quitarTagVoluntario(campo, valor) {
+    const oculto = document.getElementById(campo);
+    if (!oculto) return;
+    const restantes = String(oculto.value || '').split(',').map((x) => x.trim()).filter(Boolean).filter((x) => x !== valor);
+    oculto.value = restantes.join(', ');
+    const cont = document.querySelector('[data-tag-field="' + campo + '"]');
+    if (!cont) return;
+    cont.querySelectorAll('.tag-badge').forEach((b) => {
+      if (b.firstChild && b.firstChild.textContent === valor) b.remove();
+    });
   },
 
   showVoluntarioFormById(id) {
@@ -19396,26 +19491,35 @@ const Dashboard = {
     e.preventDefault();
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
-    let data = {
-      nombre: (document.getElementById('vol-nombre')?.value || '').trim(),
-      email: (document.getElementById('vol-email')?.value || '').trim(),
-      telefono: (document.getElementById('vol-telefono')?.value || '').trim(),
-      dni_nie: (document.getElementById('vol-dni')?.value || '').trim(),
-      seccion_asignada: (document.getElementById('vol-seccion')?.value || '').trim(),
-      area_actividad: (document.getElementById('vol-area')?.value || '').trim(),
-      fecha_nacimiento: document.getElementById('vol-nacimiento')?.value || '',
-      localidad: (document.getElementById('vol-localidad')?.value || '').trim(),
-      direccion_postal: (document.getElementById('vol-direccion')?.value || '').trim(),
-      codigo_postal: (document.getElementById('vol-cp')?.value || '').trim(),
-      disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
-      descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
-      notas: (document.getElementById('vol-notas')?.value || '').trim()
-    };
-    if (!data.nombre || !data.email) { this.showSnackbar('Nombre y email son obligatorios', 'warning'); finGuardar(); return; }
-    // En una ficha del cuestionario solo viajan los campos que se editan.
     const actual = isEdit ? this._byId(this.voluntarios, id) : null;
-    if (actual && (actual.origen_tipo === 'formulario' || actual.form1_response_id)) {
-      data = { seccion_asignada: data.seccion_asignada, area_actividad: data.area_actividad, notas: data.notas };
+    const esFormulario = !!(actual && (actual.origen_tipo === 'formulario' || actual.form1_response_id));
+    let data;
+    if (esFormulario) {
+      // Los datos personales son de solo lectura: solo viajan los campos de gestión.
+      data = {
+        seccion_asignada: (document.getElementById('vol-seccion')?.value || '').trim(),
+        area_actividad: (document.getElementById('vol-area')?.value || '').trim(),
+        disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
+        descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
+        notas: (document.getElementById('vol-notas')?.value || '').trim()
+      };
+    } else {
+      data = {
+        nombre: (document.getElementById('vol-nombre')?.value || '').trim(),
+        email: (document.getElementById('vol-email')?.value || '').trim(),
+        telefono: (document.getElementById('vol-telefono')?.value || '').trim(),
+        dni_nie: (document.getElementById('vol-dni')?.value || '').trim(),
+        seccion_asignada: (document.getElementById('vol-seccion')?.value || '').trim(),
+        area_actividad: (document.getElementById('vol-area')?.value || '').trim(),
+        fecha_nacimiento: document.getElementById('vol-nacimiento')?.value || '',
+        localidad: (document.getElementById('vol-localidad')?.value || '').trim(),
+        direccion_postal: (document.getElementById('vol-direccion')?.value || '').trim(),
+        codigo_postal: (document.getElementById('vol-cp')?.value || '').trim(),
+        disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
+        descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
+        notas: (document.getElementById('vol-notas')?.value || '').trim()
+      };
+      if (!data.nombre || !data.email) { this.showSnackbar('Nombre y email son obligatorios', 'warning'); finGuardar(); return; }
     }
     try {
       if (isEdit) {
