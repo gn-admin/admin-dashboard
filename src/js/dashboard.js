@@ -9205,25 +9205,81 @@ const Dashboard = {
     if (!ms.length) { this.showSnackbar('Grupo no encontrado', 'warning'); return; }
     const g = this._grupoInfo(gid);
     const nombre = (g && g.nombre) || ms[0].grupo || gid;
-    const cabecera = this._grupoCollage(gid);
-    const filas = ms.map(x => `
-      <div class="grupo-miembro" role="button" tabindex="0" data-action="openAnimalFichaFromInfo" data-arg0="${x.id}" style="cursor:pointer">
-        <span class="grupo-miembro-foto">${this._fotoSrc(x) ? `<img loading="lazy" src="${this._esc(this._fotoSrc(x, 'w80'))}" alt="">` : (x.especie === 'Perro' ? Icons.dog : (x.especie === 'Gato' ? Icons.cat : Icons.paw))}</span>
-        <span class="grupo-miembro-nombre"><b>${this._esc(x.nombre)}</b><small>${this._esc(x.raza || '')}${x.edad ? ' · ' + this._esc(x.edad) : ''} · ${this._esc(x.sexo || '')}</small></span>
-        <span class="animal-card-status ${x.estado}">${this._animalEstadoLabel(x.estado)}</span>
-      </div>`).join('');
-    this.showInfoModal('Grupo · ' + nombre, `
-      <div class="grupo-hero">
-        ${cabecera}
-        <div class="grupo-hero-txt"><h4>${this._esc(nombre)}</h4><p>${this._esc(this._grupoResumen(gid))}</p></div>
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('animales');
+    const activos = ms.filter(x => x.estado !== 'baja');
+    const disponibles = activos.filter(x => x.estado === 'disponible');
+    const especies = [...new Set(activos.map(x => x.especie).filter(Boolean))];
+    const obligatorio = ms.some(x => x.grupo_obligatorio);
+    const tabBase = 'grupo-' + String(gid).replace(/[^a-zA-Z0-9_-]/g, '');
+    const resumen = this._grupoResumen(gid);
+    const id = this._esc(gid);
+    const acciones = this._accionesFichaHtml([], [
+      puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showGrupoFormFromInfo" data-arg0="${id}">${Icons.pencil} Editar grupo</button>` : ''
+    ]);
+    const hero = this._fichaHeroHtml({
+      media: this._grupoCollage(gid),
+      title: nombre,
+      badges: `<span class="estado-badge ${disponibles.length ? 'aprobada' : 'en_proceso'}">${disponibles.length} ${disponibles.length === 1 ? 'disponible' : 'disponibles'}</span>${obligatorio ? ' <span class="estado-badge pendiente">Grupo obligatorio</span>' : ''}`,
+      subtitle: resumen,
+      chips: `<span class="chip-neutral">${this._esc(especies.join(' / ') || 'Sin especie')}</span>${g && g.fecha_creacion ? `<span class="chip-neutral">Alta ${this._esc(this._fmtFecha(g.fecha_creacion))}</span>` : ''}`,
+      actions: acciones
+    });
+    const siguiente = disponibles.length
+      ? {
+        tono: 'ok', icono: Icons.paw, titulo: `${disponibles.length} ${disponibles.length === 1 ? 'animal disponible' : 'animales disponibles'}`,
+        desc: 'El grupo se puede valorar en conjunto. Revisa las fichas de sus miembros o añade otro animal a la camada.',
+        meta: `${activos.length} ${activos.length === 1 ? 'miembro activo' : 'miembros activos'} · ${especies.join(' / ') || 'sin especie'}`,
+        acciones: puedeEditar
+          ? `<button type="button" class="btn btn-primary btn-sm" data-action="showAnimalFormInGroup" data-arg0="${id}" data-close-info="1">${Icons.plus} Añadir animal</button>`
+          : `<button type="button" class="btn btn-primary btn-sm" data-action="switchTab" data-arg0="miembros">${Icons.eye} Ver miembros</button>`
+      }
+      : {
+        tono: 'muted', icono: Icons.users, titulo: 'Sin animales disponibles',
+        desc: 'Todos los miembros están en acogida, adoptados, en reserva o de baja. Puedes revisar sus fichas o editar el grupo.',
+        meta: `${activos.length} ${activos.length === 1 ? 'miembro activo' : 'miembros activos'}`,
+        acciones: puedeEditar
+          ? `<button type="button" class="btn btn-primary btn-sm" data-action="showGrupoFormFromInfo" data-arg0="${id}">${Icons.pencil} Editar grupo</button>`
+          : `<button type="button" class="btn btn-primary btn-sm" data-action="switchTab" data-arg0="miembros">${Icons.eye} Ver miembros</button>`
+      };
+    const miembrosHtml = ms.map(x => {
+      const foto = this._fotoSrc(x, 'w80');
+      const icono = x.especie === 'Perro' ? Icons.dog : (x.especie === 'Gato' ? Icons.cat : Icons.paw);
+      return `<div class="ficha-row">
+        <span class="grupo-miembro-foto">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="">` : icono}</span>
+        <div class="ficha-row-main"><p class="ficha-row-title">${this._esc(x.nombre)}</p><p class="ficha-row-meta">${this._esc(x.raza || 'Sin raza')}${x.edad ? ' · ' + this._esc(x.edad) : ''}${x.sexo ? ' · ' + this._esc(x.sexo) : ''}</p></div>
+        <span class="animal-card-status ${this._esc(x.estado || '')}">${this._esc(this._animalEstadoLabel(x.estado))}</span>
+        <div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(x.id)}">${Icons.paw} Ver ficha</button></div>
+      </div>`;
+    }).join('');
+    this._showDetail('animales', nombre, `<div class="ficha-grupo">
+      ${hero}
+      ${this._fichaNextHtml(siguiente)}
+      <div class="ficha-tabs" role="tablist" aria-label="Secciones del grupo">
+        <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-resumen" aria-controls="${tabBase}-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">${Icons.info}<span>Resumen</span></button>
+        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-miembros" aria-controls="${tabBase}-panel-miembros" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="miembros">${Icons.users}<span>Miembros</span><span class="ficha-tab-count" aria-hidden="true">${ms.length}</span></button>
       </div>
-      <div style="display:flex;gap:8px;margin:14px 0 18px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary btn-sm" data-action="showGrupoFormFromInfo" data-arg0="${gid}">${Icons.pencil} Editar grupo</button>
-        <button type="button" class="btn btn-outline-green btn-sm" data-action="showAnimalFormInGroup" data-arg0="${gid}" data-close-info="1">${Icons.plus} Anadir animal</button>
+      <div class="tab-panel active" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
+        <div class="ficha-grid ficha-grid--start">
+          <section class="ficha-card">
+            <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.users}</span><div class="ficha-card-head-text"><h3>Composición</h3><p>Miembros y disponibilidad del grupo.</p></div></header>
+            <dl class="ficha-data">
+              ${this._fichaDatoHtml('Miembros', String(ms.length))}
+              ${this._fichaDatoHtml('Disponibles', String(disponibles.length))}
+              ${this._fichaDatoHtml('Especies', this._esc(especies.join(' / ') || '—'))}
+              ${this._fichaDatoHtml('Grupo obligatorio', obligatorio ? '<span class="estado-badge aprobada">Sí</span>' : 'No')}
+            </dl>
+          </section>
+          <section class="ficha-card">
+            <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.info}</span><div class="ficha-card-head-text"><h3>Descripción</h3><p>Contexto de la camada o grupo.</p></div></header>
+            ${g && g.descripcion ? `<p class="vol-notas">${this._esc(g.descripcion).replace(/\n/g, '<br>')}</p>` : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.info}</span><h3>Sin descripción</h3><p>Añádela desde Editar grupo.</p></div>`}
+          </section>
+          ${g && g.notas ? `<section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.fileText}</span><div class="ficha-card-head-text"><h3>Notas internas</h3><p>Solo visibles en el panel.</p></div></header><p class="vol-notas">${this._esc(g.notas).replace(/\n/g, '<br>')}</p></section>` : ''}
+        </div>
       </div>
-      ${g && g.descripcion ? `<div class="detail-section"><div class="detail-section-title">${Icons.info} Descripcion</div><p style="font-size:.9rem;color:var(--gray-700);line-height:1.5">${this._esc(g.descripcion)}</p></div>` : ''}
-      ${g && g.notas ? `<div class="detail-section"><div class="detail-section-title">${Icons.pencil} Notas</div><p style="font-size:.9rem;color:var(--gray-700);line-height:1.5;white-space:pre-wrap">${this._esc(g.notas)}</p></div>` : ''}
-      <div class="detail-section"><div class="detail-section-title">${Icons.users} Miembros (${ms.length})</div>${filas}</div>`);
+      <div class="tab-panel" id="${tabBase}-panel-miembros" role="tabpanel" aria-labelledby="${tabBase}-tab-miembros" data-tab-panel="miembros" hidden>
+        <section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.paw}</span><div class="ficha-card-head-text"><h3>Miembros del grupo</h3><p>Cada ficha conserva su estado y sus datos.</p></div></header><div class="ficha-list">${miembrosHtml}</div></section>
+      </div>
+    </div>`, 'grupo:' + gid);
   },
 
   showAnimalFormInGroup(gid) {
@@ -19983,31 +20039,28 @@ const Dashboard = {
     // datos se piden al convertirlo en público.
     const esFichaPublica = ['publicado', 'oculto'].indexOf(estadoPublicacion) !== -1;
     const fichaPublica = esFichaPublica
-      ? `<p class="web-nota" style="margin:0 0 12px">Esta ficha ya está en la web. El contenido, la portada, el SEO y la publicación se gestionan en la ficha pública; aquí solo se editan los datos internos de la convocatoria.</p>`
+      ? `<p class="web-nota vol-notas">Esta ficha ya está en la web. El contenido, la portada, el SEO y la publicación se gestionan en la ficha pública; aquí solo se editan los datos internos de la convocatoria.</p>`
       : '';
     const fichaPrivada = !esFichaPublica && ['borrador', 'privado'].indexOf(estadoPublicacion) !== -1
-      ? `<p class="web-nota" style="margin:0 0 12px">Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, pulsa «Convertir en público»; allí se pedirán el contenido, la media y el SEO.</p>`
+      ? `<p class="web-nota vol-notas">Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, pulsa «Convertir en público»; allí se pedirán el contenido, la media y el SEO.</p>`
       : '';
     const completo = String(ev.estado_voluntariado || 'abierto').toLowerCase() === 'completo';
-    const principales = [];
-    const secundarias = [];
+    const accionesMenu = [];
     if (puedeEditar) {
+      accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar evento</button>`);
+      if (!retirado) {
+        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(id)}">${Icons.eye} ${esFichaPublica ? 'Editar ficha pública' : 'Convertir en público'}</button>`);
+      }
       if (this._voluntarioEventoPuedeInscribir(ev)) {
-        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
+        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
       }
       if (!retirado) {
-        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Registrar asistencia</button>`);
-        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirLectorQR" data-arg0="${this._esc(id)}">${Icons.checkCircle} Escanear QR</button>`);
+        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Registrar asistencia</button>`);
+        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirLectorQR" data-arg0="${this._esc(id)}">${Icons.checkCircle} Escanear QR</button>`);
+        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioEventoEstado" data-arg0="${this._esc(id)}" data-arg1="${completo ? 'abierto' : 'completo'}">${completo ? 'Marcar abierta' : 'Marcar completo'}</button>`);
       }
-      principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar evento</button>`);
-      if (!retirado) {
-        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(id)}">${Icons.eye} ${esFichaPublica ? 'Editar ficha pública' : 'Convertir en público'}</button>`);
-      }
-      if (cerrado) {
-        principales.unshift(`<button type="button" class="btn btn-primary btn-sm" data-action="reabrirVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.refresh} Reabrir convocatoria</button>`);
-      } else {
-        principales.unshift(`<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Cerrar convocatoria</button>`);
-        secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioEventoEstado" data-arg0="${this._esc(id)}" data-arg1="${completo ? 'abierto' : 'completo'}">${completo ? 'Marcar abierta' : 'Marcar completo'}</button>`);
+      if (!cerrado && !retirado && !completo) {
+        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Cerrar convocatoria</button>`);
       }
     }
     const filas = actividades.map(a => {
@@ -20022,12 +20075,15 @@ const Dashboard = {
       return `<tr><td data-label="Voluntario"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Sesión">${this._esc(etiquetaSesion(a))}</td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
     }).join('');
     const cierre = cerrado
-      ? `<div class="detail-section detail-section--fields"><div class="detail-section-title">Cierre de convocatoria</div>
-          <div class="detail-field detail-field--wide"><div class="detail-question">Cerrada</div><div class="detail-answer">${ev.cerrado_en ? this._esc(this._fmtFecha(ev.cerrado_en)) : '—'}${ev.cerrado_por ? ' · ' + this._esc(ev.cerrado_por) : ''}</div></div>
-          <div class="detail-field"><div class="detail-question">Tipo</div><div class="detail-answer">${this._esc(ev.cierre_tipo || 'manual')}</div></div>
-          <div class="detail-field detail-field--wide"><div class="detail-question">Notas de cierre</div><div class="detail-answer">${ev.cierre_notas ? this._esc(ev.cierre_notas).replace(/\n/g, '<br>') : '—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Valoración</div><div class="detail-answer">${this._esc(ev.cierre_valoracion || '—')}</div></div>
-        </div>`
+      ? `<section class="ficha-card ficha-card--wide">
+          <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.checkCircle}</span><div class="ficha-card-head-text"><h3>Cierre de convocatoria</h3><p>Quién la cerró y con qué valoración.</p></div></header>
+          <dl class="ficha-data">
+            ${this._fichaDatoHtml('Cerrada', ev.cerrado_en ? this._esc(this._fmtFecha(ev.cerrado_en)) + (ev.cerrado_por ? ' · ' + this._esc(ev.cerrado_por) : '') : '')}
+            ${this._fichaDatoHtml('Tipo', this._esc(ev.cierre_tipo || 'manual'))}
+            ${this._fichaDatoHtml('Valoración', this._esc(ev.cierre_valoracion || ''))}
+            ${this._fichaDatoHtml('Notas de cierre', ev.cierre_notas ? this._esc(ev.cierre_notas).replace(/\n/g, '<br>') : '', { wide: true })}
+          </dl>
+        </section>`
       : '';
     const asistentes = actividades.filter(a => String(a.estado || '').toLowerCase() === 'asistio');
     const filasReporte = sesiones.map(s => ({
@@ -20037,37 +20093,105 @@ const Dashboard = {
     const sinSesion = asistentes.filter(a => !String(a.sesion_id || ''));
     if (sinSesion.length) filasReporte.push({ etiqueta: 'Sin sesión', gente: sinSesion });
     const reporteSesiones = sesiones.length
-      ? `<div class="detail-section detail-section--fields"><div class="detail-section-title">Asistentes por sesión</div>
-          ${filasReporte.map(g => `<div class="detail-field detail-field--wide"><div class="detail-question">${this._esc(g.etiqueta)}</div><div class="detail-answer">${g.gente.length ? this._esc(g.gente.map(a => a.voluntario_nombre || '—').join(', ')) : 'Sin asistentes'} <span style="color:var(--gray-500)">(${g.gente.length})</span></div></div>`).join('')}
-        </div>`
+      ? `<section class="ficha-card ficha-card--wide">
+          <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.calendar}</span><div class="ficha-card-head-text"><h3>Asistentes por sesión</h3><p>Personas que asistieron a cada tramo del evento.</p></div></header>
+          <div class="ficha-list">${filasReporte.map(g => `<div class="ficha-row"><div class="ficha-row-main"><p class="ficha-row-title">${this._esc(g.etiqueta)}</p><p class="ficha-row-meta">${g.gente.length ? this._esc(g.gente.map(a => a.voluntario_nombre || '—').join(', ')) : 'Sin asistentes'} · ${g.gente.length}</p></div></div>`).join('')}</div>
+        </section>`
       : '';
+    const tabBase = 'evento-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const inscritos = Number(resumen.inscritos || 0);
+    const asistieron = Number(resumen.asistieron || 0);
+    const plazas = cupo.plazas === '' || cupo.plazas === undefined || cupo.plazas === null ? null : Number(cupo.plazas);
+    const ocupacion = Number(cupo.ocupacion || 0);
+    const cupoTexto = plazas === null ? `${ocupacion} (sin límite)` : `${ocupacion} / ${plazas}${cupo.completo ? ' · completo' : ''}`;
+    const inscritosTxt = `${inscritos} ${inscritos === 1 ? 'inscrito' : 'inscritos'}`;
+    const asistieronTxt = `${asistieron} ${asistieron === 1 ? 'asistió' : 'asistieron'}`;
+    const lugar = ev.evento && ev.evento.location && ev.evento.location.name ? ev.evento.location.name : '';
+    let siguiente;
+    if (retirado) {
+      siguiente = { tono: 'muted', icono: Icons.xCircle, titulo: 'Evento retirado', desc: 'El evento ya no se muestra en la web. Su historial y las personas inscritas se conservan.', meta: '', acciones: '' };
+    } else if (cerrado) {
+      siguiente = {
+        tono: 'ok', icono: Icons.checkCircle, titulo: 'Convocatoria cerrada',
+        desc: 'La convocatoria terminó. Consulta la asistencia y el cierre; si hace falta, puedes reabrirla.',
+        meta: `${inscritosTxt} · ${asistieronTxt}${ev.cerrado_en ? ' · cerrada el ' + this._esc(this._fmtFecha(ev.cerrado_en)) : ''}`,
+        acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="reabrirVoluntarioEvento" data-arg0="${id}">${Icons.refresh} Reabrir convocatoria</button>` : ''
+      };
+    } else if (completo) {
+      siguiente = {
+        tono: 'warn', icono: Icons.alertTriangle, titulo: 'Cupo completo',
+        desc: 'Ya no entran más voluntarios con el cupo actual. Registra la asistencia o cierra la convocatoria cuando termine.',
+        meta: `${cupoTexto} · ${inscritosTxt}`,
+        acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${id}">${Icons.checkCircle} Cerrar convocatoria</button>` : ''
+      };
+    } else {
+      siguiente = {
+        tono: 'info', icono: Icons.calendar, titulo: 'Convocatoria abierta',
+        desc: 'Gestiona las preinscripciones y registra quién llega al evento. El cierre conserva la asistencia en el historial.',
+        meta: `${inscritosTxt} · ${cupoTexto}${lugar ? ' · ' + this._esc(lugar) : ''}`,
+        acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${id}">${Icons.checkCircle} Registrar asistencia</button>` : ''
+      };
+    }
+    const hero = this._fichaHeroHtml({
+      media: `<span aria-hidden="true">${this._esc(this._inicialesNombre(ev.titulo))}</span>`,
+      title: ev.titulo || 'Evento',
+      badges: `<span class="estado-badge ${info.cls}">${this._esc(info.label)}</span>${retirado ? '' : ` <span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span>`}`,
+      subtitle: `${this._esc(this._voluntarioEventoFecha(ev))}${lugar ? ' · ' + this._esc(lugar) : ''}`,
+      contact: info.desc ? `<span class="ficha-contact">${Icons.info}<span>${this._esc(info.desc)}</span></span>` : '',
+      actions: this._accionesFichaHtml([], accionesMenu)
+    });
+    const notaPublicacion = fichaPublica || fichaPrivada
+      ? `<section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.eye}</span><div class="ficha-card-head-text"><h3>Publicación web</h3><p>Contenido público y visibilidad.</p></div></header>${fichaPublica}${fichaPrivada}</section>`
+      : '';
+    const tabResumen = `<div class="tab-panel active" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
+      <div class="ficha-grid ficha-grid--start">
+        ${notaPublicacion}
+        <section class="ficha-card">
+          <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Resumen de la convocatoria</h3><p>Asistencia y ocupación.</p></div></header>
+          <dl class="ficha-data">
+            ${this._fichaDatoHtml('Inscritos', String(inscritos))}
+            ${this._fichaDatoHtml('Asistieron', String(asistieron))}
+            ${this._fichaDatoHtml('No asistieron', String(Number(resumen.no_asistieron || 0)))}
+            ${this._fichaDatoHtml('Cancelados', String(Number(resumen.cancelados || 0)))}
+            ${this._fichaDatoHtml('Ocupación', this._esc(cupoTexto))}
+          </dl>
+        </section>
+        <section class="ficha-card">
+          <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.calendar}</span><div class="ficha-card-head-text"><h3>Evento</h3><p>Fecha, lugar y estado interno.</p></div></header>
+          <dl class="ficha-data">
+            ${this._fichaDatoHtml('Fecha', this._esc(this._voluntarioEventoFecha(ev)))}
+            ${this._fichaDatoHtml('Lugar', lugar ? this._esc(lugar) : '')}
+            ${this._fichaDatoHtml('Estado', `<span class="estado-badge ${info.cls}">${this._esc(info.label)}</span>`)}
+            ${this._fichaDatoHtml('Publicación', `<span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span>`)}
+            ${this._fichaDatoHtml('Sesiones', sesiones.length ? String(sesiones.length) : 'Sin sesiones')}
+          </dl>
+        </section>
+        ${ev.notas_voluntariado ? `<section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.fileText}</span><div class="ficha-card-head-text"><h3>Notas de voluntariado</h3><p>Indicaciones internas para el equipo.</p></div></header><p class="vol-notas">${this._esc(ev.notas_voluntariado).replace(/\n/g, '<br>')}</p></section>` : ''}
+      </div>
+    </div>`;
+    const tabAsistencia = `<div class="tab-panel" id="${tabBase}-panel-asistencia" role="tabpanel" aria-labelledby="${tabBase}-tab-asistencia" data-tab-panel="asistencia" hidden>
+      <section class="ficha-card ficha-card--wide">
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.users}</span><div class="ficha-card-head-text"><h3>Preinscripciones y asistencia</h3><p>${actividades.length} ${actividades.length === 1 ? 'registro' : 'registros'} de voluntariado.</p></div></header>
+        ${actividades.length ? `<div class="asistencia-sesiones-card"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Sesión</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>` : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin voluntarios asignados</h3><p>Asigna voluntarios o registra su asistencia cuando lleguen al evento.</p></div>`}
+      </section>
+    </div>`;
+    const tabCierre = `<div class="tab-panel" id="${tabBase}-panel-cierre" role="tabpanel" aria-labelledby="${tabBase}-tab-cierre" data-tab-panel="cierre" hidden>
+      <div class="ficha-grid ficha-grid--start">${cierre || (!reporteSesiones ? `<div class="ficha-empty ficha-card--wide"><span class="ficha-empty-icon" aria-hidden="true">${Icons.clock}</span><h3>Convocatoria abierta</h3><p>El cierre aparecerá aquí cuando termine el evento.</p></div>` : '')}${reporteSesiones}</div>
+    </div>`;
     // La ficha se pinta en la pantalla desde la que se abrió (listado de
     // eventos o ficha de un voluntario), no siempre en el listado de eventos.
     this._showDetail(paginaEvento, ev.titulo || 'Evento', `
-      ${this._accionesFichaHtml(principales, secundarias)}
-      <div class="personas-hero">
-        <div class="personas-avatar personas-avatar--xl" aria-hidden="true">${this._esc(this._inicialesNombre(ev.titulo))}</div>
-        <div class="personas-hero-info" style="flex:1;min-width:200px">
-          <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(ev.titulo || 'Evento')}</div>
-          <div class="animal-card-pills" style="margin:4px 0"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span>${retirado ? '' : `<span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span>`}</div>
-          <div style="font-size:.82rem;color:var(--gray-500)">${this._esc(this._voluntarioEventoFecha(ev))}${ev.evento && ev.evento.location && ev.evento.location.name ? ' · ' + this._esc(ev.evento.location.name) : ''}</div>
-          <div style="font-size:.82rem;color:var(--gray-500);margin-top:4px">${this._esc(info.desc)}</div>
-        </div>
+      ${hero}
+      ${this._fichaNextHtml(siguiente)}
+      <div class="ficha-tabs" role="tablist" aria-label="Secciones del evento">
+        <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-resumen" aria-controls="${tabBase}-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">${Icons.info}<span>Resumen</span></button>
+        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-asistencia" aria-controls="${tabBase}-panel-asistencia" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="asistencia">${Icons.users}<span>Asistencia</span>${actividades.length ? `<span class="ficha-tab-count" aria-hidden="true">${actividades.length}</span>` : ''}</button>
+        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-cierre" aria-controls="${tabBase}-panel-cierre" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="cierre">${Icons.checkCircle}<span>Cierre</span></button>
       </div>
-      ${fichaPublica}${fichaPrivada}
-      <div class="detail-section detail-section--fields"><div class="detail-section-title">Resumen de la convocatoria</div>
-        <div class="detail-field"><div class="detail-question">Inscritos</div><div class="detail-answer">${Number(resumen.inscritos || 0)}</div></div>
-        <div class="detail-field"><div class="detail-question">Asistieron</div><div class="detail-answer">${Number(resumen.asistieron || 0)}</div></div>
-        <div class="detail-field"><div class="detail-question">No asistieron</div><div class="detail-answer">${Number(resumen.no_asistieron || 0)}</div></div>
-        <div class="detail-field"><div class="detail-question">Cancelados</div><div class="detail-answer">${Number(resumen.cancelados || 0)}</div></div>
-        <div class="detail-field"><div class="detail-question">Ocupación</div><div class="detail-answer">${cupo.plazas === '' || cupo.plazas === undefined ? Number(cupo.ocupacion || 0) + ' (sin límite)' : Number(cupo.ocupacion || 0) + ' / ' + cupo.plazas + (cupo.completo ? ' · completo' : '')}</div></div>
-        <div class="detail-field detail-field--wide"><div class="detail-question">Notas de voluntariado</div><div class="detail-answer">${ev.notas_voluntariado ? this._esc(ev.notas_voluntariado).replace(/\n/g, '<br>') : '—'}</div></div>
-      </div>
-      ${cierre}
-      <div class="detail-section"><div class="detail-section-title">Preinscripciones y asistencia</div>
-        ${actividades.length ? `<div class="card asistencia-sesiones-card"><div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Sesión</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table></div></div>` : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin voluntarios asignados</h3><p>Asigna voluntarios o registra su asistencia cuando lleguen al evento.</p></div>`}
-      </div>
-      ${reporteSesiones}`, 'voluntario-evento:' + id);
+      ${tabResumen}
+      ${tabAsistencia}
+      ${tabCierre}
+    `, 'voluntario-evento:' + id);
   },
 
   showAsignarVoluntarioEventoForm(id) {

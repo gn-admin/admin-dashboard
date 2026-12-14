@@ -127,7 +127,7 @@ Comprobar siempre `scrollWidth - clientWidth === 0`.
 | 1 | Familias de acogida, Socios | Aplicado y verificado |
 | 2 | Acogidas, Adopciones | Aplicado y verificado |
 | 3 | Encuestas, Solicitudes de voluntariado | Aplicado y verificado |
-| 4 | Eventos, Grupos | Pendiente |
+| 4 | Eventos, Grupos | Aplicado y verificado |
 | 5 | Apadrinamientos, Donaciones, Almacén | Pendiente si tienen ficha |
 
 Cada bloque se prueba a 1440, 820 y 390 px, se corrige y se sube a git antes
@@ -161,6 +161,13 @@ si necesitan una o si su modal actual es suficiente.
 - Solicitud de voluntariado: cabecera con contacto, siguiente paso para aprobar y generar el enlace de formación, y pestañas Solicitud y Notas. El descarte queda en «Más».
 - Verificado a 1440, 820 y 390 px con una solicitud pendiente real, otra en proceso y respuestas simuladas aprobadas, descartadas y sin candidatura. 0 px de desbordamiento, pestañas correctas y sin errores de consola. `npm test`: 240/240. `CACHE_NAME`: v838.
 
+### Bloque 4 · Eventos y Grupos
+
+- Grupo: deja de ser un modal y pasa a ficha con collage, siguiente paso según disponibilidad, y pestañas Resumen/Miembros. Editar y añadir animal viven en «Más» o en el siguiente paso; cada miembro se abre en su propia ficha.
+- Evento: cabecera con estado de convocatoria y publicación, siguiente paso según abierta, completa, cerrada o retirada, y pestañas Resumen/Asistencia/Cierre. La asistencia conserva la tabla, que se apila como tarjetas en tablet y móvil; el cierre y el resumen por sesión quedan en Cierre.
+- Se corrige la regla móvil de Animales que mostraba todos los paneles a la vez: la ficha de grupo conserva sus pestañas.
+- Verificado a 1440, 820 y 390 px con un grupo real de gatos y un evento real abierto con asistencias. 0 px de desbordamiento, pestañas correctas y sin errores de consola. `npm test`: 240/240. `CACHE_NAME`: v839.
+
 ## Peculiaridades por entidad
 
 - **Familia de acogida:** capacidad y disponibilidad mandan. El siguiente paso
@@ -178,10 +185,11 @@ si necesitan una o si su modal actual es suficiente.
 - **Solicitud de voluntariado:** misma estructura que encuesta, con el alta
   como acción principal. Solo ofrece aprobar mientras la solicitud está abierta;
   las notas internas viven en su propia pestaña.
-- **Evento:** la convocatoria y la asistencia. Si se mantiene en modal, debe
-  conservar cabecera, siguiente paso y tabla apilada en móvil.
-- **Grupo:** es una ficha auxiliar de varios animales; debe mostrar el collage,
-  los miembros y las acciones de edición sin competir con la ficha del animal.
+- **Evento:** la convocatoria y la asistencia. La tabla de asistencia se apila
+  en tablet y móvil; el cierre y el resumen por sesión no compiten con el resumen.
+- **Grupo:** es una ficha auxiliar de varios animales; muestra el collage, los
+  miembros y la edición sin competir con la ficha del animal. En móvil no hereda
+  la vista de bloques de la ficha de animal: mantiene sus pestañas.
 
 ## Lista de comprobación
 

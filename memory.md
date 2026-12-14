@@ -4,6 +4,12 @@
 > Última actualización: 2026-12-13. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Patrón común de fichas · bloque 4: eventos y grupos
+
+- **Grupo:** el modal pasa a ficha con collage, siguiente paso según disponibilidad y pestañas Resumen/Miembros. Editar grupo y añadir animal quedan en «Más»/siguiente paso; los miembros abren su ficha. Se corrige la regla móvil de Animales que mostraba todos los `.tab-panel` a la vez, con un override limitado a `.ficha-grupo`.
+- **Evento:** cabecera con estado de convocatoria/publicación, siguiente paso según abierta, completa, cerrada o retirada, y pestañas Resumen/Asistencia/Cierre. La asistencia conserva la tabla y se apila en tablet/móvil; el cierre y los asistentes por sesión pasan a tarjetas. Las acciones se concentran en «Más» y en el siguiente paso.
+- **Verificación:** grupo real de gatos y evento real abierto con asistencias a 1440, 820 y 390 px. 0 px de desbordamiento, pestañas correctas, tabla apilada sin scroll horizontal y sin errores de consola. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. `CACHE_NAME` **v839**. Sin escrituras reales.
+
 ## 2026-12-14 — Patrón común de fichas · bloque 3: encuestas y solicitudes de voluntariado
 
 - **Encuesta:** ficha de la respuesta con cabecera de persona y cuestionario, siguiente paso según estado (empezar revisión, aprobar, asignar animal, ver caso, restaurar, finalizada), pestañas Respuestas/Candidaturas/Notas y tarjetas de respuestas en rejilla de dos columnas. Los campos obligatorios sin rellenar se marcan en ámbar y el aviso de caso abierto/lista negra manda sobre las acciones.

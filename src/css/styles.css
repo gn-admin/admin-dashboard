@@ -17180,6 +17180,7 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3 !important; }
 @media (max-width: 767px) {
   #page-animales .tabs { display: none; }
   #page-animales .tab-panel { display: block !important; }
+  #page-animales .ficha-grupo .tab-panel[hidden] { display: none !important; }
 }
 
 /* Gestor web · borrador local y contadores de campos */
