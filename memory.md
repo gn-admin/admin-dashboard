@@ -1566,3 +1566,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Sin cambios de contrato:** `Web._leerFormAnimal` devuelve el mismo bloque `animal` (size, color, temperament, compatibility, adoption, sponsor, foster, location, contact, health) y el backend no cambia.
 - **Pruebas:** `npm test` da los mismos 52 fallos locales de antes del cambio (base roja en este equipo, sin relación con el form). En producción (`gn-encuestas-v900`), con el animal JUNIOR (Ayuntamiento): tarjetas de perfil correctas, aviso de edad, avanzado cerrado, tamaño como desplegable, sin desbordes a 390, 820 y 1440, tarjetas de 56 px y botón de 44 px (WCAG 2.5.8), y `_leerFormAnimal` devuelve el mismo bloque sin errores. Capturas en `test-results/revision-web-animal/`.
 - **Commits:** `130d805`, `a4d2de8`, `ea19b3e` y `e2eaa1f` (v897 → v900).
+
+## 2026-12-14 — La app se actualiza sola sin cerrarla
+
+- **Antes:** el service worker nuevo tomaba el control (`skipWaiting` + `clients.claim`), pero la pestaña abierta seguía con el código viejo y el aviso pedía «cierra y vuelve a abrir».
+- **Ahora (`src/js/pwa.js`):** al recibir `controllerchange` (versión nueva al mando) la página se recarga en el mismo sitio, conservando la ruta por hash. Se añade `_programarRecarga`, `_intentarRecarga` y `_puedeRecargar`.
+- **Sin perder trabajo:** si hay un `.modal-overlay` abierto o el foco está en un input, textarea, select o campo editable, no recarga. Reintenta cada 3 s y en cuanto la app pasa a segundo plano o se cierra el formulario.
+- **Búsqueda de versión:** `reg.update()` al volver a primer plano (`visibilitychange`), una vez al minuto de abrir, cada 15 minutos y en cada arranque. Antes el navegador solo miraba en cada visita.
+- **Comprobado en producción:** con la app abierta en `gn-encuestas-v901`, se publicó `gn-encuestas-v902`. La pestaña se recargó sola una vez, sin errores de consola, quedó controlada y sirviendo `v902`. Registro en `test-results/prueba-actualizacion.log`. El servicio en caché queda en `v902`.
