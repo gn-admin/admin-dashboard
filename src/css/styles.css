@@ -19738,3 +19738,39 @@ html[data-theme="dark"] .sidebar-link,
 html[data-theme="dark"] .sidebar-group-items .sidebar-link {
   color: #c6d5cc;
 }
+
+/* Socios: sin la tarjeta de distribución (repetía las cifras de los KPIs),
+   el único bloque del resumen ocupa todo el ancho. */
+.personas-hub--single { grid-template-columns: 1fr; }
+
+/* Procesos por fase: en móvil, 4 columnas y 2 filas para que las etiquetas
+   largas («Visita domiciliaria») se lean enteras y no se partan por letras. */
+@media (max-width: 767px) {
+  .pipeline--fases {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+  .pipeline--fases .pipeline-step {
+    flex: none;
+    min-width: 0;
+    padding: 8px 4px;
+  }
+  .pipeline--fases .pipeline-label {
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+    hyphens: none;
+    line-height: 1.2;
+  }
+}
+
+/* Gráfico de barras de 12 meses: en tablet no cabe en la tarjeta. Se deja
+   desplazar dentro de ella en vez de salirse hasta el borde de la pantalla. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .chart-container,
+  .apadrinamiento-chart { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .apadrinamiento-chart { padding-bottom: 4px; }
+  .apadrinamiento-chart .bar-chart-col { flex: 0 0 44px; }
+}

@@ -15,7 +15,8 @@ _totalDonaciones(list) {
 
 _euros(v) {
   if (typeof Utils !== 'undefined' && Utils.euros) return Utils.euros(v);
-  return (parseFloat(String(v ?? '').replace(',', '.')) || 0).toFixed(2);
+  return (parseFloat(String(v ?? '').replace(',', '.')) || 0)
+    .toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 },
 
 async renderDonaciones(el) {
@@ -39,8 +40,8 @@ async renderDonaciones(el) {
         sub: 'Aportaciones puntuales y donaciones recurrentes de particulares y empresas.',
       })}
       <div class="stats-grid" style="margin-bottom:16px">
-        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Total donado</div><div class="stat-card-value">${total.toFixed(2)} €</div><div class="stat-card-change">${items.length} donaciones registradas</div></div></div>
-        <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Este mes</div><div class="stat-card-value">${mes.cur.toFixed(2)} €</div><div class="stat-card-change">${mes.prev.toFixed(2)} € el mes pasado</div></div></div>
+        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Total donado</div><div class="stat-card-value">${this._euros(total)} €</div><div class="stat-card-change">${items.length} donaciones registradas</div></div></div>
+        <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Este mes</div><div class="stat-card-value">${this._euros(mes.cur)} €</div><div class="stat-card-change">${this._euros(mes.prev)} € el mes pasado</div></div></div>
       </div>
       ${typeof this._tmPanelHtml === 'function' ? this._tmPanelHtml() : ''}
       <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${items.length} donaciones</span><button type="button" class="btn btn-primary btn-sm" data-action="showDonacionForm">${Icons.plus} Nueva</button></div>
@@ -201,7 +202,7 @@ async renderAlmacen(el) {
         <span class="almacen-guia-icon" aria-hidden="true">${Icons.box}</span>
         <div class="almacen-guia-copy">
           <b>Control de existencias</b>
-          <p>Pienso, medicación, limpieza y material de la asociación. La documentación vive en la ficha de cada animal; el dinero, en Gastos y Donaciones.</p>
+          <p>La documentación vive en la ficha de cada animal; el dinero, en Gastos y Donaciones.</p>
           <small>Usa −1 y +1 para compras y consumos; el mínimo activa el aviso de reposición.</small>
         </div>
       </div>

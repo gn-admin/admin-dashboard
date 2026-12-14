@@ -24,6 +24,7 @@ const RUTAS = [
 ];
 const ANCHOS = [
   { nombre: 'escritorio', width: 1440, height: 900 },
+  { nombre: 'tablet', width: 820, height: 1180 },
   { nombre: 'movil', width: 390, height: 844 }
 ];
 
@@ -31,18 +32,27 @@ const fallos = [];
 const fallo = (msg) => { fallos.push(msg); console.log('  ✗ ' + msg); };
 const ok = (msg) => console.log('  ✓ ' + msg);
 
-async function entrar(browser, email, viewport = { width: 1440, height: 900 }) {
-  const contexto = await browser.newContext({ viewport, locale: 'es-ES', serviceWorkers: 'block' });
+async function entrar(browser, email, viewport = { width: 1440, height: 900 }, statePath = '') {
+  const contexto = await browser.newContext({
+    viewport, locale: 'es-ES', serviceWorkers: 'block',
+    ...(statePath ? { storageState: statePath } : {})
+  });
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(String((e && e.message) || e).slice(0, 140)));
   pagina.on('console', (m) => { if (m.type() === 'error') errores.push(m.text().slice(0, 140)); });
   await pagina.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await pagina.waitForSelector('#login-form', { timeout: 30000 });
-  await pagina.fill('#email', email);
-  await pagina.fill('#password', PASS);
-  await pagina.click('#login-submit-btn');
-  await pagina.waitForSelector('#dashboard-view.active', { timeout: 60000 });
+  // Si la sesión guardada sigue viva, no se vuelve a pedir login (evita el
+  // límite de intentos de Firebase durante la auditoría).
+  const yaDentro = await pagina.waitForSelector('#dashboard-view.active', { timeout: 6000 })
+    .then(() => true).catch(() => false);
+  if (!yaDentro) {
+    await pagina.waitForSelector('#login-form', { timeout: 30000 });
+    await pagina.fill('#email', email);
+    await pagina.fill('#password', PASS);
+    await pagina.click('#login-submit-btn');
+    await pagina.waitForSelector('#dashboard-view.active', { timeout: 60000 });
+  }
   await pagina.waitForFunction(
     () => typeof Dashboard !== 'undefined' && Dashboard._profileResolved === true,
     null, { timeout: 60000 }
@@ -55,7 +65,7 @@ async function entrar(browser, email, viewport = { width: 1440, height: 900 }) {
 async function probarRoles(browser) {
   console.log('\nRoles');
 
-  const admin = await entrar(browser, EMAIL_ADMIN);
+  const admin = await entrar(browser, EMAIL_ADMIN, { width: 1440, height: 900 }, 'test-results/sesion.json');
   const perfil = await admin.pagina.evaluate(() => ({
     rol: Dashboard._rolActual(),
     secciones: [...document.querySelectorAll('.sidebar-link[data-page]')]
@@ -103,7 +113,13 @@ async function probarRoles(browser) {
   if (!EMAIL_CONSULTA) {
     console.log('  · consulta omitida (sin GN_TUT_EMAIL_CONSULTA)');
   } else {
-  const consulta = await entrar(browser, EMAIL_CONSULTA);
+  let consulta = null;
+  try {
+    consulta = await entrar(browser, EMAIL_CONSULTA);
+  } catch (e) {
+    fallo('consulta · no se pudo entrar: ' + String((e && e.message) || e).split('\n')[0]);
+  }
+  if (!consulta) return;
   const lectura = await consulta.pagina.evaluate(() => {
     const vis = (el) => !!el && getComputedStyle(el).display !== 'none';
     return {
@@ -232,7 +248,7 @@ function medir({ minToque, minTexto }) {
 async function auditar(browser) {
   console.log('\nAuditoría');
   for (const ancho of ANCHOS) {
-    const { contexto, pagina, errores } = await entrar(browser, EMAIL_ADMIN, ancho);
+    const { contexto, pagina, errores } = await entrar(browser, EMAIL_ADMIN, ancho, 'test-results/sesion.json');
     for (const ruta of RUTAS) {
       errores.length = 0;
       await pagina.evaluate((r) => { location.hash = r; }, ruta);
@@ -246,12 +262,6 @@ async function auditar(browser) {
         if (Array.isArray(cf) && cf.length) contrasteFallos.push({ tema, items: cf });
       }
 
-      const dbg7 = await pagina.evaluate(() => {
-        const el = document.querySelector('.filter-row .btn-outline-green');
-        if (!el) return 'none';
-        return { theme: document.documentElement.getAttribute('data-theme'), color: getComputedStyle(el).color, matchesDark: el.matches('html[data-theme="dark"] .btn-outline-green'), matchesLight: el.matches('html[data-theme="light"] .btn-outline-green') };
-      });
-      if (dbg7 && dbg7 !== 'none') console.log('DEBUG dbg7:', JSON.stringify(dbg7));
       await pagina.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.style.colorScheme = 'light'; }).catch(() => {});
       const detalle = [];
       if (!m) detalle.push('sin contenido');

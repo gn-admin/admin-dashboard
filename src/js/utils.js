@@ -42,13 +42,13 @@ const Utils = {
     return isNaN(d) ? 0 : d;
   },
 
+  // Formato español: dd/mm/aaaa y hora de 24 horas. Antes salía
+  // «2026/12/13 09:12 PM», que no coincide con el resto del panel.
   fechaCorta(d, conHora) {
     const pad = n => String(n).padStart(2, '0');
-    const fecha = `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+    const fecha = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
     if (!conHora) return fecha;
-    const h = d.getHours();
-    const sufijo = h >= 12 ? 'PM' : 'AM';
-    return `${fecha} ${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${sufijo}`;
+    return `${fecha} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   },
 
   fmtFecha(v) {
@@ -89,8 +89,7 @@ const Utils = {
     try {
       const d = new Date(String(v).replace(' ', 'T'));
       if (isNaN(d.getTime())) return Utils.fmtFecha(v);
-      const pad = n => String(n).padStart(2, '0');
-      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      return Utils.fechaCorta(d, true);
     } catch { return Utils.fmtFecha(v); }
   },
 
@@ -113,7 +112,8 @@ const Utils = {
   },
 
   euros(v) {
-    return (parseFloat(String(v ?? '').replace(',', '.')) || 0).toFixed(2);
+    const n = parseFloat(String(v ?? '').replace(',', '.')) || 0;
+    return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   },
 
   snackTipo(err) {

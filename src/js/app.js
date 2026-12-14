@@ -544,7 +544,12 @@ const App = {
         await Auth.loginWithEmail(email, password);
       }
       catch (err) {
-        const msg = (err && err.code === 'LOGIN_FAILED') ? Auth._msgLogin(err) : 'No se pudo iniciar sesión. Inténtalo de nuevo.';
+        // `loginWithEmail` ya traduce el error a una frase propia y segura;
+        // volver a pasarlo por `_msgLogin` perdía el detalle (p. ej. «Demasiados
+        // intentos» quedaba como un mensaje genérico).
+        const msg = (err && err.code === 'LOGIN_FAILED' && err.message)
+          ? err.message
+          : 'No se pudo iniciar sesión. Inténtalo de nuevo.';
         errorEl.textContent = msg;
         errorEl.classList.add('active');
       }

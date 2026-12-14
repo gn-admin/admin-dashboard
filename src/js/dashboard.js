@@ -4244,8 +4244,8 @@ const Dashboard = {
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#actividad">${Icons.activity} Actividad</a>`
       ],
       kpis: [
-        this._homeKpi('donaciones', Icons.trendingUp, 'green', this._eur(donMes.cur), 'Donaciones este mes', listoFinanzas ? `${donMes.prev.toFixed(2)} € el mes pasado` : '—', listoFinanzas),
-        this._homeKpi('donaciones', Icons.trendingUp, 'orange', this._eur(gastoMes.cur), 'Gastos este mes', listoFinanzas ? `${gastoMes.prev.toFixed(2)} € el mes pasado` : '—', listoFinanzas),
+        this._homeKpi('donaciones', Icons.trendingUp, 'green', this._eur(donMes.cur), 'Donaciones este mes', listoFinanzas ? `${this._eur(donMes.prev)} el mes pasado` : '—', listoFinanzas),
+        this._homeKpi('donaciones', Icons.trendingUp, 'orange', this._eur(gastoMes.cur), 'Gastos este mes', listoFinanzas ? `${this._eur(gastoMes.prev)} el mes pasado` : '—', listoFinanzas),
         this._homeKpi('donaciones', Icons.trendingUp, balance >= 0 ? 'green' : 'orange', this._eur(balance), 'Balance del mes', listoFinanzas ? (balance >= 0 ? 'Positivo' : 'Negativo') : '—', listoFinanzas),
         this._homeKpi('almacen', Icons.box, bajo.length ? 'orange' : 'green', bajo.length, 'Artículos bajo mínimo', listoInventario ? `${(this.inventario || []).length} ${(this.inventario || []).length === 1 ? 'artículo' : 'artículos'} en total` : '—', listoInventario)
       ],
@@ -14325,7 +14325,7 @@ const Dashboard = {
     const lista = modo === 'activos' ? activos : (modo === 'historicos' ? historicos : anulados);
     const fases = this._fasesAdopcion();
     const pipeline = modo === 'activos' ? `<div class="card pipeline-card" style="margin-bottom:16px"><div class="card-body">
-      <div class="pipeline" role="list" aria-label="Procesos por fase">${fases.map(f => {
+      <div class="pipeline pipeline--fases" role="list" aria-label="Procesos por fase">${fases.map(f => {
         const count = activos.filter(p => p.fase === f).length;
         return `<div class="pipeline-step${count ? ' is-active' : ''}" role="listitem"><span class="pipeline-value">${count}</span><span class="pipeline-label">${this._esc(f)}</span></div>`;
       }).join('')}</div>
@@ -14369,7 +14369,7 @@ const Dashboard = {
       <div class="response-card-header">
         <div class="response-avatar proceso-avatar">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="response-info">
-          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(p.fase)}</span>${ct && this._faseIdx(p.fase) >= this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
+          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(p.fase)}</span>${ct && this._faseIdx(p.fase) > this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
           <div class="response-email">${this._esc(p.adoptante)}</div>
           <div class="proceso-progress" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
         </div>
@@ -18446,12 +18446,6 @@ const Dashboard = {
       const rechazados = todos.filter(s => estadoDe(s) === 'RECHAZADO').length;
       const bajas = todos.filter(s => estadoDe(s) === 'BAJA').length;
       const recientes = todos.slice().sort((a,b)=>String(b.fecha_alta||b.fecha_solicitud||b.fecha_registro||b.fecha_creacion||'').localeCompare(String(a.fecha_alta||a.fecha_solicitud||a.fecha_registro||a.fecha_creacion||''))).slice(0, 5);
-      const distBars = this._summaryBarRows([
-        { label: 'Solicitudes', n: solicitudes, color: '#f59e0b' },
-        { label: 'Activos', n: activos, color: '#16a34a' },
-        { label: 'Rechazados', n: rechazados, color: '#ef4444' },
-        { label: 'Bajas', n: bajas, color: '#6b7280' }
-      ]);
       const quick = [
         { href:'#socios-solicitudes', icon: Icons.fileText, label:'Solicitudes', desc:'Revisar y aprobar solicitudes', n: solicitudes, tone: solicitudes ? 'warn' : '' },
         { href:'#socios-activos', icon: Icons.checkCircle, label:'Activos', desc:'Altas manuales y gestión de socios', n: activos, tone: 'ok' },
@@ -18479,11 +18473,7 @@ const Dashboard = {
             </a>
           </div>
 
-          <div class="personas-hub">
-            <div class="card">
-              <div class="card-header"><h3 style="margin:0">Distribución</h3></div>
-              <div class="card-body" style="padding:16px">${distBars}</div>
-            </div>
+          <div class="personas-hub personas-hub--single">
             <div class="card">
               <div class="card-header"><h3 style="margin:0">Accesos directos</h3></div>
               <div class="card-body" style="padding:16px">
