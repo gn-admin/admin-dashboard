@@ -417,9 +417,11 @@ const App = {
   initSidebarPeek() {
     const sidebar = document.getElementById('sidebar');
     if (!sidebar || typeof window.matchMedia !== 'function') return;
-    const desktop = window.matchMedia('(min-width: 1024px)');
+    // Tablet y escritorio comparten el rail: en ambos el hover abre el menú
+    // completo como capa, sin mover el contenido que hay debajo.
+    const railViewport = window.matchMedia('(min-width: 768px)');
     const autoRail = window.matchMedia('(max-width: 1280px)');
-    const canPeek = () => desktop.matches &&
+    const canPeek = () => railViewport.matches &&
       (sidebar.classList.contains('collapsed') || autoRail.matches) &&
       !sidebar.classList.contains('open');
     const show = () => {

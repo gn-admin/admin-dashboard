@@ -1,8 +1,96 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-12. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-13. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-14 — Patrón común de fichas · bloque 1: familias y socios
+
+- **Base de conocimiento:** nuevo [`PATRON_FICHAS.md`](PATRON_FICHAS.md) con la anatomía común (cabecera, siguiente paso, pestañas, tarjetas), las clases `ficha-*`, reglas responsive, accesibilidad, mapa de entidades y bloques de aplicación.
+- **Componentes:** helpers `_fichaHeroHtml`, `_fichaNextHtml` y `_fichaDatoHtml`; estilos comunes `.ficha-hero`, `.ficha-next`, `.ficha-tabs`, `.ficha-card`, `.ficha-data`, `.ficha-row` y `.ficha-empty`. `_setDetailTab` acepta ya `.tab-btn` y `.ficha-tab`.
+- **Familia de acogida:** ficha con cabecera, contacto, capacidad, plazas libres, casos activos y animales. El siguiente paso distingue disponible, sin plazas y acogida activa. Peligros en «Más».
+- **Socio:** ficha con cabecera, estado, cuota, carnet y apadrinamientos. El siguiente paso distingue solicitud pendiente, cuota pendiente, activo o ficha histórica. Peligros en «Más» y carnet como acción secundaria.
+- **Verificación:** 1440, 820 y 390 px con datos simulados para familia libre, ocupada y con caso activo; socio activo, solicitud y baja. 0 px de desbordamiento, sin errores de consola y navegación de pestañas con teclado correcta. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. `CACHE_NAME` **v834**. Sin escrituras reales. Tras integrar los cambios de `main`, se revisó también la ficha de voluntariado ACTIVO a 1440 y 390 px: carnet en el siguiente paso, documentos y menú «Más» correctos.
+
+## 2026-12-13 — Alta de animal: edición guiada y publicación opcional
+
+- **Editar como crear:** la ficha de animal usa el mismo asistente de tres pasos (Identificación, Características, Salud y foto) al crear y al editar. En edición se empieza por el paso 1 y se avanza con Anterior/Siguiente; Guardar aparece en el último paso.
+- **Descripción opcional:** el campo ya no es obligatorio. El botón «Sugerir descripción» rellena una plantilla editable; usa una versión para animales del Ayuntamiento (instalaciones municipales de Irun) y otra para propios (hogar definitivo). No inventa carácter ni salud que no estén en la ficha.
+- **Pregunta al crear:** al guardar un animal nuevo se abre un modal con «Solo guardar» o «Crear publicación». La ficha interna se guarda antes de preguntar; «Crear publicación» abre el formulario de publicaciones con el animal ya creado.
+- **Slug propuesto:** para animales del Ayuntamiento, nombre + referencia municipal (o microchip/pasaporte si falta); para propios, nombre + raza. Si el slug ya existe, se añade `-2`, `-3`, etc. Una publicación existente conserva su slug.
+- **Descripción en la publicación:** si la ficha tiene descripción, se usa; si está vacía, se propone la plantilla. La publicación nueva no queda con el contenido vacío.
+- **Guardar borrador:** si la visibilidad es «Borrador», al guardar se pregunta «Publicar ahora» o «Mantener borrador». Cerrar el aviso mantiene el borrador.
+- **Verificación:** asistente de edición revisado a 1440 y 390 px; flujo de alta probado con la API simulada (sin crear un animal real). Slugs comprobados con datos reales de solo lectura: Ayuntamiento `luna-18543`, propio `e2e-prueba-1797195211433-mestizo`; plantillas de descripción y aviso de borrador verificados. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. `CACHE_NAME` **v829**. Sin commit ni despliegue.
+
+## 2026-12-13 — Ficha de animal: cambiar la portada desde la propia foto
+
+- **Acceso:** la foto de la cabecera lleva un botón redondo de cámara en la esquina inferior derecha. Solo aparece con permiso de edición de animales y no se anida dentro del botón que abre la foto completa.
+- **Modal:** muestra la portada actual y permite elegir JPG, PNG, WebP o GIF de hasta 5 MB. Antes de subir pregunta si se quiere usar la imagen original o recortarla.
+- **Recorte libre:** el recuadro se arrastra y se redimensiona desde las cuatro esquinas, sin proporción fija. La salida es JPEG de hasta 1600 px por el lado mayor.
+- **Guardado:** sube el original o el recorte, actualiza `foto_drive_id`, `foto_url`, `foto`, `foto_original_drive_id` y `foto_original_url`, repinta la ficha y borra la portada anterior. Si `portada_url` apuntaba a la foto anterior, se actualiza para no romper la web.
+- **Backend pendiente:** el frontend llama a `delete-foto-animal`; el backend desplegado todavía no tiene ese endpoint y responde 404. El cambio de portada se guarda igual y se avisa de que la imagen anterior no se pudo borrar. `Code.gs` no está versionado en este repo.
+- **Verificación:** botón visible en la foto a 1440 y 390 px; modal y recorte libre probados en ambos anchos, sin desbordamiento. Un recorte de 640×480 con el rectángulo al 50 % × 60 % salió 320×288. Con la API simulada, el recorte y el original actualizaron los cinco campos, actualizaron `portada_url` a thumbnail y borraron el id antiguo; si el borrado falla, la portada se guarda y se avisa. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. `CACHE_NAME` **v826**. Sin commit ni despliegue.
+
+## 2026-12-13 — Documentos: una sola subida con nombre y tipo
+
+- **Un flujo:** la zona de arrastrar y soltar es la única entrada. Al elegir o soltar archivos se abre un modal con una fila por documento; el nombre y el tipo vienen rellenados desde el archivo y se pueden cambiar antes de subir. Desaparecen el botón «Añadir con nombre y tipo» y el formulario clásico.
+- **Validación:** solo PDF, JPG, PNG, WebP o GIF de hasta 10 MB. Los archivos no válidos o pesados se avisan y no llegan al modal. El modal conserva el pie sticky y se adapta a una columna en móvil.
+- **Subida:** al confirmar se cierran el modal y se suben los documentos con el nombre y el tipo revisados; la tarjeta de progreso y las tarjetas de la sección siguen igual. Cancelar o cerrar el modal descarta la selección pendiente.
+- **Verificación:** modal probado a 1440 y 390 px con un PDF y una imagen sintéticos; nombre y tipo editados llegaron a la subida simulada, y las filas creadas conservaron esos valores. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. `CACHE_NAME` **v823**. Sin commit ni despliegue.
+- **Prueba real (2026-12-13):** PDF de 594 bytes subido desde la zona de Beltza; apareció como «PRUEBA BORRAR» (Otro), la acción Abrir recuperó el archivo con cabecera `%PDF-` y el borrado dejó la lista en 0. La pestaña de apertura quedó en blanco por el bloqueo de ventanas del navegador de prueba, así que no se vio el visor. La API ya no encuentra el registro y no quedó ningún archivo de prueba local.
+
+## 2026-12-13 — Galería: vista previa y recorte antes de subir
+
+- **Detección:** al elegir o arrastrar archivos, las fotos abren un modal de vista previa. Los vídeos se saltan la vista previa y se suben tal cual; si solo hay vídeos, la subida empieza directamente.
+- **Decisión:** el modal ofrece «Subir sin recortar» o «Recortar una a una». Cancelar libera las URL temporales y no sube nada.
+- **Recorte:** una foto por pantalla, con arrastre, zoom y formatos 4:3, cuadrado, 16:9 u original. Se puede omitir una foto (se sube la original) y al final se suben todas juntas, conservando el orden elegido.
+- **Salida:** JPEG/PNG de hasta 1600 px por el lado mayor. La conversión de data URL a Blob se hace con `atob`, no con `fetch`, porque `fetch` de una data URL fallaba en el navegador de prueba.
+- **Verificación:** vista previa y recorte probados a 1440 y 390 px con imágenes sintéticas; un recorte cuadrado de 640×480 salió 480×480. No se subió ningún archivo real. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. `CACHE_NAME` **v822**. Sin commit ni despliegue.
+
+## 2026-12-13 — Ficha: una pestaña para archivos y menú tablet
+
+- **Pestaña única:** Galería y Documentos comparten «Galería y documentos» (`data-tab-panel="archivos"`). En móvil, donde las pestañas están ocultas, las dos secciones se apilan como antes.
+- **Documentos:** la subida es directa con zona de arrastrar y soltar, selección múltiple, progreso y tarjetas con abrir/eliminar. El nombre sale del archivo y el tipo se deduce (Cartilla, Vacunas, Analitica u Otro). El formulario clásico se sustituyó después por el modal único de revisión (ver entrada de v823).
+- **Mantener contexto:** guardar o borrar un documento repinta solo su sección, sin volver a Datos y salud. Borrar exige permiso de edición.
+- **Menú tablet:** el hover del rail vuelve a abrir el menú completo desde 768 px (antes solo desde 1024). El CSS lo muestra como capa: el ancho pasa de 64 a 256 px mientras el contenido sigue en 64 px.
+- **Verificación:** 1440, 820 y 390 px sin desbordamiento; subida de documentos probada con respuestas simuladas (no se subió ningún archivo real); `node --check`, `git diff --check` y `npm test` **240 pass, 0 fail**. `CACHE_NAME` **v820**. Sin commit ni despliegue.
+
+## 2026-12-13 — Ficha de animal: limpieza de código y estilos
+
+- **JS:** se elimina `_publicacionesFicha`, que no tenía ninguna llamada. `_openSection` deja de pedir un id y agrupa las cuatro secciones estáticas (Apadrinamientos, Gastos veterinarios, Grupo y Familia acogedora); desaparecen los `data-sec` que ya no se leían.
+- **Galería:** la subida queda en un solo modo mixto. Se retiran los parámetros y ramas de `foto`/`video` que no usaba ningún botón, y el helper de extensión de archivo.
+- **CSS:** se borra el bloque antiguo de galería (carrusel global, puntos, acciones, vacío y progreso) y las flechas pasan al bloque `animal-ficha`. También se eliminan `.detail-section-head`, `.collapsible`, `.detail-section-body` y sus reglas de foco e impresión, ya sin uso.
+- **Verificación:** Actividad a 1440 px sigue siempre abierta y con 0 plegables; galería revisada a 1440, 820 y 390 px con flechas absolutas y 0 px de desbordamiento. `node --check` correcto, `git diff --check` limpio y `npm test` **240 pass, 0 fail**. `CACHE_NAME` **v819**. Sin commit ni despliegue.
+
+## 2026-12-13 — Ficha de animal: Actividad siempre abierta
+
+- **Sin plegado:** Apadrinamientos y Gastos veterinarios de la pestaña Actividad se pintan siempre abiertos, sin botón de cabecera ni flecha. Se elimina también el estado `collapsible` y su persistencia en `localStorage`.
+- **Implementación:** `_openSection` sustituye a `_collapsibleSection` en las tres secciones de la ficha que lo usaban; se retiran `_toggleSection` y las reglas CSS `.animal-ficha .detail-section.collapsible`. El contenido sigue en tarjetas `detail-section` con su título e icono.
+- **Verificación:** comprobado en escritorio a 1440 px: 0 cabeceras plegables, 0 flechas, 0 secciones `collapsible` y 0 px de desbordamiento horizontal. `npm test` **240 pass, 0 fail**. `CACHE_NAME` **v818**. Sin commit ni despliegue.
+
+## 2026-12-13 — Galería de animal: subida y borrado
+
+- **Vista:** una sola tarjeta con escenario 16:9 (4:3 en móvil), fondo desenfocado de la propia imagen, contador `n/10`, papelera sobre el archivo actual, flechas y pie con nombre y tipo. En escritorio las miniaturas van en columna a la derecha (desde 1200 px); en tablet y móvil, en tira horizontal. Se conservan swipe y teclado.
+- **Subida mixta:** una acción «Añadir» abre un selector múltiple de fotos y vídeos; la zona admite arrastrar y soltar. Validación JPG/PNG/WebP/GIF/AVIF/MP4/WebM, máximo 5 MB y 10 archivos por animal. Sube en lotes de 3, añade los nuevos al final (`orden`; sin orden, también al final) y deja seleccionado el primero subido. Guardia de subida en curso y `aria-busy`.
+- **Progreso:** tarjeta fuera del bloque que se repinta, así no desaparece al refrescar la galería; muestra «Subiendo X de N…», se oculta al terminar y se lleva a la vista al empezar. El selector se abre antes de cargar documentos para no perder el gesto del usuario en iOS.
+- **Borrado:** la papelera pide confirmación con el nombre del archivo y no se puede usar mientras hay una subida en curso. Estado vacío con dropzone y botón; al llegar a 10 plazas se sustituye por el aviso de límite.
+- **Verificación:** revisado a 1440, 820 y 390 px en claro y a 1440 y 390 px en oscuro, con el usuario `gn.test.admin@example.test` y datos reales de solo lectura: 0 px de desbordamiento y sin errores de consola. Subida, progreso y borrado probados con la API simulada en el navegador; no se modificó la lógica de backend. `npm test` **240 pass, 0 fail**. `CACHE_NAME` **v817**. Sin commit ni despliegue.
+
+## 2026-12-13 — Ficha de voluntariado: jerarquía visual y acciones
+
+- **Cabecera:** identidad con avatar, estado, origen, contacto y chips de sección, área y disponibilidad. «Editar» y «Más» quedan separados del flujo.
+- **Siguiente paso:** panel por estado con una acción principal y sus opciones de contexto (validar curso/compromiso, reenviar o copiar enlace, registrar actividad, asignar evento). Rechazar, reabrir compromiso, dar de baja y eliminar viven en «Más».
+- **Información:** pestañas Resumen, Documentos y Actividad. Resumen agrupa Datos personales, Voluntariado, Alta y seguimiento y Notas internas; Documentos muestra estado, fechas y acciones de cada firma; Actividad conserva eventos, carnet y enlace de sesión.
+- **Proceso:** stepper de cuatro fases con fase actual y fases completadas; la trazabilidad técnica (consentimiento, versión, IP y navegador) queda plegada en Documentos.
+- **Responsive:** dos columnas en escritorio, una en tablet y móvil; acciones en rejilla a ancho completo en móvil; tabla de actividad apilada sin scroll horizontal.
+- **Verificación:** `npm test` **240 pass, 0 fail** (62 suites). Sesión real con el usuario de pruebas `gn.test.admin@example.test` (admin en `Roles.gs`) y datos de producción de solo lectura: una ficha en formación (`PENDIENTE_COMPROMISO`) y otra activa. Revisadas a 1440, 820 y 390 px; Resumen en los tres anchos y Documentos/Actividad en escritorio y móvil. Sin desbordamiento horizontal (0 px) y sin errores de consola. No se ejecutaron acciones de escritura ni destructivas. `CACHE_NAME` **v814**. Sin commit ni despliegue.
+- **Fallo corregido:** al abrir una ficha de Formación y después una de Activos, las pestañas podían actuar sobre el panel oculto de la ficha anterior. `switchTab` ahora se limita a la página activa y los `id` de pestañas y paneles incluyen el id de la ficha. La regresión queda cubierta por `tests/voluntarios-ficha-tabs.test.js`.
+- **Simplificación:** la tabla de actividad reutiliza las reglas existentes de `.card .data-table`; se eliminan `.vol-doc--pendiente`, `.vol-menu-item`, alturas duplicadas y el estilo inline del enlace de evento. Los avisos de documento se buscan dentro de la ficha visible, sin `id` globales.
+- **Tema oscuro:** revisada a 1440, 820 y 390 px. Los enlaces de datos y eventos usan `--info-text` (azul claro en oscuro) en vez de `--info-strong`; contraste 9,77:1 sobre `--surface`. Menú «Más», carnet y trazabilidad sin fondos ni bordes incorrectos. Sin desbordes ni errores de consola.
+- **Trazabilidad:** el consentimiento de privacidad se muestra en «Voluntariado»; versión de formación, IP de aceptación y navegador en «Alta y seguimiento». Se elimina el desplegable de Documentos y su CSS.
+- **Barra y espera:** la ficha de voluntariado usa un «Volver» discreto sin repetir el nombre; la espera muestra un esqueleto con la forma de la ficha. El evento usa una espera genérica con esqueleto. La ficha ocupa todo el ancho del contenido (sin `max-width: 1080px`) para que el «Volver» quede alineado con la cabecera.
+- **Ficha de animal:** adopta el lenguaje de Voluntarios: «Volver» discreto, cabecera con foto y acciones, tarjetas con icono, datos en rejilla y pestañas segmentadas. Se conservan foto, urgencia, galería, documentos, actividad e historial. Las notas en oscuro usan `--surface`.
+- **Ficha de animal, escritorio:** Datos del animal y Salud y marcas van en dos columnas desde 1024 px; en tablet y móvil se apilan. La publicación web ocupa una tarjeta propia antes de las pestañas, con el formato del «Siguiente paso» de Voluntarios (icono, estado público, aviso de campos y acción) y un esqueleto con la misma forma mientras carga. Las tarjetas de datos no se pliegan; las secciones de Actividad conservan sus desplegables. Revisado a 1440, 820 y 390 px en claro y oscuro: 0 px de desbordamiento y sin errores de consola. `npm test`: **240 pass, 0 fail**. `CACHE_NAME` **v816**. Sin commit ni despliegue.
 
 ## 2026-12-12 - Fase E: asistencia por sesión con QR
 

@@ -88,6 +88,70 @@ const Web = {
     return !!slug && slug.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
   },
 
+  /** El check de contrato cedible al Ayuntamiento marca el origen municipal. */
+  esAyuntamientoAnimal(a) {
+    const v = a && a.contrato_ayuntamiento;
+    return v === true || v === 1 || v === '1' || v === 'TRUE' || v === 'true' || v === 'SI' || v === 'Si';
+  },
+
+  /** Añade -2, -3… si el slug ya existe. Mantiene el límite de 80. */
+  slugUnico(base, existentes) {
+    const limpio = this.normalizarSlug(base) || 'animal';
+    const usados = new Set((existentes || []).map(s => this.normalizarSlug(s)).filter(Boolean));
+    if (!usados.has(limpio)) return limpio;
+    let n = 2;
+    let candidato = limpio;
+    while (usados.has(candidato)) {
+      const sufijo = '-' + n;
+      candidato = limpio.slice(0, 80 - sufijo.length).replace(/-+$/g, '') + sufijo;
+      n += 1;
+    }
+    return candidato;
+  },
+
+  /**
+   * Slug propuesto para una publicación nueva: nombre + identificación si es
+   * del Ayuntamiento; nombre + raza si es propio. Si choca, añade un número.
+   */
+  slugAnimalSugerido(origen, existentes) {
+    const a = origen || {};
+    const identificacion = this.esAyuntamientoAnimal(a)
+      ? (a.referencia || a.microchip || a.pasaporte || '')
+      : (a.raza || '');
+    const base = this.normalizarSlug([a.nombre, identificacion].filter(Boolean).join(' ')) || 'animal';
+    return this.slugUnico(base, existentes);
+  },
+
+  /**
+   * Descripción de respaldo para que la publicación no salga vacía. Si la
+   * ficha ya tiene descripción, se usa tal cual; si no, una plantilla corta
+   * distinta para animales del Ayuntamiento y propios.
+   */
+  descripcionSugeridaAnimal(origen) {
+    const a = origen || {};
+    const propia = String(a.descripcion || '').trim();
+    if (propia) return propia;
+    const nombre = String(a.nombre || 'Este animal').trim() || 'Este animal';
+    const rasgos = [a.especie, a.raza].filter(Boolean).join(' ');
+    const edadSexo = [a.edad, a.sexo].filter(Boolean).join(', ');
+    const datos = [rasgos, edadSexo].filter(Boolean).join(', ');
+    const partes = [nombre + ' busca una familia.'];
+    if (datos) partes.push('Es ' + datos + '.');
+    if (this.esAyuntamientoAnimal(a)) {
+      partes.push('Está en las instalaciones municipales de Irun y necesita una segunda oportunidad.');
+    } else {
+      partes.push('Busca un hogar definitivo y una familia responsable.');
+    }
+    partes.push('Se entrega con contrato de adopción y seguimiento.');
+    return partes.join(' ');
+  },
+
+  /** Convierte texto plano en párrafos HTML seguros para el editor. */
+  _textoAHtmlParrafos(texto) {
+    const trozos = String(texto || '').split(/\r?\n\s*\r?\n/).map(t => t.trim()).filter(Boolean);
+    return trozos.map(t => '<p>' + this._esc(t).replace(/\r?\n/g, '<br>') + '</p>').join('');
+  },
+
   /**
    * Campos que impiden publicar. Devuelve claves estables para pintar chips.
    * Para animales se combina con lo que ya calcula el backend (portada del
@@ -2439,16 +2503,53 @@ const Web = {
 
   // ==================== FORMULARIO: ANIMAL ====================
 
+  /** Slugs ya conocidos en la pantalla, para no proponer uno repetido. */
+  _slugsWebExistentes() {
+    const out = [];
+    const add = (lista) => (lista || []).forEach(x => {
+      if (x && x.slug) out.push(x.slug);
+      else if (typeof x === 'string') out.push(x);
+    });
+    add(this.animales);
+    add(this.grupos);
+    add(this.eventos);
+    return out;
+  },
+
+  async _slugsWebExistentesAsync() {
+    const conocidos = this._slugsWebExistentes();
+    if (conocidos.length) return conocidos;
+    try {
+      const res = await API.getWebAnimales({ pageSize: 500, page: 1 });
+      return ((res && res.data) || []).map(x => x && x.slug).filter(Boolean);
+    } catch (e) {
+      return [];
+    }
+  },
+
   async abrirAnimal(animalId) {
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
       Dashboard.showFormModal('Publicación web', '<div class="modal-loading" role="status" aria-label="Cargando"><div class="page-skeleton"></div><p class="web-sub" style="text-align:center;margin-top:12px">Cargando la publicación…</p></div>');
     }
     try {
-      const res = await API.getWebAnimal(animalId);
+      const [res, existentes] = await Promise.all([
+        API.getWebAnimal(animalId),
+        this._slugsWebExistentesAsync()
+      ]);
       const d = res.data || {};
-      const origen = res.origen || {};
+      const base = res.origen || {};
+      // La respuesta pública no trae referencia ni el check de Ayuntamiento:
+      // se completan desde la ficha interna para el slug y la plantilla.
+      const local = (typeof Dashboard !== 'undefined' && Dashboard._byId)
+        ? Dashboard._byId(Dashboard.animales, animalId) : null;
+      const origen = Object.assign({}, base);
+      if (local) {
+        ['raza', 'referencia', 'microchip', 'pasaporte', 'contrato_ayuntamiento', 'descripcion'].forEach(k => {
+          if (local[k] !== undefined && local[k] !== null && local[k] !== '') origen[k] = local[k];
+        });
+      }
       const faltan = (res.completitud && res.completitud.faltan) ? res.completitud.faltan.map(f => f.campo) : [];
-      this._mostrarFormAnimal(d, origen, faltan);
+      this._mostrarFormAnimal(d, origen, faltan, existentes);
     } catch (err) {
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
       this._snackErr(err, 'No se pudo abrir la publicación web');
@@ -2643,7 +2744,7 @@ const Web = {
     </details>`;
   },
 
-  _mostrarFormAnimal(d, origen, faltan) {
+  _mostrarFormAnimal(d, origen, faltan, slugsExistentes) {
     const media = d.media || {};
     const seo = d.seo || {};
     const animal = d.animal || {};
@@ -2669,6 +2770,11 @@ const Web = {
     this._webOrigen = origen || {};
     this._fotosImportadasOcultas = false;
     const faltanForm = this._faltantesFormulario(faltan, d, { titulo: origen.nombre });
+    // Una publicación ya guardada conserva su slug. Una nueva usa la regla de
+    // la ficha: nombre + referencia (Ayuntamiento) o nombre + raza (propio).
+    const slugInicial = (d.id && d.slug) ? d.slug : this.slugAnimalSugerido(origen, slugsExistentes || []);
+    const contenidoGuardado = String(d.contenido_html || '').trim();
+    const contenidoInicial = contenidoGuardado || this._textoAHtmlParrafos(origen.descripcion || this.descripcionSugeridaAnimal(origen));
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
@@ -2686,8 +2792,8 @@ const Web = {
       <details class="web-opciones-basicas">
         <summary>Cambiar la dirección, la categoría o el estado público</summary>
         <div class="form-group"><label for="web-slug">Dirección web (slug)</label>
-          <input type="text" id="web-slug" class="form-input" value="${this._esc(d.slug || '')}" placeholder="luna-en-adopcion" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
-          <p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título.</p>${this.historialSlugHtml(d.slug_historial)}</div>
+          <input type="text" id="web-slug" class="form-input" value="${this._esc(slugInicial)}" placeholder="luna-en-adopcion" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
+          <p id="web-slug-hint" class="web-slug-hint">Propuesta: nombre + referencia (Ayuntamiento) o raza (propio). Si coincide, se añade un número.</p>${this.historialSlugHtml(d.slug_historial)}</div>
         <div class="form-row">
           <div class="form-group"><label for="web-categoria">Categoría pública</label>
             <select id="web-categoria" class="form-input">
@@ -2703,7 +2809,7 @@ const Web = {
         </div>
         <div class="form-group"><label for="web-extracto">Resumen corto</label><textarea id="web-extracto" class="form-input" rows="2" placeholder="Opcional. Se usa en listados y en Google.">${this._esc(d.extracto || '')}</textarea></div>
       </details>
-      ${this._editorHtml('web-contenido', 'Descripción *', d.contenido_html, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
+      ${this._editorHtml('web-contenido', 'Descripción', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.', origen.portada_url || origen.foto || '', 'la foto de la ficha', { altAuto })}
       ${this._avanzadoIntroHtml()}
       ${this._galeriaSeccionHtml('web', gallery, d.id, fotosFicha, altAuto, true)}
@@ -3732,6 +3838,17 @@ const Web = {
     const propagar = !!document.getElementById('web-propagar-ficha') && document.getElementById('web-propagar-ficha').checked;
     const ignorados = this._mediaIgnorados;
     if (!datos.titulo) { this._snack('Falta el título público', 'warning'); fin(); return; }
+    // Si se guarda como borrador, se pregunta si publicar ahora. El borrador
+    // sigue siendo el valor por defecto si se cierra el aviso.
+    if (datos.estado_publicacion === 'borrador' && typeof Dashboard !== 'undefined' && typeof Dashboard._confirm === 'function') {
+      const publicar = await Dashboard._confirm(
+        'La publicación está en borrador. ¿Quieres publicarla ahora o mantenerla como borrador?',
+        'Guardar publicación',
+        'Publicar ahora',
+        'Mantener borrador'
+      );
+      if (publicar) datos.estado_publicacion = 'publicado';
+    }
     try {
       const res = await API.saveWebAnimal({ animal_id: animalId, ...datos });
       if (propagar) {

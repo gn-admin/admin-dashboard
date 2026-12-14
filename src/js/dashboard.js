@@ -96,8 +96,10 @@ const Dashboard = {
     this._startBackgroundLoads();
     this._renderPendingBadge();
     this.flushPendingOps();
-    // Inicializar swipe + teclado para carrusel de galería
+    // Inicializar swipe, teclado y arrastre de archivos de la galería.
     this._galeriaSwipeInit();
+    this._galeriaDropInit();
+    this._documentosDropInit();
     if (!this._onlineHook) {
       this._onlineHook = true;
       window.addEventListener('online', () => { this.flushPendingOps(); });
@@ -879,7 +881,8 @@ const Dashboard = {
         showAnimalForm: 'animales', showNuevoAnimal: 'animales', showCamadaForm: 'animales', showAnimalFormById: 'animales', showAnimalFormInGroup: 'animales', wizardGoto: 'animales', wizardNext: 'animales', wizardPrev: 'animales',
         saveAnimal: 'animales', saveCamada: 'animales', deleteAnimal: 'animales', darDeBajaAnimal: 'animales', guardarBajaAnimal: 'animales', reactivarAnimal: 'animales', guardarReactivarAnimal: 'animales',
         showGastoForm: 'animales', saveGasto: 'animales', deleteGasto: 'animales',
-        showDocumentoForm: 'animales', saveDocumento: 'animales', deleteDocumento: 'animales',
+        cambiarPortadaAnimal: 'animales',
+        saveDocumento: 'animales', deleteDocumento: 'animales',
         showApadrinamientoForm: 'apadrinamientos', saveApadrinamiento: 'apadrinamientos', deleteApadrinamiento: 'apadrinamientos', finalizarApadrinamiento: 'apadrinamientos', convertirPadrino: 'socios',
         showEditApadrinamiento: 'apadrinamientos', saveApadrinamientoEditar: 'apadrinamientos',
         showPagoApadrinamientoForm: 'apadrinamientos', savePagoApadrinamiento: 'apadrinamientos', deletePagoApadrinamiento: 'apadrinamientos',
@@ -906,7 +909,7 @@ const Dashboard = {
         reenviarEmailVoluntario: 'voluntarios', copiarEnlaceVoluntario: 'voluntarios',
         showCarnetVoluntario: 'voluntarios', descargarCarnetVoluntario: 'voluntarios', enviarCarnetVoluntario: 'voluntarios',
         verEnlaceVoluntario: 'voluntarios', nuevaSolicitudVoluntario: 'voluntarios', sincronizarForm1Voluntarios: 'voluntarios',
-        reactivarVoluntario: 'voluntarios', reabrirCompromisoVoluntario: 'voluntarios',
+        reactivarVoluntario: 'voluntarios', reabrirCompromisoVoluntario: 'voluntarios', refreshVoluntarioFicha: 'voluntarios',
         viewVoluntarioEvento: 'voluntarios', showCerrarVoluntarioEventoForm: 'voluntarios', saveCerrarVoluntarioEvento: 'voluntarios',
         reabrirVoluntarioEvento: 'voluntarios', setVoluntarioEventoEstado: 'voluntarios',
         showAsignarVoluntarioEventoForm: 'voluntarios', saveAsignarVoluntarioEvento: 'voluntarios',
@@ -2248,8 +2251,8 @@ const Dashboard = {
     }
   },
 
-  _confirm(msg, title, okLabel) {
-    return this._confirmModal(msg == null ? '' : String(msg), { title, okLabel, html: false });
+  _confirm(msg, title, okLabel, cancelLabel) {
+    return this._confirmModal(msg == null ? '' : String(msg), { title, okLabel, cancelLabel, html: false });
   },
 
   // Igual que `_confirm`, pero el cuerpo admite HTML (por ejemplo la lista de
@@ -2282,7 +2285,7 @@ const Dashboard = {
       }
       modal._resolve = resolve;
       if (ok) { ok.textContent = o.okLabel || 'Confirmar'; ok.onclick = () => this._closeConfirm(true); }
-      if (cancel) cancel.onclick = () => this._closeConfirm(false);
+      if (cancel) { cancel.textContent = o.cancelLabel || 'Cancelar'; cancel.onclick = () => this._closeConfirm(false); }
       modal.onclick = (e) => { if (e.target === modal) this._closeConfirm(false); };
       // El aviso puede abrirse desde otro modal (p. ej. al cerrar una
       // publicación con cambios): queda por encima de él.
@@ -2463,42 +2466,14 @@ const Dashboard = {
     }
   },
 
-  // Secciones plegables en fichas (desglose progresivo): abiertas por
-  // defecto solo las marcadas; el resto colapsan. Estado en memoria.
-  _collapsibleSection(id, titleHtml, bodyHtml, defOpen) {
-    if (!this._openSections) {
-      try {
-        const store = JSON.parse(localStorage.getItem('gn-detail-open') || '{}');
-        const ids = Object.keys(store).filter(k => k.startsWith('s:')).map(k => k.slice(2));
-        this._openSections = new Set(ids.length ? ids : ['info', 'galeria']);
-      } catch (e) { this._openSections = new Set(['info', 'galeria']); }
-    }
-    const open = !!defOpen || this._openSections.has(id);
-    return `<div class="detail-section collapsible${open ? ' open' : ''}" data-sec="${id}">
-      <button type="button" class="detail-section-head" data-action="_toggleSection" data-pass="el" data-arg0="${id}">
-        <span class="detail-section-title" style="margin:0">${titleHtml}</span>
-        <span class="section-chevron">${Icons.chevronDown}</span>
-      </button>
-      <div class="detail-section-body"${open ? '' : ' style="display:none"'}>${bodyHtml}</div>
+  // Secciones de la ficha que antes se plegaban. Ahora se renderizan
+  // siempre abiertas y sin botón ni flecha: la Actividad debe leerse de un
+  // vistazo en escritorio, tablet y móvil.
+  _openSection(titleHtml, bodyHtml) {
+    return `<div class="detail-section">
+      <div class="detail-section-title">${titleHtml}</div>
+      ${bodyHtml}
     </div>`;
-  },
-
-  _toggleSection(btn, id) {
-    if (!this._openSections) this._openSections = new Set(['info']);
-    const sec = btn.closest('.detail-section');
-    const open = sec ? !sec.classList.contains('open') : true;
-    if (open) this._openSections.add(id); else this._openSections.delete(id);
-    try {
-      const store = JSON.parse(localStorage.getItem('gn-detail-open') || '{}');
-      // remove old s: entries
-      Object.keys(store).forEach(k => { if (k.startsWith('s:')) delete store[k]; });
-      [...this._openSections].forEach(id => { store['s:' + id] = true; });
-      localStorage.setItem('gn-detail-open', JSON.stringify(store));
-    } catch (e) {}
-    if (!sec) return;
-    sec.classList.toggle('open', open);
-    const body = sec.querySelector('.detail-section-body');
-    if (body) body.style.display = open ? '' : 'none';
   },
 
   // ==================== GALERIA DE FOTOS/VIDEOS (animal) ====================
@@ -2506,10 +2481,15 @@ const Dashboard = {
   // Límite de 10 archivos por animal.
 
   _galeriaFotos(animalId) {
+    const ordenDe = (f) => {
+      if (f.orden === undefined || f.orden === null || f.orden === '') return Number.MAX_SAFE_INTEGER;
+      const n = Number(f.orden);
+      return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER;
+    };
     return (this.documentos || []).filter(d =>
       String(d.animal_id) === String(animalId) &&
       (d.tipo === 'galeria-foto' || d.tipo === 'galeria-video')
-    ).sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0) || String(a.fecha || '').localeCompare(String(b.fecha || '')));
+    ).sort((a, b) => ordenDe(a) - ordenDe(b) || String(a.fecha || '').localeCompare(String(b.fecha || '')));
   },
 
   _galeriaIndex(animalId) {
@@ -2524,14 +2504,33 @@ const Dashboard = {
   },
 
   // La galería es una sección propia y visible de la ficha (antes vivía dentro
-  // del desplegable de actividad y no se veía). `data-sec` lo usa
-  // `_galeriaRepintar` para refrescar el contador; `data-animal` es el
-  // contenedor que se repinta al subir o borrar un archivo.
+  // del desplegable de actividad y no se veía). `data-galeria-animal` identifica
+  // la sección y `data-animal` es el contenedor que se repinta al subir o borrar.
   _galeriaSeccionHtml(animalId) {
-    return `<div class="detail-section" data-sec="galeria">
-      <div class="detail-section-title">${Icons.fileText} Galería (${this._galeriaFotos(animalId).length}/10)</div>
-      <div data-animal="${this._esc(animalId)}">${this._galeriaHtml(animalId)}</div>
+    const total = this._galeriaFotos(animalId).length;
+    const id = this._esc(animalId);
+    return `<div class="detail-section galeria-seccion" data-galeria-animal="${id}">
+      <div class="galeria-head">
+        <div class="galeria-head-copy">
+          <div class="detail-section-title galeria-title">${Icons.image} <span>Galería</span><span class="galeria-count">${total}/10</span></div>
+          <p class="galeria-sub">Fotos y vídeos de la ficha.</p>
+        </div>
+      </div>
+      <div data-animal="${id}">${this._galeriaHtml(animalId)}</div>
+      <div class="upload-progress-card" data-galeria-progress="${id}" role="status" aria-live="polite" hidden>
+        <span class="upload-progress-icon" aria-hidden="true">${Icons.upload}</span>
+        <div class="upload-progress-copy">
+          <strong>Subiendo archivos…</strong>
+          <div class="progress-text">0 de 0</div>
+          <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
+        </div>
+      </div>
     </div>`;
+  },
+
+  _galeriaSeccionEl(animalId) {
+    return [...document.querySelectorAll('.page-detail-container.active .galeria-seccion')]
+      .find(s => String(s.dataset.galeriaAnimal) === String(animalId)) || null;
   },
 
   _galeriaHtml(animalId) {
@@ -2539,27 +2538,26 @@ const Dashboard = {
     const idx = Math.min(this._galeriaIndex(animalId), Math.max(0, fotos.length - 1));
     this._galeriaSetIndex(animalId, Math.max(0, idx));
     const total = fotos.length;
+    const restantes = Math.max(0, 10 - total);
     const puedeGaleria = (typeof this.puedeEditar === 'function') ? this.puedeEditar('animales') : true;
+    const id = this._esc(animalId);
+    const botonSubir = (label) => `<button type="button" class="btn btn-primary btn-sm" data-action="_galeriaSubir" data-arg0="${id}">${Icons.upload}<span>${label}</span></button>`;
 
     if (!total) {
-      return `<div class="galeria-vacio">
-        <div class="empty-state-icon">${Icons.fileText}</div>
-        <h4>Sin fotos ni videos</h4>
-        <p>Añade hasta 10 fotos o videos a la galería de este animal.</p>
-        <div class="galeria-progress" style="display:none">
-          <div class="progress-text">Subiendo 0 de 0...</div>
-          <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
+      return `<div class="galeria-dropzone galeria-dropzone--empty" data-animal="${id}">
+        <span class="galeria-dropzone-icon" aria-hidden="true">${Icons.image}</span>
+        <div class="galeria-dropzone-copy">
+          <strong>Galería vacía</strong>
+          <span>${puedeGaleria ? 'Sube fotos o vídeos para verlos en la ficha y en la web.' : 'Todavía no hay fotos ni vídeos.'}</span>
+          ${puedeGaleria ? '<small>JPG, PNG, WebP o GIF · MP4 o WebM · máx. 5 MB</small>' : ''}
         </div>
-        ${puedeGaleria ? `<div class="galeria-actions" style="margin-top:12px">
-          <button type="button" class="btn btn-primary btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="foto">+ Foto</button>
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="video">+ Video</button>
-        </div>` : ''}
+        ${puedeGaleria ? botonSubir('Añadir archivos') : ''}
       </div>`;
     }
 
-    const dots = fotos.map((_, i) =>
-      `<button type="button" class="galeria-dot ${i === idx ? 'galeria-dot--active' : ''}" data-action="_galeriaIr" data-arg0="${this._esc(animalId)}" data-arg1="${i}" aria-label="Ir a ${i + 1}"></button>`
-    ).join('');
+    const actual = fotos[idx] || fotos[0];
+    const esVideoActual = actual && actual.tipo === 'galeria-video';
+    const nombreActual = (actual && actual.nombre) || (esVideoActual ? 'Vídeo' : 'Foto') + ' ' + (idx + 1);
 
     const slides = fotos.map((f, i) => {
       const isVideo = f.tipo === 'galeria-video';
@@ -2571,38 +2569,58 @@ const Dashboard = {
         ? guardada
         : (guardada ? this._mediaDriveSrc(guardada, 'w1600') : this._driveThumb(f.file_id, 'w1600'));
       const media = isVideo
-        ? `<video controls preload="metadata" style="max-width:100%;max-height:100%"><source src="${this._esc(url)}">Tu navegador no soporta video.</video>`
+        ? `<video controls preload="metadata"><source src="${this._esc(url)}">Tu navegador no soporta vídeo.</video>`
         // Sin `loading="lazy"`: dentro del carrusel (pista con overflow y
         // transform) el navegador no llega a pedir las imágenes y las
         // diapositivas salían en blanco. Son como mucho 10 por animal.
-        : `<img src="${this._esc(url)}" alt="Archivo ${i + 1} de la galería" style="max-width:100%;max-height:100%;object-fit:contain" decoding="async">`;
-      return `<div class="galeria-slide">${media}</div>`;
+        : `<img src="${this._esc(url)}" alt="${this._esc((f.nombre || 'Archivo') + ' de la galería')}" decoding="async">`;
+      const fondo = isVideo ? '' : `<img class="galeria-slide-bg" src="${this._esc(url)}" alt="" aria-hidden="true" decoding="async">`;
+      return `<div class="galeria-slide">${fondo}${media}</div>`;
     }).join('');
 
-    return `
-      <div class="galeria-carrusel" data-animal="${this._esc(animalId)}" tabindex="0" role="region" aria-label="Galería de fotos y videos" style="outline:none">
-        <div class="galeria-counter">${idx + 1} de ${total}</div>
-        <div class="galeria-track" style="transform: translateX(-${idx * 100}%)">
-          ${slides}
+    const thumbs = fotos.map((f, i) => {
+      const isVideo = f.tipo === 'galeria-video';
+      const guardada = f.url || f.webViewLink || f.webContentLink || '';
+      const thumb = isVideo ? '' : (guardada ? this._mediaDriveSrc(guardada, 'w320') : this._driveThumb(f.file_id, 'w320'));
+      const nombre = f.nombre || ((isVideo ? 'Vídeo' : 'Foto') + ' ' + (i + 1));
+      return `<button type="button" class="galeria-thumb ${i === idx ? 'is-active' : ''}" data-action="_galeriaIr" data-arg0="${id}" data-arg1="${i}" aria-label="Ver ${isVideo ? 'vídeo' : 'foto'} ${i + 1}: ${this._esc(nombre)}"${i === idx ? ' aria-current="true"' : ''}>
+        ${isVideo ? `<span class="galeria-thumb-video" aria-hidden="true">${Icons.video}<span>Vídeo</span></span>` : `<img src="${this._esc(thumb || this._fotoPlaceholder())}" alt="" loading="lazy" decoding="async">`}
+        <span class="galeria-thumb-index" aria-hidden="true">${i + 1}</span>
+      </button>`;
+    }).join('');
+
+    const dropzone = !puedeGaleria ? '' : (restantes > 0
+      ? `<div class="galeria-dropzone galeria-dropzone--compact" data-animal="${id}">
+          <span class="galeria-dropzone-icon" aria-hidden="true">${Icons.upload}</span>
+          <div class="galeria-dropzone-copy">
+            <strong>Añadir más archivos</strong>
+            <span>Arrastra o elige fotos y vídeos. ${restantes === 1 ? 'Queda 1 plaza' : 'Quedan ' + restantes + ' plazas'}.</span>
+          </div>
+          ${botonSubir('Añadir')}
+        </div>`
+      : `<div class="galeria-limite">${Icons.info}<span>Has llegado al límite de 10 archivos.</span></div>`);
+
+    return `<div class="galeria-layout">
+      <div class="galeria-stage">
+        <div class="galeria-carrusel" data-animal="${id}" tabindex="0" role="region" aria-label="Galería de fotos y vídeos">
+          <div class="galeria-counter">${idx + 1} / ${total}</div>
+          ${puedeGaleria ? `<button type="button" class="galeria-delete" data-action="_galeriaBorrar" data-arg0="${id}" title="Eliminar archivo actual" aria-label="Eliminar archivo actual">${Icons.trash}<span class="galeria-delete-label">Eliminar</span></button>` : ''}
+          <div class="galeria-track" style="transform: translateX(-${idx * 100}%)">
+            ${slides}
+          </div>
+          ${total > 1 ? `
+            <button type="button" class="galeria-btn galeria-btn--prev" data-action="_galeriaPrev" data-arg0="${id}" aria-label="Anterior">&#10094;</button>
+            <button type="button" class="galeria-btn galeria-btn--next" data-action="_galeriaNext" data-arg0="${id}" aria-label="Siguiente">&#10095;</button>
+          ` : ''}
         </div>
-        ${total > 1 ? `
-          <button type="button" class="galeria-btn galeria-btn--prev" data-action="_galeriaPrev" data-arg0="${this._esc(animalId)}" aria-label="Anterior">&#10094;</button>
-          <button type="button" class="galeria-btn galeria-btn--next" data-action="_galeriaNext" data-arg0="${this._esc(animalId)}" aria-label="Siguiente">&#10095;</button>
-        ` : ''}
-        <div class="galeria-dots">${dots}</div>
+        <div class="galeria-caption">
+          <span class="galeria-caption-name" title="${this._esc(nombreActual)}">${this._esc(nombreActual)}</span>
+          <span class="galeria-caption-type">${esVideoActual ? 'Vídeo' : 'Foto'}</span>
+        </div>
       </div>
-      <div class="galeria-progress" style="display:none">
-        <div class="progress-text">Subiendo 0 de 0...</div>
-        <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
-      </div>
-      ${puedeGaleria ? `<div class="galeria-actions">
-        ${total < 10 ? `
-          <button type="button" class="btn btn-primary btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="foto">+ Foto</button>
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="_galeriaSubir" data-arg0="${this._esc(animalId)}" data-arg1="video">+ Video</button>
-        ` : '<span class="galeria-limite">Límite de 10 archivos alcanzado</span>'}
-        ${total > 0 ? `<button type="button" class="btn btn-danger btn-sm" data-action="_galeriaBorrar" data-arg0="${this._esc(animalId)}">Borrar actual</button>` : ''}
-      </div>` : ''}
-    `;
+      <div class="galeria-thumbs" aria-label="Miniaturas de la galería">${thumbs}</div>
+    </div>
+    ${dropzone}`;
   },
 
   _galeriaPrev(animalId) {
@@ -2682,59 +2700,470 @@ const Dashboard = {
   },
 
   _galeriaRepintar(animalId) {
-    const el = document.querySelector(`[data-animal="${animalId}"]`);
+    const sec = this._galeriaSeccionEl(animalId);
+    const el = sec ? sec.querySelector('[data-animal]') : document.querySelector(`[data-animal="${animalId}"]`);
     if (el) el.innerHTML = this._galeriaHtml(animalId);
-    // Actualizar contador en el título de la sección si existe
-    try {
-      const sec = el ? el.closest('[data-sec]') : null;
-      if (sec) {
-        const title = sec.querySelector('.detail-section-title');
-        if (title) title.innerHTML = `${Icons.fileText} Galería (${this._galeriaFotos(animalId).length}/10)`;
-      }
-    } catch {}
+    if (sec) {
+      const count = sec.querySelector('.galeria-count');
+      if (count) count.textContent = `${this._galeriaFotos(animalId).length}/10`;
+      sec.classList.toggle('is-uploading', !!(this._galeriaBusy && this._galeriaBusy[animalId]));
+      try {
+        const active = sec.querySelector('.galeria-thumb.is-active');
+        if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } catch (e) {}
+    }
   },
 
-  async _galeriaSubir(animalId, tipo) {
+  _galeriaDropInit() {
+    if (this._galeriaDropHook) return;
+    this._galeriaDropHook = true;
+    const zona = (target) => (target && target.closest) ? target.closest('.galeria-dropzone') : null;
+    document.addEventListener('dragover', (e) => {
+      const z = zona(e.target);
+      if (!z) return;
+      e.preventDefault();
+      z.classList.add('is-over');
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    document.addEventListener('dragleave', (e) => {
+      const z = zona(e.target);
+      if (!z) return;
+      if (!e.relatedTarget || !z.contains(e.relatedTarget)) z.classList.remove('is-over');
+    });
+    document.addEventListener('drop', (e) => {
+      const z = zona(e.target);
+      if (!z) return;
+      e.preventDefault();
+      z.classList.remove('is-over');
+      const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+      if (files.length) this._galeriaPrepararSubida(z.dataset.animal, files);
+    });
+  },
+
+  _galeriaSubir(animalId) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) { this.showSnackbar('No tienes permiso para modificar la galería', 'warning'); return; }
+    if (!this._byId(this.animales, animalId)) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.accept = 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm';
+    input.onchange = (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length) this._galeriaPrepararSubida(animalId, files);
+    };
+    input.click();
+  },
+
+  _galeriaTipoDe(file) {
+    const mime = String((file && file.type) || '').toLowerCase();
+    const ext = String((file && file.name) || '').toLowerCase().split('.').pop();
+    const video = ['video/mp4', 'video/webm'].includes(mime) || ext === 'mp4' || ext === 'webm';
+    const imagen = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(mime)
+      || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext);
+    return video ? 'video' : (imagen ? 'foto' : '');
+  },
+
+  _galeriaPeso(file) {
+    const kb = Number((file && file.size) || 0) / 1024;
+    return kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
+  },
+
+  /** Antes de subir: si hay fotos, enseña la selección y ofrece recortarlas. */
+  _galeriaPrepararSubida(animalId, files) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para modificar la galería', 'warning');
+      return;
+    }
+    if (!this._byId(this.animales, animalId)) {
+      this.showSnackbar('Animal no encontrado', 'warning');
+      return;
+    }
+    if (this._galeriaBusy && this._galeriaBusy[animalId]) {
+      this.showSnackbar('Ya hay una subida en curso para este animal', 'info');
+      return;
+    }
+    const entrada = Array.from(files || []);
+    if (!entrada.length) return;
+    const imagenes = entrada.filter(f => this._galeriaTipoDe(f) === 'foto');
+    if (!imagenes.length) {
+      this._galeriaSubirArchivos(animalId, entrada);
+      return;
+    }
+    this._galeriaPendienteLimpiar();
+    this._galeriaPendiente = {
+      animalId,
+      entrada,
+      imagenes,
+      urls: imagenes.map(f => URL.createObjectURL(f)),
+      fase: 'preview',
+      index: 0,
+      resultados: new Map(),
+      ajustes: {},
+      formato: '4:3',
+      ratio: 4 / 3
+    };
+    this._galeriaPendienteMostrar();
+  },
+
+  _galeriaPendienteMostrar() {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    if (st.fase === 'crop') this._galeriaCropMostrar();
+    else this.showFormModal('Revisar imágenes', this._galeriaPreviewHtml(st));
+  },
+
+  _galeriaPreviewHtml(st) {
+    const videos = st.entrada.filter(f => this._galeriaTipoDe(f) === 'video');
+    const cards = st.imagenes.map((f, i) => `<figure class="galeria-preview-card">
+      <img src="${this._esc(st.urls[i])}" alt="${this._esc(f.name || 'Imagen')}" loading="lazy">
+      <figcaption><span title="${this._esc(f.name || '')}">${this._esc(f.name || 'Imagen')}</span><small>${this._galeriaPeso(f)}</small></figcaption>
+    </figure>`).join('');
+    const avisoVideos = videos.length
+      ? `<p class="form-hint">${videos.length} ${videos.length === 1 ? 'vídeo se subirá' : 'vídeos se subirán'} tal cual, sin recortar.</p>`
+      : '';
+    return `<div class="galeria-preview">
+      <p class="form-hint">Revisa ${st.imagenes.length === 1 ? 'la imagen' : 'las ' + st.imagenes.length + ' imágenes'} antes de subirlas. Puedes subirlas tal cual o recortarlas una a una.</p>
+      <div class="galeria-preview-grid">${cards}</div>
+      ${avisoVideos}
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="_galeriaPendienteCancelar">Cancelar</button>
+        <button type="button" class="btn btn-outline-green" data-action="_galeriaSubirOriginales">Subir sin recortar</button>
+        <button type="button" class="btn btn-primary" data-action="_galeriaEmpezarRecorte">${st.imagenes.length === 1 ? 'Recortar la imagen' : 'Recortar una a una'}</button>
+      </div>
+    </div>`;
+  },
+
+  _galeriaPendienteLimpiar() {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    (st.urls || []).forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+    this._galeriaPendiente = null;
+  },
+
+  _galeriaPendienteCancelar() {
+    this._galeriaPendienteLimpiar();
+    this.closeFormModal();
+  },
+
+  _galeriaSubirOriginales() {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    const animalId = st.animalId;
+    const entrada = st.entrada;
+    this._galeriaPendienteLimpiar();
+    this.closeFormModal();
+    this._galeriaSubirArchivos(animalId, entrada);
+  },
+
+  _galeriaEmpezarRecorte() {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    st.fase = 'crop';
+    st.index = 0;
+    st.resultados = new Map();
+    st.ajustes = {};
+    this._galeriaCropMostrar();
+  },
+
+  _galeriaCropMostrar() {
+    const st = this._galeriaPendiente;
+    if (!st || !st.imagenes.length) return;
+    if (st.index >= st.imagenes.length) return this._galeriaCropSubir();
+    const total = st.imagenes.length;
+    const idx = st.index;
+    const f = st.imagenes[idx];
+    const v = this._galeriaCropAjuste();
+    const ultima = idx === total - 1;
+    const formatoBtn = (valor, etiqueta) => `<button type="button" class="galeria-crop-formato ${st.formato === valor ? 'is-active' : ''}" data-action="_galeriaCropFormato" data-arg0="${valor}" aria-pressed="${st.formato === valor ? 'true' : 'false'}">${etiqueta}</button>`;
+    this.showFormModal(`Recortar ${idx + 1} de ${total}`, `<div class="galeria-crop">
+      <div class="galeria-crop-head">
+        <span class="galeria-crop-contador">Foto ${idx + 1} de ${total}</span>
+        <strong title="${this._esc(f.name || '')}">${this._esc(f.name || 'Imagen')}</strong>
+      </div>
+      <div class="galeria-crop-layout">
+        <div class="galeria-crop-preview" id="galeria-crop-preview">
+          <img id="galeria-crop-foto" src="${this._esc(st.urls[idx])}" alt="${this._esc(f.name || 'Imagen')}">
+          <span class="galeria-crop-ventana" id="galeria-crop-ventana" aria-hidden="true"></span>
+          <span class="galeria-crop-marca" id="galeria-crop-marca" style="left:${Math.round(v.x)}%;top:${Math.round(v.y)}%" aria-hidden="true"></span>
+        </div>
+        <div class="galeria-crop-controls">
+          <div class="galeria-crop-formatos" role="group" aria-label="Formato del recorte">
+            ${formatoBtn('4:3', '4:3')}${formatoBtn('1:1', 'Cuadrado')}${formatoBtn('16:9', '16:9')}${formatoBtn('original', 'Original')}
+          </div>
+          <div class="galeria-crop-rangos">
+            <div class="form-group"><label for="galeria-crop-x">Horizontal <span id="galeria-crop-x-val">${Math.round(v.x)}%</span></label><input type="range" id="galeria-crop-x" min="0" max="100" step="1" value="${Math.round(v.x)}"></div>
+            <div class="form-group"><label for="galeria-crop-y">Vertical <span id="galeria-crop-y-val">${Math.round(v.y)}%</span></label><input type="range" id="galeria-crop-y" min="0" max="100" step="1" value="${Math.round(v.y)}"></div>
+            <div class="form-group galeria-crop-zoom"><label for="galeria-crop-zoom">Zoom <span id="galeria-crop-zoom-val">${Math.round(v.zoom)}%</span></label><input type="range" id="galeria-crop-zoom" min="100" max="300" step="5" value="${Math.round(v.zoom)}"></div>
+          </div>
+          <p class="form-hint">Arrastra la foto o usa los controles. La zona clara es la parte que se guarda.</p>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="_galeriaPendienteCancelar">Cancelar</button>
+        <button type="button" class="btn btn-outline-green" data-action="_galeriaCropOmitir">${ultima ? 'Subir esta sin recortar' : 'Omitir esta'}</button>
+        <button type="button" class="btn btn-primary" data-action="_galeriaCropSiguiente">${ultima ? 'Recortar y subir' : 'Recortar y seguir'}</button>
+      </div>
+    </div>`);
+    const body = document.getElementById('form-body');
+    if (body) body.scrollTop = 0;
+    this._galeriaCropBind();
+  },
+
+  _galeriaCropAjuste() {
+    const st = this._galeriaPendiente;
+    if (!st) return { x: 50, y: 50, zoom: 100 };
+    if (!st.ajustes) st.ajustes = {};
+    if (!st.ajustes[st.index]) st.ajustes[st.index] = { x: 50, y: 50, zoom: 100 };
+    return st.ajustes[st.index];
+  },
+
+  _galeriaCropBind() {
+    const preview = document.getElementById('galeria-crop-preview');
+    const rx = document.getElementById('galeria-crop-x');
+    const ry = document.getElementById('galeria-crop-y');
+    const rz = document.getElementById('galeria-crop-zoom');
+    rx?.addEventListener('input', () => this._galeriaCropSet(rx.value, ry ? ry.value : 50));
+    ry?.addEventListener('input', () => this._galeriaCropSet(rx ? rx.value : 50, ry.value));
+    rz?.addEventListener('input', () => this._galeriaCropZoom(rz.value));
+    if (!preview) return;
+    let arrastrando = false;
+    const fijar = (ev) => {
+      const r = preview.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      this._galeriaCropSet(((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100);
+    };
+    preview.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      arrastrando = true;
+      try { preview.setPointerCapture(ev.pointerId); } catch (e) {}
+      fijar(ev);
+      ev.preventDefault();
+    });
+    preview.addEventListener('pointermove', (ev) => { if (arrastrando) fijar(ev); });
+    const soltar = () => { arrastrando = false; };
+    preview.addEventListener('pointerup', soltar);
+    preview.addEventListener('pointercancel', soltar);
+    const foto = document.getElementById('galeria-crop-foto');
+    if (foto && !foto.complete) foto.addEventListener('load', () => this._galeriaCropPintarVentana());
+    this._galeriaCropPintarVentana();
+  },
+
+  _galeriaCropSet(x, y) {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    const v = this._galeriaCropAjuste();
+    v.x = Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
+    v.y = Math.max(0, Math.min(100, Math.round(Number(y) || 0)));
+    const marca = document.getElementById('galeria-crop-marca');
+    if (marca) { marca.style.left = v.x + '%'; marca.style.top = v.y + '%'; }
+    const rx = document.getElementById('galeria-crop-x');
+    const ry = document.getElementById('galeria-crop-y');
+    if (rx) rx.value = v.x;
+    if (ry) ry.value = v.y;
+    const lx = document.getElementById('galeria-crop-x-val');
+    const ly = document.getElementById('galeria-crop-y-val');
+    if (lx) lx.textContent = v.x + '%';
+    if (ly) ly.textContent = v.y + '%';
+    this._galeriaCropPintarVentana();
+  },
+
+  _galeriaCropZoom(z) {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    const v = this._galeriaCropAjuste();
+    v.zoom = Math.max(100, Math.min(300, Math.round(Number(z) || 100)));
+    const rz = document.getElementById('galeria-crop-zoom');
+    if (rz) rz.value = v.zoom;
+    const lz = document.getElementById('galeria-crop-zoom-val');
+    if (lz) lz.textContent = v.zoom + '%';
+    this._galeriaCropPintarVentana();
+  },
+
+  _galeriaCropFormato(formato) {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    const ratios = { '4:3': 4 / 3, '1:1': 1, '16:9': 16 / 9, original: null };
+    if (!(formato in ratios)) return;
+    st.formato = formato;
+    st.ratio = ratios[formato];
+    document.querySelectorAll('.galeria-crop-formato').forEach(btn => {
+      const activo = btn.dataset.arg0 === formato;
+      btn.classList.toggle('is-active', activo);
+      btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    });
+    this._galeriaCropPintarVentana();
+  },
+
+  _galeriaCropPintarVentana() {
+    const st = this._galeriaPendiente;
+    const img = document.getElementById('galeria-crop-foto');
+    const ventana = document.getElementById('galeria-crop-ventana');
+    if (!st || !img || !ventana) return;
+    const W = Number(img.naturalWidth);
+    const H = Number(img.naturalHeight);
+    if (!(W > 0) || !(H > 0)) { ventana.style.display = 'none'; return; }
+    const v = this._galeriaCropAjuste();
+    const r = CropUtils.rectRecorte(W, H, st.ratio, v.x, v.y, v.zoom);
+    if (!r) { ventana.style.display = 'none'; return; }
+    ventana.style.display = 'block';
+    ventana.style.left = (r.left / W * 100) + '%';
+    ventana.style.top = (r.top / H * 100) + '%';
+    ventana.style.width = (r.width / W * 100) + '%';
+    ventana.style.height = (r.height / H * 100) + '%';
+  },
+
+  _galeriaCropOmitir() {
+    const st = this._galeriaPendiente;
+    if (!st || st.generando) return;
+    this._galeriaCropAvanzar();
+  },
+
+  _galeriaCropAvanzar() {
+    const st = this._galeriaPendiente;
+    if (!st || st.generando) return;
+    if (st.index < st.imagenes.length - 1) {
+      st.index++;
+      this._galeriaCropMostrar();
+    } else {
+      this._galeriaCropSubir();
+    }
+  },
+
+  _galeriaDataUrlBlob(dataUrl) {
+    const s = String(dataUrl || '');
+    const coma = s.indexOf(',');
+    if (coma < 0) return null;
+    const mime = (s.slice(0, coma).match(/^data:([^;]+)/i) || [])[1] || 'image/jpeg';
+    try {
+      const bin = atob(s.slice(coma + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    } catch (e) { return null; }
+  },
+
+  async _galeriaCropSiguiente() {
+    const st = this._galeriaPendiente;
+    if (!st || st.generando) return;
+    const idx = st.index;
+    const img = document.getElementById('galeria-crop-foto');
+    st.generando = true;
+    const btn = document.querySelector('[data-action="_galeriaCropSiguiente"]');
+    if (btn) btn.disabled = true;
+    try {
+      // La imagen puede tardar un instante en decodificarse. Sin esperar,
+      // el primer clic subiría la original sin recortar.
+      if (img && !img.complete) {
+        await new Promise(resolve => {
+          const fin = () => resolve();
+          img.addEventListener('load', fin, { once: true });
+          img.addEventListener('error', fin, { once: true });
+          setTimeout(fin, 4000);
+        });
+      }
+      if (this._galeriaPendiente !== st) return;
+      if (!img || !img.naturalWidth) throw new Error('La imagen no está lista');
+      const v = this._galeriaCropAjuste();
+      const r = CropUtils.rectRecorte(img.naturalWidth, img.naturalHeight, st.ratio, v.x, v.y, v.zoom);
+      if (!r) throw new Error('No se pudo calcular el recorte');
+      const dataUrl = CropUtils.recortarCanvas(img, r, { maxLado: 1600, calidad: 0.9, formato: 'auto' });
+      if (!dataUrl) throw new Error('No se pudo generar la imagen');
+      const blob = this._galeriaDataUrlBlob(dataUrl);
+      if (!blob || !blob.size) throw new Error('La imagen recortada está vacía');
+      const original = st.imagenes[idx];
+      const base = String((original && original.name) || 'foto').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_') || 'foto';
+      const ext = blob.type === 'image/png' ? 'png' : 'jpg';
+      st.resultados.set(idx, new File([blob], base + '.' + ext, { type: blob.type || 'image/jpeg', lastModified: Date.now() }));
+    } catch (err) {
+      this.showSnackbar('No se pudo recortar esta imagen; se sube la original.', 'warning');
+    } finally {
+      st.generando = false;
+      if (this._galeriaPendiente === st) this._galeriaCropAvanzar();
+    }
+  },
+
+  _galeriaCropSubir() {
+    const st = this._galeriaPendiente;
+    if (!st) return;
+    const salida = st.entrada.map(f => {
+      const idx = st.imagenes.indexOf(f);
+      return idx >= 0 && st.resultados.has(idx) ? st.resultados.get(idx) : f;
+    });
+    const animalId = st.animalId;
+    this._galeriaPendienteLimpiar();
+    this.closeFormModal();
+    this._galeriaSubirArchivos(animalId, salida);
+  },
+
+  async _galeriaSubirArchivos(animalId, files) {
     if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) { this.showSnackbar('No tienes permiso para modificar la galería', 'warning'); return; }
     const a = this._byId(this.animales, animalId);
     if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
-    await this._ensureListas(['documentos']);
+    const entrada = Array.from(files || []);
+    if (!entrada.length) return;
+    if (this._galeriaBusy && this._galeriaBusy[animalId]) {
+      this.showSnackbar('Ya hay una subida en curso para este animal', 'info');
+      return;
+    }
+    try {
+      await this._ensureListas(['documentos']);
+    } catch (err) {
+      this._snackErr(err, 'No se pudo cargar la galería');
+      return;
+    }
+    if (this._galeriaBusy && this._galeriaBusy[animalId]) {
+      this.showSnackbar('Ya hay una subida en curso para este animal', 'info');
+      return;
+    }
     const fotos = this._galeriaFotos(animalId);
-    const restantes = 10 - fotos.length;
-    if (restantes <= 0) {
+    const disponibles = Math.max(0, 10 - fotos.length);
+    if (!disponibles) {
       this.showSnackbar('Límite de 10 archivos alcanzado', 'warning');
       return;
     }
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = tipo === 'video' ? 'video/mp4,video/webm' : 'image/*';
-    input.multiple = true;
-    input.onchange = async (e) => {
-      const files = Array.from(e.target.files || []).slice(0, restantes);
-      if (!files.length) return;
-      const invalidos = files.filter(f => f.size > 5 * 1024 * 1024);
-      if (invalidos.length) this.showSnackbar(invalidos.length + ' archivo(s) superan 5MB y se omitirán', 'warning');
-      const validos = files.filter(f => f.size <= 5 * 1024 * 1024);
-      if (!validos.length) return;
 
-      const cont = document.querySelector(`[data-animal="${animalId}"]`);
-      const progressEl = cont ? cont.querySelector('.galeria-progress') : null;
-      const setProgress = (done, totalCount, visible) => {
-        if (!progressEl) return;
-        progressEl.style.display = visible ? 'block' : 'none';
-        const txt = progressEl.querySelector('.progress-text');
-        const bar = progressEl.querySelector('.progress-bar');
-        if (txt) txt.textContent = 'Subiendo ' + done + ' de ' + totalCount + '...';
-        if (bar) bar.style.width = (totalCount ? Math.round((done / totalCount) * 100) : 0) + '%';
-      };
-      setProgress(0, validos.length, true);
+    const tipados = entrada.map(file => ({ file, tipo: this._galeriaTipoDe(file) })).filter(x => x.tipo);
+    const noValidos = entrada.length - tipados.length;
+    const dentroPeso = tipados.filter(x => x.file.size <= 5 * 1024 * 1024);
+    const pesados = tipados.length - dentroPeso.length;
+    const seleccion = dentroPeso.slice(0, disponibles);
+    const recortados = dentroPeso.length - seleccion.length;
+    const avisos = [];
+    if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es una foto o vídeo válido' : ' archivos no son fotos o vídeos válidos'));
+    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera 5 MB' : ' archivos superan 5 MB'));
+    if (recortados) avisos.push('solo caben ' + disponibles + (disponibles === 1 ? ' archivo más' : ' archivos más'));
+    if (avisos.length) this.showSnackbar(avisos.join(' · '), 'warning');
+    if (!seleccion.length) return;
 
-      const LOTE = 3;
-      let subidos = 0;
-      let fallidos = 0;
-      for (let i = 0; i < validos.length; i += LOTE) {
-        const lote = validos.slice(i, i + LOTE);
-        const resultados = await Promise.allSettled(lote.map((file) => new Promise((resolve, reject) => {
+    if (!this._galeriaBusy) this._galeriaBusy = {};
+    this._galeriaBusy[animalId] = true;
+    const sec = this._galeriaSeccionEl(animalId);
+    if (sec) { sec.classList.add('is-uploading'); sec.setAttribute('aria-busy', 'true'); }
+    const progressEl = sec ? sec.querySelector('[data-galeria-progress]') : null;
+    const setProgress = (done, totalCount, visible) => {
+      if (!progressEl) return;
+      progressEl.hidden = !visible;
+      const txt = progressEl.querySelector('.progress-text');
+      const bar = progressEl.querySelector('.progress-bar');
+      if (txt) txt.textContent = totalCount ? done + ' de ' + totalCount + '…' : '';
+      if (bar) bar.style.width = (totalCount ? Math.round((done / totalCount) * 100) : 0) + '%';
+    };
+    setProgress(0, seleccion.length, true);
+    if (progressEl) {
+      try {
+        setTimeout(() => { try { progressEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 0);
+      } catch (e) {}
+    }
+
+    const LOTE = 3;
+    let subidos = 0;
+    let fallidos = 0;
+    const nuevos = [];
+    const ordenBase = fotos.reduce((max, f) => Math.max(max, Number(f.orden) || 0), -1) + 1;
+    try {
+      for (let i = 0; i < seleccion.length; i += LOTE) {
+        const lote = seleccion.slice(i, i + LOTE);
+        const resultados = await Promise.allSettled(lote.map(({ file, tipo }, j) => new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
           reader.onload = async (ev) => {
@@ -2748,6 +3177,7 @@ const Dashboard = {
               const up = await API.uploadDocumento(base64, upName, mimeType, 'galeria-' + tipo, a.id, a.nombre || '');
               if (!up || !up.data || !up.data.fileId) throw new Error('Sin respuesta del servidor al subir');
               const row = this._galeriaDocRow(a, file, up.data, tipo);
+              row.orden = ordenBase + i + j;
               try {
                 await API.createDocumento(row);
               } catch (errCreate) {
@@ -2756,41 +3186,50 @@ const Dashboard = {
               }
               if (!this.documentos) this.documentos = [];
               this.documentos.push(row);
+              nuevos.push(row.id);
               resolve(true);
             } catch (err) { reject(err); }
           };
           reader.readAsDataURL(file);
         })));
         resultados.forEach(r => { if (r.status === 'fulfilled') subidos++; else { fallidos++; console.warn('Galería upload error:', r.reason); } });
-        setProgress(subidos + fallidos, validos.length, true);
+        setProgress(subidos + fallidos, seleccion.length, true);
         this.saveLocal();
         this._galeriaRepintar(animalId);
       }
 
-      setProgress(validos.length, validos.length, false);
-      if (fallidos > 0) this.showSnackbar(fallidos + ' archivo(s) no se pudieron añadir', 'warning');
-      if (subidos > 0) this.showSnackbar(subidos + ' archivo(s) añadidos a la galería', 'success');
-      if (subidos === 0 && fallidos === 0) this.showSnackbar('No se añadió ningún archivo', 'warning');
+      if (nuevos.length) this._galeriaSetIndex(animalId, Math.max(0, this._galeriaFotos(animalId).length - nuevos.length));
+      if (subidos && fallidos) this.showSnackbar(subidos + ' añadidos · ' + fallidos + ' con error', 'warning');
+      else if (subidos) this.showSnackbar(subidos + (subidos === 1 ? ' archivo añadido a la galería' : ' archivos añadidos a la galería'), 'success');
+      else if (fallidos) this.showSnackbar(fallidos + (fallidos === 1 ? ' archivo no se pudo añadir' : ' archivos no se pudieron añadir'), 'warning');
       // Refrescar documentos desde backend para confirmar persistencia
       try {
         await this._ensureListas(['documentos'], true);
         this._galeriaRepintar(animalId);
       } catch {}
-    };
-    input.click();
+    } catch (err) {
+      this._snackErr(err, 'Error al subir archivos');
+    } finally {
+      if (this._galeriaBusy) delete this._galeriaBusy[animalId];
+      if (sec) { sec.classList.remove('is-uploading'); sec.removeAttribute('aria-busy'); }
+      setProgress(0, 0, false);
+    }
   },
 
   async _galeriaBorrar(animalId) {
     if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) { this.showSnackbar('No tienes permiso para borrar archivos', 'warning'); return; }
+    if (this._galeriaBusy && this._galeriaBusy[animalId]) { this.showSnackbar('Espera a que termine la subida antes de borrar', 'info'); return; }
     const fotos = this._galeriaFotos(animalId);
-    const idx = this._galeriaIndex(animalId);
+    const idx = Math.min(this._galeriaIndex(animalId), Math.max(0, fotos.length - 1));
     const current = fotos[idx];
     if (!current) return;
-    const ok = await this._confirm('¿Borrar este archivo de la galería?', 'Borrar archivo', 'Borrar');
+    const tipo = current.tipo === 'galeria-video' ? 'vídeo' : 'foto';
+    const nombre = current.nombre || ('este ' + tipo);
+    const ok = await this._confirm('Se eliminará «' + nombre + '» de la galería. Esta acción no se puede deshacer.', 'Eliminar archivo', 'Eliminar');
     if (!ok) return;
     try {
       await API.deleteDocumento(current.id);
-      this.documentos = (this.documentos || []).filter(d => d.id !== current.id);
+      this.documentos = (this.documentos || []).filter(d => String(d.id) !== String(current.id));
       this.saveLocal();
       const newTotal = this._galeriaFotos(animalId).length;
       if (newTotal > 0 && idx >= newTotal) this._galeriaSetIndex(animalId, newTotal - 1);
@@ -2880,12 +3319,13 @@ const Dashboard = {
     if (el.open) this._loadLazyCollapse(el);
   },
 
-  _showDetail(pageId, title, contentHTML, detailKey) {
+  _showDetail(pageId, title, contentHTML, detailKey, opts) {
     const page = document.getElementById('page-' + pageId);
     if (!page) return;
     const listEl = page.querySelector('.page-list-container');
     const detailEl = page.querySelector('.page-detail-container');
     if (!listEl || !detailEl) return;
+    const o = opts || {};
     const prevTab = detailEl.classList.contains('active') && detailEl.dataset.detailKey === (detailKey || '')
       ? (detailEl.querySelector('.tab-btn.active')?.dataset.arg0 || '')
       : '';
@@ -2895,9 +3335,9 @@ const Dashboard = {
       detailEl._prevHTML = null;
       detailEl.dataset.detailKey = detailKey || '';
       detailEl.innerHTML = `
-      <div class="detail-actions">
-        <button type="button" class="btn btn-outline-green btn-sm" data-action="_hideDetail" data-arg0="${pageId}">${Icons.arrowLeft} Volver</button>
-        <span class="detail-toolbar-title">${this._esc(title)}</span>
+      <div class="detail-actions${o.toolbarClass ? ' ' + o.toolbarClass : ''}">
+        <button type="button" class="btn btn-outline-green btn-sm${o.backClass ? ' ' + o.backClass : ''}" data-action="_hideDetail" data-arg0="${pageId}">${Icons.arrowLeft} Volver</button>
+        ${o.hideTitle ? '' : `<span class="detail-toolbar-title">${this._esc(title)}</span>`}
       </div>
       ${contentHTML}`;
       this.injectIcons();
@@ -2915,11 +3355,115 @@ const Dashboard = {
     return `<div class="detail-actions-wrap personas-detail-actions">${pri}${sec ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">${sec}</div></details>` : ''}</div>`;
   },
 
-  // Pantalla de espera de una ficha que depende de la red.
+  // Cabecera común de las fichas. `media`, `badges`, `subtitle`, `contact`,
+  // `chips` y `actions` llegan ya construidos y escapados por cada entidad.
+  _fichaHeroHtml(opts) {
+    const o = opts || {};
+    const media = o.media ? `<div class="ficha-hero-media">${o.media}</div>` : '';
+    const chips = o.chips ? `<div class="ficha-hero-chips">${o.chips}</div>` : '';
+    const contact = o.contact ? `<div class="ficha-hero-contact">${o.contact}</div>` : '';
+    const actions = o.actions ? `<div class="ficha-head-actions">${o.actions}</div>` : '';
+    return `<header class="ficha-hero">
+      <div class="ficha-hero-id">
+        ${media}
+        <div class="ficha-hero-copy">
+          <div class="ficha-hero-name"><h2>${this._esc(o.title || 'Ficha')}</h2>${o.badges || ''}</div>
+          ${o.subtitle ? `<p class="ficha-hero-sub">${o.subtitle}</p>` : ''}
+          ${contact}
+          ${chips}
+        </div>
+      </div>
+      ${actions}
+    </header>`;
+  },
+
+  // Siguiente paso único de la ficha: contexto, motivo y acción principal.
+  _fichaNextHtml(opts) {
+    const o = opts || {};
+    const tono = ['info', 'warn', 'ok', 'muted', 'danger'].indexOf(o.tono) !== -1 ? o.tono : 'info';
+    const icono = o.icono || Icons.info;
+    const meta = o.meta ? `<p class="ficha-next-meta">${Icons.info}<span>${o.meta}</span></p>` : '';
+    const acciones = o.acciones ? `<div class="ficha-next-actions">${o.acciones}</div>` : '';
+    return `<section class="ficha-next ficha-next--${tono}" aria-label="${this._esc(o.label || o.titulo || 'Siguiente paso')}">
+      <span class="ficha-next-icon" aria-hidden="true">${icono}</span>
+      <div class="ficha-next-copy">
+        <h3 class="ficha-next-title">${this._esc(o.titulo || '')}</h3>
+        ${o.desc ? `<p class="ficha-next-desc">${o.desc}</p>` : ''}
+        ${meta}
+      </div>
+      ${acciones}
+    </section>`;
+  },
+
+  // Fila de dato de una ficha. `value` llega ya escapado y puede contener HTML
+  // seguro (enlaces o badges). Los valores vacíos no pintan la fila.
+  _fichaDatoHtml(label, value, opts) {
+    if (value === undefined || value === null || value === '' || value === '—') return '';
+    const wide = !!(opts && opts.wide);
+    return `<div class="ficha-dato${wide ? ' ficha-dato--wide' : ''}"><dt>${this._esc(label)}</dt><dd>${value}</dd></div>`;
+  },
+
+  // Espera de una ficha que depende de la red (eventos y otras pantallas).
   _fichaCargandoHtml(titulo, detalle) {
     return `<div class="ficha-cargando" role="status" aria-live="polite">
-      <span class="spinner" aria-hidden="true"></span>
-      <div><b>${this._esc(titulo || 'Cargando ficha…')}</b><p>${this._esc(detalle || 'Un momento.')}</p></div>
+      <span class="sr-only">${this._esc(titulo || 'Cargando ficha…')} ${this._esc(detalle || '')}</span>
+      <div class="skeleton-card ficha-cargando-card" aria-hidden="true">
+        <div class="skeleton-line skeleton-line--title"></div>
+        <div class="skeleton-line skeleton-line--sub"></div>
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line skeleton-line--medium"></div>
+      </div>
+    </div>`;
+  },
+
+  // Esqueleto de la ficha de voluntariado mientras se piden actividades y eventos.
+  _voluntarioCargandoHtml() {
+    const tarjeta = `<div class="skeleton-card vol-skel-card" aria-hidden="true">
+      <div class="skeleton-line skeleton-line--short"></div>
+      <div class="skeleton-line"></div>
+      <div class="skeleton-line skeleton-line--medium"></div>
+      <div class="skeleton-line"></div>
+    </div>`;
+    return `<div class="vol-ficha vol-ficha--loading" role="status" aria-live="polite">
+      <span class="sr-only">Cargando ficha…</span>
+      <div class="vol-hero vol-skel-hero" aria-hidden="true">
+        <div class="vol-hero-id">
+          <span class="personas-avatar vol-avatar vol-skel-avatar"></span>
+          <div class="vol-hero-copy vol-skel-copy">
+            <div class="skeleton-line skeleton-line--title"></div>
+            <div class="skeleton-line skeleton-line--sub"></div>
+            <div class="vol-hero-chips">
+              <span class="skeleton-chip"></span>
+              <span class="skeleton-chip"></span>
+              <span class="skeleton-chip"></span>
+            </div>
+          </div>
+        </div>
+        <div class="vol-head-actions vol-skel-actions">
+          <span class="skeleton-chip"></span>
+          <span class="skeleton-chip"></span>
+        </div>
+      </div>
+      <div class="vol-next vol-next--muted vol-skel-next" aria-hidden="true">
+        <span class="vol-next-icon vol-skel-icon"></span>
+        <div class="vol-next-copy vol-skel-next-copy">
+          <div class="skeleton-line skeleton-line--short"></div>
+          <div class="skeleton-line skeleton-line--medium"></div>
+        </div>
+        <div class="vol-next-actions vol-skel-next-actions">
+          <span class="skeleton-chip"></span>
+          <span class="skeleton-chip"></span>
+        </div>
+      </div>
+      <div class="vol-steps vol-skel-steps" aria-hidden="true">
+        ${Array.from({ length: 4 }, () => `<div class="vol-step"><span class="vol-step-dot vol-skel-dot"></span><span class="skeleton-line vol-skel-step-line"></span></div>`).join('')}
+      </div>
+      <div class="vol-tabs vol-skel-tabs" aria-hidden="true">
+        <span class="skeleton-chip"></span>
+        <span class="skeleton-chip"></span>
+        <span class="skeleton-chip"></span>
+      </div>
+      <div class="vol-grid vol-skel-grid" aria-hidden="true">${tarjeta}${tarjeta}</div>
     </div>`;
   },
 
@@ -5959,6 +6503,11 @@ const Dashboard = {
   },
 
   closeFormModal() {
+    // Cerrar el modal también abandona una subida pendiente de la galería:
+    // libera las URL de vista previa y evita dejar archivos seleccionados en memoria.
+    this._galeriaPendienteLimpiar();
+    this._documentosPendienteLimpiar();
+    this._portadaAnimalLimpiar();
     const modal = document.getElementById('form-modal');
     if (!modal || modal.style.display === 'none') return;
     modal.style.display = 'none';
@@ -7267,17 +7816,12 @@ const Dashboard = {
     if (h) h.innerHTML = this._renderRedesHistorial();
   },
 
-  _publicacionesFicha(animalId) {
-    const pubs = this._publicacionesDe(animalId);
-    const items = pubs.length
-      ? pubs.slice().reverse().map(p => `<div class="detail-field"><div class="detail-question">${this._fmtFecha(p.fecha)} · Instagram</div><div class="detail-answer">${p.permalink ? `<a href="${this._esc(p.permalink)}" target="_blank" rel="noopener noreferrer">Ver post</a>` : '<span style="color:var(--gray-400)">Simulada (sin enlace)</span>'} · <span class="estado-badge en_proceso">${this._esc(p.estado)}</span></div></div>`).join('')
-      : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Sin publicaciones todavia</div></div>`;
-    const badgePubs = pubs.length ? ` · ${pubs.length}` : '';
-    return this._collapsibleSection('pubs', `${Icons.heart} Publicaciones${badgePubs}`, `${items}<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="publicarAnimal" data-arg0="${animalId}">${Icons.plus} Publicar</button></div>`);
-  },
-
-  _eventosPanelHtml(actividadesHtml) {
-    return `<div class="detail-section"><div class="detail-section-title">Eventos y actividades</div>${actividadesHtml}</div>`;
+  _eventosPanelHtml(actividadesHtml, total) {
+    const n = Number(total) || 0;
+    return `<section class="card vol-card">
+      <header class="vol-card-head"><span class="vol-card-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><div class="vol-card-head-text"><h3>Eventos y actividades</h3><p>Asistencia, preinscripciones y actividades internas.</p></div><span class="vol-count">${n}</span></header>
+      ${actividadesHtml}
+    </section>`;
   },
 
   _historialAcogidasPanelHtml(cerrados) {
@@ -7290,12 +7834,12 @@ const Dashboard = {
     return `
         ${this._apadrinamientosFicha(a.id)}
         ${this._gastosFicha(a.id)}
-        ${siblings && siblings.length ? `<div class="detail-section"><div class="detail-section-title">${Icons.users} Grupo (${siblings.length + 1})</div><div class="detail-grid-chips">${siblings.map(x => `<button type="button" class="chip-link" data-action="viewAnimal" data-arg0="${this._esc(x.id)}">${this._esc(x.nombre)} <span class="animal-card-status ${x.estado}">${this._animalEstadoLabel(x.estado)}</span></button>`).join('')}</div></div>` : ''}
-        ${foster ? `<div class="detail-section"><div class="detail-section-title">${Icons.home} Familia acogedora</div>
+        ${siblings && siblings.length ? this._openSection(`${Icons.users} Grupo (${siblings.length + 1})`, `<div class="detail-grid-chips">${siblings.map(x => `<button type="button" class="chip-link" data-action="viewAnimal" data-arg0="${this._esc(x.id)}">${this._esc(x.nombre)} <span class="animal-card-status ${x.estado}">${this._animalEstadoLabel(x.estado)}</span></button>`).join('')}</div>`) : ''}
+        ${foster ? this._openSection(`${Icons.home} Familia acogedora`, `
           <div class="detail-field"><div class="detail-question">Familia</div><div class="detail-answer">${this._esc(foster.nombre)}</div></div>
           <div class="detail-field"><div class="detail-question">Ubicación</div><div class="detail-answer">${this._esc(foster.ubicacion) || '—'}</div></div>
           <div class="detail-field"><div class="detail-question">Especialidad</div><div class="detail-answer">${this._esc(foster.especialidad) || '—'}</div></div>
-        </div>` : ''}
+        `) : ''}
       `;
   },
 
@@ -7322,7 +7866,7 @@ const Dashboard = {
       ? `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showApadrinamientoForm" data-arg0="${animalId}">${Icons.plus} Nuevo apadrinamiento</button></div>`
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">No apadrinable (requiere check + disponible/en acogida)</div></div>`;
     const badgeApad = activos.length ? ` · ${activos.length}` : '';
-    return this._collapsibleSection('apad', `${Icons.paw} Apadrinamientos${badgeApad}`, `${rows}${totalHtml}${nuevo}`);
+    return this._openSection(`${Icons.paw} Apadrinamientos${badgeApad}`, `${rows}${totalHtml}${nuevo}`);
   },
 
   async showApadrinamientoForm(animalId, apId) {
@@ -7605,15 +8149,21 @@ const Dashboard = {
 
   _apadrinaFicha(socioId) {
     const list = (this.apadrinamientos || []).filter(x => String(x.padrino_id) === String(socioId));
+    const total = this._totalAportes(list);
     const items = list.length
-      ? list.slice().reverse().map(p => {
+      ? `<div class="ficha-list">${list.slice().reverse().map(p => {
         const an = this._byId(this.animales, p.animal_id);
-        const nom = an ? `<a href="javascript:void(0)" data-action="openAnimalFicha" data-arg0="${this._esc(p.animal_id)}">${this._esc(p.animal || an.nombre)}</a>` : this._esc(p.animal || '—');
-        return `<div class="detail-field"><div class="detail-question">${nom}</div><div class="detail-answer">${p.aporte_mensual ? this._esc(p.aporte_mensual) + ' €/mes · ' : ''}<span class="estado-badge ${p.estado === 'activo' ? 'aprobada' : ''}">${p.estado === 'activo' ? 'Activo' : 'Finalizado'}</span></div></div>`;
-      }).join('')
-      : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">No apadrina ningun animal</div></div>`;
-    const total = this._totalAportes(list.filter(p => String(p.padrino_id) === String(socioId)));
-    return `<div class="detail-section"><div class="detail-section-title">${Icons.paw} Apadrina a</div>${items}${list.length ? `<div class="detail-field"><div class="detail-question">Total</div><div class="detail-answer">${total} €/mes</div></div>` : ''}</div>`;
+        const nombre = an ? `<a href="javascript:void(0)" data-action="openAnimalFicha" data-arg0="${this._esc(p.animal_id)}">${this._esc(p.animal || an.nombre)}</a>` : this._esc(p.animal || 'Animal');
+        return `<div class="ficha-row">
+          <div class="ficha-row-main"><p class="ficha-row-title">${nombre}</p><p class="ficha-row-meta">${p.aporte_mensual ? this._esc(p.aporte_mensual) + ' €/mes' : 'Aporte sin definir'}</p></div>
+          <span class="estado-badge ${p.estado === 'activo' ? 'aprobada' : 'finalizada'}">${p.estado === 'activo' ? 'Activo' : 'Finalizado'}</span>
+        </div>`;
+      }).join('')}</div>`
+      : `<div class="ficha-empty"><span class="ficha-empty-icon">${Icons.heart}</span><h3>Sin apadrinamientos</h3><p>Este socio todavía no apadrina ningún animal.</p></div>`;
+    return `<section class="ficha-card ficha-card--wide">
+      <header class="ficha-card-head"><span class="ficha-card-icon">${Icons.paw}</span><div class="ficha-card-head-text"><h3>Apadrinamientos</h3><p>${list.length ? list.length + (list.length === 1 ? ' animal' : ' animales') + ' · ' + total + ' €/mes' : 'Aportaciones mensuales del socio.'}</p></div></header>
+      ${items}
+    </section>`;
   },
 
   // ==================== GASTOS VETERINARIOS ====================
@@ -7632,7 +8182,7 @@ const Dashboard = {
       ? list.slice().reverse().map(g => `<div class="detail-field"><div class="detail-question">${g.fecha ? this._fmtFecha(g.fecha) : '—'} · ${this._esc(g.concepto || 'Gasto')}</div><div class="detail-answer">${this._euros(g.importe)} €${(g.factura_file_id || g.factura_url) ? ` · <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="gasto" data-arg1="${this._esc(g.id)}">${Icons.fileText} Ver factura</button>` : ''} <button type="button" class="btn btn-danger btn-sm" style="margin-left:8px" data-action="deleteGasto" data-arg0="${this._esc(g.id)}">${Icons.trash}</button></div></div>`).join('')
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Sin gastos registrados</div></div>`;
     const badgeGastos = list.length ? ` · ${total.toFixed(2)} €` : '';
-    return this._collapsibleSection('gastos', `${Icons.activity} Gastos veterinarios${badgeGastos}`, `${rows}<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showGastoForm" data-arg0="${animalId}">${Icons.plus} Nuevo gasto</button></div>`);
+    return this._openSection(`${Icons.activity} Gastos veterinarios${badgeGastos}`, `${rows}<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showGastoForm" data-arg0="${animalId}">${Icons.plus} Nuevo gasto</button></div>`);
   },
 
   showGastoForm(animalId) {
@@ -7730,28 +8280,314 @@ const Dashboard = {
     );
   },
 
+  _documentosTipoArchivo(file) {
+    const mime = String((file && file.type) || '').toLowerCase();
+    const ext = String((file && file.name) || '').toLowerCase().split('.').pop();
+    const pdf = mime === 'application/pdf' || ext === 'pdf';
+    const imagen = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)
+      || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
+    return pdf ? 'pdf' : (imagen ? 'imagen' : '');
+  },
+
+  _documentosNombreDe(file) {
+    return String((file && file.name) || 'Documento')
+      .replace(/\.[^.]+$/, '')
+      .replace(/[_-]+/g, ' ')
+      .trim() || 'Documento';
+  },
+
+  _documentosTipoDocumento(nombre) {
+    const n = String(nombre || '').toLowerCase();
+    if (n.includes('cartilla')) return 'Cartilla';
+    if (n.includes('vacun')) return 'Vacunas';
+    if (n.includes('anal')) return 'Analitica';
+    return 'Otro';
+  },
+
+  _documentosPendienteLimpiar() {
+    this._documentosPendiente = null;
+  },
+
   _documentosFicha(animalId) {
     const list = this._documentosDe(animalId);
-    const rows = list.length
-      ? list.slice().reverse().map(d => `<div class="detail-field"><div class="detail-question">${this._esc(d.tipo || 'Documento')}</div><div class="detail-answer">${d.id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="documento" data-arg1="${this._esc(d.id)}">${Icons.fileText} ${this._esc(d.nombre || 'Abrir')}</button>` : this._esc(d.nombre || '—')} · ${d.fecha ? this._fmtFecha(d.fecha) : '—'} <button type="button" class="btn btn-danger btn-sm" style="margin-left:8px" data-action="deleteDocumento" data-arg0="${this._esc(d.id)}">${Icons.trash}</button></div></div>`).join('')
-      : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Sin documentos</div></div>`;
-    const badgeDocs = list.length ? ` · ${list.length}` : '';
-    return `<div class="detail-section">
-      <div class="detail-section-title">${Icons.fileText} Documentos${badgeDocs}</div>
-      ${rows}
-      <div style="padding:12px 0 0"><button type="button" class="btn btn-primary btn-sm" data-action="showDocumentoForm" data-arg0="${animalId}">${Icons.plus} Añadir documento</button></div>
+    const id = this._esc(animalId);
+    const puede = (typeof this.puedeEditar === 'function') ? this.puedeEditar('animales') : true;
+    return `<div class="detail-section documentos-seccion" data-documentos-animal="${id}">
+      <div class="documentos-head">
+        <div>
+          <div class="detail-section-title documentos-title">${Icons.fileText} <span>Documentos</span><span class="documentos-count">${list.length}</span></div>
+          <p class="documentos-sub">Cartillas, analíticas y otros archivos privados.</p>
+        </div>
+      </div>
+      <div data-documentos-list>${this._documentosListaHtml(animalId)}</div>
+      ${puede ? `<button type="button" class="documentos-dropzone" data-action="_documentosElegir" data-arg0="${id}">
+        <span class="documentos-dropzone-icon" aria-hidden="true">${Icons.upload}</span>
+        <span class="documentos-dropzone-copy">
+          <strong>Añadir documentos</strong>
+          <span>Arrastra archivos aquí o elige varios. Después podrás revisar el nombre y el tipo.</span>
+          <small>PDF, JPG, PNG, WebP o GIF · máx. 10 MB</small>
+        </span>
+        <span class="btn btn-primary btn-sm">Elegir archivos</span>
+      </button>
+      <div class="upload-progress-card" data-documentos-progress="${id}" role="status" aria-live="polite" hidden>
+        <span class="upload-progress-icon" aria-hidden="true">${Icons.upload}</span>
+        <div class="upload-progress-copy">
+          <strong>Subiendo documentos…</strong>
+          <div class="progress-text">0 de 0</div>
+          <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
+        </div>
+      </div>` : ''}
     </div>`;
+  },
+
+  _documentosListaHtml(animalId) {
+    const list = this._documentosDe(animalId);
+    if (!list.length) {
+      return `<div class="documentos-vacio">${Icons.fileText}<span>Aún no hay documentos en esta ficha.</span></div>`;
+    }
+    const puede = (typeof this.puedeEditar === 'function') ? this.puedeEditar('animales') : true;
+    return `<div class="documentos-list">${list.slice().reverse().map(d => {
+      const id = this._esc(d.id);
+      const nombre = d.nombre || 'Documento';
+      const meta = [d.tipo || 'Documento', d.fecha ? this._fmtFecha(d.fecha) : ''].filter(Boolean);
+      return `<div class="documento-card">
+        <span class="documento-icon" aria-hidden="true">${Icons.fileText}</span>
+        <div class="documento-info">
+          <span class="documento-name" title="${this._esc(nombre)}">${this._esc(nombre)}</span>
+          <span class="documento-meta">${meta.map((m, i) => `<span class="${i === 0 ? 'documento-tipo' : ''}">${this._esc(m)}</span>`).join('')}</span>
+        </div>
+        <div class="documento-actions">
+          ${d.id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="documento" data-arg1="${id}" aria-label="Abrir ${this._esc(nombre)}">${Icons.fileText}<span class="documento-action-label">Abrir</span></button>` : ''}
+          ${puede && d.id ? `<button type="button" class="btn btn-outline-danger btn-sm documento-delete" data-action="deleteDocumento" data-arg0="${id}" aria-label="Eliminar ${this._esc(nombre)}" title="Eliminar documento">${Icons.trash}</button>` : ''}
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  },
+
+  _documentosSeccionEl(animalId) {
+    return [...document.querySelectorAll('.page-detail-container.active .documentos-seccion')]
+      .find(s => String(s.dataset.documentosAnimal) === String(animalId)) || null;
+  },
+
+  _documentosRepintar(animalId) {
+    const sec = this._documentosSeccionEl(animalId);
+    if (!sec) return;
+    const list = sec.querySelector('[data-documentos-list]');
+    if (list) list.innerHTML = this._documentosListaHtml(animalId);
+    const count = sec.querySelector('.documentos-count');
+    if (count) count.textContent = this._documentosDe(animalId).length;
+    sec.classList.toggle('is-uploading', !!(this._documentosBusy && this._documentosBusy[animalId]));
+  },
+
+  _documentosElegir(animalId) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para modificar los documentos', 'warning');
+      return;
+    }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.accept = 'application/pdf,image/jpeg,image/png,image/webp,image/gif';
+    input.onchange = (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length) this._documentosPrepararSubida(animalId, files);
+    };
+    input.click();
+  },
+
+  _documentosDropInit() {
+    if (this._documentosDropHook) return;
+    this._documentosDropHook = true;
+    const zona = (target) => (target && target.closest) ? target.closest('.documentos-dropzone') : null;
+    document.addEventListener('dragover', (e) => {
+      const z = zona(e.target);
+      if (!z) return;
+      e.preventDefault();
+      z.classList.add('is-over');
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    document.addEventListener('dragleave', (e) => {
+      const z = zona(e.target);
+      if (!z) return;
+      if (!e.relatedTarget || !z.contains(e.relatedTarget)) z.classList.remove('is-over');
+    });
+    document.addEventListener('drop', (e) => {
+      const z = zona(e.target);
+      if (!z) return;
+      e.preventDefault();
+      z.classList.remove('is-over');
+      const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+      if (files.length) this._documentosPrepararSubida(z.dataset.documentosAnimal, files);
+    });
+  },
+
+  async _documentosPrepararSubida(animalId, files) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para modificar los documentos', 'warning');
+      return;
+    }
+    const a = this._byId(this.animales, animalId);
+    if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
+    const entrada = Array.from(files || []);
+    if (!entrada.length) return;
+    if (this._documentosBusy && this._documentosBusy[animalId]) {
+      this.showSnackbar('Ya hay una subida de documentos en curso', 'info');
+      return;
+    }
+    const validos = entrada.filter(f => this._documentosTipoArchivo(f));
+    const noValidos = entrada.length - validos.length;
+    const dentroPeso = validos.filter(f => f.size <= 10 * 1024 * 1024);
+    const pesados = validos.length - dentroPeso.length;
+    const avisos = [];
+    if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es PDF ni imagen' : ' archivos no son PDF ni imagen'));
+    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera 10 MB' : ' archivos superan 10 MB'));
+    if (avisos.length) this.showSnackbar(avisos.join(' · '), 'warning');
+    if (!dentroPeso.length) return;
+    try { await this._ensureListas(['documentos']); }
+    catch (err) { this._snackErr(err, 'No se pudieron cargar los documentos'); return; }
+    if (this._documentosBusy && this._documentosBusy[animalId]) {
+      this.showSnackbar('Ya hay una subida de documentos en curso', 'info');
+      return;
+    }
+    this._documentosPendienteLimpiar();
+    this._documentosPendiente = { animalId: a.id, files: dentroPeso };
+    this.showDocumentoForm(a.id);
+  },
+
+  async _documentosSubirArchivos(animalId, files) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para modificar los documentos', 'warning');
+      return;
+    }
+    const a = this._byId(this.animales, animalId);
+    if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
+    const entrada = Array.from(files || []).map(item => {
+      if (item && item.file) {
+        return { file: item.file, nombre: String(item.nombre || '').trim(), tipo: String(item.tipo || '').trim() };
+      }
+      return { file: item, nombre: '', tipo: '' };
+    }).filter(x => x.file);
+    if (!entrada.length) return;
+    if (this._documentosBusy && this._documentosBusy[animalId]) {
+      this.showSnackbar('Ya hay una subida de documentos en curso', 'info');
+      return;
+    }
+    try { await this._ensureListas(['documentos']); }
+    catch (err) { this._snackErr(err, 'No se pudieron cargar los documentos'); return; }
+    if (this._documentosBusy && this._documentosBusy[animalId]) {
+      this.showSnackbar('Ya hay una subida de documentos en curso', 'info');
+      return;
+    }
+
+    const validos = entrada.map(x => ({ ...x, tipoArchivo: this._documentosTipoArchivo(x.file) })).filter(x => x.tipoArchivo);
+    const noValidos = entrada.length - validos.length;
+    const dentroPeso = validos.filter(x => x.file.size <= 10 * 1024 * 1024);
+    const pesados = validos.length - dentroPeso.length;
+    const avisos = [];
+    if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es PDF ni imagen' : ' archivos no son PDF ni imagen'));
+    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera 10 MB' : ' archivos superan 10 MB'));
+    if (avisos.length) this.showSnackbar(avisos.join(' · '), 'warning');
+    if (!dentroPeso.length) return;
+
+    if (!this._documentosBusy) this._documentosBusy = {};
+    this._documentosBusy[animalId] = true;
+    const sec = this._documentosSeccionEl(animalId);
+    if (sec) { sec.classList.add('is-uploading'); sec.setAttribute('aria-busy', 'true'); }
+    const progressEl = sec ? sec.querySelector('[data-documentos-progress]') : null;
+    const setProgress = (done, total, visible) => {
+      if (!progressEl) return;
+      progressEl.hidden = !visible;
+      const txt = progressEl.querySelector('.progress-text');
+      const bar = progressEl.querySelector('.progress-bar');
+      if (txt) txt.textContent = total ? done + ' de ' + total + '…' : '';
+      if (bar) bar.style.width = (total ? Math.round((done / total) * 100) : 0) + '%';
+    };
+    setProgress(0, dentroPeso.length, true);
+
+    let subidos = 0;
+    let fallidos = 0;
+    try {
+      for (let i = 0; i < dentroPeso.length; i++) {
+        const item = dentroPeso[i];
+        const file = item.file;
+        const nombre = item.nombre || this._documentosNombreDe(file);
+        const tipo = ['Cartilla', 'Vacunas', 'Analitica', 'Otro'].includes(item.tipo)
+          ? item.tipo
+          : this._documentosTipoDocumento(nombre);
+        const up = await this._subirFichero(file, 'documento', 'documento', a.id, a.nombre || '');
+        if (!up) { fallidos++; }
+        else {
+          const row = {
+            id: 'doc_' + Date.now().toString(36) + '_' + i,
+            animal_id: a.id,
+            animal: a.nombre,
+            nombre,
+            tipo,
+            file_id: up.fileId,
+            url: up.url,
+            fecha: new Date().toISOString()
+          };
+          try {
+            await API.createDocumento(row);
+            if (!this.documentos) this.documentos = [];
+            this.documentos.push(row);
+            this.saveLocal();
+            subidos++;
+            this._documentosRepintar(animalId);
+          } catch (err) {
+            fallidos++;
+            console.warn('Documento subido pero sin registro:', err);
+          }
+        }
+        setProgress(subidos + fallidos, dentroPeso.length, true);
+      }
+      if (subidos && fallidos) this.showSnackbar(subidos + ' añadidos · ' + fallidos + ' con error', 'warning');
+      else if (subidos) this.showSnackbar(subidos + (subidos === 1 ? ' documento añadido' : ' documentos añadidos'), 'success');
+      else if (fallidos) this.showSnackbar('No se pudo añadir ningún documento', 'warning');
+      try {
+        await this._ensureListas(['documentos'], true);
+        this._documentosRepintar(animalId);
+      } catch (e) {}
+    } catch (err) {
+      this._snackErr(err, 'Error al subir documentos');
+    } finally {
+      if (this._documentosBusy) delete this._documentosBusy[animalId];
+      if (sec) { sec.classList.remove('is-uploading'); sec.removeAttribute('aria-busy'); }
+      setProgress(0, 0, false);
+    }
   },
 
   showDocumentoForm(animalId) {
     const a = this._byId(this.animales, animalId);
     if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
-    this.showFormModal('Nuevo documento · ' + a.nombre, `
+    const st = this._documentosPendiente;
+    const lista = st && String(st.animalId) === String(a.id) ? st.files : [];
+    if (!lista.length) { this._documentosElegir(animalId); return; }
+    const tipos = ['Cartilla', 'Vacunas', 'Analitica', 'Otro'];
+    const filas = lista.map((f, i) => {
+      const nombre = this._documentosNombreDe(f);
+      const tipo = this._documentosTipoDocumento(nombre);
+      const opciones = tipos.map(t => `<option value="${t}"${t === tipo ? ' selected' : ''}>${t === 'Analitica' ? 'Analítica' : t}</option>`).join('');
+      return `<div class="documento-form-row" data-doc-index="${i}">
+        <span class="documento-form-icon" aria-hidden="true">${Icons.fileText}</span>
+        <div class="documento-form-main">
+          <div class="form-row">
+            <div class="form-group"><label for="doc-nombre-${i}">Nombre</label><input type="text" id="doc-nombre-${i}" data-doc-nombre="${i}" value="${this._esc(nombre)}" required></div>
+            <div class="form-group"><label for="doc-tipo-${i}">Tipo</label><select id="doc-tipo-${i}" data-doc-tipo="${i}">${opciones}</select></div>
+          </div>
+          <p class="documento-form-file">${this._esc(f.name || 'Documento')} · ${this._galeriaPeso(f)}</p>
+        </div>
+      </div>`;
+    }).join('');
+    const titulo = lista.length === 1 ? 'Añadir documento' : 'Añadir ' + lista.length + ' documentos';
+    this.showFormModal(titulo + ' · ' + a.nombre, `
       <form data-submit="saveDocumento" data-sarg0="${a.id}" data-omitir-conflicto="1">
-      <div class="form-row"><div class="form-group"><label for="dc-nombre">Nombre *</label><input type="text" id="dc-nombre" required placeholder="Ej: Cartilla 2026"></div>
-      <div class="form-group"><label for="dc-tipo">Tipo *</label><select id="dc-tipo" required><option value="Cartilla">Cartilla</option><option value="Vacunas">Vacunas</option><option value="Analitica">Analitica</option><option value="Otro">Otro</option></select></div></div>
-      <div class="form-group"><label for="dc-archivo">Fichero (PDF o imagen) *</label><input type="file" id="dc-archivo" accept="application/pdf,image/*" required><p style="font-size:var(--text-xs);color:var(--gray-500)">Se guarda en la carpeta de Drive y requiere conexion.</p></div>
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Subir y guardar</button></div>
+        <p class="documentos-form-intro">Revisa el nombre y el tipo. Puedes cambiarlos antes de subir.</p>
+        <div class="documentos-form-list">${filas}</div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">${lista.length === 1 ? 'Subir documento' : 'Subir ' + lista.length + ' documentos'}</button>
+        </div>
       </form>`);
   },
 
@@ -7805,65 +8641,53 @@ const Dashboard = {
     if (!finGuardar) return;
     const a = this._byId(this.animales, animalId);
     if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
-    const nombre = document.getElementById('dc-nombre').value.trim();
-    const fileInput = document.getElementById('dc-archivo');
-    if (!nombre) { this.showSnackbar('Indica el nombre del documento', 'warning'); finGuardar(); return; }
-    if (!fileInput || !fileInput.files || !fileInput.files[0]) { this.showSnackbar('Elige el fichero a subir', 'warning'); finGuardar(); return; }
-    const f = fileInput.files[0];
-    const raw = await new Promise((resolve) => {
-      const r = new FileReader();
-      r.onload = (ev) => resolve(ev.target.result);
-      r.onerror = () => resolve(null);
-      r.readAsDataURL(f);
-    });
-    if (!raw) { this.showSnackbar('No se pudo leer el fichero', 'error'); finGuardar(); return; }
-    const b64 = raw.indexOf(',') !== -1 ? raw.split(',')[1] : raw;
-    const safeOrig = (f.name || 'doc').replace(/\s+/g, '_');
-    const upName = nombre.replace(/\s+/g, '_') + '_' + Date.now().toString(36) + '_' + safeOrig;
-    let fileId = '', fileUrl = '';
-    try {
-      const up = await API.uploadDocumento(b64, upName, f.type || 'application/pdf', 'documento', animalId, a?.nombre || '');
-      if (!up.data || !up.data.fileId) throw new Error('sin fileId');
-      fileId = up.data.fileId;
-      fileUrl = up.data.webViewLink || up.data.webContentLink || '';
-    } catch (err) {
-      this._snackErr(err, 'No se pudo subir: ' + this._errMsg(err));
+    const st = this._documentosPendiente;
+    if (!st || String(st.animalId) !== String(a.id) || !st.files.length) {
+      this.showSnackbar('Vuelve a elegir los documentos', 'warning');
       finGuardar();
       return;
     }
-    const row = {
-      id: 'doc_' + Date.now().toString(36),
-      animal_id: a.id,
-      animal: a.nombre,
-      nombre,
-      tipo: document.getElementById('dc-tipo').value,
-      file_id: fileId,
-      url: fileUrl,
-      fecha: new Date().toISOString()
-    };
-    this.documentos.push(row);
-    this.saveLocal();
-    this._apiCreateRow(() => API.createDocumento(row), { m: 'createDocumento', a: [row] });
-    finGuardar();
+    const tipos = ['Cartilla', 'Vacunas', 'Analitica', 'Otro'];
+    const entradas = [];
+    for (let i = 0; i < st.files.length; i++) {
+      const nombreEl = e.target.querySelector(`[data-doc-nombre="${i}"]`);
+      const tipoEl = e.target.querySelector(`[data-doc-tipo="${i}"]`);
+      const nombre = nombreEl ? nombreEl.value.trim() : '';
+      if (!nombre) {
+        this.showSnackbar('Pon un nombre a cada documento', 'warning');
+        if (nombreEl) nombreEl.focus();
+        finGuardar();
+        return;
+      }
+      const tipo = tipoEl && tipos.includes(tipoEl.value) ? tipoEl.value : this._documentosTipoDocumento(nombre);
+      entradas.push({ file: st.files[i], nombre, tipo });
+    }
+    this._documentosPendienteLimpiar();
     this.closeFormModal();
-    this.viewAnimal(animalId);
-    this.showSnackbar('Documento subido', 'success');
+    finGuardar();
+    await this._documentosSubirArchivos(animalId, entradas);
   },
 
   async deleteDocumento(id) {
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para eliminar documentos', 'warning');
+      return;
+    }
     const busyKey = 'del-doc:' + id;
     if (!this._busyStart(busyKey)) return;
     try {
     const d = this._byId(this.documentos, id);
-    if (!(await this._confirm('Eliminar este documento? Se borra tambien de Drive.', 'Eliminar'))) return;
+    const nombre = (d && d.nombre) ? '«' + d.nombre + '»' : 'este documento';
+    if (!(await this._confirm('Se eliminará ' + nombre + ' también de Drive.', 'Eliminar documento', 'Eliminar'))) return;
     try {
       const res = await API.deleteDocumento(id);
       this._assertDeleted(res, 'El documento');
     } catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
     this.documentos = (this.documentos || []).filter(x => x.id !== id);
     this.saveLocal();
-    if (d) this.viewAnimal(d.animal_id);
-    this.showSnackbar('Referencia eliminada', 'success');
+    if (d && this._documentosSeccionEl(d.animal_id)) this._documentosRepintar(d.animal_id);
+    else if (d) this.viewAnimal(d.animal_id);
+    this.showSnackbar('Documento eliminado', 'success');
   
     } finally {
       this._busyEnd(busyKey);
@@ -8428,6 +9252,16 @@ const Dashboard = {
     return limpio ? 'https://drive.google.com/thumbnail?id=' + limpio + '&sz=' + (sz || 'w800') : '';
   },
 
+  // Id de un fichero de Drive a partir de un id suelto, un enlace del visor o
+  // un thumbnail. Devuelve '' para rutas, URLs externas y carpetas.
+  _driveId(valor) {
+    const raw = String(valor || '').trim();
+    if (!raw) return '';
+    if (/^[A-Za-z0-9_-]{20,}$/.test(raw)) return raw;
+    const m = raw.match(/[?&]id=([A-Za-z0-9_-]+)/) || raw.match(/\/file\/d\/([A-Za-z0-9_-]+)/);
+    return m ? m[1] : '';
+  },
+
   // URL servible en <img>: un fichero de Drive (enlace del visor `file/d/...`,
   // `uc?id=`, `open?id=`, un thumbnail ya guardado o un fileId suelto) pasa a
   // thumbnail del tamaño pedido; lo que no es de Drive (rutas, URLs externas,
@@ -8483,13 +9317,17 @@ const Dashboard = {
   _fotoHero(a) {
     const src = a ? this._fotoSrc(a) : '';
     const altFoto = a && (a.portada_alt || a.nombre);
+    const nombre = (a && a.nombre) || '';
+    const puede = typeof this.puedeEditar !== 'function' || this.puedeEditar('animales');
+    const editar = puede && a
+      ? `<button type="button" class="foto-hero-edit" title="Cambiar portada" aria-label="Cambiar portada de ${this._esc(nombre)}" data-action="cambiarPortadaAnimal" data-arg0="${this._esc(a.id)}">${Icons.camera}</button>`
+      : '';
     if (!src) {
       const perro = a && a.especie === 'Perro';
       const gato = a && a.especie === 'Gato';
-      return `<div style="width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:${perro ? 'var(--primary-lighter)' : 'var(--info-light)'};color:${perro ? 'var(--primary-hover)' : 'var(--info)'};flex-shrink:0">${gato ? Icons.cat : (perro ? Icons.dog : Icons.paw)}</div>`;
+      return `<div class="foto-hero-wrap"><div class="foto-hero foto-hero--vacia" style="background:${perro ? 'var(--primary-lighter)' : 'var(--info-light)'};color:${perro ? 'var(--primary-hover)' : 'var(--info)'}">${gato ? Icons.cat : (perro ? Icons.dog : Icons.paw)}</div>${editar}</div>`;
     }
-    const nombre = (a && a.nombre) || '';
-    return `<button type="button" class="foto-hero" title="Ver foto completa" aria-label="Ver foto de ${this._esc(nombre)}" data-action="verFotoAnimal" data-arg0="${this._esc(a.id)}"><img src="${this._esc(src)}" alt="${this._esc(altFoto)}"></button>`;
+    return `<div class="foto-hero-wrap"><button type="button" class="foto-hero" title="Ver foto completa" aria-label="Ver foto de ${this._esc(nombre)}" data-action="verFotoAnimal" data-arg0="${this._esc(a.id)}"><img src="${this._esc(src)}" alt="${this._esc(altFoto)}"></button>${editar}</div>`;
   },
 
   // Especies domesticas del selector de la ficha de animal. "Otro..." sigue
@@ -8537,19 +9375,19 @@ const Dashboard = {
     const tamOpts = `<option value="">(Sin especificar)</option>`
       + tamLista.map(t => `<option value="${t}" ${tamActual === t ? 'selected' : ''}>${t}</option>`).join('')
       + (tamActual && !tamLista.includes(tamActual) ? `<option value="${this._esc(tamActual)}" selected>${this._esc(tamActual)}</option>` : '');
-    this.showFormModal(isEdit ? 'Editar Animal' : 'Nuevo Animal', `<form data-submit="saveAnimal" novalidate data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
-      ${isEdit ? '' : `<div class="wizard-progress" role="tablist" aria-label="Pasos del formulario">
+    this.showFormModal(isEdit ? 'Editar animal' : 'Nuevo animal', `<form data-submit="saveAnimal" novalidate data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
+      <div class="wizard-progress" role="tablist" aria-label="Pasos del formulario">
         <button type="button" class="wizard-step-btn active" data-action="wizardGoto" data-arg0="1">1. Identificación</button>
         <button type="button" class="wizard-step-btn" data-action="wizardGoto" data-arg0="2">2. Características</button>
         <button type="button" class="wizard-step-btn" data-action="wizardGoto" data-arg0="3">3. Salud y foto</button>
-      </div>`}
+      </div>
       <div class="wizard-step is-active" data-wizard-step="1">
       <fieldset class="form-section"><legend>Identificación</legend>
       <div class="form-row"><div class="form-group"><label for="an-nombre">Nombre <span aria-hidden="true">*</span></label><input type="text" id="an-nombre" value="${this._esc(data?.nombre||'')}" required aria-required="true" placeholder="Ej: Luna"></div><div class="form-group"><label for="an-especie">Especie <span aria-hidden="true">*</span></label><select id="an-especie" required aria-required="true" data-change="_toggleEspecieOtra" data-cpass="value">${especieOpts}</select><input type="text" id="an-especie-otra" style="display:none;margin-top:4px" placeholder="Otra especie" aria-label="Otra especie"><p class="form-hint">Si no aparece, elige <b>Otro...</b> y escribe la especie. De momento, adopcion y acogida de <b>cualquier especie</b> se tramitan con las encuestas de perros, gatos y acogida.</p></div></div>
       <div class="form-row"><div class="form-group"><label for="an-raza">Raza <span aria-hidden="true">*</span></label><input type="text" id="an-raza" value="${this._esc(data?.raza||'')}" required aria-required="true" placeholder="Ej: Mestizo"></div><div class="form-group"><label for="an-sexo">Sexo <span aria-hidden="true">*</span></label><select id="an-sexo" required aria-required="true"><option value="Macho" ${data?.sexo==='Macho'?'selected':''}>Macho</option><option value="Hembra" ${data?.sexo==='Hembra'?'selected':''}>Hembra</option></select></div></div>
       </fieldset>
       </div>
-      <div class="wizard-step${isEdit ? ' is-active' : ''}" data-wizard-step="2">
+      <div class="wizard-step" data-wizard-step="2">
       <fieldset class="form-section"><legend>Características físicas</legend>
       <div class="form-row"><div class="form-group"><label for="an-edad">Edad</label><input type="text" id="an-edad" value="${this._esc(data?.edad||'')}" placeholder="Ej: 2 años"></div><div class="form-group"><label for="an-peso">Peso</label><input type="text" id="an-peso" value="${this._esc(data?.peso||'')}" placeholder="Ej: 4.2 kg"></div></div>
       <div class="form-row"><div class="form-group"><label for="an-capa">Capa</label><input type="text" id="an-capa" value="${this._esc(data?.capa||'')}" placeholder="Ej: atigrada"></div><div class="form-group"><label for="an-color">Color</label><input type="text" id="an-color" value="${this._esc(data?.color||'')}" placeholder="Ej: negro y blanco"></div></div>
@@ -8563,7 +9401,7 @@ const Dashboard = {
       <div class="form-row"><div class="form-group"><label for="an-grupo">Grupo / Camada</label><select id="an-grupo" data-change="_onChangeGrupo" data-cpass="value" data-carg0="${isEdit?'true':'false'}">${grupoOpts}</select><input type="text" id="an-grupo-nuevo" style="display:none;margin-top:6px" placeholder="Nombre del grupo nuevo" aria-label="Nombre del grupo nuevo" data-change="_onChangeGrupoNuevo" data-carg0="${isEdit?'true':'false'}"><p class="form-hint">${isEdit?'Al cambiar de grupo se actualiza la relación del animal.':'Elige un grupo existente (se rellenan especie, raza, edad y sexo) o "Crear grupo nuevo".'}</p></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px;padding-top:22px"><input type="checkbox" id="an-grupo-obl" ${data?.grupo_obligatorio?'checked':''}> Grupo obligatorio</label></div></div>
       </fieldset>
       </div>
-      <div class="wizard-step${isEdit ? ' is-active' : ''}" data-wizard-step="3">
+      <div class="wizard-step" data-wizard-step="3">
       <fieldset class="form-section"><legend>Salud y estado</legend>
       <div class="form-row"><div class="form-group"><label for="an-estado">Estado <span aria-hidden="true">*</span></label><select id="an-estado" required aria-required="true" ${data?.estado==='baja'?'disabled':''}><option value="disponible" ${data?.estado==='disponible'?'selected':''}>Disponible</option><option value="en_acogida" ${data?.estado==='en_acogida'?'selected':''}>En acogida</option><option value="en_adopcion" ${data?.estado==='en_adopcion'?'selected':''} ${!data?'disabled':''}>Reservado</option><option value="adoptado" ${data?.estado==='adoptado'?'selected':''}>Adoptado</option><option value="fallecido" ${data?.estado==='fallecido'?'selected':''}>Fallecido</option>${data?.estado==='baja'?'<option value="baja" selected>Baja</option>':''}</select>${data?.estado==='baja'?'<div class="form-hint">El animal está de baja. Para volver a la gestión activa, usa <b>Reactivar</b> en su ficha.</div>':''}</div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-apadrinable" ${data?.apadrinable?'checked':''}> Acepta apadrinamiento</label></div></div>
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopción urgente</label></div><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-contrato-ayto" ${this._contratoAyuntamiento(data)?'checked':''}> Contrato de adopción cedible al Ayuntamiento de Irun</label><div class="form-hint">Si está activo, al llegar a la fase Contrato se podrá elegir entre nuestro protocolo o cerrar el caso y ceder la contratación al Ayuntamiento.</div></div></div>
@@ -8572,19 +9410,14 @@ const Dashboard = {
       <div class="form-row"><div class="form-group animal-foto-bloque"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview" class="animal-foto-preview">${this._fotoSrc(data) ? `<img class="animal-foto-preview-img" src="${this._esc(this._fotoSrc(data))}" alt="Foto principal de ${this._esc(data?.nombre || 'el animal')}">` : ''}</div><label class="foto-cuadrada-opcion"><input type="checkbox" id="an-foto-cuadrada" checked aria-describedby="an-foto-cuadrada-ayuda"> <span>Recortar a cuadrado para la ficha y la web</span></label><p class="foto-cuadrada-ayuda" id="an-foto-cuadrada-ayuda">La foto original se guarda en Drive; si es muy grande, se guarda una copia de alta calidad. Si lo desmarcas, la ficha usa la original. También puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
       </fieldset>
       <fieldset class="form-section"><legend>Notas</legend>
-      <div class="form-group"><label for="an-descripcion">Descripción</label><textarea id="an-descripcion" rows="3">${this._esc(data?.descripcion||'')}</textarea></div>
+      <div class="form-group"><div class="form-label-row"><label for="an-descripcion">Descripción <span class="form-hint-inline">(opcional)</span></label><button type="button" class="btn btn-outline-green btn-sm" data-action="sugerirDescripcionAnimal">Sugerir descripción</button></div><textarea id="an-descripcion" rows="3" placeholder="Cuenta cómo es, su carácter y qué familia busca.">${this._esc(data?.descripcion||'')}</textarea><p class="form-hint">Opcional. Si la dejas vacía, la publicación web propondrá una descripción con los datos de la ficha.</p></div>
       </fieldset>
       </div>
       <div class="form-actions">
-        ${isEdit ? `
-        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
-        <button type="submit" class="btn btn-primary">Guardar</button>
-        ` : `
         <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
         <button type="button" class="btn btn-outline-green" data-action="wizardPrev" id="wiz-prev" style="display:none">Anterior</button>
         <button type="button" class="btn btn-primary" data-action="wizardNext" id="wiz-next">Siguiente</button>
         <button type="submit" class="btn btn-primary" id="wiz-submit" style="display:none">Guardar</button>
-        `}
       </div>
     </form>`);
   },
@@ -8601,6 +9434,35 @@ const Dashboard = {
     if (el) el.style.display = val === '__otro__' ? 'block' : 'none';
   },
 
+  // Rellena la descripción con una plantilla editable. Usa los datos que ya
+  // hay en el formulario; no inventa carácter ni salud que no estén escritos.
+  sugerirDescripcionAnimal() {
+    const val = (id) => (this._el(id)?.value || '').trim();
+    const especie = val('an-especie') === '__otro__' ? val('an-especie-otra') : val('an-especie');
+    const animal = {
+      nombre: val('an-nombre'),
+      especie,
+      raza: val('an-raza'),
+      edad: val('an-edad'),
+      sexo: val('an-sexo'),
+      referencia: val('an-referencia'),
+      microchip: val('an-microchip'),
+      pasaporte: val('an-pasaporte'),
+      contrato_ayuntamiento: !!(this._el('an-contrato-ayto') && this._el('an-contrato-ayto').checked)
+    };
+    const texto = (typeof Web !== 'undefined' && Web && typeof Web.descripcionSugeridaAnimal === 'function')
+      ? Web.descripcionSugeridaAnimal(animal)
+      : '';
+    const ta = this._el('an-descripcion');
+    if (!ta || !texto) return;
+    if (String(ta.value || '').trim()) {
+      this.showSnackbar('La descripción ya tiene texto. Bórrala si quieres usar la plantilla.', 'info');
+      return;
+    }
+    ta.value = texto;
+    ta.focus();
+  },
+
   _wizardForm() {
     const body = document.getElementById('form-body');
     return body ? body.querySelector('form[data-submit="saveAnimal"]') : null;
@@ -8609,7 +9471,6 @@ const Dashboard = {
   wizardGoto(n) {
     const form = this._wizardForm();
     if (!form) return;
-    // En edición no hay wizard: se muestra todo a la vez.
     if (!form.querySelector('.wizard-progress')) return;
     const steps = [...form.querySelectorAll('.wizard-step')];
     const target = form.querySelector('.wizard-step[data-wizard-step="' + n + '"]');
@@ -8961,18 +9822,27 @@ const Dashboard = {
         cerrados = await this._cerrarApadrinamientosDeAnimal(id, data.estado === 'fallecido' ? 'animal fallecido' : 'animal adoptado');
       }
       finGuardar();
-      this.closeFormModal();
       // Re-renderizar el listado si está visible (sin red: ya actualizado en memoria).
       const animalesPage = document.getElementById('page-animales');
       const listVisible = this._listaVisible('animales');
       if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
-      if (isEdit) this.viewAnimal(id);
-      else if (!listVisible) this.renderAnimales(animalesPage);
-      const aviso = !isEdit ? 'Animal creado'
-        : cerrados ? 'Animal actualizado · ' + cerrados + ' apadrinamiento(s) cerrado(s)'
-        : quitaCheck ? 'Animal actualizado. El check de apadrinamiento se retiró; los apadrinamientos existentes y sus cobros se conservan.'
-        : 'Animal actualizado';
-      this.showSnackbar(aviso, quitaCheck && !cerrados ? 'warning' : 'success');
+      if (isEdit) {
+        this.closeFormModal();
+        this.viewAnimal(id);
+        const aviso = cerrados ? 'Animal actualizado · ' + cerrados + ' apadrinamiento(s) cerrado(s)'
+          : quitaCheck ? 'Animal actualizado. El check de apadrinamiento se retiró; los apadrinamientos existentes y sus cobros se conservan.'
+          : 'Animal actualizado';
+        this.showSnackbar(aviso, quitaCheck && !cerrados ? 'warning' : 'success');
+      } else {
+        if (!listVisible) this.renderAnimales(animalesPage);
+        const puedeWeb = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web');
+        if (puedeWeb) {
+          this._preguntarPublicacionAnimal(id);
+        } else {
+          this.closeFormModal();
+          this.showSnackbar('Animal creado', 'success');
+        }
+      }
     } catch (err) {
       _rollback();
       const animalesPage = document.getElementById('page-animales');
@@ -8983,7 +9853,7 @@ const Dashboard = {
       return;
     }
     // D3: un animal fallecido propone retirar su publicación (con confirmación).
-    if (data.estado === 'fallecido' && typeof API.retirarWebAnimal === 'function'
+    if (isEdit && data.estado === 'fallecido' && typeof API.retirarWebAnimal === 'function'
         && (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web'))) {
       const quiere = await this._confirm(
         'El animal está marcado como fallecido. ¿Quieres retirar también su publicación web (410)? El slug quedará reservado y podrás restaurarla.',
@@ -8995,6 +9865,40 @@ const Dashboard = {
         catch (err) { /* sin publicación web: no hay nada que retirar */ }
       }
     }
+  },
+
+  // Tras crear un animal: el alta ya está guardada. Se pregunta si además se
+  // quiere configurar su publicación web; si se acepta, se abre el formulario
+  // de publicaciones con los datos internos ya guardados.
+  _preguntarPublicacionAnimal(id) {
+    const a = this._byId(this.animales, id);
+    const nombre = (a && a.nombre) || 'el animal';
+    this.showFormModal('Animal creado', `
+      <div class="publicacion-pregunta">
+        <p><b>${this._esc(nombre)}</b> ya está guardado en la ficha interna.</p>
+        <p class="form-hint">¿Quieres crear también su publicación web ahora? Si eliges «Solo guardar», podrás publicarlo después desde Web / Contenido.</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline-green" data-action="_soloGuardarAnimalCreado" data-arg0="${this._esc(id)}">Solo guardar</button>
+          <button type="button" class="btn btn-primary" data-action="_crearPublicacionAnimalCreado" data-arg0="${this._esc(id)}">Crear publicación</button>
+        </div>
+      </div>`);
+  },
+
+  _soloGuardarAnimalCreado() {
+    this.closeFormModal();
+    this.showSnackbar('Animal creado', 'success');
+  },
+
+  async _crearPublicacionAnimalCreado(id) {
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
+    if (typeof Web === 'undefined' || !Web || typeof Web.abrirAnimal !== 'function') {
+      this.closeFormModal();
+      this.showSnackbar('Animal creado. Abre Web / Contenido para publicarlo.', 'info');
+      return;
+    }
+    this.showSnackbar('Animal creado', 'success');
+    await Web.abrirAnimal(id);
   },
 
   /** Cierra los casos abiertos del animal al darlo de baja. No los borra. */
@@ -9241,13 +10145,25 @@ const Dashboard = {
    * grupo ya se publica, la ficha lo dice en vez de ofrecer una ficha individual
    * que el backend rechazaría.
    */
+  _webEstadoSkeletonHtml() {
+    return `<div class="vol-next vol-next--muted vol-skel-next animal-web-skeleton" aria-hidden="true">
+      <span class="vol-next-icon vol-skel-icon"></span>
+      <div class="vol-next-copy vol-skel-next-copy">
+        <div class="skeleton-line skeleton-line--short"></div>
+        <div class="skeleton-line skeleton-line--medium"></div>
+      </div>
+      <div class="vol-next-actions vol-skel-next-actions">
+        <span class="skeleton-chip"></span>
+      </div>
+    </div>`;
+  },
+
   _webEstadoChipHtml(pub, comp, grupo, virtual) {
     const p = pub || {};
     const faltan = (comp && comp.faltan) || [];
     const estado = String(p.estado_publicacion || '');
     // Sin publicación propia (`virtual`) la ficha del animal es la del grupo.
     const cubierto = !!virtual && String((grupo && grupo.estado_publicacion) || '') === 'publicado';
-    const etiqueta = cubierto ? 'Publicado con el grupo' : (estado === 'retirado' ? 'Retirada' : Web.estadoLabel(estado));
     const publico = p.estado_publico_efectivo || p.estado_publico_derivado || '';
     // El backend manda `{campo, mensaje}`; se pinta el nombre legible del campo
     // (antes se juntaba el objeto y salía «[object Object]»).
@@ -9255,20 +10171,36 @@ const Dashboard = {
       .map(f => (f && typeof f === 'object' ? f.campo : f))
       .filter(f => f && f !== 'publicacion')
       .map(f => Web._campoLabel(f));
-    const partePendiente = pendiente.length && !cubierto ? `<div class="web-sub">Para publicar: ${this._esc(pendiente.join(', '))}</div>` : '';
+    const pendienteTxt = pendiente.length && !cubierto ? pendiente.join(', ') : '';
     const aviso = estado === 'retirado'
-      ? `<div class="web-sub">Enlace retirado (410); el slug sigue reservado.</div>`
+      ? 'Enlace retirado (410); el slug sigue reservado.'
       : (p.estado_publico_modo === 'manual'
-        ? `<div class="web-sub">Estado manual fijado: ${this._esc(Web._estadoPublicoLabel(publico))}</div>`
+        ? 'Estado manual fijado: ' + Web._estadoPublicoLabel(publico)
         : '');
-    const boton = cubierto ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${this._esc(p.origen_id || '')}">${Icons.pencil} Abrir publicación web</button>`;
-    return `<div class="animal-web-chip">
-      <span class="animal-web-chip-titulo">${Icons.eye} Web:</span>
-      <span class="estado-badge ${cubierto ? 'aprobada' : Web.estadoCls(estado)}">${this._esc(etiqueta)}</span>
-      ${publico && !cubierto ? `<span class="chip-neutral">${this._esc(Web._estadoPublicoLabel(publico))}</span>` : ''}
-      ${partePendiente}${aviso}${boton}
-      ${this._webGrupoLineaHtml(grupo)}
-    </div>`;
+    const titulo = cubierto ? 'Publicado con el grupo'
+      : (estado === 'publicado' ? 'Publicado en la web'
+        : (estado === 'retirado' ? 'Publicación retirada' : 'Sin publicar en la web'));
+    const desc = cubierto ? 'La ficha se muestra a través de la publicación del grupo.'
+      : (estado === 'publicado' ? 'La ficha es visible en la web. Ábrela para revisar o cambiar los datos.'
+        : (estado === 'retirado' ? 'El enlace público está retirado. El slug sigue reservado.'
+          : (pendienteTxt ? 'Revisa los datos que faltan para poder publicarla.' : 'Aún no tiene ficha pública. Puedes crearla desde aquí.')));
+    const meta = [];
+    if (publico && !cubierto) meta.push(`<p class="vol-next-meta">${Icons.info}<span>Estado público: ${this._esc(Web._estadoPublicoLabel(publico))}</span></p>`);
+    if (pendienteTxt) meta.push(`<p class="vol-next-meta">${Icons.alertTriangle}<span>Para publicar: ${this._esc(pendienteTxt)}</span></p>`);
+    if (aviso) meta.push(`<p class="vol-next-meta">${Icons.info}<span>${this._esc(aviso)}</span></p>`);
+    if (grupo && grupo.id) meta.push(`<p class="vol-next-meta">${Icons.users}<span>Grupo: <b>${this._esc(grupo.nombre || '')}</b> · ${this._esc(Web.estadoLabel(String(grupo.estado_publicacion || 'sin_publicar')))}</span></p>`);
+    const boton = cubierto ? '' : `<button type="button" class="btn btn-primary btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${this._esc(p.origen_id || '')}">${Icons.eye} Abrir publicación web</button>`;
+    const botonGrupo = grupo && grupo.id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirGrupoWeb" data-arg0="${this._esc(grupo.id)}">${Icons.pencil} Abrir publicación del grupo</button>` : '';
+    const tono = (cubierto || estado === 'publicado') ? 'ok' : (estado === 'retirado' ? 'muted' : (pendienteTxt ? 'warn' : 'info'));
+    return `<section class="vol-next vol-next--${tono} animal-web-card" aria-label="Estado de la publicación web">
+      <span class="vol-next-icon" aria-hidden="true">${Icons.eye}</span>
+      <div class="vol-next-copy">
+        <h2 class="vol-next-title">${this._esc(titulo)}</h2>
+        <p class="vol-next-desc">${this._esc(desc)}</p>
+        ${meta.join('')}
+      </div>
+      ${(boton || botonGrupo) ? `<div class="vol-next-actions">${boton}${botonGrupo}</div>` : ''}
+    </section>`;
   },
 
   /** Línea con el grupo del animal en la ficha interna (H-3). */
@@ -9284,10 +10216,10 @@ const Dashboard = {
   },
 
   async _cargarEstadoWebAnimal(id) {
-    if (typeof API === 'undefined' || typeof API.getWebAnimal !== 'function') return;
-    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('web')) return;
     const cont = document.getElementById('animal-web-estado');
     if (!cont) return;
+    if (typeof API === 'undefined' || typeof API.getWebAnimal !== 'function') { cont.innerHTML = ''; return; }
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('web')) { cont.innerHTML = ''; return; }
     try {
       const res = await API.getWebAnimal(id);
       const pub = (res && res.data) || {};
@@ -9328,6 +10260,278 @@ const Dashboard = {
     // El reintento lo hace la delegación global: la CSP bloquea los handlers inline.
     const fb = normal && normal !== grande ? ` data-fallback="${this._esc(normal)}"` : '';
     this.showInfoModal(a.nombre || 'Foto', `<img class="modal-foto" src="${this._esc(grande)}" alt="${alt}" loading="lazy" decoding="async"${fb}>`);
+  },
+
+  // ==================== CAMBIAR PORTADA DEL ANIMAL ====================
+  // Modal de portada: elegir imagen, decidir entre original o recorte libre y
+  // sustituir la foto de la ficha. El recorte se hace sobre la imagen local y
+  // se sube como JPEG; el original se sube con el flujo habitual del formulario.
+  cambiarPortadaAnimal(id) {
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar('animales')) {
+      this.showSnackbar('No tienes permiso para cambiar la portada', 'warning');
+      return;
+    }
+    this._portadaAnimalState = {
+      animalId: a.id,
+      animalNombre: a.nombre || '',
+      file: null,
+      dataUrl: '',
+      img: null,
+      modo: 'elegir',
+      rect: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+      busy: false
+    };
+    this._portadaAnimalMostrar();
+  },
+
+  _portadaAnimalLimpiar() {
+    this._portadaAnimalState = null;
+  },
+
+  _portadaAnimalMostrar() {
+    const st = this._portadaAnimalState;
+    if (!st) return;
+    const a = this._byId(this.animales, st.animalId);
+    this.showFormModal('Cambiar portada · ' + (st.animalNombre || 'Animal'), this._portadaAnimalHtml(st, a));
+    const body = document.getElementById('form-body');
+    if (body) body.scrollTop = 0;
+    if (st.modo === 'crop') this._portadaAnimalBindCrop();
+  },
+
+  _portadaAnimalHtml(st, a) {
+    const actual = a ? this._fotoSrc(a, 'w400') : '';
+    const busy = !!st.busy;
+    const dis = busy ? ' disabled' : '';
+    if (!st.dataUrl) {
+      return `<div class="portada-animal">
+        <p class="form-hint">Elige una imagen para la portada. Después puedes recortarla o subirla tal cual.</p>
+        ${actual ? `<div class="portada-animal-actual"><span>Portada actual</span><img src="${this._esc(actual)}" alt="${this._esc((a && a.nombre) || '')}"></div>` : ''}
+        <label class="btn btn-primary portada-animal-elegir${busy ? ' is-busy' : ''}">${Icons.upload} Elegir imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-change="_portadaAnimalElegir" data-cpass="el" hidden${dis}></label>
+        <p class="form-hint">JPG, PNG, WebP o GIF · máximo 5 MB.</p>
+        <div class="form-actions"><button type="button" class="btn btn-secondary" data-action="closeFormModal">Cancelar</button></div>
+      </div>`;
+    }
+    if (st.modo === 'crop') {
+      return `<div class="portada-animal">
+        <p class="form-hint">Arrastra el recuadro o sus esquinas. El recorte es libre: cualquier proporción.</p>
+        <div class="portada-crop-preview" id="portada-crop-preview">
+          <img id="portada-crop-img" src="${this._esc(st.dataUrl)}" alt="Vista previa para recortar" draggable="false">
+          <div class="portada-crop-box" id="portada-crop-box">
+            <span class="portada-crop-handle" data-handle="nw"></span><span class="portada-crop-handle" data-handle="ne"></span><span class="portada-crop-handle" data-handle="sw"></span><span class="portada-crop-handle" data-handle="se"></span>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" data-action="_portadaAnimalVolver"${dis}>Volver</button>
+          <button type="button" class="btn btn-secondary" data-action="_portadaAnimalOriginal"${dis}>Usar original</button>
+          <button type="button" class="btn btn-primary" data-action="_portadaAnimalGuardarRecorte"${dis}>${busy ? 'Guardando…' : 'Guardar recorte'}</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="portada-animal">
+      <p class="form-hint">¿Quieres recortar la imagen antes de guardarla? También puedes subirla tal cual.</p>
+      <div class="portada-animal-preview"><img src="${this._esc(st.dataUrl)}" alt="Vista previa de la nueva portada"></div>
+      <div class="form-actions">
+        <label class="btn btn-secondary portada-animal-elegir${busy ? ' is-busy' : ''}">Cambiar imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-change="_portadaAnimalElegir" data-cpass="el" hidden${dis}></label>
+        <button type="button" class="btn btn-secondary" data-action="_portadaAnimalRecortar"${dis}>Recortar</button>
+        <button type="button" class="btn btn-primary" data-action="_portadaAnimalOriginal"${dis}>${busy ? 'Guardando…' : 'Usar original'}</button>
+      </div>
+    </div>`;
+  },
+
+  async _portadaAnimalElegir(input) {
+    const st = this._portadaAnimalState;
+    if (!st || st.busy) return;
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|gif)$/i.test(file.name || '')) {
+      this.showSnackbar('El archivo debe ser una imagen', 'warning');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.showSnackbar('La imagen no puede superar 5 MB', 'warning');
+      input.value = '';
+      return;
+    }
+    try {
+      const dataUrl = await this._leerArchivoDataUrl(file);
+      if (!dataUrl) throw new Error('No se pudo leer la imagen');
+      const img = await new Promise((resolve) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => resolve(null);
+        i.src = dataUrl;
+      });
+      if (!img) throw new Error('No se pudo abrir la imagen');
+      st.file = file;
+      st.dataUrl = dataUrl;
+      st.img = img;
+      st.modo = 'preview';
+      st.rect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+      this._portadaAnimalMostrar();
+    } catch (err) {
+      this._snackErr(err, 'No se pudo leer la imagen');
+    } finally {
+      input.value = '';
+    }
+  },
+
+  _portadaAnimalRecortar() {
+    const st = this._portadaAnimalState;
+    if (!st || !st.img || st.busy) return;
+    st.modo = 'crop';
+    this._portadaAnimalMostrar();
+  },
+
+  _portadaAnimalVolver() {
+    const st = this._portadaAnimalState;
+    if (!st || st.busy) return;
+    st.modo = 'preview';
+    this._portadaAnimalMostrar();
+  },
+
+  _portadaAnimalPintarCaja() {
+    const st = this._portadaAnimalState;
+    const box = document.getElementById('portada-crop-box');
+    if (!st || !box) return;
+    const r = st.rect;
+    box.style.left = (r.x * 100) + '%';
+    box.style.top = (r.y * 100) + '%';
+    box.style.width = (r.w * 100) + '%';
+    box.style.height = (r.h * 100) + '%';
+  },
+
+  _portadaAnimalBindCrop() {
+    const st = this._portadaAnimalState;
+    const preview = document.getElementById('portada-crop-preview');
+    const box = document.getElementById('portada-crop-box');
+    if (!st || !preview || !box) return;
+    this._portadaAnimalPintarCaja();
+    let drag = null;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const iniciar = (ev, handle) => {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      const r = preview.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      drag = { handle, x0: ev.clientX, y0: ev.clientY, rect: { ...st.rect }, w: r.width, h: r.height };
+      try { preview.setPointerCapture(ev.pointerId); } catch (e) { /* sin captura */ }
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    box.addEventListener('pointerdown', (ev) => {
+      const h = ev.target.closest('[data-handle]');
+      iniciar(ev, h ? h.dataset.handle : 'move');
+    });
+    preview.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      const dx = (ev.clientX - drag.x0) / drag.w;
+      const dy = (ev.clientY - drag.y0) / drag.h;
+      const min = 0.06;
+      let { x, y, w, h } = drag.rect;
+      if (drag.handle === 'move') {
+        x = clamp(x + dx, 0, 1 - w);
+        y = clamp(y + dy, 0, 1 - h);
+      } else {
+        if (drag.handle.includes('w')) { const nx = clamp(x + dx, 0, x + w - min); w = w + (x - nx); x = nx; }
+        if (drag.handle.includes('e')) { w = clamp(w + dx, min, 1 - x); }
+        if (drag.handle.includes('n')) { const ny = clamp(y + dy, 0, y + h - min); h = h + (y - ny); y = ny; }
+        if (drag.handle.includes('s')) { h = clamp(h + dy, min, 1 - y); }
+      }
+      st.rect = { x, y, w, h };
+      this._portadaAnimalPintarCaja();
+      ev.preventDefault();
+    });
+    const fin = () => { drag = null; };
+    preview.addEventListener('pointerup', fin);
+    preview.addEventListener('pointercancel', fin);
+  },
+
+  _portadaAnimalNombreArchivo(st, tipo) {
+    const base = String(st.animalNombre || 'animal')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40) || 'animal';
+    return `animal_${base}_portada_${tipo}_${Date.now()}.jpg`;
+  },
+
+  async _portadaAnimalGuardarRecorte() {
+    const st = this._portadaAnimalState;
+    if (!st || !st.img || st.busy) return;
+    st.busy = true;
+    this._portadaAnimalMostrar();
+    try {
+      const W = st.img.naturalWidth || st.img.width;
+      const H = st.img.naturalHeight || st.img.height;
+      if (!W || !H) throw new Error('No se pudo leer la imagen');
+      const rect = {
+        left: Math.max(0, Math.round(st.rect.x * W)),
+        top: Math.max(0, Math.round(st.rect.y * H)),
+        width: Math.max(1, Math.round(st.rect.w * W)),
+        height: Math.max(1, Math.round(st.rect.h * H))
+      };
+      const b64 = CropUtils.recortarCanvas(st.img, rect, { maxLado: 1600, calidad: 0.9, base64: true });
+      if (!b64) throw new Error('No se pudo generar el recorte');
+      const up = await API.uploadFotoAnimal(b64, this._portadaAnimalNombreArchivo(st, 'recorte'), 'image/jpeg', st.animalId, st.animalNombre);
+      await this._portadaAnimalAplicar(st, up);
+    } catch (err) {
+      st.busy = false;
+      this._portadaAnimalMostrar();
+      this._snackErr(err, 'No se pudo cambiar la portada');
+    }
+  },
+
+  async _portadaAnimalOriginal() {
+    const st = this._portadaAnimalState;
+    if (!st || !st.file || st.busy) return;
+    st.busy = true;
+    this._portadaAnimalMostrar();
+    try {
+      const up = await this._subirFotoAnimalOriginal(st.file, st.dataUrl, st.animalNombre, st.animalId);
+      await this._portadaAnimalAplicar(st, up);
+    } catch (err) {
+      st.busy = false;
+      this._portadaAnimalMostrar();
+      this._snackErr(err, 'No se pudo cambiar la portada');
+    }
+  },
+
+  async _portadaAnimalAplicar(st, up) {
+    const data = up && up.data;
+    if (!data || !data.fileId) throw new Error('Drive no devolvió la imagen');
+    const a = this._byId(this.animales, st.animalId);
+    if (!a) throw new Error('Animal no encontrado');
+    const fileId = data.fileId;
+    const url = data.webViewLink || data.webContentLink || '';
+    const thumb = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fileId) + '&sz=w800';
+    const oldId = a.foto_drive_id || this._driveId(a.foto || a.foto_url || a.portada_url || '');
+    const payload = {
+      foto_drive_id: fileId,
+      foto_url: url,
+      foto: thumb,
+      foto_original_drive_id: fileId,
+      foto_original_url: url
+    };
+    // Si la portada web apuntaba a la foto anterior, se actualiza para que no
+    // quede rota al borrar el archivo antiguo. Una portada web propia se respeta.
+    if (oldId && String(a.portada_url || '').includes(oldId)) payload.portada_url = thumb;
+    await API.updateAnimal(st.animalId, payload);
+    Object.assign(a, payload);
+    this.saveLocal();
+    this._portadaAnimalLimpiar();
+    this.closeFormModal();
+    this.viewAnimal(st.animalId);
+    if (oldId && oldId !== fileId) {
+      try {
+        await API.deleteFotoAnimal(oldId);
+      } catch (err) {
+        this.showSnackbar('Portada cambiada. No se pudo borrar la imagen anterior: ' + this._errMsg(err), 'warning');
+        return;
+      }
+    }
+    this.showSnackbar('Portada actualizada', 'success');
   },
 
   // ==================== SYNC ENTRE USUARIOS ====================
@@ -10109,58 +11313,69 @@ const Dashboard = {
     // Caso activo (adopcion o acogida) para dar contexto desde la ficha.
     const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && p.fase !== 'Seguimiento');
     const casoAcogida = (this.acogidas || []).find(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
+    const webDisponible = typeof API !== 'undefined' && typeof API.getWebAnimal === 'function'
+      && (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web'));
     const estadoBanner = casoAdopcion
       ? `<div class="animal-context-banner"><span class="estado-badge en_proceso">En adopcion</span><span>${this._esc(casoAdopcion.adoptante)} · fase <b>${this._esc(casoAdopcion.fase)}</b></span><button type="button" class="btn btn-outline-green btn-sm" data-action="openAdopcionFicha" data-arg0="${this._esc(casoAdopcion.id)}">${Icons.eye} Ver caso</button></div>`
       : (casoAcogida
         ? `<div class="animal-context-banner"><span class="estado-badge aprobada">En acogida</span><span>${this._esc(casoAcogida.familia)} · fase <b>${this._esc(this._faseAcogidaLabel(casoAcogida.fase))}</b></span><button type="button" class="btn btn-outline-green btn-sm" data-action="openAcogidaFicha" data-arg0="${this._esc(casoAcogida.id)}">${Icons.eye} Ver caso</button></div>`
         : (foster ? `<div class="animal-context-banner"><span class="estado-badge aprobada">En acogida</span><span>Familia <b>${this._esc(foster.nombre)}</b> · ${this._esc(foster.ubicacion || '')}</span></div>` : ''));
+    const datosAnimalHtml = `<div class="detail-section--fields">
+      <div class="detail-field"><div class="detail-question">Especie</div><div class="detail-answer">${this._esc(a.especie)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Raza</div><div class="detail-answer">${this._esc(a.raza)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Edad</div><div class="detail-answer">${this._esc(a.edad)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Sexo</div><div class="detail-answer">${this._esc(a.sexo)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Fecha ingreso</div><div class="detail-answer">${this._fmtFecha(a.fecha_ingreso)}</div></div>
+      <div class="detail-field"><div class="detail-question">Prioridad</div><div class="detail-answer">${this._esPrioritario(a)?'<span class="urgente-badge">Urgente</span>':'Normal'}</div></div>
+      <div class="detail-field"><div class="detail-question">Contrato de adopción</div><div class="detail-answer">${this._contratoAyuntamiento(a)?'<span class="contrato-ayto-badge">Cedible al Ayuntamiento de Irun</span>':'Protocolo de la asociación'}</div></div>
+      <div class="detail-field detail-field--wide"><div class="detail-question">Descripción</div><div class="detail-answer">${this._esc(a.descripcion)||'—'}</div></div>
+      ${a.grupo_id ? `<div class="detail-field detail-field--wide"><div class="detail-question">Grupo / Camada</div><div class="detail-answer">${this._esc(a.grupo||a.grupo_id)}${a.grupo_obligatorio?' <span class="estado-badge aprobada">Grupo obligatorio</span>':''} <button type="button" class="btn btn-outline-green btn-sm" data-action="viewGrupo" data-arg0="${a.grupo_id}">${Icons.eye} Ver grupo</button> <button type="button" class="btn btn-outline-green btn-sm" data-action="separarDelGrupo" data-arg0="${a.id}">${Icons.users} Separar</button></div></div>` : ''}
+    </div>`;
+    const saludAnimalHtml = `<div class="detail-section--fields">
+      <div class="detail-field"><div class="detail-question">Peso</div><div class="detail-answer">${this._esc(a.peso)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Capa</div><div class="detail-answer">${this._esc(a.capa)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Color</div><div class="detail-answer">${this._esc(a.color)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Tamaño</div><div class="detail-answer">${this._esc(a.tamano)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Esterilizado/a</div><div class="detail-answer">${a.esterilizada?'Si':'No'}</div></div>
+      <div class="detail-field"><div class="detail-question">Vacunas</div><div class="detail-answer">${this._esc(a.vacunas)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Microchip</div><div class="detail-answer">${this._esc(a.microchip)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Pasaporte n.º</div><div class="detail-answer">${this._esc(a.pasaporte)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">N.º de referencia (Ayuntamiento)</div><div class="detail-answer">${this._esc(a.referencia)||'—'}</div></div>
+      <div class="detail-field"><div class="detail-question">Marcas / señas</div><div class="detail-answer">${this._esc(a.marcas)||'—'}</div></div>
+    </div>`;
     this._showDetail('animales', a.nombre, `
-      <div class="responder-hero">
-        ${fotoHero}
-        <div class="responder-hero-info">
-          <div class="responder-hero-title">${this._esc(a.nombre)}</div>
-          <div class="animal-card-pills" style="margin:6px 0 0"><span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span>${this._esPrioritario(a)?'<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>':''}${this._esAyuntamiento(a)?'<span class="origen-badge" title="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>':''}${a.grupo ? `<span class="chip-neutral">${this._esc(a.grupo)}</span>` : ''}</div>
-          <div class="responder-hero-sub">${this._esc(a.especie||'')}${a.raza?' &middot; '+this._esc(a.raza):''}${a.edad?' &middot; '+this._esc(a.edad):''}${a.sexo?' &middot; '+this._esc(a.sexo):''}</div>
+      <div class="animal-ficha">
+      <div class="animal-hero responder-hero">
+        <div class="animal-hero-id">
+          ${fotoHero}
+          <div class="responder-hero-info animal-hero-copy">
+            <div class="responder-hero-title">${this._esc(a.nombre)}</div>
+            <div class="animal-card-pills" style="margin:6px 0 0"><span class="animal-card-status ${a.estado}">${this._animalEstadoLabel(a.estado)}</span>${this._esPrioritario(a)?'<span class="urgente-badge" title="Necesita acogida o adopcion urgente" aria-label="Necesita acogida o adopcion urgente">Urgente</span>':''}${this._esAyuntamiento(a)?'<span class="origen-badge" title="Procede del Ayuntamiento de Irun">Ayuntamiento de Irun</span>':''}${a.grupo ? `<span class="chip-neutral">${this._esc(a.grupo)}</span>` : ''}</div>
+            <div class="responder-hero-sub">${this._esc(a.especie||'')}${a.raza?' &middot; '+this._esc(a.raza):''}${a.edad?' &middot; '+this._esc(a.edad):''}${a.sexo?' &middot; '+this._esc(a.sexo):''}</div>
+          </div>
         </div>
+        ${accionesAnimal}
       </div>
       ${estadoBanner}
       ${bajaBanner}
-      <div id="animal-web-estado" class="animal-web-estado" aria-live="polite"></div>
-      ${accionesAnimal}
-      <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
+      <div id="animal-web-estado" class="animal-web-estado" aria-live="polite">${webDisponible ? this._webEstadoSkeletonHtml() : ''}</div>
+      <div class="tabs animal-tabs" role="tablist" aria-label="Secciones de la ficha">
         <button type="button" class="tab-btn active" role="tab" id="animal-tab-datos" aria-controls="animal-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">Datos y salud</button>
-        <button type="button" class="tab-btn" role="tab" id="animal-tab-galeria" aria-controls="animal-panel-galeria" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="galeria">Galería</button>
-        <button type="button" class="tab-btn" role="tab" id="animal-tab-documentos" aria-controls="animal-panel-documentos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="documentos">Documentos</button>
+        <button type="button" class="tab-btn" role="tab" id="animal-tab-archivos" aria-controls="animal-panel-archivos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="archivos">Galería y documentos</button>
         <button type="button" class="tab-btn" role="tab" id="animal-tab-actividad" aria-controls="animal-panel-actividad" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="actividad">Actividad</button>
         ${((this.adopciones || []).some(p => String(p.animal_id) === String(a.id)) || (this.acogidas || []).some(c => String(c.animal_id) === String(a.id))) ? '<button type="button" class="tab-btn" role="tab" id="animal-tab-historial" aria-controls="animal-panel-historial" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="historial">Historial</button>' : ''}
       </div>
       <div class="tab-panel" id="animal-panel-datos" role="tabpanel" aria-labelledby="animal-tab-datos" data-tab-panel="datos">
-        <div class="detail-section detail-section--fields">
+        <div class="animal-ficha-grid">
+        <div class="detail-section">
           <div class="detail-section-title">${Icons.paw} Datos del animal</div>
-          <div class="detail-field"><div class="detail-question">Especie</div><div class="detail-answer">${this._esc(a.especie)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Raza</div><div class="detail-answer">${this._esc(a.raza)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Edad</div><div class="detail-answer">${this._esc(a.edad)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Sexo</div><div class="detail-answer">${this._esc(a.sexo)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Fecha ingreso</div><div class="detail-answer">${this._fmtFecha(a.fecha_ingreso)}</div></div>
-          <div class="detail-field"><div class="detail-question">Prioridad</div><div class="detail-answer">${this._esPrioritario(a)?'<span class="urgente-badge">Urgente</span>':'Normal'}</div></div>
-          <div class="detail-field"><div class="detail-question">Contrato de adopción</div><div class="detail-answer">${this._contratoAyuntamiento(a)?'<span class="contrato-ayto-badge">Cedible al Ayuntamiento de Irun</span>':'Protocolo de la asociación'}</div></div>
-          <div class="detail-field detail-field--wide"><div class="detail-question">Descripción</div><div class="detail-answer">${this._esc(a.descripcion)||'—'}</div></div>
-          ${a.grupo_id ? `<div class="detail-field detail-field--wide"><div class="detail-question">Grupo / Camada</div><div class="detail-answer">${this._esc(a.grupo||a.grupo_id)}${a.grupo_obligatorio?' <span class="estado-badge aprobada">Grupo obligatorio</span>':''} <button type="button" class="btn btn-outline-green btn-sm" data-action="viewGrupo" data-arg0="${a.grupo_id}">${Icons.eye} Ver grupo</button> <button type="button" class="btn btn-outline-green btn-sm" data-action="separarDelGrupo" data-arg0="${a.id}">${Icons.users} Separar</button></div></div>` : ''}
+          ${datosAnimalHtml}
         </div>
-        <div class="detail-section detail-section--fields">
+        <div class="detail-section">
           <div class="detail-section-title">${Icons.paw} Salud y marcas</div>
-          <div class="detail-field"><div class="detail-question">Peso</div><div class="detail-answer">${this._esc(a.peso)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Capa</div><div class="detail-answer">${this._esc(a.capa)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Color</div><div class="detail-answer">${this._esc(a.color)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Tamaño</div><div class="detail-answer">${this._esc(a.tamano)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Esterilizado/a</div><div class="detail-answer">${a.esterilizada?'Si':'No'}</div></div>
-          <div class="detail-field"><div class="detail-question">Vacunas</div><div class="detail-answer">${this._esc(a.vacunas)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Microchip</div><div class="detail-answer">${this._esc(a.microchip)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Pasaporte n.º</div><div class="detail-answer">${this._esc(a.pasaporte)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">N.º de referencia (Ayuntamiento)</div><div class="detail-answer">${this._esc(a.referencia)||'—'}</div></div>
-          <div class="detail-field"><div class="detail-question">Marcas / señas</div><div class="detail-answer">${this._esc(a.marcas)||'—'}</div></div>
+          ${saludAnimalHtml}
         </div>
-        ${(esBaja || a.fecha_baja) ? `<div class="detail-section detail-section--fields">
+        ${(esBaja || a.fecha_baja) ? `<div class="detail-section detail-section--fields animal-grid-wide">
           <div class="detail-section-title">${Icons.ban} ${esBaja ? 'Baja de gestión' : 'Historial de baja'}</div>
           <div class="detail-field"><div class="detail-question">Fecha de baja</div><div class="detail-answer">${a.fecha_baja ? this._esc(this._fmtFecha(a.fecha_baja)) : '—'}</div></div>
           <div class="detail-field"><div class="detail-question">Motivo</div><div class="detail-answer">${this._esc(a.motivo_baja) || '—'}</div></div>
@@ -10168,11 +11383,10 @@ const Dashboard = {
           ${a.fecha_reactivacion ? `<div class="detail-field"><div class="detail-question">Reactivado</div><div class="detail-answer">${this._esc(this._fmtFecha(a.fecha_reactivacion))}</div></div><div class="detail-field detail-field--wide"><div class="detail-question">Nota de reactivación</div><div class="detail-answer">${this._esc(a.nota_reactivacion) || '—'}</div></div>` : ''}
         </div>` : ''}
         ${this._notasFichaHtml('animal', a.id, { title: 'Notas del animal' })}
+        </div>
       </div>
-      <div class="tab-panel" id="animal-panel-galeria" role="tabpanel" aria-labelledby="animal-tab-galeria" data-tab-panel="galeria" hidden>
+      <div class="tab-panel" id="animal-panel-archivos" role="tabpanel" aria-labelledby="animal-tab-archivos" data-tab-panel="archivos" hidden>
         ${this._galeriaSeccionHtml(a.id)}
-      </div>
-      <div class="tab-panel" id="animal-panel-documentos" role="tabpanel" aria-labelledby="animal-tab-documentos" data-tab-panel="documentos" hidden>
         ${this._documentosFicha(a.id)}
       </div>
       <div class="tab-panel" id="animal-panel-actividad" role="tabpanel" aria-labelledby="animal-tab-actividad" data-tab-panel="actividad" hidden>
@@ -10181,20 +11395,26 @@ const Dashboard = {
       ${((this.adopciones || []).some(p => String(p.animal_id) === String(a.id)) || (this.acogidas || []).some(c => String(c.animal_id) === String(a.id))) ? `<div class="tab-panel" id="animal-panel-historial" role="tabpanel" aria-labelledby="animal-tab-historial" data-tab-panel="historial" hidden>
         ${this._historialCasosAnimalHtml(a.id)}
       </div>` : ''}
-`, detailKey);
+      </div>
+`, detailKey, { hideTitle: true, toolbarClass: 'detail-toolbar', backClass: 'detail-back' });
     this._cargarEstadoWebAnimal(a.id);
   },
 
   switchTab(tab) {
-    this._setDetailTab(document.querySelector('.page-detail-container.active'), tab);
+    // Pueden quedar fichas de otras subpáginas en el DOM; el cambio de
+    // pestaña solo debe afectar a la página visible.
+    const page = document.querySelector('.page.active');
+    const detail = (page && page.querySelector('.page-detail-container.active'))
+      || document.querySelector('.page-detail-container.active');
+    this._setDetailTab(detail, tab);
   },
 
   _setDetailTab(detail, tab) {
     if (!detail) return;
-    if (!detail.querySelector(`.tab-btn[data-arg0="${tab}"]`)) {
-      tab = detail.querySelector('.tab-btn')?.dataset.arg0 || tab;
+    if (!detail.querySelector(`.tab-btn[data-arg0="${tab}"], .ficha-tab[data-arg0="${tab}"]`)) {
+      tab = detail.querySelector('.tab-btn, .ficha-tab')?.dataset.arg0 || tab;
     }
-    detail.querySelectorAll('.tab-btn').forEach(btn => {
+    detail.querySelectorAll('.tab-btn, .ficha-tab').forEach(btn => {
       const active = btn.dataset.arg0 === tab;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -11475,32 +12695,84 @@ const Dashboard = {
     const casos = (this.acogidas || []).filter(c => String(c.familia_id) === String(id));
     const activos = casos.filter(c => c && !this._acogidaCerrada(c));
     const cerrados = casos.filter(c => c && this._acogidaCerrada(c));
+    const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('acogidas');
+    const actuales = parseInt(f.animales_actuales, 10) || 0;
+    const max = parseInt(f.max_capacity, 10) || 1;
+    const libres = Math.max(0, max - actuales);
+    const iniciales = this._inicialesNombre(f.nombre) || '?';
+    const contacto = [
+      f.email ? `<a class="ficha-contact" href="mailto:${this._esc(f.email)}">${Icons.mail}<span>${this._esc(f.email)}</span></a>` : '',
+      f.telefono ? `<a class="ficha-contact" href="tel:${this._esc(String(f.telefono).replace(/\s+/g, ''))}">${Icons.phone}<span>${this._esc(f.telefono)}</span></a>` : '',
+      f.ubicacion ? `<span class="ficha-contact">${Icons.mapPin}<span>${this._esc(f.ubicacion)}</span></span>` : ''
+    ].filter(Boolean).join('');
+    const acciones = this._accionesFichaHtml([
+      puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="showFamiliaFormById" data-arg0="${f.id}">${Icons.pencil} Editar familia</button>` : ''
+    ], [
+      puedeEditar ? `<button type="button" class="btn btn-danger btn-sm" data-action="deleteFamilia" data-arg0="${f.id}">${Icons.trash} Eliminar familia</button>` : ''
+    ]);
+    const siguiente = activos.length
+      ? { tono: 'info', icono: Icons.home, titulo: activos.length === 1 ? 'Una acogida activa' : activos.length + ' acogidas activas', desc: 'Revisa el caso, el contrato y los seguimientos. La familia ya tiene animales a su cargo.', meta: `${actuales}/${max} plazas ocupadas`, acciones: `<button type="button" class="btn btn-outline-green btn-sm" data-action="switchTab" data-arg0="casos">${Icons.eye} Ver casos</button>` }
+      : (capacidad === 'Ocupada'
+        ? { tono: 'warn', icono: Icons.alertTriangle, titulo: 'Sin plazas disponibles', desc: 'La familia está al límite. Revisa sus casos o amplía la capacidad desde la edición.', meta: `${actuales}/${max} plazas ocupadas` }
+        : { tono: 'ok', icono: Icons.checkCircle, titulo: 'Disponible para acoger', desc: 'No tiene acogidas activas. Puede recibir un animal cuando el caso esté aprobado.', meta: `${libres} ${libres === 1 ? 'plaza libre' : 'plazas libres'}` });
+    const activosHtml = activos.length
+      ? `<div class="ficha-list">${activos.map(c => `<div class="ficha-row">
+          <div class="ficha-row-main"><p class="ficha-row-title">${this._esc(c.animal || 'Animal')}</p><p class="ficha-row-meta">${this._esc(this._faseAcogidaLabel(c.fase))} · desde ${this._esc(this._fmtFecha(c.inicio))}</p></div>
+          <div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="openAcogidaFicha" data-arg0="${this._esc(c.id)}">${Icons.eye} Ver caso</button></div>
+        </div>`).join('')}</div>`
+      : `<div class="ficha-empty"><span class="ficha-empty-icon">${Icons.home}</span><h3>Sin acogidas activas</h3><p>Cuando se apruebe una acogida, el caso aparecerá aquí.</p></div>`;
+    const animalesHtml = animalesEnAcogida.length
+      ? `<div class="ficha-list">${animalesEnAcogida.map(a => `<div class="ficha-row">
+          <div class="ficha-row-main"><p class="ficha-row-title">${this._esc(a.nombre)}</p><p class="ficha-row-meta">${[a.especie, a.raza, a.edad].filter(Boolean).map(x => this._esc(x)).join(' · ')}</p></div>
+          <div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(a.id)}">${Icons.paw} Ver ficha</button></div>
+        </div>`).join('')}</div>`
+      : `<div class="ficha-empty"><span class="ficha-empty-icon">${Icons.paw}</span><h3>Sin animales asignados</h3><p>Los animales aparecen aquí cuando la acogida está entregada.</p></div>`;
     this._showDetail('acogidas-familias', f.nombre, `
-      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary btn-sm" data-action="showFamiliaFormById" data-arg0="${f.id}">${Icons.pencil} Editar</button>
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list"><button type="button" class="btn btn-danger btn-sm" data-action="deleteFamilia" data-arg0="${f.id}">${Icons.trash} Eliminar</button></div></details>
+      <div class="ficha-familia">
+      ${this._fichaHeroHtml({
+        media: `<span aria-hidden="true">${this._esc(iniciales)}</span>`,
+        title: f.nombre || 'Familia de acogida',
+        badges: `<span class="estado-badge ${capacidad === 'Libre' ? 'aprobada' : 'pendiente'}">${capacidad}</span>`,
+        subtitle: [f.especialidad, f.ubicacion].filter(Boolean).map(x => this._esc(x)).join(' · '),
+        contact: contacto,
+        chips: `<span class="ficha-chip">${Icons.home}<span>${actuales}/${max} plazas</span></span>${f.fecha_registro ? `<span class="ficha-chip">${Icons.calendar}<span>Desde ${this._esc(this._fmtFecha(f.fecha_registro))}</span></span>` : ''}`,
+        actions: acciones
+      })}
+      ${this._fichaNextHtml(siguiente)}
+      <div class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
+        <button type="button" class="ficha-tab active" role="tab" id="familia-tab-resumen" aria-controls="familia-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">${Icons.user}<span>Resumen</span></button>
+        <button type="button" class="ficha-tab" role="tab" id="familia-tab-casos" aria-controls="familia-panel-casos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="casos" aria-label="Casos y animales${activos.length ? `, ${activos.length} ${activos.length === 1 ? 'activo' : 'activos'}` : ''}">${Icons.home}<span>Casos y animales</span>${activos.length ? `<span class="ficha-tab-count" aria-hidden="true">${activos.length}</span>` : ''}</button>
       </div>
-      <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
-        <button type="button" class="tab-btn active" role="tab" id="familia-tab-datos" aria-controls="familia-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">Datos</button>
-        <button type="button" class="tab-btn" role="tab" id="familia-tab-casos" aria-controls="familia-panel-casos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="casos">Casos y animales</button>
-      </div>
-      <div class="tab-panel" id="familia-panel-datos" role="tabpanel" aria-labelledby="familia-tab-datos" data-tab-panel="datos">
-      <div class="detail-section detail-section--fields"><div class="detail-section-title">Informacion de la Familia</div>
-        <div class="detail-field"><div class="detail-question">Nombre</div><div class="detail-answer">${this._esc(f.nombre)}</div></div>
-        <div class="detail-field"><div class="detail-question">Email</div><div class="detail-answer">${this._esc(f.email)}</div></div>
-        <div class="detail-field"><div class="detail-question">Teléfono</div><div class="detail-answer">${this._esc(f.telefono)||'—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Ubicación</div><div class="detail-answer">${this._esc(f.ubicacion)}</div></div>
-        <div class="detail-field"><div class="detail-question">Especialidad</div><div class="detail-answer">${this._esc(f.especialidad)}</div></div>
-        <div class="detail-field"><div class="detail-question">Capacidad</div><div class="detail-answer">${this._esc(String(f.animales_actuales || 0))}/${this._esc(String(f.max_capacity || 1))} animales</div></div>
-        <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge ${capacidad==='Libre'?'en_proceso':'pendiente'}">${capacidad}</span></div></div>
-        <div class="detail-field"><div class="detail-question">Fecha registro</div><div class="detail-answer">${this._esc(this._fmtFecha(f.fecha_registro))}</div></div>
-      </div>
-      ${f.notas?`<div class="detail-section"><div class="detail-section-title">Notas</div><div class="detail-field"><div class="detail-answer">${this._esc(f.notas)}</div></div></div>`:''}
+      <div class="tab-panel" id="familia-panel-resumen" role="tabpanel" aria-labelledby="familia-tab-resumen" data-tab-panel="resumen">
+        <div class="ficha-grid">
+          <section class="ficha-card">
+            <header class="ficha-card-head"><span class="ficha-card-icon">${Icons.mail}</span><div class="ficha-card-head-text"><h3>Contacto</h3><p>Cómo localizar a la familia.</p></div></header>
+            <dl class="ficha-data">
+              ${this._fichaDatoHtml('Email', this._esc(f.email || ''))}
+              ${this._fichaDatoHtml('Teléfono', this._esc(f.telefono || ''))}
+              ${this._fichaDatoHtml('Ubicación', this._esc(f.ubicacion || ''))}
+              ${this._fichaDatoHtml('Especialidad', this._esc(f.especialidad || ''))}
+            </dl>
+          </section>
+          <section class="ficha-card">
+            <header class="ficha-card-head"><span class="ficha-card-icon">${Icons.home}</span><div class="ficha-card-head-text"><h3>Capacidad</h3><p>Plazas y disponibilidad actual.</p></div></header>
+            <dl class="ficha-data">
+              ${this._fichaDatoHtml('Estado', `<span class="estado-badge ${capacidad === 'Libre' ? 'aprobada' : 'pendiente'}">${capacidad}</span>`)}
+              ${this._fichaDatoHtml('Ocupación', `${actuales}/${max} animales`)}
+              ${this._fichaDatoHtml('Plazas libres', String(libres))}
+              ${this._fichaDatoHtml('Alta', f.fecha_registro ? this._esc(this._fmtFecha(f.fecha_registro)) : '')}
+            </dl>
+          </section>
+          ${f.notas ? `<section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon">${Icons.fileText}</span><div class="ficha-card-head-text"><h3>Notas</h3><p>Información interna de la familia.</p></div></header><p class="vol-notas">${this._esc(f.notas).replace(/\n/g, '<br>')}</p></section>` : ''}
+        </div>
       </div>
       <div class="tab-panel" id="familia-panel-casos" role="tabpanel" aria-labelledby="familia-tab-casos" data-tab-panel="casos" hidden>
-      ${activos.length?`<div class="detail-section"><div class="detail-section-title">${Icons.home} Casos activos (${activos.length})</div>${activos.map(c=>`<div class="detail-field"><div class="detail-question">${this._esc(c.animal)} · <span class="estado-badge ${this._faseAcogidaCls(c.fase)}">${this._esc(this._faseAcogidaLabel(c.fase))}</span></div><div class="detail-answer">Desde ${this._esc(this._fmtFecha(c.inicio))} <button type="button" class="btn btn-outline-green btn-sm" data-action="openAcogidaFicha" data-arg0="${this._esc(c.id)}">${Icons.eye} Ver caso</button></div></div>`).join('')}</div>`:''}
-      ${this._collapseLazy(`${Icons.activity} Historial de acogidas (${cerrados.length})`, '_historialAcogidasPanelHtml', [cerrados], 'acogidas-' + (cerrados.length ? cerrados.length : '0'))}
-      ${this._collapse(`${Icons.home} Animales en Acogida (${animalesEnAcogida.length})`, animalesEnAcogida.length ? `<div class="detail-section">${animalesEnAcogida.map(a=>`<div class="detail-field"><div class="detail-question">${this._esc(a.nombre)}</div><div class="detail-answer">${this._esc(a.especie)} &middot; ${this._esc(a.raza)} &middot; ${this._esc(a.edad||'')}</div></div>`).join('')}</div>` : '')}
+        <div class="ficha-grid">
+          <section class="ficha-card"><header class="ficha-card-head"><span class="ficha-card-icon">${Icons.home}</span><div class="ficha-card-head-text"><h3>Acogidas activas</h3><p>Casos que siguen en curso.</p></div></header>${activosHtml}</section>
+          <section class="ficha-card"><header class="ficha-card-head"><span class="ficha-card-icon">${Icons.paw}</span><div class="ficha-card-head-text"><h3>Animales en acogida</h3><p>Animales marcados con esta familia.</p></div></header>${animalesHtml}</section>
+          <div class="ficha-card--wide">${this._collapseLazy(`${Icons.activity} Historial de acogidas (${cerrados.length})`, '_historialAcogidasPanelHtml', [cerrados], 'acogidas-' + (cerrados.length ? cerrados.length : '0'))}</div>
+        </div>
+      </div>
       </div>
       `);
   },
@@ -17001,65 +18273,90 @@ const Dashboard = {
     }
     const est = this._socioEstado(s);
     const info = this._socioEstadoInfo(est);
-    const fotoHero = s.foto
-      ? `<img src="${this._esc(s.foto)}" alt="${this._esc(s.nombre)}" class="personas-avatar personas-avatar--lg" style="object-fit:cover;display:block;border:1px solid var(--gray-200)" loading="lazy" decoding="async">`
-      : `<div class="personas-avatar personas-avatar--lg" aria-hidden="true">${this._esc(this._inicialesNombre(s.nombre))}</div>`;
     const cuotaEstado = typeof this._cuotaEstado === 'function' ? this._cuotaEstado(s) : null;
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('socios');
-    const acciones = [];
-    if (puedeEditar && est === 'SOLICITUD') acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="aprobarSocio" data-arg0="${s.id}">${Icons.checkCircle} Aprobar</button>`);
-    if (puedeEditar && est === 'SOLICITUD') acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="rechazarSocio" data-arg0="${s.id}">Rechazar</button>`);
-    if (puedeEditar && est === 'ACTIVO') acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="bajaSocio" data-arg0="${s.id}">${Icons.ban} Dar de baja</button>`);
-    if (puedeEditar && (est === 'BAJA' || est === 'RECHAZADO')) acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reactivarSocio" data-arg0="${s.id}">Reactivar</button>`);
-    if (puedeEditar) acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showSocioFormById" data-arg0="${s.id}">${Icons.pencil} Editar</button>`);
+    const iniciales = this._inicialesNombre(s.nombre) || '?';
+    const contacto = [
+      s.email ? `<a class="ficha-contact" href="mailto:${this._esc(s.email)}">${Icons.mail}<span>${this._esc(s.email)}</span></a>` : '',
+      s.telefono ? `<a class="ficha-contact" href="tel:${this._esc(String(s.telefono).replace(/\s+/g, ''))}">${Icons.phone}<span>${this._esc(s.telefono)}</span></a>` : ''
+    ].filter(Boolean).join('');
+    const principales = [];
+    const secundarias = [];
+    if (puedeEditar) principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showSocioFormById" data-arg0="${s.id}">${Icons.pencil} Editar</button>`);
+    if (puedeEditar && est === 'SOLICITUD') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="rechazarSocio" data-arg0="${s.id}">${Icons.xCircle} Rechazar solicitud</button>`);
+    if (puedeEditar && est === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="bajaSocio" data-arg0="${s.id}">${Icons.ban} Dar de baja</button>`);
+    if (est !== 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showCarnet" data-arg0="${s.id}">${Icons.download} Ver carnet</button>`);
+    if (this._rolActual() === 'admin') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteSocio" data-arg0="${s.id}">${Icons.trash} Eliminar socio</button>`);
+    const acciones = this._accionesFichaHtml(principales, secundarias);
+    let siguiente;
+    if (est === 'SOLICITUD') {
+      siguiente = { tono: 'warn', icono: Icons.alertTriangle, titulo: 'Solicitud pendiente de revisión', desc: info.desc, meta: s.fecha_solicitud || s.fecha_registro ? 'Recibida el ' + this._fmtFecha(s.fecha_solicitud || s.fecha_registro) : '', acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarSocio" data-arg0="${s.id}">${Icons.checkCircle} Aprobar socio</button>` : '' };
+    } else if (est === 'ACTIVO' && cuotaEstado && cuotaEstado.label === 'Pendiente') {
+      siguiente = { tono: 'warn', icono: Icons.alertTriangle, titulo: 'Cuota pendiente', desc: 'El último pago registrado tiene más de un año. Revisa la cuota y actualiza la fecha de pago.', meta: s.ultimo_pago ? 'Último pago: ' + this._fmtFecha(s.ultimo_pago) : 'Sin pagos registrados', acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showSocioFormById" data-arg0="${s.id}">${Icons.pencil} Revisar cuota</button>` : '' };
+    } else if (est === 'ACTIVO') {
+      siguiente = { tono: 'ok', icono: Icons.checkCircle, titulo: 'Socio activo', desc: 'La membresía está al día. El carnet y los apadrinamientos están disponibles en esta ficha.', meta: s.fecha_alta ? 'Alta el ' + this._fmtFecha(s.fecha_alta) : '', acciones: `<button type="button" class="btn btn-outline-green btn-sm" data-action="showCarnet" data-arg0="${s.id}">${Icons.download} Ver carnet</button>` };
+    } else {
+      siguiente = { tono: 'muted', icono: Icons.ban, titulo: est === 'RECHAZADO' ? 'Solicitud rechazada' : 'Socio dado de baja', desc: info.desc, meta: s.fecha_baja ? 'Baja el ' + this._fmtFecha(s.fecha_baja) : '', acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="reactivarSocio" data-arg0="${s.id}">${Icons.refresh} Reactivar socio</button>` : '' };
+    }
+    const media = s.foto
+      ? `<img src="${this._esc(s.foto)}" alt="" loading="lazy" decoding="async">`
+      : `<span aria-hidden="true">${this._esc(iniciales)}</span>`;
+    const chips = [
+      s.tipo ? `<span class="ficha-chip">${Icons.user}<span>${this._esc(s.tipo)}</span></span>` : '',
+      s.cuota ? `<span class="ficha-chip">${Icons.heart}<span>${this._esc(s.cuota)} €/año</span></span>` : '',
+      s.fecha_alta ? `<span class="ficha-chip">${Icons.calendar}<span>Alta ${this._esc(this._fmtFecha(s.fecha_alta))}</span></span>` : ''
+    ].filter(Boolean).join('');
     this._showDetail(this._sociosPageId(), s.nombre || 'Socio', `
-      <div class="detail-actions-wrap personas-detail-actions">
-        ${acciones.join('')}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
-          <button type="button" class="btn btn-sm" style="background:var(--gray-900);color:var(--white)" data-action="showCarnet" data-arg0="${s.id}">${Icons.download} Ver Carnet</button>
-          ${this._rolActual() === "admin" ? `<button type="button" class="btn btn-danger btn-sm" data-action="deleteSocio" data-arg0="${s.id}">${Icons.trash} Eliminar</button>` : ''}
-        </div></details>
+      <div class="ficha-socio">
+      ${this._fichaHeroHtml({
+        media,
+        title: s.nombre || 'Socio',
+        badges: `<span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>${cuotaEstado && est === 'ACTIVO' ? `<span class="estado-badge ${cuotaEstado.cls}">${this._esc(cuotaEstado.label)}</span>` : ''}`,
+        subtitle: [s.area, s.localidad].filter(Boolean).map(x => this._esc(x)).join(' · '),
+        contact: contacto,
+        chips,
+        actions: acciones
+      })}
+      ${this._fichaNextHtml(siguiente)}
+      <div class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
+        <button type="button" class="ficha-tab active" role="tab" id="socio-tab-resumen" aria-controls="socio-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">${Icons.user}<span>Resumen</span></button>
+        <button type="button" class="ficha-tab" role="tab" id="socio-tab-actividad" aria-controls="socio-panel-actividad" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="actividad">${Icons.heart}<span>Actividad</span></button>
       </div>
-      <div class="personas-hero">
-        ${fotoHero}
-        <div class="personas-hero-info" style="flex:1;min-width:180px">
-          <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(s.nombre)}</div>
-          <div class="animal-card-pills" style="margin:4px 0">
-            <span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>
-            ${cuotaEstado ? `<span class="estado-badge ${cuotaEstado.cls}">${cuotaEstado.label}</span>` : ''}
-          </div>
-          <div class="personas-contacto" style="font-size:.82rem;color:var(--gray-500)">${this._esc(s.email||'')}${s.telefono?`<span class="personas-contacto-tel">${this._esc(s.telefono)}</span>`:''}</div>
+      <div class="tab-panel" id="socio-panel-resumen" role="tabpanel" aria-labelledby="socio-tab-resumen" data-tab-panel="resumen">
+        <div class="ficha-grid">
+          <section class="ficha-card">
+            <header class="ficha-card-head"><span class="ficha-card-icon">${Icons.user}</span><div class="ficha-card-head-text"><h3>Contacto</h3><p>Datos de la persona.</p></div></header>
+            <dl class="ficha-data">
+              ${this._fichaDatoHtml('Email', this._esc(s.email || ''))}
+              ${this._fichaDatoHtml('Teléfono', this._esc(s.telefono || ''))}
+              ${this._fichaDatoHtml('DNI/NIE', this._esc(s.dni || s.dni_nie || ''))}
+              ${this._fichaDatoHtml('Localidad', this._esc(s.localidad || ''))}
+            </dl>
+          </section>
+          <section class="ficha-card">
+            <header class="ficha-card-head"><span class="ficha-card-icon">${Icons.heart}</span><div class="ficha-card-head-text"><h3>Membresía</h3><p>Estado, cuota y carnet.</p></div></header>
+            <dl class="ficha-data">
+              ${this._fichaDatoHtml('Estado', `<span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>`)}
+              ${this._fichaDatoHtml('Cuota', s.cuota ? this._esc(s.cuota) + ' €/año' : '')}
+              ${this._fichaDatoHtml('Último pago', s.ultimo_pago ? this._esc(this._fmtFecha(s.ultimo_pago)) : '')}
+              ${this._fichaDatoHtml('Carnet', this._esc(s.carnet_id || ''))}
+            </dl>
+          </section>
+          <section class="ficha-card ficha-card--wide">
+            <header class="ficha-card-head"><span class="ficha-card-icon">${Icons.calendar}</span><div class="ficha-card-head-text"><h3>Fechas</h3><p>Solicitud, alta y baja.</p></div></header>
+            <dl class="ficha-data">
+              ${this._fichaDatoHtml('Solicitud', s.fecha_solicitud ? this._esc(this._fmtFecha(s.fecha_solicitud)) : '')}
+              ${this._fichaDatoHtml('Alta', s.fecha_alta ? this._esc(this._fmtFecha(s.fecha_alta)) : '')}
+              ${this._fichaDatoHtml('Baja', s.fecha_baja ? this._esc(this._fmtFecha(s.fecha_baja)) : '')}
+              ${this._fichaDatoHtml('Registro', s.fecha_registro ? this._esc(this._fmtFecha(s.fecha_registro)) : '')}
+            </dl>
+          </section>
+          ${(s.notas || s.anotacion) ? `<section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon">${Icons.fileText}</span><div class="ficha-card-head-text"><h3>Notas</h3><p>Información interna del socio.</p></div></header><p class="vol-notas">${this._esc(s.notas || s.anotacion).replace(/\n/g, '<br>')}</p></section>` : ''}
         </div>
-      </div>
-      <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
-        <button type="button" class="tab-btn active" role="tab" id="socio-tab-datos" aria-controls="socio-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">Datos</button>
-        <button type="button" class="tab-btn" role="tab" id="socio-tab-actividad" aria-controls="socio-panel-actividad" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="actividad">Actividad</button>
-      </div>
-      <div class="tab-panel" id="socio-panel-datos" role="tabpanel" aria-labelledby="socio-tab-datos" data-tab-panel="datos">
-      <div class="detail-section detail-section--fields"><div class="detail-section-title">Contacto</div>
-        <div class="detail-field"><div class="detail-question">Nombre</div><div class="detail-answer">${this._esc(s.nombre||'—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Email</div><div class="detail-answer">${this._esc(s.email||'—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Teléfono</div><div class="detail-answer">${this._esc(s.telefono||'—')}</div></div>
-        <div class="detail-field"><div class="detail-question">DNI/NIE</div><div class="detail-answer">${this._esc(s.dni||s.dni_nie||'—')}</div></div>
-      </div>
-      <div class="detail-section detail-section--fields"><div class="detail-section-title">Membresía</div>
-        <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span></div></div>
-        <div class="detail-field"><div class="detail-question">Cuota</div><div class="detail-answer">${this._esc(s.cuota||'—')}${s.cuota ? ' €/año' : ''}</div></div>
-        <div class="detail-field"><div class="detail-question">Último pago</div><div class="detail-answer">${s.ultimo_pago ? this._fmtFecha(s.ultimo_pago) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">ID Carnet</div><div class="detail-answer" style="font-family:monospace;font-size:13px">${this._esc(s.carnet_id||'Sin generar')}</div></div>
-      </div>
-      <div class="detail-section detail-section--fields"><div class="detail-section-title">Fechas</div>
-        <div class="detail-field"><div class="detail-question">Fecha registro</div><div class="detail-answer">${s.fecha_registro ? this._fmtFecha(s.fecha_registro) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Fecha solicitud</div><div class="detail-answer">${s.fecha_solicitud ? this._fmtFecha(s.fecha_solicitud) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Fecha alta</div><div class="detail-answer">${s.fecha_alta ? this._fmtFecha(s.fecha_alta) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Fecha baja</div><div class="detail-answer">${s.fecha_baja ? this._fmtFecha(s.fecha_baja) : '—'}</div></div>
-      </div>
-      <div class="detail-section"><div class="detail-section-title">Notas</div>
-        <div class="detail-field"><div class="detail-answer">${(s.notas || s.anotacion) ? this._esc(s.notas || s.anotacion).replace(/\n/g,'<br>') : '—'}</div></div>
-      </div>
       </div>
       <div class="tab-panel" id="socio-panel-actividad" role="tabpanel" aria-labelledby="socio-tab-actividad" data-tab-panel="actividad" hidden>
         ${typeof this._apadrinaFicha === 'function' ? this._apadrinaFicha(s.id) : ''}
+      </div>
       </div>
 `, detailKey);
   },
@@ -17187,24 +18484,24 @@ const Dashboard = {
 
   _voluntarioFasesHtml(estado) {
     const e = String(estado || '').toUpperCase();
-    const paso = e === 'ACTIVO' ? 3 : (e === 'PENDIENTE_CURSO' || e === 'CURSO_PENDIENTE_VALIDACION' ? 1 : (e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION' ? 2 : 0));
+    const pasoPorEstado = { ACTIVO: 3, PENDIENTE_CURSO: 1, CURSO_PENDIENTE_VALIDACION: 1, PENDIENTE_COMPROMISO: 2, COMPROMISO_PENDIENTE_VALIDACION: 2 };
+    const paso = pasoPorEstado[e] || 0;
     const cancelado = e === 'RECHAZADO' || e === 'BAJA';
     const pasos = ['Solicitud', 'Curso', 'Compromiso', 'Activo'];
-    const claseWrap = 'voluntario-fases' + (cancelado ? ' voluntario-fases--cancelado' : '');
-    return `<div class="${claseWrap}" aria-label="Fases del alta">${pasos.map((p, i) => {
-      const claseFase = 'voluntario-fase' + (!cancelado && i < paso ? ' done' : '') + (!cancelado && i === paso ? ' active' : '');
-      return `<div class="${claseFase}"><span>${i + 1}</span>${p}</div>`;
-    }).join('')}</div>`;
+    return `<ol class="vol-steps${cancelado ? ' vol-steps--cancelado' : ''}" aria-label="Fases del alta">${pasos.map((p, i) => {
+      const claseFase = 'vol-step' + (!cancelado && i < paso ? ' done' : '') + (!cancelado && i === paso ? ' current' : '');
+      return `<li class="${claseFase}"${!cancelado && i === paso ? ' aria-current="step"' : ''}><span class="vol-step-dot" aria-hidden="true">${!cancelado && i < paso ? Icons.check : i + 1}</span><span class="vol-step-label">${p}</span></li>`;
+    }).join('')}</ol>`;
   },
 
   _voluntarioPuedeSubirDocumento(estado, tipo) {
     const e = String(estado || '').toUpperCase();
     // ACTIVO puede sustituir cualquiera de los dos sin dejar de estar activo.
     if (e === 'ACTIVO') return true;
-    if (String(tipo || '').toLowerCase() === 'compromiso') {
-      return e === 'PENDIENTE_COMPROMISO' || e === 'COMPROMISO_PENDIENTE_VALIDACION';
-    }
-    return e === 'PENDIENTE_CURSO' || e === 'CURSO_PENDIENTE_VALIDACION';
+    const estados = String(tipo || '').toLowerCase() === 'compromiso'
+      ? ['PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION']
+      : ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION'];
+    return estados.includes(e);
   },
 
   _voluntarioPuedePedirDocumento(estado, tipo) {
@@ -17731,19 +19028,63 @@ const Dashboard = {
     this.showSnackbar(isEdit ? 'Ficha actualizada' : 'Ficha creada', 'success');
   },
 
+  _voluntarioDatoHtml(label, value, opts) {
+    const o = opts || {};
+    return `<div class="vol-dato${o.wide ? ' vol-dato--wide' : ''}"><dt>${this._esc(label)}</dt><dd>${value || '<span class="vol-vacio">—</span>'}</dd></div>`;
+  },
+
+  // Tarjeta de documento: estado, fechas y acciones en una sola pieza. El
+  // aviso de revisión mantiene el id que usa `_voluntarioRevisarDocumentos`.
+  _voluntarioDocCardHtml(v, tipo, opts) {
+    const o = opts || {};
+    const fileId = o.fileId || '';
+    const subidoEn = o.subidoEn || '';
+    const validadoEn = o.validadoEn || '';
+    const estadoDoc = validadoEn ? 'validado' : (fileId ? 'subido' : '');
+    const estadoLabel = validadoEn ? 'Validado' : (fileId ? 'Pendiente de validar' : 'Sin subir');
+    const badgeCls = validadoEn ? 'aprobada' : (fileId ? 'pendiente' : 'finalizada');
+    const id = this._esc(v.id);
+    const subir = o.puedeSubir
+      ? `<label class="btn btn-outline-green btn-sm vol-file-btn">${Icons.upload} ${fileId ? 'Sustituir a mano' : 'Subir a mano'}<input type="file" accept="application/pdf,image/*" data-change="subirDocumentoVoluntarioManual" data-cpass="el" data-carg0="${id}" data-carg1="${tipo}" hidden></label>`
+      : '';
+    const abrir = fileId
+      ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="voluntario" data-arg1="${id}" data-arg2="${tipo}">${Icons.eye} Abrir documento</button>`
+      : '';
+    const pedir = o.puedePedir
+      ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${id}" data-arg1="${tipo}" title="Archiva este documento y genera un enlace nuevo">${Icons.refresh} Pedir de nuevo</button>`
+      : '';
+    const aviso = fileId
+      ? `<div class="alert-item warning voluntario-doc-aviso" data-vol-doc-tipo="${tipo}" data-vol-doc-id="${id}" role="status" aria-live="polite" hidden></div>`
+      : '';
+    const meta = fileId
+      ? `Subido${subidoEn ? ' el ' + this._esc(this._fmtFecha(subidoEn)) : ''} · ${validadoEn ? 'validado el ' + this._esc(this._fmtFecha(validadoEn)) : 'pendiente de validación'}`
+      : 'Todavía no hay ningún documento.';
+    return `<article class="vol-doc${estadoDoc ? ' vol-doc--' + estadoDoc : ''}">
+      <span class="vol-doc-icon" aria-hidden="true">${Icons.fileText}</span>
+      <div class="vol-doc-body">
+        <div class="vol-doc-top">
+          <div><span class="vol-doc-step">${this._esc(o.paso || '')}</span><h3>${this._esc(o.titulo || '')}</h3></div>
+          <span class="estado-badge vol-doc-badge ${badgeCls}">${estadoLabel}</span>
+        </div>
+        <p class="vol-doc-meta">${meta}</p>
+        ${aviso}
+        ${(abrir || subir || pedir) ? `<div class="vol-doc-actions">${abrir}${subir}${pedir}</div>` : ''}
+        ${o.puedeSubir ? '<p class="vol-doc-nota">Si te lo han enviado por email o WhatsApp, puedes subirlo tú.</p>' : ''}
+      </div>
+    </article>`;
+  },
+
   async viewVoluntario(id) {
     const v = this._byId(this.voluntarios, id);
     if (!v) { this.showSnackbar('Ficha no encontrada (id ' + id + '). Recarga la lista.', 'warning'); return; }
     const _volPageId = this._voluntariosPageId();
     const _volDetailKey = 'voluntario:' + id;
-    const _volPrevTab = (() => {
-      const p = document.getElementById('page-' + _volPageId);
-      const d = p && p.querySelector('.page-detail-container');
-      return (d && d.classList.contains('active') && d.dataset.detailKey === _volDetailKey)
-        ? (d.querySelector('.tab-btn.active')?.dataset.arg0 || '') : '';
-    })();
-    // Pantalla de carga mientras se piden actividades y eventos.
-    this._showDetail(_volPageId, v.nombre || 'Voluntario/a', this._fichaCargandoHtml('Cargando ficha…', 'Se están cargando las actividades y eventos.'), _volDetailKey);
+    const _volDetail = document.getElementById('page-' + _volPageId)?.querySelector('.page-detail-container');
+    const _volPrevTab = (_volDetail && _volDetail.classList.contains('active') && _volDetail.dataset.detailKey === _volDetailKey)
+      ? (_volDetail.querySelector('.tab-btn.active')?.dataset.arg0 || '') : '';
+    // Esqueleto mientras se piden actividades y eventos.
+    const _volToolbar = { hideTitle: true, toolbarClass: 'detail-toolbar', backClass: 'detail-back' };
+    this._showDetail(_volPageId, v.nombre || 'Voluntario/a', this._voluntarioCargandoHtml(), _volDetailKey, _volToolbar);
     // Actividades y preinscripciones de esta persona (una ficha, N eventos).
     // Si el backend aún no tiene la hoja, la ficha sigue abriéndose.
     let actividades = [];
@@ -17756,73 +19097,122 @@ const Dashboard = {
     const estado = String(v.estado || '').toUpperCase();
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
     const recurrente = v.recurrente ? '<span class="estado-badge elegida">Recurrente</span>' : '';
-    const principales = [];
-    const secundarias = [];
-    const rechazar = `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRechazarVoluntarioForm" data-arg0="${this._esc(v.id)}">Rechazar</button>`;
-    if (estado === 'SOLICITUD') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Aprobar e iniciar curso</button>`);
-    if (estado === 'PENDIENTE_CURSO') {
-      principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAprobarVoluntarioForm" data-arg0="${this._esc(v.id)}" title="Regenerar el enlace y permitir corregir el DNI">${Icons.refresh} Regenerar enlace de curso</button>`);
-      secundarias.push(rechazar);
+    const idEsc = this._esc(v.id);
+    const tabBase = 'vol-' + String(v.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const estadosFormacion = ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION'];
+    const faseActual = String(v.fase_enlace || '').toLowerCase() === 'compromiso' || estado === 'PENDIENTE_COMPROMISO' || estado === 'COMPROMISO_PENDIENTE_VALIDACION' ? 'compromiso' : 'curso';
+    const accion = (name, label, arg1, clase) =>
+      `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" data-action="${name}" data-arg0="${idEsc}"${arg1 ? ` data-arg1="${arg1}"` : ''}>${label}</button>`;
+    const abrirDoc = (tipo) =>
+      `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="voluntario" data-arg1="${idEsc}" data-arg2="${tipo}">${Icons.eye} Revisar documento</button>`;
+    const accionesPanel = [];
+    const accionesContexto = [];
+    let flujo = { tono: 'info', icono: Icons.info, titulo: info.label, desc: info.desc, meta: '' };
+    if (estado === 'SOLICITUD') {
+      flujo = { tono: 'warn', icono: Icons.fileText, titulo: 'Solicitud pendiente de revisión', desc: 'Comprueba los datos. Al aprobar, se genera y se envía el enlace del curso.', meta: '' };
+      accionesPanel.push(accion('showAprobarVoluntarioForm', `${Icons.checkCircle} Aprobar e iniciar curso`, null, 'btn-primary'));
+    } else if (estado === 'PENDIENTE_CURSO' || estado === 'PENDIENTE_COMPROMISO') {
+      const esCompromiso = estado === 'PENDIENTE_COMPROMISO';
+      flujo = {
+        tono: 'info',
+        icono: Icons.mail,
+        titulo: esCompromiso ? 'Falta el compromiso firmado' : 'Falta el curso firmado',
+        desc: esCompromiso ? 'La persona debe descargar, firmar y subir el documento de compromiso.' : 'La persona debe descargar, firmar y subir el documento del curso.',
+        meta: v.token_alta ? `Enlace de ${esCompromiso ? 'compromiso' : 'curso'} activo${v.token_expira_en ? ' hasta el ' + this._fmtFecha(v.token_expira_en) : ''}` : 'Sin enlace activo'
+      };
+      if (v.token_alta) {
+        accionesPanel.push(accion('reenviarEmailVoluntario', `${Icons.mail} Reenviar email`, esCompromiso ? 'compromiso' : 'curso', 'btn-primary'));
+        accionesContexto.push(accion('copiarEnlaceVoluntario', `${Icons.clipboard} Copiar enlace`, esCompromiso ? 'compromiso' : 'curso'));
+      } else {
+        accionesPanel.push(accion('showAprobarVoluntarioForm', `${Icons.refresh} Generar enlace`, null, 'btn-primary'));
+      }
+      if (esCompromiso) accionesContexto.push(accion('solicitarDocumentoVoluntario', `${Icons.refresh} Pedir de nuevo`, 'compromiso'));
+      else if (v.token_alta) accionesContexto.push(accion('showAprobarVoluntarioForm', `${Icons.refresh} Regenerar enlace`));
+    } else if (estado === 'CURSO_PENDIENTE_VALIDACION' || estado === 'COMPROMISO_PENDIENTE_VALIDACION') {
+      const esCompromiso = estado === 'COMPROMISO_PENDIENTE_VALIDACION';
+      const docTipo = esCompromiso ? 'compromiso' : 'formacion';
+      const faseTipo = esCompromiso ? 'compromiso' : 'curso';
+      const doc = esCompromiso ? v.file_id_doc_compromiso : v.file_id_doc_formacion;
+      const subido = esCompromiso ? v.compromiso_doc_subido_at : v.curso_doc_subido_at;
+      flujo = {
+        tono: 'warn',
+        icono: Icons.alertTriangle,
+        titulo: esCompromiso ? 'Compromiso listo para validar' : 'Curso listo para validar',
+        desc: esCompromiso ? 'El documento de compromiso está subido. Revísalo y valida el alta.' : 'El documento del curso está subido. Revísalo y abre la fase de compromiso.',
+        meta: doc ? 'Documento recibido' + (subido ? ' el ' + this._fmtFecha(subido) : '') : ''
+      };
+      accionesPanel.push(esCompromiso
+        ? accion('validarCompromisoVoluntario', `${Icons.checkCircle} Validar compromiso y activar`, null, 'btn-primary')
+        : accion('validarCursoVoluntario', `${Icons.checkCircle} Validar curso y abrir compromiso`, null, 'btn-primary'));
+      if (doc) accionesContexto.push(abrirDoc(docTipo));
+      accionesContexto.push(accion('solicitarDocumentoVoluntario', `${Icons.refresh} Pedir de nuevo`, faseTipo));
+      const reenviar = accion('reenviarEmailVoluntario', `${Icons.mail} Reenviar email`, faseTipo);
+      const copiar = accion('copiarEnlaceVoluntario', `${Icons.clipboard} Copiar enlace`, faseTipo);
+      accionesContexto.push(`<details class="action-menu vol-next-more"><summary class="btn btn-outline-green btn-sm" aria-label="Opciones del enlace"><span class="vol-more-label">Enlace</span>${Icons.chevronDown}</summary><div class="action-menu-list">${reenviar}${copiar}</div></details>`);
+    } else if (estado === 'ACTIVO') {
+      flujo = {
+        tono: 'ok',
+        icono: Icons.checkCircle,
+        titulo: 'Alta completada',
+        desc: 'El voluntariado está activo. Registra las actividades que haga y asígnalo a los eventos abiertos.',
+        meta: v.fecha_alta ? 'Activo desde el ' + this._fmtFecha(v.fecha_alta) : ''
+      };
+      accionesPanel.push(accion('showActividadVoluntarioForm', `${Icons.plus} Registrar actividad`, null, 'btn-primary'));
+      accionesContexto.push(accion('showAsignarEventosVoluntarioForm', `${Icons.calendar || Icons.fileText} Asignar a evento`));
+      if (puedeEditar) accionesContexto.push(accion('showCarnetVoluntario', `${Icons.eye} Ver carnet y QR`));
+    } else if (estado === 'BAJA') {
+      flujo = {
+        tono: 'muted',
+        icono: Icons.ban,
+        titulo: 'Voluntario dado de baja',
+        desc: v.motivo_baja ? 'Motivo: ' + v.motivo_baja : 'La ficha se conserva como histórico.',
+        meta: v.fecha_baja ? 'Baja el ' + this._fmtFecha(v.fecha_baja) : ''
+      };
+      accionesPanel.push(accion('reactivarVoluntario', `${Icons.refresh} Reactivar ficha`, null, 'btn-primary'));
+    } else if (estado === 'RECHAZADO') {
+      flujo = {
+        tono: 'danger',
+        icono: Icons.xCircle,
+        titulo: 'Solicitud rechazada',
+        desc: 'Se conserva como histórico. Crea una nueva solicitud si la persona vuelve a solicitarlo.',
+        meta: v.fecha_baja ? 'Rechazada el ' + this._fmtFecha(v.fecha_baja) : ''
+      };
+      accionesPanel.push(accion('nuevaSolicitudVoluntario', `${Icons.plus} Nueva solicitud`, null, 'btn-primary'));
     }
-    if (estado === 'CURSO_PENDIENTE_VALIDACION') {
-      principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="validarCursoVoluntario" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Validar curso y abrir compromiso</button>`);
-      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="curso">${Icons.refresh} Pedir de nuevo el curso</button>`);
-      secundarias.push(rechazar);
+    const accionesMenu = [];
+    if (['SOLICITUD', ...estadosFormacion].includes(estado)) {
+      accionesMenu.push(accion('showAsignarEventosVoluntarioForm', `${Icons.calendar || Icons.fileText} Asignar a evento`));
     }
-    if (estado === 'PENDIENTE_COMPROMISO') {
-      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
-      secundarias.push(rechazar);
-    }
-    if (estado === 'COMPROMISO_PENDIENTE_VALIDACION') {
-      principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="validarCompromisoVoluntario" data-arg0="${this._esc(v.id)}">${Icons.checkCircle} Validar compromiso y activar</button>`);
-      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="compromiso">${Icons.refresh} Pedir de nuevo el compromiso</button>`);
-      secundarias.push(rechazar);
+    if (estadosFormacion.includes(estado)) {
+      accionesMenu.push(accion('showRechazarVoluntarioForm', `${Icons.xCircle} Rechazar`));
     }
     if (estado === 'ACTIVO') {
-      if (puedeEditar) principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="showCarnetVoluntario" data-arg0="${this._esc(v.id)}" title="Abre el carnet con su QR">${Icons.eye} Ver carnet y QR</button>`);
-      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="reabrirCompromisoVoluntario" data-arg0="${this._esc(v.id)}" title="Archiva el compromiso actual y genera un enlace nuevo para firmarlo">${Icons.refresh} Reabrir compromiso</button>`);
-      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showBajaVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.ban} Dar de baja</button>`);
+      accionesMenu.push(accion('refreshVoluntarioFicha', `${Icons.refresh} Actualizar`));
+      accionesMenu.push(accion('reabrirCompromisoVoluntario', `${Icons.refresh} Reabrir compromiso`));
+      accionesMenu.push(accion('showBajaVoluntarioForm', `${Icons.ban} Dar de baja`));
     }
-    if (estado === 'BAJA') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="reactivarVoluntario" data-arg0="${this._esc(v.id)}">${Icons.refresh} Reactivar ficha</button>`);
-    if (estado === 'RECHAZADO') principales.push(`<button type="button" class="btn btn-primary btn-sm" data-action="nuevaSolicitudVoluntario" data-arg0="${this._esc(v.id)}">${Icons.plus} Nueva solicitud</button>`);
-    if (['SOLICITUD', 'PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION', 'ACTIVO'].indexOf(estado) !== -1) {
-      secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarEventosVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.calendar || Icons.fileText} Asignar a evento</button>`);
-    }
-    if (estado === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showActividadVoluntarioForm" data-arg0="${this._esc(v.id)}">${Icons.plus} Registrar actividad</button>`);
-    const accionesEnlace = this._voluntarioEnlaceAccionesHtml(v);
-    if (accionesEnlace) secundarias.push(accionesEnlace);
-    secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="refreshVoluntarioFicha" data-arg0="${this._esc(v.id)}" title="Vuelve a leer la ficha y sus documentos">${Icons.refresh} Actualizar</button>`);
-    principales.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showVoluntarioFormById" data-arg0="${this._esc(v.id)}">${Icons.pencil} Editar</button>`);
-    secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteVoluntario" data-arg0="${this._esc(v.id)}">${Icons.trash} Eliminar</button>`);
+    if (accionesMenu.length) accionesMenu.push('<div class="vol-menu-sep" role="separator"></div>');
+    accionesMenu.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteVoluntario" data-arg0="${idEsc}">${Icons.trash} Eliminar</button>`);
+    const flujoHtml = `<section class="vol-next vol-next--${flujo.tono}" aria-label="Siguiente paso">
+      <span class="vol-next-icon" aria-hidden="true">${flujo.icono || Icons.info}</span>
+      <div class="vol-next-copy">
+        <h2 class="vol-next-title">${this._esc(flujo.titulo)}</h2>
+        <p class="vol-next-desc">${this._esc(flujo.desc)}</p>
+        ${flujo.meta ? `<p class="vol-next-meta">${Icons.clock}<span>${this._esc(flujo.meta)}</span></p>` : ''}
+      </div>
+      <div class="vol-next-actions">${accionesPanel.join('')}${accionesContexto.join('')}</div>
+    </section>`;
+    const accionesCabecera = `<div class="vol-head-actions">
+      ${accion('showVoluntarioFormById', `${Icons.pencil} Editar`)}
+      <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="vol-more-label">Más</span></summary><div class="action-menu-list">${accionesMenu.join('')}</div></details>
+    </div>`;
     const enlaceSesion = this._ultimoEnlaceVoluntario && String(this._ultimoEnlaceVoluntario.id) === String(v.id)
-      ? `<div class="detail-section"><div class="detail-section-title">Enlace de ${this._ultimoEnlaceVoluntario.fase === 'compromiso' ? 'compromiso' : 'curso'}</div><p style="margin-top:0">Generado en esta sesión${this._ultimoEnlaceVoluntario.expira ? `; caduca el ${this._esc(this._fmtFecha(this._ultimoEnlaceVoluntario.expira))}` : ''}.</p><button type="button" class="btn btn-primary btn-sm" data-action="verEnlaceVoluntario" data-arg0="${this._esc(v.id)}">Ver mensaje y enlace</button></div>`
+      ? `<section class="vol-card vol-card--session">
+          <header class="vol-card-head"><span class="vol-card-icon" aria-hidden="true">${Icons.mail}</span><div class="vol-card-head-text"><h3>Enlace de ${this._ultimoEnlaceVoluntario.fase === 'compromiso' ? 'compromiso' : 'curso'}</h3><p>Generado en esta sesión${this._ultimoEnlaceVoluntario.expira ? `; caduca el ${this._esc(this._fmtFecha(this._ultimoEnlaceVoluntario.expira))}` : ''}.</p></div></header>
+          <div class="vol-card-actions"><button type="button" class="btn btn-primary btn-sm" data-action="verEnlaceVoluntario" data-arg0="${idEsc}">${Icons.eye} Ver mensaje y enlace</button></div>
+        </section>`
       : '';
-    const faseActual = String(v.fase_enlace || '').toLowerCase() === 'compromiso' || estado === 'PENDIENTE_COMPROMISO' || estado === 'COMPROMISO_PENDIENTE_VALIDACION' ? 'compromiso' : 'curso';
-    const doc = (tipo, etiqueta, fileId, subidoEn, validadoEn) => {
-      const puedeSubir = puedeEditar && this._voluntarioPuedeSubirDocumento(estado, tipo);
-      const esFaseActual = (tipo === 'compromiso') === (faseActual === 'compromiso');
-      // La acción de la fase actual ya está arriba; aquí se añade para el
-      // documento de la otra fase, para poder reabrirlo sin buscarla.
-      const puedePedir = puedeEditar && !esFaseActual && this._voluntarioPuedePedirDocumento(estado, tipo);
-      const subir = puedeSubir
-        ? `<label class="btn btn-outline-green btn-sm">${Icons.upload} ${fileId ? 'Sustituir a mano' : 'Subir a mano'}<input type="file" accept="application/pdf,image/*" data-change="subirDocumentoVoluntarioManual" data-cpass="el" data-carg0="${this._esc(v.id)}" data-carg1="${tipo}" hidden></label>`
-        : '';
-      const pedir = puedePedir
-        ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="solicitarDocumentoVoluntario" data-arg0="${this._esc(v.id)}" data-arg1="${tipo}" title="Archiva este documento y genera un enlace nuevo">${Icons.refresh} Pedir de nuevo</button>`
-        : '';
-      const abrir = fileId
-        ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirDocumento" data-arg0="voluntario" data-arg1="${this._esc(v.id)}" data-arg2="${tipo}">${Icons.download} Abrir documento</button>`
-        : '';
-      const aviso = fileId
-        ? `<div class="alert-item warning voluntario-doc-aviso" id="voluntario-doc-aviso-${tipo}" data-vol-doc-id="${this._esc(v.id)}" role="status" aria-live="polite" hidden></div>`
-        : '';
-      const estadoDoc = validadoEn ? 'Validado' : (fileId ? 'Pendiente de validación' : 'Sin subir');
-      const detalle = fileId
-        ? `<div style="font-size:.8rem;color:var(--gray-500);margin-top:6px"><b>${estadoDoc}</b>${subidoEn ? ' · subido el ' + this._esc(this._fmtFecha(subidoEn)) : ''}${validadoEn ? ' · validado el ' + this._esc(this._fmtFecha(validadoEn)) : ''}</div>${aviso}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${abrir}${subir}${pedir}</div>`
-        : `<span style="color:var(--gray-500)">Sin subir</span>${subir || pedir ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${subir}${pedir}</div>` : ''}`;
-      const nota = puedeSubir ? '<div style="font-size:.75rem;color:var(--gray-400);margin-top:6px">Si te lo han enviado por email o WhatsApp, puedes subirlo tú.</div>' : '';
-      return `<div class="detail-field"><div class="detail-question">${etiqueta}</div><div class="detail-answer">${detalle}${nota}</div></div>`;
-    };
+
     const enlaceFase = v.token_alta
       ? `${faseActual === 'compromiso' ? 'Compromiso' : 'Curso'} · ${v.token_expira_en ? 'caduca el ' + this._esc(this._fmtFecha(v.token_expira_en)) : 'activo'}`
       : 'Sin enlace';
@@ -17834,69 +19224,125 @@ const Dashboard = {
           // Si el evento se eliminó, el título queda como texto: la fila
           // conserva el nombre y la fecha aunque ya no exista el evento.
           const nombre = (evId && this._voluntarioEventoExiste(evId))
-            ? `<button type="button" data-action="viewVoluntarioEvento" data-arg0="${this._esc(evId)}" style="background:none;border:0;padding:0;color:var(--blue-700,#1d4ed8);cursor:pointer;text-align:left">${this._esc(titulo)}</button>`
+            ? `<button type="button" class="vol-link" data-action="viewVoluntarioEvento" data-arg0="${this._esc(evId)}">${this._esc(titulo)}</button>`
             : this._esc(titulo);
-          return `<tr><td data-label="Evento">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td></tr>`;
+          return `<tr><td data-label="Evento"><div class="vol-td-main">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td></tr>`;
         }).join('')}</tbody></table></div>`
       : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos ni actividades</h3><p>Asigna a un evento o registra una actividad interna desde las acciones de la ficha.</p></div>`;
+    const docsSubidos = [v.file_id_doc_formacion, v.file_id_doc_compromiso].filter(Boolean).length;
+    const origenTxt = v.origen_tipo === 'formulario' ? 'Formulario' : 'Manual';
+    const tipoDispTxt = v.disponibilidad_tipo === 'evento_puntual' ? 'Eventos puntuales' : (v.disponibilidad_tipo === 'asociacion' ? 'Colaboración habitual' : '');
+    const telDigitos = String(v.telefono || '').replace(/[^\d+]/g, '');
+    const contactoEmail = v.email ? `<a href="mailto:${this._esc(v.email)}">${this._esc(v.email)}</a>` : '';
+    const contactoTelefono = v.telefono ? `<a href="tel:${this._esc(telDigitos)}">${this._esc(v.telefono)}</a>` : '';
+    const heroFecha = v.fecha_alta ? 'Voluntario/a desde el ' + this._fmtFecha(v.fecha_alta) : (v.fecha_solicitud ? 'Solicitud del ' + this._fmtFecha(v.fecha_solicitud) : '');
+    const heroContacto = [
+      v.email ? `<a class="vol-contacto" href="mailto:${this._esc(v.email)}">${Icons.mail}<span>${this._esc(v.email)}</span></a>` : '',
+      v.telefono ? `<a class="vol-contacto" href="tel:${this._esc(telDigitos)}">${Icons.phone || Icons.user}<span>${this._esc(v.telefono)}</span></a>` : '',
+      v.localidad ? `<span class="vol-contacto">${Icons.mapPin}<span>${this._esc(v.localidad)}</span></span>` : ''
+    ].filter(Boolean).join('');
+    const heroChips = [
+      v.seccion_asignada ? `<span class="vol-chip">${Icons.users}<span>${this._esc(v.seccion_asignada)}</span></span>` : '',
+      v.area_actividad ? `<span class="vol-chip">${Icons.activity}<span>${this._esc(v.area_actividad)}</span></span>` : '',
+      v.disponibilidad_horaria ? `<span class="vol-chip">${Icons.clock}<span>${this._esc(v.disponibilidad_horaria)}</span></span>` : ''
+    ].filter(Boolean).join('');
+    const docFormacion = this._voluntarioDocCardHtml(v, 'formacion', {
+      paso: 'Fase 1 · Curso', titulo: 'Documento de curso firmado', fileId: v.file_id_doc_formacion,
+      subidoEn: v.curso_doc_subido_at, validadoEn: v.curso_validado_at,
+      puedeSubir: puedeEditar && this._voluntarioPuedeSubirDocumento(estado, 'formacion'),
+      puedePedir: puedeEditar && faseActual !== 'curso' && this._voluntarioPuedePedirDocumento(estado, 'formacion')
+    });
+    const docCompromiso = this._voluntarioDocCardHtml(v, 'compromiso', {
+      paso: 'Fase 2 · Compromiso', titulo: 'Documento de compromiso firmado', fileId: v.file_id_doc_compromiso,
+      subidoEn: v.compromiso_doc_subido_at, validadoEn: v.compromiso_validado_at,
+      puedeSubir: puedeEditar && this._voluntarioPuedeSubirDocumento(estado, 'compromiso'),
+      puedePedir: puedeEditar && faseActual !== 'compromiso' && this._voluntarioPuedePedirDocumento(estado, 'compromiso')
+    });
     this._showDetail(this._voluntariosPageId(), v.nombre || 'Voluntario/a', `
-      ${this._accionesFichaHtml(principales, secundarias)}
-      <div class="personas-hero">
-        <div class="personas-avatar personas-avatar--xl" aria-hidden="true">${this._esc(this._inicialesNombre(v.nombre))}</div>
-        <div class="personas-hero-info" style="flex:1;min-width:200px">
-          <div style="font-size:1.15rem;font-weight:800;color:var(--gray-900)">${this._esc(v.nombre)}</div>
-          <div class="animal-card-pills" style="margin:4px 0"><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>${recurrente}</div>
-          <div class="personas-contacto" style="font-size:.82rem;color:var(--gray-500)">${this._esc(v.email || '')}${v.telefono ? `<span class="personas-contacto-tel">${this._esc(v.telefono)}</span>` : ''}</div>
-          <div style="font-size:.82rem;color:var(--gray-500);margin-top:4px">${this._esc(info.desc)}</div>
+      <div class="vol-ficha">
+        <header class="vol-hero">
+          <div class="vol-hero-id">
+            <div class="personas-avatar personas-avatar--xl vol-avatar" aria-hidden="true">${this._esc(this._inicialesNombre(v.nombre))}</div>
+            <div class="vol-hero-copy">
+              <div class="vol-hero-name"><h2>${this._esc(v.nombre)}</h2><span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>${recurrente}</div>
+              <p class="vol-hero-sub">${[heroFecha ? this._esc(heroFecha) : '', 'Origen: ' + origenTxt].filter(Boolean).join(' · ')}</p>
+              ${heroContacto ? `<div class="vol-hero-contacto">${heroContacto}</div>` : ''}
+              ${heroChips ? `<div class="vol-hero-chips">${heroChips}</div>` : ''}
+            </div>
+          </div>
+          ${accionesCabecera}
+        </header>
+        ${flujoHtml}
+        ${this._voluntarioFasesHtml(v.estado)}
+        <div class="tabs vol-tabs" role="tablist" aria-label="Secciones de la ficha">
+          <button type="button" class="tab-btn vol-tab active" role="tab" id="${tabBase}-tab-datos" aria-controls="${tabBase}-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">${Icons.fileText}<span>Resumen</span></button>
+          <button type="button" class="tab-btn vol-tab" role="tab" id="${tabBase}-tab-documentos" aria-controls="${tabBase}-panel-documentos" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="documentos">${Icons.lock}<span>Documentos</span><span class="vol-tab-count">${docsSubidos}/2</span></button>
+          <button type="button" class="tab-btn vol-tab" role="tab" id="${tabBase}-tab-actividad" aria-controls="${tabBase}-panel-actividad" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="actividad">${Icons.activity}<span>Actividad</span>${actividades.length ? `<span class="vol-tab-count">${actividades.length}</span>` : ''}</button>
+        </div>
+        <div class="tab-panel" id="${tabBase}-panel-datos" role="tabpanel" aria-labelledby="${tabBase}-tab-datos" data-tab-panel="datos">
+          <div class="vol-grid">
+            <section class="vol-card">
+              <header class="vol-card-head"><span class="vol-card-icon" aria-hidden="true">${Icons.user}</span><div class="vol-card-head-text"><h3>Datos personales</h3><p>Contacto e identificación.</p></div></header>
+              <dl class="vol-data">
+                ${this._voluntarioDatoHtml('Email', contactoEmail)}
+                ${this._voluntarioDatoHtml('Teléfono', contactoTelefono)}
+                ${this._voluntarioDatoHtml('DNI/NIE', this._esc(v.dni_nie || ''))}
+                ${this._voluntarioDatoHtml('Fecha de nacimiento', v.fecha_nacimiento ? this._esc(this._fmtFecha(v.fecha_nacimiento)) : '')}
+                ${this._voluntarioDatoHtml('Localidad', this._esc(v.localidad || ''))}
+                ${this._voluntarioDatoHtml('Dirección postal', this._esc(v.direccion_postal || ''), { wide: true })}
+              </dl>
+            </section>
+            <section class="vol-card">
+              <header class="vol-card-head"><span class="vol-card-icon" aria-hidden="true">${Icons.heart}</span><div class="vol-card-head-text"><h3>Voluntariado</h3><p>Sección, disponibilidad, tareas y consentimiento.</p></div></header>
+              <dl class="vol-data">
+                ${this._voluntarioDatoHtml('Sección asignada', this._esc(v.seccion_asignada || ''))}
+                ${this._voluntarioDatoHtml('Área de actividad', this._esc(v.area_actividad || ''))}
+                ${this._voluntarioDatoHtml('Disponibilidad', this._esc(v.disponibilidad_horaria || ''))}
+                ${this._voluntarioDatoHtml('Tipo de disponibilidad', this._esc(tipoDispTxt))}
+                ${this._voluntarioDatoHtml('Interés en eventos', this._esc(v.interes_evento_texto || ''))}
+                ${this._voluntarioDatoHtml('Actividades', v.descripcion_actividades ? this._esc(v.descripcion_actividades).replace(/\n/g, '<br>') : '', { wide: true })}
+                ${this._voluntarioDatoHtml('Consentimiento de privacidad', this._esc(v.consentimiento_privacidad || ''), { wide: true })}
+              </dl>
+            </section>
+            <section class="vol-card">
+              <header class="vol-card-head"><span class="vol-card-icon" aria-hidden="true">${Icons.clipboard}</span><div class="vol-card-head-text"><h3>Alta y seguimiento</h3><p>Fechas, estado y trazabilidad del proceso.</p></div></header>
+              <dl class="vol-data">
+                ${this._voluntarioDatoHtml('Estado', `<span class="estado-badge voluntario-estado ${info.cls}">${this._esc(info.label)}</span>`)}
+                ${this._voluntarioDatoHtml('Origen del alta', this._esc(origenTxt))}
+                ${this._voluntarioDatoHtml('Fecha de solicitud', v.fecha_solicitud ? this._esc(this._fmtFecha(v.fecha_solicitud)) : '')}
+                ${this._voluntarioDatoHtml('Fecha de alta', v.fecha_alta ? this._esc(this._fmtFecha(v.fecha_alta)) : '')}
+                ${this._voluntarioDatoHtml('Curso completado', v.curso_completado_en ? this._esc(this._fmtFecha(v.curso_completado_en)) : '')}
+                ${this._voluntarioDatoHtml('Compromiso validado', v.compromiso_validado_en ? this._esc(this._fmtFecha(v.compromiso_validado_en)) : '')}
+                ${this._voluntarioDatoHtml('Enlace actual', this._esc(enlaceFase), { wide: true })}
+                ${this._voluntarioDatoHtml('Versión de formación', this._esc(v.version_formacion || ''))}
+                ${this._voluntarioDatoHtml('IP de aceptación', v.ip_aceptacion ? `${this._esc(v.ip_aceptacion)} <span class="vol-dato-note">(best-effort, no verificación)</span>` : '')}
+                ${this._voluntarioDatoHtml('Navegador', this._esc(v.user_agent_aceptacion || ''), { wide: true })}
+                ${v.fecha_baja || v.motivo_baja ? this._voluntarioDatoHtml('Fecha de baja', v.fecha_baja ? this._esc(this._fmtFecha(v.fecha_baja)) : '') : ''}
+                ${v.motivo_baja ? this._voluntarioDatoHtml('Motivo de baja', this._esc(v.motivo_baja), { wide: true }) : ''}
+              </dl>
+            </section>
+            <section class="vol-card">
+              <header class="vol-card-head"><span class="vol-card-icon" aria-hidden="true">${Icons.pencil}</span><div class="vol-card-head-text"><h3>Notas internas</h3><p>Solo visible para el equipo.</p></div></header>
+              <p class="vol-notas">${v.notas ? this._esc(v.notas).replace(/\n/g, '<br>') : '<span class="vol-vacio">Sin notas internas.</span>'}</p>
+            </section>
+          </div>
+        </div>
+        <div class="tab-panel" id="${tabBase}-panel-documentos" role="tabpanel" aria-labelledby="${tabBase}-tab-documentos" data-tab-panel="documentos" hidden>
+          <div class="vol-docs-head">
+            <div><h2>Documentación del alta</h2><p>El curso se valida antes del compromiso. Los documentos se conservan en la ficha.</p></div>
+            <span class="vol-docs-count">${docsSubidos} de 2 subidos</span>
+          </div>
+          <div class="vol-docs">${docFormacion}${docCompromiso}</div>
+        </div>
+        <div class="tab-panel" id="${tabBase}-panel-actividad" role="tabpanel" aria-labelledby="${tabBase}-tab-actividad" data-tab-panel="actividad" hidden>
+          ${this._eventosPanelHtml(actividadesHtml, actividades.length)}
+          ${this._voluntarioCarnetHtml(v)}
+          ${enlaceSesion}
         </div>
       </div>
-      ${this._voluntarioFasesHtml(v.estado)}
-      <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
-        <button type="button" class="tab-btn active" role="tab" id="voluntario-tab-datos" aria-controls="voluntario-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">Datos</button>
-        <button type="button" class="tab-btn" role="tab" id="voluntario-tab-actividad" aria-controls="voluntario-panel-actividad" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="actividad">Actividad</button>
-      </div>
-      <div class="tab-panel" id="voluntario-panel-datos" role="tabpanel" aria-labelledby="voluntario-tab-datos" data-tab-panel="datos">
-      ${this._collapse('Documentación y alta legal', `<div class="detail-section detail-section--fields">
-        <div class="detail-field"><div class="detail-question">DNI/NIE</div><div class="detail-answer">${this._esc(v.dni_nie || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Fecha de nacimiento</div><div class="detail-answer">${v.fecha_nacimiento ? this._fmtFecha(v.fecha_nacimiento) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Localidad</div><div class="detail-answer">${this._esc(v.localidad || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Dirección postal</div><div class="detail-answer">${this._esc(v.direccion_postal || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Consentimiento de privacidad</div><div class="detail-answer">${this._esc(v.consentimiento_privacidad || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Versión de formación</div><div class="detail-answer">${this._esc(v.version_formacion || '—')}</div></div>
-        ${doc('formacion', 'Documento de curso firmado', v.file_id_doc_formacion, v.curso_doc_subido_at, v.curso_validado_at)}
-        ${doc('compromiso', 'Documento de compromiso firmado', v.file_id_doc_compromiso, v.compromiso_doc_subido_at, v.compromiso_validado_at)}
-        <div class="detail-field"><div class="detail-question">IP de aceptación</div><div class="detail-answer">${this._esc(v.ip_aceptacion || '—')}${v.ip_aceptacion ? ' <span style="color:var(--gray-400);font-size:.75rem">(best-effort, no verificación)</span>' : ''}</div></div>
-        <div class="detail-field"><div class="detail-question">Navegador</div><div class="detail-answer" style="font-size:.78rem">${this._esc(v.user_agent_aceptacion || '—')}</div></div>
-      </div>`)}
-      ${this._collapse('Solicitud y actividad', `<div class="detail-section detail-section--fields">
-        <div class="detail-field"><div class="detail-question">Sección asignada</div><div class="detail-answer">${this._esc(v.seccion_asignada || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Área de actividad</div><div class="detail-answer">${this._esc(v.area_actividad || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Disponibilidad</div><div class="detail-answer">${this._esc(v.disponibilidad_horaria || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Tipo de disponibilidad</div><div class="detail-answer">${this._esc(v.disponibilidad_tipo === 'evento_puntual' ? 'Eventos puntuales' : (v.disponibilidad_tipo === 'asociacion' ? 'Colaboración habitual' : '—'))}</div></div>
-        <div class="detail-field"><div class="detail-question">Interés en eventos</div><div class="detail-answer">${this._esc(v.interes_evento_texto || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Actividades</div><div class="detail-answer">${this._esc(v.descripcion_actividades || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Origen del alta</div><div class="detail-answer">${this._esc(v.origen_tipo === 'formulario' ? 'Formulario' : 'Manual')}</div></div>
-        <div class="detail-field"><div class="detail-question">Fecha de solicitud</div><div class="detail-answer">${v.fecha_solicitud ? this._fmtFecha(v.fecha_solicitud) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Fecha de alta</div><div class="detail-answer">${v.fecha_alta ? this._fmtFecha(v.fecha_alta) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Fecha de baja</div><div class="detail-answer">${v.fecha_baja ? this._fmtFecha(v.fecha_baja) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Motivo de baja</div><div class="detail-answer">${this._esc(v.motivo_baja || '—')}</div></div>
-        <div class="detail-field"><div class="detail-question">Curso completado</div><div class="detail-answer">${v.curso_completado_en ? this._fmtFecha(v.curso_completado_en) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Compromiso validado</div><div class="detail-answer">${v.compromiso_validado_en ? this._fmtFecha(v.compromiso_validado_en) : '—'}</div></div>
-        <div class="detail-field"><div class="detail-question">Enlace actual</div><div class="detail-answer">${this._esc(enlaceFase)}</div></div>
-        <div class="detail-field"><div class="detail-question">Notas</div><div class="detail-answer">${v.notas ? this._esc(v.notas).replace(/\n/g, '<br>') : '—'}</div></div>
-      </div>`)}
-      </div>
-      <div class="tab-panel" id="voluntario-panel-actividad" role="tabpanel" aria-labelledby="voluntario-tab-actividad" data-tab-panel="actividad" hidden>
-        ${this._eventosPanelHtml(actividadesHtml)}
-        ${this._voluntarioCarnetHtml(v)}
-        ${enlaceSesion}
-      </div>
-`, 'voluntario:' + id);
-    if (_volPrevTab) {
-      const _d = document.getElementById('page-' + _volPageId)?.querySelector('.page-detail-container');
-      this._setDetailTab(_d, _volPrevTab);
-    }
-    this._voluntarioRevisarDocumentos(v);
+`, 'voluntario:' + id, _volToolbar);
+    if (_volPrevTab) this._setDetailTab(_volDetail, _volPrevTab);
+    this._voluntarioRevisarDocumentos(v, _volDetail);
   },
 
   async refreshVoluntarioFicha(id) {
@@ -17912,14 +19358,14 @@ const Dashboard = {
   },
 
   /** Revisa los PDF ya guardados y avisa si son pequeños o no son válidos. */
-  async _voluntarioRevisarDocumentos(v) {
-    if (typeof document === 'undefined') return;
+  async _voluntarioRevisarDocumentos(v, detail) {
+    if (!detail) return;
     const docs = [
       { tipo: 'formacion', fileId: v.file_id_doc_formacion },
       { tipo: 'compromiso', fileId: v.file_id_doc_compromiso }
     ].filter(d => d.fileId);
     await Promise.all(docs.map(async d => {
-      const el = document.getElementById('voluntario-doc-aviso-' + d.tipo);
+      const el = [...detail.querySelectorAll('[data-vol-doc-tipo]')].find(x => x.dataset.volDocTipo === d.tipo);
       if (!el || el.getAttribute('data-vol-doc-id') !== String(v.id)) return;
       try {
         const res = await API.getDocumentoArchivoInfo('voluntario', v.id, d.tipo);
@@ -19095,12 +20541,15 @@ const Dashboard = {
       acciones.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="descargarCarnetVoluntario" data-arg0="${this._esc(v.id)}">${Icons.download} Descargar PNG</button>`);
       if (activo) acciones.push(`<button type="button" class="btn btn-primary btn-sm" data-action="enviarCarnetVoluntario" data-arg0="${this._esc(v.id)}">${Icons.mail} ${v.carnet_enviado_email_en ? 'Reenviar' : 'Enviar'} por email</button>`);
     }
-    return `<div class="detail-section"><div class="detail-section-title">Carnet de voluntario/a</div>
-      <div class="detail-field"><div class="detail-question">ID del carnet</div><div class="detail-answer" style="font-family:monospace;font-size:13px">${this._esc(id)}</div></div>
-      <div class="detail-field"><div class="detail-question">Emitido</div><div class="detail-answer">${this._esc(emitido)}</div></div>
-      <div class="detail-field"><div class="detail-question">Ultimo envio por email</div><div class="detail-answer">${this._esc(enviado)}</div></div>
-      <div class="detail-actions-wrap" style="margin-top:8px">${acciones.join('')}</div>
-    </div>`;
+    return `<section class="vol-card vol-card--carnet">
+      <header class="vol-card-head"><span class="vol-card-icon" aria-hidden="true">${Icons.heart}</span><div class="vol-card-head-text"><h3>Carnet de voluntario/a</h3><p>Identificación para eventos y actividades.</p></div></header>
+      <div class="vol-carnet-id"><span class="vol-carnet-id-label">ID del carnet</span><code>${this._esc(id)}</code></div>
+      <dl class="vol-data">
+        ${this._voluntarioDatoHtml('Emitido', this._esc(emitido))}
+        ${this._voluntarioDatoHtml('Último envío por email', this._esc(enviado))}
+      </dl>
+      ${acciones.length ? `<div class="vol-card-actions">${acciones.join('')}</div>` : ''}
+    </section>`;
   },
 
   // ==================== LECTOR QR DE CARNETS ====================

@@ -484,6 +484,12 @@ const API = {
     return this._post('upload-foto-animal', body);
   },
 
+  // Borra de Drive la foto anterior al cambiar la portada del animal.
+  async deleteFotoAnimal(fileId) {
+    if (!fileId) return { ok: true };
+    return this._post('delete-foto-animal', { file_id: String(fileId) });
+  },
+
   // Documentos a Drive
   async getDocumentos() { return this._get('documentos'); },
   async createDocumento(data) { return this._post('documentos', data); },
