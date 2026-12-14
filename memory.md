@@ -1606,3 +1606,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Si la ficha no tiene nada:** «La ficha del animal no tiene ni portada ni fotos. Sube aquí las imágenes que quieras publicar».
 - **Comprobado en producción (`gn-encuestas-v909`)** con publicaciones temporales en borrador, borradas al terminar: Turba → progreso 1…7 de 7, 65 s, 7 tarjetas, aviso «Se copiaron 7 fotos… con la portada»; Almo (galería = portada) → «Se copió 1 foto… la portada. La ficha no tiene galería propia…». Ficheros y publicaciones de prueba borrados, sin errores de consola. Capturas `test-results/modal-publicacion/progreso-siete-fotos.jpg` y `progreso-solo-portada.jpg`; registro en `test-results/prueba-progreso-copia.log`.
 - **Commits:** `aded6b0` (v909).
+
+## 2026-12-14 — Fila «Origen» en el perfil de la publicación
+
+- **Origen del cambio:** la fila «Origen» (Ayuntamiento de Irun / Propios) estaba sin guardar en `src/js/web.js` y entró en el commit `aded6b0`; se desplegó con la v909.
+- **Revisión:** aparece dos veces y es coherente: en «Se rellena solo» (`/animales/<slug>` + Origen) y como tarjeta del «Perfil público», junto a especie, edad, sexo, raza y estado web. No altera los avisos de datos que faltan (solo miran las tres primeras).
+- **Texto:** «Propios» se cambió a «Propio de la protectora», que se entiende mejor. Commit `d7e6d96` (v910).
+- **Comprobado en producción (`gn-encuestas-v910`)** con JUNIOR (Ayuntamiento) y Almo (propio): los dos textos salen bien en el modal, sin errores de consola y sin desbordes a 390 px (documento 390, caja 302, tarjeta 147). Capturas en `test-results/origen-perfil/`.
