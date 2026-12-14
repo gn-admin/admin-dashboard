@@ -11278,6 +11278,7 @@ html[data-theme="dark"] .web-evento-aviso[data-estado="error"] { color: #fca5a5;
 .web-heredado-foto { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; }
 /* Perfil público de la ficha web: lo que usan la web y sus filtros. */
 .web-perfil-web { margin: 0 0 12px; }
+.web-perfil-campos { margin-top: 14px; }
 .web-perfil-titulo { margin: 0 0 6px; font-size: var(--text-xs, 0.75rem); font-weight: 700; color: var(--gray-600, #4b5563); text-transform: uppercase; letter-spacing: .03em; }
 .web-perfil-lista { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .web-perfil-lista li {
