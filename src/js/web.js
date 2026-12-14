@@ -2856,7 +2856,7 @@ const Web = {
       ${this._extraMediaSeccionHtml('web', documents, icons, carpetaFicha, d.id)}
 
       <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.paw} Ficha pública del animal</h3>
+          <h3 class="detail-section-title">${Icons.paw} Perfil en la web</h3>
           <p class="web-nota">Esto es lo que usa la web para el perfil y los filtros. Se rellena desde la ficha interna del animal; aquí solo cambias el tamaño y la ciudad si hace falta.</p>
           <div class="web-perfil-web">
             <p class="web-perfil-titulo">Perfil público${esAyto ? ' · Ayuntamiento de Irun' : ''}</p>
