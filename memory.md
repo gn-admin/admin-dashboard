@@ -1538,3 +1538,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Estados vacíos:** si no hay activos pero sí cancelados, la tarjeta principal dice «Sin inscripciones activas» y remite a la de abajo.
 - **Verificación en producción (`gn-encuestas-v893`):** con tres filas simuladas (inscrito, asistió y cancelado) y la API interceptada: a 1440, 820 y 390 px la tabla principal tiene 2 filas y la tarjeta «Cancelados (1)» tiene 1; subtítulo «2 activos · 1 cancelado»; sin desbordes ni errores de consola. `auditar:ui` en verde (`auditoria-prod12.log`). Capturas en `test-results/revision6/`.
 - **Despliegue:** commit `cd30df4`.
+
+## 2026-12-14 — Edición de la ficha con etiquetas
+
+- **Datos fijos:** en una ficha del cuestionario, los datos personales (nombre, email, teléfono, DNI, nacimiento, localidad, dirección y CP) se muestran como texto (`.vol-form-ro`), no como inputs de solo lectura. Ya no se usa `readonly` en ese formulario.
+- **Campos editables:** sección asignada, área de actividad, disponibilidad horaria, descripción de actividades y notas internas. La descripción deja de ser de solo lectura.
+- **Etiquetas:** sección, área y disponibilidad aceptan varios valores. Se añade al escribir una coma o Intro, se quitan con la × (24 px) o Retroceso con el campo vacío. Cada campo lleva su ayuda («Escribe un valor y pulsa coma (,) o Intro…»). El valor real viaja en un input oculto con los valores separados por coma, así que se sigue guardando en la misma columna.
+- **Backend local (`apps-script/Voluntarios.gs`, pendiente de subir):** `soloGestion` de las fichas del formulario pasa a `notas`, `seccion_asignada`, `area_actividad`, `disponibilidad_horaria` y `descripcion_actividades`. Sin subirlo, producción ignora disponibilidad y descripción al guardar.
+- **Verificación:** `voluntarios-backend` 85/85 y frontend 54/57 (los 3 fallos de base). En producción (`gn-encuestas-v896`), con la API de escritura interceptada: sin inputs personales, 8 datos como texto, etiquetas iniciales cargadas, coma añade, × quita, y el guardado envía solo los 5 campos de gestión con la disponibilidad intacta; 390 y 1440 sin desbordes ni errores. `auditar:ui` en verde (`auditoria-prod13.log`). Capturas en `test-results/revision7/`.
+- **Despliegue:** commits `d92547e`, `078028d` y `6bdcbf8` (los dos últimos corrigen la carga de valores y la × de las etiquetas guardadas).
