@@ -1531,3 +1531,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Backend local:** la transición `cancelado → inscrito` ya existía en `apps-script/VoluntarioActividades.gs`; no hay cambio nuevo de `.gs`, pero sigue pendiente subir el lote que incluye `asistio → cancelado`.
 - **Verificación:** 21/21 de actividades y 2 pruebas nuevas de frontend en verde (53 con los 3 fallos de base); `auditar:ui` en verde (`auditoria-prod11.log`). En producción (`gn-encuestas-v892`) con una fila cancelada simulada y la API de escritura interceptada: el botón aparece en las dos fichas, el modal es el común, confirmar envía `inscrito` y muestra el aviso; sin errores de consola. Capturas en `test-results/revision5/`.
 - **Despliegue:** commit `5ec71e8`.
+
+## 2026-12-14 — Cancelados aparte en la pestaña Asistencia
+
+- **Cambio:** la tabla «Preinscripciones y asistencia» solo lista inscritos y asistentes. Los registros `cancelado` pasan a una tarjeta propia, «Cancelados (N)», debajo, con el botón «Inscribir de nuevo». El subtítulo de la tarjeta principal resume «N activos · M cancelados».
+- **Estados vacíos:** si no hay activos pero sí cancelados, la tarjeta principal dice «Sin inscripciones activas» y remite a la de abajo.
+- **Verificación en producción (`gn-encuestas-v893`):** con tres filas simuladas (inscrito, asistió y cancelado) y la API interceptada: a 1440, 820 y 390 px la tabla principal tiene 2 filas y la tarjeta «Cancelados (1)» tiene 1; subtítulo «2 activos · 1 cancelado»; sin desbordes ni errores de consola. `auditar:ui` en verde (`auditoria-prod12.log`). Capturas en `test-results/revision6/`.
+- **Despliegue:** commit `cd30df4`.
