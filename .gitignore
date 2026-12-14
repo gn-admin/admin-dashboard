@@ -116,3 +116,5 @@ scripts/*
 !tests/encuesta-pdf.test.js
 # Ficha de adopción: fases fuera de las pestañas y resumen unificado.
 !tests/adopcion-ficha.test.js
+# Inicio: el embudo no cuenta el censo de animales adoptados.
+!tests/dashboard-embudo.test.js

@@ -14411,7 +14411,9 @@ body::before { display: none; }
 .dash-spark-svg { max-width: 100%; height: 26px; }
 
 /* --- Paneles del dashboard --- */
-.dash-grid { gap: 20px; }
+/* Cada panel mide lo que su contenido: sin huecos blancos cuando un panel de
+   la misma fila es más alto. */
+.dash-grid { gap: 20px; align-items: start; }
 .dash-panel {
   border: 1px solid var(--ui-border);
   border-radius: 14px;
@@ -14473,6 +14475,76 @@ body::before { display: none; }
 }
 .dash-donut-value { font-size: 22px; font-weight: 700; }
 .dash-donut-label { font-size: 11px; }
+
+/* --- Embudo de adopción: barras ordenadas --- */
+.dash-funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 20px 20px;
+}
+.dash-funnel-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.dash-funnel-total-value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--ui-ink);
+  font-variant-numeric: tabular-nums;
+}
+.dash-funnel-total-label {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.dash-funnel-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-funnel-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 10px;
+}
+.dash-funnel-label {
+  font-size: 12px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dash-funnel-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+.dash-funnel-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.dash-funnel-count {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ui-ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .dash-funnel { gap: 14px; padding: 16px 14px 18px; }
+  .dash-funnel-row { grid-template-columns: 80px minmax(0, 1fr) 30px; gap: 8px; }
+  .dash-funnel-label { font-size: 11.5px; }
+  .dash-funnel-total-value { font-size: 1.65rem; }
+}
 .dash-legend { gap: 10px; }
 .dash-legend-item { font-size: 12px; }
 .dash-action {
@@ -14909,6 +14981,8 @@ body::before { display: none; }
 
 @media (max-width: 359px) {
   .animal-card-img { height: 96px; }
+  /* Tres botones no caben en una fila y el texto se recortaba. */
+  .dash-hero-btn { flex: 1 1 calc(50% - 3px); }
 }
 
 /* --- Tema oscuro: conservar superficies y contraste --- */

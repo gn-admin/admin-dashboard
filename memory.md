@@ -4,6 +4,15 @@
 > Última actualización: 2026-12-14. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Inicio: embudo de adopción y repaso visual
+
+- **«Adoptados» ya no cuenta el censo:** el embudo sumaba todos los animales con `estado = adoptado` (incluidos los importados ya adoptados, sin proceso) y la cifra salía inflada. Ahora cuenta casos de adopción cerrados como `finalizada` (`_adopcionesFinalizadas` y `_fechaCierreAdopcion`). El total se etiqueta «casos en el embudo»: solicitudes activas más adopciones cerradas.
+- **«Adopciones este mes»:** usa la fecha de cierre del caso finalizado, no la del contrato; un contrato enviado sin firmar ya no suma. El indicador de carga también mira `adopciones`, no `contratos`, así que muestra «—» hasta que llegan los casos y no un 0 falso (inicio y panel de coordinación).
+- **Nueva vista del embudo:** barras horizontales por etapa, con el total arriba y el enlace «Ver adopciones», en lugar del donut. Se lee mejor en tablet y móvil.
+- **Repaso visual:** los paneles no se estiran a la altura del más alto de la fila (`align-items: start`); a 320 px los botones del hero pasan a dos por fila para que el texto no se recorte.
+- **Repaso del mismo cambio:** se quita el enlace «Ver adopciones» del embudo (el KPI ya lleva a adopciones), el contenedor de esqueletos deja de usar la clase del donut, el total sale de las propias etapas y se borra `_funnelAdopcion`, que nadie llamaba. El carril de la barra usa el token `--surface-muted`, sin regla oscura aparte ni ancho mínimo.
+- **Verificación:** `npm test` **263/263**; capturas a 1440, 834, 390 y 320 px y en tema oscuro, sin desbordamiento horizontal ni etiquetas recortadas. `CACHE_NAME`: **v863**.
+
 ## 2026-12-14 — Ficha de encuesta: tres pestañas y candidaturas en Datos personales
 
 - **Pestañas:** la ficha de una solicitud pasa de Respuestas/Candidaturas/Notas a **Datos personales / Cuestionarios / Notas**. Las secciones cuyo título empieza por «Datos» (personales y del animal) van a la primera; el resto del formulario, a Cuestionarios.

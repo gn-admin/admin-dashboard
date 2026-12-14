@@ -3709,9 +3709,10 @@ const Dashboard = {
     if (puede('almacen')) pedir('inventario');
     if (puede('socios')) pedir('socios');
     if (puede('voluntarios')) pedir('voluntarios', 'blacklist');
-    // `contratos` alimenta el KPI «Adopciones mes»; `seguimientos` alimenta los
-    // avisos de pruebas y seguimiento post-adopción. `candidaturas` solo lo usan
-    // las páginas de adopciones, así que se carga al abrirlas.
+    // `adopciones` alimenta el KPI «Adopciones este mes» (casos cerrados) y el
+    // embudo; `seguimientos` alimenta los avisos de pruebas y seguimiento
+    // post-adopción. `candidaturas` solo lo usan las páginas de adopciones, así
+    // que se carga al abrirlas.
     if (puede('adopciones')) pedir('contratos', 'adopciones', 'seguimientos');
     if (puede('acogidas') || puede('acogidas-activas')) pedir('acogidas');
     if (puede('actividad')) pedir('actividad');
@@ -3757,7 +3758,7 @@ const Dashboard = {
     const listoAnimales = this._dashListo('animales');
     const listoFamilias = this._dashListo('familias');
     const listoRecordatorios = this._dashListo('recordatorios');
-    const listoContratos = this._dashListo('contratos');
+    const listoAdopciones = this._dashListo('adopciones');
     const listoApadrinamientos = this._dashListo('apadrinamientos');
     const listoSocios = this._dashListo('socios');
     const listoVoluntarios = this._dashListo('voluntarios');
@@ -3772,7 +3773,9 @@ const Dashboard = {
     const apadActivos = (this.apadrinamientos || []).filter(p => this._apadrinamientoActivo(p));
     const apadEuros = this._totalAportes(this.apadrinamientos);
     const solNuevas = this._cuentaMes(activas, r => r.fecha_creacion);
-    const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
+    // El mes de una adopción es el del cierre del caso, no el del contrato:
+    // un contrato enviado sin firmar no es todavía una adopción.
+    const adopMes = this._cuentaMes(this._adopcionesFinalizadas(), p => this._fechaCierreAdopcion(p));
     const donMes = this._sumaMes(this.donaciones, d => d.fecha, d => d.importe);
     const gastoMes = this._sumaMes(this.gastos, g => g.fecha, g => g.importe);
     const balance = donMes.cur - gastoMes.cur;
@@ -3797,7 +3800,6 @@ const Dashboard = {
     const serie = showEncuestas ? this._serieSolicitudes() : [];
     const totalSerie = serie.reduce((a, b) => a + b.count, 0);
     const stages = (showEncuestas || showAdopciones) ? this._funnelStages() : [];
-    const totalEmbudo = stages.reduce((a, s) => a + s[1], 0);
     const dSol = this._deltaInfo(solNuevas.cur, solNuevas.prev);
     const dAdop = this._deltaInfo(adopMes.cur, adopMes.prev);
     const euro = n => this._eur(n);
@@ -3814,7 +3816,7 @@ const Dashboard = {
     if (isAdmin) {
       heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsVencidos}">${this._dashVal(listoRecordatorios, vencidos)}</span><span class="dash-hero-stat-label">Vencidos</span></div>`);
     } else if (isCoord) {
-      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoContratos, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`);
+      heroStats.push(`<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAdopciones, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`);
     }
     if (!heroStats.length) {
       const activos = (this.animales || []).filter(a => a && a.estado !== 'baja').length;
@@ -3849,9 +3851,9 @@ const Dashboard = {
     if (showAdopciones) {
       kpis.push(`<button type="button" class="dash-kpi" data-action="goHash" data-arg0="adopciones">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.checkCircle}</span><span class="dash-delta ${dAdop.cls}">${dAdop.text}</span></span>
-          <span class="dash-kpi-value">${this._dashVal(listoContratos, adopMes.cur)}</span>
+          <span class="dash-kpi-value">${this._dashVal(listoAdopciones, adopMes.cur)}</span>
           <span class="dash-kpi-label">Adopciones este mes</span>
-          <span class="dash-kpi-foot">${listoContratos ? adopMes.prev + ' el mes pasado' : '—'}</span>
+          <span class="dash-kpi-foot">${listoAdopciones ? adopMes.prev + ' el mes pasado' : '—'}</span>
         </button>`);
     }
     if (showSocios) {
@@ -3884,6 +3886,7 @@ const Dashboard = {
 
     const showChart = showEncuestas;
     const showFunnel = showEncuestas || showAdopciones;
+    const funnelCargando = encuestasCargando || (showAdopciones && !listoAdopciones);
     const showRecent = showEncuestas;
     const showActionPanel = showEncuestas || showReportes || showActividad || vencidos > 0;
     const hoyResumen = showEncuestas ? (pendientes + vencidos + enProceso) : vencidos;
@@ -3918,20 +3921,10 @@ const Dashboard = {
           <header class="dash-panel-head">
             <div>
               <h3 class="dash-panel-title">Embudo de adopción</h3>
-              <p class="dash-panel-sub">Estado de los procesos</p>
+              <p class="dash-panel-sub">Solicitudes activas y adopciones cerradas</p>
             </div>
           </header>
-          ${encuestasCargando ? `<div class="dash-donut-wrap">${this._homeSkelRows(3)}</div>` : `<div class="dash-donut-wrap">
-            <div class="dash-donut" style="background:${this._donaGradiente(stages)}" role="img" aria-label="Distribución de procesos">
-              <div class="dash-donut-hole">
-                <span class="dash-donut-value">${totalEmbudo}</span>
-                <span class="dash-donut-label">procesos</span>
-              </div>
-            </div>
-            <ul class="dash-legend">
-              ${stages.map(([label, n, color]) => `<li class="dash-legend-item"><span class="dash-legend-dot" style="background:${color}"></span><span class="dash-legend-label">${label}</span><span class="dash-legend-value">${n}</span></li>`).join('')}
-            </ul>
-          </div>`}
+          ${funnelCargando ? `<div class="dash-funnel">${this._homeSkelRows(3)}</div>` : this._funnelHtml(stages)}
         </section>` : ''}
 
         ${showActionPanel ? `<section class="dash-panel dash-panel--wide" id="accion-card">
@@ -4124,12 +4117,12 @@ const Dashboard = {
     const familiasLibres = (this.familias || []).filter(f => f.capacidad === 'Libre').length;
     const tareas = (this.recordatorios || []).filter(r => !r.hecho);
     const vencidos = tareas.filter(r => (this._diasHasta(r.fecha) ?? 99) < 0).length;
-    const adopMes = this._cuentaMes(this._contratosAdopcion(), c => c.fecha);
+    const adopMes = this._cuentaMes(this._adopcionesFinalizadas(), p => this._fechaCierreAdopcion(p));
     const encuestasCargando = this._encuestasDelHomePendientes();
     const listoAnimales = this._dashListo('animales');
     const listoFamilias = this._dashListo('familias');
     const listoRecordatorios = this._dashListo('recordatorios');
-    const listoContratos = this._dashListo('contratos');
+    const listoAdopciones = this._dashListo('adopciones');
     const prioridad = [...animales.filter(a => this._esPrioritario(a)), ...enAcogida];
     const clsPendientes = !encuestasCargando && pendientes ? ' dash-hero-stat-value--alert' : '';
     const clsVencidos = listoRecordatorios && vencidos ? ' dash-hero-stat-value--alert' : '';
@@ -4142,7 +4135,7 @@ const Dashboard = {
       stats: [
         `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsPendientes}">${this._dashVal(!encuestasCargando, pendientes)}</span><span class="dash-hero-stat-label">Pendientes</span></div>`,
         `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAnimales, enAcogida.length)}</span><span class="dash-hero-stat-label">En acogida</span></div>`,
-        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoContratos, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`,
+        `<div class="dash-hero-stat"><span class="dash-hero-stat-value">${this._dashVal(listoAdopciones, adopMes.cur)}</span><span class="dash-hero-stat-label">Adopciones mes</span></div>`,
         `<div class="dash-hero-stat"><span class="dash-hero-stat-value${clsVencidos}">${this._dashVal(listoRecordatorios, vencidos)}</span><span class="dash-hero-stat-label">Vencidos</span></div>`
       ],
       actions: [
@@ -4153,7 +4146,7 @@ const Dashboard = {
       kpis: [
         this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Solicitudes pendientes', !encuestasCargando ? `${enProceso} en proceso` : '—', !encuestasCargando),
         this._homeKpi('acogidas-activas', Icons.home, 'blue', enAcogida.length, 'Animales en acogida', `${this._dashVal(listoFamilias, familiasLibres)} familias libres`, listoAnimales),
-        this._homeKpi('adopciones', Icons.checkCircle, 'green', adopMes.cur, 'Adopciones este mes', listoContratos ? `${adopMes.prev} el mes pasado` : '—', listoContratos),
+        this._homeKpi('adopciones', Icons.checkCircle, 'green', adopMes.cur, 'Adopciones este mes', listoAdopciones ? `${adopMes.prev} el mes pasado` : '—', listoAdopciones),
         this._homeKpi('actividad', Icons.alertTriangle, vencidos ? 'orange' : 'green', vencidos, 'Tareas vencidas', listoRecordatorios ? `${tareas.length} ${tareas.length === 1 ? 'abierta' : 'abiertas'}` : '—', listoRecordatorios)
       ],
       panels: [
@@ -4500,7 +4493,22 @@ const Dashboard = {
     if (tip) tip.classList.remove('is-visible');
   },
 
-  // Etapas del embudo (compartidas por el donut y por _funnelAdopcion).
+  // Casos de adopción cerrados como adoptados. No se cuenta `animales.estado`:
+  // incluye animales importados ya adoptados, sin proceso, y engordaba la cifra.
+  _adopcionesFinalizadas() {
+    return (Array.isArray(this.adopciones) ? this.adopciones : [])
+      .filter(p => p && p.desenlace === 'finalizada');
+  },
+
+  // Un caso antiguo puede no tener `fecha_cierre`; el fin de fase o el alta
+  // sirven de respaldo para no dejarlo fuera del mes.
+  _fechaCierreAdopcion(p) {
+    return (p && (p.fecha_cierre || p.fin || p.fecha)) || '';
+  },
+
+  // Etapas del embudo del inicio. Las tres primeras son solicitudes activas por
+  // estado; «Adoptados» son casos cerrados como finalizados, no el censo de
+  // animales adoptados.
   _funnelStages() {
     const acts = Object.entries(this.responses || {}).filter(([k]) => k !== 'voluntariado-solicitud').flatMap(([,v]) => v || []).filter(r => { const e = this.getEstado(r.id, r._surveyId); return e !== 'descartada' && e !== 'finalizada'; });
     const st = (e) => acts.filter(r => this.getEstado(r.id, r._surveyId) === e).length;
@@ -4508,8 +4516,31 @@ const Dashboard = {
       ['Pendientes', st('pendiente'), '#9aa0a6'],
       ['En proceso', st('en_proceso'), '#3498db'],
       ['Aprobadas', st('aprobada'), '#1FC95B'],
-      ['Adoptados', (this.animales || []).filter(a => a.estado === 'adoptado').length, '#0A431E']
+      ['Adoptados', this._adopcionesFinalizadas().length, '#0A431E']
     ];
+  },
+
+  // Embudo en barras horizontales: el orden de las etapas se lee de un vistazo
+  // y la barra más larga marca el punto de partida. Sustituye al donut en el
+  // inicio, donde importa el avance y no el reparto circular.
+  _funnelHtml(stages) {
+    const list = stages || [];
+    const total = list.reduce((a, s) => a + (Number(s[1]) || 0), 0);
+    if (!total) return `<div class="dash-action-empty">Todavía no hay procesos de adopción.</div>`;
+    const max = Math.max(...list.map(s => Number(s[1]) || 0), 1);
+    return `<div class="dash-funnel">
+      <div class="dash-funnel-total"><span class="dash-funnel-total-value">${total}</span><span class="dash-funnel-total-label">casos en el embudo</span></div>
+      <ol class="dash-funnel-list">
+        ${list.map(([label, n, color]) => {
+          const pct = Math.round((Number(n) || 0) / max * 100);
+          return `<li class="dash-funnel-row">
+            <span class="dash-funnel-label">${this._esc(label)}</span>
+            <span class="dash-funnel-track"><span class="dash-funnel-bar" style="width:${pct}%;background:${color}"></span></span>
+            <span class="dash-funnel-count">${Number(n) || 0}</span>
+          </li>`;
+        }).join('')}
+      </ol>
+    </div>`;
   },
 
   // conic-gradient con los tramos del embudo (sin dependencias).
@@ -4788,12 +4819,6 @@ const Dashboard = {
         <div style="flex:1;background:var(--gray-100);border-radius:6px;height:22px;overflow:hidden"><div style="width:${Math.max(r.n ? 4 : 0, Math.round((r.n||0)/max*100))}%;background:${r.color || 'var(--primary)'};height:100%;border-radius:6px;transition:width .3s"></div></div>
         <div style="width:34px;text-align:right;font-weight:800;color:var(--gray-800)">${r.n || 0}</div>
       </div>`).join('')}</div>`;
-  },
-
-  _funnelAdopcion() {
-    const stages = this._funnelStages();
-    const max = Math.max(...stages.map(s => s[1]), 1);
-    return stages.map(([label, n, color]) => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div style="width:92px;font-size:.78rem;color:var(--gray-600)">${label}</div><div style="flex:1;background:var(--gray-100);border-radius:6px;height:22px"><div style="width:${Math.round(n / max * 100)}%;background:${color};height:100%;border-radius:6px"></div></div><div style="width:34px;text-align:right;font-weight:800">${n}</div></div>`).join('');
   },
 
   _diasEspera(fecha) {
