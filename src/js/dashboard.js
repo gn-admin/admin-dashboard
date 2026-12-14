@@ -19372,13 +19372,13 @@ const Dashboard = {
     const valor = (k) => (data && data[k]) || '';
     // Campos de lista: se escriben y se convierten en etiquetas al pulsar coma.
     const lista = (k) => String(valor(k)).split(',').map(t => t.trim()).filter(Boolean);
-    const badges = (campo) => lista(campo).map(t =>
+    const badges = (campo, clave) => lista(clave).map(t =>
       `<span class="tag-badge">${this._esc(t)}<button type="button" class="tag-badge-x" data-action="quitarTagVoluntario" data-arg0="${campo}" data-arg1="${this._esc(t)}" aria-label="Quitar ${this._esc(t)}" title="Quitar">×</button></span>`
     ).join('');
     const campoLista = (campo, clave, etiqueta, placeholder, ayuda) => `<div class="form-group">
       <label for="${campo}-texto">${etiqueta}</label>
       <div class="tag-input" data-tag-field="${campo}">
-        <div class="tag-list" data-tag-list>${badges(clave)}</div>
+        <div class="tag-list" data-tag-list>${badges(campo, clave)}</div>
         <input type="text" id="${campo}-texto" class="tag-input-text" data-tag-text data-input="onVoluntarioTagInput" placeholder="${placeholder}" autocomplete="off" aria-describedby="${campo}-ayuda">
       </div>
       <input type="hidden" id="${campo}" value="${this._esc(lista(clave).join(', '))}">
