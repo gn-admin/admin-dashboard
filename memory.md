@@ -1478,3 +1478,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Backend local:** `voluntariosSubirDocumentoGestor` admite `ACTIVO` para ambos tipos y conserva el estado. La reapertura del curso desde una fase posterior sigue siendo solo con «Pedir de nuevo», que reinicia el alta.
 - **Despliegue:** `admin-dashboard` `557dd36` y `main` `7c6f69b` subidos a `main`; GitHub Pages terminó en verde. El panel sirve `CACHE_NAME` `v812` y el alta referencia `alta-voluntariado.js?v=5`.
 - **E2E desplegado:** login, crear animal, editar animal y abrir publicación web pasan. Fallan «botón Guardar de publicación no visible» y tres respuestas 404 de consola; no hay evidencia de que vengan de este cambio. No se pudo probar la sustitución en `ACTIVO` contra producción porque el lote `.gs` no se ha desplegado.
+
+## 2026-12-14 — Cuestionario original en la ficha de voluntariado
+
+- **Botón:** la ficha de un alta creada desde el Form 1 (`origen_tipo: formulario` o `form1_response_id`) muestra «Ver cuestionario». Abre las respuestas originales con `_buildVoluntarioSolicitudSections`, la fecha de recepción y un aviso con los datos que la ficha no guardó (teléfono, fecha de nacimiento, localidad, domicilio, disponibilidad y motivación). Si la respuesta ya no se carga (anterior a la fecha de corte), explica el motivo.
+- **Fecha de nacimiento:** el input date de edición usa `_fechaDia`, así acepta `AAAA/MM/DD` y `DD/MM/AAAA` de la hoja además de ISO. Aprobar una solicitud también normaliza la fecha y la busca en `fecha_nacimiento` y `Fecha de Nacimiento`.
+- **Verificación:** `node --check` de `dashboard.js` y `sw.js`; `tests/voluntarios-frontend.test.js` 42/45 (los 3 fallos ya estaban en `HEAD`); el modal se pintó en un navegador headless con una respuesta simulada: título, fecha, respuestas y aviso correctos, sin errores de consola.
+- **Despliegue:** commit `6cd5288` en `main`. Producción sirve `gn-encuestas-v883` y `js/dashboard.js` con el botón. No se clickeó en producción con datos reales.
