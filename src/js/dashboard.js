@@ -19641,16 +19641,17 @@ const Dashboard = {
       ? `${faseActual === 'compromiso' ? 'Compromiso' : 'Curso'} · ${v.token_expira_en ? 'caduca el ' + this._esc(this._fmtFecha(v.token_expira_en)) : 'activo'}`
       : 'Sin enlace';
     const actividadesHtml = actividades.length
-      ? `<div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Evento / actividad</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead><tbody>${actividades.map(a => {
+      ? `<div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Evento / actividad</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${actividades.map(a => {
           const est = this._voluntarioActividadEstadoInfo(a.estado);
           const evId = String(a.publicacion_id || '');
+          const puedeQuitar = puedeEditar && a.tipo !== 'actividad_interna' && String(a.estado || '').toLowerCase() !== 'cancelado';
           const titulo = a.actividad_titulo || (a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento');
           // Si el evento se eliminó, el título queda como texto: la fila
           // conserva el nombre y la fecha aunque ya no exista el evento.
           const nombre = (evId && this._voluntarioEventoExiste(evId))
             ? `<button type="button" class="vol-link" data-action="viewVoluntarioEvento" data-arg0="${this._esc(evId)}">${this._esc(titulo)}</button>`
             : this._esc(titulo);
-          return `<tr><td data-label="Evento"><div class="vol-td-main">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td></tr>`;
+          return `<tr><td data-label="Evento"><div class="vol-td-main">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Acciones">${puedeQuitar ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(evId)}" data-arg2="${this._esc(v.nombre || '')}" data-arg3="${idEsc}" data-arg4="voluntario">${Icons.xCircle} Quitar</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>`
       : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos ni actividades</h3><p>Asigna a un evento o registra una actividad interna desde las acciones de la ficha.</p></div>`;
     const docsSubidos = [v.file_id_doc_formacion, v.file_id_doc_compromiso].filter(Boolean).length;
@@ -20214,11 +20215,14 @@ const Dashboard = {
     }
     const filas = actividades.map(a => {
       const est = this._voluntarioActividadEstadoInfo(a.estado);
-      const accionesAct = puedeEditar && a.estado === 'inscrito'
+      const estadoAct = String(a.estado || '').toLowerCase();
+      const esInterna = String(a.tipo || '').toLowerCase() === 'actividad_interna';
+      const puedeQuitar = puedeEditar && !esInterna && estadoAct !== 'cancelado';
+      const accionesAct = puedeEditar && (estadoAct === 'inscrito' || puedeQuitar)
         ? `<span class="personas-row-actions">
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="asistio">Marcar asistió</button>
-            <button type="button" class="btn btn-outline-danger btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="no_asistio">No asistió</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="cancelado">Cancelar</button>
+            ${estadoAct === 'inscrito' ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="asistio">Marcar asistió</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="no_asistio">No asistió</button>` : ''}
+            ${puedeQuitar ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="${this._esc(a.voluntario_nombre || '')}" data-arg3="${this._esc(a.voluntario_id || '')}" data-arg4="evento">${Icons.xCircle} Quitar</button>` : ''}
           </span>`
         : '';
       return `<tr><td data-label="Voluntario"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Sesión">${this._esc(etiquetaSesion(a))}</td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
@@ -20549,6 +20553,27 @@ const Dashboard = {
     this._voluntarioEventosLista = null;
     if (evId) await this.viewVoluntarioEvento(evId);
     this.showSnackbar('Actividad actualizada', 'success');
+  },
+
+  // Quitar a una persona de un evento. Pide confirmación y deja el registro
+  // como cancelado: la plaza cuenta como libre y el historial se conserva.
+  async quitarVoluntarioEvento(id, evId, nombre, voluntarioId, origen) {
+    const quien = String(nombre || '').trim();
+    const ok = await this._confirm(
+      (quien ? '¿Quitar a ' + quien + ' del evento?' : '¿Quitar a esta persona del evento?') +
+        ' La plaza queda libre y el registro se conserva como cancelado.',
+      'Quitar del evento', 'Quitar'
+    );
+    if (!ok) return;
+    try { await API.setVoluntarioActividadEstado(id, 'cancelado'); }
+    catch (err) { this._snackErr(err, 'No se pudo quitar del evento: ' + this._errMsg(err)); return; }
+    this._voluntarioEventosLista = null;
+    if (String(origen || '') === 'voluntario' && voluntarioId && this._byId(this.voluntarios, voluntarioId)) {
+      await this.viewVoluntario(voluntarioId);
+    } else if (evId) {
+      await this.viewVoluntarioEvento(evId);
+    }
+    this.showSnackbar('Voluntario quitado del evento', 'success');
   },
 
   async reactivarVoluntario(id) {

@@ -1493,3 +1493,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Botón en el formulario:** el aviso del formulario de edición lleva «Ver cuestionario» y abre las respuestas originales en el modal, sin cerrar la edición.
 - **Verificación:** `tests/voluntarios-backend.test.js` **85/85** (3 nuevas: mapa completo, bloqueo de edición y aviso); 3 pruebas nuevas de frontend en verde; `node --check`; formulario renderizado en headless (ficha del formulario con datos fijos y sección/notas editables; alta manual sin bloqueo), sin errores de consola.
 - **Despliegue:** commit `fa20896`; producción sirve `gn-encuestas-v884`. Los `.gs` siguen solo en local: hasta subirlos a Apps Script, producción no guardará los campos nuevos.
+
+## 2026-12-14 — Quitar a un voluntario de un evento
+
+- **Fichas:** el evento (pestaña Asistencia) y el voluntario (pestaña Actividad) muestran «Quitar» en cada registro de evento. Antes de aplicar, el modal común pide confirmación con el nombre de la persona y avisa de que la plaza queda libre.
+- **Qué guarda:** el registro pasa a `cancelado`; no se borra la fila y el historial se conserva. La plaza vuelve a contar como libre.
+- **Backend local (`apps-script/VoluntarioActividades.gs`, pendiente de subir):** se permite la transición `asistio → cancelado`. Desde `inscrito` y `no_asistio` la transición ya estaba permitida.
+- **Verificación:** 21/21 pruebas de `tests/voluntario-actividades.test.js`; 2 pruebas nuevas de frontend; render en headless de las dos fichas (2 botones en el evento, 1 en el voluntario) y confirmación: cancelar no llama a la API, confirmar la llama con `cancelado`; sin errores de consola.
+- **Despliegue:** commit `4e1f5f0`; producción sirve `gn-encuestas-v886`.
