@@ -47,6 +47,26 @@ const PdfExport = {
     return p;
   },
 
+  // Recuento de un bloque, igual que en la ficha: "8 respuestas · 1 sin rellenar".
+  _metaBloque(fields) {
+    if (typeof Dashboard !== 'undefined' && Dashboard && typeof Dashboard._metaRespuestas === 'function') {
+      return Dashboard._metaRespuestas(fields || []);
+    }
+    const n = (fields || []).length;
+    return `${n} respuesta${n === 1 ? '' : 's'}`;
+  },
+
+  // Campos de un bloque en dos columnas, con la pregunta encima y la respuesta
+  // debajo. Los obligatorios sin rellenar se marcan en ámbar, como en la ficha.
+  _pdfCampos(fields) {
+    return `<div class="grid">${(fields || []).map(f => {
+      const falta = f.missing === true;
+      const valor = falta ? 'Sin rellenar' : (f.value == null || f.value === '' ? '—' : f.value);
+      const wide = typeof valor === 'string' && (valor.length > 90 || valor.includes('\n'));
+      return `<div class="field${wide ? ' field--wide' : ''}${falta ? ' field--missing' : ''}"><div class="question">${this._esc(f.label)}</div><div class="answer">${this._esc(valor)}</div></div>`;
+    }).join('')}</div>`;
+  },
+
   _esc(str) {
     if (str == null) return '';
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -86,18 +106,34 @@ const PdfExport = {
     const date = this._fmtFecha(row.fecha_creacion);
 
     const sections = typeof Dashboard !== 'undefined' ? Dashboard._buildSections(row, survey?.id) : [];
+    // Mismo reparto que la pestaña Cuestionarios: datos de la persona en una
+    // tarjeta principal (sin candidaturas) y el cuestionario en otra, con los
+    // bloques numerados en el orden del formulario.
+    const { personales, cuestionario } = (typeof Dashboard !== 'undefined' && typeof Dashboard._dividirSecciones === 'function')
+      ? Dashboard._dividirSecciones(sections)
+      : { personales: [], cuestionario: sections };
 
-    const sectionsHtml = sections.map(s => `
-      <div class="section">
-        <div class="section-title">${this._esc(s.title)}</div>
-        ${s.fields.map(f => `
-          <div class="field">
-            <div class="question">${this._esc(f.label)}</div>
-            <div class="answer">${f.value == null ? '—' : this._esc(f.value)}</div>
-          </div>
-        `).join('')}
-      </div>
-    `).join('');
+    const datosHtml = personales.length ? `<section class="card">
+      <div class="card-head"><div class="card-title">Datos personales</div><div class="card-sub">${this._esc(this._metaBloque(personales.flatMap(s => s.fields || [])))}</div></div>
+      ${personales.map(s => `${String(s.title || '').trim().toLowerCase() === 'datos personales' ? '' : `<div class="grupo-title">${this._esc(s.title)}</div>`}${this._pdfCampos(s.fields || [])}`).join('')}
+    </section>` : '';
+
+    const cuestionarioHtml = cuestionario.length ? `<section class="card">
+      <div class="card-head"><div class="card-title">Cuestionario</div><div class="card-sub">Respuestas agrupadas por bloque del formulario.</div></div>
+      ${cuestionario.map((s, i) => `<div class="block">
+        <div class="block-head"><span class="block-n">${i + 1}</span><div><div class="block-title">${this._esc(s.title)}</div><div class="block-sub">${this._esc(this._metaBloque(s.fields || []))}</div></div></div>
+        ${this._pdfCampos(s.fields || [])}
+      </div>`).join('')}
+    </section>` : '';
+
+    const notaHtml = nota ? `<section class="card card--keep">
+      <div class="card-head"><div class="card-title">Notas del evaluador</div></div>
+      <div class="nota">${this._esc(nota)}</div>
+    </section>` : '';
+
+    const vacioHtml = (!datosHtml && !cuestionarioHtml)
+      ? '<div class="card"><div class="card-sub">La solicitud no devolvió secciones.</div></div>'
+      : '';
 
     return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
       <title>Informe ${row.nombre} ${row.apellidos}</title>
@@ -111,11 +147,24 @@ const PdfExport = {
         .meta{font-size:9pt;color:#757575;margin-top:2px}
         .badge{display:inline-block;background:#AFF3C7;color:#15863D;padding:2px 10px;border-radius:999px;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-top:4px}
         .badge-pendiente{background:#e8eaed;color:#6b7280}.badge-en_proceso{background:#ebf5fb;color:#2563db}.badge-aprobada{background:#AFF3C7;color:#15863D}.badge-descartada{background:#fde2e2;color:#c0392b}
-        .section{margin-bottom:20px;break-inside:avoid}
-        .section-title{font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#757575;margin-bottom:10px;padding-bottom:4px;border-bottom:1px solid #e8eaed}
-        .field{margin-bottom:12px;break-inside:avoid}
-        .question{font-size:8pt;font-weight:600;color:#9aa0a6;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:3px}
-        .answer{font-size:10pt;color:#191919;line-height:1.5}
+        .card{border:1px solid #e8eaed;border-radius:10px;padding:14px 16px;margin-bottom:16px}
+        .card--keep{break-inside:avoid}
+        .card-head{margin-bottom:12px}
+        .card-title{font-size:11pt;font-weight:700;color:#191919}
+        .card-sub{font-size:8pt;color:#757575;margin-top:2px}
+        .grupo-title{font-size:8.5pt;font-weight:700;color:#4b5563;margin:10px 0 8px;break-after:avoid}
+        .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+        .field{break-inside:avoid}
+        .field--wide{grid-column:1/-1}
+        .question{font-size:8pt;font-weight:700;color:#6b7280;margin-bottom:2px}
+        .answer{font-size:10pt;color:#191919;line-height:1.45;overflow-wrap:anywhere}
+        .field--missing .answer{color:#9a6700;font-weight:600}
+        .block + .block{border-top:1px solid #e8eaed;margin-top:14px;padding-top:14px}
+        .block-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;break-after:avoid}
+        .block-n{display:flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 auto;border-radius:50%;background:#eef0f2;color:#6b7280;font-size:7.5pt;font-weight:800}
+        .block-title{font-size:10pt;font-weight:700;color:#191919}
+        .block-sub{font-size:8pt;color:#757575;margin-top:1px}
+        .nota{font-size:10pt;color:#191919;line-height:1.5;white-space:pre-wrap}
         .footer{text-align:center;margin-top:32px;padding-top:12px;border-top:1px solid #e8eaed;font-size:8pt;color:#9aa0a6}
       </style></head><body>
       <div class="report-header">
@@ -127,8 +176,10 @@ const PdfExport = {
           ${survey ? `<span class="badge">${survey.name}</span>` : ''} ${estBadge}
         </div>
       </div>
-      ${sectionsHtml}
-      ${nota ? `<div class="section"><div class="section-title">Notas del evaluador</div><div class="answer">${this._esc(nota)}</div></div>` : ''}
+      ${datosHtml}
+      ${cuestionarioHtml}
+      ${vacioHtml}
+      ${notaHtml}
       <div class="footer">
         Generado por GN-Encuestas · Grupo Nebak · ${this._hoy()} · Documento confidencial
       </div>

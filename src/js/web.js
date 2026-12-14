@@ -381,8 +381,12 @@ const Web = {
     const opts = opciones || {};
     const c = cover || {};
     const src = String(c.src || '').trim();
+    // La API puede devolver un enlace de archivo de Drive (`/file/d/…/view`),
+    // que no carga dentro de un <img>. La vista previa usa el thumbnail; el
+    // campo conserva el enlace original y el guardado lo normaliza.
+    const srcVista = src ? this.normalizarMediaUrl(src, 'portada') : '';
     const respaldo = String(fallback || '').trim();
-    const vista = src || respaldo;
+    const vista = srcVista || respaldo;
     const altAuto = String(opts.altAuto || c.alt || '').trim();
     const altValor = String(c.alt || altAuto || '').trim();
     const requerida = !!opts.requerida;
@@ -1249,7 +1253,7 @@ const Web = {
     const pill = (clave, n, texto, extra) => {
       const activa = clave === 'incompletas' ? !!this._filtros.incompletas : this._filtros.estado === clave;
       return `<button type="button" class="web-summary-pill ${extra || ''} ${activa ? 'is-active' : ''}" data-action="filtrarResumenWeb" data-arg0="${clave}" aria-pressed="${activa}">
-        <b>${n}</b> ${texto}</button>`;
+        <span class="web-summary-n">${n}</span><span class="web-summary-label">${this._esc(texto)}</span></button>`;
     };
     return `${pill('publicado', num(t.publicados), 'visibles', 'is-live')}
           ${pill('borrador', num(t.borradores), 'borradores')}
@@ -1320,12 +1324,28 @@ const Web = {
       ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' } }
       : this._contadoresTab();
     const filtrosActivos = this._filtrosActivosHtml();
+    const accionPrincipal = this.tab === 'animal'
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionWeb">${Icons.plus} Publicar animal</button>`
+      : (this.tab === 'grupo'
+        ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionGrupoWeb">${Icons.plus} Publicar grupo</button>`
+        : `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento/historia</button>`);
     return `<div class="page-list-container">
       <section class="web-page-head">
         <div class="web-page-copy">
           <span class="web-page-eyebrow">Contenido público</span>
           <h2 class="web-page-title">Publicaciones</h2>
           <p class="web-page-sub">Cura las fichas que ve la web: animal, grupo, evento o historia. Lo que no publicas no sale del canal.</p>
+        </div>
+        <div class="web-page-actions">
+          ${accionPrincipal}
+          <details class="action-menu web-page-menu">
+            <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
+            <div class="action-menu-list">
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarWeb">${Icons.refresh} Actualizar</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="regenerarWeb" data-pass="el" title="Lanza el despliegue de GitHub Pages ahora">${Icons.refresh} Regenerar web</button>
+              <a class="btn btn-outline-green btn-sm" href="https://gruponebak.net" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
+            </div>
+          </details>
         </div>
         <div class="web-page-summary" id="web-resumen-pills" aria-label="Resumen de publicaciones">${this._pillsHtml()}</div>
       </section>
@@ -1337,33 +1357,25 @@ const Web = {
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
         <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">, ${c.animal.total} ${c.animal.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
         <button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${c.grupo.total}</span><span class="sr-only">, ${c.grupo.total} ${c.grupo.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
-        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos e historias</span><span class="web-tab-count" aria-hidden="true">${c.evento.total}</span><span class="sr-only">, ${c.evento.total} ${c.evento.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
+        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento" title="Eventos e historias"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos<span class="sr-only"> e historias</span></span><span class="web-tab-count" aria-hidden="true">${c.evento.total}</span><span class="sr-only">, ${c.evento.total} ${c.evento.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
       </div>
       <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab}">
-      <div class="filters-bar web-toolbar">
-        <div class="web-filter">
-          <label for="web-buscar">Buscar</label>
-          <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input id="web-buscar" type="text" aria-label="${this.tab === 'animal' ? 'Buscar por nombre, título o slug' : (this.tab === 'grupo' ? 'Buscar por grupo, miembros o slug' : 'Buscar por título, slug o categoría')}" placeholder="${this.tab === 'animal' ? 'Nombre o slug...' : (this.tab === 'grupo' ? 'Grupo o miembro...' : 'Título o categoría...')}" value="${this._esc(this._filtros.q)}" data-input="onWebSearch"></div>
+      <div class="web-filter-panel">
+        <div class="web-toolbar">
+          <div class="web-filter web-filter--search">
+            <label for="web-buscar">Buscar</label>
+            <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input id="web-buscar" type="text" aria-label="${this.tab === 'animal' ? 'Buscar por nombre, título o slug' : (this.tab === 'grupo' ? 'Buscar por grupo, miembros o slug' : 'Buscar por título, slug o categoría')}" placeholder="${this.tab === 'animal' ? 'Nombre o slug...' : (this.tab === 'grupo' ? 'Grupo o miembro...' : 'Título o categoría...')}" value="${this._esc(this._filtros.q)}" data-input="onWebSearch"></div>
+          </div>
+          <div class="web-filter web-filter--estado">
+            <label for="web-estado">Estado</label>
+            <select id="web-estado" aria-label="Filtrar por estado de publicación" data-change="onWebEstadoFilter" data-cpass="value">
+              <option value="">Todos los estados</option>
+              ${['publicado', 'borrador', 'privado', 'oculto', 'retirado'].map(e => `<option value="${e}" ${this._filtros.estado === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+            </select>
+          </div>
         </div>
-        <div class="web-filter">
-          <label for="web-estado">Estado</label>
-          <select id="web-estado" aria-label="Filtrar por estado de publicación" data-change="onWebEstadoFilter" data-cpass="value">
-            <option value="">Todos los estados</option>
-            ${['publicado', 'borrador', 'privado', 'oculto', 'retirado'].map(e => `<option value="${e}" ${this._filtros.estado === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="web-acciones">
-          ${this.tab === 'animal'
-            ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionWeb">${Icons.plus} Publicar animal</button>`
-            : (this.tab === 'grupo'
-              ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionGrupoWeb">${Icons.plus} Publicar grupo</button>`
-              : `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento/historia</button>`)}
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarWeb">${Icons.refresh} Actualizar</button>
-          <button type="button" class="btn btn-outline-green btn-sm" data-action="regenerarWeb" data-pass="el" title="Lanza el despliegue de GitHub Pages ahora">${Icons.refresh} Regenerar web</button>
-          <a class="btn btn-outline-green btn-sm" href="https://gruponebak.net" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
-        </div>
+        <div id="web-filtros-activos" class="web-filtros-activos" role="group" aria-label="Filtros activos"${filtrosActivos ? '' : ' hidden'}>${filtrosActivos}</div>
       </div>
-      <div id="web-filtros-activos" class="web-filtros-activos" role="group" aria-label="Filtros activos"${filtrosActivos ? '' : ' hidden'}>${filtrosActivos}</div>
       <div id="web-aviso">${this._avisoPublicados()}</div>
       <div id="web-sel-barra" class="web-sel-barra" ${this._seleccion.length ? '' : 'hidden'}>
         <span class="web-sel-texto" aria-live="polite">${this._seleccion.length} ${this._seleccion.length === 1 ? 'publicación seleccionada' : 'publicaciones seleccionadas'}</span>
@@ -1466,7 +1478,7 @@ const Web = {
     };
     return {
       animal: cuenta(this.publicacionesAnimales(this.animales)),
-      grupo: cuenta((this.grupos || []).filter(g => g && g.publicacion_id)),
+      grupo: cuenta(this.grupos || []),
       evento: cuenta(this.eventos)
     };
   },
@@ -1696,19 +1708,21 @@ const Web = {
     const todas = claves.length > 0 && claves.every((k) => this._seleccion.indexOf(k) !== -1);
     return `<div class="card web-table-card">
       <div class="web-list-head">
-        <div><h3 class="web-list-title">${this._esc(titulo)}</h3><p class="web-list-sub">${this._esc(sub)}</p></div>
+        <div class="web-list-copy">
+          <div class="web-list-title-row"><h3 class="web-list-title">${this._esc(titulo)}</h3><span class="web-list-count" aria-label="${total} ${total === 1 ? 'publicación' : 'publicaciones'}">${total}</span></div>
+          <p class="web-list-sub">${this._esc(sub)}</p>
+        </div>
         <div class="web-list-tools">
-          <label class="web-sel-todas" title="Seleccionar todas las visibles">
-            <input type="checkbox" id="web-sel-todas" class="web-sel" data-change="seleccionarTodasWeb" data-cpass="el" aria-label="Seleccionar todas las visibles" ${todas ? 'checked' : ''} ${claves.length ? '' : 'disabled'}>
+          ${claves.length ? `<label class="web-sel-todas" title="Seleccionar todas las visibles">
+            <input type="checkbox" id="web-sel-todas" class="web-sel" data-change="seleccionarTodasWeb" data-cpass="el" aria-label="Seleccionar todas las visibles" ${todas ? 'checked' : ''}>
             <span class="web-sel-todas-txt">Todas</span>
-          </label>
+          </label>` : ''}
           <label class="sr-only" for="web-orden">Ordenar publicaciones</label>
           <select id="web-orden" class="web-orden" data-change="onWebOrden" data-cpass="value" aria-label="Ordenar publicaciones">
             <option value="nombre" ${this._orden === 'nombre' ? 'selected' : ''}>Nombre</option>
             <option value="estado" ${this._orden === 'estado' ? 'selected' : ''}>Estado</option>
             <option value="actualizado" ${this._orden === 'actualizado' ? 'selected' : ''}>Actualizado</option>
           </select>
-          <span class="web-list-count" aria-label="${total} ${total === 1 ? 'publicación' : 'publicaciones'}">${total}</span>
         </div>
       </div>
       <div class="card-body-flush">${tabla}</div>
@@ -1729,7 +1743,7 @@ const Web = {
         return coincide((a.nombre || '') + ' ' + (a.titulo || '') + ' ' + (a.slug || '') + ' ' + (a.especie || ''));
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('animales publicados') : this._sinPublicaciones();
-      const tabla = `<table class="data-table web-tabla"><thead><tr><th scope="col">Animal</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`;
+      const tabla = `<table class="data-table web-tabla web-tabla--animal"><thead><tr><th scope="col">Animal</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`;
       const claves = filas.filter(f => f.estado_publicacion !== 'retirado').map(f => 'animal:' + f.animal_id);
       return this._tablaCard('Animales publicables', 'Fichas individuales con o sin publicación web.', filas.length, tabla + this._pieAnimales(), claves);
     }
@@ -1743,7 +1757,7 @@ const Web = {
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('grupos') : this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
       const claves = filas.filter(g => g.publicacion_id && g.estado_publicacion !== 'retirado').map(g => 'grupo:' + g.grupo_id);
-      return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`, claves);
+      return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla web-tabla--grupo"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`, claves);
     }
     const filas = this._ordenar((this.eventos || []).filter(e => {
       if (this._filtros.estado && e.estado_publicacion !== this._filtros.estado) return false;
@@ -1752,7 +1766,7 @@ const Web = {
     }));
     if (!filas.length) return this._hayFiltros() ? this._sinResultados('eventos ni historias') : this._vacio('No hay eventos ni historias', 'Crea el primero con el botón "Nuevo evento/historia".', 'abrirEventoWeb', 'Nuevo evento/historia');
     const claves = filas.filter(e => e.estado_publicacion !== 'retirado').map(e => 'evento:' + e.id);
-    return this._tablaCard('Eventos e historias', 'Agenda, noticias y relatos del refugio.', filas.length, `<table class="data-table web-tabla"><thead><tr><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
+    return this._tablaCard('Eventos e historias', 'Agenda, noticias y relatos del refugio.', filas.length, `<table class="data-table web-tabla web-tabla--evento"><thead><tr><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
   },
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
@@ -1797,19 +1811,20 @@ const Web = {
     const publicoEfectivo = a.estado_publico_efectivo || a.estado_publico || '';
     const id = String(a.animal_id || '');
     const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="animal" data-carg1="${this._esc(id)}" ${this._estaSel('animal', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(a.nombre || 'animal')}">`;
+    const icono = a.especie === 'Perro' ? Icons.dog : (a.especie === 'Gato' ? Icons.cat : Icons.paw);
     return `<tr>
       <td data-label="Animal">
-        <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div>
+        <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${icono}</span><div class="web-celda-texto"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${this._guardando['animal:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
-      <td data-label="Acciones" class="table-actions">
+      <td data-label="Acciones" class="table-actions${a.publicacion_id ? '' : ' table-actions--single'}">
         ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebAnimal" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}">Restaurar</button>`
           : `<button type="button" class="btn ${a.publicacion_id ? 'btn-outline-green' : 'btn-primary'} btn-sm" data-action="abrirAnimalWeb" data-arg0="${this._esc(a.animal_id)}">${Icons.pencil} ${a.publicacion_id ? 'Editar' : 'Configurar'}</button>
         <details class="action-menu">
-          <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
+          <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
           <div class="action-menu-list">
             ${a.publicacion_id
               ? (publicado
@@ -1838,7 +1853,7 @@ const Web = {
     const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="evento" data-carg1="${this._esc(id)}" ${this._estaSel('evento', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(e.titulo || 'publicación')}">`;
     return `<tr>
       <td data-label="Título">
-        <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
+        <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${Icons.calendar}</span><div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Tipo"><span class="chip-neutral">${this._esc(e.tipo === 'historia' ? 'Historia' : 'Evento')}</span></td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(e.estado_publicacion)}">${this._esc(this.estadoLabel(e.estado_publicacion))}</span>${this._guardando['evento:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}</td>
@@ -1847,11 +1862,11 @@ const Web = {
         ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebEvento" data-arg0="${this._esc(e.id)}" data-arg1="${this._esc(e.titulo || '')}">Restaurar</button>`
-          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.copy} Duplicar</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
+          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
         <details class="action-menu">
-          <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
+          <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
           <div class="action-menu-list">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.copy} Duplicar</button>
             ${publicado
               ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="oculto">${Icons.eye} Ocultar</button>`
               : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`}
@@ -1877,24 +1892,24 @@ const Web = {
     const sel = (g.publicacion_id && !retirado) ? `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="grupo" data-carg1="${this._esc(id)}" ${this._estaSel('grupo', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(g.nombre || 'grupo')}">` : '';
     return `<tr>
       <td data-label="Grupo">
-        <div class="web-celda-nombre">${sel}<div class="web-celda-texto"><b>${this._esc(g.nombre || '—')}</b>${g.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${Number(g.miembros_count) || 0} miembro${Number(g.miembros_count) === 1 ? '' : 's'}${g.slug ? ` · <code>${this._esc(g.slug)}</code>` : ''}</div></div></div>
+        <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${Icons.users}</span><div class="web-celda-texto"><b>${this._esc(g.nombre || '—')}</b>${g.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${Number(g.miembros_count) || 0} miembro${Number(g.miembros_count) === 1 ? '' : 's'}${g.slug ? ` · <code>${this._esc(g.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Miembros"><span class="web-sub">${this._esc(miembros.join(', ') || '—')}</span>${conflicto ? '<div class="web-sub">Hay publicaciones individuales publicadas: resuélvelas para publicar el grupo.</div>' : ''}</td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(g.estado_publicacion)}">${this._esc(this.estadoLabel(g.estado_publicacion))}</span>${this._guardando['grupo:' + String(g.grupo_id)] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${estadoPublico ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(estadoPublico))}</div>` : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
-      <td data-label="Acciones" class="table-actions">
+      <td data-label="Acciones" class="table-actions${g.publicacion_id ? '' : ' table-actions--single'}">
         ${retirado
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebGrupo" data-arg0="${this._esc(g.grupo_id)}" data-arg1="${this._esc(g.nombre || '')}">Restaurar</button>`
           : `<button type="button" class="btn ${g.publicacion_id ? 'btn-outline-green' : 'btn-primary'} btn-sm" data-action="abrirGrupoWeb" data-arg0="${this._esc(g.grupo_id)}">${Icons.pencil} ${g.publicacion_id ? 'Editar' : 'Configurar'}</button>
-        ${g.publicacion_id
-          ? (publicado
-            ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="ocultarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.eye} Ocultar</button>`
-            : `<button type="button" class="btn btn-outline-green btn-sm" data-action="publicarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.checkCircle} Publicar</button>`)
-          : ''}
         <details class="action-menu">
-          <summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary>
+          <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
           <div class="action-menu-list">
+            ${g.publicacion_id
+              ? (publicado
+                ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="ocultarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.eye} Ocultar</button>`
+                : `<button type="button" class="btn btn-outline-green btn-sm" data-action="publicarWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.checkCircle} Publicar</button>`)
+              : ''}
             ${g.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWebGrupo" data-arg0="${this._esc(g.grupo_id)}">${Icons.fileText} Ver JSON</button>` : ''}
             ${publicado && g.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(g.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(g.slug)}" data-arg1="${this._esc(g.nombre || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
@@ -2253,7 +2268,7 @@ const Web = {
     if (!chips.length) return '';
     const botones = chips.map(c => `<span class="web-filtro-chip">${this._esc(c.texto)}<button type="button" class="web-filtro-quitar" data-action="quitarFiltroWeb" data-arg0="${c.clave}" aria-label="Quitar filtro: ${this._esc(c.texto)}" title="Quitar filtro">×</button></span>`).join('');
     const limpiar = chips.length > 1 ? '<button type="button" class="web-filtros-limpiar" data-action="limpiarFiltrosWeb">Limpiar todo</button>' : '';
-    return `${botones}${limpiar}`;
+    return `<span class="web-filtros-label">Filtros activos</span>${botones}${limpiar}`;
   },
 
   _pintarFiltrosActivos() {
@@ -3211,7 +3226,7 @@ const Web = {
       const alt = document.getElementById(prefijo + '-cover-alt');
       if (alt && !String(alt.value || '').trim()) alt.value = this._altBasePublicacion(prefijo) || String(nombreOriginal || '').replace(/\.[^.]+$/, '');
       const actual = document.getElementById(prefijo + '-portada-actual');
-      if (actual && d.url) { actual.src = d.url; actual.hidden = false; }
+      if (actual && d.url) { actual.src = this.normalizarMediaUrl(d.url, 'portada') || d.url; actual.hidden = false; }
       return;
     }
     if (tipo === 'galeria') {
@@ -3650,6 +3665,7 @@ const Web = {
   _ponerPortadaDesdeMedia(prefijo, src, alt, el, mensaje) {
     const url = String(src || '').trim();
     if (!url) return;
+    const urlVista = this.normalizarMediaUrl(url, 'portada') || url;
     const textoAlt = String(alt || '').trim();
     const cover = document.getElementById(prefijo + '-cover');
     if (cover) cover.value = url;
@@ -3657,7 +3673,7 @@ const Web = {
     if (coverAlt && textoAlt && !String(coverAlt.value || '').trim()) coverAlt.value = textoAlt;
     const actual = document.getElementById(prefijo + '-portada-actual');
     if (actual) {
-      actual.src = url;
+      actual.src = urlVista;
       actual.hidden = false;
     } else {
       const form = el && typeof el.closest === 'function' ? el.closest('form') : null;
@@ -3667,7 +3683,7 @@ const Web = {
         div.className = 'web-portada-actual';
         const img = document.createElement('img');
         img.id = prefijo + '-portada-actual';
-        img.src = url;
+        img.src = urlVista;
         img.alt = 'Portada actual';
         div.appendChild(img);
         ajuste.insertBefore(div, ajuste.firstChild);
@@ -4267,7 +4283,10 @@ const Web = {
     const titulo = String(d.titulo || '');
     const extracto = String(d.extracto || '');
     const alt = String(d.alt || titulo || 'Portada');
-    const portada = this._urlPortadaSegura(d.portada);
+    // Igual que en el formulario: un enlace de archivo de Drive se pinta con
+    // su thumbnail para que la vista previa no muestre una imagen rota.
+    const portadaVisible = this.normalizarMediaUrl(d.portada, 'portada') || d.portada;
+    const portada = this._urlPortadaSegura(portadaVisible);
     const partes = [];
     if (portada) partes.push(`<img src="${this._esc(portada)}" alt="${this._esc(alt)}" style="display:block;width:100%;max-height:340px;object-fit:cover;border-radius:12px;margin:0 0 18px">`);
     if (titulo) partes.push(`<h1 style="margin:0 0 10px;font-size:1.8rem;line-height:1.25;letter-spacing:-.01em">${this._esc(titulo)}</h1>`);
@@ -6172,10 +6191,16 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     lista.style.top = '0px';
     const ancho = lista.offsetWidth;
     const alto = lista.offsetHeight;
-    const maxIzq = Math.max(MARGEN_MENU, window.innerWidth - ancho - MARGEN_MENU);
+    // `clientWidth/Height` descuenta la barra de desplazamiento de Windows.
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    // En las tablas el menú se queda dentro de su tarjeta, no sobre el margen.
+    const tarjeta = menu.closest('.web-table-card');
+    const limiteDer = tarjeta ? Math.min(vw, tarjeta.getBoundingClientRect().right) : vw;
+    const maxIzq = Math.max(MARGEN_MENU, limiteDer - ancho - MARGEN_MENU);
     const izq = Math.min(Math.max(r.left, MARGEN_MENU), maxIzq);
     let arriba = r.bottom + 4;
-    if (arriba + alto > window.innerHeight - MARGEN_MENU) {
+    if (arriba + alto > vh - MARGEN_MENU) {
       arriba = Math.max(MARGEN_MENU, r.top - alto - 4);
     }
     const base = contenedorFijo(menu);

@@ -377,6 +377,60 @@ describe('Web: añadir por URL y portada desde galería', () => {
 
 });
 
+describe('Web: portada del formulario', () => {
+  it('pinta el thumbnail de un archivo de Drive sin cambiar la URL guardada', () => {
+    const file = 'https://drive.google.com/file/d/1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ/view?usp=drivesdk';
+    const html = Web._portadaBasicaHtml('web', { src: file, alt: 'Fidel' }, '', '', '', '', {});
+    assert.match(html, /id="web-portada-actual" src="https:\/\/drive\.google\.com\/thumbnail\?id=1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ&amp;sz=w1200"/);
+    assert.match(html, /id="web-cover" class="form-input" value="https:\/\/drive\.google\.com\/file\/d\/1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ\/view\?usp=drivesdk"/);
+  });
+
+  it('al subir una portada, el campo conserva la URL y la vista previa usa el thumbnail', () => {
+    const prev = global.document;
+    const file = 'https://drive.google.com/file/d/1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ/view?usp=drivesdk';
+    const campo = { value: '' };
+    const alt = { value: 'Fidel' };
+    const actual = { src: '', hidden: true };
+    global.document = makeDoc({ 'web-cover-alt': alt, 'web-portada-actual': actual });
+    try {
+      Web._anadirMedia(campo, 'portada', { url: file }, 'fidel.jpg', 'web');
+      assert.equal(campo.value, file);
+      assert.equal(actual.src, 'https://drive.google.com/thumbnail?id=1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ&sz=w1200');
+      assert.equal(actual.hidden, false);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('la vista previa completa pinta el thumbnail de la portada de Drive', () => {
+    const html = Web._cabeceraPreviewPublicacion({
+      portada: 'https://drive.google.com/file/d/1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ/view?usp=drivesdk',
+      titulo: 'Fidel'
+    });
+    assert.match(html, /src="https:\/\/drive\.google\.com\/thumbnail\?id=1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ&amp;sz=w1200"/);
+  });
+
+  it('la portada desde la galería también previsualiza el thumbnail de Drive', () => {
+    const prev = global.document;
+    const file = 'https://drive.google.com/file/d/1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ/view?usp=drivesdk';
+    const ta = { value: file + '|Alt texto' };
+    const cover = { value: '' };
+    const coverAlt = { value: '' };
+    const actual = { src: '' };
+    global.document = makeDoc({ 'web-galeria': ta, 'web-cover': cover, 'web-cover-alt': coverAlt, 'web-portada-actual': actual });
+    const prevSnack = Web._snack;
+    Web._snack = () => {};
+    try {
+      Web.ponerPortadaGaleriaWeb(makeEl({ 'data-prefijo': 'web', 'data-arg0': '0' }));
+      assert.equal(cover.value, file);
+      assert.equal(actual.src, 'https://drive.google.com/thumbnail?id=1cFdhlJ_6fo3LCFJ7lgm54U6Pu9vFgDAZ&sz=w1200');
+    } finally {
+      Web._snack = prevSnack;
+      restoreDocument(prev);
+    }
+  });
+});
+
 describe('Web: delegaciones de media en DashboardWeb', () => {
   it('todas las acciones de tarjetas de media existen en Web y DashboardWeb', () => {
     const acciones = {

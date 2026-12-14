@@ -75,7 +75,7 @@ test-results/
 e2e/
 videotutorial/
 
-# Tests y scripts auxiliares: solo locales, salvo las regresiones de Voluntariado
+# Tests y scripts auxiliares: solo locales, salvo las regresiones de Voluntariado y filtros de fichas
 tests/*
 !tests/voluntarios-eventos-reabrir-click.test.js
 # Firma online: flujo completo de verificación, dibujo y envío.
@@ -83,6 +83,7 @@ tests/*
 !tests/firma-redirect.test.js
 !tests/voluntarios-navegacion.test.js
 !tests/voluntarios-formacion.test.js
+!tests/fichas-vuelta-filtro.test.js
 !tests/voluntarios-ficha-tabs.test.js
 # Sync: se ejecutan en CI. `sync-version` prueba el módulo real SyncComun.gs.
 !tests/sync-vistas.test.js
@@ -110,3 +111,8 @@ scripts/*
 
 # Caso abierto: guards de bloqueo y filtro finalizada en encuestas.
 !tests/caso-abierto-guards.test.js
+# Ficha de encuesta y PDF de solicitud: tres pestañas, cuestionario numerado y PDF.
+!tests/encuesta-tabs.test.js
+!tests/encuesta-pdf.test.js
+# Ficha de adopción: fases fuera de las pestañas y resumen unificado.
+!tests/adopcion-ficha.test.js

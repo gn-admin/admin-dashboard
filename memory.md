@@ -1,8 +1,41 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-13. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-14. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-14 — Ficha de encuesta: tres pestañas y candidaturas en Datos personales
+
+- **Pestañas:** la ficha de una solicitud pasa de Respuestas/Candidaturas/Notas a **Datos personales / Cuestionarios / Notas**. Las secciones cuyo título empieza por «Datos» (personales y del animal) van a la primera; el resto del formulario, a Cuestionarios.
+- **Candidaturas:** dejan de ser una pestaña y quedan dentro de Datos personales, con una explicación de qué son (unen la solicitud con el animal asignado, se crean al aprobar y abren el caso de adopción o acogida).
+- **Simplificación:** un solo filtro por título para separar las secciones (las que empiezan por «Datos»), sin estados vacíos de más; «Otros datos» cae en Cuestionarios.
+- **Dos columnas:** en Datos personales, las tarjetas de datos van a la izquierda y Candidaturas a la derecha en escritorio y tablet (clases `.encuesta-datos-grid` y `.encuesta-datos-col`); por debajo de 768 px se apilan.
+- **Cuestionarios:** los bloques dejan de ser tarjetas sueltas de alturas distintas. Ahora van en una sola tarjeta, numerados en el orden del formulario y separados por una línea (`_cuestionarioFichaHtml`). Los campos se pintan con `_fichaDatosHtml`, compartido con `_seccionesFichaHtml`; el recuento de cada bloque vive en `_metaRespuestas`; las etiquetas del cuestionario van en caja normal porque son preguntas largas.
+- **Verificación:** `npm test` **250/250** con `tests/encuesta-tabs.test.js` (tres pestañas, separación de datos y cuestionario, cuestionario en una tarjeta con bloques numerados, candidaturas con su explicación y ficha de voluntariado con sus tarjetas); `node --check` y `git diff --check` correctos. Rejilla medida en Chromium a 1440, 1024, 820, 768 y 390 px: dos columnas hasta 768 px, una a 390 px, 0 px de desbordamiento. La pestaña Cuestionarios se revisó en captura a 1440 y 820 px con datos simulados. `CACHE_NAME`: **v855**. No se probó con datos reales y no hubo escrituras.
+
+- **PDF a la vista:** en la ficha de encuesta, el botón PDF sale de «Más» y queda a la izquierda de ese menú, en la cabecera. Solo la lista negra y los cambios de estado siguen dentro del menú. `npm test` **251/251** con la prueba del orden PDF/Más; `CACHE_NAME`: **v856**.
+
+- **PDF de la ficha:** el informe de una solicitud pasa al formato de la pestaña Cuestionarios. Primero una tarjeta principal de datos personales (sin candidaturas) y después una tarjeta de cuestionario con los bloques numerados y sus recuentos. Mismo formato en cualquier ancho, porque el PDF es A4. El reparto de secciones sale de `Dashboard._dividirSecciones`, compartido con la ficha; los campos y el recuento, de `_pdfCampos` y `_metaBloque`. Los campos sin rellenar van en ámbar y las notas cierran el informe. El informe completo por lotes no cambia. `npm test` **255/255** con `tests/encuesta-pdf.test.js`; `CACHE_NAME`: **v857**.
+
+## 2026-12-14 — PDF de solicitud: paginación A4
+
+- **Tarjeta de datos personales**: se quitó `break-inside: avoid` para que fluya como la tarjeta del cuestionario; antes dejaba la primera página casi vacía. La tarjeta de notas mantiene `break-inside: avoid` (es corta).
+- **`.grupo-title`**: añadido `break-after: avoid` para que el título de un grupo no quede huérfano al final de página.
+- Ya existían `break-inside: avoid` en `.field` (ningún campo se parte a la mitad) y `break-after: avoid` en `.block-head` (la cabecera de bloque no se separa de su primer campo).
+- **Verificación:** imprimí a PDF A4 una solicitud larga (6 bloques, 48 campos, texto largo y notas). Resultado: 5 páginas, sin campos partidos, cabeceras de bloque acompañando a sus campos, pie al final. `npm test` **258/258**; `CACHE_NAME`: **v860**.
+
+## 2026-12-14 — Ficha de adopción: fases fuera de las pestañas
+
+- **Fases:** la tarjeta con «Fase N de M», el stepper y la descripción de la fase sale de la pestaña Resumen y queda arriba, entre el siguiente paso y las pestañas. Se ve siempre, en cualquier pestaña.
+- **Una sola pestaña de trabajo:** Resumen y Proceso se juntan en Resumen, en dos bloques con etiqueta: «Proceso» (contrato, entrega y prueba) y «Datos del caso» (animal y adoptante, fechas y estado, solicitud de origen). Las pestañas quedan en Resumen / Actividad.
+- `irAContrato` cambia a la pestaña Resumen antes de bajar al contrato.
+- **Verificación:** capturas a 1440, 820 y 390 px con un caso simulado en fase Visita domiciliaria: fases por encima de las pestañas, dos pestañas, bloques correctos, 0 px de desbordamiento. `npm test` **258/258** con `tests/adopcion-ficha.test.js`; `CACHE_NAME`: **v860**.
+
+## 2026-12-14 — Listas: filtros después de editar una ficha
+
+- **Fallo:** al guardar un dato en una ficha y volver al listado, la fila seguía mostrando los valores viejos. El buscador ocultaba tarjetas, pero no las repintaba. Además, las listas se construían ya filtradas por el texto: una tarjeta que no coincidía no estaba en el DOM y cambiar la búsqueda no podía recuperarla.
+- **Arreglo:** `_hideDetail` ahora repinta el listado desde la memoria al volver y conserva el filtro activo. Animales, socios, voluntarios, solicitudes y eventos pintan todas las filas de sus filtros de estado y aplican el texto después, ocultando tarjetas sin borrarlas. Encuestas conserva el buscador y el select y actualiza el contador visible.
+- **Verificación:** simulación en el navegador a 1440 y 390 px: filtrar «Beltza», abrir su ficha, cambiar el nombre en memoria, volver y buscar el nombre nuevo. 0 px de desbordamiento. Filtro real de encuestas perros con «Gorka»/«Laura» después de abrir y cerrar una ficha. `npm test`: **241/241**; nuevo `tests/fichas-vuelta-filtro.test.js`. `CACHE_NAME`: **v841**. Sin escrituras reales.
 
 ## 2026-12-14 — Patrón común de fichas · bloque 5: apadrinamientos, donaciones y almacén
 

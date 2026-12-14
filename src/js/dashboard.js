@@ -3491,14 +3491,41 @@ const Dashboard = {
     } else if (detailEl) {
       detailEl.classList.remove('active'); detailEl.innerHTML = ''; detailEl._prevHTML = null; detailEl.dataset.detailKey = '';
     }
-    // Al volver del detalle en Historicos se repinta el listado: una solicitud
-    // restaurada desde la ficha ya no debe seguir apareciendo como descartada.
-    if (pageId === 'encuestas-descartadas') this.renderHistoricos(page).catch(() => {});
-    // Voluntariado muta la ficha en memoria (aprobar, confirmar, rechazar, baja):
-    // al volver se repinta la lista cacheada para refrescar estado y contadores.
-    if (pageId.indexOf('voluntarios') === 0 && typeof this.renderVoluntarios === 'function') {
-      this.renderVoluntarios(page, pageId === 'voluntarios' ? undefined : pageId.slice('voluntarios-'.length));
-    }
+    // Una ficha puede cambiar datos que la lista usa para filtrar (nombre,
+    // estado o capacidad). Al volver se repinta desde la memoria y se vuelve a
+    // aplicar el filtro; si no, el listado enseña la fila vieja y el buscador
+    // ya no puede encontrar el dato nuevo.
+    this._refrescarListaAlVolver(pageId);
+  },
+
+  _refrescarListaAlVolver(pageId) {
+    const page = document.getElementById('page-' + pageId);
+    if (!page || typeof this._vistaRefresco !== 'function') return;
+    const vista = this._vistaRefresco(pageId);
+    if (!vista || typeof vista.render !== 'function') return;
+    // Las encuestas filtran desde la lista completa en memoria, pero el HTML
+    // del buscador y del select no guarda su valor. Se conserva aquí.
+    const encuestas = {
+      'encuestas-perros': 'pre-adopcion-perros',
+      'encuestas-gatos': 'pre-adopcion-gatos',
+      'encuestas-acogida': 'pre-acogida'
+    };
+    const surveyId = encuestas[pageId] || '';
+    const filtroEncuesta = surveyId ? {
+      q: String(page.querySelector('.search-box input')?.value || ''),
+      estado: String(page.querySelector('.filter-row select')?.value || '')
+    } : null;
+    Promise.resolve()
+      .then(() => vista.render(page))
+      .then(() => {
+        if (!filtroEncuesta) return;
+        const input = page.querySelector('.search-box input');
+        const select = page.querySelector('.filter-row select');
+        if (input) input.value = filtroEncuesta.q;
+        if (select) select.value = filtroEncuesta.estado;
+        if (filtroEncuesta.q || filtroEncuesta.estado) this.filterEncuesta(page, surveyId);
+      })
+      .catch(err => console.warn('No se pudo refrescar el listado al volver:', err));
   },
 
   // ==================== DASHBOARD HOME ====================
@@ -5946,6 +5973,8 @@ const Dashboard = {
     this._visiblesEncuesta = this._visiblesEncuesta || {};
     this._visiblesEncuesta[surveyId] = r.map(x => String(x.id));
     c.innerHTML = this._renderResponseList(r,surveyId, (s||st) ? 'Sin resultados' : undefined);
+    const cuenta = (container || c.closest('.page'))?.querySelector('.response-count');
+    if (cuenta) cuenta.textContent = r.length + (r.length === 1 ? ' solicitud' : ' solicitudes');
     this._updateBulkBar(surveyId);
   },
 
@@ -6033,9 +6062,10 @@ const Dashboard = {
     } else if (!casoAbierto && e === 'pendiente') {
       accionesSecundarias.push(descartar);
     }
-    accionesSecundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="exportSingle" data-arg0="${sid}" data-arg1="${id}">${Icons.download} PDF</button>`);
+    // El PDF se queda a la vista, junto a «Más»; el resto va dentro del menú.
+    const pdf = `<button type="button" class="btn btn-outline-green btn-sm" data-action="exportSingle" data-arg0="${sid}" data-arg1="${id}">${Icons.download} PDF</button>`;
     if (blacklistBtn) accionesSecundarias.push(blacklistBtn);
-    const acciones = this._accionesFichaHtml([], accionesSecundarias);
+    const acciones = this._accionesFichaHtml([pdf], accionesSecundarias);
 
     const hero = this._fichaHeroHtml({
       media: `<span aria-hidden="true">${iniciales}</span>`,
@@ -6119,19 +6149,28 @@ const Dashboard = {
         <span class="estado-badge ${estado}">${this._esc(etiqueta)}</span>
         ${a ? `<div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(a.id)}">${Icons.paw} Ver animal</button></div>` : ''}
       </div>`;
-    }).join('') : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin candidaturas</h3><p>Se crea al aprobar la solicitud.</p></div>`;
+    }).join('') : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin candidaturas</h3><p>Aún no hay animal asignado.</p></div>`;
     const casoHtml = casoAbierto ? `<div class="ficha-row">
       <div class="ficha-row-main"><p class="ficha-row-title">Caso de ${casoAbierto.tipo === 'adopcion' ? 'adopción' : 'acogida'} abierto</p><p class="ficha-row-meta">${casoAbierto.caso.inicio ? 'Desde el ' + this._esc(this._fmtFecha(casoAbierto.caso.inicio)) : 'En curso'}</p></div>
       <span class="estado-badge aprobada">En curso</span>
       <div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="${casoAbierto.tipo === 'adopcion' ? 'openAdopcionFicha' : 'openAcogidaFicha'}" data-arg0="${this._esc(casoAbierto.caso.id)}">${Icons.eye} Ver caso</button></div>
     </div>` : '';
 
-    const tabResumen = `<div class="tab-panel active" id="${tabBase}-panel-respuestas" role="tabpanel" aria-labelledby="${tabBase}-tab-respuestas" data-tab-panel="respuestas">
+    // Tres pestañas: datos de la persona (con sus candidaturas), cuestionario y
+    // notas.
+    const { personales, cuestionario } = this._dividirSecciones(sections);
+    const tabDatos = `<div class="tab-panel active" id="${tabBase}-panel-datos" role="tabpanel" aria-labelledby="${tabBase}-tab-datos" data-tab-panel="datos">
       ${notaDestacada}
-      <div class="ficha-grid ficha-grid--start">${this._seccionesFichaHtml(sections) || `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.clipboard}</span><h3>Sin respuestas</h3><p>El cuestionario no devolvió secciones.</p></div>`}</div>
+      <div class="ficha-grid ficha-grid--start encuesta-datos-grid">
+        <div class="encuesta-datos-col">${this._seccionesFichaHtml(personales)}</div>
+        <section class="ficha-card">
+          <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.users}</span><div class="ficha-card-head-text"><h3>Candidaturas</h3><p>La candidatura une esta solicitud con el animal que se le asigna. Se crea al aprobar la solicitud y da paso al caso de adopción o acogida.</p></div></header>
+          <div class="ficha-list">${candidatasHtml}${casoHtml}</div>
+        </section>
+      </div>
     </div>`;
-    const tabCandidaturas = `<div class="tab-panel" id="${tabBase}-panel-candidaturas" role="tabpanel" aria-labelledby="${tabBase}-tab-candidaturas" data-tab-panel="candidaturas" hidden>
-      <section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.users}</span><div class="ficha-card-head-text"><h3>Candidaturas</h3><p>Animales vinculados a esta solicitud.</p></div></header><div class="ficha-list">${candidatasHtml}${casoHtml}</div></section>
+    const tabCuestionarios = `<div class="tab-panel" id="${tabBase}-panel-cuestionarios" role="tabpanel" aria-labelledby="${tabBase}-tab-cuestionarios" data-tab-panel="cuestionarios" hidden>
+      ${cuestionario.length ? this._cuestionarioFichaHtml(cuestionario) : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.clipboard}</span><h3>Sin respuestas</h3><p>El cuestionario no devolvió secciones.</p></div>`}
     </div>`;
     const tabNotas = `<div class="tab-panel" id="${tabBase}-panel-notas" role="tabpanel" aria-labelledby="${tabBase}-tab-notas" data-tab-panel="notas" hidden>
       ${this._notasFichaHtml(surveyId, r.id, { title: 'Notas de la solicitud' }) || `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin notas</h3><p>Las notas internas se guardan con tu usuario y la fecha.</p></div>`}
@@ -6141,12 +6180,12 @@ const Dashboard = {
       ${hero}
       ${this._fichaNextHtml(siguiente)}
       <div class="ficha-tabs" role="tablist" aria-label="Secciones de la solicitud">
-        <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-respuestas" aria-controls="${tabBase}-panel-respuestas" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="respuestas">${Icons.clipboard}<span>Respuestas</span></button>
-        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-candidaturas" aria-controls="${tabBase}-panel-candidaturas" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="candidaturas">${Icons.users}<span>Candidaturas</span>${cands.length ? `<span class="ficha-tab-count" aria-hidden="true">${cands.length}</span>` : ''}</button>
+        <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-datos" aria-controls="${tabBase}-panel-datos" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="datos">${Icons.user}<span>Datos personales</span></button>
+        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-cuestionarios" aria-controls="${tabBase}-panel-cuestionarios" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="cuestionarios">${Icons.clipboard}<span>Cuestionarios</span></button>
         <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-notas" aria-controls="${tabBase}-panel-notas" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="notas">${Icons.fileText}<span>Notas</span>${notasSolicitud.length ? `<span class="ficha-tab-count" aria-hidden="true">${notasSolicitud.length}</span>` : ''}</button>
       </div>
-      ${tabResumen}
-      ${tabCandidaturas}
+      ${tabDatos}
+      ${tabCuestionarios}
       ${tabNotas}
     `, detailKey);
   },
@@ -6166,25 +6205,62 @@ const Dashboard = {
     }).join('');
   },
 
-  // Secciones de un cuestionario dentro de una ficha: una tarjeta por bloque,
-  // con los campos en rejilla. Los campos obligatorios sin rellenar se marcan
-  // en ámbar para que la revisión no pase nada por alto.
+  // Campos de un bloque en la rejilla de la ficha. Los obligatorios sin
+  // rellenar se marcan en ámbar para que la revisión no pase nada por alto.
+  _fichaDatosHtml(fields) {
+    const rows = fields.map(f => {
+      const valor = f.value ?? '';
+      const wide = typeof valor === 'string' && (valor.length > 90 || valor.includes('\n'));
+      const falta = f.missing === true;
+      return `<div class="ficha-dato${wide ? ' ficha-dato--wide' : ''}${falta ? ' is-missing' : ''}"><dt>${this._esc(f.label)}</dt><dd>${falta ? 'Sin rellenar' : (valor === '' ? '—' : this._esc(valor))}</dd></div>`;
+    }).join('');
+    return `<dl class="ficha-data">${rows}</dl>`;
+  },
+
+  // Divide las secciones de una encuesta: los datos de la persona (títulos que
+  // empiezan por "Datos", personales o del animal) y el resto del cuestionario.
+  // Lo usan la ficha y su PDF.
+  _dividirSecciones(sections) {
+    const personales = [], cuestionario = [];
+    (sections || []).forEach(sec => {
+      (/^datos /.test(this._normCampo(sec.title)) ? personales : cuestionario).push(sec);
+    });
+    return { personales, cuestionario };
+  },
+
+  // Recuento de un bloque: "8 respuestas · 1 sin rellenar".
+  _metaRespuestas(fields) {
+    const missing = fields.filter(f => f.missing === true).length;
+    return `${fields.length} ${fields.length === 1 ? 'respuesta' : 'respuestas'}${missing ? ` · ${missing} sin rellenar` : ''}`;
+  },
+
+  // Una tarjeta por sección. Se usa en las pestañas de datos personales, donde
+  // cada tarjeta es corta; el cuestionario largo va en una sola tarjeta.
   _seccionesFichaHtml(sections) {
     return (sections || []).map(s => {
       const fields = s.fields || [];
-      const missing = fields.filter(f => f.missing === true).length;
-      const meta = `${fields.length} ${fields.length === 1 ? 'respuesta' : 'respuestas'}${missing ? ` · ${missing} sin rellenar` : ''}`;
-      const rows = fields.map(f => {
-        const valor = f.value ?? '';
-        const wide = typeof valor === 'string' && (valor.length > 90 || valor.includes('\n'));
-        const falta = f.missing === true;
-        return `<div class="ficha-dato${wide ? ' ficha-dato--wide' : ''}${falta ? ' is-missing' : ''}"><dt>${this._esc(f.label)}</dt><dd>${falta ? 'Sin rellenar' : (valor === '' ? '—' : this._esc(valor))}</dd></div>`;
-      }).join('');
       return `<section class="ficha-card">
-        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.clipboard}</span><div class="ficha-card-head-text"><h3>${this._esc(s.title)}</h3><p>${this._esc(meta)}</p></div></header>
-        <dl class="ficha-data">${rows || `<div class="ficha-dato ficha-dato--wide"><dd>Sin respuestas en este bloque.</dd></div>`}</dl>
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.clipboard}</span><div class="ficha-card-head-text"><h3>${this._esc(s.title)}</h3><p>${this._esc(this._metaRespuestas(fields))}</p></div></header>
+        ${this._fichaDatosHtml(fields)}
       </section>`;
     }).join('');
+  },
+
+  // Cuestionario completo en una sola tarjeta: un bloque numerado por sección,
+  // en el orden del formulario y separados por una línea. Así no hay tarjetas
+  // de alturas distintas y se lee de arriba abajo sin saltos.
+  _cuestionarioFichaHtml(sections) {
+    const bloques = sections.map((s, i) => {
+      const fields = s.fields || [];
+      return `<section class="encuesta-bloque">
+        <header class="encuesta-bloque-head"><span class="encuesta-bloque-num" aria-hidden="true">${i + 1}</span><div class="encuesta-bloque-title"><h4>${this._esc(s.title)}</h4><p>${this._esc(this._metaRespuestas(fields))}</p></div></header>
+        ${this._fichaDatosHtml(fields)}
+      </section>`;
+    }).join('');
+    return `<section class="ficha-card encuesta-cuestionario">
+      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.clipboard}</span><div class="ficha-card-head-text"><h3>Cuestionario</h3><p>Respuestas agrupadas por bloque del formulario.</p></div></header>
+      ${bloques}
+    </section>`;
   },
 
   _animalName(id) { const a=this.animales.find(x=>x.id===id); return a?a.nombre:'(sin animal)'; },
@@ -8851,8 +8927,6 @@ const Dashboard = {
     if (prioridad==='solo') filtered = filtered.filter(a=>this._esPrioritario(a));
     if (procedencia === 'ayuntamiento') filtered = filtered.filter(a => this._esAyuntamiento(a));
     else if (procedencia === 'propios') filtered = filtered.filter(a => !this._esAyuntamiento(a));
-    const qAnimal = String(this._currentAnimalSearch || '').toLowerCase().trim();
-    if (qAnimal) filtered = filtered.filter(a => [a.nombre, a.raza, a.especie, a.microchip, a.referencia, a.grupo].join(' ').toLowerCase().includes(qAnimal));
     const counts = {all:base.length, disponible:base.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:base.filter(a=>a.estado==='en_adopcion').length, adoptado:base.filter(a=>a.estado==='adoptado').length, fallecido:base.filter(a=>a.estado==='fallecido').length, baja:this.animales.filter(a=>a.estado==='baja').length};
     const nUrgentes=this.animales.filter(a=>this._esPrioritario(a)).length;
     // Los urgentes se adelantan dentro de cada bloque (no muta el original).
@@ -8928,6 +9002,11 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(el.querySelector('.page-list-container'));
+    // El buscador filtra sobre las tarjetas ya pintadas. No se aplica al
+    // construir el HTML: así cambiar o vaciar la búsqueda siempre puede
+    // recuperar las tarjetas que el filtro anterior había ocultado.
+    const inputBusqueda = el.querySelector('.search-box input');
+    if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterAnimales(inputBusqueda);
   },
 
   // Helper de debounce para filtros de texto (evita re-render en cada tecla)
@@ -14864,11 +14943,14 @@ const Dashboard = {
     }
     const next = this._fichaNextHtml(siguiente);
 
-    const progresoCard = `<section class="ficha-card ficha-card--wide">
-      <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Fase ${currentIdx + 1} de ${fases.length}</h3><p>${this._esc(p.fase || 'Sin fase')} · ${prog.pct}%</p></div></header>
-      ${this._faseStepperHtml(fases, p.fase)}
-      <p class="ficha-card-note">${this._esc(this._faseInfo(p.fase).desc)}</p>
-    </section>`;
+    // Las fases viven fuera de las pestañas: se ven siempre, arriba.
+    const progreso = `<div class="adopcion-progreso">
+      <section class="ficha-card">
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Fase ${currentIdx + 1} de ${fases.length}</h3><p>${this._esc(p.fase || 'Sin fase')} · ${prog.pct}%</p></div></header>
+        ${this._faseStepperHtml(fases, p.fase)}
+        <p class="ficha-card-note">${this._esc(this._faseInfo(p.fase).desc)}</p>
+      </section>
+    </div>`;
 
     const animalAdoptante = `<section class="ficha-card">
       <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.user}</span><div class="ficha-card-head-text"><h3>Animal y adoptante</h3><p>Relación del caso.</p></div></header>
@@ -14899,17 +14981,22 @@ const Dashboard = {
       <div class="ficha-card-actions">${origenAccion}</div>
     </section>` : '';
 
-    const resumen = `<div class="tab-panel" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
-      <div class="ficha-grid">${progresoCard}${animalAdoptante}${fechasCard}${origenCard}</div>
-    </div>`;
-
     const contratoHtml = verContrato
       ? this._contratoFicha(p, contrato, { faseTemprana, cerrado })
       : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Contrato todavía no disponible</h3><p>Se habilita cuando el caso llega a la visita domiciliaria.</p></div>`;
     const entregaHtml = verEntrega ? this._entregaFicha(p, contrato, { cerrado }) : '';
     const pruebaHtml = verPrueba ? this._pruebaFicha(p, { cerrado }) : '';
-    const proceso = `<div class="tab-panel" id="${tabBase}-panel-proceso" role="tabpanel" aria-labelledby="${tabBase}-tab-proceso" data-tab-panel="proceso" hidden>
-      ${contratoHtml}${entregaHtml}${pruebaHtml}
+    // Una sola pestaña de resumen: primero el proceso (contrato, entrega y
+    // prueba) y después los datos del caso, en tarjetas.
+    const resumen = `<div class="tab-panel active" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
+      <div class="adopcion-bloque">
+        <h3 class="adopcion-bloque-title">Proceso</h3>
+        ${contratoHtml}${entregaHtml}${pruebaHtml}
+      </div>
+      <div class="adopcion-bloque">
+        <h3 class="adopcion-bloque-title">Datos del caso</h3>
+        <div class="ficha-grid ficha-grid--start">${animalAdoptante}${fechasCard}${origenCard}</div>
+      </div>
     </div>`;
 
     const seguimientoHtml = verSeguimiento
@@ -14931,11 +15018,10 @@ const Dashboard = {
 
     const tabs = `<div class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
       <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-resumen" aria-controls="${tabBase}-panel-resumen" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="resumen">${Icons.user}<span>Resumen</span></button>
-      <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-proceso" aria-controls="${tabBase}-panel-proceso" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="proceso">${Icons.fileText}<span>Proceso</span></button>
       <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-actividad" aria-controls="${tabBase}-panel-actividad" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="actividad">${Icons.activity}<span>Actividad</span></button>
     </div>`;
 
-    this._showDetail(pageId, p.animal || 'Caso de adopción', `${hero}${next}${tabs}${resumen}${proceso}${actividad}`, detailKey);
+    this._showDetail(pageId, p.animal || 'Caso de adopción', `${hero}${next}${progreso}${tabs}${resumen}${actividad}`, detailKey);
   },
 
   // Tarjeta compacta de progreso: fase actual, barra y pasos.
@@ -17051,7 +17137,7 @@ const Dashboard = {
 
   irAContrato(id) {
     const detail = document.querySelector('.page.active .page-detail-container.active');
-    if (detail && detail.querySelector('.ficha-tab[data-arg0="proceso"]')) this._setDetailTab(detail, 'proceso');
+    if (detail) this._setDetailTab(detail, 'resumen');
     setTimeout(() => {
       const el = document.getElementById('contrato-' + id);
       if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'auto', block: 'start' });
@@ -18451,8 +18537,6 @@ const Dashboard = {
     const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
     this._currentSocioFilter = f;
     let visibles = f === 'all' ? base : base.filter(s => estadoDe(s) === f);
-    const q = String(this._currentSocioSearch || '').toLowerCase().trim();
-    if (q) visibles = visibles.filter(s => [s.nombre,s.email,s.telefono,s.dni,s.notas,s.anotacion].join(' ').toLowerCase().includes(q));
     visibles = visibles.slice().sort((a,b)=>String(b.fecha_solicitud||b.fecha_registro||b.fecha_creacion||'').localeCompare(String(a.fecha_solicitud||a.fecha_registro||a.fecha_creacion||'')));
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('socios');
     const nuevaLbl = grupoPedido === 'solicitudes' ? 'Nueva solicitud' : 'Nuevo socio';
@@ -18496,6 +18580,8 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    const inputBusqueda = el.querySelector('.search-box input');
+    if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterSocios(inputBusqueda);
   },
 
   onSociosSearchInput(input) { this._debounceFilter(input, () => { this._currentSocioSearch = String(input && input.value || ''); this.filterSocios(input); }); },
@@ -19080,8 +19166,6 @@ const Dashboard = {
     const f = etiquetas.some(([valor]) => valor === pedido) ? pedido : 'all';
     this._currentVoluntarioFilter = f;
     let visibles = f === 'all' ? base : base.filter(v => estadoDe(v) === f);
-    const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
-    if (q) visibles = visibles.filter(v => [v.nombre, v.email, v.seccion_asignada, v.area_actividad, v.dni_nie].join(' ').toLowerCase().includes(q));
     // La columna de acciones solo tiene sentido en curso y compromiso; en
     // activos o histórico no se añade una columna vacía.
     const conEnlace = grupoDef.estados.some(e => !!this._voluntarioFaseEnlace({ estado: e }));
@@ -19131,6 +19215,8 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    const inputBusqueda = el.querySelector('.search-box input');
+    if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
 
   async _renderVoluntariosSolicitudes(el, grupoDef) {
@@ -19174,8 +19260,6 @@ const Dashboard = {
     const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
     this._currentVoluntarioFilter = f;
     let visibles = f === 'all' ? base : base.filter(i => i.estado === f);
-    const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
-    if (q) visibles = visibles.filter(i => [i.nombre, i.email, i.dni].join(' ').toLowerCase().includes(q));
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
     const filas = visibles.map(i => {
       const est = i.estado;
@@ -19233,6 +19317,8 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    const inputBusqueda = el.querySelector('.search-box input');
+    if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
 
   onVoluntariosSearchInput(input) {
@@ -19878,7 +19964,6 @@ const Dashboard = {
   async _renderVoluntarioEventos(el, grupoDef) {
     const eventos = await this._cargarVoluntarioEventos(true);
     const error = this._voluntarioEventosError;
-    const q = String(this._currentVoluntarioSearch || '').toLowerCase().trim();
     const pedido = this._currentVoluntarioFilter || 'all';
     const contadores = this._voluntarioEventosContadores(eventos);
     const etiquetas = [
@@ -19891,7 +19976,7 @@ const Dashboard = {
     ];
     const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
     this._currentVoluntarioFilter = f;
-    const visibles = this._voluntarioEventosFiltrar(eventos, f, q);
+    const visibles = this._voluntarioEventosFiltrar(eventos, f, '');
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
     const filas = visibles.map(ev => {
       const id = this._voluntarioEventoId(ev);
@@ -19951,6 +20036,8 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    const inputBusqueda = el.querySelector('.search-box input');
+    if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
 
   recargarVoluntarioEventos() {
@@ -22347,8 +22434,10 @@ const Dashboard = {
     var t = e.target;
     if (!t || t.tagName !== 'IMG') return;
     if (t.classList && t.classList.contains('modal-foto')) return;
-    if (t.dataset && t.dataset.fallback) return;
-    if (t.dataset) t.dataset.fallback = '1';
+    // `data-fallback` es una URL alternativa para el reintento de Drive; no se
+    // puede usar como marca de «ya aplicado» o el reintento la toma por URL.
+    if (t.dataset && (t.dataset.fallback || t.dataset.imgFallback)) return;
+    if (t.dataset) t.dataset.imgFallback = '1';
     t.src = placeholder;
   }, true);
 })();

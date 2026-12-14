@@ -149,14 +149,14 @@ si necesitan una o si su modal actual es suficiente.
 ### Bloque 2 · Acogidas y Adopciones
 
 - Acogida: cabecera con animal y familia, siguiente paso según contrato, entrega, seguimiento o cierre, y pestañas Resumen/Seguimientos/Datos. El contrato y el animal siguen accesibles desde «Más».
-- Adopción: cabecera con animal y adoptante, siguiente paso tomado de `_faseGuia`, pestañas Resumen/Proceso/Actividad y el contrato, la entrega y la prueba dentro de Proceso. El historial, los seguimientos y las notas viven en Actividad.
+- Adopción: cabecera con animal y adoptante, siguiente paso tomado de `_faseGuia` y las fases fuera de las pestañas, en una tarjeta con el stepper siempre visible. Pestañas Resumen/Actividad: el resumen junta el proceso (contrato, entrega y prueba) y los datos del caso. El historial, los seguimientos y las notas viven en Actividad.
 - El stepper pasa a rejilla en tablet y móvil para no obligar a desplazamiento horizontal; en escritorio conserva la fila.
 - Las acciones peligrosas (anular, devolver, cerrar) están en «Más» o en el siguiente paso con confirmación. Las pestañas conservan la sección al repintar la ficha.
 - Verificado a 1440, 820 y 390 px con casos simulados de acogida pendiente, con contrato, activa y finalizada, y de adopción abierta y cerrada. 0 px de desbordamiento y sin errores de consola. `npm test`: 240/240.
 
 ### Bloque 3 · Encuestas y Solicitudes de voluntariado
 
-- Encuesta: la respuesta es la entidad. Cabecera con la persona, el cuestionario y la fecha; siguiente paso según estado (empezar revisión, aprobar, asignar animal, ver caso, restaurar o consultar); pestañas Respuestas, Candidaturas y Notas. Las respuestas se agrupan en tarjetas de dos columnas y los campos obligatorios sin rellenar se marcan en ámbar.
+- Encuesta: la respuesta es la entidad. Cabecera con la persona, el cuestionario y la fecha; siguiente paso según estado (empezar revisión, aprobar, asignar animal, ver caso, restaurar o consultar); pestañas Datos personales, Cuestionarios y Notas (las candidaturas viven en Datos personales, con una explicación de qué son). Las respuestas se agrupan en tarjetas de dos columnas y los campos obligatorios sin rellenar se marcan en ámbar.
 - La lista negra y el caso abierto mandan sobre las acciones: no se ofrece aprobar o descartar si hay un caso en curso. La asignación y la restauración conservan sus confirmaciones.
 - Solicitud de voluntariado: cabecera con contacto, siguiente paso para aprobar y generar el enlace de formación, y pestañas Solicitud y Notas. El descarte queda en «Más».
 - Verificado a 1440, 820 y 390 px con una solicitud pendiente real, otra en proceso y respuestas simuladas aprobadas, descartadas y sin candidatura. 0 px de desbordamiento, pestañas correctas y sin errores de consola. `npm test`: 240/240. `CACHE_NAME`: v838.
@@ -208,6 +208,8 @@ si necesitan una o si su modal actual es suficiente.
 - [ ] Las acciones peligrosas están en «Más» y piden confirmación.
 - [ ] Las pestañas no esconden la acción principal.
 - [ ] No hay desbordamiento horizontal a 1440, 820 ni 390 px.
+- [ ] Al volver de la ficha, el listado se repinta y el filtro activo sigue funcionando.
+- [ ] Las filas filtradas siguen en el DOM para que cambiar la búsqueda pueda mostrarlas.
 - [ ] Los datos vacíos no dejan huecos ni filas con «—».
 - [ ] Los estados de carga, vacío y error tienen texto.
 - [ ] `node --check`, `git diff --check` y `npm test` pasan.
