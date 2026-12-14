@@ -1596,3 +1596,13 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Ficha intacta:** la portada y la galería de Turba son iguales antes y después de la prueba.
 - **Limpieza:** 7 ficheros borrados, publicación de prueba eliminada (`web_f43efa55…`), `publicacion_id` de Turba vacío y ninguna publicación con «prueba» en el título. Sin errores de consola. Registro en `test-results/prueba-copia-fotos.log` y captura en `test-results/modal-publicacion/copia-galeria.jpg`.
 - **Pendiente menor:** queda en Drive la carpeta vacía de la publicación de prueba (`animales/prueba-copia-de-fotos-borrar`); no hay endpoint para borrar carpetas.
+
+## 2026-12-14 — Progreso al copiar las fotos de la ficha
+
+- **Antes:** la copia no decía nada hasta el final; con 7 fotos tardaba unos 65 s (≈9 s por foto) y parecía colgada.
+- **Ahora:** overlay con barra y contador «Copiando la foto X de Y…», botón en «Copiando…» mientras dura y, al terminar, un aviso con el recuento: «Se copiaron 7 fotos de la ficha a la publicación, con la portada». Si alguna falla, dice cuántas se copiaron y cuántas se quedaron con la imagen de la ficha.
+- **Galería de la ficha:** `_galeriaFichaAnimal` acepta las tres formas que guarda la hoja (array JSON, un objeto suelto y el texto `{order=0.0, src=https://…}`). Antes el objeto suelto se descartaba y solo entraba la portada sin avisar.
+- **Portada:** se copia siempre la primera. Si la ficha no tiene galería propia, el aviso lo dice: «La ficha no tiene galería propia: solo se añadió la portada».
+- **Si la ficha no tiene nada:** «La ficha del animal no tiene ni portada ni fotos. Sube aquí las imágenes que quieras publicar».
+- **Comprobado en producción (`gn-encuestas-v909`)** con publicaciones temporales en borrador, borradas al terminar: Turba → progreso 1…7 de 7, 65 s, 7 tarjetas, aviso «Se copiaron 7 fotos… con la portada»; Almo (galería = portada) → «Se copió 1 foto… la portada. La ficha no tiene galería propia…». Ficheros y publicaciones de prueba borrados, sin errores de consola. Capturas `test-results/modal-publicacion/progreso-siete-fotos.jpg` y `progreso-solo-portada.jpg`; registro en `test-results/prueba-progreso-copia.log`.
+- **Commits:** `aded6b0` (v909).
