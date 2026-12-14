@@ -7349,9 +7349,6 @@ html[data-theme="dark"] .firma-pad-lienzo {
     max-width: 200px;
   }
 
-  .animal-filter-details > summary.animal-filter-summary { display: none; }
-  .animal-filter-details > .filter-row { display: flex !important; }
-
   .form-row {
     flex-direction: row;
     flex-wrap: wrap;
@@ -8130,10 +8127,6 @@ html[data-theme="dark"] .dash-delta.down { color: #fca5a5; }
 
 .dash-chart {
   padding: 14px 16px 10px;
-}
-
-@media (max-width: 767px) {
-  .animal-filter-details > summary.animal-filter-summary { display: block !important; }
 }
 
 .dash-chart-empty {
@@ -14602,6 +14595,15 @@ body::before { display: none; }
 .animal-filter-details > summary.animal-filter-summary::-webkit-details-marker { display: none; }
 .animal-filter-details[open] > .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .animal-filter-details:not([open]) > .filter-row { display: none; }
+
+@media (min-width: 768px) {
+  .animal-filter-details > .filter-row { display: flex; }
+}
+
+@media (max-width: 767px) {
+  .animal-filter-details > summary.animal-filter-summary { display: block; }
+}
+
 .search-box input {
   min-height: 38px;
   padding: 8px 12px 8px 38px;
