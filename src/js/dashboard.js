@@ -8969,7 +8969,7 @@ const Dashboard = {
           sub: 'Fichas, estados, grupos y acogidas. Los urgentes se muestran primero.',
         })}
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a CSV" aria-label="Exportar animales a CSV" data-action="exportAnimalesCsv">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
-        <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><div class="filter-row">
+        <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><details class="animal-filter-details"><summary class="animal-filter-summary">Filtros</summary><div class="filter-row">
           <select aria-label="Filtrar animales por estado" data-change="onAnimalEstadoFilterChange" data-cpass="el">
             <option value="all" ${filter==='all'?'selected':''}>Estado: Todos (${counts.all})</option>
             <option value="disponible" ${filter==='disponible'?'selected':''}>Disponibles (${counts.disponible})</option>
@@ -8993,7 +8993,7 @@ const Dashboard = {
             <option value="solo" ${prioridad==='solo'?'selected':''}>Solo urgentes (${nUrgentes})</option>
           </select>
           ${prioridad==='solo'?`<button type="button" class="btn btn-outline-green btn-sm" data-action="resetPrioridadFilter">Ver todas</button>`:''}
-        </div></div>
+        </div></details></div>
         <div data-form-container></div>
         ${bloquesHtml}
         ${sueltosHtml}
@@ -19067,7 +19067,7 @@ const Dashboard = {
       const distBars = this._summaryBarRows([
         { label: 'Solicitudes', n: solicitudesPendientes, color: '#f59e0b' },
         { label: 'Curso', n: cursoPend, color: '#3b82f6' },
-        { label: 'Compromiso', n: compPend, color: '#8b5cf6' },
+        { label: 'Compromiso', n: compPend, color: '#0d9488' },
         { label: 'Activos', n: activos, color: '#16a34a' },
         { label: 'Histórico', n: historicoN, color: '#6b7280' }
       ]);
@@ -21956,7 +21956,7 @@ const Dashboard = {
       this._ensureListas(['gastos', 'donaciones', 'apadrinamientos', 'acogidas']),
       this._loadListBestEffort('actividad', () => API.getActividad()),
     ]);
-    const all = Object.values(this.responses).flat();
+    const all = ['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida'].flatMap(id => this.responses[id] || []);
     const activas = all.filter(r => { const e = this.getEstado(r.id, r._surveyId); return e !== 'descartada' && e !== 'finalizada'; });
     const total = activas.length;
     const perros = (this.responses['pre-adopcion-perros'] || []).filter(r => { const e = this.getEstado(r.id, 'pre-adopcion-perros'); return e !== 'descartada' && e !== 'finalizada'; }).length;
