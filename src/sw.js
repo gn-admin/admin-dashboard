@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v880';
+const CACHE_NAME = 'gn-encuestas-v881';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',

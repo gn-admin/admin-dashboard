@@ -10380,14 +10380,12 @@ const Dashboard = {
    * que el backend rechazaría.
    */
   _webEstadoSkeletonHtml() {
+    // Marcador compacto: el estado web es secundario y no debe empujar la
+    // ficha hacia abajo mientras el canal responde.
     return `<div class="vol-next vol-next--muted vol-skel-next animal-web-skeleton" aria-hidden="true">
       <span class="vol-next-icon vol-skel-icon"></span>
       <div class="vol-next-copy vol-skel-next-copy">
-        <div class="skeleton-line skeleton-line--short"></div>
         <div class="skeleton-line skeleton-line--medium"></div>
-      </div>
-      <div class="vol-next-actions vol-skel-next-actions">
-        <span class="skeleton-chip"></span>
       </div>
     </div>`;
   },
@@ -10454,6 +10452,12 @@ const Dashboard = {
     if (!cont) return;
     if (typeof API === 'undefined' || typeof API.getWebAnimal !== 'function') { cont.innerHTML = ''; return; }
     if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('web')) { cont.innerHTML = ''; return; }
+    cont.dataset.cargando = '1';
+    // Si el canal no responde, el marcador desaparece: nunca queda un esqueleto
+    // de carga eterno en la ficha.
+    const timeout = setTimeout(() => {
+      if (cont.dataset.cargando === '1') cont.innerHTML = '';
+    }, 6000);
     try {
       const res = await API.getWebAnimal(id);
       const pub = (res && res.data) || {};
@@ -10462,6 +10466,9 @@ const Dashboard = {
     } catch (err) {
       // Sin gestor web o sin permisos no se muestra nada: no es un error de la ficha.
       cont.innerHTML = '';
+    } finally {
+      delete cont.dataset.cargando;
+      clearTimeout(timeout);
     }
   },
 
@@ -11559,7 +11566,7 @@ const Dashboard = {
       <div class="detail-field"><div class="detail-question">Raza</div><div class="detail-answer">${this._esc(a.raza)||'—'}</div></div>
       <div class="detail-field"><div class="detail-question">Edad</div><div class="detail-answer">${this._esc(a.edad)||'—'}</div></div>
       <div class="detail-field"><div class="detail-question">Sexo</div><div class="detail-answer">${this._esc(a.sexo)||'—'}</div></div>
-      <div class="detail-field"><div class="detail-question">Fecha ingreso</div><div class="detail-answer">${this._fmtFecha(a.fecha_ingreso)}</div></div>
+      <div class="detail-field"><div class="detail-question">Fecha ingreso</div><div class="detail-answer">${this._fmtDia(a.fecha_ingreso)}</div></div>
       <div class="detail-field"><div class="detail-question">Prioridad</div><div class="detail-answer">${this._esPrioritario(a)?'<span class="urgente-badge">Urgente</span>':'Normal'}</div></div>
       <div class="detail-field"><div class="detail-question">Contrato de adopción</div><div class="detail-answer">${this._contratoAyuntamiento(a)?'<span class="contrato-ayto-badge">Cedible al Ayuntamiento de Irun</span>':'Protocolo de la asociación'}</div></div>
       <div class="detail-field detail-field--wide"><div class="detail-question">Descripción</div><div class="detail-answer">${this._esc(a.descripcion)||'—'}</div></div>
@@ -11611,7 +11618,7 @@ const Dashboard = {
         </div>
         ${(esBaja || a.fecha_baja) ? `<div class="detail-section detail-section--fields animal-grid-wide">
           <div class="detail-section-title">${Icons.ban} ${esBaja ? 'Baja de gestión' : 'Historial de baja'}</div>
-          <div class="detail-field"><div class="detail-question">Fecha de baja</div><div class="detail-answer">${a.fecha_baja ? this._esc(this._fmtFecha(a.fecha_baja)) : '—'}</div></div>
+          <div class="detail-field"><div class="detail-question">Fecha de baja</div><div class="detail-answer">${a.fecha_baja ? this._esc(this._fmtDia(a.fecha_baja)) : '—'}</div></div>
           <div class="detail-field"><div class="detail-question">Motivo</div><div class="detail-answer">${this._esc(a.motivo_baja) || '—'}</div></div>
           <div class="detail-field detail-field--wide"><div class="detail-question">Nota</div><div class="detail-answer">${this._esc(a.nota_baja) || '—'}</div></div>
           ${a.fecha_reactivacion ? `<div class="detail-field"><div class="detail-question">Reactivado</div><div class="detail-answer">${this._esc(this._fmtFecha(a.fecha_reactivacion))}</div></div><div class="detail-field detail-field--wide"><div class="detail-question">Nota de reactivación</div><div class="detail-answer">${this._esc(a.nota_reactivacion) || '—'}</div></div>` : ''}
@@ -15029,6 +15036,12 @@ const Dashboard = {
       ${this._faseStepperHtml(fases, p.fase)}
       <div class="detail-section-note">${this._esc(this._faseInfo(p.fase).desc)}</div>
     </div>`;
+  },
+
+  // Solo el día: una fecha sin hora (ingreso, baja) no debe enseñar «23:00».
+  _fmtDia(v) {
+    const f = this._fmtFecha(v);
+    return f && f !== '—' ? f.split(' ')[0] : f;
   },
 
   _fmtFechaHora(v) {
