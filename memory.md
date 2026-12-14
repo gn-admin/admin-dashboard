@@ -1511,3 +1511,9 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Despliegue:** commits `5e3e661`, `99a8e9a` y `83303c5`; producción sirve `gn-encuestas-v889`.
 - **Informe:** `.internal-docs/INFORME-REVISION-2026-12-14.md` (local).
 - **Pendiente del usuario:** subir `apps-script/VoluntarioActividades.gs` (asistió → cancelado) y añadir al Google Form domicilio, código postal e interés en eventos.
+
+## 2026-12-14 — Cabecera de la ficha de voluntariado en dos botones
+
+- **Cambio:** «Ver cuestionario» pasa del borde de la cabecera al menú «Más» (primera entrada y separada del resto). La cabecera queda siempre con dos botones: «Editar» y «Más»; en móvil (<768 px) son dos columnas iguales en una sola fila y en tablet una fila sin botón suelto.
+- **Verificación en producción (`gn-encuestas-v890`):** cabecera de la ficha del formulario a 1440, 820 y 390 px: 2 botones, 1 fila, sin desbordes. El cuestionario está dentro del menú, visible al abrirlo; al pulsarlo abre el modal y el menú se cierra. Sin errores de consola. `auditar:ui` en verde (`auditoria-prod9.log`).
+- **Despliegue:** commit `47a0a37`.
