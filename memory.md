@@ -4,6 +4,12 @@
 > Última actualización: 2026-12-13. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Patrón común de fichas · bloque 5: apadrinamientos, donaciones y almacén
+
+- Revisadas las tres entidades: **apadrinamientos** se gestionan desde la ficha del animal/socio; **donaciones** y **almacén** son registros simples con edición modal. No se crean fichas propias para no duplicar ni añadir pantallas vacías.
+- `PATRON_FICHAS.md` queda cerrado: referencia Animales/Voluntarios, bloques 1–4 aplicados y bloque 5 revisado sin ficha.
+- Sin cambios de código, sin nueva caché y sin repetir tests por este bloque documental.
+
 ## 2026-12-14 — Patrón común de fichas · bloque 4: eventos y grupos
 
 - **Grupo:** el modal pasa a ficha con collage, siguiente paso según disponibilidad y pestañas Resumen/Miembros. Editar grupo y añadir animal quedan en «Más»/siguiente paso; los miembros abren su ficha. Se corrige la regla móvil de Animales que mostraba todos los `.tab-panel` a la vez, con un override limitado a `.ficha-grupo`.

@@ -128,7 +128,7 @@ Comprobar siempre `scrollWidth - clientWidth === 0`.
 | 2 | Acogidas, Adopciones | Aplicado y verificado |
 | 3 | Encuestas, Solicitudes de voluntariado | Aplicado y verificado |
 | 4 | Eventos, Grupos | Aplicado y verificado |
-| 5 | Apadrinamientos, Donaciones, Almacén | Pendiente si tienen ficha |
+| 5 | Apadrinamientos, Donaciones, Almacén | Revisado: sin ficha propia |
 
 Cada bloque se prueba a 1440, 820 y 390 px, se corrige y se sube a git antes
 de empezar el siguiente. Las entidades sin ficha propia se revisan para decidir
@@ -168,6 +168,13 @@ si necesitan una o si su modal actual es suficiente.
 - Se corrige la regla móvil de Animales que mostraba todos los paneles a la vez: la ficha de grupo conserva sus pestañas.
 - Verificado a 1440, 820 y 390 px con un grupo real de gatos y un evento real abierto con asistencias. 0 px de desbordamiento, pestañas correctas y sin errores de consola. `npm test`: 240/240. `CACHE_NAME`: v839.
 
+### Bloque 5 · Apadrinamientos, Donaciones y Almacén
+
+- Los apadrinamientos se gestionan desde la ficha del animal y la del socio; no hay un listado que abra una ficha propia. El alta, la baja y el historial ya viven en esas fichas de referencia.
+- Las donaciones son registros simples (fecha, importe, donante y tipo) con alta y edición en modal. Una ficha no aportaría más que el modal actual.
+- El almacén es un inventario de artículos con cantidad y mínimo; se edita en modal y se ajusta desde el listado. No necesita ficha.
+- Se revisaron las tres pantallas y se decidió no crear fichas vacías solo por completar el patrón. La base de conocimiento queda cerrada para las entidades que sí tienen ficha.
+
 ## Peculiaridades por entidad
 
 - **Familia de acogida:** capacidad y disponibilidad mandan. El siguiente paso
@@ -185,6 +192,9 @@ si necesitan una o si su modal actual es suficiente.
 - **Solicitud de voluntariado:** misma estructura que encuesta, con el alta
   como acción principal. Solo ofrece aprobar mientras la solicitud está abierta;
   las notas internas viven en su propia pestaña.
+- **Apadrinamiento:** no tiene ficha de listado; se gestiona desde el animal y
+  el socio. No duplicar su historial en una ficha nueva.
+- **Donación y almacén:** registros simples de edición modal; no necesitan ficha.
 - **Evento:** la convocatoria y la asistencia. La tabla de asistencia se apila
   en tablet y móvil; el cierre y el resumen por sesión no compiten con el resumen.
 - **Grupo:** es una ficha auxiliar de varios animales; muestra el collage, los
