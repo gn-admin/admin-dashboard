@@ -19774,6 +19774,13 @@ html[data-theme="dark"] .sidebar-group-items .sidebar-link {
   }
 }
 
+/* Pestaña activa del gestor web en oscuro: la etiqueta heredaba el gris claro
+   del tema y sobre el verde de la pestaña activa daba 2,2:1. */
+html[data-theme="dark"] .web-tab.active,
+html[data-theme="dark"] .web-tab.active:hover,
+html[data-theme="dark"] .web-tab.active .web-tab-label,
+html[data-theme="dark"] .web-tab.active .web-tab-icon { color: #fff !important; }
+
 /* Gráfico de barras de 12 meses: en tablet no cabe en la tarjeta. Se deja
    desplazar dentro de ella en vez de salirse hasta el borde de la pantalla. */
 @media (min-width: 768px) and (max-width: 1023px) {
