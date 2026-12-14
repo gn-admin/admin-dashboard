@@ -19625,10 +19625,11 @@ const Dashboard = {
       <div class="vol-next-actions">${accionesPanel.join('')}${accionesContexto.join('')}</div>
     </section>`;
     const esFormulario = v.origen_tipo === 'formulario' || !!v.form1_response_id;
+    // La cabecera deja solo dos botones («Editar» y «Más») para que en móvil
+    // no quede uno suelto en una segunda fila; el cuestionario vive en «Más».
     const accionesCabecera = `<div class="vol-head-actions">
-      ${esFormulario ? accion('verCuestionarioVoluntario', `${Icons.clipboard} Ver cuestionario`) : ''}
       ${accion('showVoluntarioFormById', `${Icons.pencil} Editar`)}
-      <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="vol-more-label">Más</span></summary><div class="action-menu-list">${accionesMenu.join('')}</div></details>
+      <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="vol-more-label">Más</span></summary><div class="action-menu-list">${esFormulario ? accion('verCuestionarioVoluntario', `${Icons.clipboard} Ver cuestionario`) + '<div class="vol-menu-sep" role="separator"></div>' : ''}${accionesMenu.join('')}</div></details>
     </div>`;
     const enlaceSesion = this._ultimoEnlaceVoluntario && String(this._ultimoEnlaceVoluntario.id) === String(v.id)
       ? `<section class="vol-card vol-card--session">
