@@ -4,6 +4,12 @@
 > Última actualización: 2026-12-14. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Inicio: trabajo primero en móvil y paneles vacíos
+
+- **Acción requerida arriba en móvil:** por debajo de 767 px el panel `#accion-card` va antes que el gráfico de solicitudes y el embudo (`order: -1`). La lista de trabajo cabe en la primera pantalla. En escritorio y tablet el orden no cambia.
+- **Paneles vacíos fuera:** «Socios y voluntarios» y «Tesorería del mes» no se pintan cuando ya cargaron y todas sus cifras son 0. Mientras cargan sí se pintan, para no mover la página. Criterio en `_mostrarPanelDatos`.
+- **Verificación:** `npm test` **267/267** con `tests/dashboard-inicio-vacio.test.js`; `node --check` correcto. Medido a 390 y 1440 px: en móvil la acción va primero; sin datos no salen los dos paneles y con datos sí; 0 px de desbordamiento. `CACHE_NAME`: **v864**.
+
 ## 2026-12-14 — Inicio: embudo de adopción y repaso visual
 
 - **«Adoptados» ya no cuenta el censo:** el embudo sumaba todos los animales con `estado = adoptado` (incluidos los importados ya adoptados, sin proceso) y la cifra salía inflada. Ahora cuenta casos de adopción cerrados como `finalizada` (`_adopcionesFinalizadas` y `_fechaCierreAdopcion`). El total se etiqueta «casos en el embudo»: solicitudes activas más adopciones cerradas.

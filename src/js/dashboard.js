@@ -3554,6 +3554,13 @@ const Dashboard = {
   },
   _dashVal(listo, valor) { return listo ? valor : '—'; },
 
+  // Un panel de cifras solo se pinta si ya cargó y tiene algo distinto de 0:
+  // seis ceros ocupan sitio y no informan. Mientras carga, se mantiene.
+  _mostrarPanelDatos(listo, valores) {
+    if (!listo) return true;
+    return (valores || []).some(v => !!Number(v));
+  },
+
   _homeDataReady() {
     const puedeEncuestas = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('encuestas') : true;
     if (!puedeEncuestas) {
@@ -3891,6 +3898,9 @@ const Dashboard = {
     const showActionPanel = showEncuestas || showReportes || showActividad || vencidos > 0;
     const hoyResumen = showEncuestas ? (pendientes + vencidos + enProceso) : vencidos;
     const adopcionAvisos = showAdopciones ? this._adopcionAvisos(5) : [];
+    const sociosListos = (!showSocios || listoSocios) && (!showVoluntarios || (listoVoluntarios && !encuestasCargando));
+    const mostrarSocios = (showSocios || showVoluntarios) && this._mostrarPanelDatos(sociosListos, [sociosActivos, sociosSolicitudes, cuotasPend, volsSolicitudesPend, volsFormacion, volsActivos]);
+    const mostrarTesoreria = showTesoreriaPanel && this._mostrarPanelDatos(listoFinanzas, [donMes.cur, donMes.prev, gastoMes.cur, gastoMes.prev]);
 
     el.innerHTML = `
       <section class="dash-hero${isCoord ? ' dash-hero--coordinador' : ''}">
@@ -3938,7 +3948,7 @@ const Dashboard = {
           <div class="dash-actions">${encuestasCargando ? this._homeSkelRows(3) : this._accionListHtml()}</div>
         </section>` : ''}
 
-        ${(showSocios || showVoluntarios) ? `<section class="dash-panel">
+        ${mostrarSocios ? `<section class="dash-panel">
           <header class="dash-panel-head">
             <div>
               <h3 class="dash-panel-title">Socios y voluntarios</h3>
@@ -3977,7 +3987,7 @@ const Dashboard = {
           <div class="dash-recent">${encuestasCargando ? this._homeSkelRows(4) : this._recentListHtml()}</div>
         </section>` : ''}
 
-        ${showTesoreriaPanel ? `<section class="dash-panel${showRecent ? '' : ' dash-panel--full'}">
+        ${mostrarTesoreria ? `<section class="dash-panel${showRecent ? '' : ' dash-panel--full'}">
           <header class="dash-panel-head">
             <div>
               <h3 class="dash-panel-title">Tesorería del mes</h3>

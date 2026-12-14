@@ -118,3 +118,5 @@ scripts/*
 !tests/adopcion-ficha.test.js
 # Inicio: el embudo no cuenta el censo de animales adoptados.
 !tests/dashboard-embudo.test.js
+# Inicio: los paneles vacíos no se pintan.
+!tests/dashboard-inicio-vacio.test.js
