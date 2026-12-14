@@ -257,7 +257,13 @@ async function auditar(browser) {
       // Contraste WCAG AA en claro y oscuro.
       const contrasteFallos = [];
       for (const tema of ['light', 'dark']) {
-        await pagina.waitForTimeout(1500);
+        // El cambio de tema lleva transición de color: se espera a que termine
+        // antes de medir o el contraste sale con el color del tema anterior.
+        await pagina.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.style.colorScheme = t;
+        }, tema);
+        await pagina.waitForTimeout(500);
         const cf = await pagina.evaluate(medirContraste, tema).catch(() => []);
         if (Array.isArray(cf) && cf.length) contrasteFallos.push({ tema, items: cf });
       }

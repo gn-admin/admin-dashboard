@@ -16328,7 +16328,8 @@ html[data-theme="dark"] .personas-quick-desc { color: #a7b8ad; }
   height: 34px;
   border-radius: 50%;
   background: var(--gray-100, #f3f4f6);
-  color: var(--primary);
+  /* El verde de marca sobre gris claro daba 2:1; este verde oscuro da 7:1. */
+  color: #0f6b3f;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -16342,6 +16343,10 @@ html[data-theme="dark"] .personas-quick-desc { color: #a7b8ad; }
 .personas-avatar--xl { width: 64px; height: 64px; font-size: 1.35rem; }
 
 .personas-name-cell-inner { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html[data-theme="dark"] .personas-avatar {
+  background: #16241c;
+  color: #7ce3a4;
+}
 .personas-name-main { display: block; font-weight: 600; color: var(--ui-ink, var(--gray-900)); }
 .personas-name-sub {
   display: block;
@@ -17363,12 +17368,15 @@ html[data-theme="dark"] .web-draft-estado { color: #9fb3a8; }
    REVISIÓN UX · MÓVIL 320-767 Y TABLET 768-1023 (2026-12-11)
    ============================================================ */
 
-/* Contador de avisos: 10 px y 18 px de círculo, sin perder el botón de 44. */
+/* Contador de avisos: 11 px y 18 px de círculo, sin perder el botón de 44.
+   El rojo de marca (--danger) daba 3,8:1 con el blanco; este rojo más oscuro
+   sube a 5,9:1 y mantiene el aviso visible. */
 .notif-badge {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  font-size: 10px;
+  font-size: 11px;
+  background: #b3261e;
 }
 
 /* En táctil los campos usan 16 px: evita el zoom automático de iOS al
