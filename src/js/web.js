@@ -1974,7 +1974,7 @@ const Web = {
     const add = (k) => { if (!out.some(f => clave(f) === k)) out.push(k); };
     const o = opts || {};
     if (!String(d && d.titulo || o.titulo || '').trim()) add('titulo');
-    if (!String(d && (d.contenido_html || d.contenido) || '').trim()) add('contenido');
+    if (!String(d && (d.contenido_html || d.contenido) || o.contenido || '').trim()) add('contenido');
     if (o.portadaObligatoria && !String(o.portada || '').trim()) add('coverImage');
     return out;
   },
@@ -2071,7 +2071,44 @@ const Web = {
 
   // ==================== FILTROS / NAVEGACIÓN ====================
 
-  usarFotosAnimalWeb() {
+  /**
+   * Copia una foto de la ficha del animal a la carpeta de la publicación.
+   * Devuelve la URL nueva o '' si no se pudo copiar (enlace que no es de
+   * Drive, error de red o fichero ilegible).
+   */
+  async _copiarFotoAPublicacion(pubId, src, nombre) {
+    const original = String(src || '').trim();
+    if (!pubId || !original) return '';
+    if (!/(?:drive|docs)\.google\.com|googleusercontent\.com/i.test(original)) return '';
+    try {
+      const r = await API.leerMediaWeb({ url: original });
+      const d = (r && r.data) || {};
+      if (!d.base64) return '';
+      const mime = d.mime || 'image/jpeg';
+      const ext = mime === 'image/png' ? '.png' : (mime === 'image/webp' ? '.webp' : '.jpg');
+      const res = await API.subirMediaWeb(pubId, 'galeria', d.base64, (nombre || 'foto') + ext, mime);
+      const sub = (res && res.data) || {};
+      return String(sub.url || '').trim();
+    } catch (e) {
+      return '';
+    }
+  },
+
+  /** Id de la publicación abierta (vacío si aún no se ha guardado nunca). */
+  _publicacionAbiertaId(prefijo) {
+    const p = prefijo || 'web';
+    const form = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('#form-body form') : null;
+    const btn = form ? form.querySelector(`[data-action="aplicarAjustePortadaWeb"][data-arg0="${p}"]`) : null;
+    return btn ? String(btn.getAttribute('data-arg1') || '') : '';
+  },
+
+  /**
+   * Añade las fotos de la ficha del animal a la galería. Cada foto se copia
+   * antes a la carpeta de la publicación: un recorte posterior cambia la
+   * publicación y nunca la ficha del animal.
+   */
+  async usarFotosAnimalWeb() {
+    if (this._copiandoFotos) return;
     const origen = this._webOrigen || {};
     const fotos = this._fotosFichaAnimal(origen);
     if (!fotos.length) { this._snack('La ficha del animal no tiene fotos para importar', 'warning'); return; }
@@ -2079,10 +2116,48 @@ const Web = {
     const existentes = new Set(items.map(x => String(x.src || '').trim()).filter(Boolean));
     const nuevas = fotos.filter(f => !existentes.has(f.src));
     if (!nuevas.length) { this._snack('Las fotos del animal ya están en la galería', 'info'); this.ocultarImportarFotosWeb(); return; }
-    nuevas.forEach(f => items.push({ src: f.src, alt: f.alt || origen.nombre || '', caption: '' }));
-    this._escribirGaleriaItems('web', items);
-    this.ocultarImportarFotosWeb();
-    this._snack((nuevas.length === 1 ? 'Se añadió 1 foto de la ficha.' : 'Se añadieron ' + nuevas.length + ' fotos de la ficha.') + ' Ordena o recorta cada una.', 'success');
+    this._copiandoFotos = true;
+    try {
+      // La copia necesita una publicación con id: si es nueva, se guarda un
+      // borrador igual que al subir cualquier archivo.
+      let pubId = this._publicacionAbiertaId('web');
+      if (!pubId) {
+        this._snack('Preparando la publicación para copiar las fotos…');
+        pubId = await this._guardarBorradorPortadaWeb('web');
+      }
+      let copiadas = 0;
+      for (let i = 0; i < nuevas.length; i++) {
+        const f = nuevas[i];
+        const nueva = pubId ? await this._copiarFotoAPublicacion(pubId, f.src, 'ficha-' + (i + 1) + '-' + Date.now()) : '';
+        if (nueva) copiadas += 1;
+        items.push({ src: nueva || f.src, alt: f.alt || origen.nombre || '', caption: '' });
+      }
+      this._escribirGaleriaItems('web', items);
+      this.ocultarImportarFotosWeb();
+      const base = nuevas.length === 1 ? 'Se añadió 1 foto' : 'Se añadieron ' + nuevas.length + ' fotos';
+      this._snack(copiadas === nuevas.length
+        ? base + ' de la ficha, copiadas a la publicación. Ordena o recorta cada una.'
+        : base + ' de la ficha. ' + (nuevas.length - copiadas) + ' no se pudo copiar y usa la de la ficha; recórtala o súbela a mano si quieres cambiarla.', copiadas === nuevas.length ? 'success' : 'warning');
+    } catch (err) {
+      this._snackErr(err, 'No se pudieron copiar las fotos: ' + this._errTexto(err));
+    } finally {
+      this._copiandoFotos = false;
+    }
+  },
+
+  /**
+   * Copia la descripción corta en la meta description mientras nadie haya
+   * escrito una a mano. Evita dos textos distintos para la misma ficha.
+   */
+  sincronizarDescripcionSeo(el) {
+    const desc = document.getElementById('web-seo-desc');
+    if (!desc) return;
+    const texto = String((el && el.value) || '').slice(0, 160);
+    const previo = String(desc.dataset.autoTexto || '');
+    const actual = String(desc.value || '');
+    if (actual && actual !== previo) return; // la escribió una persona
+    desc.value = texto;
+    desc.dataset.autoTexto = texto;
   },
 
   _urlWebParams() {
@@ -2708,7 +2783,7 @@ const Web = {
     return `<details class="detail-collapse" id="${p}-galeria-seccion" data-pub-rol="galeria">
       <summary>${icono} Imágenes</summary>
       <div class="detail-collapse-body">
-        <p class="web-nota">Galería opcional. La portada se cambia en Publicación. Añade una o varias fotos; arrastra las tarjetas o usa las flechas para cambiar el orden. «Recortar» abre el encuadre y el zoom.</p>
+        <p class="web-nota">La portada se cambia arriba, en Publicación. Arrastra las tarjetas o usa las flechas para cambiar el orden. «Recortar» abre el encuadre y el zoom. Las fotos de la ficha se copian a la publicación: recortarlas no cambia la ficha del animal.</p>
         ${importar}
         <div id="${p}-galeria-cards" class="web-media-cards web-galeria-grid" aria-live="polite"></div>
         <textarea id="${p}-galeria" hidden>${texto}</textarea>
@@ -2720,32 +2795,34 @@ const Web = {
     </details>`;
   },
 
+  /** Contenido del bloque de vídeo, sin desplegable (se reutiliza). */
+  _videosContenidoHtml(prefijo, videos, id) {
+    const p = String(prefijo || 'web');
+    const texto = (Array.isArray(videos) ? videos : []).map(v => (v.title || '') + '|' + (v.url || '')).join('\n');
+    return `<p class="web-nota">Pega un enlace de YouTube, TikTok o Instagram. Se incrusta solo y no hace falta subir el archivo. Para un vídeo propio, usa un archivo MP4 o WebM de 15 MB como máximo.</p>
+        <div id="${p}-videos-cards" class="web-media-cards" aria-live="polite"></div>
+        <textarea id="${p}-videos" hidden>${this._esc(texto)}</textarea>
+        <input type="file" id="${p}-file-video" accept="video/mp4,video/webm,video/quicktime" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="${p}" data-carg2="${this._esc(id || '')}">`;
+  },
+
   /** Sección de vídeo: enlaces de plataformas o un archivo propio. */
   _videosSeccionHtml(prefijo, videos, id) {
     const p = String(prefijo || 'web');
     const icono = (typeof Icons !== 'undefined' && Icons.activity) || '';
-    const texto = (Array.isArray(videos) ? videos : []).map(v => (v.title || '') + '|' + (v.url || '')).join('\n');
     return `<details class="detail-collapse" id="${p}-videos-seccion">
       <summary>${icono} Vídeo</summary>
       <div class="detail-collapse-body">
-        <p class="web-nota">Pega un enlace de YouTube, TikTok o Instagram. Se incrusta solo y no hace falta subir el archivo. Para un vídeo propio, usa un archivo MP4 o WebM de 15 MB como máximo.</p>
-        <div id="${p}-videos-cards" class="web-media-cards" aria-live="polite"></div>
-        <textarea id="${p}-videos" hidden>${this._esc(texto)}</textarea>
-        <input type="file" id="${p}-file-video" accept="video/mp4,video/webm,video/quicktime" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="${p}" data-carg2="${this._esc(id || '')}">
+        ${this._videosContenidoHtml(p, videos, id)}
       </div>
     </details>`;
   },
 
-  /** Sección plegable para documentos, iconos y enlaces de Drive. */
-  _extraMediaSeccionHtml(prefijo, documents, icons, carpeta, id) {
+  /** Contenido de documentos e iconos, sin desplegable (se reutiliza). */
+  _extraMediaContenidoHtml(prefijo, documents, icons, carpeta, id) {
     const p = String(prefijo || 'web');
     const docsTexto = (Array.isArray(documents) ? documents : []).map(x => (x.name || '') + '|' + (x.url || '')).join('\n');
     const iconosTexto = (Array.isArray(icons) ? icons : []).map(i => (i.icon || '') + '|' + (i.label || '') + '|' + (i.value || '')).join('\n');
-    const icono = (typeof Icons !== 'undefined' && Icons.fileText) || '';
-    return `<details class="detail-collapse" id="${p}-extra-seccion">
-      <summary>${icono} Archivos y datos extra</summary>
-      <div class="detail-collapse-body">
-        <p class="web-nota">Opcional. Documentos privados o iconos de la ficha. No son necesarios para publicar.</p>
+    return `<p class="web-nota">Documentos privados o iconos de la ficha. No son necesarios para publicar.</p>
         <div id="${p}-docs-cards" class="web-media-cards" aria-live="polite"></div>
         <textarea id="${p}-docs" hidden>${this._esc(docsTexto)}</textarea>
         <input type="file" id="${p}-file-doc" accept="application/pdf,image/*,video/*" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="documento" data-carg1="${p}" data-carg2="${this._esc(id || '')}">
@@ -2754,7 +2831,17 @@ const Web = {
           <summary>Iconos de la ficha</summary>
           <div class="form-group"><label for="${p}-iconos">Iconos (icono|etiqueta|valor por línea)</label><textarea id="${p}-iconos" class="form-input" rows="2" placeholder="vacuna|Vacunado|Sí">${this._esc(iconosTexto)}</textarea><p class="web-slug-hint">Claves: edad, ubicacion, caracter, salud, adopcion, acogida, contacto, urgente, hogar.</p></div>
         </details>
-        <p class="web-slug-hint">Archivos en Drive · carpeta «${this._esc(carpeta || 'publicaciones')}».</p>
+        <p class="web-slug-hint">Archivos en Drive · carpeta «${this._esc(carpeta || 'publicaciones')}».</p>`;
+  },
+
+  /** Sección plegable para documentos, iconos y enlaces de Drive. */
+  _extraMediaSeccionHtml(prefijo, documents, icons, carpeta, id) {
+    const p = String(prefijo || 'web');
+    const icono = (typeof Icons !== 'undefined' && Icons.fileText) || '';
+    return `<details class="detail-collapse" id="${p}-extra-seccion">
+      <summary>${icono} Archivos y datos extra</summary>
+      <div class="detail-collapse-body">
+        ${this._extraMediaContenidoHtml(p, documents, icons, carpeta, id)}
       </div>
     </details>`;
   },
@@ -2768,7 +2855,6 @@ const Web = {
     const icons = Array.isArray(media.icons) ? media.icons : [];
     const videos = Array.isArray(media.videos) ? media.videos : [];
     const documents = Array.isArray(media.documents) ? media.documents : [];
-    const docsTexto = documents.map(x => (x.name || '') + '|' + (x.url || '')).join('\n');
     const carpetaFicha = this._carpetaFicha(d.tipo || 'animal', d.slug);
     const cta = d.cta || {};
     const compat = animal.compatibility || {};
@@ -2780,9 +2866,7 @@ const Web = {
     const health = animal.health || {};
     const fotosFicha = this._fotosFichaAnimal(origen);
     const altAuto = String(origen.nombre || d.titulo || '').trim();
-    // Perfil público: lo que la web usa para la ficha y el filtro. Especie,
-    // edad y sexo vienen de la ficha interna; si faltan, el animal puede no
-    // salir donde toca, así que se avisa y se enlaza a la ficha.
+    const fotoFicha = String(origen.portada_url || origen.foto || '').trim();
     const esAyto = this.esAyuntamientoAnimal(origen);
     const perfilDatos = [
       ['Especie', origen.especie],
@@ -2808,173 +2892,194 @@ const Web = {
     this._webFichaForm = d.ficha || d.ficha_json || null;
     this._webOrigen = origen || {};
     this._fotosImportadasOcultas = false;
-    const faltanForm = this._faltantesFormulario(faltan, d, { titulo: origen.nombre });
     // Una publicación ya guardada conserva su slug. Una nueva usa la regla de
     // la ficha: nombre + referencia (Ayuntamiento) o nombre + raza (propio).
     const slugInicial = (d.id && d.slug) ? d.slug : this.slugAnimalSugerido(origen, slugsExistentes || []);
     const contenidoGuardado = String(d.contenido_html || '').trim();
     const contenidoInicial = contenidoGuardado || this._textoAHtmlParrafos(origen.descripcion || this.descripcionSugeridaAnimal(origen));
+    const faltanForm = this._faltantesFormulario(faltan, d, { titulo: origen.nombre, contenido: contenidoInicial });
+    const metaInicial = String(seo.metaDescription || '').trim() || String(d.extracto || '').trim();
+    const carpetaPublica = { animal: 'animales', evento: 'eventos', historia: 'historias' }[d.tipo || 'animal'] || 'animales';
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Lo esencial</p>
-      <p class="web-intro">Solo necesitas un título, una descripción y una foto. La dirección web, la categoría y el SEO se generan solos.</p>
-      ${this._webFormNavHtml([['web-titulo', 'Publicación'], ['web-galeria-seccion', 'Imágenes'], ['web-videos-seccion', 'Vídeo'], ['web-seo-title', 'SEO']])}
+      <p class="web-intro">Título, una descripción corta, la descripción larga y las fotos. La dirección web y el SEO se rellenan solos.</p>
+      ${this._webFormNavHtml([['web-titulo', 'Publicación'], ['web-galeria-seccion', 'Fotos'], ['web-mas-seccion', 'Más opciones']])}
       ${this._pendientesHtml(faltanForm, 'web')}
+
       <div class="form-group"><label for="web-titulo">Título *</label><input type="text" id="web-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" required><p class="web-slug-hint">El nombre que verá la gente. Por defecto, el del animal.</p></div>
-      <div class="form-row">
-        <div class="form-group"><label for="web-estado-publicacion">Visibilidad *</label>
-          <select id="web-estado-publicacion" class="form-input">
-            ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-          </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
+      <div class="form-group"><label for="web-extracto">Descripción corta *</label><textarea id="web-extracto" class="form-input" rows="2" maxlength="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: cómo es y qué familia busca.">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en Google. Máximo 160 caracteres.</p></div>
+      ${this._editorHtml('web-contenido', 'Descripción larga', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
+      ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto })}
+
+      <div class="web-auto-datos">
+        <p class="web-auto-titulo">Se rellena solo</p>
+        <ul>
+          <li><span>Dirección web</span><b>/${this._esc(carpetaPublica)}/${this._esc(slugInicial)}</b></li>
+          <li><span>Descripción para Google</span><b>la descripción corta</b></li>
+          <li><span>Imagen al compartir</span><b>la portada</b></li>
+        </ul>
       </div>
-      <details class="web-opciones-basicas">
-        <summary>Cambiar la dirección, la categoría o el estado público</summary>
-        <div class="form-group"><label for="web-slug">Dirección web (slug)</label>
-          <input type="text" id="web-slug" class="form-input" value="${this._esc(slugInicial)}" placeholder="luna-en-adopcion" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
-          <p id="web-slug-hint" class="web-slug-hint">Propuesta: nombre + referencia (Ayuntamiento) o raza (propio). Si coincide, se añade un número.</p>${this.historialSlugHtml(d.slug_historial)}</div>
-        <div class="form-row">
-          <div class="form-group"><label for="web-categoria">Categoría pública</label>
-            <select id="web-categoria" class="form-input">
-              ${CATEGORIAS_PUBLICAS.map(c => `<option ${categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select><p class="web-slug-hint">Se elige sola según la especie y el estado.</p></div>
-          <div class="form-group"><label for="web-estado-publico">Estado público</label>
-            <select id="web-estado-publico" class="form-input">
-              <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
-              ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
-            </select>
-            <p class="web-slug-hint">Automático: cambia solo cuando cambia la ficha del animal.</p>
-          </div>
-        </div>
-        <div class="form-group"><label for="web-extracto">Resumen corto</label><textarea id="web-extracto" class="form-input" rows="2" placeholder="Opcional. Se usa en listados y en Google.">${this._esc(d.extracto || '')}</textarea></div>
-      </details>
-      ${this._editorHtml('web-contenido', 'Descripción', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
-      ${this._portadaBasicaHtml('web', cover, d.id, 'si está vacía se usa la foto de la ficha del animal.', origen.portada_url || origen.foto || '', 'la foto de la ficha', { altAuto })}
+      <div class="form-group"><label for="web-estado-publicacion">Visibilidad *</label>
+        <select id="web-estado-publicacion" class="form-input">
+          ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+        </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
+
       ${this._avanzadoIntroHtml()}
       ${this._galeriaSeccionHtml('web', gallery, d.id, fotosFicha, altAuto, true)}
-      ${this._videosSeccionHtml('web', videos, d.id)}
-      ${this._extraMediaSeccionHtml('web', documents, icons, carpetaFicha, d.id)}
 
-      <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.paw} Perfil en la web</h3>
-          <p class="web-nota">Esto es lo que usa la web para el perfil y los filtros. Se rellena desde la ficha interna del animal; aquí solo cambias el tamaño y la ciudad si hace falta.</p>
-          <div class="web-perfil-web">
-            <p class="web-perfil-titulo">Perfil público${esAyto ? ' · Ayuntamiento de Irun' : ''}</p>
-            <ul class="web-perfil-lista">
-              ${perfilDatos.map(([etic, valor]) => `<li class="${String(valor || '').trim() ? '' : 'sin-dato'}"><span>${this._esc(etic)}</span><b>${this._esc(String(valor || '').trim() || 'Sin dato')}</b></li>`).join('')}
-            </ul>
+      <details class="detail-collapse" id="web-mas-seccion">
+        <summary>Más opciones</summary>
+        <div class="detail-collapse-body">
+          <p class="web-nota">Nada de esto hace falta para publicar. Abre solo lo que necesites.</p>
+
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">Vídeo</h3>
+            ${this._videosContenidoHtml('web', videos, d.id)}
           </div>
-          ${alertaPerfil}
-          ${avisoAyto}
-          <div class="form-row web-perfil-campos">
-            <div class="form-group"><label for="web-size">Tamaño</label>
-              <select id="web-size" class="form-input">${opcionesTamano}</select>
-              <p class="web-slug-hint">Salen en la ficha: pequeño, mediano o grande.</p></div>
-            <div class="form-group"><label for="web-loc-city">Ciudad</label><input type="text" id="web-loc-city" class="form-input" value="${this._esc(loc.city || '')}" placeholder="Irun"></div>
-          </div>
-          <details class="detail-collapse detail-collapse-inner">
-            <summary>Avanzado · carácter, salud, adopción y contacto</summary>
-            <div class="detail-collapse-body">
-              <p class="web-nota">Opcional. Si lo dejas vacío, la web usa lo de la ficha interna o no lo muestra.</p>
-              <div class="web-heredado">
-                <p class="web-heredado-titulo">Datos heredados de la ficha interna (solo lectura)</p>
-                <div class="web-heredado-grid">
-                  ${this._heredadoItem('Nombre', origen.nombre)}
-                  ${this._heredadoItem('Estado interno', origen.estado)}
-                  ${this._heredadoItem('Estado web automático', this._estadoPublicoLabel(origen.estado_publico_derivado))}
-                  ${this._heredadoItem('Vacunas', this._heredadoBool(origen.vacunas, 'Sí', 'No'))}
-                  ${this._heredadoItem('Esterilizado/a', origen.esterilizada ? 'Sí' : 'No')}
-                  ${this._heredadoItem('Microchip', origen.microchip ? 'Sí' : 'No')}
-                  ${this._heredadoItem('Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'Sin dato'))}
-                  ${this._heredadoItem('Necesidades especiales', origen.necesidades_especiales || 'Sin dato')}
+
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">Perfil en la web</h3>
+            <p class="web-nota">Esto es lo que usa la web para el perfil y los filtros. Se rellena desde la ficha interna del animal; aquí solo cambias el tamaño y la ciudad si hace falta.</p>
+            <div class="web-perfil-web">
+              <p class="web-perfil-titulo">Perfil público${esAyto ? ' · Ayuntamiento de Irun' : ''}</p>
+              <ul class="web-perfil-lista">
+                ${perfilDatos.map(([etic, valor]) => `<li class="${String(valor || '').trim() ? '' : 'sin-dato'}"><span>${this._esc(etic)}</span><b>${this._esc(String(valor || '').trim() || 'Sin dato')}</b></li>`).join('')}
+              </ul>
+            </div>
+            ${alertaPerfil}
+            ${avisoAyto}
+            <div class="form-row web-perfil-campos">
+              <div class="form-group"><label for="web-size">Tamaño</label>
+                <select id="web-size" class="form-input">${opcionesTamano}</select>
+                <p class="web-slug-hint">Salen en la ficha: pequeño, mediano o grande.</p></div>
+              <div class="form-group"><label for="web-loc-city">Ciudad</label><input type="text" id="web-loc-city" class="form-input" value="${this._esc(loc.city || '')}" placeholder="Irun"></div>
+            </div>
+            <details class="detail-collapse detail-collapse-inner">
+              <summary>Carácter, salud, adopción y contacto</summary>
+              <div class="detail-collapse-body">
+                <p class="web-nota">Opcional. Si lo dejas vacío, la web usa lo de la ficha interna o no lo muestra.</p>
+                <div class="web-heredado">
+                  <p class="web-heredado-titulo">Datos heredados de la ficha interna (solo lectura)</p>
+                  <div class="web-heredado-grid">
+                    ${this._heredadoItem('Nombre', origen.nombre)}
+                    ${this._heredadoItem('Estado interno', origen.estado)}
+                    ${this._heredadoItem('Estado web automático', this._estadoPublicoLabel(origen.estado_publico_derivado))}
+                    ${this._heredadoItem('Vacunas', this._heredadoBool(origen.vacunas, 'Sí', 'No'))}
+                    ${this._heredadoItem('Esterilizado/a', origen.esterilizada ? 'Sí' : 'No')}
+                    ${this._heredadoItem('Microchip', origen.microchip ? 'Sí' : 'No')}
+                    ${this._heredadoItem('Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'Sin dato'))}
+                    ${this._heredadoItem('Necesidades especiales', origen.necesidades_especiales || 'Sin dato')}
+                  </div>
+                  <p class="web-nota">Estos valores salen solos del maestro de animales. No se editan aquí. <button type="button" class="btn btn-outline-green btn-sm" data-action="irFichaAnimalDesdeWeb" data-arg0="${this._esc(d.origen_id || origen.id || '')}">${Icons.eye} Ver ficha interna</button></p>
                 </div>
-                <p class="web-nota">Estos valores salen solos del maestro de animales. No se editan aquí. <button type="button" class="btn btn-outline-green btn-sm" data-action="irFichaAnimalDesdeWeb" data-arg0="${this._esc(d.origen_id || origen.id || '')}">${Icons.eye} Ver ficha interna</button></p>
+                <div class="form-row">
+                  <div class="form-group"><label for="web-color">Color</label><input type="text" id="web-color" class="form-input" value="${this._esc(animal.color || origen.color || '')}"></div>
+                  <div class="form-group"><label for="web-loc-prov">Provincia</label><input type="text" id="web-loc-prov" class="form-input" value="${this._esc(loc.province || '')}" placeholder="Gipuzkoa"></div>
+                </div>
+                <div class="form-group"><label for="web-temperamento">Temperamento (separado por comas)</label><input type="text" id="web-temperamento" class="form-input" value="${this._esc((animal.temperament || []).join(', '))}" placeholder="tranquilo, sociable"></div>
+                <div class="form-row">
+                  <div class="form-group"><label for="web-compat-perros">Compatibilidad con perros</label><input type="text" id="web-compat-perros" class="form-input" value="${this._esc(compat.dogs || '')}"></div>
+                  <div class="form-group"><label for="web-compat-gatos">Compatibilidad con gatos</label><input type="text" id="web-compat-gatos" class="form-input" value="${this._esc(compat.cats || '')}"></div>
+                  <div class="form-group"><label for="web-compat-ninos">Compatibilidad con niños</label><input type="text" id="web-compat-ninos" class="form-input" value="${this._esc(compat.kids || '')}"></div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group"><label for="web-adop-mode">Modalidad de adopción</label><input type="text" id="web-adop-mode" class="form-input" value="${this._esc(adop.mode || '')}" placeholder="presencial / a distancia"></div>
+                  <div class="form-group"><label for="web-adop-fee">Tasa (€)</label><input type="number" id="web-adop-fee" class="form-input" value="${this._esc(adop.feeEur == null ? '' : adop.feeEur)}" step="0.01" min="0" inputmode="decimal"></div>
+                </div>
+                <div class="form-group"><label for="web-adop-req">Requisitos de adopción</label><textarea id="web-adop-req" class="form-input" rows="2">${this._esc(adop.requirements || '')}</textarea></div>
+                <div class="form-row">
+                  <div class="form-group"><label for="web-sponsor-eur">Apadrinamiento · cuota mensual (€)</label><input type="number" id="web-sponsor-eur" class="form-input" value="${this._esc(sponsor.monthlyEur == null ? '' : sponsor.monthlyEur)}" step="0.01" min="0" inputmode="decimal" placeholder="Ej: 15"></div>
+                  <div class="form-group"><label for="web-sponsor-notas">Apadrinamiento · notas públicas</label><input type="text" id="web-sponsor-notas" class="form-input" value="${this._esc(sponsor.notes || '')}" placeholder="Apadrinas su alimentación y cuidados"></div>
+                </div>
+                <p class="web-nota">El apadrinamiento solo se publica si el animal tiene marcado «apadrinable» y está disponible o en acogida.</p>
+                <div class="form-row">
+                  <div class="form-group"><label for="web-foster-temp">Acogida temporal</label>
+                    <input type="checkbox" id="web-foster-temp" ${foster.temporary ? 'checked' : ''}></div>
+                  <div class="form-group"><label for="web-foster-dur">Duración de la acogida</label><input type="text" id="web-foster-dur" class="form-input" value="${this._esc(foster.durationLabel || '')}" placeholder="Ej: 3 meses"></div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group"><label for="web-contact-email">Email de contacto</label><input type="email" id="web-contact-email" class="form-input" value="${this._esc(contacto.email || '')}"></div>
+                  <div class="form-group"><label for="web-contact-tel">Teléfono de contacto</label><input type="text" id="web-contact-tel" class="form-input" value="${this._esc(contacto.phone || '')}"></div>
+                </div>
+                <div class="form-row">
+                  ${[['vaccinated', 'Vacunado', this._heredadoBool(origen.vacunas, 'Sí', 'No')], ['dewormed', 'Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'No')], ['neutered', 'Esterilizado', this._heredadoBool(origen.esterilizada, 'Sí', 'No')], ['microchipped', 'Microchip', this._heredadoBool(origen.microchip, 'Sí', 'No')], ['specialNeeds', 'Necesidades especiales', this._heredadoBool(origen.necesidades_especiales, 'Sí', 'No')]].map(([k, label, heredado]) => `<div class="form-group"><label for="web-health-${k}">${label}</label>
+                    <select id="web-health-${k}" class="form-input">
+                      <option value="" ${health[k] === undefined ? 'selected' : ''}>Heredar</option>
+                      <option value="si" ${health[k] === true ? 'selected' : ''}>Sí</option>
+                      <option value="no" ${health[k] === false ? 'selected' : ''}>No</option>
+                    </select><p class="web-slug-hint">Heredado: ${this._esc(heredado)}</p></div>`).join('')}
+                </div>
               </div>
-              <div class="form-row">
-                <div class="form-group"><label for="web-color">Color</label><input type="text" id="web-color" class="form-input" value="${this._esc(animal.color || origen.color || '')}"></div>
-                <div class="form-group"><label for="web-loc-prov">Provincia</label><input type="text" id="web-loc-prov" class="form-input" value="${this._esc(loc.province || '')}" placeholder="Gipuzkoa"></div>
-              </div>
-              <div class="form-group"><label for="web-temperamento">Temperamento (separado por comas)</label><input type="text" id="web-temperamento" class="form-input" value="${this._esc((animal.temperament || []).join(', '))}" placeholder="tranquilo, sociable"></div>
-              <div class="form-row">
-                <div class="form-group"><label for="web-compat-perros">Compatibilidad con perros</label><input type="text" id="web-compat-perros" class="form-input" value="${this._esc(compat.dogs || '')}"></div>
-                <div class="form-group"><label for="web-compat-gatos">Compatibilidad con gatos</label><input type="text" id="web-compat-gatos" class="form-input" value="${this._esc(compat.cats || '')}"></div>
-                <div class="form-group"><label for="web-compat-ninos">Compatibilidad con niños</label><input type="text" id="web-compat-ninos" class="form-input" value="${this._esc(compat.kids || '')}"></div>
-              </div>
-              <div class="form-row">
-                <div class="form-group"><label for="web-adop-mode">Modalidad de adopción</label><input type="text" id="web-adop-mode" class="form-input" value="${this._esc(adop.mode || '')}" placeholder="presencial / a distancia"></div>
-                <div class="form-group"><label for="web-adop-fee">Tasa (€)</label><input type="number" id="web-adop-fee" class="form-input" value="${this._esc(adop.feeEur == null ? '' : adop.feeEur)}" step="0.01" min="0" inputmode="decimal"></div>
-              </div>
-              <div class="form-group"><label for="web-adop-req">Requisitos de adopción</label><textarea id="web-adop-req" class="form-input" rows="2">${this._esc(adop.requirements || '')}</textarea></div>
-              <div class="form-row">
-                <div class="form-group"><label for="web-sponsor-eur">Apadrinamiento · cuota mensual (€)</label><input type="number" id="web-sponsor-eur" class="form-input" value="${this._esc(sponsor.monthlyEur == null ? '' : sponsor.monthlyEur)}" step="0.01" min="0" inputmode="decimal" placeholder="Ej: 15"></div>
-                <div class="form-group"><label for="web-sponsor-notas">Apadrinamiento · notas públicas</label><input type="text" id="web-sponsor-notas" class="form-input" value="${this._esc(sponsor.notes || '')}" placeholder="Apadrinas su alimentación y cuidados"></div>
-              </div>
-              <p class="web-nota">El apadrinamiento solo se publica si el animal tiene marcado «apadrinable» y está disponible o en acogida.</p>
-              <div class="form-row">
-                <div class="form-group"><label for="web-foster-temp">Acogida temporal</label>
-                  <input type="checkbox" id="web-foster-temp" ${foster.temporary ? 'checked' : ''}></div>
-                <div class="form-group"><label for="web-foster-dur">Duración de la acogida</label><input type="text" id="web-foster-dur" class="form-input" value="${this._esc(foster.durationLabel || '')}" placeholder="Ej: 3 meses"></div>
-              </div>
-              <div class="form-row">
-                <div class="form-group"><label for="web-contact-email">Email de contacto</label><input type="email" id="web-contact-email" class="form-input" value="${this._esc(contacto.email || '')}"></div>
-                <div class="form-group"><label for="web-contact-tel">Teléfono de contacto</label><input type="text" id="web-contact-tel" class="form-input" value="${this._esc(contacto.phone || '')}"></div>
-              </div>
-              <div class="form-row">
-                ${[['vaccinated', 'Vacunado', this._heredadoBool(origen.vacunas, 'Sí', 'No')], ['dewormed', 'Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'No')], ['neutered', 'Esterilizado', this._heredadoBool(origen.esterilizada, 'Sí', 'No')], ['microchipped', 'Microchip', this._heredadoBool(origen.microchip, 'Sí', 'No')], ['specialNeeds', 'Necesidades especiales', this._heredadoBool(origen.necesidades_especiales, 'Sí', 'No')]].map(([k, label, heredado]) => `<div class="form-group"><label for="web-health-${k}">${label}</label>
-                  <select id="web-health-${k}" class="form-input">
-                    <option value="" ${health[k] === undefined ? 'selected' : ''}>Heredar</option>
-                    <option value="si" ${health[k] === true ? 'selected' : ''}>Sí</option>
-                    <option value="no" ${health[k] === false ? 'selected' : ''}>No</option>
-                  </select><p class="web-slug-hint">Heredado: ${this._esc(heredado)}</p></div>`).join('')}
-              </div>
-            </div>
-          </details>
-        </div>
-      </div>
-
-      <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
-          ${this._fichaPresentacionHtml('web-', this._webFichaForm)}
-      </div></div>
-
-      <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} CTA y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
-          <div class="form-row">
-            <div class="form-group"><label for="web-cta-label">CTA · etiqueta</label><input type="text" id="web-cta-label" class="form-input" value="${this._esc(cta.label || '')}" placeholder="Quiero adoptar"></div>
-            <div class="form-group"><label for="web-cta-url">CTA · URL</label><input type="text" id="web-cta-url" class="form-input" value="${this._esc(cta.url || '')}" placeholder="https://..."></div>
-            <div class="form-group"><label for="web-cta-kind">CTA · intención</label>
-              <select id="web-cta-kind" class="form-input">
-                <option value="" ${cta.kind ? '' : 'selected'}>Enlace normal</option>
-                ${['adopcion', 'acogida', 'contacto'].map(k => `<option value="${k}" ${cta.kind === k ? 'selected' : ''}>${k}</option>`).join('')}
-              </select></div>
+            </details>
           </div>
-          <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label><input type="text" id="web-tags" class="form-input" value="${this._esc((d.tags || []).join(', '))}" placeholder="perro, adopcion"></div>
-        </div>
-      </div>
 
-      <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.search} SEO <span class="web-slug-hint">(opcional)</span></h3>
-          ${this._seoGuiaHtml(d)}
-          <div class="form-group"><label for="web-seo-title">Meta title</label><input type="text" id="web-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
-          <div class="form-group"><label for="web-seo-desc">Meta description</label><textarea id="web-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Luna busca una familia tranquila. Adopción responsable en Bizkaia.').slice(0, 160))}">${this._esc(seo.metaDescription || '')}</textarea><p class="web-slug-hint">Vacío = extracto. Ideal: 140–160 caracteres.</p></div>
-          <details class="detail-collapse detail-collapse-inner"><summary>Avanzado SEO · indexación, visibilidad y orden</summary>
-            <div class="detail-collapse-body">
-              <p class="web-nota">Déjalo como está salvo que necesites ocultar la ficha de Google o de los listados.</p>
-              <div class="form-row">
-                <div class="form-group"><label><input type="checkbox" id="web-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable (aparece en sitemap)</label></div>
-                <div class="form-group"><label><input type="checkbox" id="web-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label></div>
-                <div class="form-group"><label><input type="checkbox" id="web-featured" ${d.featured ? 'checked' : ''}> Destacado</label></div>
-                <div class="form-group"><label for="web-orden">Orden</label><input type="number" id="web-orden" class="form-input" value="${Number(d.orden) || 0}"></div>
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
+            ${this._fichaPresentacionHtml('web-', this._webFichaForm)}
+          </div>
+
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">Botón y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
+            <div class="form-row">
+              <div class="form-group"><label for="web-cta-label">CTA · etiqueta</label><input type="text" id="web-cta-label" class="form-input" value="${this._esc(cta.label || '')}" placeholder="Quiero adoptar"></div>
+              <div class="form-group"><label for="web-cta-url">CTA · URL</label><input type="text" id="web-cta-url" class="form-input" value="${this._esc(cta.url || '')}" placeholder="https://..."></div>
+              <div class="form-group"><label for="web-cta-kind">CTA · intención</label>
+                <select id="web-cta-kind" class="form-input">
+                  <option value="" ${cta.kind ? '' : 'selected'}>Enlace normal</option>
+                  ${['adopcion', 'acogida', 'contacto'].map(k => `<option value="${k}" ${cta.kind === k ? 'selected' : ''}>${k}</option>`).join('')}
+                </select></div>
+            </div>
+            <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label><input type="text" id="web-tags" class="form-input" value="${this._esc((d.tags || []).join(', '))}" placeholder="perro, adopcion"></div>
+          </div>
+
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">SEO y dirección web</h3>
+            ${this._seoGuiaHtml(d)}
+            <div class="form-group"><label for="web-slug">Dirección web (slug)</label>
+              <input type="text" id="web-slug" class="form-input" value="${this._esc(slugInicial)}" placeholder="luna-en-adopcion" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
+              <p id="web-slug-hint" class="web-slug-hint">Propuesta: nombre + referencia (Ayuntamiento) o nombre + raza (propio). Si coincide con otra, se añade un número.${this.historialSlugHtml(d.slug_historial)}</p></div>
+            <div class="form-row">
+              <div class="form-group"><label for="web-categoria">Categoría pública</label>
+                <select id="web-categoria" class="form-input">
+                  ${CATEGORIAS_PUBLICAS.map(c => `<option ${categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select><p class="web-slug-hint">Se elige sola según la especie y el estado.</p></div>
+              <div class="form-group"><label for="web-estado-publico">Estado público</label>
+                <select id="web-estado-publico" class="form-input">
+                  <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
+                  ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
+                </select>
+                <p class="web-slug-hint">Automático: cambia solo cuando cambia la ficha del animal.</p>
               </div>
             </div>
-          </details>
-        </div>
-      </div>
+            <div class="form-group"><label for="web-seo-title">Meta title</label><input type="text" id="web-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
+            <div class="form-group"><label for="web-seo-desc">Meta description</label><textarea id="web-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="Vacío = descripción corta." data-auto-texto="${this._esc(d.extracto || '')}">${this._esc(metaInicial)}</textarea><p class="web-slug-hint">Vacío = descripción corta. Ideal: 140–160 caracteres.</p></div>
+            <details class="detail-collapse detail-collapse-inner"><summary>Avanzado SEO · indexación, visibilidad y orden</summary>
+              <div class="detail-collapse-body">
+                <p class="web-nota">Déjalo como está salvo que necesites ocultar la ficha de Google o de los listados.</p>
+                <div class="form-row">
+                  <div class="form-group"><label><input type="checkbox" id="web-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable (aparece en sitemap)</label></div>
+                  <div class="form-group"><label><input type="checkbox" id="web-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label></div>
+                  <div class="form-group"><label><input type="checkbox" id="web-featured" ${d.featured ? 'checked' : ''}> Destacado</label></div>
+                  <div class="form-group"><label for="web-orden">Orden</label><input type="number" id="web-orden" class="form-input" value="${Number(d.orden) || 0}"></div>
+                </div>
+              </div>
+            </details>
+          </div>
 
-      <details class="web-opciones-basicas">
-        <summary>Opciones para la ficha interna del animal</summary>
-        <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada, galería, vídeos y documentos en la ficha interna. <span class="web-sub">Opcional. Reutiliza los mismos archivos.</span></span></label></div>
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">Archivos y datos extra <span class="web-slug-hint">(opcional)</span></h3>
+            ${this._extraMediaContenidoHtml('web', documents, icons, carpetaFicha, d.id)}
+          </div>
+
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">Ficha interna del animal</h3>
+            <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada, galería, vídeos y documentos en la ficha interna. <span class="web-sub">Opcional. Reutiliza los mismos archivos.</span></span></label></div>
+          </div>
+        </div>
       </details>
+
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Animal'), html);
@@ -3031,7 +3136,7 @@ const Web = {
       // Solo lo editable: canonical, OG y robots los deriva el backend.
       seo: {
         metaTitle: txt('web-seo-title'),
-        metaDescription: txt('web-seo-desc')
+        metaDescription: txt('web-seo-desc') || txt('web-extracto')
       },
       animal: {
         size: txt('web-size'),

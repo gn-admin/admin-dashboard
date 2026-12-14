@@ -1574,3 +1574,14 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Sin perder trabajo:** si hay un `.modal-overlay` abierto o el foco está en un input, textarea, select o campo editable, no recarga. Reintenta cada 3 s y en cuanto la app pasa a segundo plano o se cierra el formulario.
 - **Búsqueda de versión:** `reg.update()` al volver a primer plano (`visibilitychange`), una vez al minuto de abrir, cada 15 minutos y en cada arranque. Antes el navegador solo miraba en cada visita.
 - **Comprobado en producción:** con la app abierta en `gn-encuestas-v901`, se publicó `gn-encuestas-v902`. La pestaña se recargó sola una vez, sin errores de consola, quedó controlada y sirviendo `v902`. Registro en `test-results/prueba-actualizacion.log`. El servicio en caché queda en `v902`.
+
+## 2026-12-14 — El modal de publicación web, simplificado
+
+- **Lo esencial arriba:** «Publicación» queda en título, descripción corta (160 caracteres), descripción larga, portada y visibilidad. La descripción corta sale de «opciones básicas» y pasa al principio; la dirección web, la categoría y el estado público se dejan de pedir.
+- **Datos automáticos a la vista:** un bloque «Se rellena solo» enseña la dirección final (`/animales/<slug>`), que la descripción para Google es la corta y que la imagen al compartir es la portada. El slug sigue la regla de la ficha (nombre + referencia del Ayuntamiento o nombre + raza) y añade `-2`, `-3`… si ya existe.
+- **Meta description:** si nadie la escribe, se copia la descripción corta. Al editarla a mano deja de copiarse (`sincronizarDescripcionSeo`).
+- **Una sola sección «Más opciones»:** vídeo, perfil en la web, presentación de la ficha, botón y etiquetas, SEO con la dirección web, archivos y datos extra, y la casilla de la ficha interna. Antes eran seis secciones sueltas.
+- **Portada:** por defecto la foto de la ficha del animal. Se puede cambiar y ajustar en cuadrado (arrastrar, centrar y zoom); el recorte se sube a la carpeta de la publicación.
+- **Galería:** al usar las fotos de la ficha se copian antes a la carpeta de la publicación (`_copiarFotoAPublicacion`), así un recorte cambia la publicación y nunca la ficha del animal. Si una copia falla, se avisa y se deja el enlace original.
+- **Sin cambios de contrato:** mismos ids de formulario y el mismo payload de `Web._leerFormAnimal`.
+- **Comprobado:** `npm test` da los 52 fallos locales de base, iguales antes y después. El formulario se genera con todos los campos e ids, en el orden que necesita la barra de secciones, y se ve bien a 390, 820 y 1440 con una vista previa estática (capturas en `test-results/form-*.jpg`). Falta verlo en producción.

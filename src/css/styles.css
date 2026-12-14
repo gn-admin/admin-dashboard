@@ -19836,3 +19836,21 @@ html[data-theme="dark"] .web-tab.active .web-tab-icon { color: #fff !important; 
 .tag-badge-x { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
 .tag-badge-x:hover { background: rgba(0, 0, 0, .08); }
 .vol-form-ro { margin: 0; padding: 8px 0; color: var(--gray-800); font-weight: 600; overflow-wrap: anywhere; }
+
+/* Publicación: datos automáticos y bloques de «Más opciones». */
+.web-auto-datos {
+  margin: 14px 0 18px; padding: 10px 12px;
+  border: 1px solid var(--gray-200, #e5e7eb); border-left: 3px solid var(--primary-hover, #0f6b3f);
+  border-radius: 10px; background: var(--gray-50, #f9fafb);
+}
+.web-auto-titulo {
+  margin: 0 0 6px; font-size: var(--text-xs, 0.75rem); font-weight: 800;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--gray-600, #4b5563);
+}
+.web-auto-datos ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.web-auto-datos li { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--text-sm, 0.875rem); color: var(--gray-700, #374151); }
+.web-auto-datos li span { min-width: 148px; color: var(--gray-500, #6b7280); }
+.web-auto-datos li b { font-weight: 600; overflow-wrap: anywhere; }
+.pub-extra-bloque { padding: 16px 0; border-top: 1px solid var(--surface-border); }
+.pub-extra-bloque:first-of-type { padding-top: 4px; border-top: 0; }
+.pub-extra-titulo { margin: 0 0 8px; font-size: 0.95rem; font-weight: 800; color: var(--gray-800, #1f2937); }
