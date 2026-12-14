@@ -19366,7 +19366,7 @@ const Dashboard = {
         <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
           <div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(data && data.nombre || '')}" autocomplete="name" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(data && data.email || '')}" autocomplete="email" inputmode="email" required></div></div>
           <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(data && data.telefono || '')}" autocomplete="tel" inputmode="tel"></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(data && data.dni_nie || '')}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
-          <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(data && data.fecha_nacimiento || '')}" autocomplete="bday"></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(data && data.localidad || '')}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
+          <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(this._fechaDia(data && data.fecha_nacimiento))}" autocomplete="bday"></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(data && data.localidad || '')}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
           <div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(data && data.direccion_postal || '')}" autocomplete="street-address"></div>
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Voluntariado</div>
@@ -19613,7 +19613,9 @@ const Dashboard = {
       </div>
       <div class="vol-next-actions">${accionesPanel.join('')}${accionesContexto.join('')}</div>
     </section>`;
+    const esFormulario = v.origen_tipo === 'formulario' || !!v.form1_response_id;
     const accionesCabecera = `<div class="vol-head-actions">
+      ${esFormulario ? accion('verCuestionarioVoluntario', `${Icons.clipboard} Ver cuestionario`) : ''}
       ${accion('showVoluntarioFormById', `${Icons.pencil} Editar`)}
       <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="vol-more-label">Más</span></summary><div class="action-menu-list">${accionesMenu.join('')}</div></details>
     </div>`;
@@ -19754,6 +19756,57 @@ const Dashboard = {
 `, 'voluntario:' + id, _volToolbar);
     if (_volPrevTab) this._setDetailTab(_volDetail, _volPrevTab);
     this._voluntarioRevisarDocumentos(v, _volDetail);
+  },
+
+  // Respuestas originales del Form 1 de una ficha ya aprobada. Muestra lo que
+  // llegó del cuestionario y avisa de los datos que la ficha no guardó.
+  async verCuestionarioVoluntario(id) {
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada. Recarga la lista.', 'warning'); return; }
+    const titulo = 'Cuestionario de solicitud';
+    this.showInfoModal(titulo, this._modalSkeleton());
+    const abierto = () => document.getElementById('info-modal')?.style.display === 'flex' &&
+      !!document.getElementById('info-body')?.querySelector('.modal-loading');
+    let r = null;
+    try {
+      await this._loadResponses('voluntariado-solicitud');
+      r = ((this.responses && this.responses['voluntariado-solicitud']) || [])
+        .find(x => this._voluntarioCoincideRespuesta(v, x)) || null;
+    } catch (err) {
+      if (!abierto()) return;
+      this.showInfoModal(titulo, `<div class="empty-state empty-state-illustrated">
+        <div class="empty-state-icon">${Icons.alertTriangle}</div>
+        <h3>No se pudo cargar el cuestionario</h3>
+        <p>${this._esc(this._errMsg(err))}</p>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="verCuestionarioVoluntario" data-arg0="${this._esc(id)}">Reintentar</button>
+      </div>`);
+      return;
+    }
+    if (!abierto()) return;
+    if (!r) {
+      this.showInfoModal(titulo, `<div class="empty-state empty-state-illustrated">
+        <div class="empty-state-icon">${Icons.search}</div>
+        <h3>Solicitud original no encontrada</h3>
+        <p>La ficha no tiene una respuesta del formulario asociada. Puede ser un alta manual o una solicitud anterior a la fecha desde la que se cargan las respuestas.</p>
+      </div>`);
+      return;
+    }
+    const campo = (...claves) => this._voluntarioSolicitudCampo(r, ...claves);
+    const fecha = campo('fecha_creacion', 'fecha_solicitud');
+    const faltan = [
+      ['teléfono', campo('Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono'), v.telefono],
+      ['fecha de nacimiento', campo('fecha_nacimiento', 'Fecha de Nacimiento'), v.fecha_nacimiento],
+      ['localidad', campo('Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad'), v.localidad],
+      ['domicilio', campo('domicilio', 'Domicilio'), v.direccion_postal],
+      ['disponibilidad', campo('¿Cuál es tu disponibilidad habitual?', 'disponibilidad_horaria'), v.disponibilidad_horaria],
+      ['motivación', campo('¿Por qué te gustaría hacer voluntariado con nosotros o qué experiencia previa te gustaría aportar?', 'descripcion_actividades'), v.descripcion_actividades]
+    ].filter(([, enForm, enFicha]) => enForm && !String(enFicha || '').trim()).map(([label]) => label);
+    const quien = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    this.showInfoModal(titulo, `
+      <div class="detail-field"><div class="detail-question">Solicitud</div><div class="detail-answer">${this._esc(quien || v.nombre || '')}${fecha ? ' · recibida el ' + this._esc(this._fmtFecha(fecha)) : ''}</div></div>
+      ${faltan.length ? `<div class="alert-item warning" style="margin-bottom:12px">${Icons.alertTriangle} <span>La ficha no guarda: <b>${this._esc(faltan.join(', '))}</b>. Edita la ficha si quieres conservarlos.</span></div>` : ''}
+      ${this._seccionesFichaHtml(this._buildVoluntarioSolicitudSections(r)) || '<p class="vol-vacio">El formulario no devolvió respuestas.</p>'}
+    `);
   },
 
   async refreshVoluntarioFicha(id) {
@@ -20748,7 +20801,7 @@ const Dashboard = {
       email: r.email || '',
       dni_nie: (document.getElementById('vol-apr-dni')?.value || '').trim(),
       telefono: this._voluntarioSolicitudCampo(r, 'Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono'),
-      fecha_nacimiento: r.fecha_nacimiento || '',
+      fecha_nacimiento: this._fechaDia(this._voluntarioSolicitudCampo(r, 'fecha_nacimiento', 'Fecha de Nacimiento')),
       localidad: this._voluntarioSolicitudCampo(r, 'Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad', 'domicilio'),
       seccion_asignada: (document.getElementById('vol-apr-seccion')?.value || '').trim(),
       area_actividad: (document.getElementById('vol-apr-area')?.value || '').trim(),
