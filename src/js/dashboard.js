@@ -20217,7 +20217,7 @@ const Dashboard = {
         accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Cerrar convocatoria</button>`);
       }
     }
-    const filas = actividades.map(a => {
+    const filaAsistencia = (a) => {
       const est = this._voluntarioActividadEstadoInfo(a.estado);
       const estadoAct = String(a.estado || '').toLowerCase();
       const esInterna = String(a.tipo || '').toLowerCase() === 'actividad_interna';
@@ -20232,7 +20232,23 @@ const Dashboard = {
           </span>`
         : '';
       return `<tr><td data-label="Voluntario"><div class="asis-vol-nombre"><div class="personas-name-main">${this._esc(a.voluntario_nombre || '—')}</div><div class="personas-name-sub">${this._esc(a.voluntario_dni || '')}</div></div></td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Sesión">${this._esc(etiquetaSesion(a))}</td><td data-label="Registro">${this._esc(String(a.modo_registro || '').toLowerCase() === 'qr' ? 'QR' : 'Manual')}${a.checkin_at ? ' · ' + this._esc(this._fmtFecha(a.checkin_at)) : ''}</td><td data-label="Acciones">${accionesAct}</td></tr>`;
-    }).join('');
+    };
+    const estadoFila = (a) => String(a.estado || '').toLowerCase();
+    const activas = actividades.filter(a => estadoFila(a) !== 'cancelado');
+    const canceladas = actividades.filter(a => estadoFila(a) === 'cancelado');
+    const filasActivas = activas.map(filaAsistencia).join('');
+    const filasCanceladas = canceladas.map(filaAsistencia).join('');
+    const resumenTabla = canceladas.length
+      ? `${activas.length} ${activas.length === 1 ? 'activo' : 'activos'} · ${canceladas.length} ${canceladas.length === 1 ? 'cancelado' : 'cancelados'}`
+      : `${actividades.length} ${actividades.length === 1 ? 'registro' : 'registros'} de voluntariado`;
+    // Los cancelados van en su propia tarjeta: no se mezclan con los inscritos
+    // y asistentes, y «Inscribir de nuevo» queda a la vista.
+    const tablaCancelados = canceladas.length
+      ? `<section class="ficha-card ficha-card--wide asis-cancelados">
+          <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.xCircle}</span><div class="ficha-card-head-text"><h3>Cancelados (${canceladas.length})</h3><p>Ya no ocupan plaza. Puedes volver a inscribirlos.</p></div></header>
+          <div class="asistencia-sesiones-card"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Sesión</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filasCanceladas}</tbody></table></div>
+        </section>`
+      : '';
     const cierre = cerrado
       ? `<section class="ficha-card ficha-card--wide">
           <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.checkCircle}</span><div class="ficha-card-head-text"><h3>Cierre de convocatoria</h3><p>Quién la cerró y con qué valoración.</p></div></header>
@@ -20333,9 +20349,10 @@ const Dashboard = {
     </div>`;
     const tabAsistencia = `<div class="tab-panel" id="${tabBase}-panel-asistencia" role="tabpanel" aria-labelledby="${tabBase}-tab-asistencia" data-tab-panel="asistencia" hidden>
       <section class="ficha-card ficha-card--wide">
-        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.users}</span><div class="ficha-card-head-text"><h3>Preinscripciones y asistencia</h3><p>${actividades.length} ${actividades.length === 1 ? 'registro' : 'registros'} de voluntariado.</p></div></header>
-        ${actividades.length ? `<div class="asistencia-sesiones-card"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Sesión</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>` : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin voluntarios asignados</h3><p>Asigna voluntarios o registra su asistencia cuando lleguen al evento.</p></div>`}
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.users}</span><div class="ficha-card-head-text"><h3>Preinscripciones y asistencia</h3><p>${resumenTabla}</p></div></header>
+        ${filasActivas ? `<div class="asistencia-sesiones-card"><table class="data-table personas-table"><thead><tr><th scope="col">Voluntario/a</th><th scope="col">Estado</th><th scope="col">Sesión</th><th scope="col">Registro</th><th scope="col">Acciones</th></tr></thead><tbody>${filasActivas}</tbody></table></div>` : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin inscripciones activas</h3><p>${canceladas.length ? 'Los registros cancelados están en la tarjeta de abajo.' : 'Asigna voluntarios o registra su asistencia cuando lleguen al evento.'}</p></div>`}
       </section>
+      ${tablaCancelados}
     </div>`;
     const tabCierre = `<div class="tab-panel" id="${tabBase}-panel-cierre" role="tabpanel" aria-labelledby="${tabBase}-tab-cierre" data-tab-panel="cierre" hidden>
       <div class="ficha-grid ficha-grid--start">${cierre || (!reporteSesiones ? `<div class="ficha-empty ficha-card--wide"><span class="ficha-empty-icon" aria-hidden="true">${Icons.clock}</span><h3>Convocatoria abierta</h3><p>El cierre aparecerá aquí cuando termine el evento.</p></div>` : '')}${reporteSesiones}</div>

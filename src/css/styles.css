@@ -19798,3 +19798,6 @@ html[data-theme="dark"] .web-tab.active .web-tab-icon { color: #fff !important; 
 .asis-vol-nombre { min-width: 0; }
 .asis-vol-nombre .personas-name-main,
 .asis-vol-nombre .personas-name-sub { overflow-wrap: anywhere; }
+
+/* Cancelados del evento: en su propia tarjeta, fuera de la tabla de activos. */
+.asis-cancelados { margin-top: 16px; }
