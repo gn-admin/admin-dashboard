@@ -5999,77 +5999,156 @@ const Dashboard = {
     }
     const r=(this.responses[surveyId]||[]).find(x=>x.id===responseId);
     if(!r) return;
-    const blMatch = this._blacklistMatch(r);
-    const blBanner = blMatch ? `<div class="alert-item danger" style="margin-bottom:16px">${Icons.ban} <span>Esta persona esta en la <b>lista negra</b>${blMatch.motivo?': '+this._esc(blMatch.motivo):''}.</span></div>` : '';
-    const sections=this._buildSections(r,surveyId);
     const e=this.getEstado(r.id, surveyId);
-    const devolucionBanner = e==='descartada' ? this._devolucionSolicitudBanner(surveyId, responseId) : '';
-    // La nota del paso a En proceso se ve arriba, para decidir si aprobar sin
-    // tener que bajar a la linea temporal; ya aprobada, deja a la vista la
-    // ultima nota (por ejemplo, la de la asignacion).
-    const faltanCampos = this._faltantesObligatorios(r, surveyId);
-    const avisoFaltantes = e === 'en_proceso' && faltanCampos.length
-      ? `<div class="alert-item warning" style="margin-bottom:16px">${Icons.alertTriangle} <span>Esta solicitud sigue <b>en proceso</b> y tiene <b>${faltanCampos.length}</b> ${faltanCampos.length === 1 ? 'campo sin rellenar' : 'campos sin rellenar'}. Anótalo en <b>Notas</b> si es importante antes de aprobar.</span></div>`
-      : '';
+    const sections=this._buildSections(r,surveyId);
+    const cands=this._candidaturasDe(surveyId, responseId);
+    const asig = cands.length ? !!cands[0].animal_id : false;
+    const casoAbierto = this._casoAbiertoDeSolicitud(surveyId, responseId);
+    const blMatch = this._blacklistMatch(r);
+    const blacklistBtn = typeof this._btnListaNegraSolicitud === 'function' ? this._btnListaNegraSolicitud(surveyId, r.id, !!blMatch) : '';
+    const devolucion = e === 'descartada' ? this._devolucionSolicitud(surveyId, responseId) : null;
     const notasSolicitud = this._notasDe(surveyId + '::' + responseId);
+    const faltanCampos = this._faltantesObligatorios(r, surveyId);
+    const surveyName = ((this.surveys || []).find(s => s.id === surveyId) || {}).name || surveyId;
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || 'Solicitud';
+    const iniciales = this._esc(((r.nombre || '')[0] || '') + ((r.apellidos || '')[0] || '')) || '?';
+    const id = this._esc(r.id);
+    const sid = this._esc(surveyId);
+    const tabBase = 'solicitud-' + String(surveyId).replace(/[^a-zA-Z0-9_-]/g, '') + '-' + String(r.id).replace(/[^a-zA-Z0-9_-]/g, '');
     const ultimaNota = (e === 'en_proceso' || e === 'aprobada') && notasSolicitud.length ? notasSolicitud[notasSolicitud.length - 1] : null;
     const notaDestacada = ultimaNota ? `<div class="solicitud-nota-destacada${e === 'en_proceso' ? ' is-decision' : ''}">
         <div class="solicitud-nota-cabecera"><span class="solicitud-nota-etiqueta">${e === 'en_proceso' ? 'Última nota · revisar antes de aprobar' : 'Última nota de la solicitud'}</span><span class="solicitud-nota-meta">${this._esc(ultimaNota.autor || 'Nota anterior')}${ultimaNota.fecha ? ' · ' + this._fmtFecha(ultimaNota.fecha) : ''}</span></div>
         <div class="solicitud-nota-texto">${this._esc(ultimaNota.texto)}</div>
       </div>` : '';
-    const cands=this._candidaturasDe(surveyId, responseId);
-    const asig = cands.length ? !!cands[0].animal_id : false;
-    const casoAbierto = this._casoAbiertoDeSolicitud(surveyId, responseId);
-    const blacklistBtn = typeof this._btnListaNegraSolicitud === 'function' ? this._btnListaNegraSolicitud(surveyId, r.id, !!blMatch) : '';
-    const candCls={en_lista:'',elegido:'aprobada',descartado:'descartada'};
-    // Con un caso de adopción/acogida abierto no se puede descartar ni
-    // reabrir la solicitud: el caso sigue en marcha y su estado manda.
-    const verCasoBtn = casoAbierto ? this._botonCasoAbierto(surveyId, responseId) : '';
-    const actionButtons = casoAbierto
-      ? verCasoBtn
-      : (e==='descartada'
-        ? `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.check} Restaurar</button>`
-        : e==='aprobada'
-          ? `${!asig ? `<button type="button" class="btn btn-primary btn-sm" data-action="showAssignForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Asignar animal</button>` : ''}
-             <button type="button" class="btn btn-sm btn-outline-green" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="en_proceso" data-arg2="${surveyId}">${Icons.arrowRight} Reabrir</button>
-             <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
-          : e==='en_proceso'
-            ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarEncuesta" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.checkCircle} Aprobar</button>
-               <button type="button" class="btn btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="pendiente" data-arg2="${surveyId}">${Icons.arrowRight} Pendiente</button>
-               <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`
-            : `<button type="button" class="btn btn-primary btn-sm" data-action="showEnProcesoForm" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.arrowRight} En proceso</button>
-               <button type="button" class="btn btn-outline-danger btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${r.id}" data-arg1="descartada" data-arg2="${surveyId}">${Icons.xCircle} Descartar</button>`);
-    const candHtml = cands.length ? `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${Icons.users} Candidaturas</div>${cands.map(c=>`<div class="detail-field"><div class="detail-question">${c.tipo==='acogida'?'Acogida':'Adopción'}</div><div class="detail-answer">${c.animal_id?`${this._esc(this._animalName(c.animal_id))} · `:''}<span class="estado-badge ${candCls[c.estado]||''}">${c.estado==='en_lista'?'En lista':c.estado}</span> · desde ${c.fecha ? this._fmtFecha(c.fecha) : '—'}</div></div>`).join('')}</div>` : '';
-    const surveyName = ((this.surveys || []).find(s => s.id === surveyId) || {}).name || surveyId;
-    const iniciales = this._esc(((r.nombre || '')[0] || '') + ((r.apellidos || '')[0] || '')) || '?';
-    this._showDetail(pageId, (r.nombre||'')+' '+(r.apellidos||''), `
-      <div class="responder-hero solicitud-hero">
-        <div class="response-avatar solicitud-avatar" aria-hidden="true">${iniciales}</div>
-        <div class="responder-hero-info">
-          <div class="responder-hero-title">${this._esc(((r.nombre || '') + ' ' + (r.apellidos || '')).trim())}</div>
-          <div class="responder-hero-sub solicitud-contacto">
-            ${r.email ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Email</span>${this._esc(r.email)}</span>` : ''}
-            ${r.telefono ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Teléfono</span>${this._esc(r.telefono)}</span>` : ''}
-            ${r.fecha_creacion ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Recibida</span>${this._fmtFecha(r.fecha_creacion)}</span>` : ''}
-          </div>
-          <div class="animal-card-pills solicitud-hero-pills"><span class="estado-badge ${this._estadoCls(e)}">${this._estadoLabel(e)}</span><span class="chip-neutral">${this._esc(surveyName)}</span></div>
-        </div>
-      </div>
-      <div class="detail-actions-wrap personas-detail-actions">
-        ${actionButtons}
-        <details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">
-          ${blacklistBtn}
-          <button type="button" class="btn btn-sm detail-actions-pdf" data-action="exportSingle" data-arg0="${surveyId}" data-arg1="${r.id}">${Icons.download} PDF</button>
-        </div></details>
-      </div>
-      ${blBanner}
-      ${devolucionBanner}
-      ${avisoFaltantes}
+
+    const cambiar = (estado, texto, cls) => `<button type="button" class="btn ${cls || 'btn-outline-green'} btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${id}" data-arg1="${estado}" data-arg2="${sid}">${texto}</button>`;
+    const descartar = cambiar('descartada', `${Icons.xCircle} Descartar`, 'btn-outline-danger');
+    const accionesSecundarias = [];
+    if (!casoAbierto && e === 'aprobada') {
+      accionesSecundarias.push(cambiar('en_proceso', `${Icons.arrowRight} Reabrir`));
+      accionesSecundarias.push(descartar);
+    } else if (!casoAbierto && e === 'en_proceso') {
+      accionesSecundarias.push(cambiar('pendiente', `${Icons.arrowRight} Volver a pendiente`));
+      accionesSecundarias.push(descartar);
+    } else if (!casoAbierto && e === 'pendiente') {
+      accionesSecundarias.push(descartar);
+    }
+    accionesSecundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="exportSingle" data-arg0="${sid}" data-arg1="${id}">${Icons.download} PDF</button>`);
+    if (blacklistBtn) accionesSecundarias.push(blacklistBtn);
+    const acciones = this._accionesFichaHtml([], accionesSecundarias);
+
+    const hero = this._fichaHeroHtml({
+      media: `<span aria-hidden="true">${iniciales}</span>`,
+      title: nombre,
+      badges: `<span class="estado-badge ${this._estadoCls(e)}">${this._esc(this._estadoLabel(e))}</span>${blMatch ? ` <span class="estado-badge descartada">${Icons.ban} Lista negra</span>` : ''}`,
+      subtitle: `${this._esc(surveyName)}${r.localidad ? ' · ' + this._esc(r.localidad) : ''}`,
+      contact: [
+        r.email ? `<a class="ficha-contact" href="mailto:${this._esc(r.email)}">${Icons.mail}<span>${this._esc(r.email)}</span></a>` : '',
+        r.telefono ? `<a class="ficha-contact" href="tel:${this._esc(String(r.telefono).replace(/[^+\d]/g, ''))}">${Icons.phone}<span>${this._esc(r.telefono)}</span></a>` : '',
+        r.fecha_creacion ? `<span class="ficha-contact">${Icons.calendar}<span>Recibida el ${this._esc(this._fmtFecha(r.fecha_creacion))}</span></span>` : ''
+      ].filter(Boolean).join(''),
+      actions: acciones
+    });
+
+    let siguiente;
+    if (casoAbierto) {
+      const tipo = casoAbierto.tipo === 'adopcion' ? 'adopción' : 'acogida';
+      siguiente = {
+        tono: 'info', icono: Icons.activity, titulo: `Caso de ${tipo} en curso`,
+        desc: 'La solicitud está aprobada y el caso sigue abierto. El estado de la solicitud lo marca el caso: complétalo desde su ficha.',
+        meta: `Caso abierto${casoAbierto.caso.inicio ? ' desde el ' + this._esc(this._fmtFecha(casoAbierto.caso.inicio)) : ''}`,
+        acciones: `<button type="button" class="btn btn-primary btn-sm" data-action="${casoAbierto.tipo === 'adopcion' ? 'openAdopcionFicha' : 'openAcogidaFicha'}" data-arg0="${this._esc(casoAbierto.caso.id)}">${Icons.eye} Ver caso</button>`
+      };
+    } else if (e === 'descartada') {
+      const devuelta = devolucion && devolucion.motivo_devolucion;
+      siguiente = {
+        tono: 'muted', icono: Icons.xCircle, titulo: 'Solicitud descartada',
+        desc: devuelta ? `La persona está fuera del proceso. El caso de adopción se devolvió con este motivo: ${this._esc(devolucion.motivo_devolucion)}.` : 'La persona está fuera del proceso. Restaura la solicitud si vuelve a interesar.',
+        meta: devolucion && devolucion.fecha_devolucion ? `Devuelta el ${this._esc(this._fmtFecha(devolucion.fecha_devolucion))}` : '',
+        acciones: `<button type="button" class="btn btn-primary btn-sm" data-action="cambiarEstado" data-pass="el" data-arg0="${id}" data-arg1="en_proceso" data-arg2="${sid}">${Icons.check} Restaurar</button>`
+      };
+    } else if (e === 'finalizada') {
+      siguiente = {
+        tono: 'muted', icono: Icons.checkCircle, titulo: 'Solicitud finalizada',
+        desc: 'El proceso terminó y la solicitud queda solo de consulta en Históricos.',
+        meta: '', acciones: ''
+      };
+    } else if (blMatch) {
+      siguiente = {
+        tono: 'danger', icono: Icons.ban, titulo: 'Persona en lista negra',
+        desc: `No avances la solicitud sin revisar la lista negra${blMatch.motivo ? ': ' + this._esc(blMatch.motivo) : ''}.`,
+        meta: 'La lista negra solo la gestiona un administrador.', acciones: ''
+      };
+    } else if (e === 'aprobada') {
+      siguiente = asig
+        ? {
+          tono: 'ok', icono: Icons.checkCircle, titulo: 'Animal asignado',
+          desc: 'La candidatura ya tiene animal. Abre su ficha para revisar el estado o continúa el caso desde Adopciones o Acogidas.',
+          meta: `${this._esc(this._animalName(cands[0].animal_id))}${cands[0].fecha ? ' · desde el ' + this._esc(this._fmtFecha(cands[0].fecha)) : ''}`,
+          acciones: `<button type="button" class="btn btn-primary btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(cands[0].animal_id)}">${Icons.paw} Ver animal</button>`
+        }
+        : {
+          tono: 'info', icono: Icons.paw, titulo: 'Pendiente de asignar animal',
+          desc: 'La solicitud está aprobada y la candidatura espera. Asigna un animal disponible para abrir el caso.',
+          meta: 'La asignación crea el caso y reserva el animal.',
+          acciones: `<button type="button" class="btn btn-primary btn-sm" data-action="showAssignForm" data-arg0="${sid}" data-arg1="${id}">${Icons.paw} Asignar animal</button>`
+        };
+    } else if (e === 'en_proceso') {
+      siguiente = {
+        tono: faltanCampos.length ? 'warn' : 'info', icono: faltanCampos.length ? Icons.alertTriangle : Icons.checkCircle,
+        titulo: faltanCampos.length ? 'Faltan datos por revisar' : 'Lista para decidir',
+        desc: faltanCampos.length ? `Hay ${faltanCampos.length} ${faltanCampos.length === 1 ? 'campo sin rellenar' : 'campos sin rellenar'}. Revisa las respuestas y anota lo que falte antes de aprobar.` : 'Revisa las respuestas y aprueba o descarta la solicitud.',
+        meta: r.fecha_creacion ? `Recibida el ${this._esc(this._fmtFecha(r.fecha_creacion))}` : '',
+        acciones: `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarEncuesta" data-arg0="${sid}" data-arg1="${id}">${Icons.checkCircle} Aprobar</button>`
+      };
+    } else {
+      siguiente = {
+        tono: 'info', icono: Icons.clock, titulo: 'Sin revisar',
+        desc: 'Lee las respuestas y empieza la revisión. La nota que dejes queda en el historial de la solicitud.',
+        meta: r.fecha_creacion ? `Recibida el ${this._esc(this._fmtFecha(r.fecha_creacion))}` : '',
+        acciones: `<button type="button" class="btn btn-primary btn-sm" data-action="showEnProcesoForm" data-arg0="${sid}" data-arg1="${id}">${Icons.arrowRight} Empezar revisión</button>`
+      };
+    }
+
+    const candidatasHtml = cands.length ? cands.map(c => {
+      const a = c.animal_id ? this.animales.find(x => x.id === c.animal_id) : null;
+      const estado = c.estado === 'elegido' ? 'aprobada' : (c.estado === 'descartado' ? 'descartada' : 'pendiente');
+      const etiqueta = c.estado === 'en_lista' ? 'En lista' : (c.estado === 'elegido' ? 'Elegida' : (c.estado === 'descartado' ? 'Descartada' : c.estado));
+      return `<div class="ficha-row">
+        <div class="ficha-row-main"><p class="ficha-row-title">${a ? this._esc(a.nombre) : 'Sin animal asignado'}</p><p class="ficha-row-meta">${c.tipo === 'acogida' ? 'Acogida' : 'Adopción'}${c.fecha ? ' · desde el ' + this._esc(this._fmtFecha(c.fecha)) : ''}</p></div>
+        <span class="estado-badge ${estado}">${this._esc(etiqueta)}</span>
+        ${a ? `<div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(a.id)}">${Icons.paw} Ver animal</button></div>` : ''}
+      </div>`;
+    }).join('') : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin candidaturas</h3><p>Se crea al aprobar la solicitud.</p></div>`;
+    const casoHtml = casoAbierto ? `<div class="ficha-row">
+      <div class="ficha-row-main"><p class="ficha-row-title">Caso de ${casoAbierto.tipo === 'adopcion' ? 'adopción' : 'acogida'} abierto</p><p class="ficha-row-meta">${casoAbierto.caso.inicio ? 'Desde el ' + this._esc(this._fmtFecha(casoAbierto.caso.inicio)) : 'En curso'}</p></div>
+      <span class="estado-badge aprobada">En curso</span>
+      <div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="${casoAbierto.tipo === 'adopcion' ? 'openAdopcionFicha' : 'openAcogidaFicha'}" data-arg0="${this._esc(casoAbierto.caso.id)}">${Icons.eye} Ver caso</button></div>
+    </div>` : '';
+
+    const tabResumen = `<div class="tab-panel active" id="${tabBase}-panel-respuestas" role="tabpanel" aria-labelledby="${tabBase}-tab-respuestas" data-tab-panel="respuestas">
       ${notaDestacada}
-      ${e==='aprobada'?`<div class="alert-item info" style="margin-bottom:16px">${Icons.checkCircle} <span>${asig?'Solicitud aprobada · Animal asignado: '+this._esc(this._animalName(cands[0].animal_id))+'.':'Solicitud aprobada: asigna un animal para continuar.'}</span></div>`:''}
-      ${this._seccionesHtml(sections)}
-      ${candHtml}
-      ${this._notasFichaHtml(surveyId, r.id)}`, detailKey);
+      <div class="ficha-grid ficha-grid--start">${this._seccionesFichaHtml(sections) || `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.clipboard}</span><h3>Sin respuestas</h3><p>El cuestionario no devolvió secciones.</p></div>`}</div>
+    </div>`;
+    const tabCandidaturas = `<div class="tab-panel" id="${tabBase}-panel-candidaturas" role="tabpanel" aria-labelledby="${tabBase}-tab-candidaturas" data-tab-panel="candidaturas" hidden>
+      <section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.users}</span><div class="ficha-card-head-text"><h3>Candidaturas</h3><p>Animales vinculados a esta solicitud.</p></div></header><div class="ficha-list">${candidatasHtml}${casoHtml}</div></section>
+    </div>`;
+    const tabNotas = `<div class="tab-panel" id="${tabBase}-panel-notas" role="tabpanel" aria-labelledby="${tabBase}-tab-notas" data-tab-panel="notas" hidden>
+      ${this._notasFichaHtml(surveyId, r.id, { title: 'Notas de la solicitud' }) || `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin notas</h3><p>Las notas internas se guardan con tu usuario y la fecha.</p></div>`}
+    </div>`;
+
+    this._showDetail(pageId, nombre, `
+      ${hero}
+      ${this._fichaNextHtml(siguiente)}
+      <div class="ficha-tabs" role="tablist" aria-label="Secciones de la solicitud">
+        <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-respuestas" aria-controls="${tabBase}-panel-respuestas" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="respuestas">${Icons.clipboard}<span>Respuestas</span></button>
+        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-candidaturas" aria-controls="${tabBase}-panel-candidaturas" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="candidaturas">${Icons.users}<span>Candidaturas</span>${cands.length ? `<span class="ficha-tab-count" aria-hidden="true">${cands.length}</span>` : ''}</button>
+        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-notas" aria-controls="${tabBase}-panel-notas" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="notas">${Icons.fileText}<span>Notas</span>${notasSolicitud.length ? `<span class="ficha-tab-count" aria-hidden="true">${notasSolicitud.length}</span>` : ''}</button>
+      </div>
+      ${tabResumen}
+      ${tabCandidaturas}
+      ${tabNotas}
+    `, detailKey);
   },
 
   // HTML de las secciones de un cuestionario, ya escapeado. El PDF escapa por
@@ -6084,6 +6163,27 @@ const Dashboard = {
         return `<div class="detail-field${wide ? ' detail-field--wide' : ''}${missing ? ' detail-field--missing' : ''}"><div class="detail-question">${this._esc(f.label)}</div><div class="detail-answer${missing ? ' detail-answer--missing' : ''}">${this._esc(valor)}</div></div>`;
       }).join('');
       return `<div class="detail-section detail-section--fields solicitud-seccion"><div class="detail-section-title">${this._esc(s.title)}</div>${fields}</div>`;
+    }).join('');
+  },
+
+  // Secciones de un cuestionario dentro de una ficha: una tarjeta por bloque,
+  // con los campos en rejilla. Los campos obligatorios sin rellenar se marcan
+  // en ámbar para que la revisión no pase nada por alto.
+  _seccionesFichaHtml(sections) {
+    return (sections || []).map(s => {
+      const fields = s.fields || [];
+      const missing = fields.filter(f => f.missing === true).length;
+      const meta = `${fields.length} ${fields.length === 1 ? 'respuesta' : 'respuestas'}${missing ? ` · ${missing} sin rellenar` : ''}`;
+      const rows = fields.map(f => {
+        const valor = f.value ?? '';
+        const wide = typeof valor === 'string' && (valor.length > 90 || valor.includes('\n'));
+        const falta = f.missing === true;
+        return `<div class="ficha-dato${wide ? ' ficha-dato--wide' : ''}${falta ? ' is-missing' : ''}"><dt>${this._esc(f.label)}</dt><dd>${falta ? 'Sin rellenar' : (valor === '' ? '—' : this._esc(valor))}</dd></div>`;
+      }).join('');
+      return `<section class="ficha-card">
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.clipboard}</span><div class="ficha-card-head-text"><h3>${this._esc(s.title)}</h3><p>${this._esc(meta)}</p></div></header>
+        <dl class="ficha-data">${rows || `<div class="ficha-dato ficha-dato--wide"><dd>Sin respuestas en este bloque.</dd></div>`}</dl>
+      </section>`;
     }).join('');
   },
 
@@ -20356,31 +20456,59 @@ const Dashboard = {
     const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || 'Solicitud de voluntariado';
     const iniciales = this._esc(((r.nombre || '')[0] || '') + ((r.apellidos || '')[0] || '')) || '?';
     const est = this.getEstado(r.id, surveyId) || 'pendiente';
-    const label = est === 'en_proceso' ? 'En proceso' : 'Pendiente';
-    const cls = est === 'en_proceso' ? 'revision' : 'pendiente';
+    const label = est === 'en_proceso' ? 'En proceso' : (est === 'aprobada' ? 'Aprobada' : (est === 'descartada' ? 'Descartada' : 'Pendiente'));
+    const cls = est === 'en_proceso' ? 'revision' : (est === 'aprobada' ? 'aprobada' : (est === 'descartada' ? 'descartada' : 'pendiente'));
     const email = this._voluntarioSolicitudCampo(r, 'email', 'Dirección de correo electrónico', 'Direccion de correo electronico');
     const telefono = this._voluntarioSolicitudCampo(r, 'Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono');
     const fecha = this._voluntarioSolicitudCampo(r, 'fecha_creacion', 'fecha_solicitud');
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
-    const acciones = puedeEditar
-      ? `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarVoluntarioDesdeRespuesta" data-arg0="${this._esc(r.id)}">${Icons.checkCircle} Aprobar y generar enlace</button>
-         <button type="button" class="btn btn-outline-danger btn-sm" data-action="descartarVoluntarioRespuesta" data-arg0="${this._esc(r.id)}">${Icons.xCircle} Descartar</button>`
-      : `<span class="chip-neutral">Solo lectura</span>`;
+    const abierta = this._voluntarioSolicitudAbierta(est);
+    const sections = this._buildVoluntarioSolicitudSections(r);
+    const notas = this._notasDe(surveyId + '::' + r.id);
+    const id = this._esc(r.id);
+    const tabBase = 'vol-sol-' + String(r.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const aprobar = `<button type="button" class="btn btn-primary btn-sm" data-action="aprobarVoluntarioDesdeRespuesta" data-arg0="${id}">${Icons.checkCircle} Aprobar y generar enlace</button>`;
+    const descartar = `<button type="button" class="btn btn-outline-danger btn-sm" data-action="descartarVoluntarioRespuesta" data-arg0="${id}">${Icons.xCircle} Descartar</button>`;
+    const acciones = puedeEditar && abierta ? this._accionesFichaHtml([], [descartar]) : '';
+    const hero = this._fichaHeroHtml({
+      media: `<span aria-hidden="true">${iniciales}</span>`,
+      title: nombre,
+      badges: `<span class="estado-badge voluntario-estado ${cls}">${this._esc(label)}</span> <span class="chip-neutral">Formulario web</span>`,
+      subtitle: 'Solicitud de voluntariado',
+      contact: [
+        email ? `<a class="ficha-contact" href="mailto:${this._esc(email)}">${Icons.mail}<span>${this._esc(email)}</span></a>` : '',
+        telefono ? `<a class="ficha-contact" href="tel:${this._esc(String(telefono).replace(/[^+\d]/g, ''))}">${Icons.phone}<span>${this._esc(telefono)}</span></a>` : '',
+        fecha ? `<span class="ficha-contact">${Icons.calendar}<span>Recibida el ${this._esc(this._fmtFecha(fecha))}</span></span>` : ''
+      ].filter(Boolean).join(''),
+      actions: acciones
+    });
+    let siguiente;
+    if (est === 'descartada') {
+      siguiente = { tono: 'muted', icono: Icons.xCircle, titulo: 'Solicitud descartada', desc: 'La solicitud está fuera del proceso. Si la persona vuelve a interesar, crea una ficha manual o pide una nueva solicitud.', meta: '', acciones: '' };
+    } else if (est === 'aprobada') {
+      const vol = (this.voluntarios || []).find(v => this._voluntarioCoincideRespuesta(v, r));
+      siguiente = { tono: 'ok', icono: Icons.checkCircle, titulo: 'Solicitud aprobada', desc: 'La ficha de voluntariado y el enlace de formación ya están creados. Continúa el proceso desde Voluntariado.', meta: '', acciones: vol ? `<button type="button" class="btn btn-primary btn-sm" data-action="viewVoluntario" data-arg0="${this._esc(vol.id)}">${Icons.users} Ver ficha</button>` : '' };
+    } else {
+      siguiente = {
+        tono: 'info', icono: Icons.clipboard, titulo: est === 'en_proceso' ? 'Revisión en curso' : 'Solicitud sin revisar',
+        desc: 'Revisa la motivación, la disponibilidad y los datos de contacto. Al aprobar se crea la ficha de voluntariado y se genera el enlace privado de curso.',
+        meta: fecha ? `Recibida el ${this._esc(this._fmtFecha(fecha))}` : '',
+        acciones: puedeEditar ? aprobar : ''
+      };
+    }
     this._showDetail(this._voluntariosPageId(), nombre, `
-      <div class="responder-hero solicitud-hero">
-        <div class="response-avatar solicitud-avatar" aria-hidden="true">${iniciales}</div>
-        <div class="responder-hero-info">
-          <div class="responder-hero-title">${this._esc(nombre)}</div>
-          <div class="responder-hero-sub solicitud-contacto">
-            ${email ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Email</span>${this._esc(email)}</span>` : ''}
-            ${telefono ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Teléfono</span>${this._esc(telefono)}</span>` : ''}
-            ${fecha ? `<span class="solicitud-dato"><span class="solicitud-dato-label">Recibida</span>${this._fmtFecha(fecha)}</span>` : ''}
-          </div>
-          <div class="animal-card-pills solicitud-hero-pills"><span class="estado-badge voluntario-estado ${cls}">${this._esc(label)}</span><span class="chip-neutral">Formulario de voluntariado</span></div>
-        </div>
+      ${hero}
+      ${this._fichaNextHtml(siguiente)}
+      <div class="ficha-tabs" role="tablist" aria-label="Secciones de la solicitud">
+        <button type="button" class="ficha-tab active" role="tab" id="${tabBase}-tab-solicitud" aria-controls="${tabBase}-panel-solicitud" aria-selected="true" tabindex="0" data-action="switchTab" data-arg0="solicitud">${Icons.clipboard}<span>Solicitud</span></button>
+        <button type="button" class="ficha-tab" role="tab" id="${tabBase}-tab-notas" aria-controls="${tabBase}-panel-notas" aria-selected="false" tabindex="-1" data-action="switchTab" data-arg0="notas">${Icons.fileText}<span>Notas</span>${notas.length ? `<span class="ficha-tab-count" aria-hidden="true">${notas.length}</span>` : ''}</button>
       </div>
-      <div class="detail-actions-wrap">${acciones}</div>
-      ${this._seccionesHtml(this._buildVoluntarioSolicitudSections(r))}
+      <div class="tab-panel active" id="${tabBase}-panel-solicitud" role="tabpanel" aria-labelledby="${tabBase}-tab-solicitud" data-tab-panel="solicitud">
+        <div class="ficha-grid ficha-grid--start">${this._seccionesFichaHtml(sections) || `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.clipboard}</span><h3>Sin respuestas</h3><p>El formulario no devolvió secciones.</p></div>`}</div>
+      </div>
+      <div class="tab-panel" id="${tabBase}-panel-notas" role="tabpanel" aria-labelledby="${tabBase}-tab-notas" data-tab-panel="notas" hidden>
+        ${this._notasFichaHtml(surveyId, r.id, { title: 'Notas de la solicitud' }) || `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Sin notas</h3><p>Las notas internas se guardan con tu usuario y la fecha.</p></div>`}
+      </div>
     `, 'voluntario-solicitud:' + r.id);
   },
 

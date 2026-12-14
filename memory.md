@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-13. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-14 — Patrón común de fichas · bloque 3: encuestas y solicitudes de voluntariado
+
+- **Encuesta:** ficha de la respuesta con cabecera de persona y cuestionario, siguiente paso según estado (empezar revisión, aprobar, asignar animal, ver caso, restaurar, finalizada), pestañas Respuestas/Candidaturas/Notas y tarjetas de respuestas en rejilla de dos columnas. Los campos obligatorios sin rellenar se marcan en ámbar y el aviso de caso abierto/lista negra manda sobre las acciones.
+- **Solicitud de voluntariado:** cabecera, siguiente paso para aprobar y generar el enlace de formación, pestañas Solicitud/Notas y descarte en «Más». Solo se ofrece aprobar si la solicitud sigue abierta.
+- **Común:** nuevo helper `_seccionesFichaHtml`; modificador `.ficha-grid--start`; estilo `.ficha-dato.is-missing`; `_showDetail` conserva la pestaña activa. `CACHE_NAME` **v838**.
+- **Verificación:** pendiente real de pre-adopción, en proceso real y estados simulados aprobada, descartada y finalizada; solicitud de voluntariado simulada. 1440, 820 y 390 px, 0 px de desbordamiento, tabs y modales correctos, sin errores de consola. `npm test` **240 pass, 0 fail**; `node --check` y `git diff --check` correctos. Sin escrituras reales.
+
 ## 2026-12-14 — Patrón común de fichas · bloque 2: acogidas y adopciones
 
 - **Acogida:** ficha con cabecera de animal y familia, siguiente paso según contrato/entrega/seguimiento/cierre, y pestañas Resumen, Seguimientos y Datos. Contrato y ficha del animal siguen en «Más»; el cierre pide confirmación.

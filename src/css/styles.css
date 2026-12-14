@@ -19431,6 +19431,7 @@ a.ficha-contact:hover svg { color: var(--primary); }
   gap: 16px;
 }
 .ficha-grid--full { grid-template-columns: minmax(0, 1fr); }
+.ficha-grid--start { align-items: start; }
 .ficha-card {
   min-width: 0;
   padding: 18px 20px;
@@ -19500,6 +19501,7 @@ a.ficha-contact:hover svg { color: var(--primary); }
   text-decoration: none;
 }
 .ficha-dato dd a:hover { text-decoration: underline; }
+.ficha-dato.is-missing dd { color: var(--warning-text); font-weight: 600; }
 
 /* Listas dentro de una ficha */
 .ficha-list { display: flex; flex-direction: column; gap: 10px; }

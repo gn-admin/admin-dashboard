@@ -126,7 +126,7 @@ Comprobar siempre `scrollWidth - clientWidth === 0`.
 | Referencia | Animales, Voluntarios | Validado |
 | 1 | Familias de acogida, Socios | Aplicado y verificado |
 | 2 | Acogidas, Adopciones | Aplicado y verificado |
-| 3 | Encuestas, Solicitudes de voluntariado | Pendiente |
+| 3 | Encuestas, Solicitudes de voluntariado | Aplicado y verificado |
 | 4 | Eventos, Grupos | Pendiente |
 | 5 | Apadrinamientos, Donaciones, Almacén | Pendiente si tienen ficha |
 
@@ -154,6 +154,13 @@ si necesitan una o si su modal actual es suficiente.
 - Las acciones peligrosas (anular, devolver, cerrar) están en «Más» o en el siguiente paso con confirmación. Las pestañas conservan la sección al repintar la ficha.
 - Verificado a 1440, 820 y 390 px con casos simulados de acogida pendiente, con contrato, activa y finalizada, y de adopción abierta y cerrada. 0 px de desbordamiento y sin errores de consola. `npm test`: 240/240.
 
+### Bloque 3 · Encuestas y Solicitudes de voluntariado
+
+- Encuesta: la respuesta es la entidad. Cabecera con la persona, el cuestionario y la fecha; siguiente paso según estado (empezar revisión, aprobar, asignar animal, ver caso, restaurar o consultar); pestañas Respuestas, Candidaturas y Notas. Las respuestas se agrupan en tarjetas de dos columnas y los campos obligatorios sin rellenar se marcan en ámbar.
+- La lista negra y el caso abierto mandan sobre las acciones: no se ofrece aprobar o descartar si hay un caso en curso. La asignación y la restauración conservan sus confirmaciones.
+- Solicitud de voluntariado: cabecera con contacto, siguiente paso para aprobar y generar el enlace de formación, y pestañas Solicitud y Notas. El descarte queda en «Más».
+- Verificado a 1440, 820 y 390 px con una solicitud pendiente real, otra en proceso y respuestas simuladas aprobadas, descartadas y sin candidatura. 0 px de desbordamiento, pestañas correctas y sin errores de consola. `npm test`: 240/240. `CACHE_NAME`: v838.
+
 ## Peculiaridades por entidad
 
 - **Familia de acogida:** capacidad y disponibilidad mandan. El siguiente paso
@@ -166,9 +173,11 @@ si necesitan una o si su modal actual es suficiente.
 - **Adopción:** proceso por fases. El siguiente paso ya existe en `_faseGuia`;
   se integra en el mismo bloque visual.
 - **Encuesta:** la respuesta es la entidad. Priorizar decisión (aprobar,
-  descartar, asignar) y separar respuestas, candidaturas y notas.
+  descartar, asignar) y separar respuestas, candidaturas y notas. Las
+  respuestas largas se reparten en tarjetas para no crear una columna infinita.
 - **Solicitud de voluntariado:** misma estructura que encuesta, con el alta
-  como acción principal.
+  como acción principal. Solo ofrece aprobar mientras la solicitud está abierta;
+  las notas internas viven en su propia pestaña.
 - **Evento:** la convocatoria y la asistencia. Si se mantiene en modal, debe
   conservar cabecera, siguiente paso y tabla apilada en móvil.
 - **Grupo:** es una ficha auxiliar de varios animales; debe mostrar el collage,
