@@ -4371,6 +4371,10 @@ const Dashboard = {
   // Grafico de area con lineas guia y puntos con tooltip nativo.
   _chartSvg(buckets, opts) {
     const o = opts || {};
+    const total = (buckets || []).reduce((a, b) => a + (b.count || 0), 0);
+    if (!buckets || !buckets.length || total === 0) {
+      return `<div class="dash-chart-empty">Sin datos</div>`;
+    }
     const unit = o.unit || 'solicitud';
     const plural = o.plural || (unit === 'solicitud' ? 'solicitudes' : unit + 's');
     const label = o.label || 'Solicitudes recibidas';
@@ -4414,6 +4418,10 @@ const Dashboard = {
   // propios puntos y el tooltip indica la encuesta ademas del mes.
   _multiChartSvg(series, opts) {
     const o = opts || {};
+    const total = (series || []).reduce((a, s) => a + (s.buckets || []).reduce((m, b) => m + (b.count || 0), 0), 0);
+    if (!series || !series.length || total === 0) {
+      return `<div class="dash-chart-empty">Sin datos</div>`;
+    }
     const base = (series[0] && series[0].buckets) || [];
     const W = 620, H = 240, L = 42, R = 14, T = 14, B = 16;
     const max = Math.max(1, ...series.flatMap(s => (s.buckets || []).map(b => b.count)));
@@ -5384,11 +5392,6 @@ const Dashboard = {
         eyebrow: 'Encuestas',
         title: 'Gestión de encuestas',
         sub: 'Solicitudes de pre-adopción y acogida, pendientes de revisión y evolución mensual.',
-        pills: [
-          this._screenPill(totalActivas, 'solicitudes activas'),
-          this._screenPill(totalPend, 'pendientes', totalPend ? 'warn' : 'live'),
-          this._screenPill(nuevas7, 'nuevas esta semana')
-        ]
       })}
       ${this.puedeAccederPagina('encuestas-descartadas') ? `<a class="hub-historicos" href="#encuestas-descartadas" aria-label="Abrir Históricos, ${totalDescartadas} ${totalDescartadas === 1 ? 'solicitud histórica' : 'solicitudes históricas'}">
         <span class="dash-action-icon">${Icons.clock}</span>
@@ -8964,12 +8967,6 @@ const Dashboard = {
           eyebrow: 'Gestión de animales',
           title: 'Animales',
           sub: 'Fichas, estados, grupos y acogidas. Los urgentes se muestran primero.',
-          pills: [
-            this._screenPill(base.length, 'en total'),
-            this._screenPill(counts.disponible, 'disponibles', counts.disponible ? 'live' : ''),
-            this._screenPill(nUrgentes, 'urgentes', nUrgentes ? 'warn' : ''),
-            this._screenPill(counts.en_acogida, 'en acogida')
-          ]
         })}
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a CSV" aria-label="Exportar animales a CSV" data-action="exportAnimalesCsv">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><div class="filter-row">
@@ -12732,11 +12729,6 @@ const Dashboard = {
         eyebrow: 'Acogidas',
         title: 'Gestión de acogidas',
         sub: 'Familias, casos en curso y cierres. Todo el circuito de acogida en una sola vista.',
-        pills: [
-          this._screenPill(familias.length, 'familias'),
-          this._screenPill(abiertas.length, 'casos abiertos', abiertas.length ? 'live' : ''),
-          this._screenPill(pendientes.length, 'pendientes', pendientes.length ? 'warn' : '')
-        ]
       })}
       <div class="dash-kpis">
         <div class="dash-kpi dash-kpi--static">
@@ -18471,7 +18463,6 @@ const Dashboard = {
             eyebrow: 'Personas',
             title: 'Socios',
             sub: 'Gestiona solicitudes, altas, bajas e información de socios desde un único flujo.',
-            pills: [this._screenPill(solicitudes, solicitudes === 1 ? 'solicitud' : 'solicitudes', solicitudes ? 'warn' : 'live'), this._screenPill(activos, activos === 1 ? 'activo' : 'activos', activos ? 'live' : ''), this._screenPill(historico, 'histórico')]
           })}
           <div class="stats-grid screen-stats" style="margin-bottom:20px">
             <a class="stat-card screen-stat screen-stat--amber" href="#socios-solicitudes" style="text-decoration:none;color:inherit">
@@ -19099,7 +19090,6 @@ const Dashboard = {
             eyebrow: 'Personas',
             title: 'Voluntarios',
             sub: 'Controla el proceso completo: solicitud, curso, compromiso, alta e histórico.',
-            pills: [this._screenPill(solicitudesPendientes, solicitudesPendientes === 1 ? 'solicitud pendiente' : 'solicitudes pendientes', solicitudesPendientes ? 'warn' : 'live'), this._screenPill(activos, activos === 1 ? 'activo' : 'activos', activos ? 'live' : ''), this._screenPill(historicoN, 'histórico')]
           })}
           <div class="stats-grid screen-stats screen-stats--4" style="margin-bottom:20px">
             <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>

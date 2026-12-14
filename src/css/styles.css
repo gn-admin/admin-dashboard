@@ -8129,6 +8129,17 @@ html[data-theme="dark"] .dash-delta.down { color: #fca5a5; }
   padding: 14px 16px 10px;
 }
 
+.dash-chart-empty {
+  width: 100%;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ui-muted, #6b7280);
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .dash-chart-svg {
   display: block;
   width: 100%;
@@ -9582,7 +9593,7 @@ html[data-theme="dark"] .email-pruebas-badge {
   border-color: #7a5a20;
   color: #f5c97b;
 }
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .email-pruebas-badge { max-width: 160px; }
   .email-pruebas-badge .email-pruebas-addr { display: none; }
 }
@@ -14090,12 +14101,16 @@ body::before { display: none; }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.topbar-left { gap: 10px; min-width: 0; }
+.topbar-left { gap: 10px; min-width: 0; flex: 1 1 auto; }
 .topbar-title {
   font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0;
   color: var(--ui-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .topbar-title::before {
   content: 'Panel / ';
@@ -14108,7 +14123,7 @@ body::before { display: none; }
   outline: none;
   box-shadow: none;
 }
-.topbar-right { gap: 6px; }
+.topbar-right { gap: 6px; flex: 0 0 auto; }
 .topbar .btn-icon {
   width: 34px;
   height: 34px;
@@ -19687,3 +19702,10 @@ a.ficha-contact:hover svg { color: var(--primary); }
   color: var(--gray-400);
 }
 .adopcion-bloque > .detail-section:last-child { margin-bottom: 0; }
+
+/* Tema oscuro: los enlaces inactivos del menú lateral deben quedar legibles.
+   Esta regla va al final para que pise las reglas claras (.sidebar-link). */
+html[data-theme="dark"] .sidebar-link,
+html[data-theme="dark"] .sidebar-group-items .sidebar-link {
+  color: #c6d5cc;
+}

@@ -37,11 +37,6 @@ async renderDonaciones(el) {
         eyebrow: 'Finanzas',
         title: 'Donaciones',
         sub: 'Aportaciones puntuales y donaciones recurrentes de particulares y empresas.',
-        pills: [
-          this._screenPill(total.toFixed(2) + ' €', 'en total', 'live'),
-          this._screenPill(items.length, 'donaciones'),
-          this._screenPill(mes.cur.toFixed(2) + ' €', 'este mes')
-        ]
       })}
       <div class="stats-grid" style="margin-bottom:16px">
         <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Total donado</div><div class="stat-card-value">${total.toFixed(2)} €</div><div class="stat-card-change">${items.length} donaciones registradas</div></div></div>
@@ -201,11 +196,6 @@ async renderAlmacen(el) {
         eyebrow: 'Recursos',
         title: 'Almacén',
         sub: 'Pienso, medicación, limpieza y material de la asociación.',
-        pills: [
-          this._screenPill(items.length, 'artículos'),
-          this._screenPill(bajo, 'bajo mínimo', bajo ? 'warn' : 'live'),
-          this._screenPill(unidades, 'unidades')
-        ]
       })}
       <div class="almacen-guia">
         <span class="almacen-guia-icon" aria-hidden="true">${Icons.box}</span>
