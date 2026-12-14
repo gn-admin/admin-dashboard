@@ -19361,18 +19361,23 @@ const Dashboard = {
 
   showVoluntarioForm(data) {
     const isEdit = !!(data && data.id);
+    const desdeSolicitud = !!(data && (data.origen_tipo === 'formulario' || data.form1_response_id));
+    // Los datos personales de una ficha del cuestionario no se editan: solo
+    // las notas internas, la sección asignada y el área de actividad.
+    const ro = desdeSolicitud ? ' readonly aria-readonly="true"' : '';
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar ficha de voluntariado' : 'Nueva ficha de voluntariado'}</h3>
+      ${desdeSolicitud ? `<div class="alert-item info" style="margin-bottom:12px">${Icons.info} <span>Esta ficha viene del cuestionario de solicitud. Solo se editan la sección asignada, el área de actividad y las notas internas.</span></div>` : ''}
       <form data-submit="saveVoluntario" data-sarg0="${isEdit ? 'true' : 'false'}" data-sarg1="${this._esc(data && data.id || '')}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
         <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
-          <div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(data && data.nombre || '')}" autocomplete="name" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(data && data.email || '')}" autocomplete="email" inputmode="email" required></div></div>
-          <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(data && data.telefono || '')}" autocomplete="tel" inputmode="tel"></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(data && data.dni_nie || '')}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
-          <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(this._fechaDia(data && data.fecha_nacimiento))}" autocomplete="bday"></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(data && data.localidad || '')}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
-          <div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(data && data.direccion_postal || '')}" autocomplete="street-address"></div>
+          <div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(data && data.nombre || '')}" autocomplete="name"${ro} required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(data && data.email || '')}" autocomplete="email" inputmode="email"${ro} required></div></div>
+          <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(data && data.telefono || '')}" autocomplete="tel" inputmode="tel"${ro}></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(data && data.dni_nie || '')}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"${ro}><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
+          <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(this._fechaDia(data && data.fecha_nacimiento))}" autocomplete="bday"${ro}></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(data && data.localidad || '')}" placeholder="Ej: Irun" autocomplete="address-level2"${ro}></div></div>
+          <div class="form-row"><div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(data && data.direccion_postal || '')}" autocomplete="street-address"${ro}></div><div class="form-group"><label for="vol-cp">Código postal</label><input type="text" id="vol-cp" value="${this._esc(data && data.codigo_postal || '')}" inputmode="numeric" autocomplete="postal-code"${ro}></div></div>
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Voluntariado</div>
           <div class="form-row"><div class="form-group"><label for="vol-seccion">Sección asignada</label><input type="text" id="vol-seccion" value="${this._esc(data && data.seccion_asignada || '')}" placeholder="Ej: Perros"></div><div class="form-group"><label for="vol-area">Área de actividad</label><input type="text" id="vol-area" value="${this._esc(data && data.area_actividad || '')}" placeholder="Ej: Paseos"></div></div>
-          <div class="form-group"><label for="vol-disponibilidad">Disponibilidad horaria</label><input type="text" id="vol-disponibilidad" value="${this._esc(data && data.disponibilidad_horaria || '')}" placeholder="Ej: tardes de lunes a jueves"></div>
-          <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3">${this._esc(data && data.descripcion_actividades || '')}</textarea></div>
+          <div class="form-group"><label for="vol-disponibilidad">Disponibilidad horaria</label><input type="text" id="vol-disponibilidad" value="${this._esc(data && data.disponibilidad_horaria || '')}" placeholder="Ej: tardes de lunes a jueves"${ro}></div>
+          <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3"${ro}>${this._esc(data && data.descripcion_actividades || '')}</textarea></div>
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Notas internas</div>
           <div class="form-group"><label for="vol-notas">Notas internas</label><textarea id="vol-notas" rows="3">${this._esc(data && data.notas || '')}</textarea></div>
@@ -19391,7 +19396,7 @@ const Dashboard = {
     e.preventDefault();
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
-    const data = {
+    let data = {
       nombre: (document.getElementById('vol-nombre')?.value || '').trim(),
       email: (document.getElementById('vol-email')?.value || '').trim(),
       telefono: (document.getElementById('vol-telefono')?.value || '').trim(),
@@ -19401,11 +19406,17 @@ const Dashboard = {
       fecha_nacimiento: document.getElementById('vol-nacimiento')?.value || '',
       localidad: (document.getElementById('vol-localidad')?.value || '').trim(),
       direccion_postal: (document.getElementById('vol-direccion')?.value || '').trim(),
+      codigo_postal: (document.getElementById('vol-cp')?.value || '').trim(),
       disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
       descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
       notas: (document.getElementById('vol-notas')?.value || '').trim()
     };
     if (!data.nombre || !data.email) { this.showSnackbar('Nombre y email son obligatorios', 'warning'); finGuardar(); return; }
+    // En una ficha del cuestionario solo viajan los campos que se editan.
+    const actual = isEdit ? this._byId(this.voluntarios, id) : null;
+    if (actual && (actual.origen_tipo === 'formulario' || actual.form1_response_id)) {
+      data = { seccion_asignada: data.seccion_asignada, area_actividad: data.area_actividad, notas: data.notas };
+    }
     try {
       if (isEdit) {
         await API.updateVoluntario(id, data);
@@ -19702,6 +19713,7 @@ const Dashboard = {
                 ${this._voluntarioDatoHtml('DNI/NIE', this._esc(v.dni_nie || ''))}
                 ${this._voluntarioDatoHtml('Fecha de nacimiento', v.fecha_nacimiento ? this._esc(this._fmtFecha(v.fecha_nacimiento)) : '')}
                 ${this._voluntarioDatoHtml('Localidad', this._esc(v.localidad || ''))}
+                ${this._voluntarioDatoHtml('Código postal', this._esc(v.codigo_postal || ''))}
                 ${this._voluntarioDatoHtml('Dirección postal', this._esc(v.direccion_postal || ''), { wide: true })}
               </dl>
             </section>
@@ -19798,6 +19810,8 @@ const Dashboard = {
       ['fecha de nacimiento', campo('fecha_nacimiento', 'Fecha de Nacimiento'), v.fecha_nacimiento],
       ['localidad', campo('Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad'), v.localidad],
       ['domicilio', campo('domicilio', 'Domicilio'), v.direccion_postal],
+      ['código postal', campo('codigo_postal', 'Código Postal', 'Codigo Postal'), v.codigo_postal],
+      ['consentimiento', campo('Consentimiento de privacidad', 'consentimiento_privacidad'), v.consentimiento_privacidad],
       ['disponibilidad', campo('¿Cuál es tu disponibilidad habitual?', 'disponibilidad_horaria'), v.disponibilidad_horaria],
       ['motivación', campo('¿Por qué te gustaría hacer voluntariado con nosotros o qué experiencia previa te gustaría aportar?', 'descripcion_actividades'), v.descripcion_actividades]
     ].filter(([, enForm, enFicha]) => enForm && !String(enFicha || '').trim()).map(([label]) => label);
@@ -20802,7 +20816,12 @@ const Dashboard = {
       dni_nie: (document.getElementById('vol-apr-dni')?.value || '').trim(),
       telefono: this._voluntarioSolicitudCampo(r, 'Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono'),
       fecha_nacimiento: this._fechaDia(this._voluntarioSolicitudCampo(r, 'fecha_nacimiento', 'Fecha de Nacimiento')),
-      localidad: this._voluntarioSolicitudCampo(r, 'Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad', 'domicilio'),
+      localidad: this._voluntarioSolicitudCampo(r, 'Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad'),
+      direccion_postal: this._voluntarioSolicitudCampo(r, 'domicilio', 'Domicilio'),
+      codigo_postal: this._voluntarioSolicitudCampo(r, 'codigo_postal', 'Código Postal', 'Codigo Postal'),
+      disponibilidad_horaria: this._voluntarioSolicitudCampo(r, '¿Cuál es tu disponibilidad habitual?', 'disponibilidad_horaria'),
+      interes_evento_texto: this._voluntarioSolicitudCampo(r, '¿Qué evento te interesa?', 'evento', 'interes_evento_texto'),
+      consentimiento_privacidad: this._voluntarioSolicitudCampo(r, 'Consentimiento de privacidad', 'consentimiento_privacidad'),
       seccion_asignada: (document.getElementById('vol-apr-seccion')?.value || '').trim(),
       area_actividad: (document.getElementById('vol-apr-area')?.value || '').trim(),
       fecha_solicitud: r.fecha_creacion || ''
