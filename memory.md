@@ -1501,3 +1501,13 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Backend local (`apps-script/VoluntarioActividades.gs`, pendiente de subir):** se permite la transición `asistio → cancelado`. Desde `inscrito` y `no_asistio` la transición ya estaba permitida.
 - **Verificación:** 21/21 pruebas de `tests/voluntario-actividades.test.js`; 2 pruebas nuevas de frontend; render en headless de las dos fichas (2 botones en el evento, 1 en el voluntario) y confirmación: cancelar no llama a la API, confirmar la llama con `cancelado`; sin errores de consola.
 - **Despliegue:** commit `969ab44`; producción sirve `gn-encuestas-v886`.
+
+## 2026-12-14 — Repaso a fondo de fichas y tamaños mínimos
+
+- **Medidas:** etiquetas de ficha y stepper por debajo de 11 px (10,2-10,9) y badges de origen/aviso igual. Suben a `.7rem`: `.vol-dato dt`, `.ficha-dato dt`, `.vol-step` (incluida la regla de 420 px), `.vol-step-dot`, `.vol-tab-count` y los seis badges inline de `dashboard.js`; «Falta DNI» también.
+- **Asistencia en móvil:** el nombre y el DNI iban en dos bloques dentro de la misma celda apilada y el DNI se cortaba. Ahora van en `.asis-vol-nombre` y el DNI no se parte.
+- **Enlace de evento:** `.vol-link` pasa a `inline-flex` con 24 px mínimos.
+- **Verificación en producción:** `auditar:ui` en verde (`auditoria-prod8.log`, 49 comprobaciones). Medición propia de la ficha y de la asistencia a 390 px: mínimo de texto 11 px, ningún control por debajo de 24 px, sin errores de consola. El botón «Ver cuestionario» del formulario sigue apareciendo.
+- **Despliegue:** commits `5e3e661`, `99a8e9a` y `83303c5`; producción sirve `gn-encuestas-v889`.
+- **Informe:** `.internal-docs/INFORME-REVISION-2026-12-14.md` (local).
+- **Pendiente del usuario:** subir `apps-script/VoluntarioActividades.gs` (asistió → cancelado) y añadir al Google Form domicilio, código postal e interés en eventos.
