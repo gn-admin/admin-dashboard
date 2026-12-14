@@ -1500,4 +1500,4 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Qué guarda:** el registro pasa a `cancelado`; no se borra la fila y el historial se conserva. La plaza vuelve a contar como libre.
 - **Backend local (`apps-script/VoluntarioActividades.gs`, pendiente de subir):** se permite la transición `asistio → cancelado`. Desde `inscrito` y `no_asistio` la transición ya estaba permitida.
 - **Verificación:** 21/21 pruebas de `tests/voluntario-actividades.test.js`; 2 pruebas nuevas de frontend; render en headless de las dos fichas (2 botones en el evento, 1 en el voluntario) y confirmación: cancelar no llama a la API, confirmar la llama con `cancelado`; sin errores de consola.
-- **Despliegue:** commit `4e1f5f0`; producción sirve `gn-encuestas-v886`.
+- **Despliegue:** commit `969ab44`; producción sirve `gn-encuestas-v886`.
