@@ -2780,6 +2780,30 @@ const Web = {
     const health = animal.health || {};
     const fotosFicha = this._fotosFichaAnimal(origen);
     const altAuto = String(origen.nombre || d.titulo || '').trim();
+    // Perfil público: lo que la web usa para la ficha y el filtro. Especie,
+    // edad y sexo vienen de la ficha interna; si faltan, el animal puede no
+    // salir donde toca, así que se avisa y se enlaza a la ficha.
+    const esAyto = this.esAyuntamientoAnimal(origen);
+    const perfilDatos = [
+      ['Especie', origen.especie],
+      ['Edad', origen.edad],
+      ['Sexo', origen.sexo],
+      ['Raza', origen.raza],
+      ['Estado web', this._estadoPublicoLabel(origen.estado_publico_derivado)]
+    ];
+    const perfilFaltan = perfilDatos.slice(0, 3).filter(([, v]) => !String(v || '').trim()).map(([k]) => k);
+    const alertaPerfil = perfilFaltan.length
+      ? `<div class="web-perfil-alerta"><p>Falta ${this._esc(perfilFaltan.join(' y ').toLowerCase())} en la ficha interna. La web usa estos datos en el perfil y en el filtro, así que el animal puede no aparecer donde toca.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="irFichaAnimalDesdeWeb" data-arg0="${this._esc(d.origen_id || origen.id || '')}">Completar la ficha interna</button></div>`
+      : '';
+    const avisoAyto = esAyto
+      ? `<p class="web-nota">Animal del Ayuntamiento de Irun${origen.referencia ? ' · referencia <b>' + this._esc(origen.referencia) + '</b>' : ''}. La dirección web, el cartel y el perfil usan su referencia.</p>`
+      : '';
+    const tamWeb = String(animal.size || origen.tamano || '').trim();
+    const tamBase = ['Pequeño', 'Mediano', 'Grande'];
+    const tamElegido = tamBase.filter(v => tamWeb.toLowerCase().indexOf(v.toLowerCase()) === 0)[0] || '';
+    const opcionesTamano = (tamWeb ? '' : '<option value="">Sin dato</option>')
+      + tamBase.map(v => `<option value="${v}" ${tamElegido === v ? 'selected' : ''}>${v}</option>`).join('')
+      + ((tamWeb && !tamElegido) ? `<option value="${this._esc(tamWeb)}" selected>${this._esc(tamWeb)}</option>` : '');
     const categoria = d.categoria || this.categoriaSugerida(origen, 'animal');
     this._webFichaForm = d.ficha || d.ficha_json || null;
     this._webOrigen = origen || {};
@@ -2832,66 +2856,79 @@ const Web = {
       ${this._extraMediaSeccionHtml('web', documents, icons, carpetaFicha, d.id)}
 
       <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.paw} Ficha pública del animal <span class="web-slug-hint">(opcional)</span></h3>
-          <div class="web-heredado">
-            <p class="web-heredado-titulo">Datos heredados de la ficha interna (solo lectura)</p>
-            <div class="web-heredado-grid">
-              ${this._heredadoItem('Nombre', origen.nombre)}
-              ${this._heredadoItem('Especie', origen.especie)}
-              ${this._heredadoItem('Raza', origen.raza)}
-              ${this._heredadoItem('Sexo', origen.sexo)}
-              ${this._heredadoItem('Edad', origen.edad)}
-              ${this._heredadoItem('Estado interno', origen.estado)}
-              ${this._heredadoItem('Estado web automático', this._estadoPublicoLabel(origen.estado_publico_derivado))}
-              ${this._heredadoItem('Vacunas', this._heredadoBool(origen.vacunas, 'Sí', 'No'))}
-              ${this._heredadoItem('Esterilizado/a', origen.esterilizada ? 'Sí' : 'No')}
-              ${this._heredadoItem('Microchip', origen.microchip ? 'Sí' : 'No')}
-              ${this._heredadoItem('Desparasitado', origen.desparasitado ? 'Sí' : 'Sin dato')}
-              ${this._heredadoItem('Necesidades especiales', origen.necesidades_especiales || 'Sin dato')}
+          <h3 class="detail-section-title">${Icons.paw} Ficha pública del animal</h3>
+          <p class="web-nota">Esto es lo que usa la web para el perfil y los filtros. Se rellena desde la ficha interna del animal; aquí solo cambias el tamaño y la ciudad si hace falta.</p>
+          <div class="web-perfil-web">
+            <p class="web-perfil-titulo">Perfil público${esAyto ? ' · Ayuntamiento de Irun' : ''}</p>
+            <ul class="web-perfil-lista">
+              ${perfilDatos.map(([etic, valor]) => `<li class="${String(valor || '').trim() ? '' : 'sin-dato'}"><span>${this._esc(etic)}</span><b>${this._esc(String(valor || '').trim() || 'Sin dato')}</b></li>`).join('')}
+            </ul>
+          </div>
+          ${alertaPerfil}
+          ${avisoAyto}
+          <div class="form-row">
+            <div class="form-group"><label for="web-size">Tamaño</label>
+              <select id="web-size" class="form-input">${opcionesTamano}</select>
+              <p class="web-slug-hint">Salen en la ficha: pequeño, mediano o grande.</p></div>
+            <div class="form-group"><label for="web-loc-city">Ciudad</label><input type="text" id="web-loc-city" class="form-input" value="${this._esc(loc.city || '')}" placeholder="Irun"></div>
+          </div>
+          <details class="detail-collapse detail-collapse-inner">
+            <summary>Avanzado · carácter, salud, adopción y contacto</summary>
+            <div class="detail-collapse-body">
+              <p class="web-nota">Opcional. Si lo dejas vacío, la web usa lo de la ficha interna o no lo muestra.</p>
+              <div class="web-heredado">
+                <p class="web-heredado-titulo">Datos heredados de la ficha interna (solo lectura)</p>
+                <div class="web-heredado-grid">
+                  ${this._heredadoItem('Nombre', origen.nombre)}
+                  ${this._heredadoItem('Estado interno', origen.estado)}
+                  ${this._heredadoItem('Estado web automático', this._estadoPublicoLabel(origen.estado_publico_derivado))}
+                  ${this._heredadoItem('Vacunas', this._heredadoBool(origen.vacunas, 'Sí', 'No'))}
+                  ${this._heredadoItem('Esterilizado/a', origen.esterilizada ? 'Sí' : 'No')}
+                  ${this._heredadoItem('Microchip', origen.microchip ? 'Sí' : 'No')}
+                  ${this._heredadoItem('Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'Sin dato'))}
+                  ${this._heredadoItem('Necesidades especiales', origen.necesidades_especiales || 'Sin dato')}
+                </div>
+                <p class="web-nota">Estos valores salen solos del maestro de animales. No se editan aquí. <button type="button" class="btn btn-outline-green btn-sm" data-action="irFichaAnimalDesdeWeb" data-arg0="${this._esc(d.origen_id || origen.id || '')}">${Icons.eye} Ver ficha interna</button></p>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="web-color">Color</label><input type="text" id="web-color" class="form-input" value="${this._esc(animal.color || origen.color || '')}"></div>
+                <div class="form-group"><label for="web-loc-prov">Provincia</label><input type="text" id="web-loc-prov" class="form-input" value="${this._esc(loc.province || '')}" placeholder="Gipuzkoa"></div>
+              </div>
+              <div class="form-group"><label for="web-temperamento">Temperamento (separado por comas)</label><input type="text" id="web-temperamento" class="form-input" value="${this._esc((animal.temperament || []).join(', '))}" placeholder="tranquilo, sociable"></div>
+              <div class="form-row">
+                <div class="form-group"><label for="web-compat-perros">Compatibilidad con perros</label><input type="text" id="web-compat-perros" class="form-input" value="${this._esc(compat.dogs || '')}"></div>
+                <div class="form-group"><label for="web-compat-gatos">Compatibilidad con gatos</label><input type="text" id="web-compat-gatos" class="form-input" value="${this._esc(compat.cats || '')}"></div>
+                <div class="form-group"><label for="web-compat-ninos">Compatibilidad con niños</label><input type="text" id="web-compat-ninos" class="form-input" value="${this._esc(compat.kids || '')}"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="web-adop-mode">Modalidad de adopción</label><input type="text" id="web-adop-mode" class="form-input" value="${this._esc(adop.mode || '')}" placeholder="presencial / a distancia"></div>
+                <div class="form-group"><label for="web-adop-fee">Tasa (€)</label><input type="number" id="web-adop-fee" class="form-input" value="${this._esc(adop.feeEur == null ? '' : adop.feeEur)}" step="0.01" min="0" inputmode="decimal"></div>
+              </div>
+              <div class="form-group"><label for="web-adop-req">Requisitos de adopción</label><textarea id="web-adop-req" class="form-input" rows="2">${this._esc(adop.requirements || '')}</textarea></div>
+              <div class="form-row">
+                <div class="form-group"><label for="web-sponsor-eur">Apadrinamiento · cuota mensual (€)</label><input type="number" id="web-sponsor-eur" class="form-input" value="${this._esc(sponsor.monthlyEur == null ? '' : sponsor.monthlyEur)}" step="0.01" min="0" inputmode="decimal" placeholder="Ej: 15"></div>
+                <div class="form-group"><label for="web-sponsor-notas">Apadrinamiento · notas públicas</label><input type="text" id="web-sponsor-notas" class="form-input" value="${this._esc(sponsor.notes || '')}" placeholder="Apadrinas su alimentación y cuidados"></div>
+              </div>
+              <p class="web-nota">El apadrinamiento solo se publica si el animal tiene marcado «apadrinable» y está disponible o en acogida.</p>
+              <div class="form-row">
+                <div class="form-group"><label for="web-foster-temp">Acogida temporal</label>
+                  <input type="checkbox" id="web-foster-temp" ${foster.temporary ? 'checked' : ''}></div>
+                <div class="form-group"><label for="web-foster-dur">Duración de la acogida</label><input type="text" id="web-foster-dur" class="form-input" value="${this._esc(foster.durationLabel || '')}" placeholder="Ej: 3 meses"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="web-contact-email">Email de contacto</label><input type="email" id="web-contact-email" class="form-input" value="${this._esc(contacto.email || '')}"></div>
+                <div class="form-group"><label for="web-contact-tel">Teléfono de contacto</label><input type="text" id="web-contact-tel" class="form-input" value="${this._esc(contacto.phone || '')}"></div>
+              </div>
+              <div class="form-row">
+                ${[['vaccinated', 'Vacunado', this._heredadoBool(origen.vacunas, 'Sí', 'No')], ['dewormed', 'Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'No')], ['neutered', 'Esterilizado', this._heredadoBool(origen.esterilizada, 'Sí', 'No')], ['microchipped', 'Microchip', this._heredadoBool(origen.microchip, 'Sí', 'No')], ['specialNeeds', 'Necesidades especiales', this._heredadoBool(origen.necesidades_especiales, 'Sí', 'No')]].map(([k, label, heredado]) => `<div class="form-group"><label for="web-health-${k}">${label}</label>
+                  <select id="web-health-${k}" class="form-input">
+                    <option value="" ${health[k] === undefined ? 'selected' : ''}>Heredar</option>
+                    <option value="si" ${health[k] === true ? 'selected' : ''}>Sí</option>
+                    <option value="no" ${health[k] === false ? 'selected' : ''}>No</option>
+                  </select><p class="web-slug-hint">Heredado: ${this._esc(heredado)}</p></div>`).join('')}
+              </div>
             </div>
-            <p class="web-nota">Estos valores salen solos del maestro de animales. No se editan aquí. <button type="button" class="btn btn-outline-green btn-sm" data-action="irFichaAnimalDesdeWeb" data-arg0="${this._esc(d.origen_id || origen.id || '')}">${Icons.eye} Ver ficha interna</button></p>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label for="web-size">Tamaño</label><input type="text" id="web-size" class="form-input" value="${this._esc(animal.size || '')}" placeholder="pequeño / mediano / grande"></div>
-            <div class="form-group"><label for="web-color">Color</label><input type="text" id="web-color" class="form-input" value="${this._esc(animal.color || '')}"></div>
-          </div>
-          <div class="form-group"><label for="web-temperamento">Temperamento (separado por comas)</label><input type="text" id="web-temperamento" class="form-input" value="${this._esc((animal.temperament || []).join(', '))}"></div>
-          <div class="form-row">
-            <div class="form-group"><label for="web-compat-perros">Compatibilidad con perros</label><input type="text" id="web-compat-perros" class="form-input" value="${this._esc(compat.dogs || '')}"></div>
-            <div class="form-group"><label for="web-compat-gatos">Compatibilidad con gatos</label><input type="text" id="web-compat-gatos" class="form-input" value="${this._esc(compat.cats || '')}"></div>
-            <div class="form-group"><label for="web-compat-ninos">Compatibilidad con niños</label><input type="text" id="web-compat-ninos" class="form-input" value="${this._esc(compat.kids || '')}"></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label for="web-adop-mode">Modalidad de adopción</label><input type="text" id="web-adop-mode" class="form-input" value="${this._esc(adop.mode || '')}" placeholder="presencial / a distancia"></div>
-            <div class="form-group"><label for="web-adop-fee">Tasa (€)</label><input type="number" id="web-adop-fee" class="form-input" value="${this._esc(adop.feeEur == null ? '' : adop.feeEur)}" step="0.01" min="0" inputmode="decimal"></div>
-          </div>
-          <div class="form-group"><label for="web-adop-req">Requisitos de adopción</label><textarea id="web-adop-req" class="form-input" rows="2">${this._esc(adop.requirements || '')}</textarea></div>
-          <div class="form-row">
-            <div class="form-group"><label for="web-sponsor-eur">Apadrinamiento · cuota mensual (€)</label><input type="number" id="web-sponsor-eur" class="form-input" value="${this._esc(sponsor.monthlyEur == null ? '' : sponsor.monthlyEur)}" step="0.01" min="0" inputmode="decimal" placeholder="Ej: 15"></div>
-            <div class="form-group"><label for="web-sponsor-notas">Apadrinamiento · notas públicas</label><input type="text" id="web-sponsor-notas" class="form-input" value="${this._esc(sponsor.notes || '')}" placeholder="Apadrinas su alimentación y cuidados"></div>
-          </div>
-          <p class="web-nota">El apadrinamiento solo se publica si el animal tiene marcado «apadrinable» y está disponible o en acogida.</p>
-          <div class="form-row">
-            <div class="form-group"><label for="web-foster-temp">Acogida temporal</label>
-              <input type="checkbox" id="web-foster-temp" ${foster.temporary ? 'checked' : ''}></div>
-            <div class="form-group"><label for="web-foster-dur">Duración de la acogida</label><input type="text" id="web-foster-dur" class="form-input" value="${this._esc(foster.durationLabel || '')}" placeholder="Ej: 3 meses"></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label for="web-loc-city">Ciudad</label><input type="text" id="web-loc-city" class="form-input" value="${this._esc(loc.city || '')}"></div>
-            <div class="form-group"><label for="web-loc-prov">Provincia</label><input type="text" id="web-loc-prov" class="form-input" value="${this._esc(loc.province || '')}"></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label for="web-contact-email">Email de contacto</label><input type="email" id="web-contact-email" class="form-input" value="${this._esc(contacto.email || '')}"></div>
-            <div class="form-group"><label for="web-contact-tel">Teléfono de contacto</label><input type="text" id="web-contact-tel" class="form-input" value="${this._esc(contacto.phone || '')}"></div>
-          </div>
-          <div class="form-row">
-            ${[['vaccinated', 'Vacunado', this._heredadoBool(origen.vacunas, 'Sí', 'No')], ['dewormed', 'Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'No')], ['neutered', 'Esterilizado', this._heredadoBool(origen.esterilizada, 'Sí', 'No')], ['microchipped', 'Microchip', this._heredadoBool(origen.microchip, 'Sí', 'No')], ['specialNeeds', 'Necesidades especiales', this._heredadoBool(origen.necesidades_especiales, 'Sí', 'No')]].map(([k, label, heredado]) => `<div class="form-group"><label for="web-health-${k}">${label}</label>
-              <select id="web-health-${k}" class="form-input">
-                <option value="" ${health[k] === undefined ? 'selected' : ''}>Heredar</option>
-                <option value="si" ${health[k] === true ? 'selected' : ''}>Sí</option>
-                <option value="no" ${health[k] === false ? 'selected' : ''}>No</option>
-              </select><p class="web-slug-hint">Heredado: ${this._esc(heredado)}</p></div>`).join('')}
-          </div>
+          </details>
         </div>
       </div>
 
