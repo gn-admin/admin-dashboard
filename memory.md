@@ -1547,3 +1547,13 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Backend local (`apps-script/Voluntarios.gs`, pendiente de subir):** `soloGestion` de las fichas del formulario pasa a `notas`, `seccion_asignada`, `area_actividad`, `disponibilidad_horaria` y `descripcion_actividades`. Sin subirlo, producción ignora disponibilidad y descripción al guardar.
 - **Verificación:** `voluntarios-backend` 85/85 y frontend 54/57 (los 3 fallos de base). En producción (`gn-encuestas-v896`), con la API de escritura interceptada: sin inputs personales, 8 datos como texto, etiquetas iniciales cargadas, coma añade, × quita, y el guardado envía solo los 5 campos de gestión con la disponibilidad intacta; 390 y 1440 sin desbordes ni errores. `auditar:ui` en verde (`auditoria-prod13.log`). Capturas en `test-results/revision7/`.
 - **Despliegue:** commits `d92547e`, `078028d` y `6bdcbf8` (los dos últimos corrigen la carga de valores y la × de las etiquetas guardadas).
+
+## 2026-12-14 — Repaso real de las últimas funciones en producción
+
+- **Quitar asistencia:** funciona en producción por las dos vías. Probado con datos reales sobre la sesión de mañana de Jon Egaña: desde la ficha del evento (Quitar → modal → `cancelado`) y desde la ficha del voluntario (Actividad → Quitar → modal → `cancelado`). Después se restauró a `asistio` por API; los dos registros de Jon y el de Carolina quedan como estaban.
+- **Volver a inscribir:** probado por la interfaz con la fila cancelada real: modal común, `cancelado → inscrito`, la tarjeta «Cancelados (1)» desaparece y el aviso sale. Deja la fila en `inscrito`, no en `asistio`; si la persona ya había asistido hay que marcarla otra vez.
+- **Cancelados aparte:** con datos reales, la tabla principal queda con 2 activos y la tarjeta «Cancelados (1)» con la fila. Subtítulo «2 activos · 1 cancelado».
+- **Ocupación en palabras:** «2 plazas ocupadas de 10 · Luis Mariano (Zona Cafeterías), Irún» en 390, 820 y 1440.
+- **Cabecera de la ficha:** 2 botones y 1 fila; el cuestionario dentro de «Más».
+- **Edición con etiquetas:** sin inputs personales, 8 datos como texto, etiquetas de área y disponibilidad cargadas, descripción editable, × de 24 px. Revisado a 390, 820 y 1440.
+- Sin errores de consola. Capturas en `test-results/revision-final/`.
