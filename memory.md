@@ -1587,3 +1587,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Comprobado en producción (`gn-encuestas-v907`), con JUNIOR:** la barra queda en «Publicación / Imágenes / Más opciones» con tres secciones; los siete bloques de «Más opciones» salen en orden; la meta description se rellena con la descripción corta cortada a 160 caracteres y deja de copiarse al escribirla a mano; el contador de la descripción corta funciona sin bloquear textos antiguos largos (`21 / 160`); «Ajustar imagen» abre el recorte cuadrado (ventana de 418×418, horizontal, vertical y zoom, sin selector de proporción); sin errores de consola y sin desbordes a 390, 820 y 1440. Capturas en `test-results/modal-publicacion/`.
 - **No probado en producción:** la copia de las fotos de la ficha a la carpeta de la publicación, porque escribe en Drive y no se quiso tocar datos reales. Queda verificado solo por código; el aviso de la galería ya lo explica.
 - **Pruebas:** `npm test` da los 52 fallos locales de base, iguales antes y después. Commits `35b7b30`, `ce3f404` y `15e26da` (v905 → v907).
+
+## 2026-12-14 — Copia de las fotos de la ficha a la publicación, probada en producción
+
+- **Prueba:** publicación temporal en borrador sobre «Turba» (estado `baja`, no visible en la web), creada por API y borrada al terminar. No se tocó ninguna ficha ni publicación real.
+- **Resultado:** al pulsar «Sí, usar estas fotos» se subieron 7 copias nuevas (`galeria-ficha-1…7-<ts>.jpg`), con identificadores de Drive distintos a los de la ficha, y la galería pintó esas 7 copias (la primera cargó a 449 px). Aviso: «Se añadieron 7 fotos de la ficha, copiadas a la publicación».
+- **Carpeta correcta:** cada copia se pudo borrar con `web-media-eliminar` y `publicacion_id`; el backend solo borra si el padre del fichero es la carpeta de esa publicación, así que estaban dentro.
+- **Ficha intacta:** la portada y la galería de Turba son iguales antes y después de la prueba.
+- **Limpieza:** 7 ficheros borrados, publicación de prueba eliminada (`web_f43efa55…`), `publicacion_id` de Turba vacío y ninguna publicación con «prueba» en el título. Sin errores de consola. Registro en `test-results/prueba-copia-fotos.log` y captura en `test-results/modal-publicacion/copia-galeria.jpg`.
+- **Pendiente menor:** queda en Drive la carpeta vacía de la publicación de prueba (`animales/prueba-copia-de-fotos-borrar`); no hay endpoint para borrar carpetas.
