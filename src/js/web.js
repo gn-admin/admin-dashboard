@@ -282,6 +282,36 @@ const Web = {
     return 'Otros en adopción';
   },
 
+  /** URLs sueltas dentro de un texto con forma de objeto de Apps Script. */
+  _urlsDeTexto(texto) {
+    const out = [];
+    const re = /https?:\/\/[^\s"'|,;}\]]+/g;
+    let m;
+    while ((m = re.exec(String(texto || ''))) !== null) out.push(m[0]);
+    return out;
+  },
+
+  /**
+   * Galería de la ficha como lista de URLs. La hoja guarda la galería de tres
+   * formas: array JSON, un solo objeto y el texto que devuelve Apps Script
+   * (`{order=0.0, src=https://…}`). Se aceptan las tres.
+   */
+  _galeriaFichaAnimal(origen) {
+    const o = origen || {};
+    let gal = o.galeria;
+    if (typeof gal === 'string') {
+      const t = gal.trim();
+      if (!t) return [];
+      try { gal = JSON.parse(t); } catch (e) { return this._urlsDeTexto(t); }
+    }
+    if (!gal) return [];
+    const lista = Array.isArray(gal) ? gal : [gal];
+    return lista
+      .map(g => (g && typeof g === 'object') ? (g.url || g.src || g.href || '') : String(g || ''))
+      .map(u => String(u || '').trim())
+      .filter(Boolean);
+  },
+
   /** Fotos de la ficha interna que se pueden importar a la galería web. */
   _fotosFichaAnimal(origen) {
     const o = origen || {};
@@ -294,14 +324,7 @@ const Web = {
       out.push({ src, alt: String(alt || o.nombre || '').trim() });
     };
     add(o.portada_url || o.foto, o.portada_alt || o.nombre);
-    let gal = o.galeria;
-    if (typeof gal === 'string') {
-      try { gal = JSON.parse(gal); } catch (e) { gal = []; }
-    }
-    (Array.isArray(gal) ? gal : []).forEach(g => {
-      if (g && typeof g === 'object') add(g.url || g.src || g.href, g.alt || o.nombre);
-      else add(g, o.nombre);
-    });
+    this._galeriaFichaAnimal(o).forEach(u => add(u, o.nombre));
     return out;
   },
 
@@ -2111,37 +2134,73 @@ const Web = {
     if (this._copiandoFotos) return;
     const origen = this._webOrigen || {};
     const fotos = this._fotosFichaAnimal(origen);
-    if (!fotos.length) { this._snack('La ficha del animal no tiene fotos para importar', 'warning'); return; }
+    
+    const portada = String(origen.portada_url || origen.foto || '').trim();
+    if (!fotos.length) {
+      this._snack('La ficha del animal no tiene ni portada ni fotos. Sube aquí las imágenes que quieras publicar.', 'warning');
+      return;
+    }
     const items = this._leerGaleriaItems('web');
     const existentes = new Set(items.map(x => String(x.src || '').trim()).filter(Boolean));
     const nuevas = fotos.filter(f => !existentes.has(f.src));
     if (!nuevas.length) { this._snack('Las fotos del animal ya están en la galería', 'info'); this.ocultarImportarFotosWeb(); return; }
     this._copiandoFotos = true;
+    const total = nuevas.length;
+    const hayProgreso = typeof Dashboard !== 'undefined'
+      && typeof Dashboard.showLoading === 'function' && typeof Dashboard.loadingProgreso === 'function'
+      && typeof Dashboard.hideLoading === 'function';
+    const boton = (typeof document !== 'undefined' && document.querySelector)
+      ? document.querySelector('[data-action="usarFotosAnimalWeb"]') : null;
+    const textoBoton = boton ? boton.textContent : '';
+    if (boton) { boton.disabled = true; boton.textContent = 'Copiando…'; }
+    if (hayProgreso) {
+      Dashboard.showLoading({
+        titulo: 'Copiando las fotos de la ficha…',
+        total: total,
+        texto: '0 de ' + total + (total === 1 ? ' foto' : ' fotos'),
+        aviso: 'No cierres esta pestaña. Cada foto se copia a la publicación.'
+      });
+    } else {
+      this._snack('Copiando ' + total + (total === 1 ? ' foto' : ' fotos') + ' de la ficha…');
+    }
     try {
       // La copia necesita una publicación con id: si es nueva, se guarda un
       // borrador igual que al subir cualquier archivo.
       let pubId = this._publicacionAbiertaId('web');
       if (!pubId) {
-        this._snack('Preparando la publicación para copiar las fotos…');
+        if (hayProgreso) Dashboard.loadingProgreso(0, total, 'Preparando la publicación…');
+        else this._snack('Preparando la publicación para copiar las fotos…');
         pubId = await this._guardarBorradorPortadaWeb('web');
       }
       let copiadas = 0;
-      for (let i = 0; i < nuevas.length; i++) {
+      for (let i = 0; i < total; i++) {
         const f = nuevas[i];
+        if (hayProgreso) Dashboard.loadingProgreso(i, total, 'Copiando la foto ' + (i + 1) + ' de ' + total + '…');
         const nueva = pubId ? await this._copiarFotoAPublicacion(pubId, f.src, 'ficha-' + (i + 1) + '-' + Date.now()) : '';
         if (nueva) copiadas += 1;
         items.push({ src: nueva || f.src, alt: f.alt || origen.nombre || '', caption: '' });
+        if (hayProgreso) Dashboard.loadingProgreso(i + 1, total, (i + 1) + ' de ' + total + (total === 1 ? ' foto' : ' fotos'));
       }
       this._escribirGaleriaItems('web', items);
       this.ocultarImportarFotosWeb();
-      const base = nuevas.length === 1 ? 'Se añadió 1 foto' : 'Se añadieron ' + nuevas.length + ' fotos';
-      this._snack(copiadas === nuevas.length
-        ? base + ' de la ficha, copiadas a la publicación. Ordena o recorta cada una.'
-        : base + ' de la ficha. ' + (nuevas.length - copiadas) + ' no se pudo copiar y usa la de la ficha; recórtala o súbela a mano si quieres cambiarla.', copiadas === nuevas.length ? 'success' : 'warning');
+      const conPortada = !!portada && nuevas.some(f => f.src === portada);
+      let texto;
+      if (copiadas === total) {
+        texto = (total === 1 ? 'Se copió 1 foto' : 'Se copiaron ' + total + ' fotos') + ' de la ficha a la publicación'
+          + (conPortada ? (total === 1 ? ', la portada.' : ', con la portada.') : '.');
+      } else {
+        texto = 'Se copiaron ' + copiadas + ' de ' + total + ' fotos. '
+          + (total - copiadas) + (total - copiadas === 1 ? ' se quedó' : ' se quedaron')
+          + ' con la imagen de la ficha; recórtala o súbela a mano si quieres cambiarla.';
+      }
+      if (!nuevas.some(f => f.src !== portada)) texto += ' La ficha no tiene galería propia: solo se añadió la portada.';
+      this._snack(texto + ' Ordena o recorta cada una.', copiadas === total ? 'success' : 'warning');
     } catch (err) {
       this._snackErr(err, 'No se pudieron copiar las fotos: ' + this._errTexto(err));
     } finally {
       this._copiandoFotos = false;
+      if (hayProgreso) Dashboard.hideLoading();
+      if (boton && boton.isConnected) { boton.disabled = false; boton.textContent = textoBoton; }
     }
   },
 
@@ -2873,6 +2932,7 @@ const Web = {
       ['Edad', origen.edad],
       ['Sexo', origen.sexo],
       ['Raza', origen.raza],
+      ['Origen', esAyto ? 'Ayuntamiento de Irun' : 'Propios'],
       ['Estado web', this._estadoPublicoLabel(origen.estado_publico_derivado)]
     ];
     const perfilFaltan = perfilDatos.slice(0, 3).filter(([, v]) => !String(v || '').trim()).map(([k]) => k);
@@ -2917,6 +2977,7 @@ const Web = {
         <p class="web-auto-titulo">Se rellena solo</p>
         <ul>
           <li><span>Dirección web</span><b>/${this._esc(carpetaPublica)}/${this._esc(slugInicial)}</b></li>
+          <li><span>Origen</span><b>${esAyto ? 'Ayuntamiento de Irun' : 'Propios'}</b></li>
           <li><span>Descripción para Google</span><b>la descripción corta</b></li>
           <li><span>Imagen al compartir</span><b>la portada</b></li>
         </ul>
