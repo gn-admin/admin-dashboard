@@ -2866,7 +2866,7 @@ const Web = {
           </div>
           ${alertaPerfil}
           ${avisoAyto}
-          <div class="form-row">
+          <div class="form-row web-perfil-campos">
             <div class="form-group"><label for="web-size">Tamaño</label>
               <select id="web-size" class="form-input">${opcionesTamano}</select>
               <p class="web-slug-hint">Salen en la ficha: pequeño, mediano o grande.</p></div>
