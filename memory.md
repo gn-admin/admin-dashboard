@@ -1517,3 +1517,9 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Cambio:** «Ver cuestionario» pasa del borde de la cabecera al menú «Más» (primera entrada y separada del resto). La cabecera queda siempre con dos botones: «Editar» y «Más»; en móvil (<768 px) son dos columnas iguales en una sola fila y en tablet una fila sin botón suelto.
 - **Verificación en producción (`gn-encuestas-v890`):** cabecera de la ficha del formulario a 1440, 820 y 390 px: 2 botones, 1 fila, sin desbordes. El cuestionario está dentro del menú, visible al abrirlo; al pulsarlo abre el modal y el menú se cierra. Sin errores de consola. `auditar:ui` en verde (`auditoria-prod9.log`).
 - **Despliegue:** commit `47a0a37`.
+
+## 2026-12-14 — Ocupación del evento en palabras
+
+- **Cambio:** la cabecera de la ficha del evento dice «2 plazas ocupadas de 10» (singular «1 plaza ocupada»; sin límite, «N plazas ocupadas»). Antes mezclaba «1 inscrito · 2 / 10». Los inscritos siguen en la tarjeta «Resumen de la convocatoria» con su etiqueta.
+- **Verificación en producción (`gn-encuestas-v891`):** mismo texto a 1440, 820 y 390 px, sin desbordes; números coherentes (Inscritos 1, Asistieron 1, Ocupación 2 / 10). `auditar:ui` en verde (`auditoria-prod10.log`). Capturas en `test-results/revision4/`.
+- **Despliegue:** commit `981f777`.
