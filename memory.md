@@ -1557,3 +1557,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Cabecera de la ficha:** 2 botones y 1 fila; el cuestionario dentro de «Más».
 - **Edición con etiquetas:** sin inputs personales, 8 datos como texto, etiquetas de área y disponibilidad cargadas, descripción editable, × de 24 px. Revisado a 390, 820 y 1440.
 - Sin errores de consola. Capturas en `test-results/revision-final/`.
+
+## 2026-12-14 — Publicación web de un animal: menos campos y perfil del filtro
+
+- **Formulario más corto:** la sección «Perfil en la web» (antes «Ficha pública del animal») muestra solo el perfil público en tarjetas pequeñas (especie, edad, sexo, raza y estado web, todos heredados de la ficha interna), el tamaño y la ciudad. Tamaño pasa a desplegable Pequeño/Mediano/Grande (conserva un valor antiguo distinto como opción). El resto de datos (color, provincia, temperamento, compatibilidades, adopción, apadrinamiento, acogida, contacto y salud) van en un bloque «Avanzado · carácter, salud, adopción y contacto» plegado. Así, en escritorio el formulario queda en 10 campos visibles en esa sección.
+- **Filtro de la web:** la sección sale en la barra de secciones con el nombre «Perfil en la web», para que no quede escondida. Si falta especie, edad o sexo en la ficha interna, aparece un aviso con el botón «Completar la ficha interna»; la tarjeta del perfil marca «Sin dato» en vez de dejarlo vacío. La web filtra por especie, categoría y estado, y esas tres se derivan solas del maestro.
+- **Ayuntamiento de Irun:** los animales con `contrato_ayuntamiento` muestran «Perfil público · Ayuntamiento de Irun» y la referencia, que es la que usan la dirección web y el cartel.
+- **Sin cambios de contrato:** `Web._leerFormAnimal` devuelve el mismo bloque `animal` (size, color, temperament, compatibility, adoption, sponsor, foster, location, contact, health) y el backend no cambia.
+- **Pruebas:** `npm test` da los mismos 52 fallos locales de antes del cambio (base roja en este equipo, sin relación con el form). En producción (`gn-encuestas-v900`), con el animal JUNIOR (Ayuntamiento): tarjetas de perfil correctas, aviso de edad, avanzado cerrado, tamaño como desplegable, sin desbordes a 390, 820 y 1440, tarjetas de 56 px y botón de 44 px (WCAG 2.5.8), y `_leerFormAnimal` devuelve el mismo bloque sin errores. Capturas en `test-results/revision-web-animal/`.
+- **Commits:** `130d805`, `a4d2de8`, `ea19b3e` y `e2eaa1f` (v897 → v900).
