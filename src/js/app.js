@@ -97,7 +97,11 @@ const App = {
     await Dashboard.init();
     const pendiente = this._hashPendiente;
     this._hashPendiente = null;
-    if (pendiente) location.hash = pendiente;
+    if (pendiente) {
+      // Actualiza la URL sin disparar `hashchange`: abajo se navega una vez.
+      try { history.replaceState(null, '', '#' + pendiente); }
+      catch (e) { location.hash = pendiente; }
+    }
     const hash = pendiente || location.hash.replace('#', '') || 'dashboard';
     this.navigateTo(hash);
   },
@@ -128,7 +132,18 @@ const App = {
     return mas.includes(p) ? 'mas' : '';
   },
 
-  async navigateTo(page) {
+  _parseHash(raw) {
+    const h = String(raw || '').replace(/^#/, '');
+    const i = h.indexOf('?');
+    const page = (i === -1 ? h : h.slice(0, i)).trim() || 'dashboard';
+    const id = i === -1 ? '' : String(new URLSearchParams(h.slice(i + 1)).get('id') || '').trim();
+    return { page, id };
+  },
+
+  async navigateTo(rawPage) {
+    const parsed = this._parseHash(rawPage);
+    let page = parsed.page;
+    const deepId = parsed.id;
     // Curso y compromiso comparten ahora una sola pantalla de formación.
     const alias = ALIAS_VOLUNTARIADO[page];
     if (alias) { location.hash = alias; return; }
@@ -148,7 +163,16 @@ const App = {
       if (page !== fallback) { location.hash = fallback; return; }
       page = fallback;
     }
-    if (this.currentPage === page) return;
+    if (this.currentPage === page) {
+      // Misma pantalla con otro deep-link (p. ej. un push): abrir la ficha.
+      // Si la pantalla aún está pintando, `loadPage` lo hará al terminar.
+      const el = document.getElementById('page-' + page);
+      const cargando = !!(el && el.getAttribute('aria-busy') === 'true');
+      if (deepId && !cargando && typeof Dashboard !== 'undefined' && typeof Dashboard.abrirDeepLink === 'function') {
+        try { await Dashboard.abrirDeepLink(page, deepId); } catch (e) {}
+      }
+      return;
+    }
     const aplicar = () => {
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
       const target = document.getElementById('page-' + page);
@@ -233,7 +257,7 @@ const App = {
       document.title = title + ' - Grupo Nebak';
       this.closeSidebar();
       this.closeMasMenu();
-      Dashboard.loadPage(page);
+      Dashboard.loadPage(page, deepId ? { id: deepId } : undefined);
       if (pageTitle) pageTitle.focus({ preventScroll: true });
     };
     // Nota: se probo envolver `aplicar` en document.startViewTransition para
@@ -266,14 +290,14 @@ const App = {
   },
 
   onHashChange() {
-    const page = location.hash.replace('#', '') || 'dashboard';
+    const hash = location.hash.replace('#', '') || 'dashboard';
     // Sin sesion no se enruta ni se corrige el hash: una notificacion puede
     // abrir #encuestas-* y no debe acabar en dashboard antes de iniciar sesion.
     if (typeof Auth === 'undefined' || !Auth.currentUser) {
-      if (page !== 'dashboard') this._hashPendiente = page;
+      if (hash !== 'dashboard') this._hashPendiente = hash;
       return;
     }
-    this.navigateTo(page);
+    this.navigateTo(hash);
   },
 
   closeSidebar() {
@@ -373,7 +397,7 @@ const App = {
     // abierta. Con los cinco grupos desplegados (unas 35 filas) había que
     // hacer scroll para llegar a Socios, Voluntariado o Reportes.
     if (!sembrado) {
-      const pagina = String(location.hash || '').replace('#', '');
+      const pagina = String(location.hash || '').replace('#', '').split('?')[0];
       const activo = grupos.find(g => [...g.querySelectorAll('.sidebar-link--child')].some(l => l.dataset.page === pagina));
       collapsed = grupos.map(g => g.dataset.group).filter(k => !activo || k !== activo.dataset.group);
       try {

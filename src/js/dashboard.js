@@ -3,6 +3,10 @@ var CropUtils = (typeof module !== 'undefined' && module.exports)
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
 
 const ENCUESTAS_DESDE_FECHA = '2026-11-15';
+const DEEP_LINK_ACOGIDAS = ['acogidas-activas', 'acogidas-historicas', 'acogidas-anuladas'];
+const DEEP_LINK_ADOPCIONES = ['adopciones-activas', 'adopciones-historicas', 'adopciones-anuladas'];
+const DEEP_LINK_SOCIOS = ['socios', 'socios-solicitudes', 'socios-activos', 'socios-historico'];
+const DEEP_LINK_VOLUNTARIOS = ['voluntarios', 'voluntarios-formacion', 'voluntarios-activos', 'voluntarios-historico'];
 
 const Dashboard = {
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
@@ -52,7 +56,7 @@ const Dashboard = {
         this._guardarRolCacheado(this._rolActual());
         this.updateUserUI();
         this.aplicarPermisosUI();
-        const actual = (location.hash || '').replace('#', '') || 'dashboard';
+        const actual = this._paginaHash() || 'dashboard';
         if (!this.puedeAccederPagina(actual)) {
           location.hash = this.primeraPaginaPermitida();
         }
@@ -74,7 +78,7 @@ const Dashboard = {
             this._guardarRolCacheado(this._rolActual());
             this.updateUserUI();
             this.aplicarPermisosUI();
-            const actual = (location.hash || '').replace('#', '') || 'dashboard';
+            const actual = this._paginaHash() || 'dashboard';
             if (!this.puedeAccederPagina(actual)) location.hash = this.primeraPaginaPermitida();
             return user;
           } catch (err2) {
@@ -409,7 +413,7 @@ const Dashboard = {
         try { await this._profilePromise; } catch {}
       }
       const page = (typeof App !== 'undefined' && App.currentPage)
-        || ((typeof location !== 'undefined' && location.hash) || '').replace('#', '')
+        || this._paginaHash()
         || 'dashboard';
       if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina(page)) {
         this.showSnackbar && this.showSnackbar('Tu cuenta no tiene acceso a esta pantalla.', 'warning');
@@ -440,7 +444,7 @@ const Dashboard = {
     }
   },
 
-  async loadPage(page) {
+  async loadPage(page, opts) {
     const el = document.getElementById('page-' + page);
     if (!el) return;
     // Cambiar de pantalla no debe dejar un modal abierto encima (pasa al
@@ -517,8 +521,55 @@ const Dashboard = {
     } finally {
       if (token === this._pageToken) el.removeAttribute('aria-busy');
     }
+    if (token !== this._pageToken) return;
+    if (opts && opts.id) {
+      try { await this.abrirDeepLink(page, opts.id); } catch (e) {}
+    }
     this.injectIcons();
     this._marcarActualizado();
+  },
+
+  // Ruta visible sin query: los deep-links usan `#ruta?id=...`.
+  _paginaHash() {
+    const raw = (typeof location !== 'undefined' && location.hash) ? String(location.hash) : '';
+    return raw.replace(/^#/, '').split('?')[0];
+  },
+
+  // Abre la ficha indicada por `?id=` en la pantalla que corresponda. Se llama
+  // al terminar de cargar la página (la lista ya está en memoria) o al recibir
+  // un push en la misma pantalla. Devuelve true si la ruta tiene ficha.
+  async abrirDeepLink(page, id) {
+    const key = String(id || '').trim();
+    const p = String(page || '');
+    if (!key) return false;
+    const abrir = async (fn) => {
+      try { await fn(); return true; } catch (err) {
+        console.warn('No se pudo abrir el enlace directo:', err);
+        return false;
+      }
+    };
+    if (p === 'encuestas-perros') return abrir(() => this.viewDetail('pre-adopcion-perros', key));
+    if (p === 'encuestas-gatos') return abrir(() => this.viewDetail('pre-adopcion-gatos', key));
+    if (p === 'encuestas-acogida') return abrir(() => this.viewDetail('pre-acogida', key));
+    if (p === 'encuestas-descartadas') {
+      const surveyId = ['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida']
+        .find(s => (this.responses[s] || []).some(r => String(r.id) === key));
+      if (!surveyId) return false;
+      return abrir(() => this.viewDetail(surveyId, key, { pageId: 'encuestas-descartadas' }));
+    }
+    if (p === 'animales') return abrir(() => this.viewAnimal(key));
+    if (p === 'acogidas-familias') return abrir(() => this.viewFosterFamily(key));
+    if (DEEP_LINK_ACOGIDAS.includes(p)) return abrir(() => this.viewAcogida(key, { page: p }));
+    if (DEEP_LINK_ADOPCIONES.includes(p)) return abrir(() => this.viewAdopcion(key, { page: p }));
+    if (DEEP_LINK_SOCIOS.includes(p)) return abrir(() => this.viewSocio(key));
+    if (p === 'voluntarios-solicitudes') {
+      const esRespuesta = (this.responses['voluntariado-solicitud'] || []).some(r => String(r.id) === key);
+      if (esRespuesta) return abrir(() => this.viewVoluntarioSolicitud(key));
+      return abrir(() => this.viewVoluntario(key));
+    }
+    if (DEEP_LINK_VOLUNTARIOS.includes(p)) return abrir(() => this.viewVoluntario(key));
+    if (p === 'voluntarios-eventos') return abrir(() => this.viewVoluntarioEvento(key));
+    return false;
   },
 
   // Esqueleto contextual mientras llega la primera respuesta. Mantiene la
@@ -901,7 +952,7 @@ const Dashboard = {
       if (pending) return;
       this._restaurarOcultosPorPermiso();
       const rol = this._rolActual ? this._rolActual() : 'consulta';
-      const hash = String(location.hash || '#dashboard').replace('#','');
+      const hash = this._paginaHash() || 'dashboard';
       const pageToMod = {
         dashboard: 'dashboard',
         encuestas: 'encuestas', 'encuestas-perros': 'encuestas', 'encuestas-gatos': 'encuestas', 'encuestas-acogida': 'encuestas', 'encuestas-descartadas': 'encuestas',
@@ -3609,6 +3660,13 @@ const Dashboard = {
   _hideDetail(pageId) {
     const page = document.getElementById('page-' + pageId);
     if (!page) return;
+    // Un enlace directo `#ruta?id=...` deja de serlo al volver al listado.
+    try {
+      if (typeof location !== 'undefined' && typeof history !== 'undefined' && history.replaceState
+        && this._paginaHash() === pageId && String(location.hash || '').indexOf('?') !== -1) {
+        history.replaceState(null, '', '#' + pageId);
+      }
+    } catch (e) {}
     const listEl = page.querySelector('.page-list-container');
     const detailEl = page.querySelector('.page-detail-container');
     if (listEl && listEl.classList.contains('hidden')) {
@@ -5045,8 +5103,7 @@ const Dashboard = {
     if (this._alertasVolIntentado || !this._puedeVerAlertasVoluntariado()) return;
     // Estas alertas solo se usan en el home y en Voluntariado: pedirlas desde
     // cualquier otra ruta añadía una ejecución de GAS sin que se viera nada.
-    const pagina = (typeof App !== 'undefined' && App.currentPage) ||
-      (typeof location !== 'undefined' ? String(location.hash || '').replace('#', '') : '');
+    const pagina = (typeof App !== 'undefined' && App.currentPage) || this._paginaHash();
     if (pagina && pagina !== 'dashboard' && pagina.indexOf('voluntarios') !== 0) return;
     this._alertasVolIntentado = true;
     setTimeout(() => {
@@ -7464,7 +7521,7 @@ const Dashboard = {
   openCuestionarioEnPagina(surveyId, responseId) {
     this.closeInfoModal();
     const page = this._encuestaPage(surveyId);
-    if (location.hash === '#' + page) { this.viewDetail(surveyId, responseId); return; }
+    if (this._paginaHash() === page) { this.viewDetail(surveyId, responseId); return; }
     location.hash = page;
     const iv = setInterval(() => {
       const el = document.getElementById('page-' + page);
@@ -8676,7 +8733,7 @@ const Dashboard = {
       if (el && el.querySelector(selector)) { clearInterval(iv); paint(); }
     };
     const iv = setInterval(pintar, 150);
-    if (location.hash === '#' + page) { pintar(); return; }
+    if (this._paginaHash() === page) { pintar(); return; }
     location.hash = page;
     pintar();
     setTimeout(() => clearInterval(iv), 6000);
@@ -9464,7 +9521,7 @@ const Dashboard = {
       .catch(err => { console.warn('Reparacion de grupo pendiente:', a.id, err); })));
     this._cacheSet('animales', this.animales);
     this.showSnackbar(changed.length + ' animal(es) unidos a su grupo por nombre', 'success');
-    if (location.hash.replace('#', '') === 'animales') this.renderAnimales(document.getElementById('page-animales'));
+    if (this._paginaHash() === 'animales') this.renderAnimales(document.getElementById('page-animales'));
     return changed.length;
   },
 

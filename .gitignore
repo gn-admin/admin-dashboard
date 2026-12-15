@@ -149,3 +149,5 @@ scripts/*
 # Publicaciones web: la meta description se actualiza con la descripción corta.
 !tests/web-seo-descripcion.test.js
 !tests/web-descripcion-ia.test.js
+# Deep-links a ficha: router y apertura tras cargar la lista.
+!tests/deep-links.test.js
