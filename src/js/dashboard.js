@@ -10946,6 +10946,13 @@ const Dashboard = {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     if (this._syncInFlight) return; // el poll en vuelo ya reprograma al terminar
     if (this._refreshing) { this._programarSync(); return; }
+    // Un formulario guardando ya invalida el arranque al terminar: no hace
+    // falta una lectura de versión que competiría con esa escritura.
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function' &&
+        document.querySelector('[data-guardando="1"]')) {
+      this._programarSync();
+      return;
+    }
     if (typeof Auth === 'undefined' || !Auth.currentUser) return;
     if (typeof API === 'undefined' || typeof API.getSync !== 'function') return;
     this._syncInFlight = true;
