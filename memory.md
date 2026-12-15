@@ -1,7 +1,7 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-14. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-15. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
 ## 2026-12-14 — Repaso de pantallas en producción (escritorio, tablet y móvil)
@@ -1680,3 +1680,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Playwright:** nueva prueba `tests/contrato-online-tutor.test.js` con una adopción inventada (`adp_inventada`, email `inventada@example.invalid`) y API simulada: comprueba que se rellenan los datos del tutor, que se guarda el contrato pendiente con `f2_nombre` y `terminos_aceptados: false`, que no hay peticiones reales y que falta el nombre de tutor bloquea el envío.
 - **Backend:** nueva prueba `tests/contrato-firma-online-backend.test.js` (se omite si falta `Code.gs` local) que valida aceptación obligatoria, firma del tutor obligatoria cuando hay `f2_nombre` y guardado de `f2_firma` y `terminos_aceptados`, con correo simulado.
 - **Comprobado:** 6 pruebas en verde. `Code.gs` sigue solo en local (no versionado).
+
+## 2026-12-15 - Análisis UI/UX: fases 1 y 2 completadas (v934)
+
+- **Fase 2 (rendimiento percibido):** el overlay global queda solo para borrados y subidas (`API._conOverlay`); los guardados usan el botón/fila. `_guardando` ya no tapa la pantalla y el sondeo `sync` se salta mientras hay un formulario guardando. Antes ya se habían desplegado el refresco por vista, el retraso del primer `sync`/`email-status`, la carga de grupos/eventos de `web` al abrir su pestaña y la eliminación del doble render al resolver el perfil.
+- **Fase 1 (acabada):** al abrir una ficha en móvil el stepper centra la fase actual (`_centrarFaseActual`); el aviso de estado ofrece **Deshacer** (`deshacerEstado`, sin pisar cambios posteriores); y los formularios largos guardan **borradores por cuenta** en `localStorage` (7 días, sin contraseñas ni archivos, con Restaurar/Descartar, purga al cambiar de usuario y al enviar).
+- **Pruebas versionadas:** `tests/ficha-stepper-movil.test.js`, `tests/deshacer-estado.test.js` y `tests/borradores-formulario.test.js` (17 nuevas). 349 en verde en el conjunto versionado; la suite local completa sigue con los 18 fallos desfasados ya conocidos, sin cambios de número.
+- **Auditoría local:** 105 vistas y 5 roles, 0 avisos, sin peticiones externas; presupuesto de refresco igual (web 2/5).
+- **Caché:** `CACHE_NAME` pasa a `gn-encuestas-v934`. Commits `1d7ae23`, `19b072e`, `ec9ad97` y `ee28250`.
+- **Pendiente:** fase 3 (plantillas/deep-links/alertas push) y fase 4 (deuda funcional) quedan para revisión punto por punto; requieren despliegue manual de `.gs`.
