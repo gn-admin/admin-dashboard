@@ -180,7 +180,7 @@ var DATA_POST_ENDPOINTS = [
   'update-voluntario', 'delete-voluntario', 'voluntarios-aprobar',
   'voluntarios-aprobar-form1', 'voluntarios-enlace', 'voluntarios-confirmar',
   'voluntarios-validar-curso', 'voluntarios-validar-compromiso',
-  'voluntarios-solicitar-documento', 'voluntarios-subir-documento-gestor',
+  'voluntarios-solicitar-documento', 'voluntarios-reabrir-compromiso', 'voluntarios-subir-documento-gestor',
   'voluntarios-sincronizar-form1', 'voluntarios-rechazar', 'voluntarios-baja',
   'voluntarios-enviar-carnet', 'voluntarios-reactivar', 'voluntario-asignar',
   'voluntario-actividad', 'voluntario-registrar-asistencia',

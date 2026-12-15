@@ -19748,13 +19748,35 @@ a.ficha-contact:hover svg { color: var(--primary); }
   line-height: 1.4;
   color: var(--gray-500);
 }
-/* Etiquetas en caja normal: son preguntas largas y en mayúsculas se leen peor. */
+/* Cuestionario: cada respuesta es la protagonista. La pregunta queda como
+   etiqueta clara (sin mayúsculas ni negrita excesiva) y la respuesta gana
+   tamaño, contraste y aire dentro de una caja suave. */
+.encuesta-cuestionario .ficha-dato {
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
 .encuesta-cuestionario .ficha-dato dt {
-  font-size: .84rem;
-  font-weight: 700;
+  margin: 0 0 6px;
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0;
   text-transform: none;
   color: var(--gray-600);
+}
+.encuesta-cuestionario .ficha-dato dd {
+  margin: 0;
+  font-size: .96rem;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--gray-900);
+}
+.encuesta-cuestionario .ficha-dato.is-missing dd {
+  font-weight: 600;
+  color: var(--warning-text);
 }
 
 /* Ficha de adopción: fases fuera de las pestañas y resumen por bloques */
@@ -19860,3 +19882,126 @@ html[data-theme="dark"] .web-tab.active .web-tab-icon { color: #fff !important; 
 .pub-extra-bloque { padding: 16px 0; border-top: 1px solid var(--surface-border); }
 .pub-extra-bloque:first-of-type { padding-top: 4px; border-top: 0; }
 .pub-extra-titulo { margin: 0 0 8px; font-size: 0.95rem; font-weight: 800; color: var(--gray-800, #1f2937); }
+
+/* Dashboard: Solicitudes recientes a la izquierda y Accesos rápidos a la
+   derecha en la misma fila. En móvil y tablet en vertical se apilan. */
+.dash-panel-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+  min-width: 0;
+}
+.dash-panel-row > .dash-panel {
+  min-width: 0;
+  height: 100%;
+}
+.dash-panel-row--single { grid-template-columns: minmax(0, 1fr); }
+.dash-panel-row .dash-quick {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+@media (max-width: 900px) {
+  .dash-panel-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+/* Contrato de adopción: opciones explícitas en la ficha. Cada tarjeta dice
+   qué hace; se quita el botón genérico «Continuar». */
+.contrato-opciones {
+  margin: 4px 0 0;
+  padding: 0 16px 16px;
+  border: 0;
+}
+.contrato-opciones-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.contrato-opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  min-height: 76px;
+  padding: 13px 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--gray-800);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.contrato-opcion:hover {
+  border-color: var(--primary);
+  background: var(--primary-lighter);
+}
+.contrato-opcion:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.contrato-opcion--principal {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.contrato-opcion-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background: var(--primary-lighter);
+  color: var(--primary-dark);
+}
+.contrato-opcion-icon svg { width: 17px; height: 17px; }
+.contrato-opcion-text { flex: 1 1 auto; min-width: 0; }
+.contrato-opcion-text b {
+  display: block;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--gray-900);
+}
+.contrato-opcion-text small {
+  display: block;
+  margin-top: 3px;
+  font-size: .78rem;
+  line-height: 1.4;
+  color: var(--gray-500);
+}
+.contrato-opcion-go { color: var(--gray-400); flex: 0 0 auto; margin-top: 7px; }
+.contrato-papel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--surface-border);
+}
+.contrato-papel-title {
+  flex: 1 1 180px;
+  margin: 0;
+  font-size: .82rem;
+  line-height: 1.4;
+  color: var(--gray-600);
+}
+.contrato-papel-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1023px) {
+  .contrato-opciones-list { grid-template-columns: minmax(0, 1fr); }
+  .contrato-opcion { min-height: 0; }
+}
+@media (max-width: 600px) {
+  .contrato-opciones { padding: 0 14px 14px; }
+  .contrato-papel-acciones { width: 100%; }
+  .contrato-papel-acciones .btn { flex: 1 1 auto; justify-content: center; }
+}

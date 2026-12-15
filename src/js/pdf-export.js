@@ -307,6 +307,145 @@ const PdfExport = {
       </style></head><body><div class="contrato-doc">${body}</div></body></html>`;
   },
 
+  exportResumenAdopcion(datos) {
+    const d = datos || {};
+    const animal = (d.animal && d.animal.nombre) || (d.caso && d.caso.animal) || 'adopcion';
+    const nombre = 'Resumen-Adopcion-' + String(animal).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
+    return this._printAsync(nombre, (logo) => this._buildResumenAdopcion(d, logo));
+  },
+
+  // Resumen descargable de una adopción finalizada: todas las fases y su
+  // historial, ficha del animal, datos del adoptante y notas.
+  _buildResumenAdopcion(datos, logo) {
+    const d = datos || {};
+    const caso = d.caso || {};
+    const animal = d.animal || {};
+    const adoptante = d.adoptante || {};
+    const img = logo || this._logoFallback;
+    const esc = (v) => this._esc(v == null ? '' : v);
+    const fecha = (v) => this._fmtFecha(v);
+    const dash = (v) => (v === undefined || v === null || String(v).trim() === '') ? '—' : esc(v);
+    const fases = (Array.isArray(d.fases) && d.fases.length) ? d.fases : ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Entrega', 'Prueba', 'Seguimiento'];
+    const actual = String(d.faseActual || caso.fase || '');
+    const idxActual = Math.max(0, fases.indexOf(actual));
+    const hist = Array.isArray(d.historial) ? d.historial : [];
+    const fechaFase = {};
+    hist.forEach(ev => {
+      if (ev && ev.fase_destino) fechaFase[ev.fase_destino] = ev.fecha || ev.created_at || '';
+    });
+    const fasesHtml = fases.map((f, i) => {
+      const estado = i < idxActual ? 'Completada' : (i === idxActual ? 'Fase final' : 'No alcanzada');
+      const cls = i < idxActual ? 'ok' : (i === idxActual ? 'fin' : 'no');
+      return `<div class="fase ${cls}"><span class="fase-n">${i < idxActual ? '&#10003;' : (i + 1)}</span><div><b>${esc(f)}</b><small>${esc(estado)}${fechaFase[f] ? ' · ' + esc(fecha(fechaFase[f])) : ''}</small></div></div>`;
+    }).join('');
+    const acciones = { avance: 'Avance', retroceso: 'Retroceso', anulacion: 'Anulación', devolucion: 'Devolución', cierre: 'Cierre', nota: 'Nota', evento: 'Evento' };
+    const histHtml = hist.length
+      ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Fases</th><th>Nota</th><th>Usuario</th></tr></thead><tbody>${hist.map(ev => {
+          const ruta = [ev.fase_origen || ev.fase || '', ev.fase_destino || ''].filter(Boolean).join(' → ');
+          return `<tr><td class="nowrap">${esc(fecha(ev.fecha || ev.created_at))}</td><td>${esc(acciones[ev.accion] || ev.accion || 'Evento')}</td><td>${esc(ruta || '—')}</td><td>${esc(ev.nota || 'Sin nota')}</td><td>${esc(ev.usuario || 'No registrado')}</td></tr>`;
+        }).join('')}</tbody></table>`
+      : '<p class="vacio">Sin historial detallado de fases. Se muestran las fechas registradas en el caso.</p>';
+    const campo = (l, v, ancho) => `<div class="campo${ancho ? ' campo--ancho' : ''}"><div class="campo-l">${esc(l)}</div><div class="campo-v">${dash(v)}</div></div>`;
+    const esterilizada = (animal.esterilizada === true || /^(si|sí|true|1)$/i.test(String(animal.esterilizada || '')))
+      ? 'Sí'
+      : ((animal.esterilizada === false || /^(no|false|0)$/i.test(String(animal.esterilizada || ''))) ? 'No' : '');
+    const foto = animal.foto
+      ? `<img class="animal-foto" src="${esc(animal.foto)}" alt="${esc(animal.nombre || 'Animal')}">`
+      : `<div class="animal-foto animal-foto--vacia">${esc(String(animal.nombre || '?').charAt(0).toUpperCase())}</div>`;
+    const animalHtml = `<div class="animal-head">${foto}<div class="animal-grid">
+        ${campo('Nombre', animal.nombre)}${campo('Especie', animal.especie)}
+        ${campo('Raza', animal.raza)}${campo('Sexo', animal.sexo)}
+        ${campo('Edad', animal.edad)}${campo('Microchip', animal.microchip)}
+        ${campo('Referencia', animal.referencia)}${campo('Fecha de nacimiento', animal.fecha_nacimiento ? fecha(animal.fecha_nacimiento) : '')}
+        ${campo('Peso', animal.peso)}${campo('Tamaño', animal.tamano)}
+        ${campo('Capa', animal.capa)}${campo('Color', animal.color)}
+        ${campo('Esterilizado', esterilizada)}${campo('Estado', animal.estado)}
+        ${campo('Origen', animal.origen)}${campo('Fecha de ingreso', animal.fecha_ingreso ? fecha(animal.fecha_ingreso) : '')}
+      </div></div>
+      ${animal.descripcion ? `<div class="campo campo--ancho"><div class="campo-l">Descripción</div><div class="campo-v">${esc(animal.descripcion)}</div></div>` : ''}`;
+    const adoptanteHtml = `<div class="grid">
+        ${campo('Nombre completo', adoptante.nombre)}${campo('DNI / NIE', adoptante.dni)}
+        ${campo('Email', adoptante.email)}${campo('Teléfono', adoptante.telefono)}
+        ${campo('Domicilio', adoptante.direccion, true)}${campo('Ciudad', adoptante.ciudad)}
+        ${campo('Tutor o persona de apoyo', adoptante.tutor)}${campo('Fecha de cierre', caso.fecha_cierre ? fecha(caso.fecha_cierre) : '')}
+      </div>
+      ${caso.motivo_cierre ? `<div class="campo campo--ancho"><div class="campo-l">Motivo / valoración de cierre</div><div class="campo-v">${esc(caso.motivo_cierre)}</div></div>` : ''}`;
+    const notasLista = (lista) => {
+      const arr = Array.isArray(lista) ? lista : [];
+      if (!arr.length) return '<p class="vacio">Sin notas.</p>';
+      return arr.map(n => `<div class="nota"><div class="nota-meta"><b>${esc(n.autor || 'Nota anterior')}</b>${n.fecha ? ' · ' + esc(fecha(n.fecha)) : ''}</div><div class="nota-texto">${esc(n.texto || '')}</div></div>`).join('');
+    };
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+      <title>Resumen de adopción · ${esc(animal.nombre || caso.animal || '')}</title>
+      <style>
+        @page{size:A4;margin:1.7cm 2cm}
+        body{font:9.8pt/1.5 Arial,sans-serif;color:#191919;padding:0;margin:0}
+        .cabecera{display:flex;align-items:center;gap:14px;padding-bottom:12px;margin-bottom:12px;border-bottom:3px solid #1FC95B}
+        .cabecera img{width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #1FC95B;flex-shrink:0}
+        .cabecera-txt{flex:1;min-width:0}
+        .titulo{font-size:17pt;font-weight:800;line-height:1.2}
+        .sub{font-size:9.5pt;color:#4b5563;margin-top:2px}
+        .badge{display:inline-block;background:#AFF3C7;color:#15863D;padding:3px 11px;border-radius:999px;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+        .meta{padding:8px 11px;margin-bottom:14px;background:#f9fafb;border:1px solid #e8eaed;border-radius:8px;font-size:8.6pt;color:#4b5563;break-inside:avoid}
+        .meta b{color:#191919}
+        h2{font-size:11pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#15863D;margin:16px 0 7px;padding-bottom:4px;border-bottom:1.5px solid #1FC95B;break-after:avoid}
+        .card{border:1px solid #e8eaed;border-radius:10px;padding:11px 13px;margin-bottom:12px}
+        .fase-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+        .fase{display:flex;align-items:flex-start;gap:7px;padding:5px 7px;border:1px solid #e8eaed;border-radius:7px;break-inside:avoid}
+        .fase-n{display:flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 auto;border-radius:50%;background:#eef0f2;color:#6b7280;font-size:7.5pt;font-weight:800}
+        .fase b{display:block;font-size:8.8pt;line-height:1.3}
+        .fase small{display:block;font-size:7.6pt;color:#6b7280;line-height:1.3}
+        .fase.ok .fase-n{background:#AFF3C7;color:#15863D}
+        .fase.fin{border-color:#1FC95B;background:#f3fbf6}
+        .fase.fin .fase-n{background:#1FC95B;color:#fff}
+        .fase.no{opacity:.62}
+        .animal-head{display:flex;gap:14px;align-items:flex-start}
+        .animal-foto{width:92px;height:92px;flex:0 0 92px;border-radius:9px;object-fit:cover;border:1px solid #e8eaed}
+        .animal-foto--vacia{display:flex;align-items:center;justify-content:center;background:#eef8f2;color:#15863D;font-size:22pt;font-weight:800}
+        .animal-grid{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:7px 14px}
+        .grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px}
+        .campo{min-width:0;break-inside:avoid}
+        .campo--ancho{grid-column:1/-1;margin-top:8px}
+        .campo-l{font-size:7.3pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:#9aa0a6;margin-bottom:1px}
+        .campo-v{font-size:9.4pt;color:#191919;overflow-wrap:anywhere;white-space:pre-wrap}
+        .tbl{width:100%;border-collapse:collapse;font-size:8.3pt}
+        .tbl th{text-align:left;background:#f9fafb;color:#6b7280;font-size:7.3pt;text-transform:uppercase;letter-spacing:.3px;padding:5px 6px;border-bottom:1px solid #e8eaed}
+        .tbl td{padding:5px 6px;border-bottom:1px solid #f1f3f4;vertical-align:top;overflow-wrap:anywhere}
+        .tbl tr{break-inside:avoid}
+        .nowrap{white-space:nowrap}
+        .nota{padding:7px 9px;margin-bottom:6px;border-left:3px solid #1FC95B;background:#f9fafb;border-radius:0 7px 7px 0;break-inside:avoid}
+        .nota-meta{font-size:7.8pt;color:#6b7280;margin-bottom:2px}
+        .nota-meta b{color:#374151}
+        .nota-texto{font-size:9.2pt;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+        .vacio{color:#9aa0a6;font-style:italic;font-size:8.8pt;margin:4px 0}
+        .footer{text-align:center;margin-top:20px;padding-top:8px;border-top:1px solid #e8eaed;font-size:7pt;color:#9aa0a6}
+      </style></head><body>
+      <div class="cabecera">
+        <img src="${img}" alt="Grupo Nebak">
+        <div class="cabecera-txt"><div class="titulo">Resumen de adopción</div><div class="sub">${esc(animal.nombre || caso.animal || 'Adopción')} · ${esc(adoptante.nombre || '')}</div></div>
+        <span class="badge">Finalizada</span>
+      </div>
+      <div class="meta"><b>Expediente:</b> ${esc(caso.id || '—')} · <b>Inicio:</b> ${esc(fecha(caso.fecha))} · <b>Entrega:</b> ${esc(fecha(caso.fecha_entrega))} · <b>Cierre:</b> ${esc(fecha(caso.fecha_cierre))} · <b>Generado:</b> ${esc(this._hoy())}</div>
+
+      <h2>1. Fases del proceso</h2>
+      <div class="card"><div class="fase-grid">${fasesHtml}</div></div>
+      <h2>Historial de fases</h2>
+      ${histHtml}
+
+      <h2>2. Ficha del animal</h2>
+      <div class="card">${animalHtml}</div>
+
+      <h2>3. Datos del adoptante</h2>
+      <div class="card">${adoptanteHtml}</div>
+
+      <h2>4. Notas del caso</h2>
+      <div class="card">${notasLista(d.notasCaso)}</div>
+      <h2>5. Notas del cuestionario de origen</h2>
+      <div class="card">${notasLista(d.notasSolicitud)}</div>
+      <div class="footer">Generado por GN-Encuestas · Grupo Nebak · ${esc(this._hoy())} · Documento confidencial</div>
+    </body></html>`;
+  },
+
   /**
    * Datos de la entidad que firma el contrato. Es la única implementación de
    * esa precedencia: el panel la usa en `Dashboard._contratoEntidadDatos` y el

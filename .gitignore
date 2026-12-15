@@ -125,3 +125,11 @@ scripts/*
 !tests/dashboard-inicio-vacio.test.js
 # Fichas: la barra de «Volver» no repite el nombre.
 !tests/ficha-volver.test.js
+# Dashboard: resumen PDF de adopción finalizada.
+!tests/adopcion-resumen-pdf.test.js
+# Animales: filtros y búsqueda sin tildes.
+!tests/animales-filtros.test.js
+# Dashboard: composición de solicitudes recientes y accesos rápidos.
+!tests/dashboard-home-ui.test.js
+# Contrato de adopción: opciones de la ficha y modos del modal.
+!tests/contrato-opciones-ui.test.js
