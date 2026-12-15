@@ -639,11 +639,37 @@ describe('push · contratos', () => {
     assert.equal(ctx._filaPorId_({}, '   '), null);
   });
 
+  it('appendToSheet marca si insertó o actualizó sin exponer la marca', () => {
+    const { ctx } = entorno({ cargarCode: true });
+    const values = [['id', 'animal']];
+    const hoja = {
+      getLastRow: () => values.length,
+      getDataRange: () => ({ getValues: () => values.map((f) => f.slice()) }),
+      appendRow: (fila) => values.push(fila.slice()),
+      getRange: (fila, col) => ({
+        setValue: (valor) => { values[fila - 1][col - 1] = valor; }
+      })
+    };
+    ctx.getSheet = () => hoja;
+    ctx.Utilities.getUuid = () => 'nuevo-id';
+
+    const nueva = ctx.appendToSheet({}, { animal: 'Pepa' });
+    assert.equal(nueva.id, 'nuevo-id');
+    assert.equal(nueva._insertado, true);
+    assert.equal(Object.keys(nueva).includes('_insertado'), false);
+    assert.equal(JSON.stringify(nueva).includes('_insertado'), false);
+
+    const repetida = ctx.appendToSheet({}, { id: 'nuevo-id', animal: 'Pepa' });
+    assert.equal(repetida.id, 'nuevo-id');
+    assert.equal(repetida._insertado, false);
+    assert.equal(values.length, 2);
+  });
+
   it('Code.gs conecta nuevos casos, firma online y devolución', () => {
     if (!fs.existsSync(CODE)) return;
     const code = fs.readFileSync(CODE, 'utf8');
-    assert.match(code, /case 'adopciones': \{[\s\S]*?enviarPushNuevoCasoAdopcion/);
-    assert.match(code, /case 'acogidas': \{[\s\S]*?enviarPushNuevoCasoAcogida/);
+    assert.match(code, /case 'adopciones': \{[\s\S]*?_adopNueva\._insertado[\s\S]*?enviarPushNuevoCasoAdopcion/);
+    assert.match(code, /case 'acogidas': \{[\s\S]*?_acogNueva\._insertado[\s\S]*?enviarPushNuevoCasoAcogida/);
     assert.match(code, /_avisoContratoPush_\(c, Object\.assign\(\{\}, c, updates\)\)/);
     assert.match(code, /String\(body\.desenlace \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'devuelto'[\s\S]*?enviarPushContratoEstado/);
   });
