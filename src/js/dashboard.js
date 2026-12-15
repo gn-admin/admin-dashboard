@@ -17252,7 +17252,7 @@ const Dashboard = {
               <div class="form-group"><label for="r65-direccion">Dirección</label><input type="text" id="r65-direccion" value="${this._esc(d.responsable_direccion || '')}"></div>
             </div>
 
-            <label class="contrato-acepta"><input type="checkbox" id="ct-acepta" required><span>He leído y acepto la <a href="#" class="contrato-link" data-action="showTerminosAdopcion" data-arg0="${adopcionId}" data-stop-propagation="1">hoja de estipulaciones</a> del contrato de adopción.</span></label>
+            ${modoOnline ? '' : `<label class="contrato-acepta"><input type="checkbox" id="ct-acepta" required><span>He leído y acepto la <a href="#" class="contrato-link" data-action="showTerminosAdopcion" data-arg0="${adopcionId}" data-stop-propagation="1">hoja de estipulaciones</a> del contrato de adopción.</span></label>`}
             <label class="contrato-acepta"><input type="checkbox" id="ct-enviar" checked><span>Enviar una copia por email al adoptante y a Grupo Nebak al firmar.</span></label>
             <div class="contrato-actions" style="flex-wrap:wrap;gap:8px">
               <button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button>
@@ -17501,7 +17501,6 @@ const Dashboard = {
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
     const tutorActivo = !!(document.getElementById('ct-tutor') || {}).checked;
-    if (tutorActivo) { this.showSnackbar('Con tutor legal hay dos firmas. Usa «Firmar y guardar» para firmar las dos en pantalla, o sube el PDF ya firmado.', 'warning'); return; }
     const d = this._contratoPreviewData(p);
     d.f1_firma = '';
     d.f2_firma = '';

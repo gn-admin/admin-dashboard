@@ -1660,6 +1660,13 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Caché:** `CACHE_NAME` pasa a `gn-encuestas-v915`.
 - **Comprobado:** `node --check`. Sin cambios de comportamiento.
 
+## 2026-12-15 — Firma online con tutor y aceptación de términos (v916)
+
+- **Gestor:** `enviarContratoFirmaOnline` ya no bloquea los casos con tutor; guarda sus datos en el contrato pendiente. En modo online se oculta el checkbox de aceptación del gestor (la aceptación la hace el adoptante en la web pública).
+- **Backend:** `handleContratoFirmaGuardar` exige `terminos_aceptados`, exige la firma del tutor si el contrato tiene `f2_nombre`, y guarda `f2_firma` y `terminos_aceptados`.
+- **Alcance:** la parte pública (proyecto `main`) queda pendiente de implementar el canvas del tutor y el checkbox de aceptación; este repo solo deja preparados gestor y backend.
+- **Comprobado:** `node --check` del `.gs` (copiado a `.js`) y pruebas enfocadas.
+
 ## 2026-12-15 — Limpieza del flujo de contrato y variables sobrantes (v913)
 
 - **Contrato:** eliminado el método `continuarContrato` y su entrada en el mapa de permisos; la ficha usa las tarjetas de acción directas. Prueba `contrato-pdf-subido` actualizada al nuevo flujo.
