@@ -1769,9 +1769,9 @@ const Dashboard = {
     const fin = this._btnBusy(btn, 'Guardando...');
     const enFicha = !!(btn && btn.closest('.page-detail-container'));
     try {
-      this.showLoading();
+      // Sin overlay global: el botón ya muestra el progreso y la pantalla sigue
+      // usable mientras el backend confirma el cambio.
       const ok = await this.setEstado(id, estado, surveyId);
-      this.hideLoading();
       if (ok) {
         if (enFicha) this.viewDetail(surveyId, id);
         this.showSnackbar('Estado actualizado: ' + this._estadoLabel(estado), 'success');
@@ -1779,7 +1779,6 @@ const Dashboard = {
       return ok;
     } finally {
       fin();
-      this.hideLoading();
     }
   },
 

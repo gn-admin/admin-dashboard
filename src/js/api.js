@@ -267,12 +267,23 @@ const API = {
     else mostrar();
   },
 
+  // El overlay global se reserva para borrados y subidas (y el cartel, que
+  // genera un PDF). Los guardados normales se anuncian en su botón/fila con el
+  // patrón `sinCarga`, sin tapar la pantalla varios segundos.
+  _conOverlay(endpoint) {
+    const e = String(endpoint || '');
+    return /^(delete-|upload-|send-)/.test(e)
+      || e === 'web-media-subir' || e === 'web-media-eliminar'
+      || e === 'voluntarios-enviar-carnet' || e === 'voluntarios-subir-documento-gestor'
+      || e === 'cartel-adopcion';
+  },
+
   async _post(endpoint, body = {}, opciones = {}) {
     const token = await Auth.getIdToken();
     const auth = this._authHeaders(token);
     // Las acciones optimistas pintan su propio estado por fila: el overlay
     // global bloquearía la pantalla 2-6 s y anularía la ventaja.
-    const sinCarga = !!(opciones && opciones.sinCarga);
+    const sinCarga = !!(opciones && opciones.sinCarga) || !this._conOverlay(endpoint);
     if (!sinCarga) this._cargaInicio(endpoint);
     try {
       const res = await this._fetch(`${CONFIG.apiUrl}?endpoint=${endpoint}&token=${token}`, {
