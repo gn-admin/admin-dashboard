@@ -34,7 +34,10 @@ const Dashboard = {
     this.injectIcons();
     this._initActionDelegation();
     this._senalScrollMenu();
-    this._renderAvisoPruebasCorreo();
+    // El estado del correo (modo pruebas) no hace falta para pintar: se
+    // consulta en segundo plano para no competir con `inicio` en el arranque.
+    const tAvisoCorreo = setTimeout(() => this._renderAvisoPruebasCorreo(), 4000);
+    if (tAvisoCorreo && typeof tAvisoCorreo.unref === 'function') tAvisoCorreo.unref();
     this.showLoading();
     // Evitar filtrar menús del rol anterior: ocultar navegación hasta resolver perfil/rol.
     this._profileResolved = false;
@@ -52,10 +55,10 @@ const Dashboard = {
         const actual = (location.hash || '').replace('#', '') || 'dashboard';
         if (!this.puedeAccederPagina(actual)) {
           location.hash = this.primeraPaginaPermitida();
-        } else if (typeof App !== 'undefined' && App.currentPage === actual) {
-          // Reaplicar por si el render se hizo antes de resolver el rol
-          this.loadPage(actual);
         }
+        // No se repite `loadPage`: el render en curso ya esperaba este mismo
+        // perfil (pinta el esqueleto y sigue solo). Llamarlo aquí duplicaba el
+        // trabajo y el parpadeo del primer pintado.
         const home = document.getElementById('page-dashboard');
         if (home && home.classList.contains('active') && this._hasHomeCache()) this._paintHome(home);
         return user;
@@ -73,7 +76,6 @@ const Dashboard = {
             this.aplicarPermisosUI();
             const actual = (location.hash || '').replace('#', '') || 'dashboard';
             if (!this.puedeAccederPagina(actual)) location.hash = this.primeraPaginaPermitida();
-            else if (typeof App !== 'undefined' && App.currentPage === actual) this.loadPage(actual);
             return user;
           } catch (err2) {
             console.error('Error init (reintento):', err2);
@@ -3596,6 +3598,9 @@ const Dashboard = {
 
   // ==================== DASHBOARD HOME ====================
   async renderDashboardHome(el) {
+    // Al volver al home se reevalúan las alertas (incluidas las de eventos de
+    // voluntariado, que no se piden en otras pantallas).
+    this._scheduleTopbarAlerts();
     if (!this._hasHomeCache()) {
       el.innerHTML = this._pageSkeleton('dashboard');
       // El esqueleto solo espera lo ligero (listas + estados, ya traídos con el
@@ -4978,6 +4983,11 @@ const Dashboard = {
 
   _ensureVoluntarioEventosAlertas() {
     if (this._alertasVolIntentado || !this._puedeVerAlertasVoluntariado()) return;
+    // Estas alertas solo se usan en el home y en Voluntariado: pedirlas desde
+    // cualquier otra ruta añadía una ejecución de GAS sin que se viera nada.
+    const pagina = (typeof App !== 'undefined' && App.currentPage) ||
+      (typeof location !== 'undefined' ? String(location.hash || '').replace('#', '') : '');
+    if (pagina && pagina !== 'dashboard' && pagina.indexOf('voluntarios') !== 0) return;
     this._alertasVolIntentado = true;
     setTimeout(() => {
       this._cargarVoluntarioEventos()
@@ -10885,9 +10895,9 @@ const Dashboard = {
       window.addEventListener('beforeunload', () => this._pararSync());
     }
     this._ultimaActividad = Date.now();
-    // Arranque inmediato: si no hay sesión aún, `_syncAhora` no programa nada
-    // y el siguiente `init` (tras el login) vuelve a llamar aquí.
-    this._programarSync(0);
+    // El primer sondeo no compite con `inicio` ni con el primer pintado: se
+    // deja pasar unos segundos y a partir de ahí el ritmo normal.
+    this._programarSync(4000);
   },
 
   _pararSync() {
