@@ -22663,14 +22663,12 @@ const Dashboard = {
     const prev = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.innerHTML = 'Guardando...'; }
     if (form && form.dataset) form.dataset.guardando = '1';
-    this.showLoading();
     let done = false;
     const liberar = () => {
       if (done) return; done = true;
       if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = prev; }
       if (form && form.dataset) delete form.dataset.guardando;
       if (form) delete form._finGuardar;
-      this.hideLoading();
     };
     // La delegación de submit usa esto si el handler async rechaza: así el
     // botón no se queda en "Guardando..." para siempre aunque el handler no
