@@ -1,0 +1,752 @@
+/**
+ * Push del backend (`apps-script/Push.gs`).
+ *
+ * Carga el `.gs` real en un contexto aislado y sustituye el envío FCM por un
+ * capturador: comprueba textos, límites de longitud, tags estables, enlaces
+ * `#ruta?id=...`, privacidad (sin nombres ni DNI) y el orden de argumentos que
+ * usa `Code.gs` en los cambios de fase. No envía nada ni toca Apps Script.
+ */
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const RAIZ = path.join(__dirname, '..');
+const PUSH = path.join(RAIZ, 'apps-script', 'Push.gs');
+const CODE = path.join(RAIZ, 'apps-script', 'Code.gs');
+if (!fs.existsSync(PUSH)) {
+  const { test } = require('node:test');
+  test('backend de push no disponible (omitido)', { skip: true }, () => {});
+  return;
+}
+const PUSH_GS = fs.readFileSync(PUSH, 'utf8');
+const BASE = 'https://gn-admin.github.io/admin-dashboard';
+const AHORA = '2026-12-15 09:00:00';
+const HOY = '2026-12-15';
+
+function entorno(opciones = {}) {
+  const o = opciones || {};
+  const envios = [];
+  const props = Object.assign({}, o.props || {});
+  const hojas = o.hojas || {};
+  const readSheetFake = o.readSheet || (() => []);
+  const hojasEscritas = [];
+  const triggers = [];
+  const nuevosTriggers = [];
+
+  const ctx = {
+    CONFIG: Object.assign({
+      GESTOR_BASE_URL: BASE + '/',
+      FIREBASE_PROJECT_ID: 'proyecto-prueba',
+      surveys: {},
+      sheets: {
+        gn_push: { sheetName: 'Suscripciones' },
+        recordatorios: { sheetId: 'SS_REC', sheetName: 'Recordatorios' }
+      }
+    }, o.config || {}),
+    Logger: { log: () => {} },
+    Session: { getScriptTimeZone: () => 'Europe/Madrid' },
+    Utilities: {
+      formatDate: (fecha, zona, patron) => (patron === 'yyyy-MM-dd' ? HOY : AHORA),
+      base64Encode: (s) => Buffer.from(String(s)).toString('base64')
+    },
+    SpreadsheetApp: {
+      openById: (id) => {
+        if (id === 'SS_REC') {
+          return { getSpreadsheetTimeZone: () => 'Europe/Madrid' };
+        }
+        const hoja = hojas[id];
+        return {
+          getSheetByName: (nombre) => {
+            if (typeof hoja === 'function') return hoja(nombre);
+            if (hoja && hoja.nombre && hoja.nombre !== nombre) return null;
+            return hoja || null;
+          },
+          getSheets: () => (hoja ? [hoja] : [])
+        };
+      }
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) => (Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null),
+        setProperty: (k, v) => { props[k] = String(v); }
+      })
+    },
+    LockService: {
+      getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
+    },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger: (t) => {
+        const i = triggers.indexOf(t);
+        if (i !== -1) triggers.splice(i, 1);
+      },
+      newTrigger: (handler) => {
+        const tr = { handler, getHandlerFunction() { return this.handler; } };
+        const builder = {
+          timeBased() { return builder; },
+          atHour(h) { tr.hour = h; return builder; },
+          everyDays(d) { tr.days = d; return builder; },
+          everyMinutes(m) { tr.minutes = m; return builder; },
+          forForm(id) { tr.form = id; return builder; },
+          onFormSubmit() { return builder; },
+          create() { triggers.push(tr); nuevosTriggers.push(tr); return tr; }
+        };
+        return builder;
+      }
+    },
+    readSheet: () => readSheetFake()
+  };
+  vm.createContext(ctx);
+  vm.runInContext(PUSH_GS, ctx, { filename: 'Push.gs' });
+  if (o.webFilas) {
+    ctx.webSheetConfig = () => ({});
+    ctx.readSheet = () => o.webFilas;
+    ctx.webEsEventoVoluntariado = (p) => !!p && (p.tipo === 'voluntario_evento' || (p.tipo === 'evento' && !!p.requiere_voluntarios));
+    ctx.webFilaAPublicacion = (fila) => {
+      const p = Object.assign({}, fila);
+      if (p.tipo === 'voluntario_evento' || (p.tipo === 'evento' && p.requiere_voluntarios)) p.estado_publicacion = 'privado';
+      return p;
+    };
+  }
+  if (o.cargarCode && fs.existsSync(CODE)) {
+    vm.runInContext(fs.readFileSync(CODE, 'utf8'), ctx, { filename: 'Code.gs' });
+  }
+  // Code.gs define su propio readSheet; se recupera el doble del arnés.
+  ctx.readSheet = o.webFilas ? () => o.webFilas : () => readSheetFake();
+
+  // Sustituye el envío real por un capturador; conserva la API de `enviarPushARoles`.
+  ctx.enviarPushARoles = function (titulo, mensaje, url, tag, roles) {
+    envios.push({
+      titulo: String(titulo),
+      mensaje: String(mensaje),
+      url: String(url),
+      tag: String(tag),
+      roles: roles ? Array.from(roles) : null
+    });
+    return { enviados: 1, eliminados: 0, errores: 0, total: 1 };
+  };
+  ctx._pushEnviadosSet_ = () => Object.assign({}, o.enviadosSet || {});
+  ctx._pushMarcarEnviado_ = (id, hoy, titulo, enviados) => {
+    hojasEscritas.push({ id, hoy, titulo, enviados });
+  };
+  return { ctx, envios, props, hojasEscritas, triggers, nuevosTriggers };
+}
+
+describe('push · helpers y enlaces', () => {
+  it('construye enlaces #ruta?id=... con la base sin barra final', () => {
+    const { ctx } = entorno();
+    assert.equal(ctx._pushUrlFicha_('dashboard'), BASE + '/#dashboard');
+    assert.equal(ctx._pushUrlFicha_('animales', 'ani_42'), BASE + '/#animales?id=ani_42');
+    assert.equal(
+      ctx._pushUrlFicha_('#socios-solicitudes', 'soc 1/2'),
+      BASE + '/#socios-solicitudes?id=soc%201%2F2'
+    );
+    assert.equal(ctx._pushUrlFicha_('dashboard', '  '), BASE + '/#dashboard');
+  });
+
+  it('recorta textos a una línea y respeta el límite', () => {
+    const { ctx } = entorno();
+    assert.equal(ctx._pushRecortar_('  hola\n  mundo  ', 120), 'hola mundo');
+    const largo = ctx._pushRecortar_('palabra '.repeat(40), 120);
+    assert.ok(largo.length <= 120, 'longitud ' + largo.length);
+    assert.ok(largo.endsWith('…'));
+  });
+
+  it('genera tags estables sin acentos ni signos', () => {
+    const { ctx } = entorno();
+    assert.equal(ctx._pushSlugTag_('resp_9'), 'resp-9');
+    assert.equal(ctx._pushSlugTag_('Fase de Prueba / ñ'), 'fase-de-prueba-n');
+    assert.equal(ctx._pushSlugTag_(''), '');
+  });
+});
+
+describe('push · encuestas', () => {
+  const rutas = {
+    'pre-adopcion-perros': {
+      ruta: 'encuestas-perros',
+      titulo: 'Nueva solicitud · Pre-adopción perros',
+      extra: 'Ha entrado una respuesta nueva. Revisa la solicitud.',
+      rol: ['admin', 'coordinador', 'voluntario']
+    },
+    'pre-adopcion-gatos': {
+      ruta: 'encuestas-gatos',
+      titulo: 'Nueva solicitud · Pre-adopción gatos',
+      extra: 'Ha entrado una respuesta nueva. Revisa la solicitud.',
+      rol: ['admin', 'coordinador', 'voluntario']
+    },
+    'pre-acogida': {
+      ruta: 'encuestas-acogida',
+      titulo: 'Nueva solicitud · Acogida',
+      extra: 'Ha entrado una respuesta nueva. Revisa la solicitud.',
+      rol: ['admin', 'coordinador', 'voluntario']
+    },
+    'voluntariado-solicitud': {
+      ruta: 'voluntarios-solicitudes',
+      titulo: 'Nueva solicitud de voluntariado',
+      extra: 'Una persona quiere unirse al equipo. Revisa sus datos.',
+      rol: ['admin', 'coordinador']
+    }
+  };
+
+  it('cada encuesta abre su ficha con #ruta?id=resp_... y tag por respuesta', () => {
+    const { ctx, envios } = entorno();
+    Object.keys(rutas).forEach((id) => {
+      envios.length = 0;
+      ctx._pushAvisarEncuesta_(id, { name: 'Nombre' }, 1, 'resp_9');
+      assert.equal(envios.length, 1, id);
+      const e = envios[0];
+      assert.equal(e.titulo, rutas[id].titulo);
+      assert.equal(e.mensaje, rutas[id].extra);
+      assert.equal(e.url, BASE + '/#' + rutas[id].ruta + '?id=resp_9');
+      assert.equal(e.tag, 'gn-encuesta-' + id + '-resp-9');
+      assert.deepEqual(e.roles, rutas[id].rol);
+      assert.ok(e.titulo.length <= 60, e.titulo);
+      assert.ok(e.mensaje.length <= 120, e.mensaje);
+    });
+  });
+
+  it('varias respuestas: solo recuento, sin nombres', () => {
+    const { ctx, envios } = entorno();
+    ctx._pushAvisarEncuesta_('pre-acogida', {}, 3, 'resp_12');
+    assert.equal(envios[0].mensaje, 'Han entrado 3 respuestas nuevas.');
+    assert.equal(envios[0].url, BASE + '/#encuestas-acogida?id=resp_12');
+    assert.equal(envios[0].tag, 'gn-encuesta-pre-acogida-resp-12');
+  });
+
+  it('sin respuesta conocida, enlace a la pantalla y tag base', () => {
+    const { ctx, envios } = entorno();
+    ctx._pushAvisarEncuesta_('pre-acogida', {}, 1, '');
+    assert.equal(envios[0].url, BASE + '/#encuestas-acogida');
+    assert.equal(envios[0].tag, 'gn-encuesta-pre-acogida');
+
+    envios.length = 0;
+    ctx._pushAvisarEncuesta_('pre-acogida', {}, 1, '   ');
+    assert.equal(envios[0].url, BASE + '/#encuestas-acogida');
+    assert.equal(envios[0].tag, 'gn-encuesta-pre-acogida');
+  });
+
+  it('encuesta desconocida: ruta general y título recortado', () => {
+    const { ctx, envios } = entorno();
+    ctx._pushAvisarEncuesta_('otra-encuesta', { name: 'Nombre de encuesta muy largo '.repeat(4) }, 1, 'resp_1');
+    const e = envios[0];
+    assert.equal(e.url, BASE + '/#encuestas?id=resp_1');
+    assert.equal(e.tag, 'gn-encuesta-otra-encuesta-resp-1');
+    assert.ok(e.titulo.length <= 60, e.titulo.length);
+    assert.ok(e.titulo.endsWith('…'));
+  });
+
+  it('onFormSubmit abre la última fila y no filtra nombre ni DNI', () => {
+    const hoja = { getLastRow: () => 9 };
+    const { ctx, envios } = entorno({
+      config: {
+        surveys: {
+          'pre-adopcion-gatos': {
+            visible: true,
+            formId: 'FORM_GATOS',
+            sheetId: 'SS_GATOS',
+            sheetName: 'Respuestas'
+          }
+        }
+      },
+      hojas: { SS_GATOS: hoja }
+    });
+    const res = ctx.enviarPushEncuestasNuevas({
+      source: { getId: () => 'FORM_GATOS', getDestinationId: () => 'SS_GATOS' },
+      namedValues: {
+        Nombre: ['Ana Inventada'],
+        Apellidos: ['Pérez Secreto'],
+        DNI: ['00000000T']
+      }
+    });
+    assert.equal(res.modo, 'formulario');
+    assert.equal(res.enviados, 1);
+    assert.equal(envios.length, 1);
+    const e = envios[0];
+    assert.equal(e.url, BASE + '/#encuestas-gatos?id=resp_9');
+    assert.equal(e.tag, 'gn-encuesta-pre-adopcion-gatos-resp-9');
+    const visible = e.titulo + ' ' + e.mensaje + ' ' + e.tag + ' ' + e.url;
+    assert.ok(!/Ana|Pérez|Secreto|00000000T/.test(visible), visible);
+  });
+
+  it('sondeo: avisa del recuento y enlaza la última respuesta', () => {
+    const hoja = { getLastRow: () => 4 };
+    const { ctx, envios, props } = entorno({
+      props: { PUSH_ENCUESTAS_ESTADO: JSON.stringify({ 'pre-adopcion-perros': 1 }) },
+      config: {
+        surveys: {
+          'pre-adopcion-perros': {
+            visible: true,
+            formId: 'FORM_PERROS',
+            sheetId: 'SS_PERROS',
+            sheetName: 'Respuestas'
+          }
+        }
+      },
+      hojas: { SS_PERROS: hoja }
+    });
+    const res = ctx.enviarPushEncuestasNuevas({});
+    assert.equal(res.modo, 'sondeo');
+    assert.equal(res.nuevas, 2);
+    assert.equal(envios.length, 1);
+    const e = envios[0];
+    assert.equal(e.mensaje, 'Han entrado 2 respuestas nuevas.');
+    assert.equal(e.url, BASE + '/#encuestas-perros?id=resp_4');
+    assert.equal(e.tag, 'gn-encuesta-pre-adopcion-perros-resp-4');
+    assert.equal(JSON.parse(props.PUSH_ENCUESTAS_ESTADO)['pre-adopcion-perros'], 3);
+  });
+
+  it('aviso manual de última respuesta devuelve respuesta_id y abre la ficha', () => {
+    const hoja = { getLastRow: () => 5 };
+    const { ctx, envios } = entorno({
+      config: {
+        surveys: {
+          'pre-adopcion-gatos': {
+            visible: true,
+            formId: 'FORM_GATOS',
+            sheetId: 'SS_GATOS',
+            sheetName: 'Respuestas'
+          }
+        }
+      },
+      hojas: { SS_GATOS: hoja }
+    });
+    const res = ctx.enviarPushUltimaRespuestaEncuesta('pre-adopcion-gatos');
+    assert.equal(res.respuesta_id, 'resp_5');
+    assert.equal(res.enviados, 1);
+    assert.equal(envios[0].url, BASE + '/#encuestas-gatos?id=resp_5');
+    assert.equal(envios[0].tag, 'gn-encuesta-pre-adopcion-gatos-resp-5');
+  });
+});
+
+describe('push · socios, animales y fases', () => {
+  it('solicitud de socio con id abre la ficha y no incluye el nombre', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushNuevaSolicitudSocio('Ana Inventada', 'soc_42');
+    assert.equal(envios.length, 1);
+    const e = envios[0];
+    assert.equal(e.titulo, 'Nueva solicitud de socio');
+    assert.equal(e.mensaje, 'Una persona solicita alta. Revisa la solicitud.');
+    assert.equal(e.url, BASE + '/#socios-solicitudes?id=soc_42');
+    assert.equal(e.tag, 'gn-socio-soc-42');
+    assert.deepEqual(e.roles, ['admin', 'coordinador']);
+    assert.ok(!/Ana/.test(e.titulo + e.mensaje + e.url + e.tag));
+  });
+
+  it('solicitud de socio sin id mantiene el tag base y la ruta', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushNuevaSolicitudSocio('', '');
+    assert.equal(envios[0].url, BASE + '/#socios-solicitudes');
+    assert.equal(envios[0].tag, 'gn-socio-solicitud');
+
+    envios.length = 0;
+    ctx.enviarPushNuevaSolicitudSocio('Ana Inventada', '   ');
+    assert.equal(envios[0].url, BASE + '/#socios-solicitudes');
+    assert.equal(envios[0].tag, 'gn-socio-solicitud');
+  });
+
+  it('Code.gs pasa el id al aviso de socio', () => {
+    if (!fs.existsSync(CODE)) return;
+    const code = fs.readFileSync(CODE, 'utf8');
+    assert.match(code, /enviarPushNuevaSolicitudSocio\([^;]*body\.id\s*\|\|\s*\(_rs && _rs\.id\)/);
+  });
+
+  it('animal urgente abre la ficha, acota textos y usa tag por animal', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushAnimalUrgente('Úrsula de nombre larguísimo para la notificación', 'ani_5');
+    const e = envios[0];
+    assert.equal(e.url, BASE + '/#animales?id=ani_5');
+    assert.equal(e.tag, 'gn-animal-urgente-ani-5');
+    assert.equal(e.mensaje, 'Necesita acogida o adopción. Revisa la ficha.');
+    assert.ok(e.titulo.startsWith('Urgente · Úrsula'));
+    assert.ok(e.titulo.length <= 60, e.titulo.length);
+    assert.ok(e.mensaje.length <= 120);
+    assert.deepEqual(e.roles, ['admin', 'coordinador', 'voluntario']);
+
+    envios.length = 0;
+    ctx.enviarPushAnimalUrgente('', '   ');
+    assert.equal(envios[0].titulo, 'Animal urgente');
+    assert.equal(envios[0].url, BASE + '/#animales');
+    assert.equal(envios[0].tag, 'gn-animal-urgente');
+  });
+
+  it('adopción: entiende los 4 argumentos de Code.gs (animal, fase, anterior, id)', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushCambioFaseAdopcion('Pepa', 'Fase de prueba', 'Entrevista', 'adp_7');
+    const e = envios[0];
+    assert.equal(e.titulo, 'Adopción · Fase de prueba');
+    assert.equal(e.mensaje, 'Pepa pasó a Fase de prueba. Revisa la ficha.');
+    assert.equal(e.url, BASE + '/#adopciones-activas?id=adp_7');
+    assert.equal(e.tag, 'gn-adopcion-adp-7-fase-de-prueba');
+    assert.ok(e.titulo.length <= 60 && e.mensaje.length <= 120);
+  });
+
+  it('adopción: acepta objeto, dos argumentos y textos largos', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushCambioFaseAdopcion({
+      id: 'adp_9',
+      animal: 'Nombre de animal muy largo '.repeat(5),
+      fase: 'Contrato firmado',
+      faseAnterior: 'Entrevista'
+    });
+    let e = envios[0];
+    assert.equal(e.url, BASE + '/#adopciones-activas?id=adp_9');
+    assert.equal(e.titulo, 'Adopción · Contrato firmado');
+    assert.ok(e.titulo.length <= 60 && e.mensaje.length <= 120);
+    assert.ok(e.mensaje.endsWith('Revisa la ficha.'));
+
+    envios.length = 0;
+    ctx.enviarPushCambioFaseAdopcion('Nico', 'Adoptado');
+    e = envios[0];
+    assert.equal(e.url, BASE + '/#adopciones-activas');
+    assert.equal(e.tag, 'gn-adopcion-fase-adoptado');
+    assert.equal(e.mensaje, 'Nico pasó a Adoptado. Revisa la ficha.');
+
+    envios.length = 0;
+    ctx.enviarPushCambioFaseAdopcion('Nico', 'Adoptado', '   ');
+    e = envios[0];
+    assert.equal(e.url, BASE + '/#adopciones-activas');
+    assert.equal(e.tag, 'gn-adopcion-fase-adoptado');
+
+    envios.length = 0;
+    ctx.enviarPushCambioFaseAdopcion('Nico', 'Adoptado', 'adp_7');
+    e = envios[0];
+    assert.equal(e.url, BASE + '/#adopciones-activas?id=adp_7');
+    assert.equal(e.tag, 'gn-adopcion-adp-7-adoptado');
+  });
+
+  it('acogida: 4 argumentos de Code.gs abren la ficha de acogida', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushCambioFaseAcogida('Michi', 'Acogida temporal', 'Pendiente', 'aco_3');
+    const e = envios[0];
+    assert.equal(e.titulo, 'Acogida · Acogida temporal');
+    assert.equal(e.mensaje, 'Michi pasó a Acogida temporal. Revisa la ficha.');
+    assert.equal(e.url, BASE + '/#acogidas-activas?id=aco_3');
+    assert.equal(e.tag, 'gn-acogida-aco-3-acogida-temporal');
+    assert.deepEqual(e.roles, ['admin', 'coordinador']);
+  });
+});
+
+describe('push · recordatorios y prueba', () => {
+  it('recordatorio: título «Hoy: …», notas o texto genérico, enlace al panel', () => {
+    const { ctx, envios, hojasEscritas } = entorno({
+      readSheet: () => ([
+        { id: 'rec1', titulo: 'Revisar contrato de Félix', notas: 'Llamar a la familia inventada', fecha: HOY, hecho: false },
+        { id: 'rec2', titulo: 'Revisar correo', notas: '', fecha: HOY, hecho: false }
+      ])
+    });
+    const res = ctx.enviarPushRecordatoriosHoy();
+    assert.equal(res.enviados, 2);
+    assert.equal(envios.length, 2);
+    assert.equal(envios[0].titulo, 'Hoy: Revisar contrato de Félix');
+    assert.equal(envios[0].mensaje, 'Llamar a la familia inventada');
+    assert.equal(envios[0].url, BASE + '/#dashboard');
+    assert.equal(envios[0].tag, 'gn-rec-rec1');
+    assert.deepEqual(envios[0].roles, ['admin', 'coordinador']);
+    assert.equal(envios[1].titulo, 'Hoy: Revisar correo');
+    assert.equal(envios[1].mensaje, 'Tienes un recordatorio pendiente para hoy.');
+    assert.equal(envios[1].tag, 'gn-rec-rec2');
+    assert.equal(hojasEscritas.length, 2);
+  });
+
+  it('recordatorio: notas y título largos se recortan', () => {
+    const { ctx, envios } = entorno({
+      readSheet: () => ([
+        { id: 'rec3', titulo: 'Título '.repeat(30), notas: 'Nota '.repeat(100), fecha: HOY, hecho: false }
+      ])
+    });
+    ctx.enviarPushRecordatoriosHoy();
+    assert.ok(envios[0].titulo.length <= 60, envios[0].titulo.length);
+    assert.ok(envios[0].mensaje.length <= 120, envios[0].mensaje.length);
+    assert.ok(envios[0].mensaje.endsWith('…'));
+  });
+
+  it('prueba general y de encuesta usan enlaces del panel y tags estables', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushPrueba();
+    assert.equal(envios[0].titulo, 'Notificación de prueba');
+    assert.equal(envios[0].mensaje, 'Si ves este mensaje, los avisos funcionan en este dispositivo.');
+    assert.equal(envios[0].url, BASE + '/#dashboard');
+    assert.equal(envios[0].tag, 'gn-push-prueba');
+    assert.equal(envios[0].roles, null);
+
+    envios.length = 0;
+    ctx.enviarPushPruebaEncuesta();
+    assert.equal(envios[0].titulo, 'Nueva solicitud · Pre-adopción gatos');
+    assert.equal(envios[0].url, BASE + '/#encuestas-gatos');
+    assert.equal(envios[0].tag, 'gn-encuesta-prueba');
+
+    envios.length = 0;
+    ctx.enviarPushPruebaSocio();
+    assert.equal(envios[0].url, BASE + '/#socios-solicitudes');
+    assert.equal(envios[0].tag, 'gn-socio-solicitud');
+  });
+});
+
+describe('push · nuevos casos', () => {
+  it('adopción y acogida abren la ficha con tag por caso', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushNuevoCasoAdopcion('Pepa', 'adp_7');
+    assert.equal(envios.length, 1);
+    let e = envios[0];
+    assert.equal(e.titulo, 'Nuevo caso · Adopción');
+    assert.equal(e.mensaje, 'Pepa tiene un caso nuevo. Revisa la ficha.');
+    assert.equal(e.url, BASE + '/#adopciones-activas?id=adp_7');
+    assert.equal(e.tag, 'gn-adopcion-adp-7-nuevo');
+    assert.deepEqual(e.roles, ['admin', 'coordinador']);
+    assert.ok(e.titulo.length <= 60 && e.mensaje.length <= 120);
+
+    envios.length = 0;
+    ctx.enviarPushNuevoCasoAcogida('Michi', 'aco_3');
+    e = envios[0];
+    assert.equal(e.titulo, 'Nuevo caso · Acogida');
+    assert.equal(e.mensaje, 'Michi tiene un caso nuevo. Revisa la ficha.');
+    assert.equal(e.url, BASE + '/#acogidas-activas?id=aco_3');
+    assert.equal(e.tag, 'gn-acogida-aco-3-nuevo');
+    assert.deepEqual(e.roles, ['admin', 'coordinador']);
+  });
+
+  it('sin animal o sin id usa textos y tags base', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushNuevoCasoAdopcion('', '   ');
+    assert.equal(envios[0].mensaje, 'Un animal tiene un caso nuevo. Revisa la ficha.');
+    assert.equal(envios[0].url, BASE + '/#adopciones-activas');
+    assert.equal(envios[0].tag, 'gn-adopcion-nuevo');
+
+    envios.length = 0;
+    const largo = 'Nombre de animal muy largo '.repeat(5);
+    ctx.enviarPushNuevoCasoAcogida(largo, 'aco_9');
+    const e = envios[0];
+    assert.ok(e.mensaje.length <= 120, e.mensaje.length);
+    assert.ok(e.mensaje.startsWith('Nombre de animal muy largo'));
+    assert.ok(e.mensaje.endsWith('tiene un caso nuevo. Revisa la ficha.'));
+  });
+});
+
+describe('push · contratos', () => {
+  it('firmado y devuelto: enlace al caso, sin nombres ni DNI', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushContratoEstado({
+      id: 'ctr_9', tipo: 'adopcion', adopcion_id: 'adp_7', animal: 'Pepa',
+      f1_nombre: 'Ana Inventada', f1_dni: '00000000T'
+    }, 'firmado');
+    let e = envios[0];
+    assert.equal(e.titulo, 'Contrato · Firmado');
+    assert.equal(e.mensaje, 'El contrato de Pepa está firmado. Revisa la ficha.');
+    assert.equal(e.url, BASE + '/#adopciones-activas?id=adp_7');
+    assert.equal(e.tag, 'gn-contrato-ctr-9-firmado');
+    assert.deepEqual(e.roles, ['admin', 'coordinador']);
+    assert.ok(!/Ana|00000000T/.test(e.titulo + e.mensaje + e.url + e.tag));
+
+    envios.length = 0;
+    ctx.enviarPushContratoDevuelto({
+      id: 'ctr_3', tipo: 'acogida', acogida_id: 'aco_4', animal: 'Michi'
+    });
+    e = envios[0];
+    assert.equal(e.titulo, 'Contrato · Devuelto');
+    assert.equal(e.mensaje, 'El contrato de Michi ha sido devuelto. Revisa la ficha.');
+    assert.equal(e.url, BASE + '/#acogidas-activas?id=aco_4');
+    assert.equal(e.tag, 'gn-contrato-ctr-3-devuelto');
+  });
+
+  it('sin animal, id u estado válido no rompe el aviso', () => {
+    const { ctx, envios } = entorno();
+    const omitido = ctx.enviarPushContratoEstado({}, 'otro');
+    assert.equal(omitido.omitido, true);
+    assert.equal(envios.length, 0);
+
+    ctx.enviarPushContratoFirmado({});
+    const e = envios[0];
+    assert.equal(e.mensaje, 'El contrato está firmado. Revisa la ficha.');
+    assert.equal(e.url, BASE + '/#adopciones-activas');
+    assert.equal(e.tag, 'gn-contrato-firmado');
+    assert.ok(e.titulo.length <= 60 && e.mensaje.length <= 120);
+
+    envios.length = 0;
+    const largo = 'Nombre de animal muy largo '.repeat(5);
+    ctx.enviarPushContratoDevuelto({ id: '---', animal: largo });
+    assert.ok(envios[0].mensaje.length <= 120);
+    assert.equal(envios[0].tag, 'gn-contrato-devuelto');
+  });
+
+  it('Code.gs avisa solo en transiciones reales (sin duplicar reintentos)', () => {
+    const { ctx, envios } = entorno({ cargarCode: true });
+    const base = { id: 'ctr_1', tipo: 'adopcion', adopcion_id: 'adp_1', animal: 'Pepa', estado: 'pendiente_firma' };
+    ctx._avisoContratoPush_(base, { estado: 'firmado' });
+    assert.equal(envios.length, 1);
+    assert.equal(envios[0].tag, 'gn-contrato-ctr-1-firmado');
+
+    envios.length = 0;
+    ctx._avisoContratoPush_(Object.assign({}, base, { estado: 'firmado' }), { estado: 'firmado' });
+    assert.equal(envios.length, 0);
+
+    ctx._avisoContratoPush_(base, { pdf_file_id: 'pdf_1' });
+    assert.equal(envios.length, 1);
+    assert.equal(envios[0].tag, 'gn-contrato-ctr-1-firmado');
+
+    envios.length = 0;
+    const yaFirmado = Object.assign({}, base, { estado: 'firmado' });
+    ctx._avisoContratoPush_(yaFirmado, { pdf_file_id: 'pdf_2' });
+    assert.equal(envios.length, 0);
+
+    // Ya estaba firmado: cambiar firma_estado no repite el aviso.
+    envios.length = 0;
+    ctx._avisoContratoPush_(Object.assign({}, base, { estado: 'firmado', firma_estado: 'verificado' }), { firma_estado: 'firmado' });
+    assert.equal(envios.length, 0);
+
+    // firma_estado ya era firmado: pasar estado a firmado tampoco repite.
+    envios.length = 0;
+    ctx._avisoContratoPush_(Object.assign({}, base, { firma_estado: 'firmado' }), { estado: 'firmado' });
+    assert.equal(envios.length, 0);
+
+    // Un PDF ya avisado tampoco repite al pasar el estado a firmado.
+    envios.length = 0;
+    ctx._avisoContratoPush_(Object.assign({}, base, { estado: 'guardado', pdf_file_id: 'pdf_0' }), { estado: 'firmado' });
+    assert.equal(envios.length, 0);
+
+    // Devuelto: un PDF nuevo tampoco repite el aviso.
+    envios.length = 0;
+    ctx._avisoContratoPush_(Object.assign({}, base, { estado: 'devuelto' }), { pdf_file_id: 'pdf_3' });
+    assert.equal(envios.length, 0);
+
+    envios.length = 0;
+    ctx._avisoContratoPush_(base, { estado: 'devuelto' });
+    assert.equal(envios.length, 1);
+    assert.equal(envios[0].tag, 'gn-contrato-ctr-1-devuelto');
+    envios.length = 0;
+    const devuelto = Object.assign({}, base, { estado: 'devuelto' });
+    ctx._avisoContratoPush_(devuelto, { estado: 'devuelto' });
+    assert.equal(envios.length, 0);
+
+    envios.length = 0;
+    ctx._avisoContratoPush_(null, Object.assign({}, base, { estado: 'firmado' }));
+    assert.equal(envios.length, 1);
+    envios.length = 0;
+    ctx._avisoContratoPush_(null, base);
+    assert.equal(envios.length, 0);
+
+    envios.length = 0;
+    ctx._avisoContratoPush_(base, { firma_estado: 'firmado' });
+    assert.equal(envios.length, 1);
+    assert.equal(envios[0].tag, 'gn-contrato-ctr-1-firmado');
+  });
+
+  it('_filaPorId_ distingue una fila existente y tolera ids vacíos', () => {
+    const { ctx } = entorno({ cargarCode: true, readSheet: () => [{ id: 'adp_1' }] });
+    assert.equal(ctx._filaPorId_({}, 'adp_1').id, 'adp_1');
+    assert.equal(ctx._filaPorId_({}, 'adp_2'), null);
+    assert.equal(ctx._filaPorId_({}, '   '), null);
+  });
+
+  it('Code.gs conecta nuevos casos, firma online y devolución', () => {
+    if (!fs.existsSync(CODE)) return;
+    const code = fs.readFileSync(CODE, 'utf8');
+    assert.match(code, /case 'adopciones': \{[\s\S]*?enviarPushNuevoCasoAdopcion/);
+    assert.match(code, /case 'acogidas': \{[\s\S]*?enviarPushNuevoCasoAcogida/);
+    assert.match(code, /_avisoContratoPush_\(c, Object\.assign\(\{\}, c, updates\)\)/);
+    assert.match(code, /String\(body\.desenlace \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'devuelto'[\s\S]*?enviarPushContratoEstado/);
+  });
+});
+
+describe('push · recordatorio de eventos 24 h antes', () => {
+  const eventos = [
+    { id: 'web_ev1', titulo: 'Limpieza de río', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-16', endDate: '2026-12-16' } },
+    { id: 'web_ev2', titulo: 'Feria antigua', tipo: 'evento', requiere_voluntarios: true, estado_publicacion: 'publicado', evento: { startDate: '2026-12-16' } },
+    { id: 'web_ev3', titulo: 'Evento público', tipo: 'evento', estado_publicacion: 'publicado', evento: { startDate: '2026-12-16' } },
+    { id: 'web_ev4', titulo: 'Hoy', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-15' } },
+    { id: 'web_ev5', titulo: 'Pasado mañana', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-17' } },
+    { id: 'web_ev6', titulo: 'Retirado', tipo: 'voluntario_evento', estado_publicacion: 'retirado', evento: { startDate: '2026-12-16' } },
+    { id: 'web_ev7', titulo: 'Solo sesión', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { sessions: [{ startDate: '2026-12-16' }] } },
+    { id: 'web_ev8', titulo: 'Título de evento muy largo '.repeat(4), tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-16' } },
+    { id: 'web_ev9', titulo: 'Sesión suelta', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-14', sessions: [{ startDate: '2026-12-16' }] } },
+    { id: 'web_ev10', titulo: 'Cerrado', tipo: 'voluntario_evento', estado_publicacion: 'privado', estado_voluntariado: 'cerrado', evento: { startDate: '2026-12-16' } },
+    { id: 'web_ev11', titulo: 'Termina mañana', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-15', endDate: '2026-12-16' } },
+    { id: 'web_ev12', titulo: 'Borrador', tipo: 'voluntario_evento', estado_publicacion: 'borrador', evento: { startDate: '2026-12-16' } }
+  ];
+
+  it('avisa solo de eventos de voluntariado que empiezan o tienen sesión mañana', () => {
+    const { ctx, envios, hojasEscritas } = entorno({ webFilas: eventos });
+    const res = ctx.enviarPushEventosManana();
+    assert.equal(res.manana, '2026-12-16');
+    assert.equal(res.eventos, 5);
+    assert.equal(res.enviados, 5);
+    assert.equal(envios.length, 5);
+    assert.equal(envios[0].titulo, 'Mañana: Limpieza de río');
+    assert.equal(envios[0].mensaje, 'Evento de voluntariado. Revisa la convocatoria.');
+    assert.equal(envios[0].url, BASE + '/#voluntarios-eventos?id=web_ev1');
+    assert.equal(envios[0].tag, 'gn-evento-web-ev1-2026-12-16');
+    assert.deepEqual(envios[0].roles, ['admin', 'coordinador']);
+    assert.ok(envios[0].titulo.length <= 60 && envios[0].mensaje.length <= 120);
+    assert.ok(envios[3].titulo.length <= 60);
+    assert.ok(envios[3].titulo.endsWith('…'));
+    assert.equal(hojasEscritas.length, 5);
+    assert.equal(hojasEscritas[0].id, 'evento:web_ev1');
+    assert.equal(hojasEscritas[0].hoy, HOY);
+  });
+
+  it('no avisa de eventos retirados, cerrados o en borrador', () => {
+    const { ctx, envios } = entorno({
+      webFilas: [
+        { id: 'ret', titulo: 'Retirado', tipo: 'voluntario_evento', estado_publicacion: 'retirado', evento: { startDate: '2026-12-16' } },
+        { id: 'cer', titulo: 'Cerrado', tipo: 'voluntario_evento', estado_publicacion: 'privado', estado_voluntariado: 'cerrado', evento: { startDate: '2026-12-16' } },
+        { id: 'bor', titulo: 'Borrador', tipo: 'voluntario_evento', estado_publicacion: 'borrador', evento: { startDate: '2026-12-16' } }
+      ]
+    });
+    const res = ctx.enviarPushEventosManana();
+    assert.equal(res.eventos, 0);
+    assert.equal(envios.length, 0);
+  });
+
+  it('no repite un evento ya avisado ese día', () => {
+    const { ctx, envios, hojasEscritas } = entorno({
+      webFilas: [{ id: 'web_ev1', titulo: 'Limpieza', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-16' } }],
+      enviadosSet: { 'evento:web_ev1': true }
+    });
+    const res = ctx.enviarPushEventosManana();
+    assert.equal(res.eventos, 1);
+    assert.equal(res.enviados, 0);
+    assert.equal(envios.length, 0);
+    assert.equal(hojasEscritas.length, 0);
+  });
+
+  it('sin eventos o sin gestor web no falla', () => {
+    let res = entorno().ctx.enviarPushEventosManana();
+    assert.equal(res.eventos, 0);
+    assert.equal(res.enviados, 0);
+    res = entorno({ webFilas: [] }).ctx.enviarPushEventosManana();
+    assert.equal(res.eventos, 0);
+  });
+
+  it('sin id usa ruta sin query y tag por fecha', () => {
+    const { ctx, envios } = entorno({
+      webFilas: [{ id: '', titulo: 'Sin id', tipo: 'voluntario_evento', estado_publicacion: 'privado', evento: { startDate: '2026-12-16' } }]
+    });
+    ctx.enviarPushEventosManana();
+    assert.equal(envios[0].url, BASE + '/#voluntarios-eventos');
+    assert.equal(envios[0].tag, 'gn-evento-2026-12-16');
+  });
+
+  it('instalarTriggersPush incluye recordatorios y eventos', () => {
+    const { ctx, triggers } = entorno();
+    const res = ctx.instalarTriggersPush();
+    assert.equal(res.recordatorios.ok, true);
+    assert.equal(res.eventos.ok, true);
+    assert.equal(triggers.filter((t) => t.handler === 'enviarPushEventosManana').length, 1);
+  });
+
+  it('instala el trigger diario de eventos y limpia el anterior', () => {
+    const { ctx, triggers, nuevosTriggers } = entorno();
+    const viejo = { handler: 'enviarPushEventosManana', getHandlerFunction() { return this.handler; } };
+    triggers.push(viejo);
+    const res = ctx.instalarTriggerPushEventos();
+    assert.equal(res.ok, true);
+    assert.equal(res.hora, 10);
+    assert.equal(triggers.length, 1);
+    assert.notEqual(triggers[0], viejo);
+    assert.equal(triggers[0].handler, 'enviarPushEventosManana');
+    assert.equal(triggers[0].hour, 10);
+    assert.equal(triggers[0].days, 1);
+    assert.equal(nuevosTriggers.length, 1);
+  });
+});

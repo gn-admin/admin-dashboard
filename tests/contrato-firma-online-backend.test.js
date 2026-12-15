@@ -165,4 +165,29 @@ describe('contrato-firma-guardar · tutor y aceptación', () => {
     });
     assert.equal(res.status, 'success');
   });
+
+  it('avisa al equipo del contrato firmado con animal y caso', () => {
+    const { ctx } = crearEntorno(false);
+    const avisos = [];
+    ctx.enviarPushContratoEstado = (contrato, estado) => avisos.push({ contrato, estado });
+    const res = guardar(ctx, {
+      token: 'tok_inventado', firma: FIRMA, terminos_aceptados: true,
+      contrato_html: '<p>contrato</p>'
+    });
+    assert.equal(res.status, 'success');
+    assert.equal(avisos.length, 1);
+    assert.equal(avisos[0].estado, 'firmado');
+    assert.equal(avisos[0].contrato.animal, 'Félix Inventado');
+    assert.equal(avisos[0].contrato.adopcion_id, 'adp_inventada');
+    assert.equal(avisos[0].contrato.id, 'ctr_inventado');
+  });
+
+  it('no avisa si la firma no se guarda', () => {
+    const { ctx } = crearEntorno(false);
+    const avisos = [];
+    ctx.enviarPushContratoEstado = (contrato, estado) => avisos.push({ contrato, estado });
+    const res = guardar(ctx, { token: 'tok_inventado', firma: FIRMA, terminos_aceptados: false });
+    assert.equal(res.status, 'error');
+    assert.equal(avisos.length, 0);
+  });
 });
