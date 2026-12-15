@@ -131,7 +131,7 @@ describe('Contrato de adopción · opciones de la ficha', () => {
           submit: document.querySelector('#contrato-modal form.contrato-form-pane').dataset.submit,
           primario: document.querySelector('#contrato-modal .contrato-actions .btn-primary').textContent.trim(),
           pad: !!document.getElementById('f1-firma'),
-          onlineSecundario: !!document.querySelector('#contrato-modal [data-action="enviarContratoFirmaOnline"]')
+          onlineSecundario: !!document.querySelector('#contrato-modal .contrato-actions [data-action="enviarContratoFirmaOnline"]')
         };
         return { online, firma };
       });
@@ -143,7 +143,7 @@ describe('Contrato de adopción · opciones de la ficha', () => {
       assert.equal(r.firma.submit, 'guardarContrato');
       assert.match(r.firma.primario, /Firmar y guardar/);
       assert.equal(r.firma.pad, true);
-      assert.equal(r.firma.onlineSecundario, true);
+      assert.equal(r.firma.onlineSecundario, false, 'En firma en pantalla no se repite el envío online');
       assert.deepEqual(errores, []);
       await context.close();
     } finally {
