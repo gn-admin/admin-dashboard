@@ -379,6 +379,50 @@ const Web = {
     </div>`;
   },
 
+  /** Une nombres en español: «Luna», «Luna y Sol», «Luna, Sol y Nube». */
+  _unirNombresGrupo(nombres) {
+    const lista = (Array.isArray(nombres) ? nombres : []).map(n => String(n || '').trim()).filter(Boolean);
+    if (!lista.length) return '';
+    if (lista.length === 1) return lista[0];
+    if (lista.length === 2) return lista[0] + ' y ' + lista[1];
+    return lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1];
+  },
+
+  /** Título automático del grupo con los nombres de sus miembros. */
+  _tituloGrupo(miembros) {
+    return this._unirNombresGrupo((Array.isArray(miembros) ? miembros : []).map(m => m && m.nombre));
+  },
+
+  /** Slug automático del grupo: «luna-sol-y-nube». */
+  _slugGrupo(miembros) {
+    const partes = (Array.isArray(miembros) ? miembros : [])
+      .map(m => this.normalizarSlug((m && m.nombre) || ''))
+      .filter(Boolean);
+    return this.normalizarSlug(partes.join('-'));
+  },
+
+  /** Todas las fotos públicas de las fichas de los miembros, sin duplicados. */
+  _fotosGrupo(miembros) {
+    const out = [];
+    const vistos = {};
+    (Array.isArray(miembros) ? miembros : []).forEach(m => {
+      if (!m) return;
+      const lista = [];
+      const propia = String(m.foto || '').trim();
+      if (propia) lista.push({ src: propia, alt: String(m.nombre || '').trim() });
+      (Array.isArray(m.fotos) ? m.fotos : []).forEach(f => {
+        const src = String((f && f.src) || f || '').trim();
+        if (src) lista.push({ src, alt: String((f && f.alt) || m.nombre || '').trim() });
+      });
+      lista.forEach(f => {
+        if (!f.src || vistos[f.src]) return;
+        vistos[f.src] = true;
+        out.push(f);
+      });
+    });
+    return out;
+  },
+
   /** Primera foto disponible de los miembros; misma regla que webPortadaGrupo. */
   _respaldoGrupo(miembros) {
     const ms = Array.isArray(miembros) ? miembros : [];
@@ -2208,8 +2252,15 @@ const Web = {
    * Copia la descripción corta en la meta description mientras nadie haya
    * escrito una a mano. Evita dos textos distintos para la misma ficha.
    */
+  _prefijoFormulario(el, porDefecto) {
+    const id = String((el && el.id) || '');
+    const m = /^(web|we|wg)-/.exec(id);
+    return m ? m[1] : (porDefecto || 'web');
+  },
+
   sincronizarDescripcionSeo(el) {
-    const desc = document.getElementById('web-seo-desc');
+    const prefijo = this._prefijoFormulario(el, 'web');
+    const desc = document.getElementById(prefijo + '-seo-desc');
     if (!desc) return;
     const texto = String((el && el.value) || '').slice(0, 160);
     const previo = String(desc.dataset.autoTexto || '');
@@ -2217,6 +2268,36 @@ const Web = {
     if (actual && actual !== previo) return; // la escribió una persona
     desc.value = texto;
     desc.dataset.autoTexto = texto;
+  },
+
+  /** Copia el título en la meta title mientras nadie haya escrito una a mano. */
+  sincronizarTituloSeo(el) {
+    const prefijo = this._prefijoFormulario(el, 'web');
+    const meta = document.getElementById(prefijo + '-seo-title');
+    if (!meta) return;
+    const texto = String((el && el.value) || '').trim().slice(0, 70);
+    const previo = String(meta.dataset.autoTexto || '');
+    const actual = String(meta.value || '').trim();
+    if (actual && actual !== previo) return; // la escribió una persona
+    meta.value = texto;
+    meta.dataset.autoTexto = texto;
+  },
+
+  /** Marca o desmarca una foto de un miembro en la galería del grupo. */
+  alternarFotoGrupoWeb(el) {
+    if (!el) return;
+    const src = String(el.getAttribute ? (el.getAttribute('data-src') || '') : (el.dataset && el.dataset.src) || '').trim();
+    if (!src) return;
+    const alt = String(el.getAttribute ? (el.getAttribute('data-alt') || '') : (el.dataset && el.dataset.alt) || '').trim();
+    const items = this._leerGaleriaItems('wg');
+    if (el.checked) {
+      if (!items.some(g => g.src === src)) items.push({ src: src, alt: alt, caption: '' });
+    } else {
+      const filtrados = items.filter(g => g.src !== src);
+      this._escribirGaleriaItems('wg', filtrados);
+      return;
+    }
+    this._escribirGaleriaItems('wg', items);
   },
 
   _urlWebParams() {
@@ -4143,6 +4224,8 @@ const Web = {
       ? this._esc(pub.plazas_voluntarios)
       : '';
     const estadoVol = String((pub && pub.estado_voluntariado) || 'abierto');
+    const sesiones = this.sesionesEventoConId(pub || {});
+    const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
     const publicado = pub && ['publicado', 'oculto'].indexOf(String(pub.estado_publicacion || '').toLowerCase()) !== -1;
     const html = `<form data-submit="saveWebEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
       <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version || '')}">
@@ -4180,6 +4263,14 @@ const Web = {
       <div class="form-row">
         <div class="form-group"><label for="wev-timezone">Zona horaria</label><input type="text" id="wev-timezone" class="form-input" data-evento-campo="timezone" list="wev-timezones" value="${this._esc(timezone)}" placeholder="Europe/Madrid"><datalist id="wev-timezones"><option value="Europe/Madrid"><option value="Atlantic/Canary"><option value="Europe/London"><option value="UTC"></datalist></div>
       </div>
+      <details class="detail-collapse" id="wev-sesiones">
+        <summary>Sesiones (opcional)</summary>
+        <div class="detail-collapse-body">
+          <p class="web-slug-hint">Añade sesiones si el evento tiene varios turnos o días. El lector QR y el registro de asistencia usan la sesión elegida.</p>
+          <div id="we-sessions-list" data-sessions-list>${sesionesHtml}</div>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="addEventSession">Añadir sesión</button>
+        </div>
+      </details>
         <div class="form-actions"><button type="button" class="btn btn-primary" data-action="siguientePasoEvento" data-arg0="2">Siguiente</button></div>
       </div>
       <div data-evento-paso="2" hidden>
@@ -4194,11 +4285,7 @@ const Web = {
       </div>
       <div data-evento-paso="3" hidden>
       <div class="form-group"><label for="wev-notas">Notas internas</label><textarea id="wev-notas" class="form-input" rows="3" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc((pub && pub.notas_voluntariado) || '')}</textarea></div>
-      <p class="web-nota">${publicado
-        ? 'Esta ficha ya está en la web pública. Aquí solo se editan los datos internos de la convocatoria; el contenido, la media, el SEO y la publicación se gestionan en la ficha pública.'
-        : (pub
-          ? 'Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, usa «Convertir en público» en su ficha; allí se pedirán el contenido, la media y el SEO.'
-          : 'El evento se guarda como privado: no aparece en la web. El contenido, la media (portada, galería y documentos) y el SEO se pedirán cuando lo conviertas en público.')}</p>
+      <p class="web-nota">Este evento de voluntariado es siempre privado: no se publica en la web y no es un evento público. Aquí se editan el contenido, la media y el SEO de la ficha interna si ya existe; el alta básica solo pide los datos de la convocatoria.</p>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="2">Atrás</button><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
@@ -4312,24 +4399,25 @@ const Web = {
       startTime: startTime,
       endTime: endTime,
       timezone: timezone,
-      location: Object.assign({}, eventoSepa.location || {}, { name: txt('wev-lugar') })
+      location: Object.assign({}, eventoSepa.location || {}, { name: txt('wev-lugar') }),
+      sessions: this._leerSesionesEvento()
     });
     const media = Object.assign({}, base.media || {});
     if (base.media_folder_id && !media.folderId) media.folderId = base.media_folder_id;
     const datos = {
       id: base.id || undefined,
       version: base.version || '',
-      tipo: 'evento',
+      tipo: 'voluntario_evento',
       titulo,
       slug: base.slug || undefined,
-      estado_publicacion: base.estado_publicacion || 'privado',
-      indexable: base.indexable,
-      listed: base.listed,
-      featured: base.featured,
+      estado_publicacion: 'privado',
+      indexable: false,
+      listed: false,
+      featured: false,
       orden: base.orden,
       extracto: base.extracto || '',
       contenido_html: base.contenido_html || '',
-      categoria: base.categoria || 'Eventos',
+      categoria: base.categoria || 'Voluntariado',
       estado_publico: base.estado_publico || 'programado',
       autor: base.autor || '',
       tags: base.tags || [],
@@ -5264,7 +5352,7 @@ const Web = {
   addEventSession() {
     const list = document.getElementById('we-sessions-list');
     if (!list) return;
-    const inicio = (document.getElementById('we-start') || {}).value || '';
+    const inicio = (document.getElementById('we-start') || document.getElementById('wev-inicio') || {}).value || '';
     list.insertAdjacentHTML('beforeend', this._sessionRowHtml({ startDate: inicio, id: this._nuevaSesionId() }));
     const rows = list.querySelectorAll('[data-session-row]');
     const row = rows[rows.length - 1];
@@ -5291,6 +5379,8 @@ const Web = {
     const documents = Array.isArray(media.documents) ? media.documents : [];
     const docsTexto = documents.map(x => (x.name || '') + '|' + (x.url || '')).join('\n');
     const altAuto = String(d.titulo || '').trim();
+    const metaInicial = (String(seo.metaDescription || '').trim() || String(d.extracto || '').trim()).slice(0, 160);
+    const slugAuto = this.normalizarSlug(d.slug || d.titulo || '');
     const categoria = d.categoria || this.categoriaSugerida(null, d.tipo || 'evento');
     const carpetaFicha = this._carpetaFicha(d.tipo || 'evento', d.slug);
     this._webOrigen = null;
@@ -5311,38 +5401,50 @@ const Web = {
     const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(d.id || '')}" data-cover-required="${d.tipo === 'historia' ? '0' : '1'}">
       <input type="hidden" id="we-version" value="${this._esc(d.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> Lo esencial</p>
-      <p class="web-intro">Título, descripción y portada. En eventos, la portada es obligatoria; lo demás se puede completar después.</p>
-      ${this._webFormNavHtml([['we-titulo', 'Publicación'], ['we-galeria-seccion', 'Imágenes'], ['we-videos-seccion', 'Vídeo'], ['we-event-details', 'Evento'], ['we-seo-title', 'SEO']])}
+      <p class="web-intro">Título, descripción corta, descripción larga y portada. La meta title se copia del título y la meta description de la descripción corta; puedes cambiarlas cuando quieras.</p>
+      ${this._webFormNavHtml([['we-titulo', 'Publicación'], ['we-event-details', 'Evento'], ['we-seo-title', 'SEO'], ['we-mas-seccion', 'Más opciones']])}
       ${this._pendientesHtml(faltanEvento, 'we')}
-      <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(d.titulo || '')}" required></div>
-      <div class="form-row">
-        <div class="form-group"><label for="we-tipo">Tipo de contenido *</label>
-          <select id="we-tipo" class="form-input" data-change="onWebTipoChange" data-cpass="value">
-            <option value="evento" ${d.tipo !== 'historia' ? 'selected' : ''}>Evento</option>
-            <option value="historia" ${d.tipo === 'historia' ? 'selected' : ''}>Historia / blog</option>
-          </select></div>
-        <div class="form-group"><label for="we-estado">Visibilidad *</label>
-          <select id="we-estado" class="form-input">
-            ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-          </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
-      </div>
-      <details class="web-opciones-basicas">
-        <summary>Cambiar la dirección, la categoría o el resumen</summary>
-        <div class="form-row">
-          <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(d.slug || '')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="${this._esc(d.tipo || 'evento')}"><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título.</p>${this.historialSlugHtml(d.slug_historial)}</div>
-          <div class="form-group"><label for="we-categoria">Categoría</label><input type="text" id="we-categoria" class="form-input" list="we-categorias" value="${this._esc(categoria)}"><datalist id="we-categorias">${CATEGORIAS_PUBLICAS.map(c => `<option value="${c}">`).join('')}</datalist></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group"><label for="we-estado-publico">Estado público</label><input type="text" id="we-estado-publico" class="form-input" value="${this._esc(d.estado_publico || (d.tipo === 'historia' ? 'publicado' : 'programado'))}" placeholder="programado / activo / finalizado"></div>
-          <div class="form-group"><label for="we-extracto">Resumen corto</label><textarea id="we-extracto" class="form-input" rows="2" placeholder="Opcional. Se usa en listados y en Google.">${this._esc(d.extracto || '')}</textarea></div>
-        </div>
-      </details>
+      <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(d.titulo || '')}" data-input="sincronizarTituloSeo" required><p class="web-slug-hint">El título que verá la gente y la base de la meta title.</p></div>
+      <div class="form-group"><label for="we-extracto">Descripción corta</label><textarea id="we-extracto" class="form-input" rows="2" maxlength="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: qué es y a quién va dirigido.">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en la meta description. Ideal: hasta 160 caracteres.</p></div>
       ${this._editorHtml('we-contenido', 'Descripción *', d.contenido_html, '<p>Cuenta la historia, el evento o la novedad...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('we', cover, d.id, 'Obligatoria en eventos.', '', '', { altAuto, requerida: d.tipo !== 'historia' })}
+      <div class="form-group"><label for="we-estado">Visibilidad *</label>
+        <select id="we-estado" class="form-input">
+          ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+        </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
+      <div class="web-auto-datos">
+        <p class="web-auto-titulo">Se rellena solo</p>
+        <ul>
+          <li><span>Dirección web</span><b>/${d.tipo === 'historia' ? 'historias' : 'eventos'}/${this._esc(slugAuto || 'se-genera-al-guardar')}</b></li>
+          <li><span>Meta title</span><b>el título</b></li>
+          <li><span>Meta description</span><b>la descripción corta</b></li>
+          <li><span>Imagen al compartir</span><b>la portada</b></li>
+        </ul>
+      </div>
       ${this._avanzadoIntroHtml()}
       ${this._galeriaSeccionHtml('we', gallery, d.id, [], altAuto, false)}
       ${this._videosSeccionHtml('we', videos, d.id)}
       ${this._extraMediaSeccionHtml('we', documents, (media.icons || []), carpetaFicha, d.id)}
+
+      <details class="detail-collapse" id="we-mas-seccion">
+        <summary>Más opciones</summary>
+        <div class="detail-collapse-body">
+          <p class="web-nota">Nada de esto hace falta para publicar. Abre solo lo que necesites.</p>
+          <details class="web-opciones-basicas">
+            <summary>Dirección, tipo, categoría y estado público</summary>
+            <div class="form-row">
+              <div class="form-group"><label for="we-tipo">Tipo de contenido *</label>
+                <select id="we-tipo" class="form-input" data-change="onWebTipoChange" data-cpass="value">
+                  <option value="evento" ${d.tipo !== 'historia' ? 'selected' : ''}>Evento</option>
+                  <option value="historia" ${d.tipo === 'historia' ? 'selected' : ''}>Historia / blog</option>
+                </select></div>
+              <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(d.slug || '')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="${this._esc(d.tipo || 'evento')}"><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título.</p>${this.historialSlugHtml(d.slug_historial)}</div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="we-categoria">Categoría</label><input type="text" id="we-categoria" class="form-input" list="we-categorias" value="${this._esc(categoria)}"><datalist id="we-categorias">${CATEGORIAS_PUBLICAS.map(c => `<option value="${c}">`).join('')}</datalist></div>
+              <div class="form-group"><label for="we-estado-publico">Estado público</label><input type="text" id="we-estado-publico" class="form-input" value="${this._esc(d.estado_publico || (d.tipo === 'historia' ? 'publicado' : 'programado'))}" placeholder="programado / activo / finalizado"></div>
+            </div>
+          </details>
 
       <details class="detail-collapse" id="we-event-details"${d.tipo === 'historia' ? ' style="display:none"' : ''}><summary>${Icons.calendar} Datos del evento</summary>
         <div class="detail-collapse-body">
@@ -5404,20 +5506,6 @@ const Web = {
         </div>
       </details>
 
-      <details class="detail-collapse" id="we-voluntariado-details"${d.tipo === 'historia' ? ' style="display:none"' : ''}><summary>${Icons.users} Voluntariado</summary>
-        <div class="detail-collapse-body">
-          <div class="form-row">
-            <div class="form-group"><label><input type="checkbox" id="we-req-vol" ${d.requiere_voluntarios ? 'checked' : ''}> Requiere voluntarios</label></div>
-            <div class="form-group"><label for="we-plazas-vol">Plazas de voluntariado</label><input type="number" min="0" step="1" id="we-plazas-vol" class="form-input" value="${d.plazas_voluntarios === '' || d.plazas_voluntarios === undefined || d.plazas_voluntarios === null ? '' : this._esc(d.plazas_voluntarios)}" placeholder="Sin límite"></div>
-            <div class="form-group"><label for="we-estado-vol">Convocatoria</label><select id="we-estado-vol" class="form-input">
-              ${[['abierto', 'Abierta'], ['completo', 'Completa (avisa, no bloquea)'], ['cerrado', 'Cerrada']].map(([v, t]) => `<option value="${v}" ${String(d.estado_voluntariado || 'abierto') === v ? 'selected' : ''}>${t}</option>`).join('')}
-            </select></div>
-          </div>
-          <div class="form-group"><label for="we-notas-vol">Notas internas de voluntariado</label><textarea id="we-notas-vol" class="form-input" rows="2" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc(d.notas_voluntariado || '')}</textarea></div>
-          <p class="web-nota">El estado «privado» mantiene la ficha fuera de la web pública. Estas convocatorias se gestionan en Voluntarios · Eventos. Al cerrar la convocatoria se conserva el historial y se puede reabrir.</p>
-        </div>
-      </details>
-
       <div class="detail-collapse"><div class="detail-collapse-body">
           <h3 class="detail-section-title">${Icons.settings || Icons.fileText} Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
           ${this._fichaPresentacionHtml('we-', this._webFichaForm, false)}
@@ -5441,8 +5529,8 @@ const Web = {
       <div class="detail-collapse"><div class="detail-collapse-body">
           <h3 class="detail-section-title">${Icons.search} SEO <span class="web-slug-hint">(opcional)</span></h3>
           ${this._seoGuiaHtml(d)}
-          <div class="form-group"><label for="we-seo-title">Meta title</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
-          <div class="form-group"><label for="we-seo-desc">Meta description</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Jornada de puertas abiertas para conocer a los animales del refugio.').slice(0, 160))}">${this._esc(seo.metaDescription || '')}</textarea><p class="web-slug-hint">Vacío = extracto. Ideal: 140–160 caracteres.</p></div>
+          <div class="form-group"><label for="we-seo-title">Meta title</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(this.seoTitle(d) || d.titulo || '')}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}" data-auto-texto="${this._esc(d.titulo || '')}"><p class="web-slug-hint">Se copia del título. Si lo cambias a mano, se respeta. Ideal: 50–60 caracteres.</p></div>
+          <div class="form-group"><label for="we-seo-desc">Meta description</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Jornada de puertas abiertas para conocer a los animales del refugio.').slice(0, 160))}" data-auto-texto="${this._esc(d.extracto || '')}">${this._esc(metaInicial)}</textarea><p class="web-slug-hint">Se copia de la descripción corta. Si lo cambias a mano, se respeta. Ideal: 140–160 caracteres.</p></div>
           <details class="detail-collapse detail-collapse-inner"><summary>Avanzado SEO · indexación y visibilidad</summary>
             <div class="detail-collapse-body">
               <p class="web-nota">Déjalo como está salvo que necesites ocultar la ficha de Google o de los listados.</p>
@@ -5455,6 +5543,8 @@ const Web = {
           </details>
         </div>
       </div>
+        </div>
+      </details>
 
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
@@ -5548,13 +5638,12 @@ const Web = {
         registration: { required: checked('we-reg-required'), url: txt('we-reg-url'), label: txt('we-reg-label') },
         sessions: this._leerSesionesEvento()
       },
-      // Convocatoria de voluntariado (solo eventos). El backend conserva los
-      // campos previos si no se envían, pero aquí viajan siempre para que el
-      // formulario sea la fuente de verdad.
-      requiere_voluntarios: tipo === 'evento' ? checked('we-req-vol') : false,
-      plazas_voluntarios: tipo !== 'evento' || txt('we-plazas-vol') === '' ? '' : Number(txt('we-plazas-vol')),
-      estado_voluntariado: tipo === 'evento' ? (txt('we-estado-vol') || 'abierto') : 'abierto',
-      notas_voluntariado: tipo === 'evento' ? txt('we-notas-vol') : ''
+      // Los eventos públicos no tienen convocatoria de voluntariado: eso vive
+      // en las convocatorias privadas de Voluntarios · Eventos.
+      requiere_voluntarios: false,
+      plazas_voluntarios: '',
+      estado_voluntariado: 'abierto',
+      notas_voluntariado: ''
     };
     const ficha = this._leerFichaPresentacion('we-');
     if (ficha) data.ficha = ficha;
@@ -5665,7 +5754,11 @@ const Web = {
     const miembros = Array.isArray(origen.miembros) ? origen.miembros : [];
     const cover = this._coverGrupoFormulario(d, miembros);
     const respaldoGrupo = this._respaldoGrupo(miembros);
+    const tituloAuto = this._tituloGrupo(miembros) || String(d.titulo || origen.nombre || '').trim();
+    const slugAuto = this._slugGrupo(miembros) || this.normalizarSlug(tituloAuto);
+    const fotosMiembros = this._fotosGrupo(miembros);
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
+    const gallerySrcs = this._parseGaleriaTexto(this.mediaTextoGaleria(gallery)).map(g => g.src);
     const icons = Array.isArray(media.icons) ? media.icons : [];
     const videos = Array.isArray(media.videos) ? media.videos : [];
     const documents = Array.isArray(media.documents) ? media.documents : [];
@@ -5693,10 +5786,10 @@ const Web = {
             ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
           </select></div>
         <div class="form-group"><label for="wg-slug">Slug *</label>
-          <input type="text" id="wg-slug" class="form-input" value="${this._esc(d.slug || '')}" placeholder="camada-luna" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal_grupo">
-          <p id="web-slug-hint" class="web-slug-hint"></p>${this.historialSlugHtml(d.slug_historial)}</div>
+          <input type="text" id="wg-slug" class="form-input" value="${this._esc(d.slug || slugAuto || '')}" placeholder="${this._esc(slugAuto || 'nombre-animal-1-nombre-animal-2')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal_grupo">
+          <p id="web-slug-hint" class="web-slug-hint">Se genera solo con los nombres de los animales del grupo.</p>${this.historialSlugHtml(d.slug_historial)}</div>
       </div>
-      <div class="form-group"><label for="wg-titulo">Título público *</label><input type="text" id="wg-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" required></div>
+      <div class="form-group"><label for="wg-titulo">Título público *</label><input type="text" id="wg-titulo" class="form-input" value="${this._esc(d.titulo || tituloAuto || origen.nombre || '')}" data-input="sincronizarTituloSeo" required><p class="web-slug-hint">Por defecto se unen los nombres de los animales del grupo. La meta title se copia de este título.</p></div>
       <div class="form-row">
         <div class="form-group"><label for="wg-categoria">Categoría pública *</label>
           <select id="wg-categoria" class="form-input">
@@ -5711,13 +5804,20 @@ const Web = {
           <p class="web-slug-hint">Automático: se agrega de los estados de los miembros (todos adoptados, alguno reservado, etc.). Elige un valor para fijarlo.</p>
         </div>
       </div>
-      <div class="form-group"><label for="wg-extracto">Extracto</label><textarea id="wg-extracto" class="form-input" rows="2" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea></div>
+      <div class="form-group"><label for="wg-extracto">Descripción corta</label><textarea id="wg-extracto" class="form-input" rows="2" maxlength="160" data-input="sincronizarDescripcionSeo" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas y en la meta description. Ideal: hasta 160 caracteres.</p></div>
       ${this._editorHtml('wg-contenido', 'Descripción pública *', d.contenido_html, '<p>Historia del grupo, cómo son y qué buscan...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('wg', cover, d.id, 'si está vacía se usa la primera foto disponible de los miembros.', respaldoGrupo, 'la primera foto disponible de los miembros')}
       ${this._avanzadoIntroHtml()}
 
       <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
         <div class="detail-collapse-body">
+          <div class="form-group">
+            <label>Fotos de las fichas de los animales del grupo</label>
+            ${fotosMiembros.length
+              ? `<p class="web-slug-hint">Marca las fotos que quieras llevar a la galería del grupo. Después puedes ordenarlas, recortarlas o quitarlas abajo.</p>
+                 <div class="wg-fotos-miembros">${fotosMiembros.map(f => `<label class="wg-foto-miembro"><input type="checkbox" class="wg-foto-miembro-check" data-change="alternarFotoGrupoWeb" data-cpass="el" data-src="${this._esc(f.src)}" data-alt="${this._esc(f.alt || '')}" ${gallerySrcs.indexOf(f.src) !== -1 ? 'checked' : ''}><img src="${this._esc(this.normalizarMediaUrl(f.src, 'galeria') || f.src)}" alt="${this._esc(f.alt || '')}" loading="lazy"><span>${this._esc(f.alt || 'Foto')}</span></label>`).join('')}</div>`
+              : '<p class="web-nota">Los animales del grupo todavía no tienen fotos en sus fichas.</p>'}
+          </div>
           <div class="form-group"><label>Galería (visual)</label><div id="wg-galeria-cards" class="web-media-cards" aria-live="polite"></div></div>
           <div class="form-group"><label for="wg-galeria">Galería (url|alt|pie por línea; alt y pie opcionales)</label><textarea id="wg-galeria" class="form-input" rows="3">${this._esc(this.mediaTextoGaleria(gallery))}</textarea></div>
           <div class="form-group"><label>Vídeos (visual)</label><div id="wg-videos-cards" class="web-media-cards" aria-live="polite"></div></div>
@@ -5799,8 +5899,8 @@ const Web = {
       <div class="detail-collapse"><div class="detail-collapse-body">
           <h3 class="detail-section-title">${Icons.search} SEO <span class="web-slug-hint">(opcional)</span></h3>
           ${this._seoGuiaHtml(d)}
-          <div class="form-group"><label for="wg-seo-title">Meta title</label><input type="text" id="wg-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
-          <div class="form-group"><label for="wg-seo-desc">Meta description</label><textarea id="wg-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Camada Luna, tres cachorros sociables que buscan familia.').slice(0, 160))}">${this._esc(seo.metaDescription || '')}</textarea><p class="web-slug-hint">Vacío = extracto. Ideal: 140–160 caracteres.</p></div>
+          <div class="form-group"><label for="wg-seo-title">Meta title</label><input type="text" id="wg-seo-title" class="form-input" value="${this._esc(this.seoTitle(d) || tituloAuto)}" maxlength="70" placeholder="${this._esc(tituloAuto || 'Título público')}" data-auto-texto="${this._esc(d.titulo || tituloAuto || '')}"><p class="web-slug-hint">Se copia del título del grupo. Si lo cambias a mano, se respeta. Ideal: 50–60 caracteres.</p></div>
+          <div class="form-group"><label for="wg-seo-desc">Meta description</label><textarea id="wg-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Camada Luna, tres cachorros sociables que buscan familia.').slice(0, 160))}" data-auto-texto="${this._esc(d.extracto || '')}">${this._esc((String(seo.metaDescription || '').trim() || String(d.extracto || '').trim()).slice(0, 160))}</textarea><p class="web-slug-hint">Se copia de la descripción corta. Si lo cambias a mano, se respeta. Ideal: 140–160 caracteres.</p></div>
           <details class="detail-collapse detail-collapse-inner"><summary>Avanzado SEO · indexación, visibilidad y orden</summary>
             <div class="detail-collapse-body">
               <p class="web-nota">Déjalo como está salvo que necesites ocultar la ficha de Google o de los listados.</p>
@@ -6331,10 +6431,6 @@ const Web = {
 
   onChangeTipo(valor) {
     const esHistoria = valor === 'historia';
-    const vol = document.getElementById('we-voluntariado-details');
-    if (vol) vol.style.display = esHistoria ? 'none' : '';
-    const navVol = document.querySelector('#form-body .web-form-nav-item[data-arg0="we-voluntariado-details"]');
-    if (navVol) navVol.hidden = esHistoria;
     const ev = document.getElementById('we-event-details');
     if (ev) ev.style.display = esHistoria ? 'none' : '';
     const navEv = document.querySelector('#form-body .web-form-nav-item[data-arg0="we-event-details"]');
@@ -6366,59 +6462,66 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Web;
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   const MARGEN_MENU = 8;
 
-  // Un ancestro con transformación, contención o `content-visibility` fija el
-  // `position: fixed`; hay que descontar su origen para acertar en el viewport.
-  const contenedorFijo = (el) => {
-    let p = el.parentElement;
-    while (p && p !== document.documentElement) {
-      const cs = getComputedStyle(p);
-      if (cs.transform !== 'none' || cs.translate !== 'none' || cs.rotate !== 'none' || cs.scale !== 'none' ||
-          cs.perspective !== 'none' || cs.filter !== 'none' || cs.backdropFilter !== 'none' ||
-          cs.willChange !== 'auto' || cs.contain !== 'none' || cs.contentVisibility !== 'visible' ||
-          cs.containerType !== 'normal') {
-        return p;
-      }
-      p = p.parentElement;
-    }
-    return null;
-  };
-
+  // La lista se mueve a <body> mientras está abierta: así ningún antepasado
+  // con `transform`, `overflow:hidden` o un z-index bajo la recorta o la tapa,
+  // y se mide contra el viewport real en móvil, tablet y escritorio.
   const posicionarMenu = (menu) => {
-    const lista = menu.querySelector('.action-menu-list');
+    const lista = menu._listaPortal || menu.querySelector('.action-menu-list');
     if (!lista) return;
+    if (lista.parentElement !== document.body) {
+      menu._listaPortal = lista;
+      document.body.appendChild(lista);
+    }
+    lista.classList.add('action-menu-list--portal');
     const r = menu.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
     // Medir ya en modo `fixed` para que el ancho no cambie al recolocar.
     lista.style.position = 'fixed';
     lista.style.right = 'auto';
+    lista.style.maxWidth = (vw - MARGEN_MENU * 2) + 'px';
+    lista.style.maxHeight = '';
     lista.style.left = '0px';
     lista.style.top = '0px';
+    lista.style.visibility = 'hidden';
     const ancho = lista.offsetWidth;
-    const alto = lista.offsetHeight;
-    // `clientWidth/Height` descuenta la barra de desplazamiento de Windows.
-    const vw = document.documentElement.clientWidth || window.innerWidth;
-    const vh = document.documentElement.clientHeight || window.innerHeight;
-    // En las tablas el menú se queda dentro de su tarjeta, no sobre el margen.
-    const tarjeta = menu.closest('.web-table-card');
-    const limiteDer = tarjeta ? Math.min(vw, tarjeta.getBoundingClientRect().right) : vw;
-    const maxIzq = Math.max(MARGEN_MENU, limiteDer - ancho - MARGEN_MENU);
-    const izq = Math.min(Math.max(r.left, MARGEN_MENU), maxIzq);
-    let arriba = r.bottom + 4;
-    if (arriba + alto > vh - MARGEN_MENU) {
-      arriba = Math.max(MARGEN_MENU, r.top - alto - 4);
+    const espacioAbajo = vh - r.bottom - 4 - MARGEN_MENU;
+    const espacioArriba = r.top - 4 - MARGEN_MENU;
+    let arriba;
+    if (lista.offsetHeight <= espacioAbajo) {
+      arriba = r.bottom + 4;
+    } else if (lista.offsetHeight <= espacioArriba) {
+      arriba = r.top - lista.offsetHeight - 4;
+    } else if (espacioAbajo >= espacioArriba) {
+      lista.style.maxHeight = Math.max(80, espacioAbajo) + 'px';
+      arriba = r.bottom + 4;
+    } else {
+      lista.style.maxHeight = Math.max(80, espacioArriba) + 'px';
+      arriba = MARGEN_MENU;
     }
-    const base = contenedorFijo(menu);
-    const origen = base ? base.getBoundingClientRect() : { left: 0, top: 0 };
-    lista.style.left = (izq - origen.left) + 'px';
-    lista.style.top = (arriba - origen.top) + 'px';
+    const alto = lista.offsetHeight;
+    if (arriba < MARGEN_MENU) arriba = MARGEN_MENU;
+    if (arriba + alto > vh - MARGEN_MENU) arriba = Math.max(MARGEN_MENU, vh - MARGEN_MENU - alto);
+    const izq = Math.min(Math.max(r.left, MARGEN_MENU), Math.max(MARGEN_MENU, vw - ancho - MARGEN_MENU));
+    lista.style.left = izq + 'px';
+    lista.style.top = arriba + 'px';
+    lista.style.visibility = '';
   };
 
   const limpiarMenu = (menu) => {
-    const lista = menu.querySelector('.action-menu-list');
+    const lista = menu._listaPortal || menu.querySelector('.action-menu-list');
     if (!lista) return;
+    if (lista.parentElement !== menu) {
+      try { menu.appendChild(lista); } catch (e) { /* ignore */ }
+    }
+    lista.classList.remove('action-menu-list--portal');
     lista.style.position = '';
     lista.style.right = '';
     lista.style.left = '';
     lista.style.top = '';
+    lista.style.maxHeight = '';
+    lista.style.maxWidth = '';
+    lista.style.visibility = '';
   };
 
   document.addEventListener('toggle', (e) => {
@@ -6430,10 +6533,13 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.addEventListener('click', (e) => {
     const openMenus = document.querySelectorAll('details.action-menu[open]');
     openMenus.forEach((m) => {
-      const list = m.querySelector('.action-menu-list');
+      const list = m._listaPortal || m.querySelector('.action-menu-list');
       const insideList = !!(list && e.target && list.contains(e.target));
       // Fuera del menú: cierra. Dentro de la lista (botón o enlace): cierra tras la acción.
-      if (!m.contains(e.target) || insideList) m.removeAttribute('open');
+      if (!m.contains(e.target) || insideList) {
+        m.removeAttribute('open');
+        limpiarMenu(m);
+      }
     });
   });
 

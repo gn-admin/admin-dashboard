@@ -20371,23 +20371,14 @@ const Dashboard = {
     const cerrado = this._voluntarioEventoEsCerrado(ev);
     const estadoPublicacion = String(ev.estado_publicacion || 'borrador').toLowerCase();
     const retirado = estadoPublicacion === 'retirado';
-    // La ficha pública (contenido, portada, SEO y publicación) se gestiona en
-    // Web / Contenido. El evento privado se crea aquí sin media ni SEO; esos
-    // datos se piden al convertirlo en público.
-    const esFichaPublica = ['publicado', 'oculto'].indexOf(estadoPublicacion) !== -1;
-    const fichaPublica = esFichaPublica
-      ? `<p class="web-nota vol-notas">Esta ficha ya está en la web. El contenido, la portada, el SEO y la publicación se gestionan en la ficha pública; aquí solo se editan los datos internos de la convocatoria.</p>`
-      : '';
-    const fichaPrivada = !esFichaPublica && ['borrador', 'privado'].indexOf(estadoPublicacion) !== -1
-      ? `<p class="web-nota vol-notas">Este evento es privado: solo se ve en el gestor. Cuando quieras publicarlo, pulsa «Convertir en público»; allí se pedirán el contenido, la media y el SEO.</p>`
-      : '';
+    // Un evento de voluntariado es siempre privado y no se convierte en evento
+    // público: los eventos públicos son otra ficha independiente.
+    const fichaPublica = '';
+    const fichaPrivada = `<p class="web-nota vol-notas">Este evento de voluntariado es siempre privado: solo se ve en el gestor y no se publica en la web. Los eventos públicos se crean aparte en Web · Eventos.</p>`;
     const completo = String(ev.estado_voluntariado || 'abierto').toLowerCase() === 'completo';
     const accionesMenu = [];
     if (puedeEditar) {
       accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar evento</button>`);
-      if (!retirado) {
-        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(id)}">${Icons.eye} ${esFichaPublica ? 'Editar ficha pública' : 'Convertir en público'}</button>`);
-      }
       if (this._voluntarioEventoPuedeInscribir(ev)) {
         accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
       }
