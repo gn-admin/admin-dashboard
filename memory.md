@@ -1689,3 +1689,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Auditoría local:** 105 vistas y 5 roles, 0 avisos, sin peticiones externas; presupuesto de refresco igual (web 2/5).
 - **Caché:** `CACHE_NAME` pasa a `gn-encuestas-v934`. Commits `1d7ae23`, `19b072e`, `ec9ad97` y `ee28250`.
 - **Pendiente:** fase 3 (plantillas/deep-links/alertas push) y fase 4 (deuda funcional) quedan para revisión punto por punto; requieren despliegue manual de `.gs`.
+
+## 2026-12-15 — Fase 3.3: pruebas reales de los avisos push
+
+- **Alcance:** avisos nuevos de adopción/acogida, contrato firmado/devuelto y recordatorio de evento 24 h (`Push.gs`, `Code.gs`). Los `.gs` los subió el responsable del proyecto.
+- **Pruebas locales:** `node --test tests/push-backend.test.js tests/contrato-firma-online-backend.test.js` **42/42**; `npm test` **396/396**. `appendToSheet` marca `_insertado` para no duplicar avisos en reintentos.
+- **Pruebas reales:** con `gn.test.admin@example.test` y un navegador Chrome de prueba se activó un token FCM y se dio de baja correctamente. Con datos nuevos `ZZ TEST`, borrados después, se recibieron «Nuevo caso · Adopción» (`#adopciones-activas?id=...`), «Nuevo caso · Acogida» (`#acogidas-activas?id=...`), «Contrato · Firmado» y «Contrato · Devuelto», con tags y enlaces correctos. `npm run prueba:funcional` pasó completa.
+- **Limpieza:** adopciones, acogidas, familias, animales, contratos y publicaciones de prueba borrados; sin restos `ZZ TEST`/`test_` en los listados. Los avisos reales se enviaron a los dispositivos `admin`/`coordinador` suscritos.
+- **Pendiente:** activar y probar el trigger del recordatorio de evento 24 h. Falta ejecutar `instalarTriggerPushEventos()` (o `instalarTriggersPush()`) y `enviarPushEventosManana()` en Apps Script con un solo dispositivo; el evento `ZZ TEST` preparado es `web_0280dddc-7b63-4172-b0e0-ea3c2e457058` (16/12 con sesión 17/12). Al terminar, borrar el evento y la fila `evento:web_0280dddc-7b63-4172-b0e0-ea3c2e457058` de la hoja `Enviados`.
+- **Commit:** `416bce0` (pruebas y plan); `CartelConfig.gs` quedó fuera.
