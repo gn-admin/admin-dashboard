@@ -1716,4 +1716,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **4.6 · Validaciones:** helpers `_emailValido`, `_telefonoValido` (ventana vacía válida; 6–15 dígitos; admite `+`, espacios, paréntesis, puntos y guiones), `_fechaValida` y duplicados básicos de email en familias y de DNI/email en socios. Aplicado en familias, socios, voluntarios, adopciones, apadrinamientos, donaciones, gastos, recordatorios, pruebas, seguimientos, entregas, cierres/anulaciones/cesiones, notas de fase y contrato PDF.
 - **UI:** estilos `.vol-dni-aviso` en `src/css/styles.css`; `CACHE_NAME` sube a `gn-encuestas-v937`.
 - **Pruebas:** nuevo `tests/voluntarios-fase4.test.js` (6 pruebas) y `.gitignore` con la excepción para versionarlo. `npm test` **409/409**, `node --check` correcto en `dashboard.js`, `dashboard-finanzas.js` y `sw.js`, `git diff --check` limpio. Sin commit ni push.
-- **Pendiente:** subir frontend (`dashboard.js`, `dashboard-finanzas.js`, `styles.css`, `sw.js`) y probar en real 4.4, 4.5 y 4.6; 4.2 sigue dependiendo del Google Form externo y 4.3 requiere copia previa y ventana controlada.
+- **Pendiente:** probar en real 4.4, 4.5 y 4.6 con datos `ZZ TEST`; 4.2 sigue dependiendo del Google Form externo y 4.3 requiere copia previa y ventana controlada.
+
+## 2026-12-15 — Despliegue en producción de Fases 4.4, 4.5 y 4.6 (frontend `v937`)
+
+- **Commit y push:** `e8f8312` a `main` (incluye los 5 commits locales anteriores). Workflow «Deploy a GitHub Pages» run **1008** completado con éxito. `CartelConfig.gs` quedó fuera del commit y sin tocar.
+- **Producción verificada (lectura):** `https://gn-admin.github.io/admin-dashboard/` responde 200; `sw.js` sirve `gn-encuestas-v937`; `dashboard.js`, `dashboard-finanzas.js` y `styles.css` responden 200 y contienen los marcadores nuevos (`_voluntarioPorDniActivo`, `quitarVoluntarioEventoTodas`, `_voluntarioActividadesActivasPorPersona`, `_fechaValida`, `_emailValido`, `vol-dni-aviso`).
+- **Pruebas locales:** `npm test` **409/409**, `node --check` correcto y `git diff --check` limpio. `npm run auditar:local` no se pudo ejecutar porque falta `scripts/auditoria-local-ui.mjs` en este checkout (preexistente).
+- **Bloqueo:** `PROD_URL=https://gn-admin.github.io/admin-dashboard/ npm run prueba:funcional` sale con código 2 («Faltan credenciales.»): `.env` y el entorno no tienen `GN_TUT_EMAIL_ADMIN` ni `GN_TUT_PASS`. No se creó, modificó ni borró ningún dato real. Para continuar hay que definir esas credenciales de prueba en `.env` y repetir la prueba funcional (crea y borra datos `ZZ TEST`).
