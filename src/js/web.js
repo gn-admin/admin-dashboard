@@ -1190,14 +1190,20 @@ const Web = {
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
     await this.cargarEsencial();
     this._cargando = false;
+    const soloWeb = this._soloAnimalesWeb();
+    // Grupos y eventos se piden solo si la pestaña abierta los necesita; en
+    // Animales quedan pendientes (contadores con puntos suspensivos) hasta que
+    // se cambia de pestaña. Así el gestor hace 2 lecturas al entrar, no 4.
+    this._pendienteSecundario = !soloWeb && !this._secundarioCargado;
     this._renderPantalla();
     if (!this.error) this._cacheGuardar();
-    if (!this._soloAnimalesWeb()) this._cargarEstadoDeploy();
-    // Grupos y eventos llegan después: se refrescan las zonas, sin repintar la
-    // página ni perder el foco del buscador.
+    if (!soloWeb) this._cargarEstadoDeploy();
     if (!this.error) {
-      if (this._soloAnimalesWeb()) {
+      if (soloWeb) {
         this._secundarioCargado = true;
+        this._pendienteSecundario = false;
+        this._errorSecundario = '';
+      } else if (this.tab === 'animal') {
         this._errorSecundario = '';
       } else {
         this.cargarSecundario().then((ok) => {
@@ -1252,10 +1258,12 @@ const Web = {
       this.eventos = [];
       this.grupos = [];
       this._secundarioCargado = true;
+      this._pendienteSecundario = false;
       this._errorSecundario = '';
       return Promise.resolve(true);
     }
     if (this._secundarioP) return this._secundarioP;
+    this._pendienteSecundario = true;
     const token = this._req;
     const p = Promise.all([
       API.getWebEventos(),
@@ -1265,10 +1273,14 @@ const Web = {
       this.eventos = eventos.data || [];
       this.grupos = (grupos && grupos.data) ? grupos.data : (Array.isArray(grupos) ? grupos : []);
       this._secundarioCargado = true;
+      this._pendienteSecundario = false;
       this._errorSecundario = '';
       return true;
     }).catch((err) => {
-      if (token === this._req) this._errorSecundario = this._errTexto(err);
+      if (token === this._req) {
+        this._errorSecundario = this._errTexto(err);
+        this._pendienteSecundario = false;
+      }
       return false;
     });
     this._secundarioP = p;
@@ -1309,11 +1321,14 @@ const Web = {
     this.error = '';
     this._req += 1;
     const solo = this._soloAnimalesWeb();
+    // El refresco pide grupos y eventos solo si su pestaña está abierta: en
+    // Animales son dos lecturas que no se ven.
+    const conSecundario = !solo && this.tab !== 'animal';
     const [resumen, animales, eventos, grupos] = await Promise.allSettled([
       API.getWebResumen(),
       API.getWebAnimales(this._paramsAnimales(1)),
-      solo ? Promise.resolve({ data: [] }) : API.getWebEventos(),
-      solo ? Promise.resolve({ data: [] }) : (typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] }))
+      conSecundario ? API.getWebEventos() : Promise.resolve({ data: [] }),
+      conSecundario ? (typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })) : Promise.resolve({ data: [] })
     ]);
     if (resumen.status === 'fulfilled') this.resumen = resumen.value.data || null;
     if (animales.status === 'fulfilled') {
@@ -1321,15 +1336,16 @@ const Web = {
       this.paginacionAnimales = animales.value.pagination || Object.assign({}, this.paginacionAnimales, { page: 1, total: this.animales.length, totalPages: 1 });
       this._filtroServidor = !!(animales.value && animales.value.filtro_con_publicacion === '1');
     }
-    if (eventos.status === 'fulfilled') this.eventos = eventos.value.data || [];
-    if (grupos.status === 'fulfilled') {
+    if (conSecundario && eventos.status === 'fulfilled') this.eventos = eventos.value.data || [];
+    if (conSecundario && grupos.status === 'fulfilled') {
       const g = grupos.value;
       this.grupos = (g && g.data) ? g.data : (Array.isArray(g) ? g : []);
     }
-    const fallos = (solo ? [resumen, animales] : [resumen, animales, eventos, grupos]).filter(r => r.status === 'rejected');
+    const lecturas = conSecundario ? [resumen, animales, eventos, grupos] : [resumen, animales];
+    const fallos = lecturas.filter(r => r.status === 'rejected');
     // Sin datos previos el error se pinta; con datos se conservan las filas y
     // solo se avisa, para no vaciar la pantalla tras guardar.
-    const totalLecturas = solo ? 2 : 4;
+    const totalLecturas = lecturas.length;
     if (fallos.length === totalLecturas && !this._cargado) {
       this.error = this._errTexto(fallos[0].reason);
       this.animales = [];
@@ -1340,8 +1356,9 @@ const Web = {
     } else {
       this._cargado = true;
     }
-    this._secundarioCargado = solo ? true : (eventos.status === 'fulfilled' && grupos.status === 'fulfilled');
-    this._errorSecundario = solo || this._secundarioCargado ? '' : 'No se pudieron cargar los grupos o los eventos.';
+    this._secundarioCargado = solo ? true : (conSecundario ? (eventos.status === 'fulfilled' && grupos.status === 'fulfilled') : this._secundarioCargado);
+    this._pendienteSecundario = !solo && !this._secundarioCargado;
+    this._errorSecundario = !solo && conSecundario && !this._secundarioCargado ? 'No se pudieron cargar los grupos o los eventos.' : '';
     this.candidatos = null;
     this._candidatosCargados = false;
     this._seleccion = [];
@@ -1476,6 +1493,11 @@ const Web = {
       : this._contadoresTab();
     const filtrosActivos = this._filtrosActivosHtml();
     const soloAnimales = this._soloAnimalesWeb();
+    // Grupos y eventos se piden al abrir su pestaña: hasta entonces el
+    // contador muestra puntos suspensivos, no un 0 que parezca vacío.
+    const secundarioPendiente = !soloAnimales && this._pendienteSecundario;
+    const cuentaSec = (n) => secundarioPendiente ? '…' : n;
+    const srSec = (n) => secundarioPendiente ? ', sin cargar' : `, ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`;
     const accionPrincipal = soloAnimales || this.tab === 'animal'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionWeb">${Icons.plus} Publicar animal</button>`
       : (this.tab === 'grupo'
@@ -1508,8 +1530,8 @@ const Web = {
       ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
         <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">, ${c.animal.total} ${c.animal.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
-        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${c.grupo.total}</span><span class="sr-only">, ${c.grupo.total} ${c.grupo.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
-        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento" title="Eventos e historias"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos<span class="sr-only"> e historias</span></span><span class="web-tab-count" aria-hidden="true">${c.evento.total}</span><span class="sr-only">, ${c.evento.total} ${c.evento.total === 1 ? 'publicación' : 'publicaciones'}</span></button>`}
+        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.grupo.total)}</span><span class="sr-only">${srSec(c.grupo.total)}</span></button>
+        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento" title="Eventos e historias"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos<span class="sr-only"> e historias</span></span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>`}
       </div>
       <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab}">
       <div class="web-filter-panel">
@@ -1733,6 +1755,16 @@ const Web = {
     </div>`;
   },
 
+  /** Grupos y eventos se piden al abrir su pestaña: hasta que llegan, esqueleto. */
+  _cargandoTablaSecundario() {
+    const que = this.tab === 'grupo' ? 'los grupos' : 'los eventos';
+    return `<div class="card web-table-card" aria-busy="true">
+      <div class="web-lista-cargando" role="status" aria-label="Cargando ${que}">
+        ${Array.from({ length: 4 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}
+      </div>
+    </div>`;
+  },
+
   // ==================== SELECCIÓN MÚLTIPLE ====================
 
   _claveSel(tipo, id) {
@@ -1888,6 +1920,9 @@ const Web = {
   _tabla() {
     const q = this._normalizarTexto(this._filtros.q).trim();
     const coincide = (texto) => !q || this._normalizarTexto(texto).includes(q);
+    if (this.tab !== 'animal' && this._pendienteSecundario && !this._errorSecundario) {
+      return this._cargandoTablaSecundario();
+    }
     if (this.tab !== 'animal' && this._errorSecundario) {
       const lista = this.tab === 'grupo' ? (this.grupos || []) : (this.eventos || []);
       if (!lista.length) return this._errorTabla();
@@ -2544,15 +2579,16 @@ const Web = {
 
   _actualizarContadoresTabs() {
     const c = this._contadoresTab();
+    const pendiente = !this._soloAnimalesWeb() && !!this._pendienteSecundario;
     const mapa = { animal: c.animal.total, grupo: c.grupo.total, evento: c.evento.total };
     Object.keys(mapa).forEach((k) => {
       const btn = document.getElementById('web-tab-' + k);
       if (!btn) return;
-      const total = mapa[k];
+      const total = pendiente && k !== 'animal' ? '…' : mapa[k];
       const count = btn.querySelector('.web-tab-count');
       if (count) count.textContent = total;
       const sr = btn.querySelector('.sr-only');
-      if (sr) sr.textContent = `, ${total} ${total === 1 ? 'publicación' : 'publicaciones'}`;
+      if (sr) sr.textContent = total === '…' ? ', sin cargar' : `, ${total} ${total === 1 ? 'publicación' : 'publicaciones'}`;
     });
   },
 
@@ -2905,8 +2941,8 @@ const Web = {
       const id = s.slice(i + 1);
       let existe = false;
       if (tipo === 'animal') existe = (this.animales || []).some(a => String(a.animal_id) === id);
-      else if (tipo === 'grupo') existe = (this.grupos || []).some(g => String(g.grupo_id) === id);
-      else if (tipo === 'evento') existe = (this.eventos || []).some(e => String(e.id) === id);
+      else if (tipo === 'grupo') existe = this._pendienteSecundario || (this.grupos || []).some(g => String(g.grupo_id) === id);
+      else if (tipo === 'evento') existe = this._pendienteSecundario || (this.eventos || []).some(e => String(e.id) === id);
       if (existe) out.push(s);
     });
     return out;

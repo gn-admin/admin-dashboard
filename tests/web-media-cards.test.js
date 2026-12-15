@@ -458,3 +458,47 @@ describe('Web: delegaciones de media en DashboardWeb', () => {
     });
   });
 });
+
+
+describe('Web: grupos y eventos bajo demanda', () => {
+  it('la pestaña secundaria muestra esqueleto mientras no se ha pedido', () => {
+    const ctx = Object.assign({}, Web, {
+      tab: 'grupo',
+      _pendienteSecundario: true,
+      _secundarioCargado: false,
+      grupos: []
+    });
+    const html = ctx._tabla();
+    assert.match(html, /aria-busy="true"/);
+    assert.match(html, /Cargando los grupos/);
+    assert.ok(!/No hay grupos de adopci/.test(html), 'no debe anunciar vacío antes de cargar');
+  });
+
+  it('al abrir la pestaña se piden eventos y grupos una sola vez', async () => {
+    const prevApi = global.API;
+    let eventos = 0;
+    let grupos = 0;
+    global.API = {
+      getWebEventos: async () => { eventos += 1; return { data: [] }; },
+      getWebGrupos: async () => { grupos += 1; return { data: [] }; }
+    };
+    const ctx = Object.assign({}, Web, {
+      _secundarioP: null,
+      _secundarioCargado: false,
+      _pendienteSecundario: true,
+      _req: 1,
+      tab: 'grupo'
+    });
+    try {
+      const [a, b] = await Promise.all([ctx.cargarSecundario(), ctx.cargarSecundario()]);
+      assert.equal(a, true);
+      assert.equal(b, true);
+      assert.equal(eventos, 1);
+      assert.equal(grupos, 1);
+      assert.equal(ctx._secundarioCargado, true);
+      assert.equal(ctx._pendienteSecundario, false);
+    } finally {
+      if (prevApi === undefined) delete global.API; else global.API = prevApi;
+    }
+  });
+});
