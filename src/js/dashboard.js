@@ -2591,7 +2591,7 @@ const Dashboard = {
       const thumb = isVideo ? '' : (guardada ? this._mediaDriveSrc(guardada, 'w320') : this._driveThumb(f.file_id, 'w320'));
       const nombre = f.nombre || ((isVideo ? 'Vídeo' : 'Foto') + ' ' + (i + 1));
       return `<button type="button" class="galeria-thumb ${i === idx ? 'is-active' : ''}" data-action="_galeriaIr" data-arg0="${id}" data-arg1="${i}" aria-label="Ver ${isVideo ? 'vídeo' : 'foto'} ${i + 1}: ${this._esc(nombre)}"${i === idx ? ' aria-current="true"' : ''}>
-        ${isVideo ? `<span class="galeria-thumb-video" aria-hidden="true">${Icons.video}<span>Vídeo</span></span>` : `<img src="${this._esc(thumb || this._fotoPlaceholder())}" alt="" loading="lazy" decoding="async">`}
+        ${isVideo ? `<span class="galeria-thumb-video" aria-hidden="true">${Icons.video}<span>Vídeo</span></span>` : `<img src="${this._esc(thumb || this._fotoPlaceholder())}" alt="" decoding="async">`}
         <span class="galeria-thumb-index" aria-hidden="true">${i + 1}</span>
       </button>`;
     }).join('');
@@ -9010,7 +9010,7 @@ const Dashboard = {
     // El buscador filtra sobre las tarjetas ya pintadas. No se aplica al
     // construir el HTML: así cambiar o vaciar la búsqueda siempre puede
     // recuperar las tarjetas que el filtro anterior había ocultado.
-    const inputBusqueda = el.querySelector('.search-box input');
+    const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterAnimales(inputBusqueda);
     const detallesFiltros = el.querySelector('.animal-filter-details');
     if (detallesFiltros) {
@@ -18662,7 +18662,7 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
-    const inputBusqueda = el.querySelector('.search-box input');
+    const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterSocios(inputBusqueda);
   },
 
@@ -19296,7 +19296,7 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
-    const inputBusqueda = el.querySelector('.search-box input');
+    const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
 
@@ -19398,7 +19398,7 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
-    const inputBusqueda = el.querySelector('.search-box input');
+    const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
 
@@ -20286,7 +20286,7 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
-    const inputBusqueda = el.querySelector('.search-box input');
+    const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
 

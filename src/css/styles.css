@@ -20014,3 +20014,16 @@ html[data-theme="dark"] .web-tab.active .web-tab-icon { color: #fff !important; 
   .contrato-papel-acciones { width: 100%; }
   .contrato-papel-acciones .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* Clases de interfaz usadas en plantillas JS */
+.galeria-head-copy { min-width: 0; }
+.galeria-dropzone--compact { padding: 8px; }
+.galeria-preview { display: grid; gap: 8px; }
+.galeria-crop { display: grid; gap: 12px; }
+.vol-skel-hero, .vol-skel-next, .vol-skel-steps, .vol-skel-grid { opacity: .6; }
+.animal-filter-empty { padding: 24px 12px; text-align: center; }
+.animal-web-card { display: grid; gap: 8px; }
+.btn-secondary { background: var(--gray-100, #f3f4f6); color: var(--gray-800, #1f2937); }
+.ficha-familia, .ficha-socio { display: grid; gap: 8px; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.web-filter--search { display: flex; gap: 8px; align-items: center; }
