@@ -1621,3 +1621,12 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Se omite** si falta el `.gs` (no versionado), igual que `roles-auth.test.js`; en CI se salta y no bloquea el despliegue.
 - **Comprobado:** 6 pruebas en verde. Al quitar `origen: webOrigenPublico(o)` del compositor, 5 fallan; al reponerlo, 6 en verde. `npm test` sigue con los 49 fallos de base de este equipo.
 - **Límite:** el test vigila el código local, no la versión desplegada. La deriva del despliegue se comprueba a mano contra `endpoint=publicaciones` y `endpoint=publicacion`.
+
+## 2026-12-15 — Revisión general de pantallas y avisos de espera (v911)
+
+- **Prueba general:** `npm run auditar:ui` contra producción con los roles admin y consulta: 13 rutas × escritorio/tablet/móvil, sin desbordes, sin controles pequeños y sin errores de consola.
+- **Flujo real con datos de prueba:** animal «ZZ PRUEBA UI …» creado por API, visible en el listado, ficha abierta, edición por el asistente (pasos 1-3) y guardado desde la UI; la descripción llegó a la hoja. El animal de prueba se borró al terminar (no quedan datos de prueba).
+- **Arreglo 1 · espera larga:** `API._cargaVigilarEspera` cambia la nota del overlay a los 8 s («Está tardando más de lo normal…») y a los 20 s («…puede llegar a 45 segundos»). Así una escritura lenta no parece colgada. No toca el modo progreso.
+- **Arreglo 2 · tarjeta web de la ficha:** el marcador de «estado de la publicación web» mostraba una tarjeta vacía; ahora dice «Comprobando el estado de la publicación web…» con `role="status"`.
+- **Comprobado:** «Guardando…» aparece de 0,3 a 3,9 s con el guardado real; la nota cambia a 9 s y a 21 s y se restablece al cerrar; 49 fallos de base de `npm test`, sin cambios.
+- **Pendiente:** subir el `.gs` (`WebPublicaciones.gs`) para que el canal envíe `animal.origen`.

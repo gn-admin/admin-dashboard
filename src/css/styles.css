@@ -18212,6 +18212,12 @@ html[data-theme="dark"] .ficha-cargando-card { background: var(--surface); }
 .vol-skel-icon { box-shadow: none; }
 .vol-skel-copy { flex: 1 1 auto; width: 100%; }
 .vol-skel-next-copy { width: 100%; }
+.vol-skel-next-texto {
+  margin: 0 0 8px;
+  font-size: .86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
 .vol-skel-actions { flex: 0 0 auto; }
 .vol-skel-actions .skeleton-chip { width: 96px; }
 .vol-skel-step-line { display: block; width: 68%; height: 9px; margin: 0; }

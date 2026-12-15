@@ -103,7 +103,7 @@ const API = {
   // Pantalla de carga compartida (#loading). Apps Script tarda 2-6 s en cada
   // escritura: aparece pasados 300 ms (lo rápido no parpadea) y se mantiene al
   // menos 420 ms para que se lea. No crea un overlay propio.
-  _carga: { pendientes: 0, timer: null, hideTimer: null, visibleDesde: 0 },
+  _carga: { pendientes: 0, timer: null, hideTimer: null, visibleDesde: 0, lentos: [] },
 
   _cargaTexto(endpoint) {
     const ep = String(endpoint || '');
@@ -130,6 +130,46 @@ const API = {
     aviso.setAttribute('aria-label', texto);
   },
 
+  /** Nota de la espera. Solo cambia el aviso, nunca el título de la acción. */
+  _cargaNota(aviso, texto) {
+    const nota = aviso.querySelector('.loading-aviso');
+    if (!nota || !texto) return;
+    nota.textContent = texto;
+    nota.hidden = false;
+  },
+
+  /**
+   * Avisa cuando la espera se alarga. Apps Script tarda 2-6 s de normal y hasta
+   * 45 s con hojas grandes: sin este aviso la pantalla parece colgada y la
+   * gente cierra o reintenta. No es un error, así que se dice con calma.
+   */
+  _cargaVigilarEspera(aviso) {
+    // En modo progreso la nota la escribe quien abre la barra (copias, subidas).
+    if (aviso.classList.contains('is-progress')) return;
+    this._cargaLentos();
+    const normal = 'Puede tardar unos segundos. No cierres esta pestaña.';
+    const t1 = setTimeout(() => {
+      if (!aviso.classList.contains('active')) return;
+      this._cargaNota(aviso, 'Está tardando más de lo normal. Sigue en marcha; no cierres la pestaña ni pulses otra vez.');
+    }, 8000);
+    const t2 = setTimeout(() => {
+      if (!aviso.classList.contains('active')) return;
+      this._cargaNota(aviso, 'Sigue trabajando. El servidor tarda más con hojas grandes; puede llegar a 45 segundos.');
+    }, 20000);
+    this._carga.lentos = [t1, t2];
+    this._carga.notaNormal = normal;
+  },
+
+  /** Cancela los avisos de espera larga y deja la nota por defecto. */
+  _cargaLentos() {
+    (this._carga.lentos || []).forEach(t => clearTimeout(t));
+    this._carga.lentos = [];
+    if (typeof document === 'undefined') return;
+    const aviso = document.getElementById('loading');
+    if (!aviso) return;
+    this._cargaNota(aviso, this._carga.notaNormal || 'Puede tardar unos segundos. No cierres esta pestaña.');
+  },
+
   _cargaLimpiar(aviso) {
     const titulo = aviso.querySelector('.loading-texto');
     const nota = aviso.querySelector('.loading-aviso');
@@ -152,6 +192,7 @@ const API = {
       if (!aviso.classList.contains('active')) this._carga.visibleDesde = Date.now();
       this._cargaPintar(aviso, texto);
       aviso.classList.add('active');
+      this._cargaVigilarEspera(aviso);
     }, 300);
   },
 
@@ -159,6 +200,7 @@ const API = {
     this._carga.pendientes = Math.max(0, this._carga.pendientes - 1);
     if (this._carga.pendientes > 0) return;
     clearTimeout(this._carga.timer);
+    this._cargaLentos();
     if (typeof document === 'undefined') return;
     const aviso = document.getElementById('loading');
     if (!aviso) return;

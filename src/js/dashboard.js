@@ -10388,11 +10388,13 @@ const Dashboard = {
    */
   _webEstadoSkeletonHtml() {
     // Marcador compacto: el estado web es secundario y no debe empujar la
-    // ficha hacia abajo mientras el canal responde.
-    return `<div class="vol-next vol-next--muted vol-skel-next animal-web-skeleton" aria-hidden="true">
-      <span class="vol-next-icon vol-skel-icon"></span>
+    // ficha hacia abajo mientras el canal responde. Lleva texto visible para
+    // que la tarjeta no parezca vacía ni rota mientras llega el dato.
+    return `<div class="vol-next vol-next--muted vol-skel-next animal-web-skeleton" role="status">
+      <span class="vol-next-icon vol-skel-icon" aria-hidden="true"></span>
       <div class="vol-next-copy vol-skel-next-copy">
-        <div class="skeleton-line skeleton-line--medium"></div>
+        <p class="vol-skel-next-texto">Comprobando el estado de la publicación web…</p>
+        <div class="skeleton-line skeleton-line--medium" aria-hidden="true"></div>
       </div>
     </div>`;
   },
