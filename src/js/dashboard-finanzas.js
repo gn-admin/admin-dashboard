@@ -107,12 +107,16 @@ async saveDonacion(e) {
   if (!finGuardar) return;
   const donante = document.getElementById('dn-donante').value.trim();
   const importe = document.getElementById('dn-importe').value.trim().replace(',', '.');
-  if (!donante || isNaN(parseFloat(importe))) { this.showSnackbar('Completa donante e importe válido', 'warning'); finGuardar(); return; }
+  const importeNum = Number(importe);
+  const fecha = (document.getElementById('dn-fecha').value || '').trim() || this._hoyInput();
+  if (!donante || !isFinite(importeNum) || importeNum <= 0 || !this._fechaValida(fecha)) {
+    this.showSnackbar('Completa donante, importe mayor que 0 y fecha válida', 'warning'); finGuardar(); return;
+  }
   const row = {
     id: 'don_' + Date.now().toString(36),
     donante,
     importe,
-    fecha: document.getElementById('dn-fecha').value || new Date().toISOString(),
+    fecha,
     notas: document.getElementById('dn-notas').value.trim()
   };
   this.donaciones.push(row);

@@ -16503,6 +16503,18 @@ html[data-theme="dark"] .personas-avatar {
   color: var(--ui-muted, var(--gray-500));
 }
 .personas-form-hint { margin: 4px 0 0; font-size: .75rem; color: var(--gray-500); line-height: 1.4; }
+.vol-dni-aviso {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--warning);
+  border-left: 3px solid var(--warning);
+  border-radius: 8px;
+  background: var(--warning-light);
+  color: var(--warning-text, #7a4f00);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.vol-dni-aviso[hidden] { display: none; }
 
 /* Estado vacío con icono, explicación y acción: no deja al usuario mirando
    una tabla en blanco sin saber qué hacer. */

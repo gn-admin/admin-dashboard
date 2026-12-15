@@ -1899,6 +1899,7 @@ const Dashboard = {
       return;
     }
     const fecha = (document.getElementById('ep-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de la nota no es válida', 'warning'); finGuardar(); return; }
     const nota = (document.getElementById('ep-nota')?.value || '').trim();
     const ok = await this.setEstado(responseId, 'en_proceso', surveyId);
     if (!ok) { finGuardar(); return; }
@@ -5045,6 +5046,33 @@ const Dashboard = {
     return '';
   },
 
+  _emailNorm(v) { return String(v || '').trim().toLowerCase(); },
+
+  _emailValido(v) {
+    const s = String(v || '').trim();
+    return !!s && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+  },
+
+  _telefonoDigitos(v) { return String(v || '').replace(/\D/g, ''); },
+
+  _telefonoValido(v) {
+    const s = String(v || '').trim();
+    if (!s) return true;
+    if (!/^[+\d\s().-]+$/.test(s)) return false;
+    const d = this._telefonoDigitos(s);
+    return d.length >= 6 && d.length <= 15;
+  },
+
+  _fechaValida(v) {
+    const dia = this._fechaDia(v);
+    const m = String(dia || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return false;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+  },
+
+  _dniNormalizado(v) { return String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); },
+
   _esHoy(v) {
     const dia = this._fechaDia(v);
     return !!dia && dia === this._fechaDia(new Date());
@@ -5443,7 +5471,7 @@ const Dashboard = {
     const titulo = document.getElementById('rc-titulo').value.trim();
     const fecha = document.getElementById('rc-fecha').value;
     const notas = document.getElementById('rc-nota').value.trim();
-    if (!titulo || !fecha) { this.showSnackbar('Completa título y fecha', 'warning'); finGuardar(); return; }
+    if (!titulo || !this._fechaValida(fecha)) { this.showSnackbar('Completa título y fecha válida', 'warning'); finGuardar(); return; }
     const idInput = document.getElementById('rc-id');
     const id = idInput ? idInput.value : '';
     if (id) {
@@ -8547,6 +8575,9 @@ const Dashboard = {
       fecha_inicio: document.getElementById('ap-inicio').value || (p ? p.fecha_inicio : this._hoyInput()),
       notas: document.getElementById('ap-notas').value.trim()
     };
+    if (pmail && !this._emailValido(pmail)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
+    if (!this._telefonoValido(ptel)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    if (!this._fechaValida(datos.fecha_inicio)) { this.showSnackbar('La fecha de inicio no es válida', 'warning'); finGuardar(); return; }
     if (p) {
       Object.assign(p, this._apdAplicarEdicion(p, datos));
       this.saveLocal();
@@ -8798,7 +8829,11 @@ const Dashboard = {
     if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
     const concepto = document.getElementById('gs-concepto').value.trim();
     const importe = document.getElementById('gs-importe').value.trim().replace(',', '.');
-    if (!concepto || isNaN(parseFloat(importe))) { this.showSnackbar('Completa concepto e importe válido', 'warning'); finGuardar(); return; }
+    const importeNum = Number(importe);
+    const fecha = (document.getElementById('gs-fecha').value || '').trim() || this._hoyInput();
+    if (!concepto || !isFinite(importeNum) || importeNum <= 0 || !this._fechaValida(fecha)) {
+      this.showSnackbar('Completa concepto, importe mayor que 0 y fecha válida', 'warning'); finGuardar(); return;
+    }
     let justificante = null;
     const factInput = document.getElementById('gs-factura');
     if (factInput && factInput.files && factInput.files[0]) {
@@ -8809,7 +8844,7 @@ const Dashboard = {
       id: 'gst_' + Date.now().toString(36),
       animal_id: a.id,
       animal: a.nombre,
-      fecha: document.getElementById('gs-fecha').value || new Date().toISOString(),
+      fecha,
       concepto,
       importe,
       ...(justificante ? { factura_file_id: justificante.fileId, factura_url: justificante.url, factura_nombre: factInput.files[0].name || '' } : {})
@@ -13338,6 +13373,12 @@ const Dashboard = {
       capacidad: existing ? (existing.capacidad || 'Libre') : 'Libre',
       animales_actuales: existing ? (existing.animales_actuales || 0) : 0
     };
+    if (!data.nombre || !data.ubicacion) { this.showSnackbar('Nombre y ubicación son obligatorios', 'warning'); finGuardar(); return; }
+    if (!this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
+    if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    const emailNorm = this._emailNorm(data.email);
+    const dupFam = (this.familias || []).find(f => f && String(f.id) !== String(isEdit ? id : '') && this._emailNorm(f.email) === emailNorm);
+    if (dupFam) { this.showSnackbar('Ya existe una familia con ese email: ' + (dupFam.nombre || 'sin nombre') + '. Revisa su ficha antes de crear otra.', 'warning'); finGuardar(); return; }
     try {
       if (isEdit) {
         const res = await API.updateFamilia(id, data);
@@ -14009,7 +14050,7 @@ const Dashboard = {
     if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
     if (this._acogidaCerrada(c)) { this.showSnackbar('Este caso ya está cerrado', 'warning'); finGuardar(); return; }
     const fechaEntrega = (document.getElementById('ac-activar-fecha')?.value || '').trim();
-    if (!fechaEntrega) { this.showSnackbar('Indica la fecha de entrega', 'warning'); finGuardar(); return; }
+    if (!this._fechaValida(fechaEntrega)) { this.showSnackbar('Indica una fecha de entrega válida', 'warning'); finGuardar(); return; }
     const guardado = this._contratoAcogidaDe(c.id);
     const snapshot = guardado ? this._contratoAcogidaSnapshot(guardado) : null;
     if (!snapshot) { this.showSnackbar('Falta el contrato de acogida guardado', 'warning'); finGuardar(); return; }
@@ -14120,6 +14161,8 @@ const Dashboard = {
     const fase = document.getElementById('sga-fase')?.value || 'seguimiento';
     const resultado = (document.getElementById('sga-resultado')?.value || '').trim();
     const notas = (document.getElementById('sga-notas')?.value || '').trim();
+    const fecha = (document.getElementById('sga-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del seguimiento no es válida', 'warning'); finGuardar(); return; }
     const row = {
       id: 'seg_' + Date.now().toString(36),
       tipo: 'acogida',
@@ -14127,7 +14170,7 @@ const Dashboard = {
       acogida_id: c.id,
       animal: c.animal || '',
       familia: c.familia || '',
-      fecha: document.getElementById('sga-fecha')?.value || new Date().toISOString().slice(0, 10),
+      fecha,
       fase: fase,
       resultado: resultado,
       nota: resultado,
@@ -14182,6 +14225,7 @@ const Dashboard = {
       this.showSnackbar('Indica el motivo de la anulación', 'warning'); finGuardar(); return;
     }
     const fecha = (document.getElementById('ac-cerrar-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de cierre no es válida', 'warning'); finGuardar(); return; }
     const busyKey = 'cerrar-acogida:' + id;
     if (!this._busyStart(busyKey)) { finGuardar(); return; }
     this.showLoading();
@@ -15098,6 +15142,9 @@ const Dashboard = {
       fecha: (document.getElementById('ad-fecha')?.value || '').trim() || this._hoyInput(),
       animal_id: document.getElementById('ad-animal-id').value
     };
+    if (data.email && !this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
+    if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    if (!this._fechaValida(data.fecha)) { this.showSnackbar('La fecha de inicio no es válida', 'warning'); finGuardar(); return; }
     // Si el id se perdió al editar el nombre, intenta recuperarlo por el nombre,
     // pero solo cuando hay una única coincidencia; si no, avisa y lo deja vacío.
     if (isEdit && !String(data.animal_id || '').trim() && String(data.animal || '').trim()) {
@@ -15613,6 +15660,7 @@ const Dashboard = {
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { finGuardar(); this.showSnackbar('Caso no encontrado', 'warning'); return; }
     const fecha = (document.getElementById('hf-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de la nota no es válida', 'warning'); finGuardar(); return; }
     const nota = (document.getElementById('hf-nota')?.value || '').trim();
     await this._registrarHistorialFase({ adopcion_id: p.id, fase: p.fase || '', accion: 'nota', nota, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: p.fase || '', fase_destino: p.fase || '' });
     this.saveLocal();
@@ -16408,7 +16456,7 @@ const Dashboard = {
     if (!p) { this.showSnackbar('Caso no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
     if (p.desenlace) { this.showSnackbar('El caso está cerrado; no se puede editar la entrega.', 'warning'); finGuardar(); return; }
     const fecha = (document.getElementById('en-fecha').value || '').trim();
-    if (!fecha) { this.showSnackbar('Indica la fecha de entrega', 'warning'); finGuardar(); return; }
+    if (!this._fechaValida(fecha)) { this.showSnackbar('Indica una fecha de entrega válida', 'warning'); finGuardar(); return; }
     const marcas = {};
     this._entregaChecklist().forEach(it => {
       const el = document.getElementById('en-chk-' + it.id);
@@ -16494,12 +16542,14 @@ const Dashboard = {
       if (el && el.checked) marcas[it.id] = true;
     });
     const resultado = document.getElementById('pb-resultado').value;
+    const fecha = document.getElementById('pb-fecha').value || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de la prueba no es válida', 'warning'); finGuardar(); return; }
     const row = {
       id: 'seg_' + Date.now().toString(36),
       adopcion_id: p.id,
       adoptante: p.adoptante || '',
       animal: p.animal || '',
-      fecha: document.getElementById('pb-fecha').value || new Date().toISOString().slice(0, 10),
+      fecha,
       tipo: 'Prueba',
       resultado,
       checklist: JSON.stringify(marcas),
@@ -16799,6 +16849,7 @@ const Dashboard = {
       const prevFase = p.fase;
       const newFase = fases[idx + 1];
       const fecha = (document.getElementById('af-fecha')?.value || '').trim() || this._hoyInput();
+      if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del avance no es válida', 'warning'); finGuardar(); return; }
       const nota = (document.getElementById('af-nota')?.value || '').trim();
       const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
       const destino = (document.querySelector('input[name="af-destino-contrato"]:checked') || {}).value || '';
@@ -16883,6 +16934,7 @@ const Dashboard = {
       const prevFase = p.fase;
       const prev = fases[idx - 1];
       const fecha = (document.getElementById('rf-fecha')?.value || '').trim() || this._hoyInput();
+      if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del retroceso no es válida', 'warning'); finGuardar(); return; }
       const nota = (document.getElementById('rf-nota')?.value || '').trim();
       try { await API.updateAdopcion(id, { fase: prev, estado: `Fase: ${prev}` }); }
       catch (err) { this._snackErr(err, 'No se pudo retroceder de fase'); return; }
@@ -16933,6 +16985,7 @@ const Dashboard = {
     const motivo = (document.getElementById('dv-motivo').value || '').trim();
     if (!motivo) { this.showSnackbar('Indica el motivo de la devolución', 'warning'); finGuardar(); return; }
     const fecha = (document.getElementById('dv-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de la devolución no es válida', 'warning'); finGuardar(); return; }
     const faseOrigen = p.fase || '';
     const data = { desenlace: 'devuelto', motivo_devolucion: motivo, fecha_devolucion: this._fechaEventoISO(fecha), estado: 'Devuelto' };
     try { await API.updateAdopcion(id, data); }
@@ -17021,12 +17074,14 @@ const Dashboard = {
     if (!p.fecha_entrega) { this.showSnackbar('Registra primero la fecha de entrega para habilitar el seguimiento post-adopción.', 'warning'); finGuardar(); return; }
     const nota = document.getElementById('sg-nota').value.trim();
     if (!nota) { this.showSnackbar('Escribe la nota del seguimiento', 'warning'); finGuardar(); return; }
+    const fecha = document.getElementById('sg-fecha').value || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del seguimiento no es válida', 'warning'); finGuardar(); return; }
     const row = {
       id: 'seg_' + Date.now().toString(36),
       adopcion_id: p.id,
       adoptante: p.adoptante || '',
       animal: p.animal || '',
-      fecha: document.getElementById('sg-fecha').value || new Date().toISOString().slice(0, 10),
+      fecha,
       tipo: document.getElementById('sg-tipo').value,
       hito: (document.getElementById('sg-hito') || {}).value || '',
       nota
@@ -17098,6 +17153,7 @@ const Dashboard = {
     const motivo = (document.getElementById('an-motivo')?.value || '').trim();
     if (!motivo) { this.showSnackbar('Debes indicar un motivo', 'warning'); finGuardar(); return; }
     const fecha = (document.getElementById('an-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de anulación no es válida', 'warning'); finGuardar(); return; }
     const busyKey = 'anular:' + id;
     if (!this._busyStart(busyKey)) { finGuardar(); return; }
     this.showLoading();
@@ -17208,6 +17264,7 @@ const Dashboard = {
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); finGuardar(); return; }
     if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); finGuardar(); return; }
     const fecha = (document.getElementById('ca-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de la cesión no es válida', 'warning'); finGuardar(); return; }
     const nota = (document.getElementById('ca-nota')?.value || '').trim();
     const busyKey = 'ceder-ayto:' + id;
     if (!this._busyStart(busyKey)) { finGuardar(); return; }
@@ -17272,6 +17329,7 @@ const Dashboard = {
       return;
     }
     const fecha = (document.getElementById('adc-fecha')?.value || '').trim() || this._hoyInput();
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de cierre no es válida', 'warning'); finGuardar(); return; }
     const motivo = (document.getElementById('adc-motivo')?.value || '').trim();
     const data = this._datosCierreAdopcion(fecha, motivo);
     const busyKey = 'cerrar-adopcion:' + id;
@@ -17507,6 +17565,7 @@ const Dashboard = {
     const nombre = this._nombrePdfContrato(p.animal, p.adoptante, fecha);
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
+    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del contrato no es válida', 'warning'); finGuardar(); return; }
     const key = 'contrato-pdf:' + adopcionId;
     if (!this._busyStart(key)) { finGuardar(); return; }
     try {
@@ -19150,6 +19209,20 @@ const Dashboard = {
       estado
     };
     if (!data.nombre) { this.showSnackbar('El nombre es obligatorio', 'warning'); finGuardar(); return; }
+    if (data.email && !this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
+    if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    if (data.ultimo_pago && !this._fechaValida(data.ultimo_pago)) { this.showSnackbar('La fecha de último pago no es válida', 'warning'); finGuardar(); return; }
+    const dniNorm = this._dniNormalizado(data.dni);
+    const emailNorm = this._emailNorm(data.email);
+    const dupSocio = (this.socios || []).find(s => s && String(s.id) !== String(isEdit ? id : '') && (
+      (dniNorm && this._dniNormalizado(s.dni || s.dni_nie) === dniNorm) ||
+      (emailNorm && this._emailNorm(s.email) === emailNorm)
+    ));
+    if (dupSocio) {
+      const porDni = dniNorm && this._dniNormalizado(dupSocio.dni || dupSocio.dni_nie) === dniNorm;
+      this.showSnackbar('Ya existe un socio con ese ' + (porDni ? 'DNI/NIE' : 'email') + ': ' + (dupSocio.nombre || 'sin nombre') + '. Revisa su ficha antes de crear otro.', 'warning');
+      finGuardar(); return;
+    }
     const fotoInput = document.getElementById('so-foto');
     if (fotoInput && fotoInput.files[0]) {
       const raw = await new Promise((resolve) => { const reader = new FileReader(); reader.onload = (ev) => resolve(ev.target.result); reader.onerror = () => resolve(null); reader.readAsDataURL(fotoInput.files[0]); });
@@ -20021,6 +20094,9 @@ const Dashboard = {
         notas: (document.getElementById('vol-notas')?.value || '').trim()
       };
       if (!data.nombre || !data.email) { this.showSnackbar('Nombre y email son obligatorios', 'warning'); finGuardar(); return; }
+      if (!this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
+      if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+      if (data.fecha_nacimiento && !this._fechaValida(data.fecha_nacimiento)) { this.showSnackbar('La fecha de nacimiento no es válida', 'warning'); finGuardar(); return; }
     }
     try {
       if (isEdit) {
@@ -20246,6 +20322,7 @@ const Dashboard = {
     const enlaceFase = v.token_alta
       ? `${faseActual === 'compromiso' ? 'Compromiso' : 'Curso'} · ${v.token_expira_en ? 'caduca el ' + this._esc(this._fmtFecha(v.token_expira_en)) : 'activo'}`
       : 'Sin enlace';
+    const activasPorPersona = this._voluntarioActividadesActivasPorPersona(actividades);
     const actividadesHtml = actividades.length
       ? `<div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Evento / actividad</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${actividades.map(a => {
           const est = this._voluntarioActividadEstadoInfo(a.estado);
@@ -20254,13 +20331,15 @@ const Dashboard = {
           const esInterna = a.tipo === 'actividad_interna';
           const puedeQuitar = puedeEditar && !esInterna && estadoAct !== 'cancelado';
           const puedeReinscribir = puedeEditar && !esInterna && estadoAct === 'cancelado' && !!evId;
+          const grupo = evId ? (activasPorPersona.get(evId + '|' + String(v.id)) || []) : [];
+          const quitarTodas = puedeQuitar && grupo.length > 1 && String((grupo[0] || {}).id) === String(a.id);
           const titulo = a.actividad_titulo || (a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento');
           // Si el evento se eliminó, el título queda como texto: la fila
           // conserva el nombre y la fecha aunque ya no exista el evento.
           const nombre = (evId && this._voluntarioEventoExiste(evId))
             ? `<button type="button" class="vol-link" data-action="viewVoluntarioEvento" data-arg0="${this._esc(evId)}">${this._esc(titulo)}</button>`
             : this._esc(titulo);
-          return `<tr><td data-label="Evento"><div class="vol-td-main">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Acciones">${puedeQuitar ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(evId)}" data-arg2="${this._esc(v.nombre || '')}" data-arg3="${idEsc}" data-arg4="voluntario">${Icons.xCircle} Quitar</button>` : ''}${puedeReinscribir ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="reinscribirVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(evId)}" data-arg2="${this._esc(v.nombre || '')}" data-arg3="${idEsc}" data-arg4="voluntario">${Icons.refresh} Inscribir de nuevo</button>` : ''}</td></tr>`;
+          return `<tr><td data-label="Evento"><div class="vol-td-main">${nombre}<div class="personas-name-sub">${this._esc(a.tipo === 'actividad_interna' ? 'Actividad interna' : 'Evento')}</div></div></td><td data-label="Fecha">${this._esc(a.actividad_fecha ? this._fmtFecha(a.actividad_fecha) : '—')}</td><td data-label="Estado"><span class="estado-badge ${est.cls}">${this._esc(est.label)}</span></td><td data-label="Acciones">${puedeQuitar ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(evId)}" data-arg2="${this._esc(v.nombre || '')}" data-arg3="${idEsc}" data-arg4="voluntario">${Icons.xCircle} Quitar</button>` : ''}${quitarTodas ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEventoTodas" data-arg0="${this._esc(evId)}" data-arg1="${this._esc(v.nombre || '')}" data-arg2="${idEsc}" data-arg3="voluntario" title="Quitar de todas las sesiones del evento">${Icons.xCircle} Quitar todas (${grupo.length})</button>` : ''}${puedeReinscribir ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="reinscribirVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(evId)}" data-arg2="${this._esc(v.nombre || '')}" data-arg3="${idEsc}" data-arg4="voluntario">${Icons.refresh} Inscribir de nuevo</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>`
       : `<div class="personas-empty personas-empty--compact"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos ni actividades</h3><p>Asigna a un evento o registra una actividad interna desde las acciones de la ficha.</p></div>`;
     const docsSubidos = [v.file_id_doc_formacion, v.file_id_doc_compromiso].filter(Boolean).length;
@@ -20776,6 +20855,7 @@ const Dashboard = {
     const resumen = data.resumen || {};
     const cupo = data.cupo || {};
     const actividades = Array.isArray(data.actividades) ? data.actividades : [];
+    const activasPorPersona = this._voluntarioActividadesActivasPorPersona(actividades);
     const sesiones = (typeof Web !== 'undefined' && Web.sesionesEventoConId)
       ? Web.sesionesEventoConId(ev)
       : [];
@@ -20819,11 +20899,14 @@ const Dashboard = {
       const esInterna = String(a.tipo || '').toLowerCase() === 'actividad_interna';
       const puedeQuitar = puedeEditar && !esInterna && estadoAct !== 'cancelado';
       const puedeReinscribir = puedeEditar && !esInterna && estadoAct === 'cancelado';
+      const grupo = esInterna ? [] : (activasPorPersona.get(String(a.publicacion_id || id) + '|' + String(a.voluntario_id || '')) || []);
+      const quitarTodas = puedeQuitar && grupo.length > 1 && String((grupo[0] || {}).id) === String(a.id);
       const accionesAct = puedeEditar && (estadoAct === 'inscrito' || puedeQuitar || puedeReinscribir)
         ? `<span class="personas-row-actions">
             ${estadoAct === 'inscrito' ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="asistio">Marcar asistió</button>
             <button type="button" class="btn btn-outline-danger btn-sm" data-action="setVoluntarioActividadEstado" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="no_asistio">No asistió</button>` : ''}
             ${puedeQuitar ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="${this._esc(a.voluntario_nombre || '')}" data-arg3="${this._esc(a.voluntario_id || '')}" data-arg4="evento">${Icons.xCircle} Quitar</button>` : ''}
+            ${quitarTodas ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="quitarVoluntarioEventoTodas" data-arg0="${this._esc(id)}" data-arg1="${this._esc(a.voluntario_nombre || '')}" data-arg2="${this._esc(a.voluntario_id || '')}" data-arg3="evento" title="Quitar de todas las sesiones del evento">${Icons.xCircle} Quitar todas (${grupo.length})</button>` : ''}
             ${puedeReinscribir ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="reinscribirVoluntarioEvento" data-arg0="${this._esc(a.id)}" data-arg1="${this._esc(id)}" data-arg2="${this._esc(a.voluntario_nombre || '')}" data-arg3="${this._esc(a.voluntario_id || '')}" data-arg4="evento">${Icons.refresh} Inscribir de nuevo</button>` : ''}
           </span>`
         : '';
@@ -21177,6 +21260,69 @@ const Dashboard = {
     this.showSnackbar('Actividad actualizada', 'success');
   },
 
+  // Agrupa los registros activos de cada persona en un evento. Una persona
+  // puede tener una fila por sesión; contar filas no equivale a contar gente.
+  _voluntarioActividadesActivasPorPersona(actividades) {
+    const mapa = new Map();
+    (Array.isArray(actividades) ? actividades : []).forEach(a => {
+      if (!a || String(a.tipo || '').toLowerCase() === 'actividad_interna') return;
+      if (String(a.estado || '').toLowerCase() === 'cancelado') return;
+      const evId = String(a.publicacion_id || '');
+      const volId = String(a.voluntario_id || '');
+      if (!evId || !volId) return;
+      const key = evId + '|' + volId;
+      if (!mapa.has(key)) mapa.set(key, []);
+      mapa.get(key).push(a);
+    });
+    return mapa;
+  },
+
+  // Quitar a una persona de todas las sesiones activas de un evento en un solo
+  // paso. Cancela cada fila (no borra) y avisa si alguna falla a medias.
+  async quitarVoluntarioEventoTodas(evId, nombre, voluntarioId, origen) {
+    const ev = String(evId || '');
+    const volId = String(voluntarioId || '');
+    if (!ev || !volId) { this.showSnackbar('No se pudo identificar el evento o el voluntario', 'warning'); return; }
+    const quien = String(nombre || '').trim();
+    let filas;
+    try {
+      const res = await API.getVoluntarioActividades({ publicacion_id: ev });
+      filas = (Array.isArray(res && res.data) ? res.data : []).filter(a =>
+        a && String(a.publicacion_id || '') === ev && String(a.voluntario_id || '') === volId &&
+        String(a.tipo || '').toLowerCase() !== 'actividad_interna' &&
+        String(a.estado || '').toLowerCase() !== 'cancelado'
+      );
+    } catch (err) {
+      this._snackErr(err, 'No se pudieron cargar las sesiones: ' + this._errMsg(err));
+      return;
+    }
+    if (!filas.length) { this.showSnackbar('No hay sesiones activas que quitar', 'warning'); return; }
+    const ok = await this._confirm(
+      (quien ? '¿Quitar a ' + quien : '¿Quitar a esta persona') +
+        ' de todas las sesiones del evento? Se cancelarán ' + filas.length + ' ' + (filas.length === 1 ? 'registro activo' : 'registros activos') + ' y las plazas quedarán libres.',
+      'Quitar de todas las sesiones', 'Quitar todas'
+    );
+    if (!ok) return;
+    const busyKey = 'quitar-evento-todas:' + ev + ':' + volId;
+    if (!this._busyStart(busyKey)) return;
+    let hechas = 0;
+    let fallos = 0;
+    try {
+      for (const fila of filas) {
+        try { await API.setVoluntarioActividadEstado(fila.id, 'cancelado'); hechas++; }
+        catch (err) { fallos++; }
+      }
+    } finally { this._busyEnd(busyKey); }
+    this._voluntarioEventosLista = null;
+    if (String(origen || '') === 'voluntario' && this._byId(this.voluntarios, volId)) {
+      await this.viewVoluntario(volId);
+    } else if (ev) {
+      await this.viewVoluntarioEvento(ev);
+    }
+    if (fallos) this.showSnackbar('Se quitaron ' + hechas + ' de ' + filas.length + ' sesiones. Revisa las restantes.', 'warning');
+    else this.showSnackbar('Voluntario quitado de todas las sesiones (' + hechas + ')', 'success');
+  },
+
   // Quitar a una persona de un evento. Pide confirmación y deja el registro
   // como cancelado: la plaza cuenta como libre y el historial se conserva.
   async quitarVoluntarioEvento(id, evId, nombre, voluntarioId, origen) {
@@ -21264,10 +21410,40 @@ const Dashboard = {
     };
   },
 
-  _voluntarioAprobacionCamposHtml(prefijo, datos) {
+  _voluntarioPorDniActivo(dni, excluirId) {
+    const d = this._dniNormalizado(dni);
+    if (!d) return null;
+    return (this.voluntarios || []).find(v => v && String(v.id) !== String(excluirId || '') && String(v.estado || '').toUpperCase() === 'ACTIVO' && this._dniNormalizado(v.dni_nie || v.dni) === d) || null;
+  },
+
+  _voluntarioDniAvisoTexto(dup) {
+    if (!dup) return '';
+    const nombre = dup.nombre || 'sin nombre';
+    const email = dup.email ? ' (' + dup.email + ')' : '';
+    return 'Ese DNI/NIE ya pertenece a un voluntario activo: ' + nombre + email + '. Revisa esa ficha o corrige el DNI antes de aprobar.';
+  },
+
+  _voluntarioDniAvisoHtml(prefijo, dni, excluirId) {
+    const p = prefijo || 'vol-ap';
+    const dup = this._voluntarioPorDniActivo(dni, excluirId);
+    return `<div id="${p}-dni-aviso" class="vol-dni-aviso" role="alert"${dup ? '' : ' hidden'}>${this._esc(this._voluntarioDniAvisoTexto(dup))}</div>`;
+  },
+
+  onVoluntarioAprobacionDni(el) {
+    const id = String((el && el.id) || '');
+    const aviso = document.getElementById(id.replace(/-dni$/, '-dni-aviso'));
+    const dup = this._voluntarioPorDniActivo(el && el.value, el && el.dataset ? el.dataset.excluir : '');
+    if (aviso) {
+      aviso.hidden = !dup;
+      aviso.textContent = this._voluntarioDniAvisoTexto(dup);
+    }
+    if (el && el.setCustomValidity) el.setCustomValidity(dup ? 'Ese DNI/NIE ya pertenece a un voluntario activo' : '');
+  },
+
+  _voluntarioAprobacionCamposHtml(prefijo, datos, excluirId) {
     const p = prefijo || 'vol-ap';
     const d = datos || {};
-    return `<div class="form-row"><div class="form-group"><label for="${p}-dni">DNI/NIE *</label><input type="text" id="${p}-dni" value="${this._esc(d.dni || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p></div><div class="form-group"><label for="${p}-seccion">Sección asignada</label><input type="text" id="${p}-seccion" value="${this._esc(d.seccion || '')}" placeholder="Ej: Perros"></div></div>
+    return `<div class="form-row"><div class="form-group"><label for="${p}-dni">DNI/NIE *</label><input type="text" id="${p}-dni" value="${this._esc(d.dni || '')}" data-input="onVoluntarioAprobacionDni" data-excluir="${this._esc(excluirId || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p>${this._voluntarioDniAvisoHtml(p, d.dni, excluirId)}</div><div class="form-group"><label for="${p}-seccion">Sección asignada</label><input type="text" id="${p}-seccion" value="${this._esc(d.seccion || '')}" placeholder="Ej: Perros"></div></div>
       <div class="form-group"><label for="${p}-area">Área de actividad</label><input type="text" id="${p}-area" value="${this._esc(d.area || '')}" placeholder="Ej: Paseos"></div>
       <div class="form-group"><span class="form-label" id="${p}-eventos-label">Preinscribir en eventos (opcional)</span>
         ${this._voluntarioEventosChecklistHtml(p + '-eventos')}
@@ -21283,7 +21459,7 @@ const Dashboard = {
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${regenerar ? 'Regenerar enlace de curso' : 'Aprobar e iniciar curso'}</h3>
       <form data-submit="saveAprobarVoluntario" data-sarg0="${this._esc(id)}">
         <p style="margin-top:0;color:var(--gray-600)">Se generará un enlace privado para la fase de curso, con caducidad. Si ya había uno, dejará de funcionar.</p>
-        ${this._voluntarioAprobacionCamposHtml('vol-ap', { dni: v.dni_nie, seccion: v.seccion_asignada, area: v.area_actividad })}
+        ${this._voluntarioAprobacionCamposHtml('vol-ap', { dni: v.dni_nie, seccion: v.seccion_asignada, area: v.area_actividad }, id)}
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._voluntariosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary">Generar enlace</button></div>
       </form></div>`);
   },
@@ -21299,9 +21475,16 @@ const Dashboard = {
     };
     const eventosSel = this._voluntarioEventosSeleccionados('vol-ap-eventos');
     if (!data.dni_nie) { this.showSnackbar('El DNI/NIE es obligatorio para generar el enlace', 'warning'); finGuardar(); return; }
+    const dupDni = this._voluntarioPorDniActivo(data.dni_nie, id);
+    if (dupDni) {
+      const aviso = document.getElementById('vol-ap-dni-aviso');
+      if (aviso) { aviso.hidden = false; aviso.textContent = this._voluntarioDniAvisoTexto(dupDni); }
+      this.showSnackbar(this._voluntarioDniAvisoTexto(dupDni), 'warning');
+      finGuardar(); return;
+    }
     let res;
     try { res = await API.aprobarVoluntario(id, data); }
-    catch (err) { finGuardar(); this._snackErr(err, 'No se pudo generar el enlace'); return; }
+    catch (err) { finGuardar(); this._snackErr(err, 'No se pudo generar el enlace: ' + this._errMsg(err)); return; }
     finGuardar();
     const d = (res && res.data) || {};
     const v = this._byId(this.voluntarios, id);
@@ -21464,7 +21647,7 @@ const Dashboard = {
       <form data-submit="saveAprobarVoluntarioDesdeRespuesta" data-sarg0="${this._esc(responseId)}">
         <p style="margin-top:0;color:var(--gray-600)">Se creará la ficha de voluntariado (si no existe) y se generará el enlace privado de curso. La solicitud quedará marcada como aprobada.</p>
         <div class="form-row"><div class="form-group"><label>Nombre</label><input type="text" value="${this._esc(nombre)}" disabled></div><div class="form-group"><label>Email</label><input type="text" value="${this._esc(r.email || '')}" disabled></div></div>
-        ${this._voluntarioAprobacionCamposHtml('vol-apr', { dni: this._voluntarioSolicitudCampo(r, 'dni', 'DNI') })}
+        ${this._voluntarioAprobacionCamposHtml('vol-apr', { dni: this._voluntarioSolicitudCampo(r, 'dni', 'DNI') }, '')}
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${pageId}">Cancelar</button><button type="submit" class="btn btn-primary">Aprobar y generar enlace</button></div>
       </form></div>`);
   },
@@ -21496,9 +21679,16 @@ const Dashboard = {
     };
     const eventosSel = this._voluntarioEventosSeleccionados('vol-apr-eventos');
     if (!data.dni_nie) { this.showSnackbar('El DNI/NIE es obligatorio para generar el enlace', 'warning'); finGuardar(); return; }
+    const dupDni = this._voluntarioPorDniActivo(data.dni_nie, '');
+    if (dupDni) {
+      const aviso = document.getElementById('vol-apr-dni-aviso');
+      if (aviso) { aviso.hidden = false; aviso.textContent = this._voluntarioDniAvisoTexto(dupDni); }
+      this.showSnackbar(this._voluntarioDniAvisoTexto(dupDni), 'warning');
+      finGuardar(); return;
+    }
     let res;
     try { res = await API.aprobarVoluntarioDesdeForm1(data); }
-    catch (err) { finGuardar(); this._snackErr(err, 'No se pudo aprobar la solicitud'); return; }
+    catch (err) { finGuardar(); this._snackErr(err, 'No se pudo aprobar la solicitud: ' + this._errMsg(err)); return; }
     finGuardar();
     const d = (res && res.data) || {};
     await this.setEstado(responseId, 'aprobada', surveyId);

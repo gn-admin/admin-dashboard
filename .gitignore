@@ -134,6 +134,8 @@ scripts/*
 !tests/deshacer-estado.test.js
 # Formularios: borradores por cuenta para no perder lo escrito.
 !tests/borradores-formulario.test.js
+# Voluntariado · Fase 4: DNI duplicado, quitar todas las sesiones y validaciones.
+!tests/voluntarios-fase4.test.js
 # Contrato PDF subido: flujo manual.
 !tests/contrato-pdf-subido.test.js
 # Contrato online: tutor y aceptación con adopción inventada.

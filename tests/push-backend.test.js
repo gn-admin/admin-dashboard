@@ -25,6 +25,78 @@ const BASE = 'https://gn-admin.github.io/admin-dashboard';
 const AHORA = '2026-12-15 09:00:00';
 const HOY = '2026-12-15';
 
+function hojaFake(nombre, filas) {
+  const h = {
+    nombre,
+    filas: (filas || []).map((f) => f.slice()),
+    getLastRow: () => h.filas.length,
+    getLastColumn: () => h.filas.reduce((max, f) => Math.max(max, f.length), 0),
+    getDataRange: () => ({ getValues: () => h.filas.map((f) => f.slice()) }),
+    appendRow: (fila) => { h.filas.push(fila.slice()); },
+    setFrozenRows: () => {},
+    deleteRow: (n) => { h.filas.splice(n - 1, 1); },
+    getRange: (fila, col, numFilas = 1, numCols = 1) => ({
+      getValues: () => {
+        const out = [];
+        for (let r = 0; r < numFilas; r++) {
+          const row = h.filas[fila - 1 + r] || [];
+          const vals = [];
+          for (let c = 0; c < numCols; c++) vals.push(row[col - 1 + c] === undefined ? '' : row[col - 1 + c]);
+          out.push(vals);
+        }
+        return out;
+      },
+      setValues: (vals) => {
+        vals.forEach((rowVals, r) => {
+          const idx = fila - 1 + r;
+          while (h.filas.length <= idx) h.filas.push([]);
+          rowVals.forEach((v, c) => { h.filas[idx][col - 1 + c] = v; });
+        });
+      },
+      setValue: (v) => {
+        if (!h.filas[fila - 1]) h.filas[fila - 1] = [];
+        h.filas[fila - 1][col - 1] = v;
+      }
+    })
+  };
+  return h;
+}
+
+function fcmFake(respuestas) {
+  const llamadas = [];
+  return {
+    llamadas,
+    fetch: (url, opciones) => {
+      let payload = {};
+      try { payload = JSON.parse((opciones && opciones.payload) || '{}'); } catch (e) {}
+      const token = payload && payload.message ? payload.message.token : '';
+      llamadas.push({ url, token, payload });
+      let r = typeof respuestas === 'function' ? respuestas(token, llamadas.length) : respuestas;
+      if (!r) r = {};
+      const code = r.code || 200;
+      const body = r.body !== undefined ? r.body : '{}';
+      return { getResponseCode: () => code, getContentText: () => body };
+    }
+  };
+}
+
+function pushFake(filas, opciones = {}) {
+  const tabs = {
+    Suscripciones: hojaFake('Suscripciones', [
+      ['token', 'uid', 'email', 'rol', 'user_agent', 'creado', 'actualizado', 'activo'],
+      ...(filas || [])
+    ]),
+    Log: hojaFake('Log', opciones.logFilas || [])
+  };
+  return {
+    tabs,
+    hojas: { SS_PUSH: (nombre, crear) => {
+      if (!tabs[nombre] && crear) tabs[nombre] = hojaFake(nombre, []);
+      return tabs[nombre] || null;
+    } }
+  };
+}
+
 function entorno(opciones = {}) {
   const o = opciones || {};
   const envios = [];
@@ -63,6 +135,10 @@ function entorno(opciones = {}) {
             if (hoja && hoja.nombre && hoja.nombre !== nombre) return null;
             return hoja || null;
           },
+          insertSheet: (nombre) => {
+            if (typeof hoja === 'function') return hoja(nombre, true);
+            return null;
+          },
           getSheets: () => (hoja ? [hoja] : [])
         };
       }
@@ -94,8 +170,13 @@ function entorno(opciones = {}) {
           create() { triggers.push(tr); nuevosTriggers.push(tr); return tr; }
         };
         return builder;
+      },
+      getOAuthToken: () => {
+        if (o.oauthError) throw new Error(o.oauthError);
+        return 'oauth-token-prueba';
       }
     },
+    UrlFetchApp: o.urlFetch || { fetch: () => { throw new Error('UrlFetchApp no simulado'); } },
     readSheet: () => readSheetFake()
   };
   vm.createContext(ctx);
@@ -117,16 +198,18 @@ function entorno(opciones = {}) {
   ctx.readSheet = o.webFilas ? () => o.webFilas : () => readSheetFake();
 
   // Sustituye el envío real por un capturador; conserva la API de `enviarPushARoles`.
-  ctx.enviarPushARoles = function (titulo, mensaje, url, tag, roles) {
-    envios.push({
-      titulo: String(titulo),
-      mensaje: String(mensaje),
-      url: String(url),
-      tag: String(tag),
-      roles: roles ? Array.from(roles) : null
-    });
-    return { enviados: 1, eliminados: 0, errores: 0, total: 1 };
-  };
+  if (o.stubEnvio !== false) {
+    ctx.enviarPushARoles = function (titulo, mensaje, url, tag, roles) {
+      envios.push({
+        titulo: String(titulo),
+        mensaje: String(mensaje),
+        url: String(url),
+        tag: String(tag),
+        roles: roles ? Array.from(roles) : null
+      });
+      return { enviados: 1, eliminados: 0, errores: 0, total: 1 };
+    };
+  }
   ctx._pushEnviadosSet_ = () => Object.assign({}, o.enviadosSet || {});
   ctx._pushMarcarEnviado_ = (id, hoy, titulo, enviados) => {
     hojasEscritas.push({ id, hoy, titulo, enviados });
@@ -774,5 +857,201 @@ describe('push · recordatorio de eventos 24 h antes', () => {
     assert.equal(triggers[0].hour, 10);
     assert.equal(triggers[0].days, 1);
     assert.equal(nuevosTriggers.length, 1);
+  });
+});
+
+describe('push · log, tiempo y limpieza de tokens', () => {
+  const fila = (token, rol, actualizado, extra = {}) => [
+    token, 'uid-' + token, token + '@example.test', rol, 'UA',
+    extra.creado !== undefined ? extra.creado : '2026-12-01 10:00:00',
+    actualizado,
+    extra.activo !== undefined ? extra.activo : true
+  ];
+
+  function entornoPush(filas, fcm, extra = {}) {
+    const fake = pushFake(filas);
+    const e = entorno(Object.assign({
+      stubEnvio: false,
+      props: { PUSH_SHEET_ID: 'SS_PUSH' },
+      hojas: fake.hojas,
+      urlFetch: fcm
+    }, extra));
+    return Object.assign({}, e, { fake });
+  }
+
+  it('envío correcto: registra el resumen en Log', () => {
+    const fcm = fcmFake({});
+    const { ctx, fake } = entornoPush([
+      fila('tok_admin', 'admin', '2026-12-01 10:00:00'),
+      fila('tok_coord', 'coordinador', '2026-12-02 10:00:00'),
+      fila('tok_vol', 'voluntario', '2026-12-02 10:00:00')
+    ], fcm);
+    const res = ctx.enviarPushARoles('Título de prueba', 'Mensaje', BASE + '/#dashboard', 'tag-1', ['admin', 'coordinador']);
+    assert.equal(res.enviados, 2);
+    assert.equal(res.eliminados, 0);
+    assert.equal(res.errores, 0);
+    assert.equal(res.total, 2);
+    assert.equal(res.limpiados, 0);
+    assert.equal(res.pendientes, 0);
+    assert.equal(typeof res.duracion_ms, 'number');
+    assert.deepEqual(fcm.llamadas.map((l) => l.token), ['tok_admin', 'tok_coord']);
+    const sus = fake.tabs.Suscripciones;
+    assert.equal(sus.filas[1][6], '2026-12-01 10:00:00');
+    assert.equal(sus.filas[2][6], '2026-12-02 10:00:00');
+    assert.equal(sus.filas[3][6], '2026-12-02 10:00:00');
+    const log = fake.tabs.Log;
+    assert.equal(log.filas.length, 2);
+    assert.deepEqual(Array.from(log.filas[0]), ['fecha', 'tag', 'titulo', 'roles', 'total', 'enviados', 'errores', 'eliminados', 'limpiados', 'pendientes', 'duracion_ms', 'error']);
+    const row = log.filas[1];
+    assert.equal(row[0], AHORA);
+    assert.equal(row[1], 'tag-1');
+    assert.equal(row[2], 'Título de prueba');
+    assert.equal(row[3], 'admin,coordinador');
+    assert.equal(row[4], 2);
+    assert.equal(row[5], 2);
+    assert.equal(row[6], 0);
+    assert.equal(row[7], 0);
+    assert.equal(row[8], 0);
+    assert.equal(row[9], 0);
+    assert.equal(typeof row[10], 'number');
+    assert.equal(row[11], '');
+    assert.ok(!JSON.stringify(row).includes('tok_admin'));
+  });
+
+  it('fallos FCM: registra error sin token, elimina 404 y no toca los demás', () => {
+    const fcm = fcmFake((token) => {
+      if (token === 'tok_404') return { code: 404, body: 'Requested entity was not found: tok_404' };
+      if (token === 'tok_500') return { code: 500, body: 'Internal error' };
+      return { code: 200 };
+    });
+    const { ctx, fake } = entornoPush([
+      fila('tok_ok', 'admin', '2026-12-01 10:00:00'),
+      fila('tok_404', 'admin', '2026-12-01 10:00:00'),
+      fila('tok_500', 'admin', '2026-12-01 10:00:00')
+    ], fcm);
+    const res = ctx.enviarPushARoles('T', 'M', BASE + '/#dashboard', 'tag-2', ['admin']);
+    assert.equal(res.enviados, 1);
+    assert.equal(res.errores, 2);
+    assert.equal(res.eliminados, 1);
+    assert.equal(res.total, 3);
+    const sus = fake.tabs.Suscripciones;
+    assert.equal(sus.filas.length, 3);
+    assert.deepEqual(sus.filas.slice(1).map((f) => f[0]), ['tok_ok', 'tok_500']);
+    assert.equal(sus.filas[1][6], '2026-12-01 10:00:00');
+    assert.equal(sus.filas[2][6], '2026-12-01 10:00:00');
+    const row = fake.tabs.Log.filas[1];
+    assert.equal(row[6], 2);
+    assert.equal(row[7], 1);
+    assert.ok(row[11].includes('HTTP 404'), row[11]);
+    assert.ok(!row[11].includes('tok_404'), row[11]);
+    assert.ok(row[11].includes('[token]'), row[11]);
+  });
+
+  it('error de red de FCM: sigue con los demás tokens y lo registra', () => {
+    const fcm = fcmFake((token) => {
+      if (token === 'tok_red') throw new Error('timeout de red');
+      return { code: 200 };
+    });
+    const { ctx, fake } = entornoPush([
+      fila('tok_red', 'admin', '2026-12-01 10:00:00'),
+      fila('tok_ok', 'admin', '2026-12-01 10:00:00')
+    ], fcm);
+    const res = ctx.enviarPushARoles('T', 'M', BASE + '/#dashboard', 'tag-red', ['admin']);
+    assert.equal(res.enviados, 1);
+    assert.equal(res.errores, 1);
+    assert.equal(res.total, 2);
+    assert.equal(fake.tabs.Suscripciones.filas.length, 3);
+    const row = fake.tabs.Log.filas[1];
+    assert.equal(row[6], 1);
+    assert.match(row[11], /timeout de red/);
+  });
+
+  it('limpieza directa: desactiva activos con más de 90 días y respeta recientes, límite y sin fecha', () => {
+    const fcm = fcmFake({});
+    const { ctx, fake } = entornoPush([
+      fila('tok_old', 'admin', '2026-09-01 10:00:00'),
+      fila('tok_old_creado', 'admin', '', { creado: '2026-01-01 10:00:00' }),
+      fila('tok_limite', 'admin', '2026-09-16 10:00:00'),
+      fila('tok_reciente', 'admin', '2026-10-01 10:00:00'),
+      fila('tok_ya_false', 'admin', '2026-01-01 10:00:00', { activo: false }),
+      fila('tok_sin_fecha', 'admin', '', { creado: '' })
+    ], fcm);
+    const res = ctx.limpiarTokensPushAntiguos();
+    assert.equal(res.limite, '2026-09-16');
+    assert.equal(res.dias, 90);
+    assert.equal(res.revisados, 5);
+    assert.equal(res.desactivados, 2);
+    const sus = fake.tabs.Suscripciones;
+    const porToken = Object.fromEntries(sus.filas.slice(1).map((f) => [f[0], f]));
+    assert.equal(porToken.tok_old[7], false);
+    assert.equal(porToken.tok_old_creado[7], false);
+    assert.equal(porToken.tok_limite[7], true);
+    assert.equal(porToken.tok_reciente[7], true);
+    assert.equal(porToken.tok_ya_false[7], false);
+    assert.equal(porToken.tok_sin_fecha[7], true);
+    assert.equal(fcm.llamadas.length, 0);
+    const resInf = ctx.limpiarTokensPushAntiguos(Infinity);
+    assert.equal(resInf.dias, 90);
+    assert.equal(resInf.desactivados, 0);
+  });
+
+  it('el envío llama a la limpieza: el token antiguo no recibe y queda inactivo', () => {
+    const fcm = fcmFake({});
+    const { ctx, fake } = entornoPush([
+      fila('tok_old', 'admin', '2026-09-01 10:00:00'),
+      fila('tok_reciente', 'admin', '2026-12-01 10:00:00')
+    ], fcm);
+    const res = ctx.enviarPushARoles('T', 'M', BASE + '/#dashboard', 'tag-limpio', ['admin']);
+    assert.equal(res.limpiados, 1);
+    assert.equal(res.total, 1);
+    assert.equal(res.enviados, 1);
+    assert.deepEqual(fcm.llamadas.map((l) => l.token), ['tok_reciente']);
+    assert.equal(fake.tabs.Suscripciones.filas[1][7], false);
+    assert.equal(fake.tabs.Suscripciones.filas[2][7], true);
+    const row = fake.tabs.Log.filas[1];
+    assert.equal(row[8], 1);
+    assert.equal(row[4], 1);
+    assert.equal(row[5], 1);
+  });
+
+  it('límite de tiempo: deja pendientes sin llamar a FCM y lo registra', () => {
+    const fcm = fcmFake({});
+    const { ctx, fake } = entornoPush([
+      fila('tok_a', 'admin', '2026-12-01 10:00:00'),
+      fila('tok_b', 'admin', '2026-12-01 10:00:00')
+    ], fcm);
+    ctx.PUSH_ENVIO_TIEMPO_MAX_MS = 0;
+    const res = ctx.enviarPushARoles('T', 'M', BASE + '/#dashboard', 'tag-tiempo', ['admin']);
+    assert.equal(res.enviados, 0);
+    assert.equal(res.total, 2);
+    assert.equal(res.pendientes, 2);
+    assert.equal(res.errores, 0);
+    assert.equal(fcm.llamadas.length, 0);
+    const row = fake.tabs.Log.filas[1];
+    assert.equal(row[4], 2);
+    assert.equal(row[5], 0);
+    assert.equal(row[9], 2);
+    assert.equal(typeof row[10], 'number');
+  });
+
+  it('sin tokens o sin token OAuth: devuelve resumen y deja constancia en Log', () => {
+    let fcm = fcmFake({});
+    let { ctx, fake } = entornoPush([], fcm);
+    let res = ctx.enviarPushARoles('T', 'M', BASE + '/#dashboard', 'tag-vacio', ['admin']);
+    assert.equal(res.total, 0);
+    assert.equal(res.enviados, 0);
+    assert.equal(fake.tabs.Log.filas[1][4], 0);
+    assert.equal(fake.tabs.Log.filas[1][11], '');
+
+    fcm = fcmFake({});
+    const e2 = entornoPush([fila('tok_a', 'admin', '2026-12-01 10:00:00')], fcm, { oauthError: 'sin permiso firebase' });
+    res = e2.ctx.enviarPushARoles('T', 'M', BASE + '/#dashboard', 'tag-oauth', ['admin']);
+    assert.match(res.error, /token OAuth/);
+    assert.equal(res.errores, 1);
+    assert.equal(res.total, 1);
+    assert.equal(fcm.llamadas.length, 0);
+    const row = e2.fake.tabs.Log.filas[1];
+    assert.equal(row[6], 1);
+    assert.match(row[11], /sin permiso firebase/);
   });
 });

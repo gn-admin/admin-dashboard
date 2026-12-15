@@ -117,8 +117,13 @@ const Push = {
     try {
       const token = await this._obtenerToken();
       if (!token) throw new Error('Sin token de FCM');
-      if (token !== this._tokenGuardado()) {
+      const tokenCambio = token !== this._tokenGuardado();
+      try {
+        // Renueva `actualizado` aunque el token no cambie: la limpieza de
+        // tokens antiguos no debe desactivar un dispositivo que sigue activo.
         await API.subscribePush({ token, user_agent: navigator.userAgent });
+      } catch (e) {
+        if (tokenCambio) throw e;
       }
       this._guardarToken(token);
       this._estado = 'on';
