@@ -12,9 +12,9 @@ const API = String(process.env.API_URL || '').trim();
 if (!API) { console.error('Falta API_URL.'); process.exit(2); }
 
 const ESPERADOS = {
-  'aitanita': 'ayuntamiento', 'boris': 'ayuntamiento', 'bully': 'ayuntamiento', 'canelon': 'ayuntamiento',
-  'caramelo': 'ayuntamiento', 'choco': 'ayuntamiento', 'copito': 'ayuntamiento', 'eki': 'ayuntamiento',
-  'elegancia': 'ayuntamiento', 'felix': 'ayuntamiento', 'kenza': 'ayuntamiento', 'kuti': 'ayuntamiento',
+  'aitanita': 'ayuntamiento', 'boris-18547': 'ayuntamiento', 'bully': 'ayuntamiento', 'canelon': 'ayuntamiento',
+  'caramelo-18179': 'ayuntamiento', 'choco-17546': 'ayuntamiento', 'copito-18250': 'ayuntamiento', 'eki': 'ayuntamiento',
+  'elegancia': 'ayuntamiento', 'felix-18502': 'ayuntamiento', 'kenza-17893': 'ayuntamiento', 'kuti-18132': 'ayuntamiento',
   'rocky-18686': 'ayuntamiento', 'tambor': 'ayuntamiento',
   'beltza': 'nebak', 'sasha': 'nebak'
 };
