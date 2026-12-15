@@ -900,7 +900,7 @@ const Dashboard = {
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
         showPruebaForm: 'adopciones', savePrueba: 'adopciones',
         showContratoForm: 'adopciones', saveContrato: 'adopciones', guardarContratoBorradorForm: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones', enviarBorradorContratoEmail: 'adopciones',
-        showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', continuarContrato: 'adopciones', descargarResumenAdopcion: 'adopciones',
+        showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', descargarResumenAdopcion: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios', toggleSocio: 'socios', aprobarSocio: 'socios', rechazarSocio: 'socios', bajaSocio: 'socios', reactivarSocio: 'socios', deleteSocio: 'socios',
         showVoluntarioForm: 'voluntarios', showVoluntarioFormById: 'voluntarios', saveVoluntario: 'voluntarios', deleteVoluntario: 'voluntarios',
         showAprobarVoluntarioForm: 'voluntarios', saveAprobarVoluntario: 'voluntarios', aprobarVoluntarioDesdeRespuesta: 'voluntarios', saveAprobarVoluntarioDesdeRespuesta: 'voluntarios', descartarVoluntarioRespuesta: 'voluntarios',
@@ -3779,9 +3779,7 @@ const Dashboard = {
     const encuestasCargando = showEncuestas && this._encuestasDelHomePendientes();
     const listoAnimales = this._dashListo('animales');
     const listoFamilias = this._dashListo('familias');
-    const listoRecordatorios = this._dashListo('recordatorios');
     const listoAdopciones = this._dashListo('adopciones');
-    const listoApadrinamientos = this._dashListo('apadrinamientos');
     const listoSocios = this._dashListo('socios');
     const listoVoluntarios = this._dashListo('voluntarios');
     const listoFinanzas = this._dashListo(['donaciones', 'gastos']);
@@ -4128,7 +4126,6 @@ const Dashboard = {
     const encuestasCargando = this._encuestasDelHomePendientes();
     const listoAnimales = this._dashListo('animales');
     const listoFamilias = this._dashListo('familias');
-    const listoRecordatorios = this._dashListo('recordatorios');
     const listoAdopciones = this._dashListo('adopciones');
     const prioridad = [...animales.filter(a => this._esPrioritario(a)), ...enAcogida];
     const avisosAdopcion = this._adopcionAvisos(5);
@@ -16996,13 +16993,6 @@ const Dashboard = {
       estado: 'firmado',
       creado: new Date().toISOString()
     };
-  },
-
-  continuarContrato(adopcionId) {
-    const box = document.getElementById('contrato-eleccion-' + adopcionId);
-    const elegida = box ? box.querySelector('input[name="contrato-formalizar"]:checked') : null;
-    if (elegida && elegida.value === 'pdf') this.showSubirContratoForm(adopcionId);
-    else this.showContratoForm(adopcionId);
   },
 
   showSubirContratoForm(adopcionId) {

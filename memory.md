@@ -1652,3 +1652,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Contrato de adopción:** la ficha ofrece tarjetas de acción directas —«Firmar en pantalla», «Enviar para firma online», «Subir PDF ya firmado»— y, para papel, «Descargar PDF para firmar» / «Enviar PDF para firmar». Se elimina el radio + «Continuar» de la interfaz; `showContratoForm(id, 'online')` oculta los recuadros de firma y envía con `enviarContratoFirmaOnline`.
 - **Resumen PDF:** en adopciones finalizadas aparece «Descargar Resumen» y genera bajo demanda un PDF con las 7 fases y su estado, historial de fases, ficha del animal, datos del adoptante, notas del caso y notas del cuestionario de origen (`PdfExport.exportResumenAdopcion` / `_buildResumenAdopcion`).
 - **Pruebas:** nuevas `tests/adopcion-resumen-pdf.test.js`, `tests/animales-filtros.test.js`, `tests/dashboard-home-ui.test.js` y `tests/contrato-opciones-ui.test.js`; 117 pruebas de las suites relacionadas en verde. Capturas revisadas del cuestionario y de las opciones de contrato. `CACHE_NAME` pasa a `gn-encuestas-v912`. Sin commit ni despliegue.
+
+## 2026-12-15 — Limpieza del flujo de contrato y variables sobrantes (v913)
+
+- **Contrato:** eliminado el método `continuarContrato` y su entrada en el mapa de permisos; la ficha usa las tarjetas de acción directas. Prueba `contrato-pdf-subido` actualizada al nuevo flujo.
+- **Dashboard:** quitadas las variables sin uso `listoRecordatorios` (admin y coordinador) y `listoApadrinamientos` (admin). `vencidos` se mantiene porque sigue controlando el panel de acción.
+- **Caché:** `CACHE_NAME` pasa a `gn-encuestas-v913`.
+- **Comprobado:** `node --check` y pruebas enfocadas en verde. Sin cambios de comportamiento.

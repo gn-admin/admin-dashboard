@@ -125,6 +125,8 @@ scripts/*
 !tests/dashboard-inicio-vacio.test.js
 # Fichas: la barra de «Volver» no repite el nombre.
 !tests/ficha-volver.test.js
+# Contrato PDF subido: flujo manual.
+!tests/contrato-pdf-subido.test.js
 # Dashboard: resumen PDF de adopción finalizada.
 !tests/adopcion-resumen-pdf.test.js
 # Animales: filtros y búsqueda sin tildes.
