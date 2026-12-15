@@ -2321,7 +2321,9 @@ const Web = {
     const texto = String((el && el.value) || '').slice(0, 160);
     const previo = String(desc.dataset.autoTexto || '');
     const actual = String(desc.value || '');
-    if (actual && actual !== previo) return; // la escribió una persona
+    // Una descripción corta larga se guardó en la meta como su recorte de 160:
+    // sigue en modo automático, no es una edición manual.
+    if (actual && actual !== previo && actual !== previo.slice(0, 160) && actual !== previo.trim().slice(0, 160)) return;
     desc.value = texto;
     desc.dataset.autoTexto = texto;
   },
