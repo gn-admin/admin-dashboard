@@ -1089,7 +1089,13 @@ const Dashboard = {
     // de verdad cambia la cuenta o hay logout.
     const cambioDeCuenta = !!this._userUid || !id;
     this.resetUserState();
-    if (cambioDeCuenta) this._limpiarRolCacheado();
+    if (cambioDeCuenta) {
+      this._limpiarRolCacheado();
+      // Los borradores de formulario son privados de cada cuenta: al cambiar
+      // de usuario (o cerrar sesión) no pueden quedar en el navegador.
+      this._borradoresLimpiar();
+      this._borradorPurgado = false;
+    }
     this._userUid = id;
     return true;
   },
@@ -2130,6 +2136,9 @@ const Dashboard = {
             delete form.dataset.conflictoCheck;
           }
         }
+        // El usuario ya pulsó Guardar: el borrador cumplió su función. Si el
+        // guardado falla, el formulario sigue abierto con los datos delante.
+        this._borradorEliminar(form);
         const args = [e];
         for (let i = 0; i < 8; i++) {
           const k = 'sarg' + i;
@@ -2531,6 +2540,7 @@ const Dashboard = {
         detailContainer.classList.add('active');
         detailContainer._prevHTML = null;
         detailContainer.innerHTML = `<div class="detail-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="cancelForm" data-arg0="${pageId}">${Icons.arrowLeft} Volver</button></div>${html}`;
+        this._borradorPreparar(detailContainer);
         detailContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       return;
@@ -2542,6 +2552,7 @@ const Dashboard = {
       const titleEl = detailContainer.querySelector('.detail-actions span');
       const title = titleEl ? titleEl.innerHTML : '';
       detailContainer.innerHTML = `<div class="detail-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="cancelForm" data-arg0="${pageId}">${Icons.arrowLeft} Volver</button><span class="detail-toolbar-title">${title}</span></div>${html}`;
+      this._borradorPreparar(detailContainer);
       const formCard = detailContainer.querySelector('.form-card');
       if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else detailContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -6765,6 +6776,226 @@ const Dashboard = {
     this._modalRestoreFocus('info-modal');
   },
 
+  // ==================== BORRADORES DE FORMULARIO ====================
+  // Un formulario largo cerrado sin guardar no debería perder lo escrito. El
+  // borrador vive en localStorage, aislado por cuenta (`uid`) y por formulario,
+  // caduca a los 7 días y nunca se envía al backend ni se comparte entre users.
+
+  _borradorPrefijo() {
+    const uid = String(this._userUid || '');
+    return uid ? 'gn_borrador:' + uid + ':' : '';
+  },
+
+  _borradorClave(form) {
+    const prefijo = this._borradorPrefijo();
+    if (!prefijo || !form || !form.dataset) return '';
+    const accion = String(form.dataset.submit || '').trim();
+    if (!accion) return '';
+    const extra = ['sarg0', 'sarg1', 'sarg2']
+      .map(k => String(form.dataset[k] === undefined ? '' : form.dataset[k]))
+      .join('|');
+    return prefijo + accion + ':' + extra;
+  },
+
+  // Solo formularios de datos: nunca se guardan contraseñas, y los archivos
+  // elegidos no se serializan (se vuelven a elegir al restaurar).
+  _borradorAplica(form) {
+    if (!form || !form.dataset || form.dataset.borrador === '0') return false;
+    if (typeof form.querySelector !== 'function' || typeof form.querySelectorAll !== 'function') return false;
+    if (form.querySelector('input[type="password"]')) return false;
+    const campos = form.querySelectorAll('input, select, textarea');
+    if (!campos || !campos.length) return false;
+    return !!form.querySelector('textarea') || campos.length >= 6;
+  },
+
+  _borradorCampos(form) {
+    const out = {};
+    const campos = form.querySelectorAll('input, select, textarea');
+    Array.prototype.forEach.call(campos, (el) => {
+      if (!el || (!el.id && !el.name)) return;
+      const tipo = String(el.type || '').toLowerCase();
+      if (el.disabled || tipo === 'hidden' || tipo === 'file' || tipo === 'password') return;
+      const clave = el.id || el.name;
+      if (tipo === 'checkbox' || tipo === 'radio') { out[clave] = !!el.checked; return; }
+      if (el.multiple && el.options) {
+        out[clave] = Array.prototype.slice.call(el.options).filter(o => o && o.selected).map(o => o.value);
+        return;
+      }
+      out[clave] = String(el.value === undefined || el.value === null ? '' : el.value);
+    });
+    return out;
+  },
+
+  _borradorConDatos(campos) {
+    return Object.keys(campos || {}).some((k) => {
+      const v = campos[k];
+      if (Array.isArray(v)) return v.length > 0;
+      if (v === true) return true;
+      return String(v === undefined || v === null ? '' : v).trim() !== '';
+    });
+  },
+
+  _borradorGuardar(form) {
+    const clave = this._borradorClave(form);
+    if (!clave || !this._borradorAplica(form) || !this._canPersistUserData()) return false;
+    const campos = this._borradorCampos(form);
+    try {
+      if (!this._borradorConDatos(campos)) { localStorage.removeItem(clave); return false; }
+      localStorage.setItem(clave, JSON.stringify({ v: 1, t: Date.now(), campos }));
+      return true;
+    } catch (e) { return false; }
+  },
+
+  _borradorLeer(clave) {
+    if (!clave) return null;
+    try {
+      const raw = localStorage.getItem(clave);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || d.v !== 1 || !d.campos) return null;
+      if (!d.t || (Date.now() - Number(d.t)) > (7 * 24 * 60 * 60 * 1000)) {
+        localStorage.removeItem(clave);
+        return null;
+      }
+      return d;
+    } catch (e) { return null; }
+  },
+
+  _borradorEliminar(form) {
+    const clave = this._borradorClave(form);
+    if (!clave) return;
+    try { localStorage.removeItem(clave); } catch (e) {}
+  },
+
+  _borradorCuando(ts) {
+    const min = Math.max(0, Math.round((Date.now() - Number(ts)) / 60000));
+    if (!min) return 'hace un momento';
+    if (min < 60) return 'hace ' + min + ' min';
+    const h = Math.round(min / 60);
+    if (h < 24) return 'hace ' + h + ' h';
+    const d = Math.round(h / 24);
+    return 'hace ' + d + (d === 1 ? ' día' : ' días');
+  },
+
+  _borradorVolcar(form, campos) {
+    if (!form || !campos || typeof form.querySelectorAll !== 'function') return 0;
+    const lista = form.querySelectorAll('input, select, textarea');
+    let n = 0;
+    Object.keys(campos).forEach((clave) => {
+      const el = Array.prototype.find.call(lista, x => x && (x.id === clave || x.name === clave));
+      if (!el) return;
+      const valor = campos[clave];
+      const tipo = String(el.type || '').toLowerCase();
+      try {
+        if (tipo === 'checkbox' || tipo === 'radio') el.checked = !!valor;
+        else if (el.multiple && el.options) {
+          const elegidos = Array.isArray(valor) ? valor : [];
+          Array.prototype.forEach.call(el.options, (o) => { o.selected = elegidos.indexOf(o.value) !== -1; });
+        } else {
+          el.value = String(valor === undefined || valor === null ? '' : valor);
+        }
+        n += 1;
+      } catch (e) {}
+    });
+    return n;
+  },
+
+  // Borra borradores caducados una vez por sesión y los de otras cuentas al
+  // cambiar de usuario. Se ejecuta solo si hay algo que mirar.
+  _borradorPurgarAntiguos() {
+    if (this._borradorPurgado) return;
+    this._borradorPurgado = true;
+    try {
+      const prefijo = this._borradorPrefijo();
+      if (!prefijo) return;
+      const caducados = [];
+      // Hacia atrás: quitar una clave desplaza los índices siguientes.
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf(prefijo) !== 0) continue;
+        const d = this._borradorLeer(k);
+        if (!d) caducados.push(k);
+      }
+      caducados.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) {}
+  },
+
+  // Borra todos los borradores de formulario (cambio de cuenta o logout).
+  _borradoresLimpiar() {
+    try {
+      const sobran = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('gn_borrador:') === 0) sobran.push(k);
+      }
+      sobran.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) {}
+  },
+
+  // Engancha el autoguardado y, si hay un borrador previo distinto, ofrece
+  // restaurarlo en vez de pisar los datos que llegan del backend.
+  _borradorPreparar(container) {
+    const form = (container && typeof container.querySelector === 'function')
+      ? container.querySelector('form[data-submit]')
+      : null;
+    if (!form || !this._borradorAplica(form)) return;
+    this._borradorPurgarAntiguos();
+    if (!form._borradorBound) {
+      form._borradorBound = true;
+      const guardar = () => {
+        clearTimeout(form._borradorTimer);
+        // Espera a que el usuario deje de teclear: guardar en cada pulsación
+        // haría escribir en localStorage decenas de veces por frase.
+        form._borradorTimer = setTimeout(() => this._borradorGuardar(form), 600);
+      };
+      form.addEventListener('input', guardar);
+      form.addEventListener('change', guardar);
+    }
+    this._borradorOfrecerRestaurar(form);
+  },
+
+  _borradorOfrecerRestaurar(form) {
+    const clave = this._borradorClave(form);
+    const borrador = this._borradorLeer(clave);
+    if (!borrador) return;
+    const actual = this._borradorCampos(form);
+    // Si no hay nada distinto que recuperar, no se molesta con el aviso.
+    if (JSON.stringify(actual) === JSON.stringify(borrador.campos)) {
+      try { localStorage.removeItem(clave); } catch (e) {}
+      return;
+    }
+    const destino = (typeof form.closest === 'function' && form.closest('.form-card')) || form.parentNode;
+    if (!destino || typeof destino.insertBefore !== 'function') return;
+    if (typeof destino.querySelector === 'function' && destino.querySelector('.form-draft-aviso')) return;
+    const aviso = document.createElement('div');
+    aviso.className = 'form-draft-aviso';
+    aviso.setAttribute('role', 'status');
+    const texto = document.createElement('span');
+    texto.textContent = 'Hay un borrador sin guardar ' + this._borradorCuando(borrador.t) + '.';
+    const restaurar = document.createElement('button');
+    restaurar.type = 'button';
+    restaurar.className = 'btn btn-outline-green btn-sm';
+    restaurar.textContent = 'Restaurar borrador';
+    const descartar = document.createElement('button');
+    descartar.type = 'button';
+    descartar.className = 'btn btn-outline-green btn-sm';
+    descartar.textContent = 'Descartar';
+    aviso.appendChild(texto);
+    aviso.appendChild(restaurar);
+    aviso.appendChild(descartar);
+    destino.insertBefore(aviso, form);
+
+    restaurar.addEventListener('click', () => {
+      const n = this._borradorVolcar(form, borrador.campos);
+      try { aviso.remove(); } catch (e) {}
+      if (n) this.showSnackbar('Borrador restaurado. Revisa los datos antes de guardar.', 'info');
+    });
+    descartar.addEventListener('click', () => {
+      try { localStorage.removeItem(clave); } catch (e) {}
+      try { aviso.remove(); } catch (e) {}
+    });
+  },
+
   showFormModal(title, html) {
     const modal = document.getElementById('form-modal');
     const titleEl = document.getElementById('form-title');
@@ -6785,6 +7016,7 @@ const Dashboard = {
       if (caja) caja.classList.toggle('modal-box--xl', !!body.querySelector('.pub-form-main'));
     } catch (e) {}
     this._initHtmlEditors(body);
+    this._borradorPreparar(body);
     body.classList.add('modal-body--form');
     // Sombra del pie sticky solo cuando hay contenido por encima (pie 'pegado').
     if (!body._faScrollBound) {

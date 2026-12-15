@@ -2565,6 +2565,36 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
   border-top: 1px solid var(--gray-100);
 }
 
+/* Aviso de borrador recuperable: discreto, encima del formulario y sin tapar
+   el primer campo. Los botones mantienen el tamaño de toque del resto. */
+.form-draft-aviso {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--gray-300);
+  border-radius: 10px;
+  background: var(--gray-50);
+  color: var(--gray-700);
+  font-size: var(--text-sm);
+}
+
+.form-draft-aviso > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.form-draft-aviso .btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 480px) {
+  .form-draft-aviso { align-items: stretch; }
+  .form-draft-aviso .btn { width: 100%; justify-content: center; }
+}
+
 /* ===== NUEVO ANIMAL: ELECCIÓN ===== */
 .nuevo-animal-opciones {
   display: grid;
