@@ -97,6 +97,7 @@ scripts/*
 !scripts/verificar-ui.mjs
 !scripts/e2e-criticos.mjs
 !scripts/prueba-funcional.mjs
+!scripts/verificar-canal-origen.mjs
 
 # Cartel de adopción: código sin IDs ni datos personales (los IDs siguen en
 # Config.gs, que queda fuera). Se versiona para no perderlo.
