@@ -96,6 +96,7 @@ scripts/*
 # Comprobaciones de UI en navegador: las usa el workflow auditoria-ui.yml.
 !scripts/verificar-ui.mjs
 !scripts/e2e-criticos.mjs
+!scripts/prueba-funcional.mjs
 
 # Cartel de adopción: código sin IDs ni datos personales (los IDs siguen en
 # Config.gs, que queda fuera). Se versiona para no perderlo.
