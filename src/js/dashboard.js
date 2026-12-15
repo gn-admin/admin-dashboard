@@ -17505,6 +17505,7 @@ const Dashboard = {
     d.f1_firma = '';
     d.f2_firma = '';
     if (!String(d.f1_nombre || '').trim()) { this.showSnackbar('Indica el nombre del adoptante', 'warning'); return; }
+    if (tutorActivo && !String(d.f2_nombre || '').trim()) { this.showSnackbar('Indica el nombre del tutor o desmarca la opción de tutor', 'warning'); return; }
     if (!String(d.f1_dni || '').trim()) { this.showSnackbar('Indica el DNI del adoptante para verificarlo', 'warning'); return; }
     if (!String(d.f1_email || '').trim()) { this.showSnackbar('Indica el email del adoptante', 'warning'); return; }
     const finGuardar = this._guardando();

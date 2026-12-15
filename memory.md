@@ -1673,3 +1673,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Dashboard:** quitadas las variables sin uso `listoRecordatorios` (admin y coordinador) y `listoApadrinamientos` (admin). `vencidos` se mantiene porque sigue controlando el panel de acción.
 - **Caché:** `CACHE_NAME` pasa a `gn-encuestas-v913`.
 - **Comprobado:** `node --check` y pruebas enfocadas en verde. Sin cambios de comportamiento.
+
+## 2026-12-15 — Pruebas de firma online con adopción inventada (v917)
+
+- **Gestor:** `enviarContratoFirmaOnline` valida que haya nombre de tutor si se marca la opción de tutor. Caché en `gn-encuestas-v917`.
+- **Playwright:** nueva prueba `tests/contrato-online-tutor.test.js` con una adopción inventada (`adp_inventada`, email `inventada@example.invalid`) y API simulada: comprueba que se rellenan los datos del tutor, que se guarda el contrato pendiente con `f2_nombre` y `terminos_aceptados: false`, que no hay peticiones reales y que falta el nombre de tutor bloquea el envío.
+- **Backend:** nueva prueba `tests/contrato-firma-online-backend.test.js` (se omite si falta `Code.gs` local) que valida aceptación obligatoria, firma del tutor obligatoria cuando hay `f2_nombre` y guardado de `f2_firma` y `terminos_aceptados`, con correo simulado.
+- **Comprobado:** 6 pruebas en verde. `Code.gs` sigue solo en local (no versionado).

@@ -127,6 +127,10 @@ scripts/*
 !tests/ficha-volver.test.js
 # Contrato PDF subido: flujo manual.
 !tests/contrato-pdf-subido.test.js
+# Contrato online: tutor y aceptación con adopción inventada.
+!tests/contrato-online-tutor.test.js
+# Backend: firma online con tutor y términos (se omite sin Code.gs local).
+!tests/contrato-firma-online-backend.test.js
 # Dashboard: resumen PDF de adopción finalizada.
 !tests/adopcion-resumen-pdf.test.js
 # Animales: filtros y búsqueda sin tildes.
