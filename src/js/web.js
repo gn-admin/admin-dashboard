@@ -17,6 +17,27 @@ const CATEGORIAS_PUBLICAS = [
   'Caso externo', 'Eventos', 'Historias'
 ];
 
+// Bloque de estilos y marcas del HTML de adopción que genera el botón «Generar datos».
+// El HTML usa solo etiquetas y clases que permite el saneador del canal; los
+// estilos van al CSS de la publicación (se les aplica el ámbito del slug).
+const CSS_DESCRIPCION_ADOPCION = `.adopcion-intro { margin: 0 0 1rem; font-size: 1.05rem; line-height: 1.65; color: #1f2937; }
+.adopcion-datos { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.25rem; padding: 0; list-style: none; }
+.adopcion-datos li { flex: 1 1 150px; min-width: 0; margin: 0; padding: .75rem .875rem; border: 1px solid #d3f3df; border-radius: 12px; background: #f1fbf5; color: #1f2937; font-size: .95rem; line-height: 1.4; }
+.adopcion-datos li strong { display: block; margin: 0 0 .2rem; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #168a40; }
+.adopcion-titulo { margin: 1.25rem 0 .35rem; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #168a40; }
+.adopcion-motivos { margin: 0 0 1.25rem; padding: 0; list-style: none; counter-reset: adopcion-motivo; }
+.adopcion-motivos li { position: relative; margin: 0 0 .6rem; padding-left: 2rem; counter-increment: adopcion-motivo; color: #374151; }
+.adopcion-motivos li::before { content: counter(adopcion-motivo); position: absolute; left: 0; top: .1rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #168a40; color: #fff; font-size: .75rem; font-weight: 700; line-height: 1.35rem; text-align: center; }
+.adopcion-cierre { margin: 1.25rem 0 0; padding: 1rem; border-left: 4px solid #1fbf5b; border-radius: 0 12px 12px 0; background: #f1fbf5; }
+.adopcion-cierre p { margin: 0 0 .75rem; color: #166534; }
+.adopcion-cierre p:last-child { margin-bottom: 0; }
+.adopcion-cierre-texto { font-style: italic; }
+.adopcion-cierre-cta { display: inline-block; padding: .6rem 1.1rem; border-radius: 999px; background: #127f3e; color: #fff; font-size: .875rem; font-weight: 700; text-decoration: none; }
+.adopcion-cierre-contacto { font-size: .82rem; color: #4b5563; }
+.adopcion-cierre-contacto a { color: #168a40; font-weight: 700; }`;
+const MARCA_CSS_ADOPCION_INI = '/* adopcion-ficha:inicio */';
+const MARCA_CSS_ADOPCION_FIN = '/* adopcion-ficha:fin */';
+
 var CropUtils = (typeof module !== 'undefined' && module.exports)
   ? require('./crop-utils.js')
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
@@ -150,6 +171,41 @@ const Web = {
   _textoAHtmlParrafos(texto) {
     const trozos = String(texto || '').split(/\r?\n\s*\r?\n/).map(t => t.trim()).filter(Boolean);
     return trozos.map(t => '<p>' + this._esc(t).replace(/\r?\n/g, '<br>') + '</p>').join('');
+  },
+
+  /**
+   * HTML fijo de la descripción de adopción generada con IA. Usa solo
+   * etiquetas y clases que el saneador del canal conserva (nada de estilos
+   * inline ni div/span). Todo el texto del modelo se escapa.
+   */
+  _htmlDescripcionAdopcion(ficha) {
+    const d = ficha || {};
+    const esc = v => this._esc(String(v == null ? '' : v));
+    const motivos = (Array.isArray(d.motivos) ? d.motivos : [])
+      .map(t => String(t || '').trim()).filter(Boolean).slice(0, 3);
+    const bloques = [];
+    if (String(d.intro || '').trim()) bloques.push(`<p class="adopcion-intro">${esc(d.intro)}</p>`);
+    const datos = [['Carácter', d.caracter], ['Necesita', d.necesita], ['Hogar ideal', d.ideal]]
+      .filter(([, valor]) => String(valor || '').trim());
+    if (datos.length) {
+      bloques.push(`<ul class="adopcion-datos">\n${datos.map(([etiqueta, valor]) => `  <li><strong>${esc(etiqueta)}</strong>${esc(valor)}</li>`).join('\n')}\n</ul>`);
+    }
+    const seccion = (titulo, texto) => String(texto || '').trim()
+      ? `<h3 class="adopcion-titulo">${esc(titulo)}</h3>\n<p>${esc(texto)}</p>` : '';
+    if (String(d.sobre || '').trim()) bloques.push(seccion('Cómo es', d.sobre));
+    if (String(d.cuidados || '').trim()) bloques.push(seccion('Lo que necesita', d.cuidados));
+    if (motivos.length) {
+      bloques.push(`<h3 class="adopcion-titulo">Por qué adoptarle</h3>\n<ol class="adopcion-motivos">\n${motivos.map(m => `  <li>${esc(m)}</li>`).join('\n')}\n</ol>`);
+    }
+    if (String(d.cierre || '').trim()) {
+      bloques.push(`<blockquote class="adopcion-cierre">\n  <p class="adopcion-cierre-texto">${esc(d.cierre)}</p>\n  <p><a class="adopcion-cierre-cta" href="https://www.gruponebak.net/protocolo/">Ver protocolo de adopción →</a></p>\n  <p class="adopcion-cierre-contacto">¿Dudas? Escríbenos a <a href="mailto:nebakadopciones@gmail.com">nebakadopciones@gmail.com</a></p>\n</blockquote>`);
+    }
+    return bloques.join('\n');
+  },
+
+  /** CSS que acompaña al HTML de adopción generado (se guarda en CSS de la publicación). */
+  _cssDescripcionAdopcion() {
+    return CSS_DESCRIPCION_ADOPCION;
   },
 
   /**
@@ -2283,6 +2339,97 @@ const Web = {
     meta.dataset.autoTexto = texto;
   },
 
+  /**
+   * Guarda el CSS del bloque de adopción dentro del CSS de la publicación,
+   * sin pisar el CSS propio que ya hubiera: solo sustituye el bloque marcado.
+   */
+  _aplicarCssGeneradoWeb(cssTexto) {
+    const editor = (typeof Dashboard !== 'undefined' && typeof Dashboard._htmlEditor === 'function')
+      ? Dashboard._htmlEditor('web-contenido') : null;
+    const bloqueEditor = editor && editor.closest ? editor.closest('.html-editor-field') : null;
+    const campo = bloqueEditor ? bloqueEditor.querySelector('[data-css-editor]') : null;
+    if (!campo) return;
+    const actual = String(campo.value || '');
+    const bloque = MARCA_CSS_ADOPCION_INI + '\n' + String(cssTexto || '').trim() + '\n' + MARCA_CSS_ADOPCION_FIN;
+    const ini = actual.indexOf(MARCA_CSS_ADOPCION_INI);
+    const fin = actual.indexOf(MARCA_CSS_ADOPCION_FIN);
+    let nuevo;
+    if (ini !== -1 && fin > ini) {
+      nuevo = (actual.slice(0, ini) + bloque + actual.slice(fin + MARCA_CSS_ADOPCION_FIN.length)).trim();
+    } else {
+      nuevo = (actual.trim() ? actual.trim() + '\n\n' : '') + bloque;
+    }
+    campo.value = nuevo;
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  },
+
+  /**
+   * Botón «Generar datos» de la publicación de animal: pide a Groq (vía
+   * backend) los textos a partir de la ficha y rellena la descripción corta,
+   * la meta description (a través de sincronizarDescripcionSeo) y la larga.
+   */
+  async generarDatosAnimalWeb(animalId) {
+    const boton = document.getElementById('web-generar-datos-btn');
+    const estado = document.getElementById('web-generar-datos-estado');
+    const id = String(animalId || (this._webOrigen && this._webOrigen.id) || '').trim();
+    const pintarEstado = (texto, tipo) => {
+      if (!estado) return;
+      estado.textContent = texto || '';
+      estado.classList.toggle('is-error', tipo === 'error');
+      estado.classList.toggle('is-ok', tipo === 'ok');
+    };
+    if (!id) {
+      pintarEstado('No se encontró el animal de la publicación.', 'error');
+      return;
+    }
+    if (boton) {
+      boton.disabled = true;
+      boton.setAttribute('aria-busy', 'true');
+      boton.textContent = 'Generando…';
+    }
+    pintarEstado('Generando la descripción con los datos de la ficha…');
+    try {
+      const res = await API.generarDescripcionWebAnimal(id);
+      const d = (res && res.data) || {};
+      const corta = String(d.corta || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      const html = this._htmlDescripcionAdopcion(d);
+      if (!corta && !html) throw new Error('La respuesta no trajo texto para la descripción.');
+      if (corta) {
+        const ex = document.getElementById('web-extracto');
+        if (ex) {
+          ex.value = corta;
+          ex.dispatchEvent(new Event('input', { bubbles: true }));
+          this.sincronizarDescripcionSeo(ex);
+        }
+      }
+      if (html) {
+        const editor = (typeof Dashboard !== 'undefined' && typeof Dashboard._htmlEditor === 'function')
+          ? Dashboard._htmlEditor('web-contenido') : null;
+        const fuente = editor ? editor.querySelector('.html-editor-source') : null;
+        const visual = editor ? editor.querySelector('.html-editor-surface') : null;
+        if (fuente) fuente.value = html;
+        if (visual) {
+          visual.innerHTML = html;
+          visual.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        this._aplicarCssGeneradoWeb(this._cssDescripcionAdopcion());
+        if (fuente) fuente.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      pintarEstado('Textos generados. Revisa la descripción y guarda la publicación.', 'ok');
+      this._snack('Descripción generada. Revisa el texto y guarda la publicación.', 'success');
+    } catch (err) {
+      const msg = this._errTexto(err) || 'No se pudo generar la descripción';
+      pintarEstado(msg, 'error');
+      this._snackErr(err, msg);
+    } finally {
+      if (boton) {
+        boton.disabled = false;
+        boton.removeAttribute('aria-busy');
+        boton.textContent = 'Generar datos';
+      }
+    }
+  },
+
   /** Marca o desmarca una foto de un miembro en la galería del grupo. */
   alternarFotoGrupoWeb(el) {
     if (!el) return;
@@ -3050,6 +3197,14 @@ const Web = {
       ${this._pendientesHtml(faltanForm, 'web')}
 
       <div class="form-group"><label for="web-titulo">Título *</label><input type="text" id="web-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" required><p class="web-slug-hint">El nombre que verá la gente. Por defecto, el del animal.</p></div>
+      <div class="web-gen-datos">
+        <div class="web-gen-datos-copy">
+          <p class="web-gen-datos-titulo">Generar con IA</p>
+          <p class="web-gen-datos-ayuda">Rellena la descripción corta, el meta description y la descripción larga con los datos de la ficha del animal.</p>
+        </div>
+        <button type="button" class="btn btn-outline-green btn-sm" id="web-generar-datos-btn" data-action="generarDatosWebAnimal" data-arg0="${this._esc(d.origen_id || origen.id || '')}">Generar datos</button>
+      </div>
+      <p id="web-generar-datos-estado" class="web-gen-datos-estado" role="status" aria-live="polite"></p>
       <div class="form-group"><label for="web-extracto">Descripción corta *</label><textarea id="web-extracto" class="form-input" rows="2" data-max="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: cómo es y qué familia busca.">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en Google. Ideal: hasta 160 caracteres; si se pasa, Google lo corta.</p></div>
       ${this._editorHtml('web-contenido', 'Descripción larga', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto })}

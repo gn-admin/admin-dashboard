@@ -114,6 +114,7 @@ const API = {
     if (ep === 'cartel-adopcion') return 'Generando el cartel…';
     if (ep === 'documento-archivo') return 'Descargando el cartel…';
     if (ep === 'web-deploy') return 'Lanzando el despliegue…';
+    if (ep === 'web-generar-descripcion') return 'Generando la descripción…';
     // Leer el estado del deploy es una consulta, no una publicación: sin este
     // caso, el comodín de abajo la anunciaba como «Actualizando la publicación…».
     if (ep === 'web-deploy-estado') return 'Comprobando el estado del deploy…';
@@ -277,7 +278,8 @@ const API = {
       const res = await this._fetch(`${CONFIG.apiUrl}?endpoint=${endpoint}&token=${token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8', ...auth },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        timeoutMs: opciones && opciones.timeoutMs
       });
       const datos = await this._resultado(res);
       // Solo un guardado con éxito: si el POST falla, no cambió nada y la marca
@@ -603,6 +605,8 @@ const API = {
   async retirarWebAnimal(animalId) { return this._post('web-animales', { animal_id: animalId, accion: 'retirar' }); },
   async restaurarWebAnimal(animalId) { return this._post('web-animales', { animal_id: animalId, accion: 'restaurar' }); },
   async previewWebAnimal(id) { return this._get('web-animales-preview', { id }); },
+  // Generación de la descripción pública de un animal con Groq (la clave vive en el backend).
+  async generarDescripcionWebAnimal(animalId) { return this._post('web-generar-descripcion', { animal_id: animalId }, { sinCarga: true, timeoutMs: 60000 }); },
   async getWebGrupos(params = {}) { return this._get('web-grupos', params); },
   async getWebGrupo(id) { return this._get('web-grupos', { id }); },
   async saveWebGrupo(data) { return this._post('web-grupos', data); },

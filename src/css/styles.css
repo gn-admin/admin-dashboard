@@ -19888,6 +19888,56 @@ html[data-theme="dark"] .web-tab.active .web-tab-icon { color: #fff !important; 
 .web-auto-datos li { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--text-sm, 0.875rem); color: var(--gray-700, #374151); }
 .web-auto-datos li span { min-width: 148px; color: var(--gray-500, #6b7280); }
 .web-auto-datos li b { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Publicación de animal: bloque del botón «Generar datos» (descripciones con IA). */
+.web-gen-datos {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 16px; margin: 0 0 14px; padding: 12px 14px;
+  border: 1px solid var(--primary-border, #bfe8cf); border-left: 3px solid var(--primary, #1fbf5b);
+  border-radius: 10px; background: var(--primary-softer, #f1fbf5);
+}
+.web-gen-datos-copy { flex: 1 1 220px; min-width: 0; }
+.web-gen-datos-titulo {
+  margin: 0 0 2px; font-size: var(--text-sm, 0.875rem); font-weight: 800;
+  color: var(--primary-dark, #0a431e);
+}
+.web-gen-datos-ayuda {
+  margin: 0; font-size: var(--text-xs, 0.75rem); line-height: 1.45;
+  color: var(--gray-700, #374151);
+}
+.web-gen-datos .btn { flex: 0 0 auto; }
+.web-gen-datos-estado {
+  margin: -6px 0 12px; min-height: 0; font-size: var(--text-xs, 0.75rem);
+  color: var(--gray-600, #4b5563);
+}
+.web-gen-datos-estado:empty { display: none; }
+.web-gen-datos-estado.is-error { color: var(--danger-hover, #b91c1c); }
+.web-gen-datos-estado.is-ok { color: var(--primary-dark, #0a431e); }
+html[data-theme="dark"] .web-gen-datos { background: #111f17; border-color: var(--ui-border); border-left-color: #7ce3a4; }
+html[data-theme="dark"] .web-gen-datos-titulo { color: #7ce3a4; }
+html[data-theme="dark"] .web-gen-datos-ayuda { color: #c4d2c9; }
+html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
+@media (max-width: 480px) {
+  .web-gen-datos .btn { width: 100%; }
+}
+
+/* Mismo aspecto del HTML de adopción generado dentro del editor visual.
+   La versión publicada va en CSS_DESCRIPCION_ADOPCION (web.js) y se guarda
+   en el CSS de la publicación; aquí solo se replica para editar viéndolo. */
+.html-editor-surface .adopcion-intro { margin: 0 0 1rem; font-size: 1.05rem; line-height: 1.65; color: #1f2937; }
+.html-editor-surface .adopcion-datos { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.25rem; padding: 0; list-style: none; }
+.html-editor-surface .adopcion-datos li { flex: 1 1 150px; min-width: 0; margin: 0; padding: .75rem .875rem; border: 1px solid #d3f3df; border-radius: 12px; background: #f1fbf5; color: #1f2937; font-size: .95rem; line-height: 1.4; }
+.html-editor-surface .adopcion-datos li strong { display: block; margin: 0 0 .2rem; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #168a40; }
+.html-editor-surface .adopcion-titulo { margin: 1.25rem 0 .35rem; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #168a40; }
+.html-editor-surface .adopcion-motivos { margin: 0 0 1.25rem; padding: 0; list-style: none; counter-reset: adopcion-motivo; }
+.html-editor-surface .adopcion-motivos li { position: relative; margin: 0 0 .6rem; padding-left: 2rem; counter-increment: adopcion-motivo; color: #374151; }
+.html-editor-surface .adopcion-motivos li::before { content: counter(adopcion-motivo); position: absolute; left: 0; top: .1rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #168a40; color: #fff; font-size: .75rem; font-weight: 700; line-height: 1.35rem; text-align: center; }
+.html-editor-surface .adopcion-cierre { margin: 1.25rem 0 0; padding: 1rem; border-left: 4px solid #1fbf5b; border-radius: 0 12px 12px 0; background: #f1fbf5; }
+.html-editor-surface .adopcion-cierre p { margin: 0 0 .75rem; color: #166534; }
+.html-editor-surface .adopcion-cierre-texto { font-style: italic; }
+.html-editor-surface .adopcion-cierre-cta { display: inline-block; padding: .6rem 1.1rem; border-radius: 999px; background: #127f3e; color: #fff; font-size: .875rem; font-weight: 700; text-decoration: none; }
+.html-editor-surface .adopcion-cierre-contacto { font-size: .82rem; color: #4b5563; }
+.html-editor-surface .adopcion-cierre-contacto a { color: #168a40; font-weight: 700; }
 .pub-extra-bloque { padding: 16px 0; border-top: 1px solid var(--surface-border); }
 .pub-extra-bloque:first-of-type { padding-top: 4px; border-top: 0; }
 .pub-extra-titulo { margin: 0 0 8px; font-size: 0.95rem; font-weight: 800; color: var(--gray-800, #1f2937); }

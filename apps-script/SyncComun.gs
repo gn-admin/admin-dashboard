@@ -100,7 +100,9 @@ var DATA_ENDPOINTS_EXCLUIDOS = {
   'web-deploy': 1,
   'web-deploy-acogida': 1,
   'web-deploy-estado': 1,
-  'web-deploy-cuerpo': 1
+  'web-deploy-cuerpo': 1,
+  // Llama a Groq para redactar textos; no escribe en ninguna hoja.
+  'web-generar-descripcion': 1
 };
 
 // Mapa endpoint POST -> dominios afectados. Los prefijos `web-` y
@@ -203,7 +205,8 @@ var DATA_POST_ENDPOINTS = [
   'reset-datos', 'push-subscribe', 'push-unsubscribe', 'estados', 'notas',
   'web-animales', 'web-animales-estado', 'web-grupos', 'web-grupos-estado',
   'web-eventos', 'web-eventos-estado', 'web-media-subir', 'web-media-eliminar', 'web-media-leer',
-  'web-deploy', 'web-deploy-acogida', 'web-deploy-estado', 'web-deploy-cuerpo'
+  'web-deploy', 'web-deploy-acogida', 'web-deploy-estado', 'web-deploy-cuerpo',
+  'web-generar-descripcion'
 ];
 
 // Versión global: puerta barata del poll. Si no cambia, `sync` no lee el mapa.

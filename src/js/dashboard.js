@@ -921,7 +921,7 @@ const Dashboard = {
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
-        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web',
+        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', generarDatosWebAnimal: 'web',
         subirPortadaWeb: 'web', recortarGaleriaWeb: 'web', ocultarImportarFotosWeb: 'web', usarFotosAnimalWeb: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
