@@ -126,6 +126,8 @@ scripts/*
 !tests/dashboard-inicio-vacio.test.js
 # Fichas: la barra de «Volver» no repite el nombre.
 !tests/ficha-volver.test.js
+# Fichas: el stepper movil centra la fase actual al abrir.
+!tests/ficha-stepper-movil.test.js
 # Contrato PDF subido: flujo manual.
 !tests/contrato-pdf-subido.test.js
 # Contrato online: tutor y aceptación con adopción inventada.
