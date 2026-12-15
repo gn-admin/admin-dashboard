@@ -49,6 +49,10 @@ var CropUtils = (typeof module !== 'undefined' && module.exports)
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
 
 const Web = {
+  _soloAnimalesWeb() {
+    return typeof Dashboard !== 'undefined' && typeof Dashboard._rolActual === 'function' &&
+      Dashboard._rolActual() === 'voluntario';
+  },
   tab: 'animal',
   animales: [],
   grupos: [],
@@ -1160,6 +1164,7 @@ const Web = {
     }
     // Restaura pestaña, filtro y orden desde la URL (si los trae).
     this._restaurarEstadoUrl();
+    if (this._soloAnimalesWeb()) this.tab = 'animal';
     // Pintado inmediato: si hay caché local reciente se pinta al instante y
     // se revalida después; si no, queda el esqueleto mientras llega la red.
     this.error = '';
@@ -1173,6 +1178,11 @@ const Web = {
       this._filtroServidor = !!cache.filtroServidor;
       this._cargado = true;
     }
+    if (this._soloAnimalesWeb()) {
+      this.tab = 'animal';
+      this.eventos = [];
+      this.grupos = [];
+    }
     this._cargando = !cache;
     this._mostrandoCache = !!cache;
     this._initCanal();
@@ -1182,13 +1192,18 @@ const Web = {
     this._cargando = false;
     this._renderPantalla();
     if (!this.error) this._cacheGuardar();
-    this._cargarEstadoDeploy();
+    if (!this._soloAnimalesWeb()) this._cargarEstadoDeploy();
     // Grupos y eventos llegan después: se refrescan las zonas, sin repintar la
     // página ni perder el foco del buscador.
     if (!this.error) {
-      this.cargarSecundario().then((ok) => {
-        if (ok) { this._cacheGuardar(); this._renderPantalla(); }
-      }).catch(() => {});
+      if (this._soloAnimalesWeb()) {
+        this._secundarioCargado = true;
+        this._errorSecundario = '';
+      } else {
+        this.cargarSecundario().then((ok) => {
+          if (ok) { this._cacheGuardar(); this._renderPantalla(); }
+        }).catch(() => {});
+      }
     }
   },
 
@@ -1217,6 +1232,7 @@ const Web = {
       this.animales = animales.data || [];
       this.paginacionAnimales = animales.pagination || { page: 1, pageSize: this.paginacionAnimales.pageSize, total: this.animales.length, totalPages: 1 };
       this._filtroServidor = !!(animales && animales.filtro_con_publicacion === '1');
+      if (this._soloAnimalesWeb()) { this.eventos = []; this.grupos = []; }
       this._cargado = true;
     } catch (err) {
       this.error = this._errTexto(err);
@@ -1232,6 +1248,13 @@ const Web = {
 
   /** Eventos y grupos: una sola petición en vuelo y sin pisar una recarga posterior. */
   cargarSecundario() {
+    if (this._soloAnimalesWeb()) {
+      this.eventos = [];
+      this.grupos = [];
+      this._secundarioCargado = true;
+      this._errorSecundario = '';
+      return Promise.resolve(true);
+    }
     if (this._secundarioP) return this._secundarioP;
     const token = this._req;
     const p = Promise.all([
@@ -1285,11 +1308,12 @@ const Web = {
   async cargar() {
     this.error = '';
     this._req += 1;
+    const solo = this._soloAnimalesWeb();
     const [resumen, animales, eventos, grupos] = await Promise.allSettled([
       API.getWebResumen(),
       API.getWebAnimales(this._paramsAnimales(1)),
-      API.getWebEventos(),
-      typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
+      solo ? Promise.resolve({ data: [] }) : API.getWebEventos(),
+      solo ? Promise.resolve({ data: [] }) : (typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] }))
     ]);
     if (resumen.status === 'fulfilled') this.resumen = resumen.value.data || null;
     if (animales.status === 'fulfilled') {
@@ -1302,10 +1326,11 @@ const Web = {
       const g = grupos.value;
       this.grupos = (g && g.data) ? g.data : (Array.isArray(g) ? g : []);
     }
-    const fallos = [resumen, animales, eventos, grupos].filter(r => r.status === 'rejected');
+    const fallos = (solo ? [resumen, animales] : [resumen, animales, eventos, grupos]).filter(r => r.status === 'rejected');
     // Sin datos previos el error se pinta; con datos se conservan las filas y
     // solo se avisa, para no vaciar la pantalla tras guardar.
-    if (fallos.length === 4 && !this._cargado) {
+    const totalLecturas = solo ? 2 : 4;
+    if (fallos.length === totalLecturas && !this._cargado) {
       this.error = this._errTexto(fallos[0].reason);
       this.animales = [];
       this.grupos = [];
@@ -1315,8 +1340,8 @@ const Web = {
     } else {
       this._cargado = true;
     }
-    this._secundarioCargado = eventos.status === 'fulfilled' && grupos.status === 'fulfilled';
-    this._errorSecundario = this._secundarioCargado ? '' : 'No se pudieron cargar los grupos o los eventos.';
+    this._secundarioCargado = solo ? true : (eventos.status === 'fulfilled' && grupos.status === 'fulfilled');
+    this._errorSecundario = solo || this._secundarioCargado ? '' : 'No se pudieron cargar los grupos o los eventos.';
     this.candidatos = null;
     this._candidatosCargados = false;
     this._seleccion = [];
@@ -1450,7 +1475,8 @@ const Web = {
       ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' } }
       : this._contadoresTab();
     const filtrosActivos = this._filtrosActivosHtml();
-    const accionPrincipal = this.tab === 'animal'
+    const soloAnimales = this._soloAnimalesWeb();
+    const accionPrincipal = soloAnimales || this.tab === 'animal'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionWeb">${Icons.plus} Publicar animal</button>`
       : (this.tab === 'grupo'
         ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionGrupoWeb">${Icons.plus} Publicar grupo</button>`
@@ -1460,7 +1486,7 @@ const Web = {
         <div class="web-page-copy">
           <span class="web-page-eyebrow">Contenido público</span>
           <h2 class="web-page-title">Publicaciones</h2>
-          <p class="web-page-sub">Cura las fichas que ve la web: animal, grupo, evento o historia. Lo que no publicas no sale del canal.</p>
+          <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Cura las fichas que ve la web: animal, grupo, evento o historia. Lo que no publicas no sale del canal.'}</p>
         </div>
         <div class="web-page-actions">
           ${accionPrincipal}
@@ -1468,7 +1494,7 @@ const Web = {
             <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
             <div class="action-menu-list">
               <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarWeb">${Icons.refresh} Actualizar</button>
-              <button type="button" class="btn btn-outline-green btn-sm" data-action="regenerarWeb" data-pass="el" title="Lanza el despliegue de GitHub Pages ahora">${Icons.refresh} Regenerar web</button>
+              ${soloAnimales ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="regenerarWeb" data-pass="el" title="Lanza el despliegue de GitHub Pages ahora">${Icons.refresh} Regenerar web</button>`}
               <a class="btn btn-outline-green btn-sm" href="https://gruponebak.net" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
             </div>
           </details>
@@ -1477,13 +1503,13 @@ const Web = {
       </section>
       <div class="web-meta">
         <span class="web-meta-texto" id="web-meta-texto">${this._esc(this._metaHtml())}</span>
-        <div id="web-deploy-estado" class="web-deploy-estado" aria-live="polite"></div>
+        ${soloAnimales ? '' : '<div id="web-deploy-estado" class="web-deploy-estado" aria-live="polite"></div>'}
       </div>
-      <div id="web-salud-host">${this._saludHtml()}</div>
+      ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
         <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">, ${c.animal.total} ${c.animal.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
-        <button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${c.grupo.total}</span><span class="sr-only">, ${c.grupo.total} ${c.grupo.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
-        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento" title="Eventos e historias"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos<span class="sr-only"> e historias</span></span><span class="web-tab-count" aria-hidden="true">${c.evento.total}</span><span class="sr-only">, ${c.evento.total} ${c.evento.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
+        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${c.grupo.total}</span><span class="sr-only">, ${c.grupo.total} ${c.grupo.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
+        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento" title="Eventos e historias"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos<span class="sr-only"> e historias</span></span><span class="web-tab-count" aria-hidden="true">${c.evento.total}</span><span class="sr-only">, ${c.evento.total} ${c.evento.total === 1 ? 'publicación' : 'publicaciones'}</span></button>`}
       </div>
       <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab}">
       <div class="web-filter-panel">
@@ -1548,6 +1574,7 @@ const Web = {
   },
 
   async _cargarEstadoDeploy(intento) {
+    if (this._soloAnimalesWeb()) { this._deployEstado = null; return null; }
     if (typeof API.estadoDeployWeb !== 'function') {
       this._deployEstado = null;
       this._pintarChipDeploy();
@@ -1587,7 +1614,10 @@ const Web = {
     // Sin resumen todavía no se sabe si hay publicaciones: no avisar en falso.
     if (this._cargando && !this.resumen) return '';
     if (Number(t.publicados) > 0) return '';
-    return `<div class="web-aviso"><span aria-hidden="true">ℹ️</span><span>Todavía no hay nada visible en la web. Pulsa <b>Publicar animal</b> para elegir un animal (o crea un <b>evento/historia</b> desde su pestaña) y publica para que aparezca en <a href="https://gruponebak.net" target="_blank" rel="noopener">la web pública</a>.</span></div>`;
+    const detalle = this._soloAnimalesWeb()
+      ? 'Pulsa <b>Publicar animal</b> para elegir un animal y publica para que aparezca en'
+      : 'Pulsa <b>Publicar animal</b> para elegir un animal (o crea un <b>evento/historia</b> desde su pestaña) y publica para que aparezca en';
+    return `<div class="web-aviso"><span aria-hidden="true">ℹ️</span><span>Todavía no hay nada visible en la web. ${detalle} <a href="https://gruponebak.net" target="_blank" rel="noopener">la web pública</a>.</span></div>`;
   },
 
   /** Contadores por pestaña: lo que lista cada una (no el total global del resumen). */
@@ -2491,7 +2521,7 @@ const Web = {
   },
 
   cambiarTab(tab) {
-    this.tab = (tab === 'evento' || tab === 'grupo') ? tab : 'animal';
+    this.tab = (!this._soloAnimalesWeb() && (tab === 'evento' || tab === 'grupo')) ? tab : 'animal';
     this._filtros.estado = '';
     this._filtros.incompletas = false;
     this._seleccion = [];
@@ -2684,6 +2714,7 @@ const Web = {
 
   /** Abre la ficha desde el panel de salud. Las huérfanas no tienen origen. */
   abrirSalud(tipo, id) {
+    if (this._soloAnimalesWeb() && tipo !== 'animal') return;
     if (tipo === 'animal') return this.abrirAnimal(id);
     if (tipo === 'grupo') return this.abrirGrupo(id);
     return this.abrirEvento(id);

@@ -11,6 +11,7 @@
     "dev:open": "npx serve src -p 8080 --open",
     "test": "node --test tests/*.test.js",
     "auditar:ui": "node --env-file-if-exists=.env scripts/verificar-ui.mjs",
+    "auditar:local": "node scripts/auditoria-local-ui.mjs",
     "prueba:funcional": "node --env-file-if-exists=.env scripts/prueba-funcional.mjs",
     "verificar:canal": "node --env-file-if-exists=.env scripts/verificar-canal-origen.mjs",
     "test:e2e": "node --env-file-if-exists=.env scripts/e2e-criticos.mjs",

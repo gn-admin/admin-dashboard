@@ -239,30 +239,30 @@ describe('_intervaloSync: polling adaptativo', () => {
     }
   };
 
-  it('20 s de base con actividad reciente', () => conEstado(() => {
+  it('10 s de base con actividad reciente', () => conEstado(() => {
     Dashboard._ultimaActividad = 1000;
     Dashboard._syncRapidoHasta = 0;
-    assert.equal(Dashboard._intervaloSync(1000 + 119999), 20000);
+    assert.equal(Dashboard._intervaloSync(1000 + 119999), 10000);
   }));
 
-  it('10 s durante 30 s tras un cambio', () => conEstado(() => {
+  it('5 s durante 30 s tras un cambio', () => conEstado(() => {
     Dashboard._ultimaActividad = 1000;
     Dashboard._syncRapidoHasta = 1000 + 30000;
-    assert.equal(Dashboard._intervaloSync(1000 + 29999), 10000);
-    assert.equal(Dashboard._intervaloSync(1000 + 30000), 20000);
+    assert.equal(Dashboard._intervaloSync(1000 + 29999), 5000);
+    assert.equal(Dashboard._intervaloSync(1000 + 30000), 10000);
   }));
 
-  it('60 s de dos a diez minutos sin actividad', () => conEstado(() => {
+  it('30 s de dos a diez minutos sin actividad', () => conEstado(() => {
     Dashboard._ultimaActividad = 1000;
     Dashboard._syncRapidoHasta = 0;
-    assert.equal(Dashboard._intervaloSync(1000 + 120000), 60000);
-    assert.equal(Dashboard._intervaloSync(1000 + 599999), 60000);
+    assert.equal(Dashboard._intervaloSync(1000 + 120000), 30000);
+    assert.equal(Dashboard._intervaloSync(1000 + 599999), 30000);
   }));
 
-  it('120 s tras diez minutos sin actividad', () => conEstado(() => {
+  it('60 s tras diez minutos sin actividad', () => conEstado(() => {
     Dashboard._ultimaActividad = 1000;
     Dashboard._syncRapidoHasta = 0;
-    assert.equal(Dashboard._intervaloSync(1000 + 600000), 120000);
+    assert.equal(Dashboard._intervaloSync(1000 + 600000), 60000);
   }));
 
   it('60 s sin foco, aunque haya un cambio reciente', () => conEstado(() => {
@@ -289,7 +289,7 @@ describe('_intervaloSync: polling adaptativo', () => {
       Dashboard._marcarGuardadoPropio({ animales: 'a2' });
       assert.equal(Dashboard._guardadoPropio.versiones.animales, 'a2');
       assert.ok(Dashboard._syncRapidoHasta > Date.now());
-      assert.equal(Dashboard._intervaloSync(Date.now() + 1), 10000);
+      assert.equal(Dashboard._intervaloSync(Date.now() + 1), 5000);
     } finally {
       Dashboard._guardadoPropio = prev.guardado;
       Dashboard._cambiosPendientes = prev.pend;

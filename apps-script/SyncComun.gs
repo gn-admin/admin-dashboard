@@ -16,7 +16,14 @@ function _canReadEndpoint(endpoint, user) {
   // `inicio` entra porque para ese rol devuelve exactamente ese mismo perfil minimizado.
   if (role === 'sin_acceso') return endpoint === 'user-profile' || endpoint === 'inicio';
   // Gestor web: contenido público y metadatos SEO de las publicaciones.
-  if (String(endpoint).indexOf('web-') === 0) return false;
+  // Voluntariado solo puede consultar lo necesario para la ficha de animal.
+  if (String(endpoint).indexOf('web-') === 0) {
+    if (role === 'voluntario') {
+      var allowWeb = { 'web-animales':1, 'web-animales-preview':1, 'web-slug-check':1, 'web-resumen':1 };
+      return !!allowWeb[endpoint];
+    }
+    return false;
+  }
   // Voluntariado: datos personales; solo admin/coordinación (ya devueltos arriba).
   if (String(endpoint).indexOf('voluntario') === 0) return false;
   // consulta: lectura general (acotada por DataFilter donde aplique)
@@ -28,7 +35,7 @@ function _canReadEndpoint(endpoint, user) {
       'user-profile':1, 'inicio':1, 'sync':1, 'listas':1,
       'animales':1, 'familias':1, 'grupos':1,
       'adopciones':1, 'candidaturas':1, 'seguimientos':1, 'historial-fases-adopcion':1,
-      'acogidas':1, 'surveys':1, 'responses':1, 'encuestas-datos':1,
+      'acogidas':1, 'documentos':1, 'surveys':1, 'responses':1, 'encuestas-datos':1,
       'estados':1, 'notas':1
     };
     return !!allow[endpoint];

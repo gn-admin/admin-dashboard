@@ -148,7 +148,7 @@ const Dashboard = {
       seguimientos: () => any('adopciones', 'acogidas', 'acogidas-activas'),
       historialFasesAdopcion: () => can('adopciones'),
       grupos: () => can('animales') && rol !== 'tesoreria' && rol !== 'consulta',
-      documentos: () => any('animales', 'adopciones') && rol !== 'tesoreria' && rol !== 'consulta' && rol !== 'voluntario',
+      documentos: () => any('animales', 'adopciones') && rol !== 'tesoreria' && rol !== 'consulta',
       apadrinamientos: () => can('apadrinamientos') || can('socios'),
       recordatorios: () => can('animales') && rol !== 'consulta' && rol !== 'tesoreria' && rol !== 'voluntario',
       gastos: () => can('donaciones'),
@@ -383,8 +383,11 @@ const Dashboard = {
     // `refreshData` fuerza red cuando se pulsa actualizar.
   },
 
-  // Refresco manual para varias personas trabajando a la vez. Fuerza red y
-  // vuelve a pintar la pagina actual sin recargar la PWA.
+  // Refresco manual: solo la pantalla visible. Antes pedía 18 listas, estados,
+  // notas y todas las encuestas (5+ ejecuciones de Apps Script, 8-15 s) aunque
+  // estuvieras en una lista concreta. Ahora usa el mismo contrato que el sync
+  // automático (`_vistaRefresco`): en una lista de un solo dominio cuesta una
+  // ejecución y en el resto solo lo que esa pantalla pinta.
   async refreshData() {
     if (this._refreshing) return;
     // Refresco manual: pide red aunque `inicio` acabe de traer los datos.
@@ -401,25 +404,26 @@ const Dashboard = {
       if (typeof Auth !== 'undefined' && Auth.currentUser && this._profilePromise && !this._profileResolved) {
         try { await this._profilePromise; } catch {}
       }
-      const puedeEncuestas = typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina('encuestas') : true;
-      const jobs = [
-        this.loadEstados(true),
-        this.loadNotas(true),
-        this._ensureListas([
-          'animales', 'familias', 'adopciones', 'socios', 'blacklist', 'candidaturas',
-          'acogidas', 'contratos', 'apadrinamientos', 'gastos', 'recordatorios',
-          'donaciones', 'seguimientos', 'documentos', 'inventario', 'grupos', 'actividad', 'historialFasesAdopcion'
-        ], true)
-      ];
-      await Promise.all(jobs);
-      if (puedeEncuestas) await this._cargarEncuestas(true);
-      const page = (typeof App !== 'undefined' && App.currentPage) || 'dashboard';
-      if (typeof App !== 'undefined') {
-        App.currentPage = null;
-        App.navigateTo(page);
+      const page = (typeof App !== 'undefined' && App.currentPage)
+        || ((typeof location !== 'undefined' && location.hash) || '').replace('#', '')
+        || 'dashboard';
+      if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina(page)) {
+        this.showSnackbar && this.showSnackbar('Tu cuenta no tiene acceso a esta pantalla.', 'warning');
+        return;
+      }
+      const vista = this._vistaRefresco(page);
+      if (vista) {
+        const aplicado = await this._refrescarVistaForzada(page);
+        if (aplicado === false) {
+          this.showSnackbar && this.showSnackbar('No se actualizó: hay cambios sin guardar en esta pantalla.', 'warning');
+          return;
+        }
       } else {
         await this.loadPage(page);
       }
+      // El sondeo de cambios ya tiene datos frescos: no hace falta que dispare
+      // otra comprobación inmediata, solo mantener la ventana rápida.
+      this._marcarSyncRapido();
       this.showSnackbar('Datos actualizados', 'success');
     } catch (err) {
       this._snackErr(err, 'No se pudieron actualizar los datos');
@@ -665,7 +669,7 @@ const Dashboard = {
   _paginasPorRol: {
     admin: '*',
     coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web'],
-    voluntario: ['dashboard','encuestas','animales','adopciones','acogidas'],
+    voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
@@ -728,7 +732,7 @@ const Dashboard = {
     if (rol === 'admin') return true;
     if (rol === 'consulta') return false;
     if (rol === 'coordinador') return ['encuestas','animales','acogidas','apadrinamientos','adopciones','socios','voluntarios','blacklist','reportes','actividad','web'].indexOf(modulo) !== -1;
-    if (rol === 'voluntario') return false;
+    if (rol === 'voluntario') return ['encuestas','animales','adopciones','web'].indexOf(modulo) !== -1;
     if (rol === 'tesoreria') return ['donaciones','apadrinamientos','almacen'].indexOf(modulo) !== -1;
     return false;
   },
@@ -940,12 +944,26 @@ const Dashboard = {
       const borradoPorRol = {
         deleteAnimal: ['admin', 'coordinador'], deleteFamilia: ['admin', 'coordinador'],
         deleteAdopcion: ['admin', 'coordinador'], deleteAcogida: ['admin', 'coordinador'],
+        deleteSeguimiento: ['admin', 'coordinador'],
         deleteRecordatorio: ['admin', 'coordinador'], deleteSocio: ['admin'], deleteVoluntario: ['admin']
       };
+      // Contratos y publicaciones web que no son ficha de animal: solo coordinación.
+      const soloCoordinacion = {
+        showContratoForm: 1, saveContrato: 1, guardarContratoBorradorForm: 1, anularContrato: 1,
+        showContratoEmailForm: 1, enviarContratoEmail: 1, enviarBorradorContratoEmail: 1,
+        showSubirContratoForm: 1, guardarContratoPdf: 1, quitarContratoPdf: 1, descargarContratoBorrador: 1,
+        abrirEventoWeb: 1, duplicarEventoWeb: 1, saveWebEvento: 1, nuevaPublicacionGrupoWeb: 1,
+        abrirGrupoWeb: 1, editarWebGrupo: 1, guardarGrupoWeb: 1, previewWebGrupo: 1, publicarWebGrupo: 1,
+        ocultarWebGrupo: 1, retirarWebGrupo: 1, restaurarWebGrupo: 1, eliminarWebGrupo: 1,
+        regenerarWeb: 1, archivarWeb: 1, restaurarWebEvento: 1,
+        abrirEventoVoluntariadoWeb: 1, duplicarEventoVoluntariadoWeb: 1, saveWebEventoVoluntariado: 1
+      };
+      const esCoordAdmin = rol === 'admin' || rol === 'coordinador';
       document.querySelectorAll('[data-action]').forEach(el => {
         const a = el.getAttribute('data-action') || '';
         if (!a) return;
         if (borradoPorRol[a] && borradoPorRol[a].indexOf(rol) === -1) { hideEl(el); return; }
+        if (soloCoordinacion[a] && !esCoordAdmin) { hideEl(el); return; }
         const mod = actionToMod[a] || null;
         if (mod) {
           if (!puedeEditMod(mod)) hideEl(el);
@@ -3741,7 +3759,9 @@ const Dashboard = {
     const tareas = [];
     if (keys.length) tareas.push(this._ensureListas(keys, force));
     if (puede('voluntarios') && afecta('encuestas')) {
-      tareas.push(Promise.all([this._loadResponses('voluntariado-solicitud', force), this.loadEstados(force)]).catch(() => {}));
+      // `estados` ya se pidió en la tanda 1 de este mismo refresco: pedirlo otra
+      // vez con `force` duplicaba una ejecución de Apps Script sin ganar nada.
+      tareas.push(Promise.all([this._loadResponses('voluntariado-solicitud', force), this.loadEstados(false)]).catch(() => {}));
     }
     if (tareas.length) await Promise.all(tareas);
   },
@@ -4198,12 +4218,13 @@ const Dashboard = {
     }
     const alertasHtml = `<div class="home-list">${alertas.length ? alertas.join('') : '<div class="home-list-empty">No hay alertas pendientes.</div>'}</div>`;
     el.innerHTML = this._homeShell({
-      rol: 'voluntario', eyebrow: 'Voluntariado · Solo lectura', nombre,
-      sub: `${fecha} · Revisa las alertas, las encuestas y las acogidas activas`,
+      rol: 'voluntario', eyebrow: 'Voluntariado · Gestión', nombre,
+      sub: `${fecha} · Gestiona animales, adopciones, encuestas y publicaciones`,
       actions: [
         `<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Animales</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#encuestas">${Icons.clipboard} Encuestas</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#adopciones">${Icons.checkCircle} Adopciones</a>`,
+        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#web">${Icons.eye} Publicaciones</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#acogidas">${Icons.home} Acogidas</a>`
       ],
       kpis: [
@@ -4225,6 +4246,7 @@ const Dashboard = {
             { href: 'encuestas', label: 'Encuestas', icon: Icons.clipboard },
             { href: 'animales', label: 'Animales', icon: Icons.paw || Icons.heart },
             { href: 'adopciones', label: 'Adopciones', icon: Icons.checkCircle },
+            { href: 'web', label: 'Publicaciones', icon: Icons.eye },
             { href: 'acogidas', label: 'Acogidas', icon: Icons.home }
           ]) })
         )
@@ -10800,10 +10822,13 @@ const Dashboard = {
   },
 
   // ==================== SYNC ENTRE USUARIOS ====================
-  // GAS no permite push: se hace un poll barato de `sync` (solo una versión)
-  // cada 20 s de base, 10 s durante 30 s tras un cambio y 60/120 s en reposo;
-  // con un modal abierto o sin foco, 60 s. Al cambiar la versión se recarga
-  // únicamente la lista de la página visible; animales conserva su delta.
+  // GAS no permite push: se hace un poll barato de `sync` (solo lee una
+  // propiedad, no abre hojas) cada 10 s con actividad, 5 s durante 30 s tras
+  // un cambio y 30/60 s en reposo; con un modal abierto o sin foco, 60 s (al
+  // volver el foco o la pestaña se comprueba al instante). Con 5 usuarios y sin
+  // coincidencia habitual, este ritmo da cambios casi en tiempo real sin
+  // acercarse al límite de ejecuciones de Apps Script. Al cambiar la versión
+  // se recarga únicamente la lista de la página visible; animales conserva su delta.
   _initSync() {
     if (!this._syncIniciado) {
       this._syncIniciado = true;
@@ -10841,11 +10866,11 @@ const Dashboard = {
     if (this._modalVisible()) return 60000;
     if (typeof document !== 'undefined' && typeof document.hasFocus === 'function' && !document.hasFocus()) return 60000;
     // Ventana rápida de 30 s tras un cambio propio o ajeno.
-    if (this._syncRapidoHasta && t < this._syncRapidoHasta) return 10000;
+    if (this._syncRapidoHasta && t < this._syncRapidoHasta) return 5000;
     const idle = Math.max(0, t - (this._ultimaActividad || t));
-    if (idle < 120000) return 20000;
-    if (idle < 600000) return 60000;
-    return 120000;
+    if (idle < 120000) return 10000;
+    if (idle < 600000) return 30000;
+    return 60000;
   },
 
   _marcarSyncRapido() {
@@ -10865,8 +10890,9 @@ const Dashboard = {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const base = (typeof delay === 'number') ? delay : this._intervaloSync(Date.now());
-    // Jitter para que los usuarios no disparen todos en el mismo segundo.
-    const jitter = base > 0 ? Math.floor(Math.random() * 2000) : 0;
+    // Jitter corto para que los usuarios no disparen todos en el mismo segundo
+    // sin retrasar los polls rápidos de 5-10 s.
+    const jitter = base > 0 ? Math.floor(Math.random() * Math.min(1500, base * 0.2)) : 0;
     this._syncTimer = setTimeout(() => { this._syncTimer = null; this._syncAhora(); }, base + jitter);
   },
 
@@ -11226,7 +11252,8 @@ const Dashboard = {
     if (vista.preparar) { try { await vista.preparar(); } catch (e) { /* best-effort */ } }
     await this._recargarListasVista(vista.keys || []);
     const el = document.getElementById('page-' + page);
-    if (el) await vista.render(el);
+    if (el) return await vista.render(el);
+    return true;
   },
 
   // Recarga las listas indicadas en una sola ejecución de Apps Script
