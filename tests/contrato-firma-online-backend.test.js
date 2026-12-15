@@ -83,7 +83,8 @@ function crearEntorno(conTutor) {
     Utilities: {
       getUuid: () => 'uuid-test',
       formatDate: () => '2026-12-15',
-      base64Decode: () => []
+      base64Decode: (s) => Array.from(Buffer.from(String(s || ''), 'base64')),
+      newBlob: (bytes, mime, name) => ({ bytes, mime, name })
     },
     Session: { getScriptTimeZone: () => 'Europe/Madrid' },
     ContentService: {
@@ -151,6 +152,16 @@ describe('contrato-firma-guardar · tutor y aceptación', () => {
     const res = guardar(ctx, {
       token: 'tok_inventado', firma: FIRMA, terminos_aceptados: true,
       contrato_html: '<p>contrato</p>'
+    });
+    assert.equal(res.status, 'success');
+  });
+
+  it('en la subida manual con tutor, la firma va dentro del PDF', () => {
+    const { ctx } = crearEntorno(true);
+    const pdf = Buffer.from('%PDF-1.4 inventado').toString('base64');
+    const res = guardar(ctx, {
+      token: 'tok_inventado', archivo_base64: pdf, mime_type: 'application/pdf',
+      nombre_archivo: 'contrato-inventado.pdf', terminos_aceptados: true
     });
     assert.equal(res.status, 'success');
   });
