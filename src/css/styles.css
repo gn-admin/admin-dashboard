@@ -2818,6 +2818,32 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
 .toast-error.toast-neutral::before { content: '?'; }
 .toast-error.toast-danger::before { content: '×'; }
 
+/* Botón de acción del aviso («Deshacer»): mismo tamaño de toque que el resto
+   de controles y contraste heredado del tipo de aviso. */
+.toast-action {
+  margin-left: 12px;
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.toast-action:hover { background: rgba(255, 255, 255, 0.18); }
+
+.toast-error.toast-warning .toast-action:hover,
+.toast-error.toast-neutral .toast-action:hover { background: rgba(0, 0, 0, 0.06); }
+
+.toast-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .toast-error.active {
   opacity: 1;
   pointer-events: auto;

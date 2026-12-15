@@ -1768,18 +1768,43 @@ const Dashboard = {
     }
     const fin = this._btnBusy(btn, 'Guardando...');
     const enFicha = !!(btn && btn.closest('.page-detail-container'));
+    const previo = this.getEstado(id, surveyId);
     try {
       // Sin overlay global: el botón ya muestra el progreso y la pantalla sigue
       // usable mientras el backend confirma el cambio.
       const ok = await this.setEstado(id, estado, surveyId);
       if (ok) {
         if (enFicha) this.viewDetail(surveyId, id);
-        this.showSnackbar('Estado actualizado: ' + this._estadoLabel(estado), 'success');
+        // Un estado cambiado por error se puede devolver desde el propio aviso:
+        // hasta ahora había que volver a la solicitud y buscar el botón inverso.
+        const deshacer = previo && previo !== estado;
+        this.showSnackbar('Estado actualizado: ' + this._estadoLabel(estado), 'success',
+          deshacer ? { action: { label: 'Deshacer', onClick: () => this.deshacerEstado(id, previo, surveyId, estado) } } : {});
       }
       return ok;
     } finally {
       fin();
     }
+  },
+
+  // Devuelve una solicitud al estado anterior desde el aviso de "Deshacer".
+  // Solo actúa si sigue en el estado que dejó el cambio (`estadoNuevo`): si
+  // otra persona o pestaña ya lo movió, no se pisa ese cambio.
+  async deshacerEstado(id, estado, surveyId, estadoNuevo) {
+    if (!estado) return false;
+    const actual = this.getEstado(id, surveyId);
+    if (actual === estado) return false;
+    if (estadoNuevo && actual !== estadoNuevo) return false;
+    const ok = await this.setEstado(id, estado, surveyId);
+    if (!ok) return false;
+    const clave = 'solicitud:' + surveyId + '::' + id;
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      const abierta = Array.prototype.slice.call(document.querySelectorAll('.page-detail-container.active'))
+        .find(d => d && d.dataset && d.dataset.detailKey === clave);
+      if (abierta) this.viewDetail(surveyId, id);
+    }
+    this.showSnackbar('Estado restaurado: ' + this._estadoLabel(estado), 'success');
+    return true;
   },
 
   // Pasar a En proceso pidiendo fecha y nota en el momento, en vez de cambiar
@@ -22815,29 +22840,62 @@ const Dashboard = {
     this.showSnackbar(msg, this._snackTipo(err));
   },
 
-  showSnackbar(msg, type = 'neutral') {
+  // `opts.action = { label, onClick }` añade un botón al aviso (p. ej.
+  // «Deshacer»). El texto se anuncia igual por la región viva.
+  showSnackbar(msg, type = 'neutral', opts = {}) {
     const el = document.getElementById('error-message');
     if (!el) { console.error(msg); return; }
-    el.textContent = msg;
     // El tipo 'error' usa toast-danger: usar dos veces toast-error hacia que
     // el selector de error coincidiera con todos los snacks y los pintaba rojos.
     const tipo = type === 'error' ? 'danger' : type;
+    const accion = (opts && opts.action) || null;
+    const conAccion = !!(accion && accion.label && typeof accion.onClick === 'function');
     el.className = 'toast-error toast-' + tipo;
+    if (conAccion) {
+      const texto = document.createElement('span');
+      texto.className = 'toast-texto';
+      texto.textContent = msg;
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'toast-action';
+      boton.textContent = accion.label;
+      boton.addEventListener('click', () => {
+        const fn = this._snackbarAccion;
+        this._snackbarAccion = null;
+        this._ocultarSnackbar();
+        if (typeof fn === 'function') fn();
+      });
+      el.textContent = '';
+      el.appendChild(texto);
+      el.appendChild(boton);
+      this._snackbarAccion = accion.onClick;
+    } else {
+      this._snackbarAccion = null;
+      el.textContent = msg;
+    }
     void el.offsetWidth; // reflow: reinicia la animación de entrada
     el.classList.add('active');
     clearTimeout(this._snackbarTimer);
     const token = (this._snackbarToken = (this._snackbarToken || 0) + 1);
     // Un mensaje con el detalle técnico (permisos, etc.) necesita más tiempo.
     // El equipo habitual lee despacio: 7 s para un aviso normal y 11 s para
-    // uno largo, en vez de 5/9, para que dé tiempo a leerlo entero.
-    const duracion = String(msg).length > 120 ? 11000 : 7000;
+    // uno largo, en vez de 5/9, para que dé tiempo a leerlo entero. Con acción
+    // se dejan 10 s para poder deshacer sin prisas.
+    const duracion = conAccion ? 10000 : (String(msg).length > 120 ? 11000 : 7000);
     this._snackbarTimer = setTimeout(() => {
       if (this._snackbarToken !== token) return;
-      // Sin .active vuelve a oculto y se vacia la region viva: un mensaje
-      // caducado no debe quedar ahi para quien navegue con lector de pantalla.
-      el.className = 'toast-error';
-      el.textContent = '';
+      this._ocultarSnackbar();
     }, duracion);
+  },
+
+  // Sin .active vuelve a oculto y se vacía la región viva: un mensaje caducado
+  // no debe quedar ahí para quien navegue con lector de pantalla.
+  _ocultarSnackbar() {
+    this._snackbarAccion = null;
+    const el = (typeof document !== 'undefined') ? document.getElementById('error-message') : null;
+    if (!el) return;
+    el.className = 'toast-error';
+    el.textContent = '';
   },
 
 };
