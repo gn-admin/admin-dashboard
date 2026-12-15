@@ -3411,7 +3411,32 @@ const Dashboard = {
       if (prevTab) this._setDetailTab(detailEl, prevTab);
       try { if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI(); } catch (e) {}
       window.scrollTo({ top: 0, behavior: 'auto' });
+      this._centrarFaseActual(detailEl);
     });
+  },
+
+  // En movil el stepper de fases se desplaza en horizontal. Al abrir la ficha
+  // se centra el paso actual: antes habia que arrastrar la lista para ver en
+  // que fase estaba el caso. Solo mueve el propio stepper, nunca la pagina.
+  _centrarFaseActual(detailEl) {
+    if (!detailEl || typeof detailEl.querySelectorAll !== 'function') return;
+    let pasos;
+    try { pasos = detailEl.querySelectorAll('.fase-stepper-step.is-current'); } catch (e) { return; }
+    if (!pasos || !pasos.length) return;
+    const centrar = (paso) => {
+      const lista = (paso && typeof paso.closest === 'function') ? paso.closest('.fase-stepper') : null;
+      if (!lista) return;
+      const anchoLista = Number(lista.clientWidth) || 0;
+      const anchoTotal = Number(lista.scrollWidth) || 0;
+      if (!anchoLista || anchoTotal <= anchoLista) return; // cabe entero: no tocar
+      const anchoPaso = Number(paso.offsetWidth) || Number(paso.clientWidth) || 0;
+      const izqPaso = Number(paso.offsetLeft) || 0;
+      const destino = Math.max(0, izqPaso - (anchoLista - anchoPaso) / 2);
+      if (typeof lista.scrollTo === 'function') lista.scrollTo({ left: destino, behavior: 'auto' });
+      else lista.scrollLeft = destino;
+    };
+    if (typeof pasos.forEach === 'function') pasos.forEach(centrar);
+    else Array.prototype.forEach.call(pasos, centrar);
   },
 
   // Acciones de una ficha: pocas visibles y el resto dentro del menú «Más».
