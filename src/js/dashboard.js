@@ -22,7 +22,7 @@ const Dashboard = {
   // Prioridad (urgent): 'all' | 'solo' — combinable con estado y especie.
   _currentPrioridadFilter: 'all', _currentProcedenciaFilter: 'all', _currentAnimalSearch: '', _currentSocioSearch: '',
   _loaded: {}, _loading: {}, _cached: {}, _pageToken: 0, _snackbarTimer: null, _shown: {},
-  _dominiosVistos: {}, _cambiosPendientes: {}, _syncRapidoHasta: 0,
+  _dominiosVistos: {}, _cambiosPendientes: {}, _syncRapidoHasta: 0, _ultimaActualizacion: 0,
 
   async init() {
     this.loadLocal();
@@ -125,6 +125,7 @@ const Dashboard = {
     // Se rearma en cada `init` (también tras un logout/login sin recargar):
     // `sync` solo compara una versión y recarga la lista de la página visible.
     this._initSync();
+    this._iniciarFrescura();
   },
 
   _puedeCargarListaKey(key) {
@@ -400,6 +401,7 @@ const Dashboard = {
     const btn = typeof document !== 'undefined' ? document.getElementById('refresh-btn') : null;
     if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
     if (typeof API !== 'undefined' && API.cargaInicio) API.cargaInicio('refresh');
+    this._actualizarFrescura(true);
     try {
       if (typeof Auth !== 'undefined' && Auth.currentUser && this._profilePromise && !this._profileResolved) {
         try { await this._profilePromise; } catch {}
@@ -423,12 +425,14 @@ const Dashboard = {
       }
       // El sondeo de cambios ya tiene datos frescos: no hace falta que dispare
       // otra comprobación inmediata, solo mantener la ventana rápida.
+      this._marcarActualizado();
       this._marcarSyncRapido();
       this.showSnackbar('Datos actualizados', 'success');
     } catch (err) {
       this._snackErr(err, 'No se pudieron actualizar los datos');
     } finally {
       this._refreshing = false;
+      this._actualizarFrescura(false);
       if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
       if (typeof API !== 'undefined' && API.cargaFin) API.cargaFin();
     }
@@ -512,6 +516,7 @@ const Dashboard = {
       if (token === this._pageToken) el.removeAttribute('aria-busy');
     }
     this.injectIcons();
+    this._marcarActualizado();
   },
 
   // Esqueleto contextual mientras llega la primera respuesta. Mantiene la
@@ -599,6 +604,36 @@ const Dashboard = {
       ? `<button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="${this._esc(accion)}" data-arg0="${this._esc(arg0 == null ? '' : arg0)}">${this._esc(accionLabel || 'Reintentar')}</button>`
       : '';
     return `<div class="empty-state empty-state-illustrated" role="alert"><div class="empty-state-icon">${Icons.alertTriangle}</div><h3>${this._esc(titulo || 'Sin datos')}</h3><p>${this._esc(texto || '')}</p>${btn}</div>`;
+  },
+
+  // Marca de frescura de los datos visibles («Actualizado hace X»).
+  _textoFrescura(ahora) {
+    if (!this._ultimaActualizacion) return '';
+    const seg = Math.max(0, Math.floor(((typeof ahora === 'number' ? ahora : Date.now()) - this._ultimaActualizacion) / 1000));
+    if (seg < 60) return 'Actualizado ahora';
+    const min = Math.floor(seg / 60);
+    if (min < 60) return `Actualizado hace ${min} min`;
+    return `Actualizado hace ${Math.floor(min / 60)} h`;
+  },
+
+  _actualizarFrescura(actualizando) {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById && document.getElementById('data-freshness');
+    if (!el) return;
+    const texto = actualizando ? 'Actualizando…' : this._textoFrescura();
+    if (el.textContent !== texto) el.textContent = texto;
+    el.hidden = !texto;
+  },
+
+  _marcarActualizado() {
+    this._ultimaActualizacion = Date.now();
+    this._actualizarFrescura(false);
+  },
+
+  _iniciarFrescura() {
+    if (typeof window === 'undefined' || typeof setInterval !== 'function') return;
+    if (this._frescuraTimer) clearInterval(this._frescuraTimer);
+    this._frescuraTimer = setInterval(() => { this._actualizarFrescura(false); }, 60000);
   },
 
   injectIcons() {
@@ -2011,8 +2046,6 @@ const Dashboard = {
     const puntoDe = e => e.target && e.target.closest ? e.target.closest('.dash-chart-dot, .dash-multichart-dot') : null;
     document.addEventListener('mouseover', e => { const d = puntoDe(e); if (d) this._chartTip(d); });
     document.addEventListener('mouseout', e => { const d = puntoDe(e); if (d) this._chartTipHide(d); });
-    document.addEventListener('focusin', e => { const d = puntoDe(e); if (d) this._chartTip(d); });
-    document.addEventListener('focusout', e => { const d = puntoDe(e); if (d) this._chartTipHide(d); });
     // Reintento de imagen de Drive con la variante normal (antes `onerror` inline,
     // bloqueado por la CSP). El evento `error` no burbujea: se captura.
     document.addEventListener('error', e => {
@@ -4435,9 +4468,10 @@ const Dashboard = {
       ${grid}
       <polygon class="dash-chart-area" style="fill:url(#${gradId})" points="${area}"/>
       <polyline class="dash-chart-line" points="${pts}"/>
-      ${buckets.map((b, i) => `<circle class="dash-chart-dot" data-label="${this._esc(b.label)}" data-count="${b.count}" data-unit="${this._esc(unit)}" data-plural="${this._esc(plural)}" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="4.5" tabindex="0" role="button" aria-label="${this._esc(b.label)}: ${b.count} ${this._esc(b.count === 1 ? unit : plural)}" data-action="_chartTip" data-pass="el"><title>${this._esc(b.label)}: ${b.count}</title></circle>`).join('')}
+      ${buckets.map((b, i) => `<circle class="dash-chart-dot" data-label="${this._esc(b.label)}" data-count="${b.count}" data-unit="${this._esc(unit)}" data-plural="${this._esc(plural)}" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="4.5" aria-hidden="true"><title>${this._esc(b.label)}: ${b.count}</title></circle>`).join('')}
     </svg>
     <div class="dash-chart-tooltip" aria-live="polite"></div>
+    <ul class="sr-only" aria-label="${this._esc(label)}">${buckets.map(b => `<li>${this._esc(b.label)}: ${b.count} ${this._esc(b.count === 1 ? unit : plural)}</li>`).join('')}</ul>
     <div class="dash-chart-labels${buckets.length > 6 ? ' dash-chart-labels--dense' : ''}" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${buckets.length || 12},minmax(0,1fr))">${buckets.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
   </div>`;
   },
@@ -4468,7 +4502,7 @@ const Dashboard = {
     }).join('');
     const lines = series.map(s => {
       const pts = s.buckets.map((b, i) => `${x(i).toFixed(1)},${y(b.count).toFixed(1)}`).join(' ');
-      const dots = s.buckets.map((b, i) => `<circle class="dash-multichart-dot" data-label="${this._esc(b.label)} · ${this._esc(s.short)}" data-count="${b.count}" data-unit="solicitud" data-plural="solicitudes" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="3.8" tabindex="0" role="button" style="stroke:${s.color}" aria-label="${this._esc(b.label)} · ${this._esc(s.short)}: ${b.count} ${b.count === 1 ? 'solicitud' : 'solicitudes'}" data-action="_chartTip" data-pass="el"><title>${this._esc(s.short)} · ${this._esc(b.label)}: ${b.count}</title></circle>`).join('');
+      const dots = s.buckets.map((b, i) => `<circle class="dash-multichart-dot" data-label="${this._esc(b.label)} · ${this._esc(s.short)}" data-count="${b.count}" data-unit="solicitud" data-plural="solicitudes" cx="${x(i).toFixed(1)}" cy="${y(b.count).toFixed(1)}" r="3.8" style="stroke:${s.color}" aria-hidden="true"><title>${this._esc(s.short)} · ${this._esc(b.label)}: ${b.count}</title></circle>`).join('');
       return `<polyline class="dash-multichart-line" points="${pts}" style="stroke:${s.color}"/>${dots}`;
     }).join('');
     return `<div class="dash-chart-wrap">
@@ -4476,6 +4510,7 @@ const Dashboard = {
       <svg class="dash-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${this._esc(o.label || 'Evolución mensual por encuesta')}">
         ${grid}${lines}
       </svg>
+      <ul class="sr-only" aria-label="${this._esc(o.label || 'Evolución mensual por encuesta')}">${series.map(s => s.buckets.map(b => `<li>${this._esc(s.short)} · ${this._esc(b.label)}: ${b.count} ${b.count === 1 ? 'solicitud' : 'solicitudes'}</li>`).join('')).join('')}</ul>
       <div class="dash-chart-tooltip" aria-live="polite"></div>
       <div class="dash-chart-labels${base.length > 6 ? ' dash-chart-labels--dense' : ''}" style="padding-left:${(L / W * 100).toFixed(2)}%;padding-right:${(R / W * 100).toFixed(2)}%;grid-template-columns:repeat(${base.length || 12},minmax(0,1fr))">${base.map(b => `<span class="dash-chart-label">${b.label}</span>`).join('')}</div>
     </div>`;
@@ -8988,7 +9023,7 @@ const Dashboard = {
     const sueltosHtml = sueltos.length ? `<div class="animal-grid">${sueltos.map(a => tarjeta(a, false)).join('')}</div>` : '';
     const vacio = filtered.length ? '' : (this.animales.length
       ? `<div class="empty-state empty-state-illustrated animal-filter-empty"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin animales para este filtro</h3><p>${prioridad==='solo' ? 'Ningún animal de este filtro es urgente.' : 'Prueba otro estado, especie o procedencia.'}</p></div>`
-      : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Aun no hay animales</h3><p>Registra el primer animal o usa el alta de camada.</p></div>`);
+      : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Aun no hay animales</h3><p>Registra el primer animal o usa el alta de camada.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showNuevoAnimal">${Icons.plus} Nuevo animal</button></div>`);
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({
@@ -11469,11 +11504,16 @@ const Dashboard = {
     if (vista.preparar) await vista.preparar(cambios);
     const afectadas = this._clavesAfectadas(vista, cambios);
     if (afectadas.length) await this._recargarListasVista(afectadas);
-    if (!this._listaVisible(page)) return await this._refrescarDetalleVisible(vista, cambios);
+    if (!this._listaVisible(page)) {
+      const okDetalle = await this._refrescarDetalleVisible(vista, cambios);
+      if (okDetalle) this._marcarActualizado();
+      return okDetalle;
+    }
     // Un `render` puede negarse a pintar (p. ej. el gestor web con un editor o
     // el selector abiertos). En ese caso no se confirma la versión: el poll lo
     // reintenta cuando la pantalla vuelve a estar libre.
     const aplicado = await vista.render(el, cambios);
+    if (aplicado !== false) this._marcarActualizado();
     return aplicado !== false;
   },
 
@@ -12885,7 +12925,7 @@ const Dashboard = {
             </div>
             <div class="response-date">${f.animales_actuales}/${f.max_capacity}</div>
           </div>
-        </div>`).join('') : (this.familias.length ? `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Sin familias para este filtro</h3><p>Prueba a mostrar todas o libres.</p></div>` : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Aun no hay familias</h3><p>Registra una nueva familia acogedora.</p></div>`)}</div>
+        </div>`).join('') : (this.familias.length ? `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Sin familias para este filtro</h3><p>Prueba a mostrar todas o libres.</p></div>` : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Aun no hay familias</h3><p>Registra una nueva familia acogedora.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showFamiliaForm">${Icons.plus} Nueva familia</button></div>`)}</div>
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(el.querySelector('.response-list'));

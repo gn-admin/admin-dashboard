@@ -8,6 +8,32 @@ const assert = require('node:assert/strict');
 
 const Dashboard = require('../src/js/dashboard.js');
 
+describe('marca de frescura y gráficas informativas', () => {
+  it('formatea el tiempo desde la última actualización', () => {
+    const prev = Dashboard._ultimaActualizacion;
+    try {
+      Dashboard._ultimaActualizacion = 0;
+      assert.equal(Dashboard._textoFrescura(100000), '');
+      Dashboard._ultimaActualizacion = 100000;
+      assert.equal(Dashboard._textoFrescura(100000 + 30000), 'Actualizado ahora');
+      assert.equal(Dashboard._textoFrescura(100000 + 5 * 60000), 'Actualizado hace 5 min');
+      assert.equal(Dashboard._textoFrescura(100000 + 2 * 3600000), 'Actualizado hace 2 h');
+    } finally {
+      Dashboard._ultimaActualizacion = prev;
+    }
+  });
+
+  it('los puntos del gráfico no son controles táctiles y hay resumen accesible', () => {
+    const html = Dashboard._chartSvg([
+      { label: 'Ene 26', count: 1 },
+      { label: 'Feb 26', count: 0 }
+    ], { label: 'Casos', unit: 'caso', plural: 'casos' });
+    assert.ok(!/tabindex="0"|role="button"/.test(html));
+    assert.ok(html.includes('sr-only'));
+    assert.ok(html.includes('Ene 26: 1 caso'));
+  });
+});
+
 describe('refresco manual: solo la pantalla visible', () => {
   it('socios recarga solo la lista socios y repinta su pantalla', async () => {
     const prev = {
