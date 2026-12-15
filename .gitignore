@@ -139,3 +139,6 @@ scripts/*
 !tests/dashboard-home-ui.test.js
 # Contrato de adopción: opciones de la ficha y modos del modal.
 !tests/contrato-opciones-ui.test.js
+# Publicaciones web: la meta description se actualiza con la descripción corta.
+!tests/web-seo-descripcion.test.js
+!tests/web-descripcion-ia.test.js
