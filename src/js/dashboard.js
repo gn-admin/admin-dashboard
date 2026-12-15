@@ -17257,8 +17257,6 @@ const Dashboard = {
             <div class="contrato-actions" style="flex-wrap:wrap;gap:8px">
               <button type="button" class="btn btn-outline-green" data-action="closeContratoForm">Cancelar</button>
               <button type="button" class="btn btn-outline-green" data-action="guardarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.checkCircle} Guardar datos sin firmar</button>
-              <button type="button" class="btn btn-outline-green" data-action="descargarContratoBorradorForm" data-arg0="${adopcionId}">${Icons.download} Descargar PDF para firmar</button>
-              ${modoOnline ? '' : `<button type="button" class="btn btn-outline-green" data-action="enviarContratoFirmaOnline" data-arg0="${adopcionId}">${Icons.mail} Enviar para firma online</button>`}
               <button type="submit" class="btn btn-primary">${modoOnline ? Icons.mail + ' Enviar para firma online' : Icons.checkCircle + ' Firmar y guardar'}</button>
             </div>
           </form>
@@ -17902,23 +17900,6 @@ const Dashboard = {
     } finally {
       this._busyEnd(key);
     }
-  },
-
-  async descargarContratoBorradorForm(adopcionId) {
-    const p = this._byId(this.adopciones, adopcionId) || this._contratoPreviewP;
-    if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
-    const firmado = this._contratoDeAdopcion(adopcionId);
-    if (firmado) { this.showSnackbar('Este caso ya tiene un contrato firmado. Usa "Descargar contrato".', 'warning'); return; }
-    const c = (typeof this._contratoPreviewData === 'function') ? this._contratoPreviewData(p) : this._contratoBorradorData(p);
-    const faltantes = this._contratoFaltantes(c);
-    if (faltantes.length && !(await this._confirmFaltantes(faltantes, 'Faltan datos del contrato', 'Descargar de todos modos'))) return;
-    // Borrador para enviar a firmar: se dejan los datos, pero no las firmas.
-    c.f1_firma = '';
-    c.f2_firma = '';
-    c.entidad_firma = '';
-    const nombre = this._nombrePdfBorrador(c, p);
-    PdfExport.exportContracto(c, { nombre });
-    this.showSnackbar('PDF para firmar descargado. Puedes enviarlo para que lo firmen y luego subir el PDF firmado.', 'info');
   },
 
   async enviarBorradorContratoEmail(adopcionId) {

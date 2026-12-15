@@ -1653,6 +1653,13 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Resumen PDF:** en adopciones finalizadas aparece «Descargar Resumen» y genera bajo demanda un PDF con las 7 fases y su estado, historial de fases, ficha del animal, datos del adoptante, notas del caso y notas del cuestionario de origen (`PdfExport.exportResumenAdopcion` / `_buildResumenAdopcion`).
 - **Pruebas:** nuevas `tests/adopcion-resumen-pdf.test.js`, `tests/animales-filtros.test.js`, `tests/dashboard-home-ui.test.js` y `tests/contrato-opciones-ui.test.js`; 117 pruebas de las suites relacionadas en verde. Capturas revisadas del cuestionario y de las opciones de contrato. `CACHE_NAME` pasa a `gn-encuestas-v912`. Sin commit ni despliegue.
 
+## 2026-12-15 — Simplificación del modal de contrato (v915)
+
+- **Contrato:** en el modal se quitan los botones redundantes «Descargar PDF para firmar» y «Enviar para firma online» del modo firma; solo quedan «Cancelar», «Guardar datos sin firmar» y el botón principal. El modo online sigue editando los mismos datos antes de enviar.
+- **Limpieza:** eliminado el método ya no usado `descargarContratoBorradorForm`.
+- **Caché:** `CACHE_NAME` pasa a `gn-encuestas-v915`.
+- **Comprobado:** `node --check`. Sin cambios de comportamiento.
+
 ## 2026-12-15 — Limpieza del flujo de contrato y variables sobrantes (v913)
 
 - **Contrato:** eliminado el método `continuarContrato` y su entrada en el mapa de permisos; la ficha usa las tarjetas de acción directas. Prueba `contrato-pdf-subido` actualizada al nuevo flujo.
