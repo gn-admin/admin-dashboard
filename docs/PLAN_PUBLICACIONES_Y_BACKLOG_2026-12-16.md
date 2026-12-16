@@ -7,7 +7,7 @@
 
 ## 1. Alcance y estado
 
-1. **Plan de publicaciones — P0–P5 implementados en local y backend desplegado (versión 290, 16/12/2026); P7 (QA con `ZZ TEST` y simulación de migración) ejecutada el 16/12/2026; P6 (entrega externa) pendiente.** P0 fija decisiones, contrato y entrega externa; P1–P5 implementan el gestor, el canal y el visor. La QA `ZZ TEST 20261216183422` se completó (crear, publicar, ocultar, retirar, restaurar, eliminar y limpieza estática) y la simulación `historia → recuerdo` dio `total: 93`, `afectadas: 1`, sin cambios. Quedan pendientes en P7 la revisión móvil/accesibilidad, `auditar:ui` y los fallos previos de `npm test`; la migración real y el commit/push del frontend requieren autorización.
+1. **Plan de publicaciones — P0–P5 implementados en local y backend desplegado (versión 290, 16/12/2026); P7 (QA con `ZZ TEST`) ejecutada el 16/12/2026; P6 (entrega externa) pendiente.** P0 fija decisiones, contrato y entrega externa; P1–P5 implementan el gestor, el canal y el visor. La QA `ZZ TEST 20261216183422` se completó (crear, publicar, ocultar, retirar, restaurar, eliminar y limpieza estática). La migración `historia → recuerdo` no se aplicó: no hay historias reales y las 5 publicaciones no-animal (1 recuerdo y 4 eventos de prueba) se eliminaron por API; el canal queda con 93 fichas de animal y 0 eventos/recuerdos. Quedan pendientes en P7 la revisión móvil/accesibilidad y `auditar:ui`; el commit/push del frontend ya se realizó (`d43685e`, `567acb0`).
 2. **Backlog UI/UX — B1, B2 y B5 hechos y desplegados; B3–B4 pendientes.** Detalle en la sección 5.
 3. El plan `docs/PLAN_UI_UX_2026-12-15.md` está terminado; su §8 apunta a este documento.
 
