@@ -1,3 +1,5 @@
+> **Resumen unificado:** ver [`ESTADO_GENERAL.md`](ESTADO_GENERAL.md). Este documento conserva el detalle de publicaciones y backlog.
+
 # Plan unificado — Publicaciones web y backlog UI/UX
 
 > Documento vivo · 2026-12-16 · Rama `main` · Caché actual `gn-encuestas-v944` (local; pendiente de commit/push)
