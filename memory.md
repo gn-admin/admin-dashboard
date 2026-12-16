@@ -1832,3 +1832,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Apps Script versión 288 (16/12/2026 14:56):** subidos `Push.gs`, `Voluntarios.gs` y `Code.gs` por el navegador a `GN-Backend` (implementación «Salud push admin», misma URL/ID). Función temporal de prueba retirada reponiendo `Code.gs` limpio. Resultados reales con `granado92@gmail.com`: `documento-voluntario` → 3/3 enviados, 0 errores; `deploy-web` → 3/3 enviados, 0 errores. Sin escrituras en datos del gestor.
 - **B5 · Acción «Abrir» en notificaciones:** `src/sw.js` añade `actions: [{ action: 'abrir', title: 'Abrir' }]` y sube `CACHE_NAME` a `gn-encuestas-v941`; prueba actualizada en `tests/push-panel.test.js`. Commit `3594f81` subido a `main`; workflow Deploy a GitHub Pages en verde (run `49814644011`) y producción sirve `sw.js` v941 con la acción. Queda probar el botón en un Android/Chrome real.
 - **Local:** `node --check src/sw.js` y `node --test tests/push-backend.test.js tests/push-panel.test.js tests/voluntarios-reparacion.test.js` → 61/61. `apps-script/CartelConfig.gs` sigue fuera de git. No se tocaron datos reales del gestor.
+
+## 2026-12-16 — P0 del plan de publicaciones (contrato y decisiones)
+
+- **Decisiones confirmadas:** migrar todas las `historia` a `recuerdo` conservando campos; mantener `/historias/<slug>` para recuerdos; portada de recuerdo opcional recomendada.
+- **Contrato:** `docs/CONTRATO_PUBLICACIONES_2026-12-16.md` fija tipos (`evento`, `recuerdo`, `final_feliz` y los actuales), validación por tipo, SEO automático e historial de slugs, endpoints y payload público, media `finales-felices`, migración `historia → recuerdo`, resumen/salud y prerender.
+- **Entrega externa:** `docs/ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md` documenta para el equipo de `main` el uso de tipos explícitos, endpoints, galería sin enlace, estilos y duplicados; no se tocó `C:\Users\JonEg\Documents\proyectos\main`.
+- **Pruebas:** local `npm test` → 438 tests, 438 pass, 0 fail. Producción: comprobación de solo lectura de Pages y `config-publica`; sin crear ni leer datos del gestor. Sin cambios de código de producto en esta fase.

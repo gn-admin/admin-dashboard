@@ -3,10 +3,11 @@
 > Documento vivo · 2026-12-16 · Rama `main` · Caché actual `gn-encuestas-v941`
 > Este documento une el **plan de publicaciones** (Recuerdos, Eventos y Finales felices) con el **backlog UI/UX** que quedó fuera de `docs/PLAN_UI_UX_2026-12-15.md`.
 > No contiene secretos ni IDs de hojas; el repo es público.
+> **P0 cerrada (16/12/2026):** contrato en `docs/CONTRATO_PUBLICACIONES_2026-12-16.md` y entrega externa en `docs/ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md`.
 
 ## 1. Alcance y estado
 
-1. **Plan de publicaciones — propuesto, sin implementar.** Reorganiza el gestor y el canal público para separar **Eventos**, **Recuerdos** y **Finales felices** como tipos de publicación reales, con formularios específicos y SEO automático.
+1. **Plan de publicaciones — P0 cerrada; P1–P7 pendientes.** P0 fija decisiones, contrato y entrega externa; P1–P5 implementan el gestor, el canal y el visor.
 2. **Backlog UI/UX — B1, B2 y B5 hechos y desplegados; B3–B4 pendientes.** Detalle en la sección 5.
 3. El plan `docs/PLAN_UI_UX_2026-12-15.md` está terminado; su §8 apunta a este documento.
 
@@ -149,20 +150,22 @@ Reglas únicas para gestor y backend:
 - **SEO con fechas:** el slug debe usar la fecha local del evento (`startDate`), no una fecha convertida a UTC.
 - **Pruebas y caché:** hacen falta pruebas de validación por tipo, slug automático, SEO automático, galería, prerender sin ficha de final feliz y contadores. Si se toca `web.js` o `publico.js`, hay que subir `CACHE_NAME`.
 
-### 3.8 Decisiones a confirmar antes de empezar
+### 3.8 Decisiones confirmadas en P0 (16/12/2026)
 
 1. Migrar todas las `historia` a `recuerdo`.
 2. Mantener la ruta `/historias/<slug>` para recuerdos.
 3. Dejar la portada de recuerdo como opcional recomendada.
 
+Detalle y consecuencias en `docs/CONTRATO_PUBLICACIONES_2026-12-16.md` §1.
+
 ### 3.9 Fases de ejecución del plan de publicaciones
 
-#### Fase P0 — Contrato y decisiones (bajo riesgo)
+#### Fase P0 — Contrato y decisiones (bajo riesgo) — cerrada el 16/12/2026
 
-- [ ] Confirmar las tres decisiones de §3.8.
-- [ ] Fijar contrato de tipos, validación por tipo, reglas SEO y migración `historia → recuerdo`.
-- [ ] Documentar la entrega externa para `main`.
-- **Criterio:** contrato cerrado y sin cambios de código todavía.
+- [x] Confirmar las tres decisiones de §3.8.
+- [x] Fijar contrato de tipos, validación por tipo, reglas SEO y migración `historia → recuerdo` en `docs/CONTRATO_PUBLICACIONES_2026-12-16.md`.
+- [x] Documentar la entrega externa para `main` en `docs/ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md`.
+- **Criterio:** contrato cerrado y sin cambios de código todavía. Verificado: `npm test` 438/438 y comprobación de producción de solo lectura sin datos del gestor.
 
 #### Fase P1 — Backend y API (riesgo medio / alto impacto)
 
@@ -266,7 +269,7 @@ Requiere definir datos de cupo y canales de aviso antes de codificar; separar de
 
 ## 5. Orden combinado recomendado
 
-1. **P0 · Cerrar decisiones del plan de publicaciones** (migración, ruta y portada).
+1. **P0 · Cerrar decisiones del plan de publicaciones** — cerrada el 16/12/2026 (contrato y entrega externa documentados).
 2. **P1 · Backend/API de publicaciones** y migración `historia → recuerdo`.
 3. **B1/B2 · Avisos push** ya desplegados en Apps Script versión 288 y probados en producción; queda la verificación manual de B5 en un Android/Chrome real.
 4. **P2–P4 · Gestor web, formularios simplificados y SEO automático.**
