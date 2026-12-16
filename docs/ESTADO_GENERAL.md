@@ -33,8 +33,6 @@
 
 ## 1. Plan UI/UX 2026-12-15 — COMPLETADO
 
-Detalle completo: [`PLAN_UI_UX_2026-12-15.md`](PLAN_UI_UX_2026-12-15.md).
-
 | Fase / punto | Estado | Nota |
 |---|---:|---|
 | Fase 0 — línea base y arnés local | ✅ | `npm run auditar:local`, 105 vistas / 5 roles / 0 avisos. |
@@ -56,11 +54,6 @@ Detalle completo: [`PLAN_UI_UX_2026-12-15.md`](PLAN_UI_UX_2026-12-15.md).
 
 ## 2. Plan de publicaciones — EN CURSO (P6/P7 pendientes)
 
-Detalle: [`PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md`](PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md).  
-Contrato: [`CONTRATO_PUBLICACIONES_2026-12-16.md`](CONTRATO_PUBLICACIONES_2026-12-16.md).  
-QA: [`QA_PUBLICACIONES_ZZ_TEST_2026-12-16.md`](QA_PUBLICACIONES_ZZ_TEST_2026-12-16.md).  
-Entrega externa: [`ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md`](ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md).
-
 | Fase | Estado | Nota |
 |---|---:|---|
 | P0 — contrato y decisiones | ✅ | Tipos/rutas/estados/SEO/compatibilidad cerrados. |
@@ -81,8 +74,6 @@ Entrega externa: [`ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md`](ENTREGA_EX
 
 ## 3. Backlog UI/UX / avisos (pendiente)
 
-Detalle: sección 4 de [`PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md`](PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md).
-
 | ID | Estado | Nota |
 |---|---:|---|
 | B1 — aviso push documento voluntariado pendiente de validar | ✅ | `.gs` versión 288; plantilla probada 3/3. |
@@ -100,13 +91,13 @@ Detalle: sección 4 de [`PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md`](PLAN_PUBLI
 - No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.
 - Fase 4.3 (reparación fichas antiguas): ya simulada con 0 cambios; **nunca aplicar sin copia previa y ventana controlada**.
 
-## 5. Documentos de detalle (referencia)
+## 5. Referencia clave (compacta)
 
-- [`PLAN_UI_UX_2026-12-15.md`](PLAN_UI_UX_2026-12-15.md) — plan UI/UX completo (cerrado).
-- [`PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md`](PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md) — plan publicaciones + backlog detallado.
-- [`CONTRATO_PUBLICACIONES_2026-12-16.md`](CONTRATO_PUBLICACIONES_2026-12-16.md) — contrato de tipos/estados/rutas/payload.
-- [`QA_PUBLICACIONES_ZZ_TEST_2026-12-16.md`](QA_PUBLICACIONES_ZZ_TEST_2026-12-16.md) — checklist y evidencia de QA.
-- [`ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md`](ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md) — handoff para la web externa.
+- **Publicaciones contrato (cerrado P0):** tipos `animal`, `animal_grupo`, `evento`, `recuerdo`, `final_feliz`, `voluntario_evento` (interno). `historia` legado = `recuerdo` (solo lectura, no crear nuevas). `recuerdo` mantiene ruta `/historias/<slug>`; `evento` `/eventos/<slug>`; `final_feliz` sin slug/ficha/sitemap/410. Estados: borrador/privado/publicado/oculto/retirado.
+- **Migración `historia → recuerdo`:** no aplicada (no había historias reales; 5 publicaciones no-animal de prueba eliminadas). Canal: 93 animales, 0 eventos/recuerdos.
+- **QA publicaciones (16/12/2026):** ZZ TEST `20261216183422` (evento, recuerdo, final feliz) crear/publicar/ocultar/retirar/restaurar/eliminar, sin restos. Backend v290. Falta revisión móvil/accesibilidad y `auditar:ui`.
+- **Entrega externa (P6, pendiente):** la web externa debe usar `type` explícito (`evento|recuerdo|final_feliz|animal|animal_grupo`), no inferir por título/categoría. `final_feliz` sin `slug/url/canonical` y no pedir `publicacion?slug=`. Endpoints: `eventos-publicos`, `recuerdos-publicos` (o `historias-publicas` compatible), `finales-felices-publicos`, `publicacion?slug=`, `redirects`, `sitemap`. **No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.**
+- **Despliegue:** frontend por push a `main` (CI). `.gs` manual a Apps Script + versión nueva Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
 
 ## 6. Nota de mantenimiento
 
