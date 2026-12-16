@@ -100,6 +100,8 @@ scripts/*
 !scripts/e2e-criticos.mjs
 !scripts/prueba-funcional.mjs
 !scripts/verificar-canal-origen.mjs
+# Arnés local de UI/UX: sin backend ni credenciales, se ejecuta en CI.
+!scripts/auditoria-local-ui.mjs
 
 # Cartel de adopción: código sin IDs ni datos personales (los IDs siguen en
 # Config.gs, que queda fuera). Se versiona para no perderlo.
@@ -121,6 +123,7 @@ scripts/*
 !tests/encuesta-pdf.test.js
 # Push del backend: plantillas, privacidad, tags y enlaces #ruta?id=... (sin secretos).
 !tests/push-backend.test.js
+!tests/push-panel.test.js
 # Ficha de adopción: fases fuera de las pestañas y resumen unificado.
 !tests/adopcion-ficha.test.js
 # Inicio: el embudo no cuenta el censo de animales adoptados.

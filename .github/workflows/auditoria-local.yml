@@ -1,0 +1,32 @@
+name: Auditoría local UI/UX
+
+# Arnés local: sirve el panel en 127.0.0.1 con Firebase y API simulados, sin
+# credenciales ni peticiones externas. Comprueba las rutas en escritorio,
+# tablet y móvil, además de la navegación de los 5 roles.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Auditoría local UI/UX
+        run: npm run auditar:local
