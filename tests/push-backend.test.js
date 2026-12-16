@@ -581,7 +581,9 @@ describe('push · recordatorios y prueba', () => {
       ['nuevo-caso-acogida', 'Nuevo caso · Acogida', 'acogidas-activas', 'gn-acogida-nuevo', ['admin', 'coordinador']],
       ['contrato-firmado', 'Contrato · Firmado', 'adopciones-activas', 'gn-contrato-firmado', ['admin', 'coordinador']],
       ['contrato-devuelto', 'Contrato · Devuelto', 'adopciones-activas', 'gn-contrato-devuelto', ['admin', 'coordinador']],
-      ['evento', 'Mañana: Evento de prueba', 'voluntarios-eventos', 'gn-evento-prueba', ['admin', 'coordinador']]
+      ['evento', 'Mañana: Evento de prueba', 'voluntarios-eventos', 'gn-evento-prueba', ['admin', 'coordinador']],
+      ['documento-voluntario', 'Documento · Curso', 'voluntarios-formacion', 'gn-voluntario-doc-curso', ['admin', 'coordinador']],
+      ['deploy-web', 'Web · Deploy fallido', 'web', 'gn-web-deploy-error', ['admin', 'coordinador']]
     ];
     casos.forEach(([tipo, titulo, ruta, tag, roles]) => {
       envios.length = 0;
@@ -600,6 +602,75 @@ describe('push · recordatorios y prueba', () => {
     assert.match(ctx.enviarPushPruebaPlantilla('', 'admin@example.test').error, /Plantilla no reconocida/i);
     assert.match(ctx.enviarPushPruebaPlantilla('otra', 'admin@example.test').error, /Plantilla no reconocida/i);
     assert.equal(ctx.PUSH_SOLO_EMAIL_PRUEBA, '');
+  });
+});
+
+describe('push · documentos de voluntariado', () => {
+  it('avisa de curso y compromiso con enlace a la ficha y tag por persona', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushDocumentoVoluntario('curso', 'vol_7');
+    assert.equal(envios.length, 1);
+    let e = envios[0];
+    assert.equal(e.titulo, 'Documento · Curso');
+    assert.equal(e.mensaje, 'Hay un documento pendiente de validar en Voluntariado.');
+    assert.equal(e.url, BASE + '/#voluntarios-formacion?id=vol_7');
+    assert.equal(e.tag, 'gn-voluntario-doc-curso-vol-7');
+    assert.deepEqual(e.roles, ['admin', 'coordinador']);
+    assert.ok(e.titulo.length <= 60 && e.mensaje.length <= 120);
+
+    envios.length = 0;
+    ctx.enviarPushDocumentoVoluntario('formacion', 'vol 8');
+    assert.equal(envios[0].titulo, 'Documento · Curso');
+    assert.equal(envios[0].url, BASE + '/#voluntarios-formacion?id=vol%208');
+    assert.equal(envios[0].tag, 'gn-voluntario-doc-curso-vol-8');
+
+    envios.length = 0;
+    ctx.enviarPushDocumentoVoluntario('compromiso', 'vol_8');
+    assert.equal(envios[0].titulo, 'Documento · Compromiso');
+    assert.equal(envios[0].url, BASE + '/#voluntarios-formacion?id=vol_8');
+    assert.equal(envios[0].tag, 'gn-voluntario-doc-compromiso-vol-8');
+
+    envios.length = 0;
+    assert.equal(ctx.enviarPushDocumentoVoluntario('otro', 'vol_9').omitido, true);
+    assert.equal(envios.length, 0);
+  });
+
+  it('la subida avisa tras guardar y nunca falla si el push falla', () => {
+    const fuente = fs.readFileSync(path.join(RAIZ, 'apps-script', 'Voluntarios.gs'), 'utf8');
+    const llamadas = fuente.match(/enviarPushDocumentoVoluntario\(tipo, fila\.id\)/g) || [];
+    assert.equal(llamadas.length, 2, 'subida pública y subida desde el gestor');
+    assert.match(fuente, /_voluntariosAudit_\('subir_documento'[\s\S]{0,250}try \{[\s\S]{0,160}enviarPushDocumentoVoluntario\(tipo, fila\.id\)[\s\S]{0,80}\} catch \(errPush\) \{\}/);
+    assert.match(fuente, /_voluntariosAudit_\('subir_documento_gestor'[\s\S]{0,300}pendienteValidacion[\s\S]{0,220}\} catch \(errPush\) \{\}/);
+  });
+});
+
+describe('push · deploy web', () => {
+  it('avisa del fallo del deploy y distingue el destino principal', () => {
+    const { ctx, envios } = entorno();
+    ctx.enviarPushDeployWebError('');
+    assert.equal(envios.length, 1);
+    assert.equal(envios[0].titulo, 'Web · Deploy fallido');
+    assert.equal(envios[0].mensaje, 'No se pudo lanzar el deploy de la web. Revisa la configuración.');
+    assert.equal(envios[0].url, BASE + '/#web');
+    assert.equal(envios[0].tag, 'gn-web-deploy-error');
+    assert.deepEqual(envios[0].roles, ['admin', 'coordinador']);
+
+    envios.length = 0;
+    ctx.enviarPushDeployWebError('main');
+    assert.equal(envios[0].titulo, 'Web · Deploy main fallido');
+    assert.match(envios[0].mensaje, /web principal/);
+    assert.equal(envios[0].tag, 'gn-web-deploy-main-error');
+    assert.ok(envios[0].titulo.length <= 60 && envios[0].mensaje.length <= 120);
+  });
+
+  it('Code.gs avisa solo cuando el disparo falla y nunca rompe la respuesta', () => {
+    const code = fs.readFileSync(CODE, 'utf8');
+    assert.match(code, /function _webAvisarDeployFallido_\(destino, deploy\) \{\s*if \(!deploy \|\| deploy\.ok !== false \|\| deploy\.disparado === true\) return;[\s\S]{0,220}\} catch \(err\) \{\}/);
+    assert.match(code, /respuesta\.data\.deploy = webDispararDeploy\('estado'\);[\s\S]{0,260}_webAvisarDeployFallido_\('', respuesta\.data\.deploy\);/);
+    assert.match(code, /respuesta\.data\.deployMain = webDispararDeployMain\('estado'\);[\s\S]{0,260}_webAvisarDeployFallido_\('main', respuesta\.data\.deployMain\);/);
+    assert.match(code, /_rdDeploy = webDispararDeploy\('manual', \{ forzar: true \}\);[\s\S]{0,160}_webAvisarDeployFallido_\('', _rdDeploy\);/);
+    assert.match(code, /_ra\.deploy = webDispararDeploy\('acogida'\);[\s\S]{0,300}_webAvisarDeployFallido_\('', _ra\.deploy\);/);
+    assert.match(code, /_ra\.deployMain = webDispararDeployMain\('acogida'\);[\s\S]{0,300}_webAvisarDeployFallido_\('main', _ra\.deployMain\);/);
   });
 });
 
