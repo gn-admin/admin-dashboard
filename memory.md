@@ -1870,3 +1870,9 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Migración simulada:** `GET web-migracion-historias` (admin, solo lectura) en el backend activo: `dryRun: true`, `total: 93`, `afectadas: 1` (`1º POP UP adopciones`, slug `1-pop-up-adopciones`); mismas filas de `recuerdo` y contadores antes/después; `recuerdos-publicos` ya devuelve `type: recuerdo`. No se aplicó la migración real ni se cambiaron datos reales. El endpoint de solo lectura se añadió en local a `apps-script/Code.gs` y ya estaba activo en el backend durante la pasada.
 - **Verificación local:** `npm run auditar:local` en verde (108 vistas, 5 roles, 0 avisos); pruebas relacionadas de publicaciones/web 391/391 (391 pass, 0 fail); `npm test` completo con 2307 tests, 2218 pass, 83 fail y 6 skip, por pruebas locales desfasadas (push/Code.gs, dashboard, cobertura, reset, voluntarios, `publico.test.js`), ajenas a la pasada `ZZ TEST`; `auditar:ui` y revisión móvil/accesibilidad no ejecutados. No se hizo commit/push; `main`, `Backup.gs` y la migración real siguen sin tocar.
 - **Docs:** checklist `docs/QA_PUBLICACIONES_ZZ_TEST_2026-12-16.md` y P7 del plan actualizados. Pendientes: aplicar la migración con autorización y copia previa, revisión móvil/accesibilidad, `auditar:ui` con permiso, corregir las pruebas locales desfasadas y autorizar commit/push del frontend.
+
+## 2026-12-16 — Cierre de publicaciones de prueba y decisión sobre migración
+
+- **Decisión:** no se aplica la migración `historia → recuerdo`; no hay historias reales. Las publicaciones no-animal (1 recuerdo "1º POP UP adopciones" y 4 eventos "Prueba …") se eliminaron vía API. El canal queda con 93 fichas de animal y 0 eventos/recuerdos.
+- **Migración:** el endpoint `web-migracion-historias` se mantiene solo de lectura (dry-run). No se creó copia ni se escribió en la hoja.
+- **Código:** sin cambios pendientes; repositorio limpio. No se versionaron `.gs`.
