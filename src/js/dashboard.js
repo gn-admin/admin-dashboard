@@ -3808,6 +3808,20 @@ const Dashboard = {
     return `<span class="screen-pill${t}"><b>${this._esc(String(valor == null ? 0 : valor))}</b> ${this._esc(etiqueta || '')}</span>`;
   },
 
+  // Carga por bloques: pinta ya la cabecera real de la pantalla y un bloque de
+  // esqueleto por sección mientras llegan los datos. El render completo la
+  // sustituye al terminar. Así la cabecera no espera a las peticiones pesadas
+  // y cada bloque reserva su altura para que el contenido no salte.
+  _cabeceraConBloques(el, head, bloques) {
+    if (!el) return;
+    const b = bloques || {};
+    const tarjetas = (n, alto, cols) => `<div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(${cols || 180}px,1fr));gap:12px;margin-bottom:16px">${Array.from({ length: n || 0 }, () => `<div class="skeleton-card" style="min-height:${alto || 92}px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div></div>`).join('')}</div>`;
+    const filas = b.filas ? `<div class="card" style="margin-top:12px"><div class="card-body-flush">${Array.from({ length: b.filas }, () => '<div class="skeleton-line" style="margin:10px 14px"></div>').join('')}</div></div>` : '';
+    const toolbar = b.toolbar ? `<div class="skeleton-toolbar" style="margin:12px 0"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip skeleton-chip--wide"></span></div>` : '';
+    const esqueleto = `${toolbar}${b.kpis ? tarjetas(b.kpis, 92) : ''}${b.paneles ? tarjetas(b.paneles, 200, 260) : ''}${filas}`;
+    el.innerHTML = `<div class="page-list-container carga-bloques">${this._screenHead(head || {})}<div role="status" aria-label="Cargando contenido">${esqueleto}</div></div>`;
+  },
+
   _nombreVisible(profile, user) {
     // Solo se usa un nombre real. Del email no se inventa uno ("gn.test.admin"
     // acababa saludando como "Gn"); sin nombre, el saludo va sin destinatario.
@@ -5544,6 +5558,11 @@ const Dashboard = {
   // roedores...) NO tienen formulario propio: adopcion y acogida se tramitan
   // con estas mismas encuestas (el selector de asignacion no filtra por especie).
   async renderEncuestasHub(el) {
+    this._cabeceraConBloques(el, {
+      eyebrow: 'Encuestas',
+      title: 'Gestión de encuestas',
+      sub: 'Solicitudes de pre-adopción y acogida, pendientes de revisión y evolución mensual.'
+    }, { kpis: 4, paneles: 2 });
     await Promise.all([
       this._loadSurveys(),
       this._loadResponses('pre-adopcion-perros'),
@@ -5814,6 +5833,12 @@ const Dashboard = {
   },
 
   async renderEncuesta(el, surveyId) {
+    const meta = {
+      'pre-adopcion-perros': { eyebrow: 'Pre-adopción', title: 'Solicitudes · Perros' },
+      'pre-adopcion-gatos': { eyebrow: 'Pre-adopción', title: 'Solicitudes · Gatos' },
+      'pre-acogida': { eyebrow: 'Acogida', title: 'Solicitudes de acogida' }
+    }[surveyId] || { eyebrow: 'Encuestas', title: 'Solicitudes' };
+    this._cabeceraConBloques(el, { ...meta, sub: 'Revisa cada solicitud, cambia su estado y exporta el listado cuando lo necesites.' }, { toolbar: true, filas: 6 });
     await Promise.all([this._loadSurveys(), this._loadResponses(surveyId), this.loadEstados()]);
     const responses = this._sortEncuestas((this.responses[surveyId]||[])
       .filter(r=>!this.checkBlacklist(r.nombre,r.email))
@@ -5823,11 +5848,6 @@ const Dashboard = {
     this._visiblesEncuesta = this._visiblesEncuesta || {};
     this._visiblesEncuesta[surveyId] = responses.map(r => String(r.id));
     this._shown[surveyId] = 20;
-    const meta = {
-      'pre-adopcion-perros': { eyebrow: 'Pre-adopción', title: 'Solicitudes · Perros' },
-      'pre-adopcion-gatos': { eyebrow: 'Pre-adopción', title: 'Solicitudes · Gatos' },
-      'pre-acogida': { eyebrow: 'Acogida', title: 'Solicitudes de acogida' }
-    }[surveyId] || { eyebrow: 'Encuestas', title: 'Solicitudes' };
     const pendientesEnc = responses.filter(r => this.getEstado(r.id, surveyId) === 'pendiente').length;
     const procesoEnc = responses.filter(r => this.getEstado(r.id, surveyId) === 'en_proceso').length;
     const aprobadasEnc = responses.filter(r => this.getEstado(r.id, surveyId) === 'aprobada').length;
@@ -5861,6 +5881,11 @@ const Dashboard = {
   _historicosFiltros: { texto: '', surveyId: '', estado: 'finalizada', desde: '', hasta: '', orden: 'recientes' },
 
   async renderHistoricos(el) {
+    this._cabeceraConBloques(el, {
+      eyebrow: 'Encuestas',
+      title: 'Históricos',
+      sub: 'Solicitudes finalizadas o descartadas de las tres encuestas. Puedes filtrar por estado y restaurar las descartadas si se descartaron por error.'
+    }, { toolbar: true, filas: 6 });
     await Promise.all([
       this._loadSurveys(),
       this._loadResponses('pre-adopcion-perros'),
@@ -22878,6 +22903,11 @@ const Dashboard = {
 
   // ==================== REPORTES ====================
   async renderReportes(el) {
+    this._cabeceraConBloques(el, {
+      eyebrow: 'Analítica',
+      title: 'Reportes y actividad',
+      sub: 'Resultados de adopción, solicitudes, memoria anual y registro de cambios.'
+    }, { kpis: 3, paneles: 2, filas: 6 });
     // Encuestas, estados, listas y respuestas salen a la vez: las respuestas
     // se piden con los ids conocidos y el resto en cuanto responde Surveys.
     await Promise.all([

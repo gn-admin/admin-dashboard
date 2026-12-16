@@ -30,6 +30,11 @@
   },
 
   async renderActividad(el) {
+    this._cabeceraConBloques(el, {
+      eyebrow: 'Auditoría',
+      title: 'Actividad',
+      sub: 'Quién hizo cada cambio y cuándo. El historial se conserva aunque cambie el registro.'
+    }, { toolbar: true, filas: 8 });
     await this._loadListBestEffort('actividad', () => API.getActividad());
     const tv = (f) => { const d = Date.parse(String(f || '').replace(' ', 'T')); return isNaN(d) ? 0 : d; };
     const rows = [...(this.actividad || [])].sort((a, b) => tv(b.fecha) - tv(a.fecha));

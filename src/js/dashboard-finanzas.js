@@ -23,6 +23,11 @@ async renderDonaciones(el) {
   if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('donaciones')) {
     this._sinPermisoPage(el); this.injectIcons(); return;
   }
+  this._cabeceraConBloques(el, {
+    eyebrow: 'Finanzas',
+    title: 'Donaciones',
+    sub: 'Aportaciones puntuales y donaciones recurrentes de particulares y empresas.'
+  }, { kpis: 2, toolbar: true, filas: 6 });
   await this._loadList('donaciones', () => API.getDonaciones());
   const total = this._totalDonaciones(this.donaciones);
   const mes = this._sumaMes(this.donaciones, d => d.fecha, d => d.importe);
@@ -158,6 +163,11 @@ async renderAlmacen(el) {
   if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('almacen')) {
     this._sinPermisoPage(el); this.injectIcons(); return;
   }
+  this._cabeceraConBloques(el, {
+    eyebrow: 'Recursos',
+    title: 'Almacén',
+    sub: 'Pienso, medicación, limpieza y material de la asociación.'
+  }, { toolbar: true, filas: 6 });
   await this._loadList('inventario', () => API.getInventario());
   this._tablaOrden('almacen', 'nombre', 'asc');
   const ordenAlm = this._tablaOrden('almacen');

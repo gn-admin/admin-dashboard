@@ -276,6 +276,11 @@
     },
 
     async renderApadrinamientosHub(el) {
+      this._cabeceraConBloques(el, {
+        eyebrow: 'Apadrinamientos',
+        title: 'Padrinos y cuotas',
+        sub: 'Aportaciones recurrentes, cobros del mes y animales que han tenido padrinos.'
+      }, { kpis: 4, paneles: 3 });
       await Promise.all([
         this._loadList('apadrinamientos', () => API.getApadrinamientos()),
         this._loadList('donaciones', () => API.getDonaciones()),
@@ -374,6 +379,11 @@
     },
 
     async renderApadrinamientosPagos(el) {
+      this._cabeceraConBloques(el, {
+        eyebrow: 'Apadrinamientos',
+        title: 'Pagos y cuotas',
+        sub: 'Marca los cobros mensuales. Cada pago se guarda como donación vinculada al apadrinamiento.'
+      }, { toolbar: true, filas: 6 });
       await Promise.all([
         this._loadList('apadrinamientos', () => API.getApadrinamientos()),
         this._loadList('donaciones', () => API.getDonaciones()),
@@ -431,6 +441,11 @@
     },
 
     async renderApadrinamientosHistorico(el) {
+      this._cabeceraConBloques(el, {
+        eyebrow: 'Apadrinamientos',
+        title: 'Histórico de animales',
+        sub: 'Todos los animales que han tenido padrinos, con su periodo y lo cobrado.'
+      }, { toolbar: true, filas: 6 });
       await Promise.all([
         this._loadList('apadrinamientos', () => API.getApadrinamientos()),
         this._loadList('donaciones', () => API.getDonaciones()),
