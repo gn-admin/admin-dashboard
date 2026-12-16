@@ -1826,3 +1826,9 @@ npx --no-install serve src -l 8099 --no-clipboard
 
 - **Corrección:** `docs/PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md` se reescribe con el plan de publicaciones que ya estaba en contexto: tipos reales `recuerdo` y `final_feliz` (no categorías de `historia`), migración de `historia` a `recuerdo`, pestañas y formularios específicos, SEO automático, galería de finales sin ficha ni sitemap, y entrega externa para `main`.
 - El documento mantiene el backlog UI/UX (B1–B5) y añade fases P0–P7 con orden de ejecución, decisiones pendientes, límites de GAS/GitHub y criterios de cierre. Sin cambios de código en esta ronda.
+
+## 2026-12-16 — B1/B2 y B5 desplegados y probados en producción
+
+- **Apps Script versión 288 (16/12/2026 14:56):** subidos `Push.gs`, `Voluntarios.gs` y `Code.gs` por el navegador a `GN-Backend` (implementación «Salud push admin», misma URL/ID). Función temporal de prueba retirada reponiendo `Code.gs` limpio. Resultados reales con `granado92@gmail.com`: `documento-voluntario` → 3/3 enviados, 0 errores; `deploy-web` → 3/3 enviados, 0 errores. Sin escrituras en datos del gestor.
+- **B5 · Acción «Abrir» en notificaciones:** `src/sw.js` añade `actions: [{ action: 'abrir', title: 'Abrir' }]` y sube `CACHE_NAME` a `gn-encuestas-v941`; prueba actualizada en `tests/push-panel.test.js`. Commit `3594f81` subido a `main`; workflow Deploy a GitHub Pages en verde (run `49814644011`) y producción sirve `sw.js` v941 con la acción. Queda probar el botón en un Android/Chrome real.
+- **Local:** `node --check src/sw.js` y `node --test tests/push-backend.test.js tests/push-panel.test.js tests/voluntarios-reparacion.test.js` → 61/61. `apps-script/CartelConfig.gs` sigue fuera de git. No se tocaron datos reales del gestor.

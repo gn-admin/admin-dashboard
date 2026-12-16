@@ -1,13 +1,13 @@
 # Plan unificado — Publicaciones web y backlog UI/UX
 
-> Documento vivo · 2026-12-16 · Rama `main` · Caché actual `gn-encuestas-v940`
+> Documento vivo · 2026-12-16 · Rama `main` · Caché actual `gn-encuestas-v941`
 > Este documento une el **plan de publicaciones** (Recuerdos, Eventos y Finales felices) con el **backlog UI/UX** que quedó fuera de `docs/PLAN_UI_UX_2026-12-15.md`.
 > No contiene secretos ni IDs de hojas; el repo es público.
 
 ## 1. Alcance y estado
 
 1. **Plan de publicaciones — propuesto, sin implementar.** Reorganiza el gestor y el canal público para separar **Eventos**, **Recuerdos** y **Finales felices** como tipos de publicación reales, con formularios específicos y SEO automático.
-2. **Backlog UI/UX — B1 y B2 hechos en local; B3–B5 pendientes.** Detalle en la sección 5.
+2. **Backlog UI/UX — B1, B2 y B5 hechos y desplegados; B3–B4 pendientes.** Detalle en la sección 5.
 3. El plan `docs/PLAN_UI_UX_2026-12-15.md` está terminado; su §8 apunta a este documento.
 
 Reglas de trabajo: cada fase se hace en local con pruebas, se despliega solo con autorización y se documenta en `memory.md`. No se toca el proyecto externo `C:\Users\JonEg\Documents\proyectos\main` desde este repositorio.
@@ -232,14 +232,14 @@ Reglas únicas para gestor y backend:
 - [x] `Push.gs`: `enviarPushDocumentoVoluntario(tipo, id)` para `admin` y `coordinador`, enlace `#voluntarios-formacion?id=...`, tag `gn-voluntario-doc-<tipo>-<id>`, texto sin nombres ni DNI. Plantilla de prueba `documento-voluntario`.
 - [x] `Voluntarios.gs`: aviso tras subida pública y tras subida desde el gestor solo si queda pendiente de validación; en `try/catch` para no romper la subida.
 - [x] Pruebas en `tests/push-backend.test.js`.
-- [ ] **Pendiente de producción:** subir los `.gs` actualizados a Apps Script, crear versión nueva y probar con un email autorizado.
+- [x] **Producción (16/12/2026):** `.gs` subidos a Apps Script y desplegados en la **versión 288**; plantilla `documento-voluntario` probada con `granado92@gmail.com`: 3/3 enviados, 0 errores.
 
 ### B2 · Deploy web fallido — hecho en local
 
 - [x] `Push.gs`: `enviarPushDeployWebError(destino)` para `admin` y `coordinador`; textos `Web · Deploy fallido` / `Web · Deploy main fallido`, enlace `#web`, tags `gn-web-deploy-error` / `gn-web-deploy-main-error`, texto genérico sin tokens. Plantilla `deploy-web`.
 - [x] `Code.gs`: `_webAvisarDeployFallido_` se llama tras `webDispararDeploy`/`webDispararDeployMain` en `_webAnotarDeploy`, `web-deploy` y `web-deploy-acogida`; nunca cambia la respuesta.
 - [x] Pruebas en `tests/push-backend.test.js`.
-- [ ] **Pendiente de producción:** subir los `.gs` y probar que un fallo de configuración avisa y que un guardado normal no se rompe.
+- [x] **Producción (16/12/2026):** versión **288**; plantilla `deploy-web` probada con `granado92@gmail.com`: 3/3 enviados, 0 errores.
 - **No incluye:** vigilar el fin del workflow de GitHub. Exigiría webhook/endpoint nuevo o polling que gasta cuota de GAS.
 
 ### B3 · Búsqueda global y atajos de teclado (pendiente, riesgo medio / esfuerzo alto)
@@ -250,9 +250,11 @@ Alto impacto diario, pero toca cabecera, router y muchas listas. Requiere diseñ
 
 Requiere definir datos de cupo y canales de aviso antes de codificar; separar de los avisos aditivos ya hechos.
 
-### B5 · Acciones en notificación (pendiente, riesgo bajo / impacto medio)
+### B5 · Acciones en notificación — hecho y desplegado
 
-Añadir `actions` en `sw.js` (por ejemplo «Abrir»); requiere probar en Android/Chrome real, subir `CACHE_NAME` y desplegar frontend. No es urgente.
+- [x] `sw.js`: acción «Abrir» en las notificaciones y `CACHE_NAME` **v941**; prueba en `tests/push-panel.test.js`.
+- [x] Commit `3594f81` publicado; GitHub Pages desplegó `sw.js` v941 con la acción (run `49814644011`, en verde).
+- [ ] **Pendiente de verificación manual:** probar el botón «Abrir» en un Android/Chrome real; no se puede automatizar desde este entorno.
 
 ### Descartado por límites
 
@@ -266,12 +268,12 @@ Añadir `actions` en `sw.js` (por ejemplo «Abrir»); requiere probar en Android
 
 1. **P0 · Cerrar decisiones del plan de publicaciones** (migración, ruta y portada).
 2. **P1 · Backend/API de publicaciones** y migración `historia → recuerdo`.
-3. **B1/B2 · Desplegar avisos push pendientes** (código ya local): subir `Push.gs`, `Voluntarios.gs` y `Code.gs`, versión nueva y prueba con un email.
+3. **B1/B2 · Avisos push** ya desplegados en Apps Script versión 288 y probados en producción; queda la verificación manual de B5 en un Android/Chrome real.
 4. **P2–P4 · Gestor web, formularios simplificados y SEO automático.**
 5. **P5 · Visor público y prerender.**
 6. **P6 · Entrega externa para `main`.**
 7. **P7 · QA y cierre.**
-8. **B3–B5 · Backlog restante** según prioridad.
+8. **B3–B4 · Backlog restante** según prioridad.
 
 ## 6. Comprobaciones y despliegue
 
