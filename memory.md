@@ -1749,3 +1749,10 @@ npx --no-install serve src -l 8099 --no-clipboard
 
 - El usuario indica que el voluntario está bien como está y que no se añadan más campos. La Fase 4.2 (campos faltantes en el Google Form de voluntariado) queda cerrada sin cambios: no se toca el formulario ni la ficha de voluntariado.
 - **Plan actualizado:** fila 21 y punto 2 de la Fase 4 marcados como descartados en `docs/PLAN_UI_UX_2026-12-15.md`. Sin cambios de código, sin nueva caché (`gn-encuestas-v937`) y sin despliegue.
+
+## 2026-12-16 — Revisión de `Log` de push y limpieza de `VoluntarioActividades`
+
+- **`GN Push` > `Log`:** revisados en el navegador los 5 envíos registrados el 16/12. Todos tienen `total=1`, `enviados=1`, `errores=0`, `eliminados=0`, `limpiados=0`, `pendientes=0` y `error` vacío. La pestaña `Log` se escribe correctamente y los envíos terminan sin fallos.
+- **Limpieza de tokens:** `Suscripciones` tiene 11 tokens, todos con fecha entre el 1 y el 16 de diciembre de 2026. Solo 1 está activo (actualizado el 16/12); los otros 10 están en `activo=FALSE`. Ningún token activo supera los 90 días, así que `limpiados=0` es lo esperado. No se pudo confirmar una desactivación real de un token antiguo porque no existe ninguno activo con más de 90 días; no se añadieron datos de prueba para forzarlo.
+- **`VoluntarioActividades`:** eliminadas en la interfaz de Sheets las 10 filas `ZZ TEST` canceladas (filas 47–56). Quedan 45 filas de datos, ninguna `ZZ TEST`, ninguno de los 10 IDs residuales y la última fila real sigue intacta. La hoja quedó guardada en Drive.
+- **Sin cambios de código:** `CACHE_NAME` sigue en `gn-encuestas-v938`.
