@@ -1,0 +1,101 @@
+/**
+ * Publicaciones · visor público y prerender para recuerdos y finales felices.
+ */
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const Publico = require('../src/js/publico.js');
+const prerender = require('../scripts/prerender-publico.js');
+
+describe('Visor público · secciones y tarjetas', () => {
+  it('las rutas antiguas de historias abren Recuerdos y existe Finales felices', () => {
+    assert.equal(Publico.rutaDesdeHash('#/historias').tipo, 'recuerdo');
+    assert.equal(Publico.rutaDesdeHash('#/recuerdos').tipo, 'recuerdo');
+    assert.equal(Publico.rutaDesdeHash('#/finales-felices').tipo, 'final_feliz');
+  });
+
+  it('la tarjeta de final feliz es una foto cuadrada con nombre, sin enlace ni Me gusta', () => {
+    const html = Publico._cardFinalFeliz({
+      id: 'web_ff', type: 'final_feliz', title: 'Luna',
+      coverImage: { src: 'https://x/luna.jpg', alt: 'Luna' }
+    });
+    assert.match(html, /<figure class="pub-final">/);
+    assert.match(html, /<img src="https:\/\/x\/luna\.jpg" alt="Luna"/);
+    assert.match(html, /<figcaption>Luna<\/figcaption>/);
+    assert.doesNotMatch(html, /<a\b/);
+    assert.doesNotMatch(html, /data-favorito/);
+    assert.doesNotMatch(html, /Ver ficha/);
+  });
+
+  it('_card deriva los finales felices a la tarjeta de galería', () => {
+    const html = Publico._card({ type: 'final_feliz', title: 'Milo', coverImage: { src: 'https://x/milo.jpg' } });
+    assert.match(html, /class="pub-final"/);
+    assert.doesNotMatch(html, /pub-card/);
+  });
+
+  it('un recuerdo mantiene la vuelta a #/recuerdos y no pinta bloque de evento', () => {
+    const html = Publico.htmlDetalle({
+      type: 'recuerdo', slug: 'un-recuerdo', title: 'Un recuerdo',
+      contentHtml: '<p>Texto del recuerdo.</p>', coverImage: { src: 'https://x/r.jpg' },
+      seo: { metaTitle: 'Un recuerdo', metaDescription: 'Texto del recuerdo.' }
+    });
+    assert.match(html, /href="#\/recuerdos"/);
+    assert.doesNotMatch(html, /pub-evento/);
+  });
+
+  it('cambiar de sección limpia los filtros heredados', () => {
+    const prevLocation = globalThis.location;
+    const prevParams = Publico.params;
+    const prevCargar = Publico.cargarLista;
+    Publico.params = { type: 'animal', category: 'gatos', species: 'gato', q: 'luna', desde: 'hoy', sort: 'recientes', page: 3, pageSize: 12 };
+    Publico.cargarLista = () => {};
+    globalThis.location = { hash: '#/finales-felices' };
+    let despues = null;
+    try {
+      Publico.rutear();
+      despues = Publico.params;
+    } finally {
+      Publico.cargarLista = prevCargar;
+      Publico.params = prevParams;
+      if (prevLocation === undefined) delete globalThis.location;
+      else globalThis.location = prevLocation;
+    }
+    assert.equal(despues.type, 'final_feliz');
+    assert.equal(despues.category, '');
+    assert.equal(despues.species, '');
+    assert.equal(despues.q, '');
+    assert.equal(despues.desde, '');
+    assert.equal(despues.sort, '');
+    assert.equal(despues.page, 1);
+  });
+});
+
+describe('Prerender · finales felices fuera de páginas, sitemap y lápidas', () => {
+  const BASE = 'https://gruponebak.net';
+  const recuerdo = {
+    slug: 'un-recuerdo', type: 'recuerdo', title: 'Un recuerdo',
+    excerpt: 'Texto del recuerdo.', contentHtml: '<p>Texto del recuerdo.</p>',
+    coverImage: { src: 'https://x/r.jpg', alt: 'Un recuerdo' },
+    publishedAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
+    seo: { metaTitle: 'Un recuerdo', metaDescription: 'Texto del recuerdo.', canonical: BASE + '/historias/un-recuerdo', robots: 'index,follow' }
+  };
+  const finalFeliz = {
+    id: 'web_ff', type: 'final_feliz', title: 'Luna',
+    coverImage: { src: 'https://x/luna.jpg', alt: 'Luna' }, orden: 0, publishedAt: '2026-12-01T10:00:00Z'
+  };
+
+  it('solo genera página y URL de sitemap para el recuerdo', () => {
+    const salida = prerender.construirSalida([recuerdo, finalFeliz], BASE, [], []);
+    const slugs = salida.paginas.map(p => p.slug);
+    assert.ok(slugs.includes('un-recuerdo'));
+    assert.ok(!slugs.includes('luna'));
+    assert.ok(!slugs.includes('web_ff'));
+    assert.match(salida.sitemap, /\/publicaciones\/un-recuerdo\.html/);
+    assert.doesNotMatch(salida.sitemap, /luna|web_ff/);
+  });
+
+  it('una retirada de final feliz no genera lápida 410', () => {
+    const salida = prerender.construirSalida([recuerdo], BASE, [{ slug: 'luna', tipo: 'final_feliz' }], []);
+    assert.ok(!salida.paginas.some(p => p.retirada));
+    assert.ok(!salida.paginas.some(p => p.slug === 'luna'));
+  });
+});

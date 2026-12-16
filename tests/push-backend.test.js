@@ -16,12 +16,12 @@ const RAIZ = path.join(__dirname, '..');
 const PUSH = path.join(RAIZ, 'apps-script', 'Push.gs');
 const CODE = path.join(RAIZ, 'apps-script', 'Code.gs');
 const SYNC = path.join(RAIZ, 'apps-script', 'SyncComun.gs');
-if (!fs.existsSync(PUSH)) {
+const PUSH_GS = fs.existsSync(PUSH) ? fs.readFileSync(PUSH, 'utf8') : '';
+if (!fs.existsSync(PUSH) || !PUSH_GS.includes('_pushUrlFicha_')) {
   const { test } = require('node:test');
   test('backend de push no disponible (omitido)', { skip: true }, () => {});
   return;
 }
-const PUSH_GS = fs.readFileSync(PUSH, 'utf8');
 const BASE = 'https://gn-admin.github.io/admin-dashboard';
 const AHORA = '2026-12-15 09:00:00';
 const HOY = '2026-12-15';

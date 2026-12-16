@@ -2,8 +2,9 @@
  * GESTOR WEB · capa pública de contenido (admin)
  * ---------------------------------------------------------------------------
  * Sección "Web / Contenido público": cura qué se publica en la web
- * (animales, eventos e historias), con estado, completitud, media, CTA y
- * metadatos SEO de la publicación. Consume los endpoints `web-*`.
+ * (animales, grupos, eventos, recuerdos y finales felices), con estado,
+ * completitud, media, CTA y metadatos SEO de la publicación. Consume los
+ * endpoints `web-*`.
  *
  * La lógica pura (slug, completitud, parsers) vive aquí sin DOM para poder
  * testearla con `node --test`.
@@ -14,7 +15,7 @@
 // exacto y una mayúscula de más parte la sección en dos (R2).
 const CATEGORIAS_PUBLICAS = [
   'Gatos en adopción', 'Perros en adopción', 'Otros en adopción', 'Acogidas', 'Adoptados', 'Cerrados',
-  'Caso externo', 'Eventos', 'Historias'
+  'Caso externo', 'Eventos', 'Recuerdos', 'Historias'
 ];
 
 // Estilos inline del HTML de adopción que genera el botón «Generar datos».
@@ -49,6 +50,11 @@ var CropUtils = (typeof module !== 'undefined' && module.exports)
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
 
 const Web = {
+  _tipoEditorial(tipo) {
+    const t = String(tipo || '').trim();
+    return t === 'historia' ? 'recuerdo' : t;
+  },
+
   _soloAnimalesWeb() {
     return typeof Dashboard !== 'undefined' && typeof Dashboard._rolActual === 'function' &&
       Dashboard._rolActual() === 'voluntario';
@@ -117,6 +123,54 @@ const Web = {
 
   slugValido(slug) {
     return !!slug && slug.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+  },
+
+  /** Texto plano sin etiquetas HTML, con espacios normalizados. */
+  textoPlano(html) {
+    return String(html == null ? '' : html)
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'")
+      .replace(/\s+/g, ' ').trim();
+  },
+
+  /** Extracto automático de un recuerdo: 160 caracteres de texto plano. */
+  extractoRecuerdo(html) {
+    return this.textoPlano(html).slice(0, 160).trim();
+  },
+
+  /** Fecha local YYYY-MM-DD de un evento (sin conversiones UTC). */
+  fechaLocalEvento(valor) {
+    const m = String(valor == null ? '' : valor).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : '';
+  },
+
+  /** Slug automático de evento (con fecha local) o recuerdo (título). */
+  slugAutoEditorial(tipo, titulo, fechaEvento) {
+    const base = this.normalizarSlug(titulo) || (tipo === 'evento' ? 'evento' : 'recuerdo');
+    if (tipo !== 'evento') return base;
+    const fecha = this.fechaLocalEvento(fechaEvento);
+    if (!fecha) return base;
+    const sufijo = '-' + fecha;
+    const recorte = base.slice(0, Math.max(1, 80 - sufijo.length)).replace(/-+$/g, '');
+    return (recorte || 'evento') + sufijo;
+  },
+
+  /** Reglas SEO automáticas del gestor: slug, meta title y meta description. */
+  seoAutomaticoEditorial(tipo, datos) {
+    const d = datos || {};
+    const ev = d.event || d.evento || {};
+    const titulo = String(d.titulo || '').trim();
+    const esRecuerdo = this._tipoEditorial(tipo) === 'recuerdo';
+    return {
+      slug: this.slugAutoEditorial(esRecuerdo ? 'recuerdo' : 'evento', titulo, ev.startDate),
+      metaTitle: titulo,
+      metaDescription: esRecuerdo
+        ? this.extractoRecuerdo(d.contenido_html)
+        : String(d.extracto || '').trim().slice(0, 160)
+    };
   },
 
   /** El check de contrato cedible al Ayuntamiento marca el origen municipal. */
@@ -224,7 +278,23 @@ const Web = {
     const p = pub || {};
     const media = p.media || {};
     const faltan = [];
+    const tipo = this._tipoEditorial(p.tipo);
+    if (tipo === 'final_feliz') {
+      if (!String(p.titulo || '').trim()) faltan.push('titulo');
+      if (!String((media.coverImage && media.coverImage.src) || '').trim()) faltan.push('imagen');
+      return faltan;
+    }
     if (!String(p.titulo || '').trim()) faltan.push('titulo');
+    if (tipo === 'evento' || tipo === 'recuerdo') {
+      if (!this.slugValido(this.normalizarSlug(p.slug))) faltan.push('slug');
+      if (String(p.contenido_html || '').trim().length < 40) faltan.push('contenido');
+      if (tipo === 'evento') {
+        if (!String(p.extracto || '').trim()) faltan.push('extracto');
+        if (!this.fechaLocalEvento((p.evento || p.event || {}).startDate)) faltan.push('event.startDate');
+        if (!String((media.coverImage && media.coverImage.src) || '').trim()) faltan.push('imagen');
+      }
+      return faltan;
+    }
     if (!this.slugValido(this.normalizarSlug(p.slug))) faltan.push('slug');
     if (!String(p.categoria || '').trim()) faltan.push('categoria');
     if (String(p.contenido_html || '').trim().length < 40) faltan.push('contenido');
@@ -267,7 +337,8 @@ const Web = {
 
   /** Ruta de la carpeta de la ficha dentro de la raíz de media. */
   _carpetaFicha(tipo, slug) {
-    const carpeta = { animal: 'animales', animal_grupo: 'animales', evento: 'eventos', historia: 'historias' }[tipo] || 'publicaciones';
+    const t = this._tipoEditorial(tipo);
+    const carpeta = { animal: 'animales', animal_grupo: 'animales', evento: 'eventos', recuerdo: 'historias', final_feliz: 'finales-felices' }[t] || 'publicaciones';
     return carpeta + '/' + (slug || 'sin-slug');
   },
 
@@ -332,9 +403,9 @@ const Web = {
   /** Categoría pública que se deduce sola de la especie y el estado. */
   categoriaSugerida(origen, tipo) {
     const o = origen || {};
-    const t = String(tipo || o.tipo || 'animal');
+    const t = this._tipoEditorial(tipo || o.tipo || 'animal');
     if (t === 'evento') return 'Eventos';
-    if (t === 'historia') return 'Historias';
+    if (t === 'recuerdo') return 'Recuerdos';
     const estado = String(o.estado_publico_derivado || o.estado_publico || o.estado || '').toLowerCase();
     if (estado === 'adoptado') return 'Adoptados';
     if (estado === 'cerrado') return 'Cerrados';
@@ -543,7 +614,7 @@ const Web = {
         </div>
         <details class="web-cover-avanzado">
           <summary>Usar una URL o cambiar el texto para Google</summary>
-          <div class="form-group"><label for="${prefix}-cover">URL de la imagen</label><input type="text" id="${prefix}-cover" class="form-input" value="${this._esc(src)}" placeholder="https://..."><p class="web-slug-hint">${this._esc(hint || 'Si está vacía, se usa la imagen de la ficha.')}</p></div>
+          <div class="form-group"><label for="${prefix}-cover">URL de la imagen</label><input type="text" id="${prefix}-cover" class="form-input" value="${this._esc(src)}" placeholder="https://..."${opts.preview ? ' data-input="actualizarPreviewFinalFeliz"' : ''}><p class="web-slug-hint">${this._esc(hint || 'Si está vacía, se usa la imagen de la ficha.')}</p></div>
           <div class="form-group"><label for="${prefix}-cover-alt">Texto para Google (alt)</label><input type="text" id="${prefix}-cover-alt" class="form-input" value="${this._esc(altValor)}" placeholder="${this._esc(altAuto || 'Describe la imagen')}"><p class="web-slug-hint">Por defecto se usa el nombre.</p></div>
         </details>
         <input type="file" id="${prefix}-file-portada" accept="image/*" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="portada" data-carg1="${prefix}" data-carg2="${this._esc(id || '')}">
@@ -766,14 +837,19 @@ const Web = {
     } else if (accion === 'saveWebEvento') {
       const datos = this._leerFormEvento();
       datos.estado_publicacion = 'borrador';
-      res = await API.saveWebEvento({ ...datos });
+      const idForm = form.getAttribute('data-sarg0') || '';
+      res = await API.saveWebEvento(Object.assign({}, idForm ? { id: idForm } : {}, datos));
+    } else if (accion === 'saveWebFinalFeliz') {
+      const datos = this._leerFormFinalFeliz('borrador');
+      const idForm = form.getAttribute('data-sarg0') || '';
+      res = await API.saveWebEvento(Object.assign({}, idForm ? { id: idForm } : {}, datos));
     } else {
       throw new Error('Este formulario no se puede guardar como borrador');
     }
     const id = res && res.data && res.data.id;
     if (!id) throw new Error((res && res.error) || 'No se pudo guardar el borrador');
     // El formulario sigue abierto: enlázalo al id nuevo para el guardado final.
-    if (accion === 'saveWebEvento') form.setAttribute('data-sarg0', id);
+    if (accion === 'saveWebEvento' || accion === 'saveWebFinalFeliz') form.setAttribute('data-sarg0', id);
     // El borrador ya cambió la versión: el guardado final debe usar la nueva.
     const nuevaVersion = res && res.data && res.data.version;
     if (nuevaVersion) {
@@ -832,6 +908,7 @@ const Web = {
       const actual = document.getElementById(p + '-portada-actual');
       if (actual) { actual.src = d.url; actual.hidden = false; }
       this._pintarMediaFormulario(p);
+      if (typeof document !== 'undefined' && document.querySelector('form[data-submit="saveWebFinalFeliz"]')) this.actualizarPreviewFinalFeliz();
       this.cerrarAjustePortadaWeb(p);
       this._snack('Portada recortada en cuadrado. Guarda la publicación para aplicarla.');
     } catch (err) {
@@ -1450,7 +1527,8 @@ const Web = {
         const titulo = this._esc(it.titulo || it.slug || 'Sin título');
         const slug = it.slug ? ` <code>${this._esc(it.slug)}</code>` : '';
         if (it.huerfana || !it.id) return `<li><span title="Sin ficha de origen">${titulo}</span>${slug}${it.huerfana ? ' <span class="web-sub">huérfana</span>' : ''}</li>`;
-        const tipo = it.tipo === 'animal_grupo' ? 'grupo' : (it.tipo === 'evento' || it.tipo === 'historia' ? 'evento' : 'animal');
+        const tipoNorm = this._tipoEditorial(it.tipo);
+        const tipo = tipoNorm === 'animal_grupo' ? 'grupo' : (['evento', 'recuerdo', 'final_feliz'].indexOf(tipoNorm) !== -1 ? 'evento' : 'animal');
         return `<li><button type="button" class="web-salud-item" data-action="abrirSaludWeb" data-arg0="${tipo}" data-arg1="${this._esc(String(it.id || ''))}">${titulo}</button>${slug}</li>`;
       }).join('');
       return `<div class="web-salud-check">
@@ -1489,26 +1567,33 @@ const Web = {
       </div>`;
     }
     const c = this._cargando
-      ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' } }
+      ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' }, recuerdo: { total: '…' }, final_feliz: { total: '…' } }
       : this._contadoresTab();
     const filtrosActivos = this._filtrosActivosHtml();
     const soloAnimales = this._soloAnimalesWeb();
     // Grupos y eventos se piden al abrir su pestaña: hasta entonces el
     // contador muestra puntos suspensivos, no un 0 que parezca vacío.
     const secundarioPendiente = !soloAnimales && this._pendienteSecundario;
+    const cuentaAnimalesTab = typeof c.animal.total === 'number'
+      ? c.animal.total + (secundarioPendiente ? 0 : (Number(c.grupo.total) || 0))
+      : c.animal.total;
     const cuentaSec = (n) => secundarioPendiente ? '…' : n;
     const srSec = (n) => secundarioPendiente ? ', sin cargar' : `, ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`;
     const accionPrincipal = soloAnimales || this.tab === 'animal'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionWeb">${Icons.plus} Publicar animal</button>`
       : (this.tab === 'grupo'
         ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionGrupoWeb">${Icons.plus} Publicar grupo</button>`
-        : `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento/historia</button>`);
+        : (this.tab === 'evento'
+          ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento</button>`
+          : (this.tab === 'recuerdo'
+            ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionRecuerdoWeb">${Icons.plus} Nuevo recuerdo</button>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionFinalFelizWeb">${Icons.plus} Nuevo final feliz</button>`)));
     return `<div class="page-list-container">
       <section class="web-page-head">
         <div class="web-page-copy">
           <span class="web-page-eyebrow">Contenido público</span>
           <h2 class="web-page-title">Publicaciones</h2>
-          <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Cura las fichas que ve la web: animal, grupo, evento o historia. Lo que no publicas no sale del canal.'}</p>
+          <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Cura lo que ve la web: animales y grupos, eventos, recuerdos y finales felices. Lo que no publicas no sale del canal.'}</p>
         </div>
         <div class="web-page-actions">
           ${accionPrincipal}
@@ -1529,11 +1614,16 @@ const Web = {
       </div>
       ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
-        <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">, ${c.animal.total} ${c.animal.total === 1 ? 'publicación' : 'publicaciones'}</span></button>
-        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users || Icons.paw}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.grupo.total)}</span><span class="sr-only">${srSec(c.grupo.total)}</span></button>
-        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento" title="Eventos e historias"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos<span class="sr-only"> e historias</span></span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>`}
+        <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${(this.tab === 'animal' || this.tab === 'grupo') ? 'active' : ''}" aria-selected="${this.tab === 'animal' || this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${cuentaAnimalesTab}</span><span class="sr-only">, ${c.animal.total} fichas y ${cuentaSec(c.grupo.total)} grupos</span></button>
+        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>
+        <button type="button" role="tab" id="web-tab-recuerdo" aria-controls="web-panel" class="web-tab ${this.tab === 'recuerdo' ? 'active' : ''}" aria-selected="${this.tab === 'recuerdo'}" data-action="cambiarTabWeb" data-arg0="recuerdo"><span class="web-tab-icon" aria-hidden="true">${Icons.fileText || Icons.calendar}</span><span class="web-tab-label">Recuerdos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.recuerdo.total)}</span><span class="sr-only">${srSec(c.recuerdo.total)}</span></button>
+        <button type="button" role="tab" id="web-tab-final_feliz" aria-controls="web-panel" class="web-tab ${this.tab === 'final_feliz' ? 'active' : ''}" aria-selected="${this.tab === 'final_feliz'}" data-action="cambiarTabWeb" data-arg0="final_feliz"><span class="web-tab-icon" aria-hidden="true">${Icons.heart || Icons.checkCircle || Icons.paw}</span><span class="web-tab-label">Finales felices</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.final_feliz.total)}</span><span class="sr-only">${srSec(c.final_feliz.total)}</span></button>`}
       </div>
-      <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab}">
+      ${(soloAnimales || (this.tab !== 'animal' && this.tab !== 'grupo')) ? '' : `<div class="web-segment" role="group" aria-label="Animales: fichas o grupos">
+        <button type="button" class="btn btn-sm ${this.tab === 'animal' ? 'btn-primary' : 'btn-outline-green'}" data-action="cambiarTabWeb" data-arg0="animal" aria-pressed="${this.tab === 'animal'}">Fichas (${c.animal.total})</button>
+        <button type="button" class="btn btn-sm ${this.tab === 'grupo' ? 'btn-primary' : 'btn-outline-green'}" data-action="cambiarTabWeb" data-arg0="grupo" aria-pressed="${this.tab === 'grupo'}">Grupos (${cuentaSec(c.grupo.total)})</button>
+      </div>`}
+      <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab === 'grupo' ? 'animal' : this.tab}">
       <div class="web-filter-panel">
         <div class="web-toolbar">
           <div class="web-filter web-filter--search">
@@ -1638,11 +1728,16 @@ const Web = {
     if (Number(t.publicados) > 0) return '';
     const detalle = this._soloAnimalesWeb()
       ? 'Pulsa <b>Publicar animal</b> para elegir un animal y publica para que aparezca en'
-      : 'Pulsa <b>Publicar animal</b> para elegir un animal (o crea un <b>evento/historia</b> desde su pestaña) y publica para que aparezca en';
+      : 'Pulsa <b>Publicar animal</b> para elegir un animal (o crea un <b>evento, recuerdo o final feliz</b> desde su pestaña) y publica para que aparezca en';
     return `<div class="web-aviso"><span aria-hidden="true">ℹ️</span><span>Todavía no hay nada visible en la web. ${detalle} <a href="https://gruponebak.net" target="_blank" rel="noopener">la web pública</a>.</span></div>`;
   },
 
   /** Contadores por pestaña: lo que lista cada una (no el total global del resumen). */
+  _listaEditorial(tipo) {
+    const t = this._tipoEditorial(tipo);
+    return (this.eventos || []).filter(e => e && this._tipoEditorial(e.tipo) === t);
+  },
+
   _contadoresTab() {
     const cuenta = lista => {
       const out = { total: 0, publicado: 0, borrador: 0, privado: 0, oculto: 0, retirado: 0 };
@@ -1657,7 +1752,9 @@ const Web = {
     return {
       animal: cuenta(this.publicacionesAnimales(this.animales)),
       grupo: cuenta(this.grupos || []),
-      evento: cuenta(this.eventos)
+      evento: cuenta(this._listaEditorial('evento')),
+      recuerdo: cuenta(this._listaEditorial('recuerdo')),
+      final_feliz: cuenta(this._listaEditorial('final_feliz'))
     };
   },
 
@@ -1679,7 +1776,7 @@ const Web = {
 
   _textoResultado(n) {
     const total = Number(n) || 0;
-    const donde = this.tab === 'grupo' ? 'Grupos' : (this.tab === 'evento' ? 'Eventos e historias' : 'Animales');
+    const donde = this.tab === 'grupo' ? 'Grupos' : (this.tab === 'evento' ? 'Eventos' : (this.tab === 'recuerdo' ? 'Recuerdos' : (this.tab === 'final_feliz' ? 'Finales felices' : 'Animales')));
     return total + (total === 1 ? ' publicación' : ' publicaciones') + ' en ' + donde;
   },
 
@@ -1746,7 +1843,7 @@ const Web = {
 
   /** Error propio de la pestaña que falló, con reintento sin recargar el gestor. */
   _errorTabla() {
-    const que = this.tab === 'grupo' ? 'los grupos' : 'los eventos';
+    const que = this.tab === 'grupo' ? 'los grupos' : (this.tab === 'recuerdo' ? 'los recuerdos' : (this.tab === 'final_feliz' ? 'los finales felices' : 'los eventos'));
     return `<div class="empty-state empty-state-illustrated" role="alert">
       <div class="empty-state-icon">${Icons.alertTriangle}</div>
       <h3>No se pudieron cargar ${que}</h3>
@@ -1757,7 +1854,7 @@ const Web = {
 
   /** Grupos y eventos se piden al abrir su pestaña: hasta que llegan, esqueleto. */
   _cargandoTablaSecundario() {
-    const que = this.tab === 'grupo' ? 'los grupos' : 'los eventos';
+    const que = this.tab === 'grupo' ? 'los grupos' : (this.tab === 'recuerdo' ? 'los recuerdos' : (this.tab === 'final_feliz' ? 'los finales felices' : 'los eventos'));
     return `<div class="card web-table-card" aria-busy="true">
       <div class="web-lista-cargando" role="status" aria-label="Cargando ${que}">
         ${Array.from({ length: 4 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}
@@ -1950,14 +2047,25 @@ const Web = {
       const claves = filas.filter(g => g.publicacion_id && g.estado_publicacion !== 'retirado').map(g => 'grupo:' + g.grupo_id);
       return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla web-tabla--grupo"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`, claves);
     }
-    const filas = this._ordenar((this.eventos || []).filter(e => {
+    const esFinal = this.tab === 'final_feliz';
+    const esRecuerdo = this.tab === 'recuerdo';
+    const filas = this._ordenar(this._listaEditorial(this.tab).filter(e => {
       if (this._filtros.estado && e.estado_publicacion !== this._filtros.estado) return false;
       if (this._filtros.incompletas && (e.estado_publicacion === 'retirado' || !((e.completitud && e.completitud.faltan) || []).length)) return false;
       return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || ''));
     }));
-    if (!filas.length) return this._hayFiltros() ? this._sinResultados('eventos ni historias') : this._vacio('No hay eventos ni historias', 'Crea el primero con el botón "Nuevo evento/historia".', 'abrirEventoWeb', 'Nuevo evento/historia');
-    const claves = filas.filter(e => e.estado_publicacion !== 'retirado').map(e => 'evento:' + e.id);
-    return this._tablaCard('Eventos e historias', 'Agenda, noticias y relatos del refugio.', filas.length, `<table class="data-table web-tabla web-tabla--evento"><thead><tr><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
+    const etiqueta = esFinal ? 'finales felices' : (esRecuerdo ? 'recuerdos' : 'eventos');
+    if (!filas.length) {
+      if (this._hayFiltros()) return this._sinResultados(etiqueta);
+      if (esFinal) return this._vacio('No hay finales felices', 'Crea el primero con el botón "Nuevo final feliz".', 'nuevaPublicacionFinalFelizWeb', 'Nuevo final feliz');
+      if (esRecuerdo) return this._vacio('No hay recuerdos', 'Crea el primero con el botón "Nuevo recuerdo".', 'nuevaPublicacionRecuerdoWeb', 'Nuevo recuerdo');
+      return this._vacio('No hay eventos', 'Crea el primero con el botón "Nuevo evento".', 'abrirEventoWeb', 'Nuevo evento');
+    }
+    const claves = filas.filter(e => e.estado_publicacion !== 'retirado').map(e => (e.tipo || this.tab) + ':' + e.id);
+    const titulo = esFinal ? 'Finales felices' : (esRecuerdo ? 'Recuerdos' : 'Eventos');
+    const sub = esFinal ? 'Galería de animales que encontraron su hogar.' : (esRecuerdo ? 'Historias y recuerdos de la asociación.' : 'Agenda pública de la asociación.');
+    const colTipo = esFinal ? '' : '<th scope="col">Tipo</th>';
+    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla web-tabla--evento"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
   },
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
@@ -2041,30 +2149,37 @@ const Web = {
     const retirado = e.estado_publicacion === 'retirado';
     const publicado = e.estado_publicacion === 'publicado';
     const id = String(e.id || '');
-    const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="evento" data-carg1="${this._esc(id)}" ${this._estaSel('evento', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(e.titulo || 'publicación')}">`;
+    const tipo = this._tipoEditorial(e.tipo) || 'evento';
+    const esFinal = tipo === 'final_feliz';
+    const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="${this._esc(tipo)}" data-carg1="${this._esc(id)}" ${this._estaSel(tipo, id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(e.titulo || 'publicación')}">`;
+    const icono = esFinal ? (Icons.heart || Icons.checkCircle || Icons.paw) : (tipo === 'recuerdo' ? (Icons.fileText || Icons.calendar) : Icons.calendar);
+    const sufijoTipo = esFinal ? '' : `<td data-label="Tipo"><span class="chip-neutral">${tipo === 'recuerdo' ? 'Recuerdo' : 'Evento'}</span></td>`;
+    const iconoPortada = esFinal && e.media && e.media.coverImage && e.media.coverImage.src
+      ? `<img src="${this._esc(this.normalizarMediaUrl(e.media.coverImage.src, 'portada') || e.media.coverImage.src)}" alt="" loading="lazy" style="width:38px;height:38px;object-fit:cover;border-radius:8px;flex:none">`
+      : `<span class="web-item-icon" aria-hidden="true">${icono}</span>`;
     return `<tr>
-      <td data-label="Título">
-        <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${Icons.calendar}</span><div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
+      <td data-label="${esFinal ? 'Nombre' : 'Título'}">
+        <div class="web-celda-nombre">${sel}${iconoPortada}<div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
       </td>
-      <td data-label="Tipo"><span class="chip-neutral">${this._esc(e.tipo === 'historia' ? 'Historia' : 'Evento')}</span></td>
-      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(e.estado_publicacion)}">${this._esc(this.estadoLabel(e.estado_publicacion))}</span>${this._guardando['evento:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}</td>
+      ${sufijoTipo}
+      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(e.estado_publicacion)}">${this._esc(this.estadoLabel(e.estado_publicacion))}</span>${this._guardando[tipo + ':' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
         ${retirado
-          ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
+          ? `${esFinal ? '<span class="web-sub">Fuera de la galería</span>' : '<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>'}
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebEvento" data-arg0="${this._esc(e.id)}" data-arg1="${this._esc(e.titulo || '')}">Restaurar</button>`
-          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
+          : `<button type="button" class="btn btn-outline-green btn-sm" data-action="${esFinal ? 'abrirFinalFelizWeb' : 'abrirEventoWeb'}" data-arg0="${this._esc(e.id)}">${Icons.pencil} Editar</button>
         <details class="action-menu">
           <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
           <div class="action-menu-list">
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.copy} Duplicar</button>
+            ${esFinal ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoWeb" data-arg0="${this._esc(e.id)}">${Icons.copy} Duplicar</button>`}
             ${publicado
-              ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="oculto">${Icons.eye} Ocultar</button>`
-              : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="evento" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`}
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="evento" data-arg1="${this._esc(id)}">${Icons.fileText} Ver JSON</button>
+              ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="${this._esc(tipo)}" data-arg1="${this._esc(id)}" data-arg2="oculto">${Icons.eye} Ocultar</button>`
+              : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="${this._esc(tipo)}" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`}
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="${this._esc(tipo)}" data-arg1="${this._esc(id)}">${Icons.fileText} Ver JSON</button>
             ${publicado && e.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(e.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(e.slug)}" data-arg1="${this._esc(e.titulo || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
-            <button type="button" class="btn btn-danger btn-sm" data-action="archivarWeb" data-arg0="${this._esc(id)}" aria-label="Retirar ${this._esc(e.titulo || 'publicación')}" title="Retirar (410): el enlace pasa a lápida y el slug queda reservado">${Icons.trash} Retirar</button>
+            <button type="button" class="btn btn-danger btn-sm" data-action="archivarWeb" data-arg0="${this._esc(id)}" aria-label="${esFinal ? 'Quitar' : 'Retirar'} ${this._esc(e.titulo || 'publicación')}" title="${esFinal ? 'Lo quita de la galería sin lápida 410' : 'Retirar (410): el enlace pasa a lápida y el slug queda reservado'}">${Icons.trash} ${esFinal ? 'Quitar' : 'Retirar'}</button>
           </div>
         </details>`}
       </td>
@@ -2165,7 +2280,7 @@ const Web = {
     const add = (k) => { if (!out.some(f => clave(f) === k)) out.push(k); };
     const o = opts || {};
     if (!String(d && d.titulo || o.titulo || '').trim()) add('titulo');
-    if (!String(d && (d.contenido_html || d.contenido) || o.contenido || '').trim()) add('contenido');
+    if (!o.sinContenido && !String(d && (d.contenido_html || d.contenido) || o.contenido || '').trim()) add('contenido');
     if (o.portadaObligatoria && !String(o.portada || '').trim()) add('coverImage');
     return out;
   },
@@ -2527,7 +2642,7 @@ const Web = {
   _restaurarEstadoUrl() {
     const p = this._urlWebParams();
     const tab = p.get('web_tab');
-    if (tab === 'animal' || tab === 'grupo' || tab === 'evento') this.tab = tab;
+    if (tab === 'animal' || tab === 'grupo' || tab === 'evento' || tab === 'recuerdo' || tab === 'final_feliz') this.tab = tab;
     const q = p.get('web_q');
     if (q !== null) this._filtros.q = q;
     const estado = p.get('web_estado');
@@ -2556,7 +2671,8 @@ const Web = {
   },
 
   cambiarTab(tab) {
-    this.tab = (!this._soloAnimalesWeb() && (tab === 'evento' || tab === 'grupo')) ? tab : 'animal';
+    const permitido = ['evento', 'grupo', 'recuerdo', 'final_feliz'].indexOf(tab) !== -1;
+    this.tab = (!this._soloAnimalesWeb() && permitido) ? tab : 'animal';
     this._filtros.estado = '';
     this._filtros.incompletas = false;
     this._seleccion = [];
@@ -2567,10 +2683,10 @@ const Web = {
       if (el) el.innerHTML = this._html();
       if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
       this._actualizarResultadoStatus();
-      const activo = document.getElementById('web-tab-' + this.tab);
+      const activo = document.getElementById('web-tab-' + (this.tab === 'grupo' ? 'animal' : this.tab));
       if (activo && typeof activo.focus === 'function') activo.focus();
     };
-    if (!this._secundarioCargado && (this.tab === 'grupo' || this.tab === 'evento')) {
+    if (!this._secundarioCargado && this.tab !== 'animal') {
       this.cargarSecundario().then(finish);
     } else {
       finish();
@@ -2580,7 +2696,8 @@ const Web = {
   _actualizarContadoresTabs() {
     const c = this._contadoresTab();
     const pendiente = !this._soloAnimalesWeb() && !!this._pendienteSecundario;
-    const mapa = { animal: c.animal.total, grupo: c.grupo.total, evento: c.evento.total };
+    const totalAnimales = c.animal.total + (pendiente ? 0 : (Number(c.grupo.total) || 0));
+    const mapa = { animal: totalAnimales, evento: c.evento.total, recuerdo: c.recuerdo.total, final_feliz: c.final_feliz.total };
     Object.keys(mapa).forEach((k) => {
       const btn = document.getElementById('web-tab-' + k);
       if (!btn) return;
@@ -2588,8 +2705,15 @@ const Web = {
       const count = btn.querySelector('.web-tab-count');
       if (count) count.textContent = total;
       const sr = btn.querySelector('.sr-only');
-      if (sr) sr.textContent = total === '…' ? ', sin cargar' : `, ${total} ${total === 1 ? 'publicación' : 'publicaciones'}`;
+      if (sr) sr.textContent = k === 'animal'
+        ? (pendiente ? `, ${c.animal.total} fichas` : `, ${c.animal.total} fichas y ${Number(c.grupo.total) || 0} grupos`)
+        : (total === '…' ? ', sin cargar' : `, ${total} ${total === 1 ? 'publicación' : 'publicaciones'}`);
     });
+    if (typeof document.querySelector !== 'function') return;
+    const segFichas = document.querySelector('#page-web .web-segment [data-action="cambiarTabWeb"][data-arg0="animal"]');
+    if (segFichas) segFichas.textContent = 'Fichas (' + c.animal.total + ')';
+    const segGrupos = document.querySelector('#page-web .web-segment [data-action="cambiarTabWeb"][data-arg0="grupo"]');
+    if (segGrupos) segGrupos.textContent = 'Grupos (' + (pendiente ? '…' : (Number(c.grupo.total) || 0)) + ')';
   },
 
   /** Agrupa las pulsaciones: repintar cientos de filas por tecla se notaba. */
@@ -2974,10 +3098,14 @@ const Web = {
     }
   },
 
-  async abrirAnimal(animalId) {
+  _modalCargando(titulo, texto) {
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
-      Dashboard.showFormModal('Publicación web', '<div class="modal-loading" role="status" aria-label="Cargando"><div class="page-skeleton"></div><p class="web-sub" style="text-align:center;margin-top:12px">Cargando la publicación…</p></div>');
+      Dashboard.showFormModal(titulo, `<div class="modal-loading" role="status" aria-label="Cargando"><div class="page-skeleton"></div><p class="web-sub" style="text-align:center;margin-top:12px">${this._esc(texto)}</p></div>`);
     }
+  },
+
+  async abrirAnimal(animalId) {
+    this._modalCargando('Publicación web', 'Cargando la publicación…');
     try {
       const [res, existentes] = await Promise.all([
         API.getWebAnimal(animalId),
@@ -3806,6 +3934,7 @@ const Web = {
       }
       if (!subidos) { this._snack('No se subió ningún archivo. Revisa el tamaño o el formato.', 'warning'); return; }
       this._pintarMediaFormulario(prefijo);
+      if (typeof document !== 'undefined' && document.querySelector('form[data-submit="saveWebFinalFeliz"]')) this.actualizarPreviewFinalFeliz();
       this._snack(subidos === 1 ? 'Archivo subido' : subidos + ' archivos subidos');
     } catch (err) {
       this._snackErr(err, 'No se pudo subir: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
@@ -3849,6 +3978,7 @@ const Web = {
           : this.quitarMediaDeTexto(campo.value, fileId);
       });
       this._pintarMediaFormulario(prefijo);
+      if (typeof document !== 'undefined' && document.querySelector('form[data-submit="saveWebFinalFeliz"]')) this.actualizarPreviewFinalFeliz();
       this._snack('Archivo borrado de Drive. Guarda la publicación para quitar el enlace.');
     } catch (err) {
       this._snackErr(err, 'No se pudo borrar el archivo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
@@ -4396,22 +4526,49 @@ const Web = {
     }
   },
 
-  // ==================== FORMULARIO: EVENTO / HISTORIA ====================
+  // ==================== FORMULARIO: EVENTO / RECUERDO ====================
 
   async abrirEvento(id) {
     if (!id) {
       this._mostrarFormEvento({ tipo: 'evento', categoria: 'Eventos' });
       return;
     }
-    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
-      Dashboard.showFormModal('Publicación web', '<div class="modal-loading" role="status" aria-label="Cargando"><div class="page-skeleton"></div><p class="web-sub" style="text-align:center;margin-top:12px">Cargando la publicación…</p></div>');
-    }
+    this._modalCargando('Publicación web', 'Cargando la publicación…');
     try {
       const res = await API.getWebEvento(id);
-      this._mostrarFormEvento(res.data || {}, (res.completitud && res.completitud.faltan) ? res.completitud.faltan.map(f => f.campo) : []);
+      const d = res.data || {};
+      if (d.tipo === 'final_feliz') {
+        this._mostrarFormFinalFeliz(d, (res.completitud && res.completitud.faltan) ? res.completitud.faltan.map(f => f.campo) : []);
+        return;
+      }
+      if (d.tipo === 'voluntario_evento') {
+        this._mostrarFormEventoVoluntariado(d);
+        return;
+      }
+      this._mostrarFormEvento(d, (res.completitud && res.completitud.faltan) ? res.completitud.faltan.map(f => f.campo) : []);
     } catch (err) {
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
       this._snackErr(err, 'No se pudo abrir la publicación');
+    }
+  },
+
+  async nuevaPublicacionRecuerdo() {
+    this._mostrarFormEvento({ tipo: 'recuerdo', categoria: 'Recuerdos' });
+  },
+
+  async nuevaPublicacionFinalFeliz() {
+    this._mostrarFormFinalFeliz({ tipo: 'final_feliz' });
+  },
+
+  async abrirFinalFeliz(id) {
+    if (!id) { this._mostrarFormFinalFeliz({ tipo: 'final_feliz' }); return; }
+    this._modalCargando('Final feliz', 'Cargando el final feliz…');
+    try {
+      const res = await API.getWebEvento(id);
+      this._mostrarFormFinalFeliz(res.data || {}, (res.completitud && res.completitud.faltan) ? res.completitud.faltan.map(f => f.campo) : []);
+    } catch (err) {
+      if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      this._snackErr(err, 'No se pudo abrir el final feliz');
     }
   },
 
@@ -4421,9 +4578,7 @@ const Web = {
   // que no se toca para no borrar esa parte pública.
   async abrirEventoVoluntariado(id) {
     if (!id) { this._mostrarFormEventoVoluntariado(null); return; }
-    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
-      Dashboard.showFormModal('Evento de voluntariado', '<div class="modal-loading" role="status" aria-label="Cargando"><div class="page-skeleton"></div><p class="web-sub" style="text-align:center;margin-top:12px">Cargando el evento…</p></div>');
-    }
+    this._modalCargando('Evento de voluntariado', 'Cargando el evento…');
     try {
       const res = await API.getWebEvento(id);
       this._mostrarFormEventoVoluntariado(res.data || null);
@@ -4510,7 +4665,7 @@ const Web = {
       </div>
       <div data-evento-paso="3" hidden>
       <div class="form-group"><label for="wev-notas">Notas internas</label><textarea id="wev-notas" class="form-input" rows="3" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc((pub && pub.notas_voluntariado) || '')}</textarea></div>
-      <p class="web-nota">Este evento de voluntariado es siempre privado: no se publica en la web y no es un evento público. Aquí se editan el contenido, la media y el SEO de la ficha interna si ya existe; el alta básica solo pide los datos de la convocatoria.</p>
+      <p class="web-nota">Este evento de voluntariado es siempre privado: no se publica en la web y no es un evento público. Aquí se editan los datos de la convocatoria; si ya existe una ficha pública, su contenido se conserva.</p>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="2">Atrás</button><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
@@ -4523,14 +4678,12 @@ const Web = {
 
   _aplicarPresetEvento(preset) {
     const fecha = this._fechaPresetEvento(preset);
-    if (!fecha) return;
-    const voluntariado = !!document.getElementById('wev-inicio');
-    const inicio = voluntariado ? document.getElementById('wev-inicio') : document.getElementById('we-start');
-    const fin = voluntariado ? document.getElementById('wev-fin') : document.getElementById('we-end');
-    if (inicio) inicio.value = fecha;
+    const inicio = document.getElementById('wev-inicio');
+    if (!fecha || !inicio) return;
+    inicio.value = fecha;
+    const fin = document.getElementById('wev-fin');
     if (fin) fin.value = fecha;
-    if (voluntariado) this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
-    else this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
+    this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
   },
 
   _fechaPresetEvento(preset) {
@@ -4556,9 +4709,14 @@ const Web = {
     try {
       const res = await API.getWebEvento(id);
       const d = res && res.data ? res.data : {};
-      this._mostrarFormEvento(Object.assign({}, d, {
+      const copia = Object.assign({}, d, {
         id: '', version: '', slug: '', titulo: (d.titulo || 'Evento') + ' (copia)'
-      }), []);
+      });
+      if (d.tipo === 'voluntario_evento') {
+        this._mostrarFormEventoVoluntariado(copia);
+        return;
+      }
+      this._mostrarFormEvento(copia, []);
     } catch (err) {
       this._snackErr(err, 'No se pudo duplicar el evento');
     }
@@ -5361,8 +5519,9 @@ const Web = {
   },
 
   /** Validación pura del evento: errores bloquean; avisos no. */
-  _validarEvento(ev) {
+  _validarEvento(ev, opts) {
     const e = ev || {};
+    const horasOpcionales = !!(opts && opts.horasOpcionales);
     const errores = [];
     const avisos = [];
     const allDay = this._eventoAllDay(e);
@@ -5376,8 +5535,8 @@ const Web = {
     if (!allDay) {
       const horaInicio = this._horaEvento(e.startTime);
       const horaFin = this._horaEvento(e.endTime);
-      if (!horaInicio) errores.push('Indica la hora de inicio.');
-      if (!horaFin) errores.push('Indica la hora de fin.');
+      if (!horasOpcionales && !horaInicio) errores.push('Indica la hora de inicio.');
+      if (!horasOpcionales && !horaFin) errores.push('Indica la hora de fin.');
       if (horaInicio && horaFin && horaFin <= horaInicio) {
         const mismoDia = !fin || fin === inicio;
         avisos.push(mismoDia
@@ -5590,193 +5749,351 @@ const Web = {
     if (row) row.remove();
   },
 
-  _mostrarFormEvento(d, faltan) {
-    const media = d.media || {};
-    const seo = d.seo || {};
-    const ev = d.evento || d.event || {};
-    const cover = media.coverImage || {};
-    const faltanEvento = this._faltantesFormulario(faltan, d, {
-      portadaObligatoria: d.tipo !== 'historia',
-      portada: cover.src
+  _resumenSeoEditorialHtml(tipo, seo) {
+    const s = seo || {};
+    const ruta = tipo === 'evento' ? '/eventos/' : '/historias/';
+    return `Se rellena solo · URL: <b>${this._esc(ruta + (s.slug || 'se-genera-al-guardar'))}</b> · Meta title: <b>${this._esc(s.metaTitle || 'el título')}</b> · Meta description: <b>${this._esc(s.metaDescription || 'se genera')}</b>`;
+  },
+
+  _datosSeoFormulario(form) {
+    const tipo = (form.querySelector('#we-tipo') && form.querySelector('#we-tipo').value) === 'recuerdo' ? 'recuerdo' : 'evento';
+    const val = id => { const x = form.querySelector('#' + id); return x ? String(x.value || '') : ''; };
+    const auto = this.seoAutomaticoEditorial(tipo, {
+      titulo: val('we-titulo'), extracto: val('we-extracto'),
+      contenido_html: val('we-contenido'), event: { startDate: val('we-start') }
     });
+    return { tipo, auto, val };
+  },
+
+  /** Recalcula los campos SEO que siguen en automático y resume el resultado. */
+  actualizarSeoEditorialWeb(el) {
+    const form = (el && el.closest ? el.closest('form[data-submit="saveWebEvento"]') : null) || document.querySelector('form[data-submit="saveWebEvento"]');
+    if (!form) return;
+    const ctx = this._datosSeoFormulario(form);
+    const tipo = ctx.tipo;
+    const auto = ctx.auto;
+    const val = ctx.val;
+    const campo = el && el.getAttribute ? (el.getAttribute('data-campo-seo') || '') : '';
+    const flag = (id, on) => { const x = form.querySelector('#' + id); if (x) x.value = on ? '1' : '0'; };
+    const reset = (id, ver) => { const b = form.querySelector('#' + id); if (b) b.hidden = !ver; };
+    if (campo === 'slug') { flag('we-auto-slug', false); reset('we-reset-slug', true); form.removeAttribute('data-reset-slug'); }
+    else if (campo === 'title') { flag('we-auto-title', false); reset('we-reset-title', true); }
+    else if (campo === 'desc') { flag('we-auto-desc', false); reset('we-reset-desc', true); }
+    const autoSlug = val('we-auto-slug') !== '0';
+    const autoTitle = val('we-auto-title') !== '0';
+    const autoDesc = val('we-auto-desc') !== '0';
+    const yaPublicada = form.getAttribute('data-ya-publicada') === '1';
+    const slugEl = form.querySelector('#we-slug');
+    if (autoSlug && slugEl && !yaPublicada) slugEl.value = auto.slug;
+    const titleEl = form.querySelector('#we-seo-title');
+    if (autoTitle && titleEl) titleEl.value = auto.metaTitle;
+    const descEl = form.querySelector('#we-seo-desc');
+    if (autoDesc && descEl) descEl.value = auto.metaDescription;
+    const resumen = form.querySelector('#we-seo-resumen');
+    if (resumen) resumen.innerHTML = this._resumenSeoEditorialHtml(tipo, {
+      slug: slugEl ? slugEl.value : auto.slug,
+      metaTitle: titleEl ? titleEl.value : auto.metaTitle,
+      metaDescription: descEl ? descEl.value : auto.metaDescription
+    });
+  },
+
+  /** «Restablecer automático»: vuelve a calcular el campo SEO indicado. */
+  restablecerSeoWeb(campo) {
+    const form = document.querySelector('form[data-submit="saveWebEvento"]');
+    if (!form) return;
+    const auto = this._datosSeoFormulario(form).auto;
+    const set = (id, v) => { const x = form.querySelector('#' + id); if (x) x.value = v; };
+    if (campo === 'slug') {
+      set('we-auto-slug', '1'); set('we-slug', auto.slug);
+      const b = form.querySelector('#we-reset-slug'); if (b) b.hidden = true;
+      form.setAttribute('data-reset-slug', '1');
+    } else if (campo === 'title') {
+      set('we-auto-title', '1'); set('we-seo-title', auto.metaTitle);
+      const b = form.querySelector('#we-reset-title'); if (b) b.hidden = true;
+    } else if (campo === 'desc') {
+      set('we-auto-desc', '1'); set('we-seo-desc', auto.metaDescription);
+      const b = form.querySelector('#we-reset-desc'); if (b) b.hidden = true;
+    }
+    this.actualizarSeoEditorialWeb(null);
+  },
+
+  _mostrarFormEvento(d, faltan) {
+    const datos = d || {};
+    const tipo = this._tipoEditorial(datos.tipo) === 'recuerdo' ? 'recuerdo' : 'evento';
+    const esEvento = tipo === 'evento';
+    const media = datos.media || {};
+    const seo = datos.seo || {};
+    const ev = datos.evento || datos.event || {};
+    const cover = media.coverImage || {};
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
     const videos = Array.isArray(media.videos) ? media.videos : [];
-    const documents = Array.isArray(media.documents) ? media.documents : [];
-    const docsTexto = documents.map(x => (x.name || '') + '|' + (x.url || '')).join('\n');
-    const altAuto = String(d.titulo || '').trim();
-    const metaInicial = (String(seo.metaDescription || '').trim() || String(d.extracto || '').trim()).slice(0, 160);
-    const slugAuto = this.normalizarSlug(d.slug || d.titulo || '');
-    const categoria = d.categoria || this.categoriaSugerida(null, d.tipo || 'evento');
-    const carpetaFicha = this._carpetaFicha(d.tipo || 'evento', d.slug);
-    this._webOrigen = null;
-    this._fotosImportadasOcultas = false;
+    const altAuto = String(datos.titulo || '').trim();
+    const auto = this.seoAutomaticoEditorial(tipo, datos);
+    const autoSlug = seo.autoSlug !== undefined ? seo.autoSlug !== false : (!datos.slug || this.normalizarSlug(datos.slug) === auto.slug);
+    const autoTitle = seo.autoMetaTitle !== undefined ? seo.autoMetaTitle !== false : (!seo.metaTitle || seo.metaTitle === auto.metaTitle || seo.metaTitle === datos.titulo);
+    const autoDesc = seo.autoMetaDescription !== undefined ? seo.autoMetaDescription !== false : (!seo.metaDescription || seo.metaDescription === auto.metaDescription || seo.metaDescription === datos.extracto);
+    const slugValor = autoSlug ? (datos.slug || auto.slug) : (datos.slug || '');
+    const metaTitleValor = autoTitle ? auto.metaTitle : (seo.metaTitle || '');
+    const metaDescValor = autoDesc ? auto.metaDescription : (seo.metaDescription || '');
+    const yaPublicada = !!(datos.publicado_en || datos.estado_publicacion === 'publicado');
+    const faltanEvento = this._faltantesFormulario(faltan, datos, { portadaObligatoria: esEvento, portada: cover.src });
+    const estadoActual = datos.estado_publicacion || 'borrador';
+    const estados = ['borrador', 'publicado'];
+    if (['privado', 'oculto', 'retirado'].indexOf(estadoActual) !== -1) estados.push(estadoActual);
     const loc = ev.location || {};
     const org = ev.organizer || {};
     const reg = ev.registration || {};
     const sesiones = Array.isArray(ev.sessions) ? ev.sessions : [];
     const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
-    const cta = d.cta || {};
     const allDay = this._eventoAllDay(ev);
     const startTime = this._horaEvento(ev.startTime);
     const endTime = this._horaEvento(ev.endTime);
     const timezone = ev.timezone || 'Europe/Madrid';
     const hoy = this._hoyEnZonaEvento(timezone);
-    this._webFichaForm = d.ficha || d.ficha_json || null;
-
-    const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(d.id || '')}" data-cover-required="${d.tipo === 'historia' ? '0' : '1'}">
-      <input type="hidden" id="we-version" value="${this._esc(d.version || '')}">
-      <p class="web-form-nivel"><span>Básico</span> Lo esencial</p>
-      <p class="web-intro">Título, descripción corta, descripción larga y portada. La meta title se copia del título y la meta description de la descripción corta; puedes cambiarlas cuando quieras.</p>
-      ${this._webFormNavHtml([['we-titulo', 'Publicación'], ['we-event-details', 'Evento'], ['we-seo-title', 'SEO'], ['we-mas-seccion', 'Más opciones']])}
+    this._webFichaForm = null;
+    this._webEventoBase = ev;
+    this._webSlugBase = datos.slug || '';
+    this._webOrigen = null;
+    const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(datos.id || '')}" data-ya-publicada="${yaPublicada ? '1' : '0'}">
+      <input type="hidden" id="we-version" value="${this._esc(datos.version || '')}">
+      <input type="hidden" id="we-tipo" value="${tipo}">
+      <input type="hidden" id="we-auto-slug" value="${autoSlug ? '1' : '0'}">
+      <input type="hidden" id="we-auto-title" value="${autoTitle ? '1' : '0'}">
+      <input type="hidden" id="we-auto-desc" value="${autoDesc ? '1' : '0'}">
+      <p class="web-form-nivel"><span>Básico</span> ${esEvento ? 'Lo esencial del evento' : 'Lo esencial del recuerdo'}</p>
       ${this._pendientesHtml(faltanEvento, 'we')}
-      <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(d.titulo || '')}" data-input="sincronizarTituloSeo" required><p class="web-slug-hint">El título que verá la gente y la base de la meta title.</p></div>
-      <div class="form-group"><label for="we-extracto">Descripción corta</label><textarea id="we-extracto" class="form-input" rows="2" maxlength="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: qué es y a quién va dirigido.">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en la meta description. Ideal: hasta 160 caracteres.</p></div>
-      ${this._editorHtml('we-contenido', 'Descripción *', d.contenido_html, '<p>Cuenta la historia, el evento o la novedad...</p>', d.css_publicacion)}
-      ${this._portadaBasicaHtml('we', cover, d.id, 'Obligatoria en eventos.', '', '', { altAuto, requerida: d.tipo !== 'historia' })}
-      <div class="form-group"><label for="we-estado">Visibilidad *</label>
-        <select id="we-estado" class="form-input">
-          ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-        </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
-      <div class="web-auto-datos">
-        <p class="web-auto-titulo">Se rellena solo</p>
-        <ul>
-          <li><span>Dirección web</span><b>/${d.tipo === 'historia' ? 'historias' : 'eventos'}/${this._esc(slugAuto || 'se-genera-al-guardar')}</b></li>
-          <li><span>Meta title</span><b>el título</b></li>
-          <li><span>Meta description</span><b>la descripción corta</b></li>
-          <li><span>Imagen al compartir</span><b>la portada</b></li>
-        </ul>
+      <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarSeoEditorialWeb"></div>
+      ${esEvento ? `<div class="form-row">
+        <div class="form-group"><label for="we-start">Fecha de inicio *</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" data-input="actualizarSeoEditorialWeb" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
+        <div class="form-group"><label for="we-end">Fecha de fin</label><input type="date" id="we-end" class="form-input" data-evento-campo="endDate" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
       </div>
-      ${this._avanzadoIntroHtml()}
-      ${this._galeriaSeccionHtml('we', gallery, d.id, [], altAuto, false)}
-      ${this._videosSeccionHtml('we', videos, d.id)}
-      ${this._extraMediaSeccionHtml('we', documents, (media.icons || []), carpetaFicha, d.id)}
-
+      <div class="web-evento-tiempo">
+        <div class="form-group"><label class="web-evento-check"><input type="checkbox" id="we-allday" data-evento-campo="allDay" ${allDay ? 'checked' : ''}> Todo el día</label></div>
+        <div class="form-row" data-evento-horas${allDay ? ' hidden' : ''}>
+          <div class="form-group"><label for="we-start-time">Hora de inicio</label><input type="time" id="we-start-time" class="form-input" data-evento-campo="startTime" value="${this._esc(startTime)}"></div>
+          <div class="form-group"><label for="we-end-time">Hora de fin</label><input type="time" id="we-end-time" class="form-input" data-evento-campo="endTime" value="${this._esc(endTime)}"></div>
+        </div>
+      </div>
+      <div class="form-group"><label for="we-extracto">Descripción corta *</label><textarea id="we-extracto" class="form-input" rows="2" maxlength="160" data-input="actualizarSeoEditorialWeb" placeholder="Una o dos frases: qué es y a quién va dirigido.">${this._esc(datos.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas y en la meta description. Máximo 160 caracteres.</p></div>` : ''}
+      ${this._editorHtml('we-contenido', 'Descripción *', datos.contenido_html, esEvento ? '<p>Cuenta el evento...</p>' : '<p>Cuenta el recuerdo...</p>', datos.css_publicacion)}
+      ${this._portadaBasicaHtml('we', cover, datos.id, esEvento ? 'Obligatoria en eventos.' : 'Opcional pero recomendada en recuerdos.', '', '', { altAuto, requerida: esEvento })}
+      ${esEvento ? `<div class="form-group"><label for="we-loc-name">Lugar principal</label><input type="text" id="we-loc-name" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Ej: Parque de San Juan, Irun"></div>` : ''}
+      <div class="form-group"><label for="we-estado">Visibilidad *</label>
+        <select id="we-estado" class="form-input">${estados.map(e => `<option value="${e}" ${estadoActual === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}</select>
+        <p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
+      <p class="web-slug-hint" id="we-seo-resumen">${this._resumenSeoEditorialHtml(tipo, { slug: slugValor, metaTitle: metaTitleValor, metaDescription: metaDescValor })}</p>
       <details class="detail-collapse" id="we-mas-seccion">
         <summary>Más opciones</summary>
         <div class="detail-collapse-body">
           <p class="web-nota">Nada de esto hace falta para publicar. Abre solo lo que necesites.</p>
-          <details class="web-opciones-basicas">
-            <summary>Dirección, tipo, categoría y estado público</summary>
+          <details class="detail-collapse detail-collapse-inner"><summary>Galería y vídeos</summary><div class="detail-collapse-body">
+            ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false)}
+            ${this._videosSeccionHtml('we', videos, datos.id)}
+          </div></details>
+          ${esEvento ? `<details class="detail-collapse detail-collapse-inner"><summary>Logística e inscripción</summary><div class="detail-collapse-body">
             <div class="form-row">
-              <div class="form-group"><label for="we-tipo">Tipo de contenido *</label>
-                <select id="we-tipo" class="form-input" data-change="onWebTipoChange" data-cpass="value">
-                  <option value="evento" ${d.tipo !== 'historia' ? 'selected' : ''}>Evento</option>
-                  <option value="historia" ${d.tipo === 'historia' ? 'selected' : ''}>Historia / blog</option>
-                </select></div>
-              <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(d.slug || '')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="${this._esc(d.tipo || 'evento')}"><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título.</p>${this.historialSlugHtml(d.slug_historial)}</div>
+              <div class="form-group"><label for="we-loc-address">Dirección</label><input type="text" id="we-loc-address" class="form-input" value="${this._esc(loc.address || '')}"></div>
+              <div class="form-group"><label for="we-loc-city">Ciudad</label><input type="text" id="we-loc-city" class="form-input" value="${this._esc(loc.city || '')}"></div>
+              <div class="form-group"><label for="we-loc-online">URL online</label><input type="text" id="we-loc-online" class="form-input" value="${this._esc(loc.onlineUrl || '')}"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label for="we-categoria">Categoría</label><input type="text" id="we-categoria" class="form-input" list="we-categorias" value="${this._esc(categoria)}"><datalist id="we-categorias">${CATEGORIAS_PUBLICAS.map(c => `<option value="${c}">`).join('')}</datalist></div>
-              <div class="form-group"><label for="we-estado-publico">Estado público</label><input type="text" id="we-estado-publico" class="form-input" value="${this._esc(d.estado_publico || (d.tipo === 'historia' ? 'publicado' : 'programado'))}" placeholder="programado / activo / finalizado"></div>
+              <div class="form-group"><label for="we-kind">Modalidad / tipo</label><input type="text" id="we-kind" class="form-input" value="${this._esc(ev.kind || '')}" placeholder="jornada, mercadillo, puertas abiertas"></div>
+              <div class="form-group"><label for="we-org-name">Organiza</label><input type="text" id="we-org-name" class="form-input" value="${this._esc(org.name || '')}"></div>
+              <div class="form-group"><label for="we-org-email">Email de contacto</label><input type="email" id="we-org-email" class="form-input" value="${this._esc(org.contactEmail || '')}"></div>
             </div>
-          </details>
-
-      <details class="detail-collapse" id="we-event-details"${d.tipo === 'historia' ? ' style="display:none"' : ''}><summary>${Icons.calendar} Datos del evento</summary>
-        <div class="detail-collapse-body">
-          <div class="form-row">
-            <div class="form-group"><label for="we-start">Inicio</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
-            <div class="form-group"><label for="we-end">Fin</label><input type="date" id="we-end" class="form-input" data-evento-campo="endDate" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
-          </div>
-          <div class="web-evento-presets">
-            <span class="web-evento-presets-label">Atajos:</span>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="hoy">Hoy</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="manana">Mañana</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="sabado">Este sábado</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="mes">Próximo mes</button>
-          </div>
-          <div class="web-evento-tiempo">
-            <div class="form-group">
-              <label class="web-evento-check"><input type="checkbox" id="we-allday" data-evento-campo="allDay" ${allDay ? 'checked' : ''}> Todo el día</label>
-              <p class="web-slug-hint">Marca «Todo el día» para ocultar las horas.</p>
-            </div>
-            <div class="form-row web-evento-horas" data-evento-horas ${allDay ? 'hidden' : ''}>
-              <div class="form-group"><label for="we-start-time">Hora de inicio</label><input type="time" id="we-start-time" class="form-input" data-evento-campo="startTime" value="${this._esc(startTime)}"></div>
-              <div class="form-group"><label for="we-end-time">Hora de fin</label><input type="time" id="we-end-time" class="form-input" data-evento-campo="endTime" value="${this._esc(endTime)}"></div>
-            </div>
-            <p class="web-evento-resumen" data-evento-resumen aria-live="polite"></p>
-            <p class="web-evento-aviso" data-evento-aviso aria-live="polite" hidden></p>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label for="we-loc-name">Lugar</label><input type="text" id="we-loc-name" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Nombre del lugar"></div>
-            <div class="form-group"><label for="we-loc-address">Dirección</label><input type="text" id="we-loc-address" class="form-input" value="${this._esc(loc.address || '')}"></div>
-            <div class="form-group"><label for="we-loc-city">Ciudad</label><input type="text" id="we-loc-city" class="form-input" value="${this._esc(loc.city || '')}"></div>
-          </div>
-          <details class="web-media-tecnico">
-            <summary>Más datos del evento (opcional)</summary>
-            <div class="web-evento-avanzado-body">
-              <div class="form-row">
-                <div class="form-group"><label for="we-kind">Modalidad / tipo</label><input type="text" id="we-kind" class="form-input" value="${this._esc(ev.kind || '')}" placeholder="jornada, mercadillo, puertas abiertas"></div>
-                <div class="form-group"><label for="we-timezone">Zona horaria</label><input type="text" id="we-timezone" class="form-input" data-evento-campo="timezone" list="we-timezones" value="${this._esc(timezone)}" placeholder="Europe/Madrid"><datalist id="we-timezones"><option value="Europe/Madrid"><option value="Atlantic/Canary"><option value="Europe/London"><option value="UTC"></datalist><p class="web-slug-hint">Por defecto Europe/Madrid.</p></div>
-              </div>
-              <div class="form-group web-sessions" id="we-sessions" tabindex="-1">
-                <label>Sesiones</label>
-                <div id="we-sessions-list" data-sessions-list>${sesionesHtml}</div>
-                <button type="button" class="btn btn-outline-green btn-sm" data-action="addEventSession">Añadir sesión</button>
-                <p class="web-slug-hint">Cada sesión puede tener su fecha, hora, plazas y enlace. El inicio y fin de arriba son el rango general.</p>
-              </div>
-              <div class="form-row">
-                <div class="form-group"><label for="we-loc-online">URL online</label><input type="text" id="we-loc-online" class="form-input" value="${this._esc(loc.onlineUrl || '')}"></div>
-                <div class="form-group"><label for="we-org-name">Organiza</label><input type="text" id="we-org-name" class="form-input" value="${this._esc(org.name || '')}"></div>
-                <div class="form-group"><label for="we-org-email">Email de contacto</label><input type="email" id="we-org-email" class="form-input" value="${this._esc(org.contactEmail || '')}"></div>
-                <div class="form-group"><label for="we-org-phone">Teléfono</label><input type="text" id="we-org-phone" class="form-input" value="${this._esc(org.phone || '')}"></div>
-              </div>
+            <div class="form-row">
+              <div class="form-group"><label for="we-org-phone">Teléfono</label><input type="text" id="we-org-phone" class="form-input" value="${this._esc(org.phone || '')}"></div>
               <div class="form-group"><label for="we-audience">Público destinatario (separado por comas)</label><input type="text" id="we-audience" class="form-input" value="${this._esc((ev.audience || []).join(', '))}"></div>
-              <div class="form-row">
-                <div class="form-group"><label><input type="checkbox" id="we-reg-required" ${reg.required ? 'checked' : ''}> Requiere inscripción</label></div>
-                <div class="form-group"><label for="we-reg-url">URL de inscripción</label><input type="text" id="we-reg-url" class="form-input" value="${this._esc(reg.url || '')}"></div>
-                <div class="form-group"><label for="we-reg-label">Texto del botón</label><input type="text" id="we-reg-label" class="form-input" value="${this._esc(reg.label || '')}"></div>
-              </div>
             </div>
-          </details>
+            <div class="form-row">
+              <div class="form-group"><label><input type="checkbox" id="we-reg-required" ${reg.required ? 'checked' : ''}> Requiere inscripción</label></div>
+              <div class="form-group"><label for="we-reg-url">URL de inscripción</label><input type="text" id="we-reg-url" class="form-input" value="${this._esc(reg.url || '')}"></div>
+              <div class="form-group"><label for="we-reg-label">Texto del botón</label><input type="text" id="we-reg-label" class="form-input" value="${this._esc(reg.label || '')}"></div>
+            </div>
+            <div class="form-group web-sessions" id="we-sessions"><label>Sesiones</label><div id="we-sessions-list" data-sessions-list>${sesionesHtml}</div><button type="button" class="btn btn-outline-green btn-sm" data-action="addEventSession">Añadir sesión</button></div>
+            <input type="hidden" id="we-timezone" data-evento-campo="timezone" value="${this._esc(timezone)}">
+          </div></details>` : ''}
+          <details class="detail-collapse detail-collapse-inner" id="we-seo-avanzado"><summary>SEO y dirección web</summary><div class="detail-collapse-body">
+            <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(slugValor)}" data-input="actualizarSeoEditorialWeb" data-campo-seo="slug"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="slug" id="we-reset-slug" ${autoSlug ? 'hidden' : ''}>Restablecer automático</button><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título${esEvento ? ' y la fecha' : ''}.</p>${this.historialSlugHtml(datos.slug_historial)}</div>
+            <div class="form-group"><label for="we-seo-title">Meta title</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(metaTitleValor)}" maxlength="70" data-input="actualizarSeoEditorialWeb" data-campo-seo="title"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="title" id="we-reset-title" ${autoTitle ? 'hidden' : ''}>Restablecer automático</button></div>
+            <div class="form-group"><label for="we-seo-desc">Meta description</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" data-input="actualizarSeoEditorialWeb" data-campo-seo="desc">${this._esc(metaDescValor)}</textarea><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="desc" id="we-reset-desc" ${autoDesc ? 'hidden' : ''}>Restablecer automático</button></div>
+            <div class="form-row">
+              <div class="form-group"><label><input type="checkbox" id="we-indexable" ${datos.indexable !== false ? 'checked' : ''}> Indexable</label></div>
+              <div class="form-group"><label><input type="checkbox" id="we-listed" ${datos.listed !== false ? 'checked' : ''}> Visible en listados</label></div>
+              <div class="form-group"><label><input type="checkbox" id="we-featured" ${datos.featured ? 'checked' : ''}> Destacado</label></div>
+            </div>
+          </div></details>
+          <details class="detail-collapse detail-collapse-inner"><summary>Etiquetas y CTA</summary><div class="detail-collapse-body">
+            <div class="form-group"><label for="we-tags">Etiquetas (separadas por comas)</label><input type="text" id="we-tags" class="form-input" value="${this._esc((datos.tags || []).join(', '))}"></div>
+            <div class="form-row">
+              <div class="form-group"><label for="we-cta-label">Texto del botón</label><input type="text" id="we-cta-label" class="form-input" value="${this._esc((datos.cta && datos.cta.label) || '')}"></div>
+              <div class="form-group"><label for="we-cta-url">URL del botón</label><input type="text" id="we-cta-url" class="form-input" value="${this._esc((datos.cta && datos.cta.url) || '')}"></div>
+              <div class="form-group"><label for="we-cta-kind">Tipo</label><select id="we-cta-kind" class="form-input"><option value="">—</option>${['adopcion', 'acogida', 'contacto', 'url'].map(k => `<option value="${k}" ${(datos.cta && datos.cta.kind) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+            </div>
+          </div></details>
         </div>
       </details>
-
-      <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
-          ${this._fichaPresentacionHtml('we-', this._webFichaForm, false)}
-      </div></div>
-
-      <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.settings || Icons.fileText} CTA y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
-          <div class="form-row">
-            <div class="form-group"><label for="we-cta-label">CTA · etiqueta</label><input type="text" id="we-cta-label" class="form-input" value="${this._esc(cta.label || '')}"></div>
-            <div class="form-group"><label for="we-cta-url">CTA · URL</label><input type="text" id="we-cta-url" class="form-input" value="${this._esc(cta.url || '')}"></div>
-            <div class="form-group"><label for="we-cta-kind">CTA · intención</label>
-              <select id="we-cta-kind" class="form-input">
-                <option value="" ${cta.kind ? '' : 'selected'}>Enlace normal</option>
-                ${['adopcion', 'acogida', 'contacto'].map(k => `<option value="${k}" ${cta.kind === k ? 'selected' : ''}>${k}</option>`).join('')}
-              </select></div>
-          </div>
-          <div class="form-group"><label for="we-tags">Etiquetas (separadas por comas)</label><input type="text" id="we-tags" class="form-input" value="${this._esc((d.tags || []).join(', '))}"></div>
-        </div>
-      </div>
-
-      <div class="detail-collapse"><div class="detail-collapse-body">
-          <h3 class="detail-section-title">${Icons.search} SEO <span class="web-slug-hint">(opcional)</span></h3>
-          ${this._seoGuiaHtml(d)}
-          <div class="form-group"><label for="we-seo-title">Meta title</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(this.seoTitle(d) || d.titulo || '')}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}" data-auto-texto="${this._esc(d.titulo || '')}"><p class="web-slug-hint">Se copia del título. Si lo cambias a mano, se respeta. Ideal: 50–60 caracteres.</p></div>
-          <div class="form-group"><label for="we-seo-desc">Meta description</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Jornada de puertas abiertas para conocer a los animales del refugio.').slice(0, 160))}" data-auto-texto="${this._esc(d.extracto || '')}">${this._esc(metaInicial)}</textarea><p class="web-slug-hint">Se copia de la descripción corta. Si lo cambias a mano, se respeta. Ideal: 140–160 caracteres.</p></div>
-          <details class="detail-collapse detail-collapse-inner"><summary>Avanzado SEO · indexación y visibilidad</summary>
-            <div class="detail-collapse-body">
-              <p class="web-nota">Déjalo como está salvo que necesites ocultar la ficha de Google o de los listados.</p>
-              <div class="form-row">
-                <div class="form-group"><label><input type="checkbox" id="we-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable</label></div>
-                <div class="form-group"><label><input type="checkbox" id="we-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label></div>
-                <div class="form-group"><label><input type="checkbox" id="we-featured" ${d.featured ? 'checked' : ''}> Destacado</label></div>
-              </div>
-            </div>
-          </details>
-        </div>
-      </div>
-        </div>
-      </details>
-
-      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)">Guardar publicación</button></div>
     </form>`;
-    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((d.tipo === 'historia' ? 'Historia web' : 'Evento web') + (d.id ? '' : ' · nueva'), html);
+    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((esEvento ? 'Evento web' : 'Recuerdo web') + (datos.id ? '' : ' · nuevo'), html);
     this._initBorradorFormulario();
     this._pintarMediaFormulario('we');
     this._initResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
+  },
+
+  _mostrarFormFinalFeliz(d, faltan) {
+    const datos = d || {};
+    this._animalesFinalFeliz = null;
+    const media = datos.media || {};
+    const cover = media.coverImage || {};
+    const altAuto = String(datos.titulo || '').trim();
+    const origen = datos.origen_tipo === 'animal' ? 'animal' : 'manual';
+    const faltanFf = this._faltantesFormulario(faltan, datos, { portadaObligatoria: true, portada: cover.src, sinContenido: true });
+    const html = `<form data-submit="saveWebFinalFeliz" data-sarg0="${this._esc(datos.id || '')}">
+      <input type="hidden" id="we-version" value="${this._esc(datos.version || '')}">
+      <input type="hidden" id="we-origen-tipo" value="${origen}">
+      <input type="hidden" id="we-origen-id" value="${this._esc(datos.origen_id || '')}">
+      <p class="web-form-nivel"><span>Básico</span> Nombre y foto del animal que encontró su hogar</p>
+      ${this._pendientesHtml(faltanFf, 'we')}
+      <div class="form-group"><label for="we-ff-origen">Origen</label>
+        <select id="we-ff-origen" class="form-input" data-change="onFinalFelizOrigenChange" data-cpass="value">
+          <option value="manual" ${origen === 'manual' ? 'selected' : ''}>Subir a mano</option>
+          <option value="animal" ${origen === 'animal' ? 'selected' : ''}>Animal adoptado</option>
+        </select>
+      </div>
+      <div id="we-ff-animal-bloque" ${origen === 'animal' ? '' : 'hidden'}>
+        <div class="form-group"><label for="we-ff-buscar">Buscar animal adoptado</label><input type="search" id="we-ff-buscar" class="form-input" placeholder="Nombre o especie..." data-input="filtrarAnimalesFinalFeliz" autocomplete="off"></div>
+        <div id="we-ff-animales" class="web-picker-lista" aria-live="polite"><p class="web-nota">Cargando animales adoptados…</p></div>
+      </div>
+      <div class="form-group"><label for="we-titulo">Nombre *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarPreviewFinalFeliz" placeholder="Nombre del animal"></div>
+      ${this._portadaBasicaHtml('we', cover, datos.id, 'Obligatoria. Foto cuadrada del final feliz.', '', '', { altAuto, requerida: true, preview: true })}
+      <div class="web-ff-preview"><p class="web-nota">Vista previa cuadrada</p><img id="we-ff-preview" src="${this._esc(cover.src ? (this.normalizarMediaUrl(cover.src, 'portada') || cover.src) : '')}" alt="${this._esc(altAuto || 'Vista previa')}"${cover.src ? '' : ' hidden'}></div>
+      <p class="web-nota">Al publicar, la ficha del animal no se modifica. Si eliges un animal adoptado, la foto se copia a la carpeta de finales felices.</p>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-outline-green" name="accion" value="borrador">Guardar borrador</button><button type="submit" class="btn btn-primary" name="accion" value="publicado">Publicar</button></div>
+    </form>`;
+    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Final feliz' + (datos.id ? '' : ' · nuevo'), html);
+    this._initBorradorFormulario();
+    this._pintarMediaFormulario('we');
+    if (origen === 'animal') this._cargarAnimalesFinalFeliz();
+  },
+
+  async _cargarAnimalesFinalFeliz() {
+    const cont = document.getElementById('we-ff-animales');
+    if (!cont) return;
+    cont.innerHTML = '<p class="web-nota">Cargando animales adoptados…</p>';
+    try {
+      const res = await API.getWebAnimales({ pageSize: 500, page: 1, estado: 'adoptado' });
+      this._animalesFinalFeliz = ((res && res.data) || []).filter(a => a && String(a.estado_animal || '').toLowerCase() === 'adoptado');
+      this._pintarAnimalesFinalFeliz();
+    } catch (err) {
+      cont.innerHTML = '<p class="web-nota">No se pudieron cargar los animales adoptados.</p>';
+    }
+  },
+
+  _pintarAnimalesFinalFeliz() {
+    const cont = document.getElementById('we-ff-animales');
+    if (!cont) return;
+    const q = this._normalizarTexto((document.getElementById('we-ff-buscar') || {}).value || '').trim();
+    const lista = (this._animalesFinalFeliz || []).filter(a => !q || this._normalizarTexto((a.nombre || '') + ' ' + (a.especie || '')).includes(q));
+    if (!lista.length) { cont.innerHTML = '<p class="web-nota">No hay animales adoptados que coincidan.</p>'; return; }
+    cont.innerHTML = lista.map(a => `<button type="button" class="web-picker-item web-ff-animal" data-action="elegirAnimalFinalFeliz" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}" data-arg2="${this._esc(a.foto || '')}">
+      ${a.foto ? `<img src="${this._esc(this.normalizarMediaUrl(a.foto, 'portada') || a.foto)}" alt="">` : ''}
+      <span><b>${this._esc(a.nombre || '—')}</b><br><small>${this._esc(a.especie || '')}</small></span></button>`).join('');
+  },
+
+  filtrarAnimalesFinalFeliz() { this._pintarAnimalesFinalFeliz(); },
+
+  onFinalFelizOrigenChange(valor) {
+    const origen = valor === 'animal' ? 'animal' : 'manual';
+    const tipo = document.getElementById('we-origen-tipo');
+    if (tipo) tipo.value = origen;
+    const bloque = document.getElementById('we-ff-animal-bloque');
+    if (bloque) bloque.hidden = origen !== 'animal';
+    if (origen !== 'animal') {
+      const id = document.getElementById('we-origen-id');
+      if (id) id.value = '';
+    } else if (!this._animalesFinalFeliz) {
+      this._cargarAnimalesFinalFeliz();
+    } else {
+      this._pintarAnimalesFinalFeliz();
+    }
+  },
+
+  elegirAnimalFinalFeliz(animalId, nombre, foto) {
+    const id = document.getElementById('we-origen-id');
+    if (id) id.value = String(animalId || '');
+    const tipo = document.getElementById('we-origen-tipo');
+    if (tipo) tipo.value = 'animal';
+    const titulo = document.getElementById('we-titulo');
+    if (titulo && nombre) titulo.value = nombre;
+    const cover = document.querySelector('#we-cover');
+    if (cover) cover.value = String(foto || '').trim();
+    const alt = document.querySelector('#we-cover-alt');
+    if (alt) alt.value = String(nombre || '').trim();
+    this.actualizarPreviewFinalFeliz();
+  },
+
+  actualizarPreviewFinalFeliz() {
+    const img = document.getElementById('we-ff-preview');
+    if (!img) return;
+    const cover = document.querySelector('#we-cover');
+    const src = cover ? String(cover.value || '').trim() : '';
+    const url = src ? (this.normalizarMediaUrl(src, 'portada') || src) : '';
+    img.hidden = !url;
+    if (url) img.src = url;
+    else img.removeAttribute('src');
+    const actual = document.querySelector('#we-portada-actual');
+    if (actual) {
+      actual.hidden = !url;
+      if (url) actual.src = url;
+    }
+    const alt = document.querySelector('#we-cover-alt');
+    const titulo = document.getElementById('we-titulo');
+    if (alt && titulo && !String(alt.value || '').trim()) alt.value = String(titulo.value || '');
+  },
+
+  _leerFormFinalFeliz(estado) {
+    const v = id => document.getElementById(id);
+    const txt = id => (v(id) ? String(v(id).value || '').trim() : '');
+    const cover = this.normalizarMediaUrl(txt('we-cover'), 'portada');
+    const origenTipo = txt('we-origen-tipo') === 'animal' ? 'animal' : 'manual';
+    return {
+      version: txt('we-version'),
+      tipo: 'final_feliz',
+      estado_publicacion: estado || 'borrador',
+      titulo: txt('we-titulo'),
+      origen_tipo: origenTipo,
+      origen_id: origenTipo === 'animal' ? txt('we-origen-id') : '',
+      media: { coverImage: { src: cover, alt: txt('we-cover-alt') || txt('we-titulo') } }
+    };
+  },
+
+  async guardarFinalFeliz(e, id) {
+    if (e && e.preventDefault) e.preventDefault();
+    const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
+    if (!fin) return;
+    const submitter = e && e.submitter ? e.submitter : null;
+    // Sin botón explícito (Ctrl+S o Enter) se guarda como borrador, no se publica por accidente.
+    const estado = submitter && submitter.value === 'publicado' ? 'publicado' : 'borrador';
+    const datos = this._leerFormFinalFeliz(estado);
+    if (estado === 'publicado') {
+      if (!datos.titulo) { this._snack('Falta el nombre del animal', 'warning'); fin(); return; }
+      if (!datos.media.coverImage.src) { this._snack('Añade una foto para publicar el final feliz', 'warning'); fin(); return; }
+    }
+    try {
+      const res = await API.saveWebEvento(Object.assign({}, id ? { id } : {}, datos));
+      fin();
+      if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
+      this._limpiarBorrador();
+      this._avisarGuardado();
+      const aviso = this.avisoDeploy(res, estado === 'publicado' ? 'Final feliz publicado' : 'Borrador guardado');
+      this._snack(aviso.texto, aviso.tipo);
+      await this.recargar();
+    } catch (err) {
+      fin();
+      if (await this._resolverConflictoVersion(err, () => this.abrirFinalFeliz(id))) return;
+      this._snackErr(err, 'No se pudo guardar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    }
   },
 
   async _propagarMediaAFicha(animalId, datos, res) {
@@ -5804,7 +6121,8 @@ const Web = {
     const txt = id => (v(id) ? String(v(id).value || '').trim() : '');
     const checked = id => !!(v(id) && v(id).checked);
     const alt = txt('we-cover-alt') || txt('we-titulo');
-    const tipo = txt('we-tipo') === 'historia' ? 'historia' : 'evento';
+    const tipo = txt('we-tipo') === 'recuerdo' ? 'recuerdo' : 'evento';
+    const esEvento = tipo === 'evento';
     const allDay = checked('we-allday');
     this._mediaIgnorados = 0;
     const norm = (valor, t) => {
@@ -5816,62 +6134,76 @@ const Web = {
       .map(g => Object.assign({}, g, { src: norm(g.src, 'galeria') })).filter(g => g.src);
     const videos = this.parseVideos(v('we-videos') ? v('we-videos').value : '')
       .map(vid => Object.assign({}, vid, { url: norm(vid.url, 'video') })).filter(vid => vid.url);
-    const documentos = this.parseDocumentos(v('we-docs') ? v('we-docs').value : '')
-      .map(doc => Object.assign({}, doc, { url: norm(doc.url, 'documento') })).filter(doc => doc.url);
     const mediaOut = {
       coverImage: { src: norm(txt('we-cover'), 'portada'), alt },
       gallery: galeria,
-      videos: videos,
-      icons: this.parseIconos(v('we-iconos') ? v('we-iconos').value : '')
+      videos: videos
     };
+    const form = document.querySelector('form[data-submit="saveWebEvento"]');
+    const yaPublicada = !!(form && form.getAttribute('data-ya-publicada') === '1');
+    const resetSlug = !!(form && form.getAttribute('data-reset-slug') === '1');
+    const autoSlug = txt('we-auto-slug') !== '0';
+    const autoTitle = txt('we-auto-title') !== '0';
+    const autoDesc = txt('we-auto-desc') !== '0';
+    const titulo = txt('we-titulo');
+    const contenido = v('we-contenido') ? v('we-contenido').value : '';
+    const extracto = esEvento ? txt('we-extracto') : '';
+    const auto = this.seoAutomaticoEditorial(tipo, {
+      titulo, extracto, contenido_html: contenido,
+      event: { startDate: esEvento ? txt('we-start') : '' }
+    });
+    const slug = autoSlug
+      ? ((yaPublicada && !resetSlug && this._webSlugBase) ? this._webSlugBase : auto.slug)
+      : this.normalizarSlug(txt('we-slug'));
+    const metaTitle = autoTitle ? auto.metaTitle : txt('we-seo-title');
+    const metaDescription = autoDesc ? auto.metaDescription : txt('we-seo-desc');
     const data = {
       version: txt('we-version'),
       tipo,
       estado_publicacion: txt('we-estado') || 'borrador',
-      slug: this.normalizarSlug(txt('we-slug') || txt('we-titulo')),
-      titulo: txt('we-titulo'),
-      categoria: txt('we-categoria') || this.categoriaSugerida(null, tipo),
-      estado_publico: txt('we-estado-publico'),
-      extracto: txt('we-extracto'),
-      contenido_html: v('we-contenido') ? v('we-contenido').value : '',
-      css_publicacion: v('we-contenido-css') ? String(v('we-contenido-css').value || '') : '',
+      slug,
+      titulo,
+      extracto,
+      contenido_html: contenido,
       indexable: checked('we-indexable'),
       listed: checked('we-listed'),
       featured: checked('we-featured'),
       media: mediaOut,
-      documents: documentos,
       tags: this.parseLista(txt('we-tags')),
       cta: txt('we-cta-label') && txt('we-cta-url')
         ? Object.assign({ label: txt('we-cta-label'), url: txt('we-cta-url') }, txt('we-cta-kind') ? { kind: txt('we-cta-kind') } : {})
         : null,
-      // Solo lo editable: canonical, OG y robots los deriva el backend.
       seo: {
-        metaTitle: txt('we-seo-title'),
-        metaDescription: txt('we-seo-desc')
+        metaTitle,
+        metaDescription,
+        autoSlug,
+        autoMetaTitle: autoTitle,
+        autoMetaDescription: autoDesc
       },
-      event: {
-        kind: txt('we-kind'),
+      resetSlug
+    };
+    if (v('we-contenido-css')) data.css_publicacion = String(v('we-contenido-css').value || '');
+    if (esEvento) {
+      const baseEv = (this._webEventoBase && typeof this._webEventoBase === 'object') ? JSON.parse(JSON.stringify(this._webEventoBase)) : {};
+      data.event = Object.assign({}, baseEv, {
+        kind: txt('we-kind') || baseEv.kind || '',
         allDay,
         startDate: txt('we-start'),
         endDate: txt('we-end'),
         startTime: allDay ? '' : txt('we-start-time'),
         endTime: allDay ? '' : txt('we-end-time'),
-        timezone: txt('we-timezone') || 'Europe/Madrid',
-        location: { name: txt('we-loc-name'), address: txt('we-loc-address'), city: txt('we-loc-city'), onlineUrl: txt('we-loc-online') },
-        organizer: { name: txt('we-org-name'), contactEmail: txt('we-org-email'), phone: txt('we-org-phone') },
+        timezone: txt('we-timezone') || baseEv.timezone || 'Europe/Madrid',
+        location: Object.assign({}, baseEv.location || {}, { name: txt('we-loc-name'), address: txt('we-loc-address'), city: txt('we-loc-city'), onlineUrl: txt('we-loc-online') }),
+        organizer: Object.assign({}, baseEv.organizer || {}, { name: txt('we-org-name'), contactEmail: txt('we-org-email'), phone: txt('we-org-phone') }),
         audience: this.parseLista(txt('we-audience')),
-        registration: { required: checked('we-reg-required'), url: txt('we-reg-url'), label: txt('we-reg-label') },
-        sessions: this._leerSesionesEvento()
-      },
-      // Los eventos públicos no tienen convocatoria de voluntariado: eso vive
-      // en las convocatorias privadas de Voluntarios · Eventos.
-      requiere_voluntarios: false,
-      plazas_voluntarios: '',
-      estado_voluntariado: 'abierto',
-      notas_voluntariado: ''
-    };
-    const ficha = this._leerFichaPresentacion('we-');
-    if (ficha) data.ficha = ficha;
+        registration: Object.assign({}, baseEv.registration || {}, { required: checked('we-reg-required'), url: txt('we-reg-url'), label: txt('we-reg-label') }),
+        sessions: v('we-sessions-list') ? this._leerSesionesEvento() : (baseEv.sessions || [])
+      });
+      data.requiere_voluntarios = false;
+      data.plazas_voluntarios = '';
+      data.estado_voluntariado = 'abierto';
+      data.notas_voluntariado = '';
+    }
     return data;
   },
 
@@ -5881,8 +6213,10 @@ const Web = {
     if (!fin) return;
     const datos = this._leerFormEvento();
     const ignorados = this._mediaIgnorados;
-    if (!datos.titulo) { this._snack('Falta el título', 'warning'); fin(); return; }
-    if (datos.tipo === 'evento' && !String((datos.media && datos.media.coverImage && datos.media.coverImage.src) || '').trim()) {
+    const esEvento = datos.tipo === 'evento';
+    const publicando = datos.estado_publicacion === 'publicado';
+    if (publicando && !datos.titulo) { this._snack('Falta el título', 'warning'); fin(); return; }
+    if (publicando && esEvento && !String((datos.media && datos.media.coverImage && datos.media.coverImage.src) || '').trim()) {
       this._snack('Añade una portada. Es obligatoria para publicar un evento.', 'warning');
       this.irCampo('we-cover');
       const card = document.querySelector('form[data-submit="saveWebEvento"] .web-cover-card');
@@ -5890,12 +6224,19 @@ const Web = {
       fin();
       return;
     }
-    const check = this._validarEvento(datos.event);
-    if (!check.ok) {
-      this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
-      this._snack(check.errores[0], 'warning');
+    if (publicando && !esEvento && !String(datos.contenido_html || '').replace(/<[^>]*>/g, '').trim()) {
+      this._snack('Escribe el contenido del recuerdo antes de publicar.', 'warning');
       fin();
       return;
+    }
+    if (publicando && esEvento) {
+      const check = this._validarEvento(datos.event, { horasOpcionales: true });
+      if (!check.ok) {
+        this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
+        this._snack(check.errores[0], 'warning');
+        fin();
+        return;
+      }
     }
     try {
       const res = await API.saveWebEvento({ id: id || undefined, ...datos });
@@ -5957,9 +6298,7 @@ const Web = {
   },
 
   async abrirGrupo(grupoId) {
-    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
-      Dashboard.showFormModal('Publicación web', '<div class="modal-loading" role="status" aria-label="Cargando"><div class="page-skeleton"></div><p class="web-sub" style="text-align:center;margin-top:12px">Cargando la publicación…</p></div>');
-    }
+    this._modalCargando('Publicación web', 'Cargando la publicación…');
     try {
       const res = await API.getWebGrupo(grupoId);
       const d = res.data || {};
@@ -6367,7 +6706,8 @@ const Web = {
       const faltan = this._faltantesPublicacion(fila);
       if (faltan.length) {
         this._snack('Antes de publicar falta: ' + faltan.join(', '), 'warning');
-        return esAnimal ? this.abrirAnimal(identificador) : this.abrirEvento(identificador);
+        if (esAnimal) return this.abrirAnimal(identificador);
+        return fila.tipo === 'final_feliz' ? this.abrirFinalFeliz(identificador) : this.abrirEvento(identificador);
       }
     }
     return this._aplicarEstado(tipo, identificador, estado, esAnimal ? fila.nombre : fila.titulo);
@@ -6456,13 +6796,17 @@ const Web = {
   },
 
   async archivar(id) {
+    const fila = (this.eventos || []).find(x => String(x.id) === String(id));
+    const esFinal = !!(fila && fila.tipo === 'final_feliz');
     if (typeof Dashboard !== 'undefined' && Dashboard._confirm) {
-      const ok = await Dashboard._confirm('¿Retirar esta publicación? Dejará de estar disponible en la web y su enlace responderá como retirado (410); el slug no se podrá reutilizar.', 'Retirar', 'Retirar');
+      const ok = esFinal
+        ? await Dashboard._confirm('¿Quitar este final feliz de la galería? Podrás restaurarlo después.', 'Quitar', 'Quitar')
+        : await Dashboard._confirm('¿Retirar esta publicación? Dejará de estar disponible en la web y su enlace responderá como retirado (410); el slug no se podrá reutilizar.', 'Retirar', 'Retirar');
       if (!ok) return;
     }
     try {
       const res = await API.deleteWebEvento(id);
-      const aviso = this.avisoDeploy(res, 'Publicación retirada (410)');
+      const aviso = this.avisoDeploy(res, esFinal ? 'Final feliz quitado de la galería' : 'Publicación retirada (410)');
       this._snack(aviso.texto, aviso.tipo);
       await this.recargar();
     } catch (err) {
@@ -6654,30 +6998,6 @@ const Web = {
     return this.abrirAnimal(animalId);
   },
 
-  onChangeTipo(valor) {
-    const esHistoria = valor === 'historia';
-    const ev = document.getElementById('we-event-details');
-    if (ev) ev.style.display = esHistoria ? 'none' : '';
-    const navEv = document.querySelector('#form-body .web-form-nav-item[data-arg0="we-event-details"]');
-    if (navEv) navEv.hidden = esHistoria;
-    const form = document.querySelector('form[data-submit="saveWebEvento"]');
-    if (form && typeof form.setAttribute === 'function') form.setAttribute('data-cover-required', esHistoria ? '0' : '1');
-    const buscar = (sel) => (form && typeof form.querySelector === 'function') ? form.querySelector(sel) : null;
-    const tituloPortada = buscar('.web-cover-title');
-    if (tituloPortada) tituloPortada.textContent = esHistoria ? 'Portada' : 'Portada *';
-    const cardPortada = buscar('.web-cover-card');
-    if (cardPortada) cardPortada.setAttribute('data-required', esHistoria ? '0' : '1');
-    const ayudaPortada = buscar('.web-cover-help');
-    if (ayudaPortada) {
-      const obligatoria = 'Obligatoria. Es la imagen que se ve al compartir el evento.';
-      if (esHistoria && ayudaPortada.textContent.indexOf('Obligatoria.') === 0) {
-        ayudaPortada.textContent = 'Opcional. Es la imagen que se ve al compartir la historia.';
-      } else if (!esHistoria && ayudaPortada.textContent.indexOf('Opcional.') === 0) {
-        ayudaPortada.textContent = obligatoria;
-      }
-    }
-    if (form) this._actualizarEstadosSecciones(form);
-  }
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Web;

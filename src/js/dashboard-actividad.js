@@ -58,7 +58,7 @@
               ${tipos.map(t => `<option value="${this._esc(t)}">${this._esc(this._tipoLogLabel(t))}</option>`).join('')}
             </select>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="loadPage" data-arg0="actividad">${Icons.activity} Actualizar</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="exportActividadCsv">${Icons.download} CSV</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="exportActividadExcel">${Icons.download} Excel</button>
           </div>
         </div>
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${rows.length} registros</span></div>
@@ -122,20 +122,15 @@
     if (n) n.textContent = rows.length + ' registros';
   },
 
-  exportActividadCsv() {
+  exportActividadExcel() {
     const tv = (f) => { const d = Date.parse(String(f || '').replace(' ', 'T')); return isNaN(d) ? 0 : d; };
     const rows = [...(this.actividad || [])].sort((a, b) => tv(b.fecha) - tv(a.fecha));
     if (!rows.length) { this.showSnackbar('No hay actividad que exportar', 'warning'); return; }
-    const head = ['fecha', 'usuario', 'tipo', 'detalle', 'entidad', 'entidad_id'];
-    const esc = v => '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"';
-    const csv = [head.join(';')].concat(rows.map(r => head.map(k => esc(r[k])).join(';'))).join('\r\n');
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'actividad-' + new Date().toISOString().slice(0, 10) + '.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    this.showSnackbar('Registro exportado', 'success');
+    const hoja = this._hojaExcelRegistros('Actividad', rows, {
+      orden: ['fecha', 'usuario', 'tipo', 'detalle', 'entidad', 'entidad_id'],
+      etiquetas: Object.assign(this._etiquetasExcel(), { entidad: 'Entidad', entidad_id: 'ID de entidad' })
+    });
+        this._descargarExcel('actividad', [hoja], 'Registro exportado (' + rows.length + ' movimientos)');
   }
-  };
+};
 });

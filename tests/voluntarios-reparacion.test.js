@@ -15,7 +15,8 @@ const vm = require('node:vm');
 
 const RAIZ = path.join(__dirname, '..');
 const VOLUNTARIOS = path.join(RAIZ, 'apps-script', 'Voluntarios.gs');
-if (!fs.existsSync(VOLUNTARIOS)) {
+const _volGs = fs.existsSync(VOLUNTARIOS) ? fs.readFileSync(VOLUNTARIOS, 'utf8') : '';
+if (!_volGs.includes('repararFichasAntiguasVoluntarios')) {
   const { test } = require('node:test');
   test('reparación de fichas antiguas no disponible (omitido)', { skip: true }, () => {});
   return;

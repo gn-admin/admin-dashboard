@@ -112,6 +112,9 @@ scripts/*
 !apps-script/SyncComun.gs
 !tests/cartel.test.js
 !tests/cartel-lote.test.js
+!tests/carteles-sin-limite.test.js
+# Exportación a Excel real (.xlsx) de todos los listados.
+!tests/excel-export.test.js
 
 # Históricos: filtro de estado y exclusión de finalizadas en listados.
 !tests/historicos-filtro.test.js
@@ -160,3 +163,7 @@ scripts/*
 !tests/web-descripcion-ia.test.js
 # Deep-links a ficha: router y apertura tras cargar la lista.
 !tests/deep-links.test.js
+# Publicaciones: tipos, validación, SEO automático, visor y prerender.
+!tests/publicaciones-tipos.test.js
+!tests/publicaciones-publico.test.js
+!tests/publicaciones-gestor.test.js

@@ -1,12 +1,16 @@
 var CropUtils = (typeof module !== 'undefined' && module.exports)
   ? require('./crop-utils.js')
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
+var ExcelExport = (typeof module !== 'undefined' && module.exports)
+  ? require('./excel-export.js')
+  : (typeof globalThis !== 'undefined' ? globalThis.ExcelExport : null);
 
 const ENCUESTAS_DESDE_FECHA = '2026-11-15';
 const DEEP_LINK_ACOGIDAS = ['acogidas-activas', 'acogidas-historicas', 'acogidas-anuladas'];
 const DEEP_LINK_ADOPCIONES = ['adopciones-activas', 'adopciones-historicas', 'adopciones-anuladas'];
 const DEEP_LINK_SOCIOS = ['socios', 'socios-solicitudes', 'socios-activos', 'socios-historico'];
 const DEEP_LINK_VOLUNTARIOS = ['voluntarios', 'voluntarios-formacion', 'voluntarios-activos', 'voluntarios-historico'];
+const UMBRAL_AVISO_CARTELES = 60;
 
 const Dashboard = {
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
@@ -1015,7 +1019,7 @@ const Dashboard = {
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
-        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', generarDatosWebAnimal: 'web',
+        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', nuevaPublicacionRecuerdoWeb: 'web', nuevaPublicacionFinalFelizWeb: 'web', abrirFinalFelizWeb: 'web', saveWebFinalFeliz: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', restablecerSeoWeb: 'web', generarDatosWebAnimal: 'web',
         subirPortadaWeb: 'web', recortarGaleriaWeb: 'web', ocultarImportarFotosWeb: 'web', usarFotosAnimalWeb: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
@@ -1042,7 +1046,7 @@ const Dashboard = {
         showContratoForm: 1, saveContrato: 1, guardarContratoBorradorForm: 1, anularContrato: 1,
         showContratoEmailForm: 1, enviarContratoEmail: 1, enviarBorradorContratoEmail: 1,
         showSubirContratoForm: 1, guardarContratoPdf: 1, quitarContratoPdf: 1, descargarContratoBorrador: 1,
-        abrirEventoWeb: 1, duplicarEventoWeb: 1, saveWebEvento: 1, nuevaPublicacionGrupoWeb: 1,
+        abrirEventoWeb: 1, nuevaPublicacionRecuerdoWeb: 1, nuevaPublicacionFinalFelizWeb: 1, abrirFinalFelizWeb: 1, saveWebFinalFeliz: 1, duplicarEventoWeb: 1, saveWebEvento: 1, restablecerSeoWeb: 1, nuevaPublicacionGrupoWeb: 1,
         abrirGrupoWeb: 1, editarWebGrupo: 1, guardarGrupoWeb: 1, previewWebGrupo: 1, publicarWebGrupo: 1,
         ocultarWebGrupo: 1, retirarWebGrupo: 1, restaurarWebGrupo: 1, eliminarWebGrupo: 1,
         regenerarWeb: 1, archivarWeb: 1, restaurarWebEvento: 1,
@@ -5867,7 +5871,7 @@ const Dashboard = {
           ]
         })}
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onEncuestaSearchInput" data-survey="${surveyId}"></div><div class="filter-row"><select aria-label="Filtrar por estado" data-change="onEncuestaFilterChange" data-cpass="el" data-survey="${surveyId}"><option value="">Todos</option><option value="pendiente">Pendientes</option><option value="en_proceso">En proceso</option><option value="aprobada">Aprobadas</option></select></div></div>
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><div class="list-header-actions">${this.puedeEditar('encuestas') ? `<button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button>` : ''}<button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><div class="list-header-actions">${this.puedeEditar('encuestas') ? `<button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button>` : ''}<button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar solicitudes a Excel" data-action="exportEncuestasExcel" data-arg0="${surveyId}">${Icons.download}</button><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar PDF</button></div></div>
         ${this._bulkBarHtml(surveyId)}
         <div class="response-list${this._modoSeleccionActivo(surveyId) ? ' is-selecting' : ''}" id="response-list-${surveyId}">${this._renderResponseList(responses,surveyId)}</div>
       </div>
@@ -5943,7 +5947,7 @@ const Dashboard = {
             </select>
           </div>
         </div>
-        <div class="list-header screen-list-head"><span class="response-count" id="historicos-count" aria-live="polite" aria-atomic="true">${this._textoCuentaHistoricos(visibles.length)}</span><div class="list-header-actions">${f.estado !== 'finalizada' ? `<button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoHistoricosSel ? ' is-active' : ''}" data-action="toggleModoSeleccionHistoricos" data-pass="el" aria-pressed="${this._modoHistoricosSel ? 'true' : 'false'}">${Icons.check} ${this._modoHistoricosSel ? 'Cancelar' : 'Restaurar múltiples'}</button>` : ''}</div></div>
+        <div class="list-header screen-list-head"><span class="response-count" id="historicos-count" aria-live="polite" aria-atomic="true">${this._textoCuentaHistoricos(visibles.length)}</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar históricos a Excel" data-action="exportHistoricosExcel">${Icons.download}</button>${f.estado !== 'finalizada' ? `<button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoHistoricosSel ? ' is-active' : ''}" data-action="toggleModoSeleccionHistoricos" data-pass="el" aria-pressed="${this._modoHistoricosSel ? 'true' : 'false'}">${Icons.check} ${this._modoHistoricosSel ? 'Cancelar' : 'Restaurar múltiples'}</button>` : ''}</div></div>
         ${this._historicosBulkHtml()}
         <div class="response-list${this._modoHistoricosSel ? ' is-selecting' : ''}" id="historicos-list">${this._renderHistoricosCards(visibles)}</div>
       </div>
@@ -6700,7 +6704,7 @@ const Dashboard = {
       ${this._guideStep(Icons.heart, '10. Estado, urgencia y asignacion', 'Estados: <b>Disponible</b>, <b>En acogida</b>, <b>Reservado</b> (reservado por un caso de adopcion), <b>Adoptado</b> y <b>Fallecido</b>. Solo los <b>Disponibles</b> se pueden elegir al asignar animal desde la solicitud aprobada; al firmar el contrato el animal queda <b>Adoptado</b> y deja de salir en las opciones. El check <b>Necesita acogida/adopcion urgente</b> del formulario muestra la insignia roja <b>Urgente</b> y coloca el animal el primero en el selector de asignacion.', 'Animales > ficha > Estado', false)}
       ${this._guideStep(Icons.clipboard, '11. Foto y seguimiento', 'La <b>foto principal</b> se sube a Drive desde el propio formulario (opcional en la ficha, <b>obligatoria para firmar un contrato</b>) o puedes poner una ruta tipo <code>assets/animales/luna.jpg</code>. Desde la ficha se gestionan ademas apadrinamientos, gastos veterinarios, documentos y publicaciones de Redes.', 'Animales > ficha', false)}
       ${this._guideStep(Icons.paw, '12. Especies admitidas', 'Ademas de <b>Perro</b> y <b>Gato</b> puedes registrar <b>Conejo, Hámster, Pájaro, Tortuga, Hurón, Cobaya, Erizo</b> y <b>Pez</b> (cualquier otra con <b>Otro...</b>). Se gestionan igual: grupos, urgencias, acogida y adopcion. <b>No hay encuesta propia</b>: las solicitudes de cualquier especie se tramitan con las encuestas de <b>perros, gatos</b> y la de <b>acogida</b>.', 'Animales > Nuevo', false)}
-      <div class="guide-note">${Icons.info} <span><b>Resumen en una linea:</b> para crear un grupo elige <b>Crear grupo nuevo</b> en el selector <b>Grupo / Camada</b> (o escribe el mismo nombre en dos o mas animales). <b>Los grupos se unen por nombre</b> (mayusculas y acentos no importan), asi que aunque estuvieran partidos, al abrir Animales se corrigen solos. En la cabecera, <b>CSV</b> descarga el inventario con las columnas <b>grupo</b> y <b>grupo_id</b> para revisarlos en Excel.</span></div>`;
+      <div class="guide-note">${Icons.info} <span><b>Resumen en una linea:</b> para crear un grupo elige <b>Crear grupo nuevo</b> en el selector <b>Grupo / Camada</b> (o escribe el mismo nombre en dos o mas animales). <b>Los grupos se unen por nombre</b> (mayusculas y acentos no importan), asi que aunque estuvieran partidos, al abrir Animales se corrigen solos. En la cabecera, el botón de descarga genera un <b>Excel</b> con el inventario completo, incluidas las columnas <b>grupo</b> y <b>grupo_id</b>.</span></div>`;
   },
 
   _tutorialRedes() {
@@ -6741,7 +6745,7 @@ const Dashboard = {
         ['Donacion', 'pantalla Donaciones'],
         ['Socio / voluntario', 'cuota + carnet'],
         ['Documento', 'referencia en ficha'],
-        ['Actividad', 'traza + CSV'],
+        ['Actividad', 'traza + Excel'],
         ['Horas de voluntariado', 'ficha del socio'],
         ['Memoria anual', 'Reportes por ejercicio'],
         ['Almacen', 'inventario compartido']
@@ -6753,7 +6757,7 @@ const Dashboard = {
       ${this._guideStep(Icons.fileText, '5. Documentos', 'En la ficha, seccion <b>Documentos</b> > <b>Añadir documento</b>: nombre, tipo (Cartilla/Vacunas/Analitica/Otro) y fichero <b>PDF o imagen</b>. Requiere conexion: se sube a la carpeta de Drive y queda enlazado con <b>Ver</b>. Borrar elimina la fila <b>y</b> el fichero de Drive.', 'Animales > ficha', false)}
       ${this._guideStep(Icons.barChart, '6. Memoria anual', 'En <b>Reportes</b>, tarjeta <b>Memoria anual</b>: elige ejercicio y revisa adopciones, altas, donaciones, gastos, balance, socios y apadrinamientos.', 'Reportes', false)}
       ${this._guideStep(Icons.clipboard, '7. Almacén', 'Pantalla <b>Almacén</b>: <b>Nuevo</b> con nombre, unidad, cantidad y minimo. Los botones <b>+1/−1</b> descuentan al momento (compartido entre dispositivos). En rojo lo que esta bajo minimo. <b>Editar</b> corrige datos, la papelera elimina.', 'Almacén', false)}
-      ${this._guideStep(Icons.clipboard, '8. Registro de actividad', 'La pantalla <b>Actividad</b> guarda una traza de los cambios importantes (estados, fases, contratos, voluntariado) con filtro y <b>exportacion CSV</b>.', 'Más > Registro de actividad', false)}
+      ${this._guideStep(Icons.clipboard, '8. Registro de actividad', 'La pantalla <b>Actividad</b> guarda una traza de los cambios importantes (estados, fases, contratos, voluntariado) con filtro y <b>exportación Excel</b>.', 'Más > Registro de actividad', false)}
        ${this._guideStep(Icons.users, '9. Voluntariado', 'En la ficha de un socio <b>Voluntario</b> o <b>Ambos</b>, se registran las fechas de inicio y fin del voluntariado y las anotaciones. La lista de Socios muestra el periodo.', 'Socios > ficha', false)}
       ${this._guideStep(Icons.barChart, '10. Analitica', 'En <b>Reportes</b>, la tarjeta de analitica resume respuestas por encuesta y estado, duracion media de acogidas y voluntariado con periodos registrados.', 'Reportes', false)}`;
   },
@@ -6797,7 +6801,7 @@ const Dashboard = {
       ['socios', Icons.users, 'var(--primary-lighter)', 'var(--success)', 'Socios', 'Socios activos/inactivos con generacion del carnet.'],
       ['blacklist', Icons.ban, '#fee2e2', '#dc2626', 'Lista negra', 'Personas apartadas: apareceran avisos al abrir su solicitud.'],
       ['reportes', Icons.barChart, 'var(--info-light)', 'var(--info-strong)', 'Reportes', 'Analitica, memoria anual y exportaciones por ejercicio.'],
-      ['actividad', Icons.clipboard, 'var(--primary-lighter)', 'var(--success)', 'Registro de actividad', 'Traza de cambios con filtro y exportacion CSV.'],
+      ['actividad', Icons.clipboard, 'var(--primary-lighter)', 'var(--success)', 'Registro de actividad', 'Traza de cambios con filtro y exportacion a Excel.'],
       ['donaciones', Icons.heart, 'var(--primary-lighter)', 'var(--success)', 'Donaciones', 'Libro de donaciones puntuales con total.'],
       ['almacen', Icons.box, 'var(--info-light)', 'var(--info-strong)', 'Almacén', 'Inventario compartido con aviso de bajo stock.'],
     ];
@@ -7361,6 +7365,9 @@ const Dashboard = {
     const editor = el.closest('[data-html-editor]');
     const source = editor && editor.querySelector('.html-editor-source');
     if (source) source.value = this._valorHtml(el.innerHTML);
+    if (source && source.id === 'we-contenido' && typeof Web !== 'undefined' && Web && typeof Web.actualizarSeoEditorialWeb === 'function') {
+      try { Web.actualizarSeoEditorialWeb(null); } catch (e) {}
+    }
   },
 
   htmlEditorToggle(btn, id) {
@@ -9441,7 +9448,7 @@ const Dashboard = {
           title: 'Animales',
           sub: 'Fichas, estados, grupos y acogidas. Los urgentes se muestran primero.',
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a CSV" aria-label="Exportar animales a CSV" data-action="exportAnimalesCsv">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar animales a Excel" data-action="exportAnimalesExcel">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><details class="animal-filter-details"${this._animalFiltrosAbiertos() ? ' open' : ''}><summary class="animal-filter-summary">Filtros</summary><div class="filter-row">
           <select aria-label="Filtrar animales por estado" data-change="onAnimalEstadoFilterChange" data-cpass="el">
             <option value="all" ${filter==='all'?'selected':''}>Estado: Todos (${counts.all})</option>
@@ -9587,27 +9594,165 @@ const Dashboard = {
     return changed.length;
   },
 
-  // Export de diagnostico: una fila por animal con las columnas de grupo, para
-  // ver en Excel que nombres estan repetidos con ids distintos.
-  exportAnimalesCsv() {
-    const list = this.animales || [];
-    const cols = ['id', 'nombre', 'especie', 'raza', 'edad', 'sexo', 'estado', 'peso', 'microchip', 'referencia', 'grupo', 'grupo_id', 'grupo_obligatorio', 'apadrinable', 'fecha_ingreso'];
-    const esc = v => {
-      const s = (v === undefined || v === null) ? '' : String(v);
-      return /[",;\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  // ==================== EXPORTACIÓN A EXCEL ====================
+
+  _fechaExcel() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  },
+
+  _etiquetasExcel() {
+    return {
+      id: 'ID', nombre: 'Nombre', apellidos: 'Apellidos', email: 'Email', telefono: 'Teléfono',
+      dni: 'DNI', dni_nie: 'DNI / NIE', especie: 'Especie', raza: 'Raza', edad: 'Edad', sexo: 'Sexo',
+      estado: 'Estado', peso: 'Peso', microchip: 'Microchip', referencia: 'Referencia', grupo: 'Grupo',
+      grupo_id: 'ID de grupo', grupo_obligatorio: 'Grupo obligatorio', apadrinable: 'Apadrinable',
+      fecha_ingreso: 'Fecha de ingreso', adoptante: 'Adoptante', animal: 'Animal', animal_id: 'ID del animal',
+      fase: 'Fase', fecha: 'Fecha', fecha_entrega: 'Fecha de entrega', fecha_cierre: 'Fecha de cierre',
+      desenlace: 'Desenlace', motivo_cierre: 'Motivo de cierre', familia: 'Familia', familia_id: 'ID de familia',
+      inicio: 'Inicio', fin: 'Fin', fecha_alta: 'Fecha de alta', fecha_solicitud: 'Fecha de solicitud',
+      ubicacion: 'Ubicación', capacidad: 'Capacidad', fecha_creacion: 'Fecha de creación', notas: 'Notas',
+      origen: 'Origen', estado_solicitud: 'Estado de la solicitud', fecha_evento: 'Fecha del evento',
+      titulo: 'Título', categoria: 'Categoría', lugar: 'Lugar', plazas: 'Plazas', inscritos: 'Inscritos',
+      encuesta: 'Encuesta', estado_codigo: 'Código de estado', seccion: 'Sección', area: 'Área',
+      disponibilidad: 'Disponibilidad', contrato_guardado: 'Contrato guardado', contrato_cedido_ayuntamiento: 'Cedida al Ayuntamiento'
     };
-    const rows = [cols.join(';')];
-    list.forEach(a => rows.push(cols.map(c => esc(a[c])).join(';')));
-    const blob = new Blob(['\uFEFF' + rows.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'animales_' + new Date().toISOString().slice(0, 10) + '.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    this.showSnackbar('CSV descargado (' + list.length + ' animales)', 'success');
+  },
+
+  _hojaExcelRegistros(nombre, rows, opts) {
+    return ExcelExport.hojaDesdeRegistros(nombre, rows, opts);
+  },
+
+  _descargarExcel(nombreBase, hojas, mensaje) {
+    try {
+      if (!ExcelExport || typeof ExcelExport.descargar !== 'function') {
+        this.showSnackbar('No se pudo preparar el archivo Excel', 'warning');
+        return;
+      }
+      ExcelExport.descargar(hojas, nombreBase + '_' + this._fechaExcel() + '.xlsx');
+      this.showSnackbar(mensaje, 'success');
+    } catch (err) {
+      this.showSnackbar('No se pudo descargar el Excel: ' + this._errMsg(err), 'warning');
+    }
+  },
+
+  exportAnimalesExcel() {
+    const list = this.animales || [];
+    const hoja = ExcelExport.hojaDesdeRegistros('Animales', list, {
+      orden: ['id', 'nombre', 'especie', 'raza', 'edad', 'sexo', 'estado', 'peso', 'microchip', 'referencia', 'grupo', 'grupo_id', 'grupo_obligatorio', 'apadrinable', 'fecha_ingreso'],
+      etiquetas: this._etiquetasExcel()
+    });
+    this._descargarExcel('animales', [hoja], 'Excel descargado (' + list.length + ' animales)');
+  },
+
+  exportAdopcionesExcel(modo) {
+    const all = this.adopciones || [];
+    let lista;
+    if (modo === 'historicos') lista = all.filter(p => this._adopcionCerrada(p) && p.desenlace !== 'anulado');
+    else if (modo === 'anulados') lista = all.filter(p => p.desenlace === 'anulado');
+    else lista = all.filter(p => !this._adopcionCerrada(p));
+    const etiquetas = this._etiquetasExcel();
+    if (typeof this._contratoDeAdopcion === 'function') {
+      etiquetas.contrato_guardado = 'Contrato guardado';
+    }
+    const hoja = ExcelExport.hojaDesdeRegistros('Adopciones', lista, {
+      orden: ['id', 'animal', 'animal_id', 'adoptante', 'email', 'telefono', 'dni', 'fase', 'fecha', 'fecha_entrega', 'fecha_cierre', 'desenlace', 'motivo_cierre', 'contrato_cedido_ayuntamiento'],
+      etiquetas
+    });
+    this._descargarExcel('adopciones_' + (modo || 'activos'), [hoja], 'Excel descargado (' + lista.length + ' procesos)');
+  },
+
+  exportAcogidasExcel(modo) {
+    const casos = (this.acogidas || []).slice().reverse();
+    const abiertas = casos.filter(c => !this._acogidaCerrada(c));
+    const finalizadas = casos.filter(c => this._acogidaCerrada(c) && !this._acogidaAnulada(c));
+    const anuladas = casos.filter(c => this._acogidaAnulada(c));
+    const lista = modo === 'historicas' ? finalizadas : (modo === 'anuladas' ? anuladas : abiertas);
+    const hoja = ExcelExport.hojaDesdeRegistros('Acogidas', lista, {
+      orden: ['id', 'animal', 'animal_id', 'familia', 'familia_id', 'fase', 'inicio', 'fecha_entrega', 'fin', 'fecha_cierre', 'motivo_cierre'],
+      etiquetas: this._etiquetasExcel()
+    });
+    this._descargarExcel('acogidas_' + (modo || 'activas'), [hoja], 'Excel descargado (' + lista.length + ' casos)');
+  },
+
+  exportFamiliasExcel() {
+    const lista = this.familias || [];
+    const hoja = ExcelExport.hojaDesdeRegistros('Familias de acogida', lista, {
+      orden: ['id', 'nombre', 'email', 'telefono', 'ubicacion', 'capacidad'],
+      etiquetas: this._etiquetasExcel()
+    });
+    this._descargarExcel('familias_acogida', [hoja], 'Excel descargado (' + lista.length + ' familias)');
+  },
+
+  exportVoluntariosExcel(grupo) {
+    let rows;
+    let nombre;
+    if (grupo === 'solicitudes') {
+      const surveyId = 'voluntariado-solicitud';
+      const estadoDeForm = r => this.getEstado(r.id, surveyId) || 'pendiente';
+      const respuestas = (this.responses[surveyId] || []).filter(r => !this.checkBlacklist(r.nombre, r.email));
+      const form1 = respuestas.filter(r => this._voluntarioSolicitudAbierta(estadoDeForm(r)));
+      const respuestasParaDedupe = respuestas.filter(r => estadoDeForm(r) !== 'descartada');
+      const manuales = (Array.isArray(this.voluntarios) ? this.voluntarios : [])
+        .filter(v => String(v.estado || '').toUpperCase() === 'SOLICITUD')
+        .filter(v => !respuestasParaDedupe.some(r => this._voluntarioCoincideRespuesta(v, r)));
+      rows = form1.map(r => ({ ...r, origen: 'Formulario', estado_solicitud: estadoDeForm(r) }))
+        .concat(manuales.map(v => ({ ...v, origen: 'Manual', estado_solicitud: 'pendiente' })));
+      nombre = 'voluntarios_solicitudes';
+    } else if (grupo === 'eventos') {
+      rows = (this._voluntarioEventosLista || []).filter(Boolean).map(ev => ({ ...ev, fecha_evento: this._voluntarioEventoFecha(ev) }));
+      nombre = 'voluntarios_eventos';
+    } else {
+      const grupos = typeof this._voluntariosGrupos === 'function' ? this._voluntariosGrupos() : {};
+      const def = grupo ? grupos[grupo] : null;
+      const todos = Array.isArray(this.voluntarios) ? this.voluntarios : [];
+      rows = def ? todos.filter(v => def.estados.indexOf(String(v.estado || '').toUpperCase()) !== -1) : todos;
+      nombre = 'voluntarios' + (grupo ? '_' + grupo : '');
+    }
+    const hoja = ExcelExport.hojaDesdeRegistros('Voluntarios', rows, {
+      orden: ['id', 'nombre', 'apellidos', 'email', 'telefono', 'dni_nie', 'dni', 'estado', 'origen', 'estado_solicitud', 'seccion', 'area', 'disponibilidad', 'fecha_solicitud', 'fecha_alta', 'titulo', 'fecha_evento', 'lugar', 'plazas'],
+      etiquetas: this._etiquetasExcel()
+    });
+    this._descargarExcel(nombre, [hoja], 'Excel descargado (' + rows.length + (rows.length === 1 ? ' registro)' : ' registros)'));
+  },
+
+  _filaEncuestaExcel(r, surveyId) {
+    const codigo = this.getEstado(r.id, surveyId);
+    return {
+      ...r,
+      encuesta: (this.surveys || []).find(s => s.id === surveyId)?.name || surveyId || '',
+      estado: this._estadoLabel ? this._estadoLabel(codigo) : codigo,
+      estado_codigo: codigo,
+      notas: this._notasTexto ? this._notasTexto(surveyId + '::' + r.id) : ''
+    };
+  },
+
+  exportEncuestasExcel(surveyId) {
+    const survey = (this.surveys || []).find(s => s.id === surveyId);
+    const rows = this._sortEncuestas((this.responses[surveyId] || [])
+      .filter(r => !this.checkBlacklist(r.nombre, r.email))
+      .filter(r => { const e = this.getEstado(r.id, surveyId); return e !== 'descartada' && e !== 'finalizada'; }))
+      .map(r => this._filaEncuestaExcel(r, surveyId));
+    const hoja = ExcelExport.hojaDesdeRegistros(survey?.name || 'Encuestas', rows, {
+      orden: ['id', 'estado', 'fecha_creacion', 'nombre', 'apellidos', 'email', 'telefono', 'notas'],
+      etiquetas: this._etiquetasExcel()
+    });
+    this._descargarExcel('encuestas_' + surveyId, [hoja], 'Excel descargado (' + rows.length + ' solicitudes)');
+  },
+
+  exportHistoricosExcel() {
+    const visibles = this._aplicarFiltrosHistoricos(this._historicosFiltros || {});
+    const rows = visibles.map(x => {
+      const fila = this._filaEncuestaExcel(x, x._surveyId);
+      fila.encuesta = x._surveyShort || (this.surveys || []).find(s => s.id === x._surveyId)?.name || x._surveyId || '';
+      return fila;
+    });
+    const hoja = ExcelExport.hojaDesdeRegistros('Históricos', rows, {
+      orden: ['id', 'encuesta', 'estado', 'fecha_creacion', 'nombre', 'apellidos', 'email', 'notas'],
+      etiquetas: this._etiquetasExcel()
+    });
+    this._descargarExcel('historicos_encuestas', [hoja], 'Excel descargado (' + rows.length + ' registros)');
   },
 
   // ==================== GRUPOS DE ANIMALES ====================
@@ -12203,7 +12348,7 @@ const Dashboard = {
       </div>`;
     };
     this.showFormModal('Carteles del Ayuntamiento', `<div class="cartel-grupos">
-      <p class="form-hint">Solo disponibles del Ayuntamiento de Irun (máximo 60). Después encuadras cada foto.</p>
+      <p class="form-hint">Solo disponibles del Ayuntamiento de Irun. Después encuadras cada foto.</p>
       ${opcion('nuevos', 'Crear nuevos', nuevos, 'Animales sin cartel.')}
       ${opcion('recrear', 'Recrear existentes', conCartel, 'Vuelve a generarlos.')}
       ${opcion('descargar', 'Descargar creados', conCartel, 'Abre los PDF ya creados.')}
@@ -12237,11 +12382,19 @@ const Dashboard = {
       this._cartelesDescargarMostrar(lista);
       return;
     }
-    const tope = 60;
-    if (lista.length > tope) {
-      return this.showSnackbar('Son ' + lista.length + ' carteles y el máximo por tanda es ' + tope + '. Filtra por especie y repite.', 'warning');
-    }
+    if (!(await this._cartelesConfirmarLoteGrande(lista.length))) return;
     await this._cartelEncuadreAbrir(lista, 'batch');
+  },
+
+  /** Aviso antes de un lote grande de carteles. Más de 60 ya no se bloquea:
+   *  se explica que tardará bastante y se deja continuar si la persona quiere. */
+  _cartelesConfirmarLoteGrande(cantidad) {
+    const n = Number(cantidad) || 0;
+    if (n <= UMBRAL_AVISO_CARTELES) return Promise.resolve(true);
+    const html = `<p style="margin:0 0 8px"><b>Son ${this._esc(String(n))} carteles.</b></p>`
+      + '<p style="margin:0 0 8px">Tendrás que revisar el encuadre de cada foto y se generarán uno a uno. Puede tardar bastante.</p>'
+      + '<p style="margin:0;color:var(--gray-600);font-size:var(--text-sm)">Si alguno falla, se sigue con el resto. Puedes continuar o cancelar y hacerlo por tandas más pequeñas.</p>';
+    return this._confirmHtml(html, 'Son muchos carteles', 'Continuar de todos modos');
   },
 
   /** Modal para elegir todos o solo algunos animales a recrear. */
@@ -12416,16 +12569,14 @@ const Dashboard = {
     const st = this._cartelesRecrearState;
     if (!st) return;
     const seleccionados = st.lista.filter(a => st.seleccionados.has(a.id));
-    this._cartelesRecrearState = null;
     if (!seleccionados.length) {
+      this._cartelesRecrearState = null;
       this.showSnackbar('Selecciona al menos un animal', 'warning');
       this.closeFormModal();
       return;
     }
-    const tope = 60;
-    if (seleccionados.length > tope) {
-      return this.showSnackbar('Son ' + seleccionados.length + ' y el máximo por tanda es ' + tope + '.', 'warning');
-    }
+    if (!(await this._cartelesConfirmarLoteGrande(seleccionados.length))) return;
+    this._cartelesRecrearState = null;
     await this._cartelEncuadreAbrir(seleccionados, 'batch');
   },
 
@@ -12954,12 +13105,9 @@ const Dashboard = {
     if (!lista.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
     }
-    const tope = 60;
-    if (lista.length > tope) {
-      return this.showSnackbar('Son ' + lista.length + ' carteles y el máximo por tanda es ' + tope + '. Filtra por especie y repite.', 'warning');
-    }
     if (!desdeEncuadre) {
-      const seguir = await this._confirm('Se generarán ' + lista.length + ' carteles (uno por animal disponible del Ayuntamiento de Irun). Puede tardar unos minutos; si alguno falla, se sigue con el resto.', 'Crear carteles', 'Generar');
+      const extra = lista.length > UMBRAL_AVISO_CARTELES ? ' Son muchos: puede tardar bastante.' : '';
+      const seguir = await this._confirm('Se generarán ' + lista.length + ' carteles (uno por animal disponible del Ayuntamiento de Irun).' + extra + ' Puede tardar unos minutos; si alguno falla, se sigue con el resto.', 'Crear carteles', 'Generar');
       if (!seguir) return;
     }
 
@@ -13324,7 +13472,7 @@ const Dashboard = {
             this._screenPill(counts.Ocupada, 'ocupadas', counts.Ocupada ? 'warn' : '')
           ]
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} familias</span><button type="button" class="btn btn-primary btn-sm" data-action="showFamiliaForm">${Icons.plus} Nueva</button></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} familias</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar familias de acogida a Excel" data-action="exportFamiliasExcel">${Icons.download}</button><button type="button" class="btn btn-primary btn-sm" data-action="showFamiliaForm">${Icons.plus} Nueva</button></div></div>
       <div class="filters-bar screen-toolbar"><div class="filter-row">
         <select aria-label="Filtrar familias de acogida" data-change="onFosterFilterChange" data-cpass="el">
           <option value="all" ${filter==='all'?'selected':''}>Todas (${counts.all})</option>
@@ -13840,7 +13988,7 @@ const Dashboard = {
           sub: cfg.sub,
           pills
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} casos</span><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial">${Icons.helpCircle} Guía</button></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} casos</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar acogidas a Excel" data-action="exportAcogidasExcel" data-arg0="${modo}">${Icons.download}</button><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial">${Icons.helpCircle} Guía</button></div></div>
         ${pipeline}
         <div class="response-list">${visibles.length ? visibles.map(c => this._acogidaCardHtml(c, cfg.page)).join('') : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.home}</div><h3>${cfg.empty}</h3><p>${cfg.emptySub}</p></div>`}
         </div>
@@ -14871,7 +15019,7 @@ const Dashboard = {
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({ eyebrow: cfg.eyebrow, title: cfg.title, sub: cfg.sub, pills })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${lista.length} procesos</span>${accion}</div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${lista.length} procesos</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar adopciones a Excel" data-action="exportAdopcionesExcel" data-arg0="${modo}">${Icons.download}</button>${accion}</div></div>
         ${pipeline}
         <div data-form-container></div>
         <div class="response-list">${lista.length ? lista.map(p => this._adopcionCardHtml(p, cfg.page)).join('') : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.heart}</div><h3>${cfg.empty}</h3><p>${cfg.emptySub}</p></div>`}</div>
@@ -19802,7 +19950,7 @@ const Dashboard = {
           sub: grupoDef.sub,
           pills: pillsGrupo
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span>${puedeCrear ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button></div>` : ''}</div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar voluntariado a Excel" data-action="exportVoluntariosExcel" data-arg0="${grupoPedido}">${Icons.download}</button>${puedeCrear ? `<button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nuevo</button>` : ''}</div></div>
         <div class="filters-bar screen-toolbar">
           <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Buscar por nombre, email, DNI o sección" placeholder="Buscar por nombre, email, DNI o sección..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
           <div class="filter-row"><select aria-label="Filtrar por estado del voluntariado" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
@@ -19904,7 +20052,7 @@ const Dashboard = {
           sub: 'Solicitudes abiertas del formulario y altas manuales pendientes. Aprueba para iniciar el curso o descarta si no procede.',
           pills: [this._screenPill(base.length, base.length === 1 ? 'solicitud' : 'solicitudes'), this._screenPill(pendientes, pendientes === 1 ? 'pendiente' : 'pendientes', pendientes ? 'warn' : 'live')].concat(enProceso ? [this._screenPill(enProceso, 'en proceso')] : [])
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span>${puedeEditar ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nueva solicitud</button></div>` : ''}</div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'registro' : 'registros'}</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar solicitudes de voluntariado a Excel" data-action="exportVoluntariosExcel" data-arg0="solicitudes">${Icons.download}</button>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showVoluntarioForm">${Icons.plus} Nueva solicitud</button>` : ''}</div></div>
         <div class="filters-bar screen-toolbar">
           <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Buscar por nombre, email o DNI" placeholder="Buscar por nombre, email o DNI..." value="${this._esc(this._currentVoluntarioSearch || '')}" data-input="onVoluntariosSearchInput" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
           <div class="filter-row"><select aria-label="Filtrar por estado" data-change="onVoluntarioEstadoFilterChange" data-cpass="el">
@@ -20793,7 +20941,8 @@ const Dashboard = {
         })}
         <div class="list-header screen-list-head">
           <span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'evento' : 'eventos'}</span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="list-header-actions">
+            <button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar eventos de voluntariado a Excel" data-action="exportVoluntariosExcel" data-arg0="eventos">${Icons.download}</button>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarVoluntarioEventos">${Icons.refresh} Recargar</button>
             ${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariadoWeb">${Icons.plus} Crear evento</button>` : ''}
           </div>
@@ -22984,7 +23133,7 @@ const Dashboard = {
               ${Array.from(new Set((this.actividad||[]).map(r=>r.tipo).filter(Boolean))).sort().map(t => `<option value="${this._esc(t)}">${this._esc(this._tipoLogLabel(t))}</option>`).join('')}
             </select>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="loadPage" data-arg0="reportes">${Icons.activity} Actualizar</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="exportActividadCsv">${Icons.download} CSV</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="exportActividadExcel">${Icons.download} Excel</button>
           </div>
         </div>
         <div class="list-header"><span class="response-count" aria-live="polite" aria-atomic="true">${(this.actividad||[]).length} registros</span></div>

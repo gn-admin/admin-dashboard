@@ -10,11 +10,12 @@
  */
 var CARTEL_CONFIG = {
   // Encuadre de la foto dentro de su marco.
-  //  · 'recorte': llena el marco y recorta lo que sobra, sin deformar.
+  //  · 'recorte': llena el marco y recorta lo que sobra, centrado y sin deformar.
   //  · 'completo': la foto cabe entera y deja bandas del color del fondo.
-  // El modal de encuadre recorta la foto en el navegador al punto elegido y
-  // la envía ya ajustada al marco. Con 'completo' no se corta nada pero la
-  // foto sale más pequeña.
+  // La API de Slides no permite desplazar el recorte (cropProperties es de solo
+  // lectura), así que el recorte siempre va centrado: el sujeto debe estar en
+  // el centro de la foto. Con 'completo' no se corta nada pero la foto sale
+  // más pequeña.
   encuadre: {
     modo: 'recorte'
   },

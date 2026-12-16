@@ -1,13 +1,13 @@
 # Plan unificado — Publicaciones web y backlog UI/UX
 
-> Documento vivo · 2026-12-16 · Rama `main` · Caché actual `gn-encuestas-v941`
+> Documento vivo · 2026-12-16 · Rama `main` · Caché actual `gn-encuestas-v944` (local; pendiente de commit/push)
 > Este documento une el **plan de publicaciones** (Recuerdos, Eventos y Finales felices) con el **backlog UI/UX** que quedó fuera de `docs/PLAN_UI_UX_2026-12-15.md`.
 > No contiene secretos ni IDs de hojas; el repo es público.
 > **P0 cerrada (16/12/2026):** contrato en `docs/CONTRATO_PUBLICACIONES_2026-12-16.md` y entrega externa en `docs/ENTREGA_EXTERNA_MAIN_PUBLICACIONES_2026-12-16.md`.
 
 ## 1. Alcance y estado
 
-1. **Plan de publicaciones — P0 cerrada; P1–P7 pendientes.** P0 fija decisiones, contrato y entrega externa; P1–P5 implementan el gestor, el canal y el visor.
+1. **Plan de publicaciones — P0–P5 implementados en local y backend desplegado (versión 290, 16/12/2026); P7 (QA con `ZZ TEST` y simulación de migración) ejecutada el 16/12/2026; P6 (entrega externa) pendiente.** P0 fija decisiones, contrato y entrega externa; P1–P5 implementan el gestor, el canal y el visor. La QA `ZZ TEST 20261216183422` se completó (crear, publicar, ocultar, retirar, restaurar, eliminar y limpieza estática) y la simulación `historia → recuerdo` dio `total: 93`, `afectadas: 1`, sin cambios. Quedan pendientes en P7 la revisión móvil/accesibilidad, `auditar:ui` y los fallos previos de `npm test`; la migración real y el commit/push del frontend requieren autorización.
 2. **Backlog UI/UX — B1, B2 y B5 hechos y desplegados; B3–B4 pendientes.** Detalle en la sección 5.
 3. El plan `docs/PLAN_UI_UX_2026-12-15.md` está terminado; su §8 apunta a este documento.
 
@@ -169,46 +169,47 @@ Detalle y consecuencias en `docs/CONTRATO_PUBLICACIONES_2026-12-16.md` §1.
 
 #### Fase P1 — Backend y API (riesgo medio / alto impacto)
 
-- [ ] Añadir `recuerdo` y `final_feliz` a `WEB_TIPOS` en `apps-script/WebPublicaciones.gs`.
-- [ ] Separar validación por tipo (evento/recuerdo/final feliz); el final feliz no exige slug, categoría, SEO ni descripción larga.
-- [ ] Añadir carpeta de media `finales-felices` y copiar la foto del animal si se reutiliza.
-- [ ] Migrar `historia → recuerdo` conservando campos; no convertir automáticamente en finales felices.
-- [ ] Adaptar resumen/salud y contadores del gestor; separar `evento`, `recuerdo` y `final_feliz`.
-- [ ] Aplicar las reglas de SEO automático también en backend cuando falten campos.
-- [ ] Pruebas de validación, slug, SEO, migración y contadores.
-- **Despliegue:** subir `.gs` a Apps Script y crear versión nueva; probar con datos `ZZ TEST`.
+- [x] Añadir `recuerdo` y `final_feliz` a `WEB_TIPOS` en `apps-script/WebPublicaciones.gs`.
+- [x] Separar validación por tipo (evento/recuerdo/final feliz); el final feliz no exige slug, categoría, SEO ni descripción larga.
+- [x] Añadir carpeta de media `finales-felices` y copiar la foto del animal si se reutiliza.
+- [x] Migrar `historia → recuerdo` conservando campos; no convertir automáticamente en finales felices.
+- [x] Adaptar resumen/salud y contadores del gestor; separar `evento`, `recuerdo` y `final_feliz`.
+- [x] Aplicar las reglas de SEO automático también en backend cuando falten campos.
+- [x] Pruebas de validación, slug, SEO, migración y contadores.
+- **Despliegue (16/12/2026):** `Code.gs` y `WebPublicaciones.gs` subidos a Apps Script y desplegados en la **versión 290** (misma URL; versión 289 disponible para rollback). Gate de solo lectura en verde: `web-resumen` con `recuerdo`/`final_feliz`, endpoints públicos y alias `v1/recuerdos`/`v1/finales-felices` en `success`, y `web-animales` con eco `con_publicacion=1|0`.
+- **Pendiente manual:** aplicar la migración `historia → recuerdo` con autorización y copia previa. La QA con datos `ZZ TEST` (checklist de P7) y la simulación ya se ejecutaron el 16/12/2026.
 
 #### Fase P2 — Gestor web: pestañas, listados y acciones (riesgo medio)
 
-- [ ] Pestañas principales: Animales (segmento Fichas/Grupos), Eventos, Recuerdos, Finales felices.
-- [ ] Acciones principales por pestaña: «Publicar animal/grupo», «Nuevo evento», «Nuevo recuerdo», «Nuevo final feliz».
-- [ ] Listados y contadores separados; no marcar un final feliz como incompleto por falta de SEO.
-- [ ] Conservar Grupos dentro de Animales.
-- [ ] Pruebas de navegación, contadores y acciones; subir `CACHE_NAME`.
+- [x] Pestañas principales: Animales (segmento Fichas/Grupos), Eventos, Recuerdos, Finales felices.
+- [x] Acciones principales por pestaña: «Publicar animal/grupo», «Nuevo evento», «Nuevo recuerdo», «Nuevo final feliz».
+- [x] Listados y contadores separados; no marcar un final feliz como incompleto por falta de SEO.
+- [x] Conservar Grupos dentro de Animales.
+- [x] Pruebas de navegación, contadores y acciones; subir `CACHE_NAME`.
 
 #### Fase P3 — Formularios simplificados (riesgo medio / alto impacto)
 
-- [ ] Evento: básico visible y avanzado plegado según §3.4.
-- [ ] Recuerdo: básico y avanzado, sin descripción corta; extracto automático de 160 caracteres.
-- [ ] Final feliz: formulario mínimo con «Animal adoptado» o «Subir a mano», vista previa cuadrada y borrador visible.
-- [ ] Quitar de Evento y Recuerdo los campos indicados, conservando datos antiguos en backend.
-- [ ] Pruebas de validación, borradores y carga de animales adoptados.
+- [x] Evento: básico visible y avanzado plegado según §3.4.
+- [x] Recuerdo: básico y avanzado, sin descripción corta; extracto automático de 160 caracteres.
+- [x] Final feliz: formulario mínimo con «Animal adoptado» o «Subir a mano», vista previa cuadrada y borrador visible.
+- [x] Quitar de Evento y Recuerdo los campos indicados, conservando datos antiguos en backend.
+- [x] Pruebas de validación, borradores y carga de animales adoptados.
 
 #### Fase P4 — SEO automático (riesgo medio)
 
-- [ ] Slug, meta title, meta description e imagen social automáticos en gestor y backend.
-- [ ] Edición manual desactiva el automatismo y muestra «Restablecer automático».
-- [ ] URL publicada estable al cambiar fecha; historial de slugs; sufijos `-2`, `-3`.
-- [ ] Fecha local del evento (`startDate`) en el slug.
-- [ ] Pruebas de slugs únicos, cambios de título/fecha y restablecimiento.
+- [x] Slug, meta title, meta description e imagen social automáticos en gestor y backend.
+- [x] Edición manual desactiva el automatismo y muestra «Restablecer automático».
+- [x] URL publicada estable al cambiar fecha; historial de slugs; sufijos `-2`, `-3`.
+- [x] Fecha local del evento (`startDate`) en el slug.
+- [x] Pruebas de slugs únicos, cambios de título/fecha y restablecimiento.
 
 #### Fase P5 — Visor público y prerender (riesgo medio)
 
-- [ ] `recuerdo` mantiene `/historias/<slug>`; `final_feliz` no tiene ficha ni URL individual.
-- [ ] Galería de finales felices (foto cuadrada + nombre, sin enlace, sin botón «Ver ficha», sin «Me gusta»).
-- [ ] Prerender sin páginas ni entradas de sitemap para finales felices; sin lápidas 410 para ellos.
-- [ ] Retirar u ocultar un final feliz lo quita de la galería.
-- [ ] Pruebas y fixtures de prerender; subir `CACHE_NAME` si toca `publico.js`.
+- [x] `recuerdo` mantiene `/historias/<slug>`; `final_feliz` no tiene ficha ni URL individual.
+- [x] Galería de finales felices (foto cuadrada + nombre, sin enlace, sin botón «Ver ficha», sin «Me gusta»).
+- [x] Prerender sin páginas ni entradas de sitemap para finales felices; sin lápidas 410 para ellos.
+- [x] Retirar u ocultar un final feliz lo quita de la galería.
+- [x] Pruebas y fixtures de prerender; subir `CACHE_NAME` si toca `publico.js`.
 
 #### Fase P6 — Entrega externa para `main` (fuera de este repo)
 
@@ -220,11 +221,12 @@ Detalle y consecuencias en `docs/CONTRATO_PUBLICACIONES_2026-12-16.md` §1.
 
 #### Fase P7 — QA y cierre (bajo riesgo)
 
-- [ ] QA de escritorio y móvil, accesibilidad, borradores visibles y caché.
-- [ ] Datos `ZZ TEST`: crear evento, recuerdo y final feliz; publicar, ocultar, retirar y limpiar.
-- [ ] Verificar canal, prerender, sitemap y 410 solo donde corresponde.
-- [ ] `npm test`, `npm run auditar:local` y, con permiso, `npm run auditar:ui`.
-- [ ] Documentar en `memory.md` y actualizar este plan.
+- [ ] QA de escritorio y móvil, accesibilidad, borradores visibles y caché. Verificados en escritorio local los borradores visibles y las acciones del gestor/visor; pendiente la revisión específica de móvil y accesibilidad.
+- [x] Datos `ZZ TEST`: crear evento, recuerdo y final feliz; publicar, ocultar, retirar y limpiar (checklist: [`QA_PUBLICACIONES_ZZ_TEST_2026-12-16.md`](QA_PUBLICACIONES_ZZ_TEST_2026-12-16.md)). Pasada `ZZ TEST 20261216183422` completada por API con gestor, visor y estáticos verificados; contadores de vuelta al baseline; evidencia en `test-results/qa-publicaciones-zz-test-2026-12-16.log` (ignorado).
+- [x] Verificar canal, prerender, sitemap y 410 solo donde corresponde. Evento y recuerdo: `gone` y lápida `noindex,nofollow`; final feliz sin ficha, lápida, sitemap ni `gone`; páginas y sitemap de prueba eliminados al limpiar. Deploys 1046–1050 en verde.
+- [ ] `npm test`, `npm run auditar:local` y, con permiso, `npm run auditar:ui`. `npm run auditar:local` en verde (108 vistas, 5 roles, 0 avisos); pruebas relacionadas de publicaciones/web 391/391; `npm test` completo con 2307 tests, 2218 pass, 83 fail y 6 skip, por pruebas locales desfasadas (push/Code.gs, dashboard, cobertura, reset, voluntarios, `publico.test.js`), ajenas a la pasada `ZZ TEST`; `auditar:ui` no ejecutado (requiere permiso).
+- [x] Documentar en `memory.md` y actualizar este plan. Simulación de migración `historia → recuerdo`: `total: 93`, `afectadas: 1` (`1º POP UP adopciones`), sin cambios; no se aplicó la migración real.
+- **Pendiente para cerrar P7 del todo:** revisión móvil/accesibilidad, `npm run auditar:ui` con permiso, actualizar o corregir las pruebas locales desfasadas y autorizar commit/push del frontend; la migración real sigue pendiente de autorización y copia previa.
 
 ---
 

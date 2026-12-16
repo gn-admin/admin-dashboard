@@ -368,10 +368,11 @@ function construirSalida(publicaciones, base, retiradas, redirects) {
   const urls = [{ loc: String(base).replace(/\/+$/, '') + '/publico.html' }];
   const publicados = new Set();
   const lapidas = new Set((retiradas || [])
+    .filter(r => !(r && r.tipo === 'final_feliz'))
     .map(r => slugSeguro(r && (r.slug || r)))
     .filter(Boolean));
   (publicaciones || []).forEach(pub => {
-    if (!pub || pub.listed === false) return;
+    if (!pub || pub.listed === false || pub.type === 'final_feliz') return;
     const slug = slugSeguro(pub.slug);
     if (!slug) return;
     lapidas.delete(slug);
@@ -413,11 +414,13 @@ async function recolectarRetiradas(api) {
   if (!res || res.status !== 'success') {
     throw new Error((res && (res.error || res.detail)) || 'El canal no devolvió retiradas');
   }
-  return (res.data || []).map(r => ({
-    slug: r && r.slug,
-    tipo: r && r.tipo,
-    retiradoEn: r && (r.retiradoEn || r.retirado_en)
-  }));
+  return (res.data || [])
+    .filter(r => !(r && r.tipo === 'final_feliz'))
+    .map(r => ({
+      slug: r && r.slug,
+      tipo: r && r.tipo,
+      retiradoEn: r && (r.retiradoEn || r.retirado_en)
+    }));
 }
 
 async function recolectar(api, fallos) {
@@ -437,7 +440,7 @@ async function recolectar(api, fallos) {
 
   const detalle = [];
   for (const item of lista) {
-    if (item.listed === false || !slugSeguro(item.slug)) continue;
+    if (item.type === 'final_feliz' || item.listed === false || !slugSeguro(item.slug)) continue;
     try {
       const res = await json(api + (api.indexOf('?') === -1 ? '?' : '&') +
         'endpoint=publicacion&slug=' + encodeURIComponent(item.slug) + '&nocache=1');

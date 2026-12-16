@@ -46,7 +46,12 @@
       sub: 'Salud de las notificaciones: tokens activos por rol y últimos envíos. Es solo lectura y no muestra tokens.'
     };
     this._cabeceraConBloques(el, head, { kpis: 4, paneles: 2, filas: 6 });
-    const res = await API.getPushEstado();
+    let res;
+    try { res = await API.getPushEstado(); } catch (err) {
+      el.innerHTML = this._emptyState('Avisos push no disponibles', 'El backend de push no está desplegado en este entorno.', 'Reintentar', 'loadPage', 'push');
+      this.injectIcons();
+      return;
+    }
     const d = (res && res.data) || res || {};
     const r = d.resumen || {};
     const roles = Array.isArray(d.tokens_por_rol) ? d.tokens_por_rol : [];

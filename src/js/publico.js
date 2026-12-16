@@ -18,7 +18,8 @@ const SECCIONES = [
   { slug: 'animales', tipo: 'animal', etiqueta: 'Animales', uno: 'animal', varios: 'animales', lead: 'Animales en adopción y en acogida, con su ficha completa.' },
   { slug: 'grupos', tipo: 'animal_grupo', etiqueta: 'Grupos', uno: 'grupo', varios: 'grupos', lead: 'Camadas y parejas que se adoptan juntas.' },
   { slug: 'eventos', tipo: 'evento', etiqueta: 'Eventos', uno: 'evento', varios: 'eventos', lead: 'Jornadas y citas de la asociación, ordenadas por su fecha.' },
-  { slug: 'historias', tipo: 'historia', etiqueta: 'Historias', uno: 'historia', varios: 'historias', lead: 'Casos, finales felices y novedades de la asociación.' },
+  { slug: 'recuerdos', tipo: 'recuerdo', etiqueta: 'Recuerdos', uno: 'recuerdo', varios: 'recuerdos', lead: 'Historias y recuerdos de la asociación.' },
+  { slug: 'finales-felices', tipo: 'final_feliz', etiqueta: 'Finales felices', uno: 'final feliz', varios: 'finales felices', lead: 'Animales que encontraron su hogar.' },
   // «Me gusta» no consulta el canal: lista lo guardado en este navegador.
   { slug: 'favoritos', tipo: 'favorito', etiqueta: 'Me gusta', uno: 'guardado', varios: 'guardados', lead: 'Las fichas que has marcado con «Me gusta», guardadas en este navegador.' }
 ];
@@ -125,13 +126,15 @@ const Publico = {
       try { slug = decodeURIComponent(slug); } catch (e) {}
       return { vista: 'detalle', slug: slug };
     }
-    const seccion = SECCIONES.filter((s) => s.slug === h.split('/')[0])[0];
+    const clave = h.split('/')[0] === 'historias' ? 'recuerdos' : h.split('/')[0];
+    const seccion = SECCIONES.filter((s) => s.slug === clave)[0];
     return { vista: 'lista', slug: '', tipo: (seccion || SECCION_POR_DEFECTO).tipo };
   },
 
   /** Sección activa (objeto de `SECCIONES`) según `params.type`. */
   seccionActiva() {
-    return SECCIONES.filter((s) => s.tipo === this.params.type)[0] || SECCION_POR_DEFECTO;
+    const tipo = this.params.type === 'historia' ? 'recuerdo' : this.params.type;
+    return SECCIONES.filter((s) => s.tipo === tipo)[0] || SECCION_POR_DEFECTO;
   },
 
   /** Pestañas de sección: enlaces reales, así cada página tiene su URL. */
@@ -160,7 +163,7 @@ const Publico = {
     const cover = (pub && pub.coverImage && pub.coverImage.src) || (pub && pub.image) || '';
     return {
       title: seo.metaTitle || (pub && pub.title) || 'Publicaciones · Grupo Nebak',
-      description: seo.metaDescription || (pub && pub.excerpt) || 'Animales en adopción, acogidas, eventos e historias de Grupo Nebak.',
+      description: seo.metaDescription || (pub && pub.excerpt) || 'Animales en adopción, acogidas, eventos y recuerdos de Grupo Nebak.',
       // `url` es la ruta relativa del visor, no una URL absoluta: nunca sirve
       // como canonical/og:url (con base GitHub Pages el backend manda "").
       canonical: seo.canonical || (pub && pub.canonical) || '',
@@ -224,7 +227,7 @@ const Publico = {
     const cover = this.urlSegura((pub.coverImage && pub.coverImage.src) || pub.image);
     const base = {
       '@context': 'https://schema.org',
-      '@type': pub.type === 'evento' ? 'Event' : (pub.type === 'historia' ? 'BlogPosting' : 'Article'),
+      '@type': pub.type === 'evento' ? 'Event' : ((pub.type === 'historia' || pub.type === 'recuerdo') ? 'BlogPosting' : 'Article'),
       name: pub.title || '',
       headline: pub.title || '',
       description: pub.excerpt || (pub.seo && pub.seo.metaDescription) || '',
@@ -281,8 +284,10 @@ const Publico = {
     const r = this.rutaDesdeHash(typeof location !== 'undefined' ? location.hash : '');
     if (r.vista === 'detalle') { this.cargarDetalle(r.slug); return; }
     if (r.tipo && r.tipo !== this.params.type) {
-      this.params.type = r.tipo;
-      this.params.page = 1;
+      // Al cambiar de sección se limpian los filtros de la anterior: la galería
+      // de finales felices no tiene barra de filtros y no debe heredar filtros
+      // ocultos (por ejemplo, una categoría que esos registros no tienen).
+      this.params = { type: r.tipo, category: '', species: '', q: '', desde: '', sort: '', page: 1, pageSize: 12 };
     }
     this.cargarLista();
   },
@@ -533,6 +538,7 @@ const Publico = {
     const pag = this.paginacion || { page: 1, totalPages: 1 };
     const seccion = this.seccionActiva();
     const esFavoritos = this.params.type === 'favorito';
+    const esFinales = this.params.type === 'final_feliz';
     const opciones = (lista, actual) => (lista || []).map(v => `<option value="${this.esc(v)}" ${actual === v ? 'selected' : ''}>${this.esc(this._etiquetaFiltro(v))}</option>`).join('');
 
     const hayFiltros = !!(this.params.q || this.params.category || this.params.species || this.params.desde);
@@ -550,7 +556,7 @@ const Publico = {
         <p class="pub-lead">${this.esc(seccion.lead)}</p>
       </section>
       ${this._tabs()}
-      ${esFavoritos ? '' : `<form class="pub-toolbar" data-pub-search role="search">
+      ${(esFavoritos || esFinales) ? '' : `<form class="pub-toolbar" data-pub-search role="search">
         <div class="pub-field" style="flex:2 1 240px">
           <label for="pub-q">Buscar</label>
           <input id="pub-q" type="search" name="q" value="${this.esc(this.params.q)}" placeholder="Título, texto, etiqueta...">
@@ -590,7 +596,7 @@ const Publico = {
         </div>
       </form>`}
       <p class="pub-count">${total} ${total === 1 ? this.esc(seccion.uno) : this.esc(seccion.varios)}</p>
-      <div class="pub-grid">${tarjetas}</div>
+      <div class="pub-grid${esFinales ? ' pub-grid--finales' : ''}">${tarjetas}</div>
       ${pag.totalPages > 1 ? `<nav class="pub-pager" aria-label="Paginación">
         <button type="button" class="pub-btn pub-btn--ghost" data-pub-page="${pag.page - 1}" ${pag.page <= 1 ? 'disabled' : ''}>Anterior</button>
         <span>Página ${pag.page} de ${pag.totalPages}</span>
@@ -601,7 +607,7 @@ const Publico = {
   },
 
   _etiquetaFiltro(valor) {
-    const m = { animal: 'Animales', animal_grupo: 'Grupos', evento: 'Eventos', historia: 'Historias', gato: 'Gatos', perro: 'Perros', otros: 'Otros' };
+    const m = { animal: 'Animales', animal_grupo: 'Grupos', evento: 'Eventos', historia: 'Recuerdos', recuerdo: 'Recuerdos', final_feliz: 'Finales felices', gato: 'Gatos', perro: 'Perros', otros: 'Otros' };
     return m[valor] || valor;
   },
 
@@ -663,9 +669,25 @@ const Publico = {
     return inicio + (inicio && fin ? '–' : '') + fin;
   },
 
+  _portadaTarjeta(p) {
+    return {
+      img: this.urlSegura((p.coverImage && p.coverImage.src) || p.image),
+      alt: (p.coverImage && p.coverImage.alt) || p.title || ''
+    };
+  },
+
+  /** Tarjeta de la galería de finales felices: foto cuadrada y nombre, sin enlace ni favorito. */
+  _cardFinalFeliz(p) {
+    const { img, alt } = this._portadaTarjeta(p);
+    return `<figure class="pub-final">
+      <div class="pub-final-media">${img ? `<img src="${this.esc(img)}" alt="${this.esc(alt)}" loading="lazy">` : '<span>Sin imagen</span>'}</div>
+      <figcaption>${this.esc(p.title || '')}</figcaption>
+    </figure>`;
+  },
+
   _card(p, opciones) {
-    const img = this.urlSegura((p.coverImage && p.coverImage.src) || p.image);
-    const alt = (p.coverImage && p.coverImage.alt) || p.title || '';
+    if (p && p.type === 'final_feliz') return this._cardFinalFeliz(p);
+    const { img, alt } = this._portadaTarjeta(p);
     const esGrupo = !!(p && (p.isGroup || p.type === 'animal_grupo'));
     const g = p.group || (esGrupo ? p.animal : null) || {};
     const animal = esGrupo
@@ -689,7 +711,7 @@ const Publico = {
         ${meta ? `<p class="pub-card-meta">${this.esc(meta)}</p>` : ''}
         <h2>${this.esc(p.title)}</h2>
         ${p.excerpt ? `<p class="pub-card-excerpt">${this.esc(p.excerpt)}</p>` : ''}
-        <span class="pub-card-link">Ver ficha →</span>
+        <span class="pub-card-link">${p.type === 'recuerdo' || p.type === 'historia' ? 'Leer recuerdo →' : 'Ver ficha →'}</span>
       </div>
     </a>`;
     if (!opciones || !opciones.quitar) return tarjeta;
@@ -770,6 +792,7 @@ const Publico = {
    */
   htmlDetalle(p) {
     p = p || {};
+    if (p.type === 'historia') p = Object.assign({}, p, { type: 'recuerdo' });
     // La vuelta lleva a la sección de la ficha, no siempre a Animales.
     const seccionPub = SECCIONES.filter((s) => s.tipo === p.type)[0] || SECCION_POR_DEFECTO;
     const enlaceLista = '#/' + seccionPub.slug;
