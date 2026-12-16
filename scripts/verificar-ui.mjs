@@ -9,6 +9,8 @@
  * Termina con código 1 si algo incumple los presupuestos.
  */
 import { chromium } from 'playwright';
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
 
 const BASE = String(process.env.PROD_URL || 'http://127.0.0.1:8080/').replace(/\/+$/, '/');
 const EMAIL_ADMIN = process.env.GN_TUT_EMAIL_ADMIN || '';
@@ -33,9 +35,10 @@ const fallo = (msg) => { fallos.push(msg); console.log('  ✗ ' + msg); };
 const ok = (msg) => console.log('  ✓ ' + msg);
 
 async function entrar(browser, email, viewport = { width: 1440, height: 900 }, statePath = '') {
+  const tieneEstado = !!(statePath && existsSync(statePath));
   const contexto = await browser.newContext({
     viewport, locale: 'es-ES', serviceWorkers: 'block',
-    ...(statePath ? { storageState: statePath } : {})
+    ...(tieneEstado ? { storageState: statePath } : {})
   });
   const pagina = await contexto.newPage();
   const errores = [];
@@ -57,6 +60,12 @@ async function entrar(browser, email, viewport = { width: 1440, height: 900 }, s
     () => typeof Dashboard !== 'undefined' && Dashboard._profileResolved === true,
     null, { timeout: 60000 }
   );
+  if (statePath && !tieneEstado) {
+    try {
+      mkdirSync(path.dirname(statePath), { recursive: true });
+      await contexto.storageState({ path: statePath });
+    } catch (e) {}
+  }
   return { contexto, pagina, errores };
 }
 
