@@ -83,6 +83,7 @@ tests/*
 !tests/firma-redirect.test.js
 !tests/voluntarios-navegacion.test.js
 !tests/voluntarios-formacion.test.js
+!tests/voluntarios-reparacion.test.js
 !tests/fichas-vuelta-filtro.test.js
 !tests/voluntarios-ficha-tabs.test.js
 # Sync: se ejecutan en CI. `sync-version` prueba el módulo real SyncComun.gs.

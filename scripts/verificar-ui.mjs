@@ -22,7 +22,7 @@ const MIN_TOQUE = 24; // WCAG 2.2 (2.5.8): ningún control por debajo de 24×24 
 const MIN_TEXTO = 11; // Escala tipográfica del panel.
 const RUTAS = [
   'dashboard', 'encuestas', 'animales', 'acogidas', 'adopciones', 'socios',
-  'voluntarios', 'blacklist', 'reportes', 'actividad', 'donaciones', 'almacen', 'web'
+  'voluntarios', 'blacklist', 'reportes', 'actividad', 'donaciones', 'almacen', 'web', 'push'
 ];
 const ANCHOS = [
   { nombre: 'escritorio', width: 1440, height: 900 },

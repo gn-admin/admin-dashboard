@@ -567,6 +567,40 @@ describe('push · recordatorios y prueba', () => {
     assert.equal(envios[0].url, BASE + '/#socios-solicitudes');
     assert.equal(envios[0].tag, 'gn-socio-solicitud');
   });
+
+  it('prueba por plantilla: cada aviso usa su texto, ruta y tag, y exige email', () => {
+    const { ctx, envios } = entorno();
+    const casos = [
+      ['recordatorio', 'Hoy: Revisar una ficha', 'dashboard', 'gn-rec-prueba', ['admin', 'coordinador']],
+      ['encuesta', 'Nueva solicitud · Pre-adopción gatos', 'encuestas-gatos', 'gn-encuesta-prueba', null],
+      ['socio', 'Nueva solicitud de socio', 'socios-solicitudes', 'gn-socio-solicitud', ['admin', 'coordinador']],
+      ['animal', 'Urgente · Animal de prueba', 'animales', 'gn-animal-urgente', ['admin', 'coordinador', 'voluntario']],
+      ['adopcion', 'Adopción · Fase de prueba', 'adopciones-activas', 'gn-adopcion-fase-fase-de-prueba', ['admin', 'coordinador']],
+      ['acogida', 'Acogida · Fase de prueba', 'acogidas-activas', 'gn-acogida-fase-fase-de-prueba', ['admin', 'coordinador']],
+      ['nuevo-caso-adopcion', 'Nuevo caso · Adopción', 'adopciones-activas', 'gn-adopcion-nuevo', ['admin', 'coordinador']],
+      ['nuevo-caso-acogida', 'Nuevo caso · Acogida', 'acogidas-activas', 'gn-acogida-nuevo', ['admin', 'coordinador']],
+      ['contrato-firmado', 'Contrato · Firmado', 'adopciones-activas', 'gn-contrato-firmado', ['admin', 'coordinador']],
+      ['contrato-devuelto', 'Contrato · Devuelto', 'adopciones-activas', 'gn-contrato-devuelto', ['admin', 'coordinador']],
+      ['evento', 'Mañana: Evento de prueba', 'voluntarios-eventos', 'gn-evento-prueba', ['admin', 'coordinador']]
+    ];
+    casos.forEach(([tipo, titulo, ruta, tag, roles]) => {
+      envios.length = 0;
+      const res = ctx.enviarPushPruebaPlantilla(tipo, 'admin@example.test');
+      assert.equal(res.enviados, 1, tipo);
+      assert.equal(envios.length, 1, tipo);
+      const e = envios[0];
+      assert.equal(e.titulo, titulo, tipo);
+      assert.equal(e.url, BASE + '/#' + ruta, tipo);
+      assert.equal(e.tag, tag, tipo);
+      assert.deepEqual(e.roles, roles, tipo);
+      assert.equal(ctx.PUSH_SOLO_EMAIL_PRUEBA, '', 'la restricción de email se limpia tras ' + tipo);
+    });
+
+    assert.match(ctx.enviarPushPruebaPlantilla('recordatorio', '').error, /email/i);
+    assert.match(ctx.enviarPushPruebaPlantilla('', 'admin@example.test').error, /Plantilla no reconocida/i);
+    assert.match(ctx.enviarPushPruebaPlantilla('otra', 'admin@example.test').error, /Plantilla no reconocida/i);
+    assert.equal(ctx.PUSH_SOLO_EMAIL_PRUEBA, '');
+  });
 });
 
 describe('push · nuevos casos', () => {
@@ -918,6 +952,26 @@ describe('push · log, tiempo y limpieza de tokens', () => {
     assert.equal(typeof row[10], 'number');
     assert.equal(row[11], '');
     assert.ok(!JSON.stringify(row).includes('tok_admin'));
+  });
+
+  it('prueba por plantilla con email: envía solo al token activo de ese email y limpia el filtro', () => {
+    const fcm = fcmFake({});
+    const { ctx } = entornoPush([
+      fila('tok_admin', 'admin', '2026-12-01 10:00:00'),
+      ['tok_otro', 'uid-otro', 'otra@example.test', 'admin', 'UA', '2026-12-01 10:00:00', '2026-12-01 10:00:00', true]
+    ], fcm);
+    const res = ctx.enviarPushPruebaPlantilla('contrato-firmado', 'tok_admin@example.test');
+    assert.equal(res.enviados, 1);
+    assert.equal(res.total, 1);
+    assert.deepEqual(fcm.llamadas.map((l) => l.token), ['tok_admin']);
+    assert.equal(ctx.PUSH_SOLO_EMAIL_PRUEBA, '');
+
+    fcm.llamadas.length = 0;
+    const sinDestino = ctx.enviarPushPruebaPlantilla('socio', 'nadie@example.test');
+    assert.equal(sinDestino.enviados, 0);
+    assert.equal(sinDestino.total, 0);
+    assert.equal(fcm.llamadas.length, 0);
+    assert.equal(ctx.PUSH_SOLO_EMAIL_PRUEBA, '');
   });
 
   it('fallos FCM: registra error sin token, elimina 404 y no toca los demás', () => {
