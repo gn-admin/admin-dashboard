@@ -3171,8 +3171,8 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
    navegador lo pinta como un cuadro enorme. Se restaura el aspecto nativo
    (la diana de 44px la aporta el <label>, que envuelve el control). */
 .form-group input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   padding: 0;
   border: none;
@@ -11742,6 +11742,11 @@ body.web-picker-abierto { overflow: hidden; }
 @media (min-width: 1024px) {
   .web-table-card,
   .web-table-card .card-body-flush { overflow: visible; }
+  /* Las acciones pueden ocupar dos líneas (aviso 410 + Restaurar) sin
+     empujar la tabla fuera de la tarjeta. */
+  .web-tabla td.table-actions { white-space: normal; }
+  .web-tabla td.table-actions .web-sub { display: block; white-space: normal; }
+  .web-tabla td.table-actions .btn { white-space: nowrap; }
 }
 
 /* En tarjetas la tabla no conserva anchos de columna de escritorio. */
@@ -17611,6 +17616,7 @@ html[data-theme="dark"] .web-tab-label { color: #a7b8ad !important; }
 .web-media-tecnico > summary {
   cursor: pointer; font-size: var(--text-xs, 0.75rem); font-weight: 600;
   color: var(--primary-text, #0f6b3f);
+  min-height: 32px; padding: 5px 0;
 }
 .web-opciones-basicas .form-group:first-of-type { margin-top: 10px; }
 

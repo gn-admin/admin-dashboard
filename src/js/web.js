@@ -1037,6 +1037,9 @@ const Web = {
     if (!form) return out;
     form.querySelectorAll('input,select,textarea').forEach((el) => {
       if (!el.id || el.type === 'file') return;
+      // Los campos "pegar URL" de las tarjetas de media son transitorios: se
+      // vacían al añadir el archivo y no forman parte de lo que se guarda.
+      if (/-url-add$/.test(el.id)) return;
       out[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : String(el.value || '');
     });
     return out;
@@ -3578,8 +3581,8 @@ const Web = {
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Animal'), html);
-    this._initBorradorFormulario();
     this._pintarMediaFormulario('web');
+    this._initBorradorFormulario();
   },
 
   _leerFormAnimal() {
@@ -5936,8 +5939,8 @@ const Web = {
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((esEvento ? 'Evento web' : 'Recuerdo web') + (datos.id ? '' : ' · nuevo'), html);
-    this._initBorradorFormulario();
     this._pintarMediaFormulario('we');
+    this._initBorradorFormulario();
     this._initResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
   },
 
@@ -5972,8 +5975,8 @@ const Web = {
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-outline-green" name="accion" value="borrador">Guardar borrador</button><button type="submit" class="btn btn-primary" name="accion" value="publicado">Publicar</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Final feliz' + (datos.id ? '' : ' · nuevo'), html);
-    this._initBorradorFormulario();
     this._pintarMediaFormulario('we');
+    this._initBorradorFormulario();
     if (origen === 'animal') this._cargarAnimalesFinalFeliz();
   },
 
@@ -6482,8 +6485,8 @@ const Web = {
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">Guardar publicación</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Publicación web · ' + (origen.nombre || 'Grupo'), html);
-    this._initBorradorFormulario();
     this._pintarMediaFormulario('wg');
+    this._initBorradorFormulario();
   },
 
   _leerFormGrupo() {
