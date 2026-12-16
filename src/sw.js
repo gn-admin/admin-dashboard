@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v940';
+const CACHE_NAME = 'gn-encuestas-v941';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -67,6 +67,7 @@ function opcionesNotificacion(data) {
     badge: urlIconoPush('assets/icons/badge-96.png'),
     tag: data.tag || 'gn-push',
     timestamp: Date.now(),
+    actions: [{ action: 'abrir', title: 'Abrir' }],
     data: { url: data.url || './' }
   };
 }
