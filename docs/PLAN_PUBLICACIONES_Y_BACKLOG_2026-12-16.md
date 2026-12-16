@@ -1,84 +1,231 @@
 # Plan unificado — Publicaciones web y backlog UI/UX
 
 > Documento vivo · 2026-12-16 · Rama `main` · Caché actual `gn-encuestas-v940`
-> Sustituye como hoja de ruta al §8 de `docs/PLAN_UI_UX_2026-12-15.md`, que queda cerrado.
+> Este documento une el **plan de publicaciones** (Recuerdos, Eventos y Finales felices) con el **backlog UI/UX** que quedó fuera de `docs/PLAN_UI_UX_2026-12-15.md`.
 > No contiene secretos ni IDs de hojas; el repo es público.
 
-## 1. Objetivo y alcance
+## 1. Alcance y estado
 
-Unificar en un solo plan dos líneas de trabajo:
+1. **Plan de publicaciones — propuesto, sin implementar.** Reorganiza el gestor y el canal público para separar **Eventos**, **Recuerdos** y **Finales felices** como tipos de publicación reales, con formularios específicos y SEO automático.
+2. **Backlog UI/UX — B1 y B2 hechos en local; B3–B5 pendientes.** Detalle en la sección 5.
+3. El plan `docs/PLAN_UI_UX_2026-12-15.md` está terminado; su §8 apunta a este documento.
 
-1. **Plan de publicaciones web:** potenciar tres tipos de contenido público: **Recuerdos**, **Eventos** y **Final feliz**.
-2. **Backlog UI/UX:** mejoras que quedaron fuera del plan UI/UX del 15/12/2026, ordenadas por riesgo e impacto.
-
-Regla común: cada fase se hace en local con pruebas, se despliega solo con autorización y se documenta en `memory.md`. No se toca el proyecto externo `C:\Users\JonEg\Documents\proyectos\main` desde este repositorio.
+Reglas de trabajo: cada fase se hace en local con pruebas, se despliega solo con autorización y se documenta en `memory.md`. No se toca el proyecto externo `C:\Users\JonEg\Documents\proyectos\main` desde este repositorio.
 
 ## 2. Límites que condicionan el plan
 
 - **Google Apps Script (GAS):** 6 minutos por ejecución y cuotas diarias; sin WebSocket; cada lectura o escritura extra cuesta tiempo. No usar polling para vigilar GitHub Actions. Los `.gs` se suben a mano a Apps Script y necesitan una versión nueva del Web App.
-- **GitHub Pages/Actions:** el panel es estático. El deploy se lanza con `workflow_dispatch` y dedupe en caché; el fin del workflow no vuelve al backend sin webhook o endpoint nuevo. El cron de 30 min no es puntual. Cada cambio de JS/CSS sube `CACHE_NAME` en `src/sw.js`.
-- **Canal público:** la fuente de verdad es la hoja `WebPublicaciones`; el payload viaja por JSONP/GET con whitelist estricta. `ficha` es aditivo, límite 45.000 caracteres, solo en detalle/preview. Los estados `borrador` y `oculto` no salen; `retirado` responde 410 lógico y deja lápida.
+- **GitHub Pages/Actions:** el panel es estático; el deploy se lanza con `workflow_dispatch` y dedupe en caché. El fin del workflow no vuelve al backend sin webhook o endpoint nuevo. El cron de 30 min no es puntual. Cada cambio de JS/CSS sube `CACHE_NAME` en `src/sw.js`.
+- **Canal público:** la fuente de verdad es la hoja `WebPublicaciones`; el payload viaja por JSONP/GET con whitelist estricta. `ficha` es aditivo, límite 45.000 caracteres, solo en detalle/preview. `borrador` y `oculto` no salen; `retirado` responde 410 lógico y deja lápida.
+- **Prerender:** genera una página HTML y una entrada de sitemap por publicación. Los **finales felices no deben tener ficha propia** ni entrada en sitemap ni lápida.
 - **FCM:** entrega best-effort; un fallo de aviso nunca debe bloquear guardados ni subidas.
-- **Datos:** sin migraciones ni limpiezas automáticas sin copia previa. No se publican datos personales de adoptantes ni fichas de animales `fallecido` como tipo `animal`.
+- **Datos y privacidad:** sin migraciones ni limpiezas automáticas sin copia previa. No publicar datos personales de adoptantes ni fichas de animales `fallecido` como tipo `animal`.
 - **Repo público:** `.env`, `src/js/config.js`, `apps-script/Config.gs` y el resto de `apps-script/*` quedan fuera de git. Los `.gs` locales no viajan al clonar en otro equipo.
 
-## 3. Estado de partida
+---
 
-- El plan `docs/PLAN_UI_UX_2026-12-15.md` está terminado: todas sus fases figuran como ✅.
-- **Backlog UI/UX ya ejecutado en local (sin desplegar):** fases B1 y B2 (avisos push de documento de voluntariado pendiente y de fallo al lanzar deploy web). Probado con `node --test tests/push-backend.test.js tests/push-panel.test.js tests/voluntarios-reparacion.test.js` → 61/61.
-- **Plan de publicaciones:** el canal ya soporta `animal`, `animal_grupo`, `evento` e `historia`; el visor ya tiene secciones Animales, Grupos, Eventos e Historias y la sección Historias habla de «casos, finales felices y novedades». No existe todavía una categoría canónica específica de Recuerdos ni de Final feliz.
+## 3. Plan de publicaciones (propuesta)
 
-## 4. Fases del plan de publicaciones
+### 3.1 Diagnóstico actual
 
-### Fase P1 — Categorías y alta guiada (bajo riesgo / alto impacto)
+- El gestor mezcla Eventos e Historias en una sola pestaña y en un único modal.
+- El modal de evento tiene demasiados campos y secciones plegadas: fecha/hora, sesiones, ubicación, organizador, inscripción, galería, vídeos, documentos, iconos, CTA, etiquetas, presentación de ficha y SEO.
+- El tipo `historia` se usa para cosas distintas. La web externa intenta separar finales, eventos y recuerdos por texto de categoría o título; eso no es fiable.
+- Finales felices no existe como publicación: se deriva de historias o animales adoptados.
+- El backend exige portada, slug, categoría, contenido y meta descripción a todos los tipos. Un final feliz de foto + nombre no encaja en esas reglas.
+- El prerender genera una ficha HTML y una entrada de sitemap para cada publicación. Un final feliz no debe tener ficha propia.
+- Grupos es un tipo real y no debe desaparecer, aunque no esté en la lista de cuatro tipos pedidos.
 
-Objetivo: publicar **Recuerdos** y **Final feliz** sin tocar el esquema de datos ni romper el contrato público. Se reutiliza el tipo `historia` con categorías canónicas; **Eventos** sigue usando el tipo `evento`.
+### 3.2 Tipos de publicación propuestos
 
-- [ ] Añadir `Recuerdos` y `Final feliz` a `CATEGORIAS_PUBLICAS` en `src/js/web.js` y a la normalización de `webCategoriaCanonica` en `apps-script/WebPublicaciones.gs` (aceptar variantes con mayúsculas, guiones o sin tildes).
-- [ ] En el gestor web, ofrecer acciones rápidas «Nuevo recuerdo» y «Nuevo final feliz» que abran el formulario actual con `tipo: 'historia'`, la categoría prefijada y la plantilla `ficha` tipo `historia`; «Nuevo evento» mantiene `tipo: 'evento'`.
-- [ ] Mantener la portada opcional en historias y el CTA sin datos personales; no publicar un animal `fallecido` como ficha de animal: para Recuerdos se usa la publicación de tipo historia.
-- [ ] Pruebas: canonicalización de categorías en backend, opciones del formulario y acción rápida en frontend, y actualización de pruebas de categorías existentes. Subir `CACHE_NAME` si cambia JS.
-- **Archivos:** `src/js/web.js`, `apps-script/WebPublicaciones.gs`, `src/sw.js`, `tests/web-*.test.js`, `memory.md`.
-- **Criterio de salida:** se crean borradores de Recuerdos/Eventos/Final feliz, se publican y el canal devuelve la categoría canónica; sin columnas nuevas.
+| Tipo | Uso | Campos principales |
+|---|---|---|
+| `animal` | Fichas de animales | Se mantiene como está |
+| `animal_grupo` | Grupos | Se conserva; pasa a vista o pestaña secundaria dentro de Animales |
+| `evento` | Eventos públicos | Título, fecha/hora, descripción corta, descripción larga, portada; galería y vídeos opcionales |
+| `recuerdo` | Historias y recuerdos | Título, descripción larga, portada; galería y vídeos opcionales |
+| `final_feliz` | Galería de finales felices | Nombre del animal + foto |
+| `voluntario_evento` | Convocatorias internas | Se conserva como está |
 
-### Fase P2 — Plantillas de contenido y presentación (riesgo medio)
+- Las filas antiguas `historia` se tratan como `recuerdo` para no perder datos. **No se convierten automáticamente en finales felices.**
+- `animal_grupo` y `voluntario_evento` se conservan.
 
-Objetivo: que cada línea tenga una plantilla clara y un resultado visual coherente, reutilizando `ficha` y el compositor actual.
+### 3.3 Navegación del gestor
 
-- [ ] Definir valores por defecto de `ficha` por categoría: bloques de datos/etiquetas/contenido/galería/videos/fichaAnimal/CTA, orden recomendado y tiempo de lectura.
-- [ ] Para **Recuerdos**: sin CTA de adopción; texto de despedida/recuerdo, galería y datos del animal si procede.
-- [ ] Para **Final feliz**: relato de adopción, foto/portada y CTA a la web o a la ficha pública del animal si existe.
-- [ ] Para **Eventos**: revisar que el formulario actual y la plantilla cubren título, fecha, horario, lugar, portada e inscripción; no duplicar campos de evento si ya existen.
-- [ ] Validar en backend `webNormalizarFicha` (45.000 caracteres, whitelist) y en visor/prerender; sin cambios en listados ni en payload de `fields=card`.
-- **Archivos:** `src/js/web.js`, `src/js/publico.js`, `scripts/prerender-publico.js`, `apps-script/WebPublicaciones.gs`, fixtures/pruebas de prerender.
-- **Criterio de salida:** HTML estático de una ficha de cada línea sin errores, con bloques en el orden pedido y sin `ficha` en el listado.
+Pestañas principales, en este orden:
 
-### Fase P3 — Enlace editorial con animales y adopciones (riesgo medio)
+1. **Animales** — segmento «Fichas / Grupos».
+2. **Eventos**.
+3. **Recuerdos**.
+4. **Finales felices**.
 
-Objetivo: enlazar un Recuerdo o un Final feliz con el animal o caso real sin publicar datos privados.
+Cada pestaña tiene su propia acción principal:
 
-- [ ] Añadir una relación opcional y manual (por ejemplo en `ficha` o en el JSON de la publicación) al animal público; nunca enlazar a datos de personas.
-- [ ] Mostrar el enlace solo si el animal ya está publicado o se permite su ficha; si se retira, la historia sigue funcionando sin enlace roto.
-- [ ] No generar publicaciones automáticas desde adopciones cerradas: el equipo cura y publica; se evita ruido y riesgo de privacidad.
-- **Riesgo:** medio; requiere contrato con `main` y pruebas de retirada/oculto. No empezar hasta cerrar P1 y P2.
+- Animales → «Publicar animal» o «Publicar grupo».
+- Eventos → «Nuevo evento».
+- Recuerdos → «Nuevo recuerdo».
+- Finales felices → «Nuevo final feliz».
 
-### Fase P4 — Prerender, SEO y contrato con la web externa `main` (riesgo medio, coordinado)
+Desaparece el selector oculto de tipo dentro de «Más opciones». Cada formulario es específico y no una plantilla única con campos escondidos.
 
-Objetivo: que la web pública externa muestre Recuerdos y Final feliz como contenido real y posicionable.
+### 3.4 Formularios simplificados
 
-- [ ] Actualizar el contrato de entrega para `main` (secciones, categorías, `ficha` opcional, canonical, `BlogPosting`/Article, OG y sitemap).
-- [ ] Ejecutar `npm run prerender` y revisar páginas estáticas, `sitemap.xml` y `robots.txt`; el deploy debe bloquear si falla.
-- [ ] Si `main` necesita URLs propias (`/recuerdos/`, `/finales-felices/`), valorar un tipo nuevo `recuerdo`/`final_feliz` solo entonces: obliga a tocar `WEB_TIPOS`, visor, taxonomías, carpetas de Drive, prerender y contrato. No hacerlo por defecto.
-- **Límite:** no tocar el proyecto `main` desde aquí; entregar contrato y pruebas al equipo externo.
+#### Evento
 
-### Fase P5 — QA y publicación controlada (bajo riesgo)
+- **Básico, siempre visible:** título obligatorio; fecha de inicio obligatoria, fecha de fin, todo el día y horas; descripción corta obligatoria (máximo 160 caracteres); descripción larga obligatoria con el editor visual; portada obligatoria con subida y recorte cuadrado; lugar principal opcional como un único campo; estado de publicación (borrador o publicado).
+- **Avanzado, plegado por defecto:** multimedia (galería y vídeos); logística e inscripción (dirección, ciudad, URL online, organizador, contacto, público, modalidad, inscripción y sesiones); SEO y dirección web (slug, meta title, meta description y opciones de indexación); opciones (etiquetas y CTA).
 
-- [ ] Crear borradores `ZZ TEST` de Recuerdos, Evento y Final feliz.
-- [ ] Publicar, ocultar, volver a publicar y retirar; verificar canal, página estática, sitemap y 410 lógico.
-- [ ] Limpiar los datos de prueba y revisar que no queden restos en `WebPublicaciones`.
-- [ ] Ejecutar `npm test`, `npm run auditar:local` y, con permiso, `npm run auditar:ui` contra producción.
+#### Recuerdo
 
-## 5. Fases del backlog UI/UX
+- **Básico:** título obligatorio; descripción larga obligatoria; portada opcional pero visible y destacada (propuesta); estado de publicación.
+- **Avanzado:** galería y vídeos; SEO y dirección web; etiquetas y CTA.
+- No hay campo de descripción corta. Para listados y SEO se obtiene un extracto automático de la descripción larga, limpio de HTML y limitado a 160 caracteres.
+
+#### Final feliz
+
+Formulario mínimo, sin secciones avanzadas:
+
+- Elegir «Animal adoptado» o «Subir a mano».
+- En «Animal adoptado»: buscador de animales con estado adoptado; al elegir uno se rellenan nombre y foto.
+- En «Subir a mano»: nombre y foto.
+- Vista previa cuadrada y botón principal «Publicar»; opción secundaria «Guardar borrador».
+
+Reglas:
+
+- Solo se muestran animales adoptados y datos mínimos: nombre, foto y especie.
+- Si el animal no tiene foto, se pide subir una.
+- El nombre y la foto se pueden corregir antes de publicar.
+- Al publicar, el animal interno no se modifica.
+- La foto se guarda en la carpeta `finales-felices`. Si se reutiliza la foto del animal, conviene copiarla para que el final no dependa de cambios futuros en su ficha.
+- No se piden slug, SEO, descripción corta, descripción larga, galería ni vídeos.
+
+#### Campos que se quitan de Evento y Recuerdo
+
+- «Presentación de la ficha».
+- «Archivos y datos extra» e iconos.
+- Atajos de fecha repetidos.
+- El bloque redundante «Se rellena solo»; se sustituye por una línea de resumen del SEO automático.
+- Los datos antiguos que existan en esos campos se conservan en el backend, aunque no se muestren.
+
+### 3.5 SEO automático
+
+Reglas únicas para gestor y backend:
+
+- **Evento:** slug `slug(título)-AAAA-MM-DD` usando la fecha de inicio del evento; meta title = título; meta description = descripción corta; imagen social = portada. Si cambia el título, la descripción corta o la fecha, los campos automáticos se actualizan.
+- **Recuerdo:** slug `slug(título)`; meta title = título; meta description = primeros 160 caracteres de la descripción larga sin HTML; imagen social = portada. Mismas reglas de edición manual y restablecimiento.
+- Si una persona edita el slug, meta title o meta description, ese campo deja de ser automático. Aparece un botón «Restablecer automático».
+- Una publicación ya publicada no cambia de URL sola al cambiar la fecha; el slug se conserva y los cambios quedan en el historial de slugs.
+- Si el slug ya existe, se añade `-2`, `-3`, etc.
+- El backend debe aplicar las mismas reglas cuando falten esos campos, no solo el formulario.
+- El slug de evento usa la fecha local (`startDate`), no una fecha convertida a UTC.
+
+### 3.6 Canal público, visor y web externa
+
+- Añadir `recuerdo` y `final_feliz` a `WEB_TIPOS`.
+- `historias-publicas` puede mantenerse como endpoint compatible, pero el contrato nuevo debe distinguir los tipos. Propuesta: añadir consultas explícitas por tipo o un endpoint de editoriales.
+- `final_feliz` no tiene ficha propia, no tiene URL individual y no entra en `sitemap.xml`.
+- El prerender no debe generar páginas para finales felices ni lápidas de retirada para ellos.
+- En el visor público:
+  - **Eventos:** tarjetas actuales con fecha.
+  - **Recuerdos:** tarjetas con imagen y título.
+  - **Finales felices:** galería de foto cuadrada + nombre, sin enlace, sin botón «Ver ficha» y sin «Me gusta».
+- Los recuerdos pueden mantener la ruta `/historias/<slug>` para no romper enlaces existentes. Los eventos siguen en `/eventos/<slug>`.
+- En la web externa (`main`) hay que cambiar, como entrega separada:
+  - `blog-render-index.js`: usar el tipo explícito y quitar la clasificación por título/categoría.
+  - `publicaciones-api.js`: normalizar los tipos nuevos.
+  - Vista de galería de finales felices y estilos de tarjetas/recuerdos.
+  - Evitar duplicados entre los finales nuevos y los antiguos derivados de historias.
+
+### 3.7 Puntos a corregir antes de implementar
+
+- **Migración de `historia`:** decidir si todas pasan a `recuerdo` o si queda un estado legado de solo lectura. Propuesta: migrarlas a `recuerdo` conservando todos sus campos.
+- **Grupos:** no deben perderse al reorganizar las pestañas; quedan dentro de Animales.
+- **Finales duplicados:** al cortar la fuente antigua de finales, hay que evitar que aparezcan dos veces.
+- **Portada de recuerdo:** propuesta de opcional pero recomendada. Si debe ser obligatoria, es un cambio de una línea en la validación.
+- **Validación por tipo:** el backend actual bloquea publicar sin categoría, slug y meta descripción. Hay que separar las reglas de evento, recuerdo y final feliz.
+- **Resumen y salud del gestor:** los contadores actuales agrupan evento e historia; hay que separar evento, recuerdo y `final_feliz` y no marcar como incompleto un final feliz por no tener SEO.
+- **Multimedia:** al subir una foto antes de guardar, el sistema crea un borrador. Hay que hacerlo visible en el formulario de final feliz para no crear borradores sin avisar.
+- **Retirar u ocultar un final feliz:** debe quitarlo de la galería sin crear una página 410 ni una lápida.
+- **SEO con fechas:** el slug debe usar la fecha local del evento (`startDate`), no una fecha convertida a UTC.
+- **Pruebas y caché:** hacen falta pruebas de validación por tipo, slug automático, SEO automático, galería, prerender sin ficha de final feliz y contadores. Si se toca `web.js` o `publico.js`, hay que subir `CACHE_NAME`.
+
+### 3.8 Decisiones a confirmar antes de empezar
+
+1. Migrar todas las `historia` a `recuerdo`.
+2. Mantener la ruta `/historias/<slug>` para recuerdos.
+3. Dejar la portada de recuerdo como opcional recomendada.
+
+### 3.9 Fases de ejecución del plan de publicaciones
+
+#### Fase P0 — Contrato y decisiones (bajo riesgo)
+
+- [ ] Confirmar las tres decisiones de §3.8.
+- [ ] Fijar contrato de tipos, validación por tipo, reglas SEO y migración `historia → recuerdo`.
+- [ ] Documentar la entrega externa para `main`.
+- **Criterio:** contrato cerrado y sin cambios de código todavía.
+
+#### Fase P1 — Backend y API (riesgo medio / alto impacto)
+
+- [ ] Añadir `recuerdo` y `final_feliz` a `WEB_TIPOS` en `apps-script/WebPublicaciones.gs`.
+- [ ] Separar validación por tipo (evento/recuerdo/final feliz); el final feliz no exige slug, categoría, SEO ni descripción larga.
+- [ ] Añadir carpeta de media `finales-felices` y copiar la foto del animal si se reutiliza.
+- [ ] Migrar `historia → recuerdo` conservando campos; no convertir automáticamente en finales felices.
+- [ ] Adaptar resumen/salud y contadores del gestor; separar `evento`, `recuerdo` y `final_feliz`.
+- [ ] Aplicar las reglas de SEO automático también en backend cuando falten campos.
+- [ ] Pruebas de validación, slug, SEO, migración y contadores.
+- **Despliegue:** subir `.gs` a Apps Script y crear versión nueva; probar con datos `ZZ TEST`.
+
+#### Fase P2 — Gestor web: pestañas, listados y acciones (riesgo medio)
+
+- [ ] Pestañas principales: Animales (segmento Fichas/Grupos), Eventos, Recuerdos, Finales felices.
+- [ ] Acciones principales por pestaña: «Publicar animal/grupo», «Nuevo evento», «Nuevo recuerdo», «Nuevo final feliz».
+- [ ] Listados y contadores separados; no marcar un final feliz como incompleto por falta de SEO.
+- [ ] Conservar Grupos dentro de Animales.
+- [ ] Pruebas de navegación, contadores y acciones; subir `CACHE_NAME`.
+
+#### Fase P3 — Formularios simplificados (riesgo medio / alto impacto)
+
+- [ ] Evento: básico visible y avanzado plegado según §3.4.
+- [ ] Recuerdo: básico y avanzado, sin descripción corta; extracto automático de 160 caracteres.
+- [ ] Final feliz: formulario mínimo con «Animal adoptado» o «Subir a mano», vista previa cuadrada y borrador visible.
+- [ ] Quitar de Evento y Recuerdo los campos indicados, conservando datos antiguos en backend.
+- [ ] Pruebas de validación, borradores y carga de animales adoptados.
+
+#### Fase P4 — SEO automático (riesgo medio)
+
+- [ ] Slug, meta title, meta description e imagen social automáticos en gestor y backend.
+- [ ] Edición manual desactiva el automatismo y muestra «Restablecer automático».
+- [ ] URL publicada estable al cambiar fecha; historial de slugs; sufijos `-2`, `-3`.
+- [ ] Fecha local del evento (`startDate`) en el slug.
+- [ ] Pruebas de slugs únicos, cambios de título/fecha y restablecimiento.
+
+#### Fase P5 — Visor público y prerender (riesgo medio)
+
+- [ ] `recuerdo` mantiene `/historias/<slug>`; `final_feliz` no tiene ficha ni URL individual.
+- [ ] Galería de finales felices (foto cuadrada + nombre, sin enlace, sin botón «Ver ficha», sin «Me gusta»).
+- [ ] Prerender sin páginas ni entradas de sitemap para finales felices; sin lápidas 410 para ellos.
+- [ ] Retirar u ocultar un final feliz lo quita de la galería.
+- [ ] Pruebas y fixtures de prerender; subir `CACHE_NAME` si toca `publico.js`.
+
+#### Fase P6 — Entrega externa para `main` (fuera de este repo)
+
+- [ ] `blog-render-index.js`: usar el tipo explícito y quitar la clasificación por título/categoría.
+- [ ] `publicaciones-api.js`: normalizar los tipos nuevos.
+- [ ] Galería de finales felices y estilos de tarjetas/recuerdos.
+- [ ] Evitar duplicados entre finales nuevos y los antiguos derivados de historias.
+- **Límite:** no tocar `C:\Users\JonEg\Documents\proyectos\main` desde aquí; entregar contrato y pruebas al equipo externo.
+
+#### Fase P7 — QA y cierre (bajo riesgo)
+
+- [ ] QA de escritorio y móvil, accesibilidad, borradores visibles y caché.
+- [ ] Datos `ZZ TEST`: crear evento, recuerdo y final feliz; publicar, ocultar, retirar y limpiar.
+- [ ] Verificar canal, prerender, sitemap y 410 solo donde corresponde.
+- [ ] `npm test`, `npm run auditar:local` y, con permiso, `npm run auditar:ui`.
+- [ ] Documentar en `memory.md` y actualizar este plan.
+
+---
+
+## 4. Backlog UI/UX
 
 ### B1 · Documento de voluntariado pendiente de validar — hecho en local
 
@@ -113,17 +260,20 @@ Añadir `actions` en `sw.js` (por ejemplo «Abrir»); requiere probar en Android
 - Envíos masivos sin control.
 - Limpiezas o migraciones de datos automáticas sin copia.
 
-## 6. Orden de ejecución recomendado
+---
 
-1. **P1 · Publicaciones base:** categorías canónicas y altas guiadas de Recuerdos/Final feliz. Bajo riesgo, alto impacto; primera fase a ejecutar.
-2. **B1/B2 · Desplegar avisos push pendientes:** subir `Push.gs`, `Voluntarios.gs` y `Code.gs` a Apps Script, versión nueva y prueba real con un solo email. Ya está el código local y las pruebas.
-3. **P2 · Plantillas de contenido:** defaults de `ficha` y presentación de las tres líneas.
-4. **P4 · Prerender y contrato `main`:** páginas estáticas, sitemap y entrega externa.
-5. **P3 · Enlace con animal/adopción:** solo si producto lo confirma; mantiene privacidad.
-6. **P5 · QA y publicación controlada.**
-7. **B3–B5 · Backlog restante:** búsqueda global, cupo/aprobaciones y acciones de notificación según prioridad.
+## 5. Orden combinado recomendado
 
-## 7. Comprobaciones y despliegue
+1. **P0 · Cerrar decisiones del plan de publicaciones** (migración, ruta y portada).
+2. **P1 · Backend/API de publicaciones** y migración `historia → recuerdo`.
+3. **B1/B2 · Desplegar avisos push pendientes** (código ya local): subir `Push.gs`, `Voluntarios.gs` y `Code.gs`, versión nueva y prueba con un email.
+4. **P2–P4 · Gestor web, formularios simplificados y SEO automático.**
+5. **P5 · Visor público y prerender.**
+6. **P6 · Entrega externa para `main`.**
+7. **P7 · QA y cierre.**
+8. **B3–B5 · Backlog restante** según prioridad.
+
+## 6. Comprobaciones y despliegue
 
 - Tests locales: `npm test` (o los tests afectados) y `npm run auditar:local`.
 - Frontend: subir `CACHE_NAME` en `src/sw.js`, commit/push a `main`; GitHub Pages despliega tras tests y CI.

@@ -1821,3 +1821,8 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Publicaciones (fases P1–P5):** P1 categorías canónicas `Recuerdos` y `Final feliz` reutilizando el tipo `historia` y altas guiadas en el gestor; P2 plantillas de `ficha` y presentación; P3 enlace editorial opcional con animal/adopción sin datos privados; P4 prerender/SEO y contrato con `main`; P5 QA con `ZZ TEST`. Se respetan los límites de GAS, GitHub Actions, whitelist del canal y el bloqueo de publicar animales `fallecido` como ficha de animal.
 - **Backlog UI/UX:** B1 y B2 figuran como hechas en local y pendientes de subir a Apps Script; B3–B5 quedan priorizadas por riesgo/impacto. El plan incluye orden de ejecución, archivos, pruebas y notas de despliegue para continuar desde otro equipo.
 - **Git:** documentación y pruebas de B1/B2 más el plan unificado se suben a `main`; `apps-script/CartelConfig.gs` sigue fuera. Los `.gs` locales no se versionan (`apps-script/*` está en `.gitignore`).
+
+## 2026-12-16 — Corrección del plan unificado con el plan real de publicaciones
+
+- **Corrección:** `docs/PLAN_PUBLICACIONES_Y_BACKLOG_2026-12-16.md` se reescribe con el plan de publicaciones que ya estaba en contexto: tipos reales `recuerdo` y `final_feliz` (no categorías de `historia`), migración de `historia` a `recuerdo`, pestañas y formularios específicos, SEO automático, galería de finales sin ficha ni sitemap, y entrega externa para `main`.
+- El documento mantiene el backlog UI/UX (B1–B5) y añade fases P0–P7 con orden de ejecución, decisiones pendientes, límites de GAS/GitHub y criterios de cierre. Sin cambios de código en esta ronda.
