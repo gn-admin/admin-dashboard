@@ -1777,3 +1777,11 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Hojas ausentes y tokens:** `estadoAvisosPush` tolera hoja inexistente, pestaña `Suscripciones` o `Log` ausentes y `Log` vacío sin crear nada; oculta cualquier token conocido si aparece en el texto de error del `Log`. Las pruebas validan las claves expuestas y que no salgan token, uid ni user_agent.
 - **Simplificación:** resolución de IDs de hoja compartida entre lectura y escritura y helpers de lectura de celdas en `Push.gs`; eliminado cálculo duplicado en `dashboard-push.js`; `CACHE_NAME` sube a `gn-encuestas-v940`.
 - **Verificación:** `node --test tests/push-backend.test.js tests/push-panel.test.js` **52/52**; `npm test` **429/429**; sintaxis JS y `.gs` correctas; `git diff --check` limpio. Sin subir ni desplegar.
+
+## 2026-12-16 — Despliegue y prueba de salud push en producción
+
+- **Git:** commits `bffffa5` (pantalla y endpoint de salud push) y `3d9c6e3` subidos a `main`. El primer deploy de Pages falló porque `tests/push-panel.test.js` leía `apps-script/Code.gs` (ignorado por git) en el checkout de CI; la prueba ahora solo comprueba el gate real si el archivo existe. El segundo deploy y la auditoría local quedaron en verde; GitHub Pages sirve `CACHE_NAME` `gn-encuestas-v940`.
+- **Apps Script:** `Push.gs` y `Code.gs` guardados en `GN-Backend` y verificados por SHA-256 contra los archivos locales; nueva versión **284** desplegada en el mismo Web App, sin cambiar la URL.
+- **API de producción:** `push-estado` con `gn.test.admin@example.test` devuelve 200 y `disponible=true`; `limite=2` devuelve 2 envíos y sin límite devuelve 20; datos actuales: 13 tokens, 3 activos, 3 dispositivos y 9 envíos. Coordinación y consulta reciben 403 «Solo administración…»; voluntariado recibe 403 de lectura general. Ninguna respuesta incluye token, uid ni user_agent.
+- **UI de producción (Playwright, solo lectura):** 14/14 comprobaciones en verde. Admin ve la entrada lateral, abre `#push`, pinta las tres tablas y hace una sola petición `push-estado` con error 0 en consola. Consulta no ve la entrada, al intentar `#push` queda en `#dashboard` y no llama al endpoint.
+- **Limpieza:** servidor local temporal detenido y script temporal de prueba borrado. No se modificaron datos de producción.
