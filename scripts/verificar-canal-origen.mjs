@@ -29,24 +29,40 @@ let fallos = 0;
 const log = [];
 const say = (m) => { log.push(m); console.log(m); };
 
-const lista = await get({ endpoint: 'publicaciones', tipo: 'animal', pageSize: '100', nocache: '1' });
+// El backend limita `pageSize` a 50: hay que recorrer todas las páginas o los
+// animales de la segunda en adelante quedan fuera y se marcan como ausentes.
+// `fields=card` ya incluye `animal.origen` (lo mismo que consume la web pública)
+// y evita una llamada de detalle por animal.
+const lista = await get({ endpoint: 'publicaciones', type: 'animal', fields: 'card', pageSize: '50', page: '1', nocache: '1' });
 const filas = Array.isArray(lista.data) ? lista.data : [];
-say('Listado público de animales: ' + filas.length + ' (status ' + (lista.status || '?') + ')');
+const totalPages = (lista.pagination && lista.pagination.totalPages) || 1;
+for (let page = 2; page <= totalPages; page++) {
+  const siguiente = await get({ endpoint: 'publicaciones', type: 'animal', fields: 'card', pageSize: '50', page: String(page), nocache: '1' });
+  if (Array.isArray(siguiente.data)) filas.push(...siguiente.data);
+}
+say('Listado público de animales: ' + filas.length + ' en ' + totalPages + ' página(s) (status ' + (lista.status || '?') + ')');
 
 const vistos = new Set();
 for (const x of filas) {
   const slug = x.slug;
   vistos.add(slug);
-  const det = await get({ endpoint: 'publicacion', slug, nocache: '1' });
-  const origen = det && det.data && det.data.animal ? det.data.animal.origen : undefined;
+  const origen = x.animal ? x.animal.origen : undefined;
   const esperado = ESPERADOS[slug];
-  if (!esperado) { say('  · ' + slug + ' -> ' + (origen === undefined ? '(sin origen)' : origen) + ' (no está en la lista conocida)'); continue; }
-  if (origen === esperado) say('  ✓ ' + slug + ' -> ' + origen);
-  else { say('  ✗ ' + slug + ' -> ' + (origen === undefined ? '(sin origen)' : origen) + ' (esperado ' + esperado + ')'); fallos++; }
+  if (origen !== 'ayuntamiento' && origen !== 'nebak') {
+    say('  ✗ ' + slug + ' -> ' + (origen === undefined ? '(sin origen)' : origen) + ' (origen ausente o no válido)');
+    fallos++;
+  } else if (esperado && origen !== esperado) {
+    say('  ✗ ' + slug + ' -> ' + origen + ' (esperado ' + esperado + ')');
+    fallos++;
+  } else if (esperado) {
+    say('  ✓ ' + slug + ' -> ' + origen);
+  } else {
+    say('  · ' + slug + ' -> ' + origen + ' (no está en la lista conocida)');
+  }
 }
 for (const slug of Object.keys(ESPERADOS)) {
   if (!vistos.has(slug)) { say('  ✗ ' + slug + ': no está en el listado público'); fallos++; }
 }
 say('');
-say(fallos ? fallos + ' fallo(s).' : 'Todo correcto: los 16 animales mandan su origen.');
+say(fallos ? fallos + ' fallo(s).' : 'Todo correcto: ' + filas.length + ' animales mandan un origen válido.');
 process.exit(fallos ? 1 : 0);
