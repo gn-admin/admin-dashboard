@@ -1785,3 +1785,9 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **API de producción:** `push-estado` con `gn.test.admin@example.test` devuelve 200 y `disponible=true`; `limite=2` devuelve 2 envíos y sin límite devuelve 20; datos actuales: 13 tokens, 3 activos, 3 dispositivos y 9 envíos. Coordinación y consulta reciben 403 «Solo administración…»; voluntariado recibe 403 de lectura general. Ninguna respuesta incluye token, uid ni user_agent.
 - **UI de producción (Playwright, solo lectura):** 14/14 comprobaciones en verde. Admin ve la entrada lateral, abre `#push`, pinta las tres tablas y hace una sola petición `push-estado` con error 0 en consola. Consulta no ve la entrada, al intentar `#push` queda en `#dashboard` y no llama al endpoint.
 - **Limpieza:** servidor local temporal detenido y script temporal de prueba borrado. No se modificaron datos de producción.
+
+## 2026-12-16 — Auditoría versionada de `#push` (admin y consulta)
+
+- **Script:** `scripts/verificar-ui.mjs` incluye ahora la comprobación de `#push` dentro de las pruebas de rol. Admin debe ver la entrada lateral, abrir la pantalla con las tablas de salud, recibir una respuesta correcta de `push-estado` sin token/uid/user_agent y no pintar tokens en el HTML. Consulta no debe ver la entrada, no debe abrir `#push` y no debe llamar al endpoint.
+- **Revisión y simplificación:** `leerPush()` comparte la lectura entre admin y consulta; admin espera a `#page-push.active` con 3 `.data-table` y a la respuesta de `push-estado` con límite de 10 s; consulta espera a la redirección o permiso denegado y luego 300 ms para detectar llamadas tardías. Los fallos de respuesta indican el motivo concreto.
+- **Verificación real:** ejecutada contra producción con admin y consulta tras simplificar; toda la auditoría terminó en verde (17 comprobaciones de rol y 39 de rutas por ancho, 0 fallos). `node --check` y `git diff --check` correctos.

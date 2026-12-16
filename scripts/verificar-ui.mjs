@@ -69,6 +69,86 @@ async function entrar(browser, email, viewport = { width: 1440, height: 900 }, s
   return { contexto, pagina, errores };
 }
 
+// --- Push (solo lectura) -----------------------------------------------------
+
+const PUSH_TABLAS = 3; // tokens por rol, dispositivos activos y últimos envíos
+
+function espiarPush(pagina) {
+  const estado = { peticiones: 0, respuestas: [] };
+  pagina.on('request', (req) => {
+    if (req.url().includes('endpoint=push-estado')) estado.peticiones++;
+  });
+  pagina.on('response', async (res) => {
+    try {
+      const u = res.url();
+      if (!u.includes('endpoint=push-estado') && !u.includes('script.googleusercontent.com')) return;
+      const txt = await res.text();
+      if (!txt.trim().startsWith('{')) return;
+      const body = JSON.parse(txt);
+      if (body && body.data && body.data.disponible !== undefined && body.data.resumen) {
+        estado.respuestas.push(body);
+      }
+    } catch (e) {}
+  });
+  return estado;
+}
+
+function leerPush(pagina) {
+  return pagina.evaluate(() => {
+    const el = document.getElementById('page-push');
+    const txt = el ? el.innerText : '';
+    return {
+      hash: location.hash,
+      activo: !!(el && el.classList.contains('active')),
+      tablas: el ? el.querySelectorAll('.data-table').length : 0,
+      sinPermiso: /sin permiso|no tienes permiso/i.test(txt)
+    };
+  });
+}
+
+async function probarPushAdmin(pagina) {
+  const push = espiarPush(pagina);
+  const visible = await pagina.locator('.sidebar-link[data-page="push"]').isVisible().catch(() => false);
+  visible ? ok('admin ve entrada #push') : fallo('admin no ve entrada #push');
+  await pagina.evaluate(() => { location.hash = 'push'; });
+  await pagina.waitForFunction(
+    (n) => {
+      const el = document.getElementById('page-push');
+      return !!(el && el.classList.contains('active') && el.querySelectorAll('.data-table').length >= n);
+    },
+    PUSH_TABLAS,
+    { timeout: 45000 }
+  ).catch(() => {});
+  let resp = push.respuestas[0] || null;
+  const fin = Date.now() + 10000;
+  while (!resp && Date.now() < fin) {
+    await new Promise((r) => setTimeout(r, 100));
+    resp = push.respuestas[0] || null;
+  }
+  const estado = await leerPush(pagina);
+  const abierta = estado.hash === '#push' && estado.activo && estado.tablas >= PUSH_TABLAS && !estado.sinPermiso;
+  abierta ? ok(`admin · #push con ${PUSH_TABLAS} tablas de salud`) : fallo('admin no abre #push: ' + JSON.stringify(estado));
+  const datos = resp && resp.data ? resp.data : null;
+  const problemas = [];
+  if (!resp) problemas.push('sin respuesta');
+  else {
+    if (resp.status !== 'success') problemas.push('status=' + resp.status);
+    if (!datos || datos.disponible !== true) problemas.push('datos incompletos');
+    if (/"token"|"uid"|"user_agent"/.test(JSON.stringify(resp))) problemas.push('campos sensibles');
+  }
+  if (push.peticiones !== 1) problemas.push('peticiones=' + push.peticiones);
+  problemas.length
+    ? fallo('admin · push-estado incorrecto: ' + problemas.join(', '))
+    : ok(`admin · push-estado correcto y sin campos sensibles (${datos.resumen ? datos.resumen.tokens_activos : '?'} tokens activos)`);
+  const html = await pagina.evaluate(() => {
+    const el = document.getElementById('page-push');
+    return el ? el.innerHTML : '';
+  }).catch(() => '');
+  !/data-label="(Token|UID|User Agent)"|tok_[A-Za-z0-9]/.test(html)
+    ? ok('admin · #push sin tokens en el HTML')
+    : fallo('#push pinta tokens o campos sensibles');
+}
+
 // --- Roles ------------------------------------------------------------------
 
 async function probarRoles(browser) {
@@ -114,6 +194,7 @@ async function probarRoles(browser) {
   } else {
     fallo('admin no ve «Nuevo» en Animales');
   }
+  await probarPushAdmin(admin.pagina);
   admin.errores.length
     ? fallo('admin · errores de consola: ' + admin.errores.slice(0, 2).join(' | '))
     : ok('admin · sin errores de consola');
@@ -147,6 +228,23 @@ async function probarRoles(browser) {
   soloLectura ? ok(`consulta · ${lectura.secciones.length} secciones`) : fallo('consulta ve secciones de escritura: ' + lectura.secciones.join(', '));
   lectura.nuevo ? fallo('consulta ve «Nuevo»') : ok('consulta no ve «Nuevo»');
   lectura.cierre === 'none' ? fallo('consulta · la X del formulario está oculta') : ok('consulta · X del formulario visible');
+  const pushVisible = await consulta.pagina.locator('.sidebar-link[data-page="push"]').isVisible().catch(() => false);
+  pushVisible ? fallo('consulta ve la entrada #push') : ok('consulta no ve entrada #push');
+  const spyPush = espiarPush(consulta.pagina);
+  await consulta.pagina.evaluate(() => { location.hash = 'push'; });
+  await consulta.pagina.waitForFunction(() => {
+    if (location.hash !== '#push') return true;
+    const el = document.getElementById('page-push');
+    const txt = el ? el.innerText : '';
+    return !!(el && el.classList.contains('active') && /sin permiso|no tienes permiso/i.test(txt));
+  }, null, { timeout: 5000 }).catch(() => {});
+  await consulta.pagina.waitForTimeout(300);
+  const bloqueoPush = await leerPush(consulta.pagina);
+  const pushBloqueada = bloqueoPush.tablas === 0 && (!bloqueoPush.activo || bloqueoPush.sinPermiso);
+  pushBloqueada ? ok('consulta no puede abrir #push') : fallo('consulta abre #push: ' + JSON.stringify(bloqueoPush));
+  spyPush.peticiones === 0
+    ? ok('consulta no llama a push-estado')
+    : fallo('consulta llama a push-estado (' + spyPush.peticiones + ')');
   consulta.errores.length
     ? fallo('consulta · errores de consola: ' + consulta.errores.slice(0, 2).join(' | '))
     : ok('consulta · sin errores de consola');
