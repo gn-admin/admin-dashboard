@@ -503,6 +503,7 @@ const Dashboard = {
       redes: () => this.renderRedes(el),
       donaciones: () => this.renderDonaciones(el),
       almacen: () => this.renderAlmacen(el),
+      push: () => this.renderPush(el),
       web: () => (typeof Web !== 'undefined' ? Web.render(el) : Promise.resolve()),
     };
     el.innerHTML = this._pageSkeleton(page);
@@ -711,11 +712,12 @@ const Dashboard = {
     set('mas-icon-redes', Icons.eye);
     set('mas-icon-donaciones', Icons.trendingUp);
     set('mas-icon-almacen', Icons.box);
+    set('mas-icon-push', Icons.bell || Icons.activity);
     set('mas-icon-web', Icons.eye);
     set('mas-icon-blacklist', Icons.ban);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -23455,6 +23457,7 @@ if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./teaming.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-blacklist.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-web.js')); } catch (e) { /* browser-only load */ }
+  try { Object.assign(Dashboard, require('./dashboard-push.js')); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasObligatorias = require('./encuestas-obligatorias.js'); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasSecciones = require('./encuestas-secciones.js'); } catch (e) { /* browser-only load */ }
   module.exports = Dashboard;

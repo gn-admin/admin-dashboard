@@ -249,6 +249,7 @@ const App = {
         redes: 'Redes Sociales',
         donaciones: 'Donaciones',
         almacen: 'Almacén',
+        push: 'Avisos push',
         web: 'Web / Contenido público'
       };
       const title = titles[page] || 'Dashboard';

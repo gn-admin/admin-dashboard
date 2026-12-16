@@ -15,6 +15,7 @@ const vm = require('node:vm');
 const RAIZ = path.join(__dirname, '..');
 const PUSH = path.join(RAIZ, 'apps-script', 'Push.gs');
 const CODE = path.join(RAIZ, 'apps-script', 'Code.gs');
+const SYNC = path.join(RAIZ, 'apps-script', 'SyncComun.gs');
 if (!fs.existsSync(PUSH)) {
   const { test } = require('node:test');
   test('backend de push no disponible (omitido)', { skip: true }, () => {});
@@ -191,8 +192,9 @@ function entorno(opciones = {}) {
       return p;
     };
   }
-  if (o.cargarCode && fs.existsSync(CODE)) {
-    vm.runInContext(fs.readFileSync(CODE, 'utf8'), ctx, { filename: 'Code.gs' });
+  if (o.cargarCode) {
+    if (fs.existsSync(SYNC)) vm.runInContext(fs.readFileSync(SYNC, 'utf8'), ctx, { filename: 'SyncComun.gs' });
+    if (fs.existsSync(CODE)) vm.runInContext(fs.readFileSync(CODE, 'utf8'), ctx, { filename: 'Code.gs' });
   }
   // Code.gs define su propio readSheet; se recupera el doble del arnés.
   ctx.readSheet = o.webFilas ? () => o.webFilas : () => readSheetFake();
@@ -1053,5 +1055,151 @@ describe('push · log, tiempo y limpieza de tokens', () => {
     const row = e2.fake.tabs.Log.filas[1];
     assert.equal(row[6], 1);
     assert.match(row[11], /sin permiso firebase/);
+  });
+});
+
+describe('push · estado de solo lectura (salud)', () => {
+  const fila = (token, rol, actualizado, activo) => [
+    token, 'uid-' + token, rol.toLowerCase() + '-user@example.test', rol, 'UA-secreta',
+    '2026-12-01 10:00:00', actualizado, activo
+  ];
+  const cabLog = ['fecha', 'tag', 'titulo', 'roles', 'total', 'enviados', 'errores', 'eliminados', 'limpiados', 'pendientes', 'duracion_ms', 'error'];
+  const filasLog = [
+    cabLog,
+    ['2026-12-15 08:00:00', 'tag-1', 'Aviso 1', 'admin', 1, 1, 0, 0, 0, 0, 1000, ''],
+    ['2026-12-16 09:00:00', 'tag-2', 'Aviso 2', 'admin,coordinador', 3, 1, 2, 1, 0, 0, 2000, 'HTTP 500: fallo'],
+    ['2026-12-16 09:30:00', 'tag-3', 'Aviso 3', 'todos', 2, 2, 0, 0, 0, 0, 500, '']
+  ];
+  function entornoEstado(opciones = {}) {
+    const fake = pushFake(opciones.filas || [
+      fila('tok_admin_secreto', 'admin', '2026-12-16 09:00:00', true),
+      fila('tok_vol_1', 'Voluntario', '2026-12-15 10:00:00', 'TRUE'),
+      fila('tok_vol_2', 'voluntario', '2026-12-14 10:00:00', false)
+    ], { logFilas: opciones.logFilas !== undefined ? opciones.logFilas : filasLog });
+    const e = entorno({
+      props: opciones.props || { PUSH_SHEET_ID: 'SS_PUSH' },
+      hojas: opciones.hojas || fake.hojas,
+      cargarCode: !!opciones.cargarCode
+    });
+    return Object.assign({}, e, { fake });
+  }
+
+  it('agrupa tokens por rol y resume envíos del Log sin exponer secretos', () => {
+    const { ctx, fake } = entornoEstado();
+    const antesSus = JSON.stringify(fake.tabs.Suscripciones.filas);
+    const antesLog = JSON.stringify(fake.tabs.Log.filas);
+    const res = ctx.estadoAvisosPush(2);
+    assert.equal(res.disponible, true);
+    assert.equal(res.log_disponible, true);
+    assert.equal(res.limite, 2);
+    assert.equal(res.resumen.total_tokens, 3);
+    assert.equal(res.resumen.tokens_activos, 2);
+    assert.equal(res.resumen.tokens_inactivos, 1);
+    assert.equal(res.resumen.roles_activos, 2);
+    assert.equal(res.resumen.envios_registrados, 3);
+    assert.equal(res.resumen.envios_con_error, 1);
+    assert.equal(res.resumen.ultimo_envio, '2026-12-16 09:30:00');
+    assert.equal(res.resumen.ultima_actualizacion, '2026-12-16 09:00:00');
+    assert.equal(res.resumen.duracion_media_ms, 1167);
+    assert.deepEqual(Array.from(res.tokens_por_rol).map((x) => x.rol), ['admin', 'voluntario']);
+    assert.deepEqual(JSON.parse(JSON.stringify(res.tokens_por_rol[0])), {
+      rol: 'admin', activos: 1, inactivos: 0, total: 1, ultima_actualizacion: '2026-12-16 09:00:00'
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(res.tokens_por_rol[1])), {
+      rol: 'voluntario', activos: 1, inactivos: 1, total: 2, ultima_actualizacion: '2026-12-15 10:00:00'
+    });
+    assert.equal(res.dispositivos_activos.length, 2);
+    assert.deepEqual(Object.keys(res.dispositivos_activos[0]).sort(), ['actualizado', 'email', 'rol']);
+    assert.equal(res.envios.length, 2);
+    assert.equal(res.envios[0].titulo, 'Aviso 3');
+    assert.equal(res.envios[1].titulo, 'Aviso 2');
+    assert.equal(res.envios[1].errores, 2);
+    assert.equal(res.envios[1].duracion_ms, 2000);
+    assert.equal(res.envios[1].error, 'HTTP 500: fallo');
+    const json = JSON.stringify(res);
+    assert.ok(!json.includes('tok_admin_secreto') && !json.includes('tok_vol_1') && !json.includes('tok_vol_2'), 'no debe incluir tokens');
+    assert.ok(!json.includes('uid-'), 'no debe incluir uid');
+    assert.ok(!json.includes('UA-secreta'), 'no debe incluir user_agent');
+    assert.deepEqual(Object.keys(res).sort(), ['disponible', 'dispositivos_activos', 'envios', 'generado_en', 'limite', 'log_disponible', 'resumen', 'tokens_por_rol'].sort());
+    assert.deepEqual(Object.keys(res.envios[0]).sort(), ['duracion_ms', 'eliminados', 'enviados', 'error', 'errores', 'fecha', 'limpiados', 'pendientes', 'roles', 'tag', 'titulo', 'total'].sort());
+    assert.ok(!/"(token|uid|user_agent)"/.test(json), 'no debe exponer campos sensibles');
+    assert.equal(JSON.stringify(fake.tabs.Suscripciones.filas), antesSus, 'no modifica Suscripciones');
+    assert.equal(JSON.stringify(fake.tabs.Log.filas), antesLog, 'no modifica Log');
+  });
+
+  it('tolera hojas ausentes o Log vacío sin crear nada', () => {
+    const vacio = entornoEstado({ props: { PUSH_SHEET_ID: 'SS_NO_EXISTE' }, hojas: {}, logFilas: [] });
+    const res = vacio.ctx.estadoAvisosPush();
+    assert.equal(res.disponible, false);
+    assert.equal(res.log_disponible, false);
+    assert.equal(res.resumen.total_tokens, 0);
+    assert.equal(res.resumen.envios_registrados, 0);
+    assert.deepEqual(JSON.parse(JSON.stringify(res.envios)), []);
+
+    const sinSub = entornoEstado();
+    delete sinSub.fake.tabs.Suscripciones;
+    const resSinSub = sinSub.ctx.estadoAvisosPush();
+    assert.equal(resSinSub.disponible, false);
+    assert.equal(resSinSub.log_disponible, true);
+    assert.equal(resSinSub.resumen.total_tokens, 0);
+    assert.equal(resSinSub.envios.length, 3);
+    assert.equal(sinSub.fake.tabs.Suscripciones, undefined, 'no debe crear Suscripciones');
+
+    const sinHojaLog = entornoEstado();
+    delete sinHojaLog.fake.tabs.Log;
+    const resSinHojaLog = sinHojaLog.ctx.estadoAvisosPush();
+    assert.equal(resSinHojaLog.disponible, true);
+    assert.equal(resSinHojaLog.log_disponible, false);
+    assert.equal(resSinHojaLog.resumen.total_tokens, 3);
+    assert.deepEqual(JSON.parse(JSON.stringify(resSinHojaLog.envios)), []);
+    assert.equal(sinHojaLog.fake.tabs.Log, undefined, 'no debe crear Log');
+
+    const logVacio = entornoEstado({ logFilas: [] });
+    const res2 = logVacio.ctx.estadoAvisosPush();
+    assert.equal(res2.disponible, true);
+    assert.equal(res2.log_disponible, true);
+    assert.equal(res2.resumen.total_tokens, 3);
+    assert.equal(res2.resumen.envios_registrados, 0);
+    assert.equal(res2.envios.length, 0);
+  });
+
+  it('oculta cualquier token conocido si aparece en el error del Log', () => {
+    const logFilas = [
+      cabLog,
+      ['2026-12-16 09:00:00', 'tag', 'Aviso', 'admin', 1, 0, 1, 0, 0, 0, 100, 'Fallo con tok_admin_secreto y tok_vol_2']
+    ];
+    const { ctx } = entornoEstado({ logFilas });
+    const res = ctx.estadoAvisosPush();
+    assert.equal(res.envios[0].error, 'Fallo con [token] y [token]');
+    const json = JSON.stringify(res);
+    assert.ok(!json.includes('tok_admin_secreto') && !json.includes('tok_vol_2'));
+  });
+
+  it('limita el número de envíos entre 1 y 50', () => {
+    const { ctx } = entornoEstado();
+    assert.equal(ctx.estadoAvisosPush(0).limite, 20);
+    assert.equal(ctx.estadoAvisosPush('abc').limite, 20);
+    assert.equal(ctx.estadoAvisosPush(999).limite, 50);
+    assert.equal(ctx.estadoAvisosPush('2').limite, 2);
+  });
+
+  it('Code.gs exige admin en push-estado y pasa el límite', () => {
+    const { ctx } = entornoEstado({ cargarCode: true });
+    ctx.jsonResponse = (data, code) => ({ payload: data, code: code || 200 });
+    const denegados = ['coordinador', 'voluntario', 'tesoreria', 'consulta', 'sin_acceso', 'usuario', ''];
+    denegados.forEach((role) => {
+      const r = ctx.handleGet('push-estado', { role }, { parameter: {} });
+      assert.equal(r.code, 403, 'rol ' + (role || '(vacío)'));
+      assert.equal(r.payload.status, 'error');
+      assert.equal(r.payload.data, undefined, 'no debe devolver datos');
+    });
+    const anonimo = ctx.handleGet('push-estado', null, { parameter: {} });
+    assert.equal(anonimo.code, 403);
+    const permitido = ctx.handleGet('push-estado', { role: 'admin' }, { parameter: { limite: '1' } });
+    assert.equal(permitido.code, 200);
+    assert.equal(permitido.payload.data.limite, 1);
+    assert.equal(permitido.payload.data.envios.length, 1);
+    assert.equal(permitido.payload.data.envios[0].titulo, 'Aviso 3');
+    assert.ok(!JSON.stringify(permitido.payload).includes('tok_admin_secreto'));
   });
 });

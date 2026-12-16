@@ -1756,3 +1756,24 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Limpieza de tokens:** `Suscripciones` tiene 11 tokens, todos con fecha entre el 1 y el 16 de diciembre de 2026. Solo 1 está activo (actualizado el 16/12); los otros 10 están en `activo=FALSE`. Ningún token activo supera los 90 días, así que `limpiados=0` es lo esperado. No se pudo confirmar una desactivación real de un token antiguo porque no existe ninguno activo con más de 90 días; no se añadieron datos de prueba para forzarlo.
 - **`VoluntarioActividades`:** eliminadas en la interfaz de Sheets las 10 filas `ZZ TEST` canceladas (filas 47–56). Quedan 45 filas de datos, ninguna `ZZ TEST`, ninguno de los 10 IDs residuales y la última fila real sigue intacta. La hoja quedó guardada en Drive.
 - **Sin cambios de código:** `CACHE_NAME` sigue en `gn-encuestas-v938`.
+
+## 2026-12-16 — Salud de avisos push en el panel (local)
+
+- **Backend de solo lectura:** `Push.gs` añade `_getPushSpreadsheetExistente_`, `_pushLeerTablaExistente_` y `estadoAvisosPush(limite)` (1–50, por defecto 20). Abre la hoja solo si existe, no crea pestañas ni modifica cabeceras y devuelve resumen de `Suscripciones` agrupado por rol (`activos`, `inactivos`, `total`, `ultima_actualizacion`), dispositivos activos (rol, email, actualizado; sin token, uid ni user_agent), resumen del `Log` (`envios_registrados`, `envios_con_error`, `duracion_media_ms`, último envío) y últimos envíos con errores y duración. Tolera hojas ausentes o `Log` vacío.
+- **Router:** `Code.gs` añade `case 'push-estado'` en `handleGet` con `_isAdmin(user)` obligatorio; coordinación, consulta, voluntariado y tesorería reciben 403.
+- **Frontend:** `API.getPushEstado(limite)`, pantalla admin `#push` (`src/js/dashboard-push.js`) con 4 tarjetas, tabla de tokens por rol, dispositivos activos y últimos envíos (errores/duración), sin mostrar tokens; enlace en Herramientas y menú «Más», título en `app.js`, icono `bell` en `icons.js`, script diferido y `CACHE_NAME` `gn-encuestas-v939`.
+- **Pruebas locales:** `tests/push-backend.test.js` (estado agregado sin secretos, hojas ausentes y permiso admin del endpoint) y nuevo `tests/push-panel.test.js` (ruta, caché, coordinador bloqueado y render). Pendiente subir `Push.gs` y `Code.gs` a Apps Script, desplegar frontend y verificar en producción con admin y con un rol no admin.
+
+## 2026-12-16 — Prueba controlada de limpieza de tokens antiguos (producción)
+
+- **Preparación:** lectura inicial de `Suscripciones` (11 tokens reales; solo 1 activo). Se insertó una fila temporal con token `ZZTEST_PUSH_LIMPIEZA_20261216_TEMP`, rol `admin`, fechas `2026-06-01` y `activo=TRUE`, sin tocar los tokens reales ni enviar avisos.
+- **Primer intento:** `limpiarTokensPushAntiguos()` terminó sin error pero no desactivó la fila temporal. Diagnóstico de solo lectura: faltaba la cabecera `token` en A1 y `_pushAsegurarCabeceras_` había añadido una cabecera duplicada `token` en I1; `_pushCabeceras_` mapeaba `token` a la columna I (vacía) y la limpieza saltaba todas las filas.
+- **Corrección y verificación:** se restauró `token` en A1 y se vació I1 (sin datos en I2:I). Al repetir `limpiarTokensPushAntiguos()`, se desactivó únicamente la fila temporal (H13 pasó a `FALSE`); los tokens reales activos siguieron en `TRUE`. Se borró la fila temporal y se comprobó que la hoja queda con cabecera A1:H, sin restos `ZZTEST` y con los tokens reales intactos. Durante la prueba aparecieron 2 tokens reales nuevos ajenos a la prueba.
+- **Limpieza:** funciones temporales de diagnóstico/borrado eliminadas de `Push.gs` en producción; proyecto Apps Script vacío accidental eliminado. Sin cambios de código versionado ni despliegue; `CACHE_NAME` sigue `gn-encuestas-v939`.
+
+## 2026-12-16 — Revisión de salud push antes de subir
+
+- **Permisos:** `push-estado` sigue siendo solo admin; las pruebas cargan `SyncComun.gs` real y confirman 403 para coordinación, voluntariado, tesorería, consulta, sin_acceso, usuario y anónimo, y 200 para admin. `Dashboard.puedeAccederPagina('push')` solo devuelve `true` para admin.
+- **Hojas ausentes y tokens:** `estadoAvisosPush` tolera hoja inexistente, pestaña `Suscripciones` o `Log` ausentes y `Log` vacío sin crear nada; oculta cualquier token conocido si aparece en el texto de error del `Log`. Las pruebas validan las claves expuestas y que no salgan token, uid ni user_agent.
+- **Simplificación:** resolución de IDs de hoja compartida entre lectura y escritura y helpers de lectura de celdas en `Push.gs`; eliminado cálculo duplicado en `dashboard-push.js`; `CACHE_NAME` sube a `gn-encuestas-v940`.
+- **Verificación:** `node --test tests/push-backend.test.js tests/push-panel.test.js` **52/52**; `npm test` **429/429**; sintaxis JS y `.gs` correctas; `git diff --check` limpio. Sin subir ni desplegar.

@@ -324,6 +324,7 @@ const API = {
   // Notificaciones push (FCM): alta/baja del token del dispositivo.
   async subscribePush(data) { return this._post('push-subscribe', data, { sinCarga: true }); },
   async unsubscribePush(data) { return this._post('push-unsubscribe', data, { sinCarga: true }); },
+  async getPushEstado(limite) { return this._get('push-estado', limite ? { limite } : {}); },
 
   // Animales (CRUD)
   async getAnimales(since) {
