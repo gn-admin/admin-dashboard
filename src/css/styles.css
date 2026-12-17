@@ -11822,6 +11822,9 @@ body.web-picker-abierto { overflow: hidden; }
   color: var(--gray-500, #6b7280); line-height: 1.5;
 }
 .screen-summary { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.screen-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.screen-head > .screen-summary, .screen-head > .screen-actions { margin-left: auto; }
+.screen-head > .screen-summary + .screen-actions { margin-left: 0; }
 .screen-pill {
   display: inline-flex; align-items: baseline; gap: 5px; padding: 6px 10px;
   border: 1px solid var(--gray-200, #e5e7eb); border-radius: 999px;
@@ -11917,6 +11920,7 @@ body.web-picker-abierto { overflow: hidden; }
   .screen-head { padding: 2px 0 12px; gap: 10px; }
   .screen-sub { max-width: 46ch; }
   .screen-summary { width: 100%; }
+  .screen-actions { width: 100%; margin-left: 0; justify-content: flex-start; }
   .screen-pill { flex: 1 1 auto; justify-content: center; padding: 6px 8px; }
   .screen-toolbar { padding: 10px; }
   .screen-list-head { padding: 10px 12px; }
@@ -20172,3 +20176,57 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 .ficha-familia, .ficha-socio { display: grid; gap: 8px; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .web-filter--search { display: flex; gap: 8px; align-items: center; }
+
+/* Ayuntamiento de Irun · informe de altas y bajas */
+.irun-panel-body { display: grid; gap: 10px; }
+.irun-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.irun-count { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--surface-soft); }
+.irun-count--new { border-color: rgba(22, 163, 74, .35); }
+.irun-count--gone { border-color: rgba(220, 38, 38, .35); }
+.irun-count-value { font-size: 1.35rem; font-weight: 700; line-height: 1.1; color: var(--gray-900, #111827); }
+.irun-count-label { font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gray-500); }
+.irun-section-title { margin: 4px 0 0; font-size: .78rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--gray-500); }
+.irun-note { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--gray-500); }
+.irun-empty { padding: 10px 0; font-size: .88rem; line-height: 1.45; color: var(--gray-500); }
+.irun-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.irun-list--compact { gap: 4px; }
+.irun-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--surface); }
+.irun-thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: var(--surface-muted); }
+.irun-item-main { min-width: 0; display: grid; gap: 2px; }
+.irun-item-title { font-size: .9rem; font-weight: 600; color: var(--gray-900, #111827); overflow-wrap: anywhere; }
+.irun-ref { margin-left: 4px; font-size: .78rem; font-weight: 600; color: var(--gray-500); }
+.irun-item-sub { font-size: .78rem; color: var(--gray-500); overflow-wrap: anywhere; }
+.irun-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.irun-report { display: grid; gap: 8px; }
+
+/* Búsqueda global (Ctrl/Cmd+K) */
+.global-search-btn { color: var(--gray-600); }
+.gs-modal[hidden] { display: none !important; }
+.gs-modal { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: flex-start; justify-content: center; padding: 9vh 16px 24px; }
+.gs-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .42); }
+.gs-dialog { position: relative; width: min(640px, 100%); max-height: 78vh; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 18px 50px rgba(15, 23, 42, .22); overflow: hidden; }
+.gs-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+.gs-head-icon { display: inline-flex; color: var(--gray-500); flex: 0 0 auto; }
+.gs-input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--gray-900, #111827); font-size: 1rem; line-height: 1.4; padding: 8px 4px; outline: none; }
+.gs-input::placeholder { color: var(--gray-400, #9ca3af); }
+.gs-close { flex: 0 0 auto; }
+.gs-results { flex: 1 1 auto; overflow-y: auto; padding: 6px; }
+.gs-empty { padding: 26px 16px; text-align: center; color: var(--gray-500); font-size: .9rem; }
+.gs-empty strong { display: block; color: var(--gray-700, #374151); margin-bottom: 4px; }
+.gs-group { padding: 8px 10px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gray-500); }
+.gs-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: inherit; text-align: left; padding: 9px 10px; border-radius: 9px; cursor: pointer; }
+.gs-item:hover, .gs-item.is-active { background: var(--surface-muted); }
+.gs-item.is-active { box-shadow: inset 0 0 0 1px var(--border-color-strong, var(--border-color)); }
+.gs-item-badge { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-muted); color: var(--gray-600); font-size: .78rem; font-weight: 700; }
+.gs-item-body { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; }
+.gs-item-label { font-size: .92rem; font-weight: 600; color: var(--gray-900, #111827); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-item-sub { font-size: .78rem; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-item-go { flex: 0 0 auto; color: var(--gray-400, #9ca3af); font-size: .85rem; }
+.gs-more { padding: 10px 12px; font-size: .78rem; color: var(--gray-500); text-align: center; }
+.gs-foot { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--border-color); background: var(--surface-soft); color: var(--gray-500); font-size: .76rem; }
+.gs-foot kbd { display: inline-block; min-width: 18px; padding: 1px 5px; margin: 0 2px; border: 1px solid var(--border-color); border-radius: 5px; background: var(--surface); font-family: inherit; font-size: .72rem; text-align: center; color: var(--gray-700, #374151); }
+@media (max-width: 600px) {
+  .gs-modal { padding: 6vh 10px 16px; }
+  .gs-foot { display: none; }
+  .gs-dialog { max-height: 84vh; }
+}

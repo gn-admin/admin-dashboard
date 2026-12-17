@@ -41,6 +41,7 @@ const Dashboard = {
     this._renderTopbarAlerts();
     this.injectIcons();
     this._initActionDelegation();
+    this._initGlobalSearch();
     this._senalScrollMenu();
     // El estado del correo (modo pruebas) no hace falta para pintar: se
     // consulta en segundo plano para no competir con `inicio` en el arranque.
@@ -2075,11 +2076,224 @@ const Dashboard = {
       'tutorial-modal': () => this.closeTutorial(),
       'carnet-modal': () => this.closeCarnetModal(),
       'qr-modal': () => this.cerrarLectorQR(),
+      'global-search-modal': () => this.closeGlobalSearch(),
     };
     const fn = map[top];
     if (fn) { fn(); return true; }
     this._modalRemove(top);
     return false;
+  },
+
+  // ==================== BÚSQUEDA GLOBAL (Ctrl/Cmd+K) ====================
+  _initGlobalSearch() {
+    if (this._globalSearchInit || typeof document === 'undefined') return;
+    this._globalSearchInit = true;
+    document.addEventListener('keydown', (e) => {
+      const k = String(e.key || '').toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && k === 'k') {
+        e.preventDefault();
+        this.openGlobalSearch();
+        return;
+      }
+      const modal = document.getElementById('global-search-modal');
+      if (!modal || modal.hidden) return;
+      const items = [...modal.querySelectorAll('.gs-item')];
+      if (!items.length) return;
+      let idx = items.findIndex(el => el.classList.contains('is-active'));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (idx < 0) idx = e.key === 'ArrowDown' ? -1 : 0;
+        idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        this._globalSearchActivo(idx);
+      } else if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'global-search-input') {
+        e.preventDefault();
+        const el = items[idx >= 0 ? idx : 0];
+        if (el) el.click();
+      }
+    });
+  },
+
+  _globalSearchNorm(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  },
+
+  _globalSearchBuildIndex() {
+    const items = [];
+    const puede = (page) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(page) : true);
+    const add = (grupo, label, sub, page, id, extra) => {
+      const name = String(label || '').trim();
+      const pid = String(id || '').trim();
+      if (!name || !pid || !page || !puede(page)) return;
+      items.push({
+        grupo,
+        label: name,
+        sub: String(sub || '').trim(),
+        page,
+        id: pid,
+        texto: this._globalSearchNorm([name, sub, extra].filter(Boolean).join(' '))
+      });
+    };
+    (this.animales || []).forEach(a => {
+      if (!a || !a.id) return;
+      add('Animales', a.nombre, [a.especie, a.raza, a.estado, a.microchip].filter(Boolean).join(' · '), 'animales', a.id, [a.nombre, a.especie, a.raza, a.estado, a.microchip, a.numero_registro, a.procedencia].filter(Boolean).join(' '));
+    });
+    (this.familias || []).forEach(f => {
+      if (!f || !f.id) return;
+      add('Familias de acogida', f.nombre, [f.email, f.telefono, f.ubicacion, f.capacidad].filter(Boolean).join(' · '), 'acogidas-familias', f.id, [f.nombre, f.email, f.telefono, f.ubicacion].filter(Boolean).join(' '));
+    });
+    (this.adopciones || []).forEach(p => {
+      if (!p || !p.id) return;
+      const page = p.desenlace === 'anulado' ? 'adopciones-anuladas' : (this._adopcionCerrada && this._adopcionCerrada(p) ? 'adopciones-historicas' : 'adopciones-activas');
+      const label = [p.animal, p.adoptante || p.nombre_adoptante].filter(Boolean).join(' · ') || 'Caso de adopción';
+      add('Adopciones', label, [p.fase, p.desenlace].filter(Boolean).join(' · '), page, p.id, [p.animal, p.adoptante, p.nombre_adoptante, p.fase, p.desenlace, p.microchip].filter(Boolean).join(' '));
+    });
+    (this.acogidas || []).forEach(c => {
+      if (!c || !c.id) return;
+      const page = this._acogidaAnulada && this._acogidaAnulada(c) ? 'acogidas-anuladas' : (this._acogidaCerrada && this._acogidaCerrada(c) ? 'acogidas-historicas' : 'acogidas-activas');
+      const label = [c.animal, c.familia || c.nombre_familia].filter(Boolean).join(' · ') || 'Caso de acogida';
+      add('Acogidas', label, [c.fase, c.estado, c.inicio || c.fecha_inicio].filter(Boolean).join(' · '), page, c.id, [c.animal, c.familia, c.nombre_familia, c.fase, c.estado].filter(Boolean).join(' '));
+    });
+    (this.voluntarios || []).forEach(v => {
+      if (!v || !v.id) return;
+      const est = String(v.estado || '').toUpperCase();
+      const page = est === 'SOLICITUD' ? 'voluntarios-solicitudes'
+        : ['PENDIENTE_CURSO', 'CURSO_PENDIENTE_VALIDACION', 'PENDIENTE_COMPROMISO', 'COMPROMISO_PENDIENTE_VALIDACION'].includes(est) ? 'voluntarios-formacion'
+        : est === 'ACTIVO' ? 'voluntarios-activos'
+        : (est === 'RECHAZADO' || est === 'BAJA') ? 'voluntarios-historico' : 'voluntarios';
+      add('Voluntariado', v.nombre, [v.email, v.estado].filter(Boolean).join(' · '), page, v.id, [v.nombre, v.email, v.estado, v.seccion_asignada, v.area_actividad].filter(Boolean).join(' '));
+    });
+    (this.socios || []).forEach(s => {
+      if (!s || !s.id) return;
+      const est = typeof this._socioEstado === 'function' ? this._socioEstado(s) : String(s.estado || (s.activo ? 'ACTIVO' : 'BAJA')).toUpperCase();
+      const page = est === 'SOLICITUD' ? 'socios-solicitudes' : (est === 'RECHAZADO' || est === 'BAJA') ? 'socios-historico' : est === 'ACTIVO' ? 'socios-activos' : 'socios';
+      add('Socios', s.nombre, [s.email, est].filter(Boolean).join(' · '), page, s.id, [s.nombre, s.email, s.telefono, est].filter(Boolean).join(' '));
+    });
+    const encuestas = [
+      { id: 'pre-adopcion-perros', page: 'encuestas-perros', grupo: 'Pre-adopción perros' },
+      { id: 'pre-adopcion-gatos', page: 'encuestas-gatos', grupo: 'Pre-adopción gatos' },
+      { id: 'pre-acogida', page: 'encuestas-acogida', grupo: 'Solicitudes de acogida' },
+      { id: 'voluntariado-solicitud', page: 'voluntarios-solicitudes', grupo: 'Solicitudes de voluntariado' }
+    ];
+    encuestas.forEach(enc => {
+      const lista = (this.responses && this.responses[enc.id]) || [];
+      lista.forEach(r => {
+        if (!r || !r.id) return;
+        const nombre = [r.nombre, r.apellidos].filter(Boolean).join(' ') || r.nombre_completo || r.email || 'Solicitud';
+        const estado = typeof this.getEstado === 'function' ? this.getEstado(r.id, enc.id) : '';
+        add(enc.grupo, nombre, [r.email, r.telefono, estado].filter(Boolean).join(' · '), enc.page, r.id, [nombre, r.email, r.telefono].filter(Boolean).join(' '));
+      });
+    });
+    return items;
+  },
+
+  openGlobalSearch() {
+    if (typeof document === 'undefined') return;
+    if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
+    const modal = document.getElementById('global-search-modal');
+    const input = document.getElementById('global-search-input');
+    if (!modal || !input) return;
+    this._modalCaptureFocus('global-search-modal');
+    modal.hidden = false;
+    this._modalScrollLock(true);
+    this._modalPush('global-search-modal');
+    input.value = '';
+    this._globalSearchQuery = '';
+    this._globalSearchActive = -1;
+    this._globalSearchIndex = this._globalSearchBuildIndex();
+    this._renderGlobalSearchResults();
+    setTimeout(() => { try { input.focus(); } catch (e) {} }, 0);
+    if (!this._globalSearchLoading) {
+      this._globalSearchLoading = true;
+      const keys = ['animales', 'familias', 'adopciones', 'acogidas', 'voluntarios', 'socios'];
+      Promise.resolve(this._ensureListas(keys)).catch(() => {}).then(() => {
+        this._globalSearchLoading = false;
+        const m = document.getElementById('global-search-modal');
+        if (m && !m.hidden) {
+          this._globalSearchIndex = this._globalSearchBuildIndex();
+          this._renderGlobalSearchResults();
+        }
+      });
+    }
+  },
+
+  closeGlobalSearch() {
+    const modal = typeof document !== 'undefined' ? document.getElementById('global-search-modal') : null;
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    this._modalRemove('global-search-modal');
+    this._modalScrollLock(false);
+    this._modalRestoreFocus('global-search-modal');
+    this._globalSearchActive = -1;
+  },
+
+  onGlobalSearchInput(el) {
+    this._globalSearchQuery = String((el && el.value) || '');
+    this._globalSearchActive = -1;
+    this._renderGlobalSearchResults();
+  },
+
+  _renderGlobalSearchResults() {
+    const cont = document.getElementById('global-search-results');
+    const input = document.getElementById('global-search-input');
+    if (!cont) return;
+    const q = this._globalSearchNorm(this._globalSearchQuery || (input && input.value) || '');
+    const tokens = q ? q.split(' ').filter(Boolean) : [];
+    if (!tokens.length) {
+      cont.innerHTML = `<div class="gs-empty"><strong>Busca en todo el gestor</strong>Animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes.</div>`;
+      if (input) input.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const idx = Array.isArray(this._globalSearchIndex) ? this._globalSearchIndex : [];
+    let resultados = idx.filter(it => tokens.every(t => it.texto.includes(t)));
+    const total = resultados.length;
+    const max = 40;
+    resultados = resultados.slice(0, max);
+    if (!resultados.length) {
+      cont.innerHTML = `<div class="gs-empty"><strong>Sin resultados</strong>No hay coincidencias para «${this._esc(this._globalSearchQuery || '')}».</div>`;
+      if (input) input.setAttribute('aria-expanded', 'true');
+      return;
+    }
+    let html = '';
+    let last = '';
+    let visibles = 0;
+    resultados.forEach((it, i) => {
+      if (it.grupo !== last) {
+        last = it.grupo;
+        html += `<div class="gs-group" role="presentation">${this._esc(it.grupo)}</div>`;
+      }
+      visibles++;
+      const active = i === this._globalSearchActive;
+      html += `<button type="button" class="gs-item${active ? ' is-active' : ''}" role="option" aria-selected="${active ? 'true' : 'false'}" data-action="openGlobalSearchResult" data-arg0="${this._esc(it.page)}" data-arg1="${this._esc(it.id)}"><span class="gs-item-badge" aria-hidden="true">${this._esc(it.grupo.slice(0, 1))}</span><span class="gs-item-body"><span class="gs-item-label">${this._esc(it.label)}</span><span class="gs-item-sub">${this._esc(it.sub || it.grupo)}</span></span><span class="gs-item-go" aria-hidden="true">↵</span></button>`;
+    });
+    if (total > max) html += `<div class="gs-more">Mostrando ${visibles} de ${total}. Escribe más para afinar.</div>`;
+    cont.innerHTML = html;
+    if (input) input.setAttribute('aria-expanded', 'true');
+  },
+
+  _globalSearchActivo(idx) {
+    const cont = document.getElementById('global-search-results');
+    if (!cont) return;
+    const items = [...cont.querySelectorAll('.gs-item')];
+    if (!items.length) return;
+    const n = ((idx % items.length) + items.length) % items.length;
+    this._globalSearchActive = n;
+    items.forEach((el, i) => {
+      const on = i === n;
+      el.classList.toggle('is-active', on);
+      el.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    });
+  },
+
+  openGlobalSearchResult(page, id) {
+    if (!page || !id) return;
+    this.closeGlobalSearch();
+    const hash = '#' + page + '?id=' + encodeURIComponent(id);
+    if (typeof location !== 'undefined' && location.hash === hash) {
+      try { this.loadPage(page, { id }); } catch (e) {}
+    } else {
+      location.hash = hash;
+    }
   },
 
   _initActionDelegation() {
@@ -3806,12 +4020,18 @@ const Dashboard = {
         ${o.sub ? `<p class="screen-sub">${this._esc(o.sub)}</p>` : ''}
       </div>
       ${pills ? `<div class="screen-summary" aria-label="Resumen de ${this._esc(o.title || 'la pantalla')}">${pills}</div>` : ''}
+      ${o.acciones ? `<div class="screen-actions">${o.acciones}</div>` : ''}
     </section>`;
   },
 
   _screenPill(valor, etiqueta, tono) {
     const t = tono ? ' is-' + tono : '';
     return `<span class="screen-pill${t}"><b>${this._esc(String(valor == null ? 0 : valor))}</b> ${this._esc(etiqueta || '')}</span>`;
+  },
+
+  _botonExcelCompleto(accion, etiqueta) {
+    const texto = etiqueta || 'Descargar todos los datos en Excel';
+    return `<button type="button" class="btn btn-outline-green btn-sm" data-action="${this._esc(accion)}" title="${this._esc(texto)}" aria-label="${this._esc(texto)}">${Icons.download} Excel completo</button>`;
   },
 
   // Carga por bloques: pinta ya la cabecera real de la pantalla y un bloque de
@@ -4177,6 +4397,8 @@ const Dashboard = {
           <div class="dash-actions">${this._adopcionAvisosHtml(adopcionAvisos)}</div>
         </section>` : ''}
 
+        ${this._homeIrunPanel()}
+
         ${filaRecientesAccesos}
 
         ${mostrarTesoreria ? `<section class="dash-panel dash-panel--full">
@@ -4193,6 +4415,153 @@ const Dashboard = {
           </div>
         </section>` : ''}
       </div>`;
+    this._asegurarIrunInformePanel(el);
+  },
+
+  // ==================== AYUNTAMIENTO DE IRUN ====================
+  _irunPuedeVer() {
+    const rol = typeof this._rolActual === 'function' ? this._rolActual() : '';
+    return rol === 'admin' || rol === 'coordinador';
+  },
+
+  _homeIrunPanel() {
+    if (!this._irunPuedeVer()) return '';
+    const action = `<button type="button" class="btn btn-outline-green btn-sm" data-action="revisarIrunAdopciones">${Icons.refresh} Revisar ahora</button>`;
+    return `<section class="dash-panel" id="irun-panel">
+      <header class="dash-panel-head">
+        <div>
+          <h3 class="dash-panel-title">Ayuntamiento de Irun</h3>
+          <p class="dash-panel-sub">Altas y bajas en la web municipal de adopciones</p>
+        </div>
+        ${action}
+      </header>
+      <div class="irun-panel-body" id="irun-panel-body">${this._irunPanelBodyHtml()}</div>
+    </section>`;
+  },
+
+  _irunPanelBodyHtml() {
+    if (this._irunCargando && !this.irunInforme) return `<div class="irun-empty">Cargando informe de Irun…</div>`;
+    if (this._irunError && !this.irunInforme) return `<div class="irun-empty">No se pudo cargar el informe: ${this._esc(this._irunError)}</div>`;
+    const inf = this.irunInforme;
+    if (!inf) return `<div class="irun-empty">Aún no hay revisión. Pulsa «Revisar ahora» o espera al activador diario.</div>`;
+    if (inf.status === 'error') {
+      return `<div class="irun-empty"><strong>Error en la última revisión</strong><br>${this._esc(inf.error || 'Error desconocido')}<br><span class="irun-note">${this._esc(inf.generado_en || '')}</span></div>`;
+    }
+    const altas = Array.isArray(inf.altas) ? inf.altas : [];
+    const bajas = Array.isArray(inf.bajas) ? inf.bajas : [];
+    const total = Number(inf.total_actual) || 0;
+    let html = `<div class="irun-counts">
+      <div class="irun-count irun-count--new"><span class="irun-count-value">${altas.length}</span><span class="irun-count-label">Altas</span></div>
+      <div class="irun-count irun-count--gone"><span class="irun-count-value">${bajas.length}</span><span class="irun-count-label">Bajas</span></div>
+      <div class="irun-count"><span class="irun-count-value">${this._esc(String(total))}</span><span class="irun-count-label">En la web</span></div>
+    </div>`;
+    if (inf.primera_ejecucion) {
+      html += `<p class="irun-note">Primera revisión: se guarda la lista actual de ${this._esc(String(total))} animales como referencia. Las próximas revisiones marcarán altas y bajas.</p>`;
+    } else if (altas.length || bajas.length) {
+      const mini = (items) => `<ul class="irun-list irun-list--compact">${items.slice(0, 3).map(it => `<li class="irun-item"><div class="irun-item-main"><div class="irun-item-title">${this._esc(it.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(it.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc([it.tipo, it.sexo, it.raza].filter(Boolean).join(' · ') || 'Sin datos')}</div></div></li>`).join('')}</ul>`;
+      if (altas.length) html += `<div class="irun-section-title">Altas nuevas (${altas.length})</div>${mini(altas)}`;
+      if (bajas.length) html += `<div class="irun-section-title">Bajas (${bajas.length})</div>${mini(bajas)}`;
+    } else {
+      html += `<p class="irun-note">Sin altas ni bajas frente a la revisión anterior.</p>`;
+    }
+    html += `<div class="irun-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="verInformeIrun">Ver informe completo</button><span class="irun-note">Última revisión: ${this._esc(inf.generado_en || '—')}</span></div>`;
+    return html;
+  },
+
+  _irunListaHtml(items, vacio) {
+    if (!items.length) return `<p class="irun-empty">${vacio}</p>`;
+    return `<ul class="irun-list">${items.map(it => `<li class="irun-item">
+      ${it.imagen ? `<img class="irun-thumb" src="${this._esc(it.imagen)}" alt="" loading="lazy">` : ''}
+      <div class="irun-item-main"><div class="irun-item-title">${this._esc(it.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(it.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc([it.tipo, it.sexo, it.raza].filter(Boolean).join(' · ') || 'Sin datos')}</div></div>
+    </li>`).join('')}</ul>`;
+  },
+
+  _irunInformeModalHtml(inf) {
+    if (!inf) return `<div class="irun-empty">Todavía no hay informe de Irun.</div>`;
+    if (inf.status === 'error') {
+      return `<div class="irun-report"><p class="irun-note">${this._esc(inf.error || 'Error en la última revisión')}</p><p class="irun-note">Última revisión correcta: ${this._esc(inf.ultimo_ok_en || '—')}</p></div>`;
+    }
+    const altas = Array.isArray(inf.altas) ? inf.altas : [];
+    const bajas = Array.isArray(inf.bajas) ? inf.bajas : [];
+    const total = Number(inf.total_actual) || 0;
+    const anterior = Number(inf.total_anterior) || 0;
+    let html = `<div class="irun-report">
+      <p class="irun-note">Última revisión: ${this._esc(inf.generado_en || '—')} · Web municipal: ${this._esc(String(total))} animales</p>`;
+    if (inf.primera_ejecucion) {
+      html += `<p class="irun-note">Primera revisión: se ha guardado la lista actual como referencia. A partir de la próxima revisión se marcarán altas y bajas.</p>`;
+    } else {
+      html += `<p class="irun-note">Comparado con la revisión anterior (${this._esc(String(anterior))} animales).</p>`;
+    }
+    html += `<h4 class="irun-section-title">Altas (${altas.length})</h4>${this._irunListaHtml(altas, 'Sin altas nuevas.')}
+      <h4 class="irun-section-title">Bajas (${bajas.length})</h4>${this._irunListaHtml(bajas, 'Sin bajas: todas las referencias anteriores siguen en la web.')}
+      <p class="irun-note">Solo informe: esta revisión no crea ni modifica fichas de animales.</p>`;
+    if (this.irunTriggerInstalado === false) html += `<p class="irun-note">El activador diario todavía no está instalado en Apps Script.</p>`;
+    return html + `</div>`;
+  },
+
+  _asegurarIrunInformePanel(el) {
+    if (!this._irunPuedeVer()) return;
+    if (this._irunCargado || this._irunCargando) return;
+    this._irunCargando = true;
+    this._pintarIrunPanel();
+    const pedir = (typeof API !== 'undefined' && typeof API.getIrunAdopciones === 'function')
+      ? API.getIrunAdopciones()
+      : Promise.reject(new Error('API no disponible'));
+    Promise.resolve(pedir).then(res => {
+      const d = res && res.data ? res.data : {};
+      this.irunInforme = d.informe || null;
+      this.irunTriggerInstalado = !!d.trigger_instalado;
+      this._irunError = '';
+      this._irunCargado = true;
+    }).catch(err => {
+      this._irunError = (err && err.message) || 'No se pudo cargar el informe de Irun';
+      this._irunCargado = true;
+    }).finally(() => {
+      this._irunCargando = false;
+      this._pintarIrunPanel();
+    });
+  },
+
+  _pintarIrunPanel() {
+    if (typeof document === 'undefined') return;
+    const cont = document.getElementById('irun-panel-body');
+    if (!cont) return;
+    cont.innerHTML = this._irunPanelBodyHtml();
+    this.injectIcons();
+    try { if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI(); } catch (e) {}
+  },
+
+  async revisarIrunAdopciones() {
+    if (this._irunRevisando) return;
+    this._irunRevisando = true;
+    const btns = [...document.querySelectorAll('[data-action="revisarIrunAdopciones"]')];
+    btns.forEach(b => { b.disabled = true; b.classList.add('is-loading'); });
+    try {
+      if (typeof API === 'undefined' || typeof API.revisarIrunAdopciones !== 'function') throw new Error('API no disponible');
+      const res = await API.revisarIrunAdopciones();
+      const inf = res && res.data ? res.data : null;
+      if (!inf) throw new Error('La revisión no devolvió informe');
+      this.irunInforme = inf;
+      this._irunError = '';
+      this._irunCargado = true;
+      this._pintarIrunPanel();
+      if (typeof this.showSnackbar === 'function') {
+        this.showSnackbar(inf.status === 'error' ? 'La revisión de Irun devolvió un error' : 'Revisión de Irun completada', inf.status === 'error' ? 'warning' : 'success');
+      }
+    } catch (err) {
+      this._irunError = (err && err.message) || 'No se pudo revisar la web de Irun';
+      if (typeof this.showSnackbar === 'function') this.showSnackbar(this._irunError, 'error');
+      this._pintarIrunPanel();
+    } finally {
+      this._irunRevisando = false;
+      [...document.querySelectorAll('[data-action="revisarIrunAdopciones"]')].forEach(b => { b.disabled = false; b.classList.remove('is-loading'); });
+    }
+  },
+
+  verInformeIrun() {
+    const inf = this.irunInforme;
+    if (!inf) { if (typeof this.showSnackbar === 'function') this.showSnackbar('Todavía no hay informe de Irun.', 'warning'); return; }
+    this.showInfoModal('Adopciones · Ayuntamiento de Irun', this._irunInformeModalHtml(inf));
   },
 
   // ==================== DASHBOARD POR ROL ====================
@@ -4346,6 +4715,7 @@ const Dashboard = {
         ...(avisosAdopcion.length ? [this._homePanel({ title: 'Pruebas y seguimiento', sub: 'Pruebas de adaptación y seguimiento post-adopción pendientes', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
         this._homePanel({ title: 'Acogidas y urgencias', sub: 'Seguimiento operativo del equipo', body: this._homeAnimalList(prioridad) }),
         this._homePanel({ title: 'Actividad reciente', sub: 'Últimos movimientos del equipo', body: this._homeActividadList(5) }),
+        this._homeIrunPanel(),
         this._homePanelRow(
           this._homePanel({ title: 'Solicitudes recientes', sub: 'Últimas entradas de las encuestas', body: this._recentListHtml() }),
           this._homePanel({ title: 'Accesos rápidos', sub: 'Operación diaria', body: this._homeQuick([
@@ -4359,6 +4729,7 @@ const Dashboard = {
         )
       ]
     });
+    this._asegurarIrunInformePanel(el);
   },
 
   _paintVoluntarioHome(el) {
@@ -5635,6 +6006,7 @@ const Dashboard = {
         eyebrow: 'Encuestas',
         title: 'Gestión de encuestas',
         sub: 'Solicitudes de pre-adopción y acogida, pendientes de revisión y evolución mensual.',
+        acciones: this._botonExcelCompleto('exportEncuestasCompletoExcel', 'Descargar todas las solicitudes de encuestas en Excel'),
       })}
       ${this.puedeAccederPagina('encuestas-descartadas') ? `<a class="hub-historicos" href="#encuestas-descartadas" aria-label="Abrir Históricos, ${totalDescartadas} ${totalDescartadas === 1 ? 'solicitud histórica' : 'solicitudes históricas'}">
         <span class="dash-action-icon">${Icons.clock}</span>
@@ -9447,6 +9819,7 @@ const Dashboard = {
           eyebrow: 'Gestión de animales',
           title: 'Animales',
           sub: 'Fichas, estados, grupos y acogidas. Los urgentes se muestran primero.',
+          acciones: this._botonExcelCompleto('exportAnimalesExcel', 'Descargar todos los animales en Excel'),
         })}
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar animales a Excel" data-action="exportAnimalesExcel">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><details class="animal-filter-details"${this._animalFiltrosAbiertos() ? ' open' : ''}><summary class="animal-filter-summary">Filtros</summary><div class="filter-row">
@@ -9685,23 +10058,33 @@ const Dashboard = {
     this._descargarExcel('familias_acogida', [hoja], 'Excel descargado (' + lista.length + ' familias)');
   },
 
+  _voluntariosSolicitudesRows(todos) {
+    const surveyId = 'voluntariado-solicitud';
+    const estadoDeForm = r => this.getEstado(r.id, surveyId) || 'pendiente';
+    let respuestas = (this.responses[surveyId] || []);
+    if (!todos) respuestas = respuestas.filter(r => !this.checkBlacklist(r.nombre, r.email));
+    const form1 = todos ? respuestas.slice() : respuestas.filter(r => this._voluntarioSolicitudAbierta(estadoDeForm(r)));
+    const respuestasParaDedupe = todos ? respuestas.slice() : respuestas.filter(r => estadoDeForm(r) !== 'descartada');
+    const manuales = (Array.isArray(this.voluntarios) ? this.voluntarios : [])
+      .filter(v => String(v.estado || '').toUpperCase() === 'SOLICITUD')
+      .filter(v => !respuestasParaDedupe.some(r => this._voluntarioCoincideRespuesta(v, r)));
+    return form1.map(r => ({ ...r, origen: 'Formulario', estado_solicitud: estadoDeForm(r) }))
+      .concat(manuales.map(v => ({ ...v, origen: 'Manual', estado_solicitud: 'pendiente' })));
+  },
+
+  _voluntariosEventosRows() {
+    return (this._voluntarioEventosLista || []).filter(Boolean)
+      .map(ev => ({ ...ev, fecha_evento: this._voluntarioEventoFecha(ev) }));
+  },
+
   exportVoluntariosExcel(grupo) {
     let rows;
     let nombre;
     if (grupo === 'solicitudes') {
-      const surveyId = 'voluntariado-solicitud';
-      const estadoDeForm = r => this.getEstado(r.id, surveyId) || 'pendiente';
-      const respuestas = (this.responses[surveyId] || []).filter(r => !this.checkBlacklist(r.nombre, r.email));
-      const form1 = respuestas.filter(r => this._voluntarioSolicitudAbierta(estadoDeForm(r)));
-      const respuestasParaDedupe = respuestas.filter(r => estadoDeForm(r) !== 'descartada');
-      const manuales = (Array.isArray(this.voluntarios) ? this.voluntarios : [])
-        .filter(v => String(v.estado || '').toUpperCase() === 'SOLICITUD')
-        .filter(v => !respuestasParaDedupe.some(r => this._voluntarioCoincideRespuesta(v, r)));
-      rows = form1.map(r => ({ ...r, origen: 'Formulario', estado_solicitud: estadoDeForm(r) }))
-        .concat(manuales.map(v => ({ ...v, origen: 'Manual', estado_solicitud: 'pendiente' })));
+      rows = this._voluntariosSolicitudesRows(false);
       nombre = 'voluntarios_solicitudes';
     } else if (grupo === 'eventos') {
-      rows = (this._voluntarioEventosLista || []).filter(Boolean).map(ev => ({ ...ev, fecha_evento: this._voluntarioEventoFecha(ev) }));
+      rows = this._voluntariosEventosRows();
       nombre = 'voluntarios_eventos';
     } else {
       const grupos = typeof this._voluntariosGrupos === 'function' ? this._voluntariosGrupos() : {};
@@ -9715,6 +10098,20 @@ const Dashboard = {
       etiquetas: this._etiquetasExcel()
     });
     this._descargarExcel(nombre, [hoja], 'Excel descargado (' + rows.length + (rows.length === 1 ? ' registro)' : ' registros)'));
+  },
+
+  exportVoluntariosCompletoExcel() {
+    const todos = Array.isArray(this.voluntarios) ? this.voluntarios.slice() : [];
+    const solicitudes = this._voluntariosSolicitudesRows(true);
+    const eventos = this._voluntariosEventosRows();
+    const orden = ['id', 'nombre', 'apellidos', 'email', 'telefono', 'dni_nie', 'dni', 'estado', 'origen', 'estado_solicitud', 'seccion', 'area', 'disponibilidad', 'fecha_solicitud', 'fecha_alta', 'titulo', 'fecha_evento', 'lugar', 'plazas'];
+    const etiquetas = this._etiquetasExcel();
+    const hojas = [
+      this._hojaExcelRegistros('Voluntarios', todos, { orden, etiquetas }),
+      this._hojaExcelRegistros('Solicitudes', solicitudes, { orden, etiquetas }),
+      this._hojaExcelRegistros('Eventos', eventos, { orden, etiquetas })
+    ];
+    this._descargarExcel('voluntarios_completo', hojas, 'Excel descargado (' + todos.length + ' fichas, ' + solicitudes.length + ' solicitudes, ' + eventos.length + ' eventos)');
   },
 
   _filaEncuestaExcel(r, surveyId) {
@@ -9753,6 +10150,53 @@ const Dashboard = {
       etiquetas: this._etiquetasExcel()
     });
     this._descargarExcel('historicos_encuestas', [hoja], 'Excel descargado (' + rows.length + ' registros)');
+  },
+
+  exportAdopcionesCompletoExcel() {
+    const lista = (this.adopciones || []).slice();
+    const etiquetas = this._etiquetasExcel();
+    if (typeof this._contratoDeAdopcion === 'function') etiquetas.contrato_guardado = 'Contrato guardado';
+    const hoja = ExcelExport.hojaDesdeRegistros('Adopciones', lista, {
+      orden: ['id', 'animal', 'animal_id', 'adoptante', 'email', 'telefono', 'dni', 'fase', 'fecha', 'fecha_entrega', 'fecha_cierre', 'desenlace', 'motivo_cierre', 'contrato_cedido_ayuntamiento'],
+      etiquetas
+    });
+    this._descargarExcel('adopciones_completo', [hoja], 'Excel descargado (' + lista.length + ' procesos)');
+  },
+
+  exportAcogidasCompletoExcel() {
+    const casos = (this.acogidas || []).slice().reverse();
+    const familias = this.familias || [];
+    const etiquetas = this._etiquetasExcel();
+    const hojas = [
+      this._hojaExcelRegistros('Acogidas', casos, {
+        orden: ['id', 'animal', 'animal_id', 'familia', 'familia_id', 'fase', 'inicio', 'fecha_entrega', 'fin', 'fecha_cierre', 'motivo_cierre'],
+        etiquetas
+      }),
+      this._hojaExcelRegistros('Familias de acogida', familias, {
+        orden: ['id', 'nombre', 'email', 'telefono', 'ubicacion', 'capacidad'],
+        etiquetas
+      })
+    ];
+    this._descargarExcel('acogidas_completo', hojas, 'Excel descargado (' + casos.length + ' casos, ' + familias.length + ' familias)');
+  },
+
+  exportEncuestasCompletoExcel() {
+    const defs = [
+      { id: 'pre-adopcion-perros', nombre: 'Pre-adopción Perros' },
+      { id: 'pre-adopcion-gatos', nombre: 'Pre-adopción Gatos' },
+      { id: 'pre-acogida', nombre: 'Solicitudes de Acogida' }
+    ];
+    const etiquetas = this._etiquetasExcel();
+    const orden = ['id', 'encuesta', 'estado', 'fecha_creacion', 'nombre', 'apellidos', 'email', 'telefono', 'notas'];
+    let total = 0;
+    const hojas = defs.map(def => {
+      const survey = (this.surveys || []).find(s => s.id === def.id);
+      const nombre = survey?.name || def.nombre;
+      const rows = this._sortEncuestas(this.responses[def.id] || []).map(r => this._filaEncuestaExcel(r, def.id));
+      total += rows.length;
+      return this._hojaExcelRegistros(nombre, rows, { orden, etiquetas });
+    });
+    this._descargarExcel('encuestas_completo', hojas, 'Excel descargado (' + total + ' solicitudes)');
   },
 
   // ==================== GRUPOS DE ANIMALES ====================
@@ -13392,6 +13836,7 @@ const Dashboard = {
         eyebrow: 'Acogidas',
         title: 'Gestión de acogidas',
         sub: 'Familias, casos en curso y cierres. Todo el circuito de acogida en una sola vista.',
+        acciones: this._botonExcelCompleto('exportAcogidasCompletoExcel', 'Descargar todas las acogidas y familias en Excel'),
       })}
       <div class="dash-kpis">
         <div class="dash-kpi dash-kpi--static">
@@ -14900,7 +15345,8 @@ const Dashboard = {
           this._screenPill(activos.length, 'activos', activos.length ? 'live' : ''),
           this._screenPill(historicos.length, 'históricos'),
           this._screenPill(anulados.length, 'anulados', anulados.length ? 'warn' : '')
-        ]
+        ],
+        acciones: this._botonExcelCompleto('exportAdopcionesCompletoExcel', 'Descargar todos los procesos de adopción en Excel'),
       })}
       <div class="dash-kpis">
         <div class="dash-kpi dash-kpi--static">
@@ -19849,6 +20295,7 @@ const Dashboard = {
             eyebrow: 'Personas',
             title: 'Voluntarios',
             sub: 'Controla el proceso completo: solicitud, curso, compromiso, alta e histórico.',
+            acciones: this._botonExcelCompleto('exportVoluntariosCompletoExcel', 'Descargar todo el voluntariado en Excel'),
           })}
           <div class="stats-grid screen-stats screen-stats--4" style="margin-bottom:20px">
             <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>
@@ -23591,6 +24038,7 @@ if (typeof document !== 'undefined') {
     if (open('profile-modal')) { Dashboard.closeProfile(); return; }
     if (document.querySelector('#carnet-modal')) { Dashboard.closeCarnetModal(); return; }
     if (document.getElementById('qr-modal')) { Dashboard.cerrarLectorQR(); return; }
+    if (!document.getElementById('global-search-modal')?.hidden) { Dashboard.closeGlobalSearch(); return; }
     if (!document.getElementById('notif-panel')?.hidden) { Dashboard.closeNotifPanel(); return; }
     if (!document.getElementById('topbar-menu')?.hidden) Dashboard.closeTopbarMenu(true);
   });

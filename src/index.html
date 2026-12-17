@@ -390,6 +390,9 @@
           <button type="button" id="qr-scan-btn" class="btn-icon qr-scan-btn" title="Escanear carnet QR" aria-label="Escanear carnet QR" data-action="abrirLectorQR" style="display:none">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14h1M14 20h1M20 20h1"/></svg>
           </button>
+          <button type="button" id="global-search-btn" class="btn-icon global-search-btn" title="Buscar (Ctrl+K)" aria-label="Abrir búsqueda global" aria-keyshortcuts="Control+K Meta+K" data-action="openGlobalSearch">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </button>
           <span id="data-freshness" class="topbar-freshness" aria-live="polite" hidden></span>
           <button type="button" id="refresh-btn" class="btn-icon" title="Actualizar datos" aria-label="Actualizar datos" data-action="refreshData"></button>
           <span class="pending-sync-badge" style="display:none"></span>
@@ -640,6 +643,20 @@
         </button>
       </div>
       <div class="modal-body" id="pwa-guide-body"></div>
+    </div>
+  </div>
+
+  <div id="global-search-modal" class="gs-modal" hidden>
+    <div class="gs-backdrop" data-action="closeGlobalSearch" aria-hidden="true"></div>
+    <div class="gs-dialog" role="dialog" aria-modal="true" aria-labelledby="gs-title">
+      <div class="gs-head">
+        <span class="gs-head-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+        <h2 id="gs-title" class="sr-only">Búsqueda global</h2>
+        <input id="global-search-input" class="gs-input" type="search" placeholder="Buscar animales, familias, adopciones, voluntariado…" aria-label="Buscar en el gestor" autocomplete="off" data-input="onGlobalSearchInput" aria-controls="global-search-results" aria-expanded="false">
+        <button type="button" class="btn btn-outline-green btn-sm gs-close" data-action="closeGlobalSearch" aria-label="Cerrar búsqueda">Esc</button>
+      </div>
+      <div id="global-search-results" class="gs-results" role="listbox" aria-label="Resultados de búsqueda"></div>
+      <div class="gs-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> mover</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> cerrar</span></div>
     </div>
   </div>
 
