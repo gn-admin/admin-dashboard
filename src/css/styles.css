@@ -20180,6 +20180,8 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 /* Ayuntamiento de Irun · informe de altas y bajas */
 .irun-panel-body { display: grid; gap: 10px; }
 .irun-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.irun-counts--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 600px) { .irun-counts--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .irun-count { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--surface-soft); }
 .irun-count--new { border-color: rgba(22, 163, 74, .35); }
 .irun-count--gone { border-color: rgba(220, 38, 38, .35); }

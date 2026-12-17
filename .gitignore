@@ -167,3 +167,4 @@ scripts/*
 !tests/publicaciones-tipos.test.js
 !tests/publicaciones-publico.test.js
 !tests/publicaciones-gestor.test.js
+!tests/irun-adopciones.test.js

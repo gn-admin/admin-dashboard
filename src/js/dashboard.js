@@ -4450,19 +4450,38 @@ const Dashboard = {
     const altas = Array.isArray(inf.altas) ? inf.altas : [];
     const bajas = Array.isArray(inf.bajas) ? inf.bajas : [];
     const total = Number(inf.total_actual) || 0;
-    let html = `<div class="irun-counts">
-      <div class="irun-count irun-count--new"><span class="irun-count-value">${altas.length}</span><span class="irun-count-label">Altas</span></div>
-      <div class="irun-count irun-count--gone"><span class="irun-count-value">${bajas.length}</span><span class="irun-count-label">Bajas</span></div>
+    const hayCruce = typeof inf.gestor_total === 'number' && inf.gestor_disponible !== false;
+    const gestorTotal = Number(inf.gestor_total) || 0;
+    const sinGestor = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
+    const fueraWeb = Array.isArray(inf.gestor_sin_web) ? inf.gestor_sin_web : [];
+    const avisos = Array.isArray(inf.avisos_referencia) ? inf.avisos_referencia : [];
+    const mini = (items) => `<ul class="irun-list irun-list--compact">${items.slice(0, 3).map(it => `<li class="irun-item"><div class="irun-item-main"><div class="irun-item-title">${this._esc(it.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(it.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc([it.tipo, it.sexo, it.raza].filter(Boolean).join(' · ') || 'Sin datos')}</div></div></li>`).join('')}</ul>`;
+    let html = `<div class="irun-counts${hayCruce ? ' irun-counts--4' : ''}">
+      <div class="irun-count irun-count--new"><span class="irun-count-value">${altas.length}</span><span class="irun-count-label">Altas web</span></div>
+      <div class="irun-count irun-count--gone"><span class="irun-count-value">${bajas.length}</span><span class="irun-count-label">Bajas web</span></div>
       <div class="irun-count"><span class="irun-count-value">${this._esc(String(total))}</span><span class="irun-count-label">En la web</span></div>
+      ${hayCruce ? `<div class="irun-count"><span class="irun-count-value">${this._esc(String(gestorTotal))}</span><span class="irun-count-label">En el gestor</span></div>` : ''}
     </div>`;
     if (inf.primera_ejecucion) {
       html += `<p class="irun-note">Primera revisión: se guarda la lista actual de ${this._esc(String(total))} animales como referencia. Las próximas revisiones marcarán altas y bajas.</p>`;
     } else if (altas.length || bajas.length) {
-      const mini = (items) => `<ul class="irun-list irun-list--compact">${items.slice(0, 3).map(it => `<li class="irun-item"><div class="irun-item-main"><div class="irun-item-title">${this._esc(it.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(it.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc([it.tipo, it.sexo, it.raza].filter(Boolean).join(' · ') || 'Sin datos')}</div></div></li>`).join('')}</ul>`;
-      if (altas.length) html += `<div class="irun-section-title">Altas nuevas (${altas.length})</div>${mini(altas)}`;
-      if (bajas.length) html += `<div class="irun-section-title">Bajas (${bajas.length})</div>${mini(bajas)}`;
+      if (altas.length) html += `<div class="irun-section-title">Altas en la web (${altas.length})</div>${mini(altas)}`;
+      if (bajas.length) html += `<div class="irun-section-title">Bajas en la web (${bajas.length})</div>${mini(bajas)}`;
     } else {
-      html += `<p class="irun-note">Sin altas ni bajas frente a la revisión anterior.</p>`;
+      html += `<p class="irun-note">Sin altas ni bajas en la web frente a la revisión anterior.</p>`;
+    }
+    if (hayCruce) {
+      if (!sinGestor.length && !fueraWeb.length) {
+        html += `<p class="irun-note">El gestor y la web coinciden: los ${this._esc(String(gestorTotal))} disponibles del Ayuntamiento están en la web.</p>`;
+      } else {
+        if (sinGestor.length) html += `<div class="irun-section-title">En la web y no en el gestor (${sinGestor.length})</div>${mini(sinGestor)}`;
+        if (fueraWeb.length) html += `<div class="irun-section-title">En el gestor y fuera de la web (${fueraWeb.length})</div>${mini(fueraWeb)}`;
+      }
+      if (avisos.length) html += `<p class="irun-note">Referencias a revisar en el gestor: ${avisos.length}.</p>`;
+    } else if (inf.gestor_disponible === false) {
+      html += `<p class="irun-note">No se ha podido leer el listado de animales del gestor.</p>`;
+    } else {
+      html += `<p class="irun-note">Pulsa «Revisar ahora» para cruzar la web con el gestor.</p>`;
     }
     html += `<div class="irun-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="verInformeIrun">Ver informe completo</button><span class="irun-note">Última revisión: ${this._esc(inf.generado_en || '—')}</span></div>`;
     return html;
@@ -4485,16 +4504,32 @@ const Dashboard = {
     const bajas = Array.isArray(inf.bajas) ? inf.bajas : [];
     const total = Number(inf.total_actual) || 0;
     const anterior = Number(inf.total_anterior) || 0;
+    const hayCruce = typeof inf.gestor_total === 'number' && inf.gestor_disponible !== false;
+    const gestorTotal = Number(inf.gestor_total) || 0;
+    const sinGestor = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
+    const fueraWeb = Array.isArray(inf.gestor_sin_web) ? inf.gestor_sin_web : [];
+    const avisos = Array.isArray(inf.avisos_referencia) ? inf.avisos_referencia : [];
     let html = `<div class="irun-report">
-      <p class="irun-note">Última revisión: ${this._esc(inf.generado_en || '—')} · Web municipal: ${this._esc(String(total))} animales</p>`;
+      <p class="irun-note">Última revisión: ${this._esc(inf.generado_en || '—')} · Web municipal: ${this._esc(String(total))} animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' disponibles del Ayuntamiento' : ''}</p>`;
     if (inf.primera_ejecucion) {
-      html += `<p class="irun-note">Primera revisión: se ha guardado la lista actual como referencia. A partir de la próxima revisión se marcarán altas y bajas.</p>`;
+      html += `<p class="irun-note">Primera revisión: se ha guardado la lista actual como referencia. A partir de la próxima revisión se marcarán altas y bajas en la web.</p>`;
     } else {
-      html += `<p class="irun-note">Comparado con la revisión anterior (${this._esc(String(anterior))} animales).</p>`;
+      html += `<p class="irun-note">Cambios en la web frente a la revisión anterior (${this._esc(String(anterior))} animales).</p>`;
     }
-    html += `<h4 class="irun-section-title">Altas (${altas.length})</h4>${this._irunListaHtml(altas, 'Sin altas nuevas.')}
-      <h4 class="irun-section-title">Bajas (${bajas.length})</h4>${this._irunListaHtml(bajas, 'Sin bajas: todas las referencias anteriores siguen en la web.')}
-      <p class="irun-note">Solo informe: esta revisión no crea ni modifica fichas de animales.</p>`;
+    html += `<h4 class="irun-section-title">Altas en la web (${altas.length})</h4>${this._irunListaHtml(altas, 'Sin altas en la web frente a la revisión anterior.')}
+      <h4 class="irun-section-title">Bajas en la web (${bajas.length})</h4>${this._irunListaHtml(bajas, 'Sin bajas en la web frente a la revisión anterior.')}`;
+    if (hayCruce) {
+      html += `<h4 class="irun-section-title">En la web y no en el gestor (${sinGestor.length})</h4>${this._irunListaHtml(sinGestor, 'Todas las fichas de la web están en el gestor.')}
+        <h4 class="irun-section-title">En el gestor y fuera de la web (${fueraWeb.length})</h4>${this._irunListaHtml(fueraWeb, 'Todos los disponibles del Ayuntamiento siguen en la web.')}`;
+      if (avisos.length) {
+        html += `<h4 class="irun-section-title">Referencias a revisar (${avisos.length})</h4><ul class="irun-list">${avisos.map(a => `<li class="irun-item"><div class="irun-item-main"><div class="irun-item-title">${this._esc(a.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(a.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc(a.aviso || '')}${a.web_referencia ? ' · Web: Ref. ' + this._esc(a.web_referencia) : ''}</div></div></li>`).join('')}</ul>`;
+      }
+    } else if (inf.gestor_disponible === false) {
+      html += `<p class="irun-note">No se ha podido leer el listado de animales del gestor para cruzarlo con la web.</p>`;
+    } else {
+      html += `<p class="irun-note">Pulsa «Revisar ahora» para cruzar la web con el gestor.</p>`;
+    }
+    html += `<p class="irun-note">Solo informe: esta revisión no crea ni modifica fichas de animales.</p>`;
     if (this.irunTriggerInstalado === false) html += `<p class="irun-note">El activador diario todavía no está instalado en Apps Script.</p>`;
     return html + `</div>`;
   },
