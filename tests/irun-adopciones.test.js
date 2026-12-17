@@ -11,7 +11,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const RAIZ = path.join(__dirname, '..');
-const FUENTE = fs.readFileSync(path.join(RAIZ, 'apps-script', 'AdopcionesIrun.gs'), 'utf8');
+// El backend .gs no se versiona: en CI no existe y el test se omite.
+const RUTA_FUENTE = path.join(RAIZ, 'apps-script', 'AdopcionesIrun.gs');
+const FUENTE = fs.existsSync(RUTA_FUENTE) ? fs.readFileSync(RUTA_FUENTE, 'utf8') : '';
+const OMITIR = FUENTE ? false : 'Sin apps-script/AdopcionesIrun.gs en este entorno';
 
 function tarjeta(ref, nombre, tipo, sexo, raza, imagen) {
   return `<div class="col-12 col-md-6 col-xl-4 mb-4">
@@ -71,7 +74,7 @@ function montar(respuestas, opts = {}) {
 }
 
 describe('Irun · revisión de adopciones', () => {
-  it('parsea las tarjetas del listado municipal y normaliza la imagen a https', () => {
+  it('parsea las tarjetas del listado municipal y normaliza la imagen a https', { skip: OMITIR }, () => {
     const { ctx } = montar([]);
     const html = htmlCon([
       { ref: '18658', nombre: 'Aitanita', tipo: 'GATO', sexo: 'HEMBRA', raza: 'EUROPEO' },
@@ -86,7 +89,7 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(items[1].nombre, 'Alaï');
   });
 
-  it('la primera revisión guarda la línea base sin altas ni bajas', () => {
+  it('la primera revisión guarda la línea base sin altas ni bajas', { skip: OMITIR }, () => {
     const { ctx, props } = montar([{ code: 200, body: htmlCon([
       { ref: '1', nombre: 'Uno', tipo: 'PERRO', sexo: 'MACHO', raza: 'MESTIZO' },
       { ref: '2', nombre: 'Dos', tipo: 'GATO', sexo: 'HEMBRA', raza: 'COMÚN' }
@@ -102,7 +105,7 @@ describe('Irun · revisión de adopciones', () => {
     assert.ok(props['IRUN_ADOPCIONES_INFORME_N']);
   });
 
-  it('detecta altas y bajas por referencia frente a la revisión anterior', () => {
+  it('detecta altas y bajas por referencia frente a la revisión anterior', { skip: OMITIR }, () => {
     const { ctx } = montar([
       { code: 200, body: htmlCon([
         { ref: '1', nombre: 'Uno', tipo: 'PERRO', sexo: 'MACHO', raza: 'MESTIZO' },
@@ -124,7 +127,7 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(res.data.bajas[0].nombre, 'Uno');
   });
 
-  it('un error no pisa la última lista buena y lo deja en el informe', () => {
+  it('un error no pisa la última lista buena y lo deja en el informe', { skip: OMITIR }, () => {
     const { ctx } = montar([
       { code: 200, body: htmlCon([{ ref: '1', nombre: 'Uno', tipo: 'PERRO', sexo: 'MACHO', raza: 'MESTIZO' }]) },
       { code: 500, body: 'error' },
@@ -146,7 +149,7 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(ok.data.bajas.length, 0);
   });
 
-  it('no interpreta como válido un HTML sin tarjetas', () => {
+  it('no interpreta como válido un HTML sin tarjetas', { skip: OMITIR }, () => {
     const { ctx, props } = montar([{ code: 200, body: '<html><body>Mantenimiento</body></html>' }]);
     ctx.revisarAdopcionesIrun();
     const res = ctx.revisarAdopcionesIrun();
@@ -154,7 +157,7 @@ describe('Irun · revisión de adopciones', () => {
     assert.match(res.data.error, /No se han detectado fichas/);
   });
 
-  it('cruza la web con los disponibles del Ayuntamiento del gestor', () => {
+  it('cruza la web con los disponibles del Ayuntamiento del gestor', { skip: OMITIR }, () => {
     const gestor = [
       { nombre: 'FLEQUI', referencia: '18235/18138', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true },
       { nombre: 'MIMI', referencia: '18236/18205', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: 'TRUE' },
@@ -185,7 +188,7 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(res.data.coinciden_por_nombre, 1);
   });
 
-  it('si no puede leer el gestor mantiene el informe de la web sin romper', () => {
+  it('si no puede leer el gestor mantiene el informe de la web sin romper', { skip: OMITIR }, () => {
     const { ctx } = montar([{ code: 200, body: htmlCon([
       { ref: '1', nombre: 'Uno', tipo: 'PERRO', sexo: 'MACHO', raza: 'MESTIZO' }
     ]) }], { sinReadSheet: true });
