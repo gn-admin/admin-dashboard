@@ -15,7 +15,7 @@
 // exacto y una mayúscula de más parte la sección en dos (R2).
 const CATEGORIAS_PUBLICAS = [
   'Gatos en adopción', 'Perros en adopción', 'Otros en adopción', 'Acogidas', 'Adoptados', 'Cerrados',
-  'Caso externo', 'Eventos', 'Recuerdos', 'Historias'
+  'Caso externo', 'Eventos', 'Recuerdos', 'Prensa', 'Historias'
 ];
 
 // Estilos inline del HTML de adopción que genera el botón «Generar datos».
@@ -432,7 +432,7 @@ const Web = {
     const t = this._tipoEditorial(tipo || 'animal');
     let lista;
     if (t === 'evento') lista = ['Eventos'];
-    else if (t === 'recuerdo') lista = ['Recuerdos'];
+    else if (t === 'recuerdo') lista = ['Recuerdos', 'Prensa'];
     else if (t === 'final_feliz') lista = ['Historias'];
     else lista = ['Gatos en adopción', 'Perros en adopción', 'Otros en adopción', 'Caso externo'];
     const a = String(actual || '').trim();
@@ -5991,6 +5991,12 @@ const Web = {
       <p class="web-form-nivel"><span>Básico</span> ${esEvento ? 'Lo esencial del evento' : 'Lo esencial del recuerdo'}</p>
       <p class="web-intro">${esEvento ? 'Título, fecha, descripción corta y larga, portada y etiquetas.' : 'Título, descripción, portada y etiquetas. Como en las fichas de animales, pero sin ficha asociada: se rellena a mano.'}</p>
       <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarSeoEditorialWeb"></div>
+      <div class="form-group"><label for="we-categoria">Categoría pública *</label>
+        <select id="we-categoria" class="form-input">
+          ${this.categoriasPorTipo(tipo, datos.categoria || (esEvento ? 'Eventos' : 'Recuerdos')).map(c => `<option value="${this._esc(c)}" ${((datos.categoria || (esEvento ? 'Eventos' : 'Recuerdos')) === c) ? 'selected' : ''}>${this._esc(c)}</option>`).join('')}
+        </select>
+        <p class="web-slug-hint">${esEvento ? 'Los eventos aparecen en la categoría Eventos.' : 'Recuerdos para historias y recuerdos; Prensa para entrevistas y apariciones en medios.'}</p>
+      </div>
       ${esEvento ? `<div class="form-row">
         <div class="form-group"><label for="we-start">Fecha de inicio *</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" data-input="actualizarSeoEditorialWeb" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
         <div class="form-group"><label for="we-end">Fecha de fin</label><input type="date" id="we-end" class="form-input" data-evento-campo="endDate" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
@@ -6307,6 +6313,7 @@ const Web = {
     const data = {
       version: txt('we-version'),
       tipo,
+      categoria: txt('we-categoria') || (esEvento ? 'Eventos' : 'Recuerdos'),
       estado_publicacion: txt('we-estado') || 'borrador',
       slug,
       titulo,

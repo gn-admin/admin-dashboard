@@ -1,8 +1,13 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-16. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-17. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-17 — Categoría Prensa en publicaciones web
+
+- **Categoría pública «Prensa»:** añadida a `CATEGORIAS_PUBLICAS` (`src/js/web.js`) para entrevistas, reportajes y apariciones en medios. El formulario de evento/recuerdo incluye ahora el campo «Categoría pública»: en recuerdos permite elegir «Recuerdos» o «Prensa». La entrevista de Cadena SER se guardó con categoría «Prensa».
+- **Pruebas:** `npm test` en verde (456 pasan, 3 omitidas, 0 fallan). `CACHE_NAME`: **v968**.
 
 ## 2026-12-14 — Repaso de pantallas en producción (escritorio, tablet y móvil)
 
