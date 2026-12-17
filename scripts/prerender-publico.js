@@ -454,19 +454,30 @@ async function recolectar(api, fallos) {
     page += 1;
   } while (page <= totalPages && page <= 20);
 
-  const detalle = [];
-  for (const item of lista) {
-    if (item.type === 'final_feliz' || item.listed === false || !slugSeguro(item.slug)) continue;
-    try {
-      const res = await json(api + (api.indexOf('?') === -1 ? '?' : '&') +
-        'endpoint=publicacion&slug=' + encodeURIComponent(item.slug) + '&nocache=1');
-      if (res && res.status === 'success' && res.data) detalle.push(res.data);
-    } catch (e) {
-      if (fallos) fallos.push(item.slug + ': ' + e.message);
-      else console.warn('[prerender] Se omite "' + item.slug + '": ' + e.message);
+  const pendientes = lista.filter(item =>
+    item.type !== 'final_feliz' && item.listed !== false && slugSeguro(item.slug));
+  // Las fichas se piden en paralelo: en serie, 80 fichas a ~7 s cada una
+  // alargaban el deploy más de 10 minutos y hacían fallar el prerender.
+  const detalle = new Array(pendientes.length);
+  let siguiente = 0;
+  const workers = Array.from({ length: Math.min(5, pendientes.length) }, async () => {
+    while (true) {
+      const i = siguiente;
+      siguiente += 1;
+      if (i >= pendientes.length) break;
+      const item = pendientes[i];
+      try {
+        const res = await json(api + (api.indexOf('?') === -1 ? '?' : '&') +
+          'endpoint=publicacion&slug=' + encodeURIComponent(item.slug) + '&nocache=1');
+        if (res && res.status === 'success' && res.data) detalle[i] = res.data;
+      } catch (e) {
+        if (fallos) fallos.push(item.slug + ': ' + e.message);
+        else console.warn('[prerender] Se omite "' + item.slug + '": ' + e.message);
+      }
     }
-  }
-  return detalle;
+  });
+  await Promise.all(workers);
+  return detalle.filter(Boolean);
 }
 
 function leerArgs(argv) {
