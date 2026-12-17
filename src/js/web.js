@@ -1577,9 +1577,6 @@ const Web = {
     // Grupos y eventos se piden al abrir su pestaña: hasta entonces el
     // contador muestra puntos suspensivos, no un 0 que parezca vacío.
     const secundarioPendiente = !soloAnimales && this._pendienteSecundario;
-    const cuentaAnimalesTab = typeof c.animal.total === 'number'
-      ? c.animal.total + (secundarioPendiente ? 0 : (Number(c.grupo.total) || 0))
-      : c.animal.total;
     const cuentaSec = (n) => secundarioPendiente ? '…' : n;
     const srSec = (n) => secundarioPendiente ? ', sin cargar' : `, ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`;
     const accionPrincipal = soloAnimales || this.tab === 'animal'
@@ -1595,8 +1592,8 @@ const Web = {
       <section class="web-page-head">
         <div class="web-page-copy">
           <span class="web-page-eyebrow">Contenido público</span>
-          <h2 class="web-page-title">Publicaciones</h2>
-          <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Cura lo que ve la web: animales y grupos, eventos, recuerdos y finales felices. Lo que no publicas no sale del canal.'}</p>
+          <h2 class="web-page-title">Contenido web</h2>
+          <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Gestiona lo que se publica en la web: fichas de animales, grupos, eventos, recuerdos y finales felices.'}</p>
         </div>
         <div class="web-page-actions">
           ${accionPrincipal}
@@ -1617,16 +1614,13 @@ const Web = {
       </div>
       ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
-        <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${(this.tab === 'animal' || this.tab === 'grupo') ? 'active' : ''}" aria-selected="${this.tab === 'animal' || this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${cuentaAnimalesTab}</span><span class="sr-only">, ${c.animal.total} fichas y ${cuentaSec(c.grupo.total)} grupos</span></button>
-        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>
+        <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">${srSec(c.animal.total)}</span></button>
+        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.grupo.total)}</span><span class="sr-only">${srSec(c.grupo.total)}</span></button>
+        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>
         <button type="button" role="tab" id="web-tab-recuerdo" aria-controls="web-panel" class="web-tab ${this.tab === 'recuerdo' ? 'active' : ''}" aria-selected="${this.tab === 'recuerdo'}" data-action="cambiarTabWeb" data-arg0="recuerdo"><span class="web-tab-icon" aria-hidden="true">${Icons.fileText || Icons.calendar}</span><span class="web-tab-label">Recuerdos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.recuerdo.total)}</span><span class="sr-only">${srSec(c.recuerdo.total)}</span></button>
         <button type="button" role="tab" id="web-tab-final_feliz" aria-controls="web-panel" class="web-tab ${this.tab === 'final_feliz' ? 'active' : ''}" aria-selected="${this.tab === 'final_feliz'}" data-action="cambiarTabWeb" data-arg0="final_feliz"><span class="web-tab-icon" aria-hidden="true">${Icons.heart || Icons.checkCircle || Icons.paw}</span><span class="web-tab-label">Finales felices</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.final_feliz.total)}</span><span class="sr-only">${srSec(c.final_feliz.total)}</span></button>`}
       </div>
-      ${(soloAnimales || (this.tab !== 'animal' && this.tab !== 'grupo')) ? '' : `<div class="web-segment" role="group" aria-label="Animales: fichas o grupos">
-        <button type="button" class="btn btn-sm ${this.tab === 'animal' ? 'btn-primary' : 'btn-outline-green'}" data-action="cambiarTabWeb" data-arg0="animal" aria-pressed="${this.tab === 'animal'}">Fichas (${c.animal.total})</button>
-        <button type="button" class="btn btn-sm ${this.tab === 'grupo' ? 'btn-primary' : 'btn-outline-green'}" data-action="cambiarTabWeb" data-arg0="grupo" aria-pressed="${this.tab === 'grupo'}">Grupos (${cuentaSec(c.grupo.total)})</button>
-      </div>`}
-      <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab === 'grupo' ? 'animal' : this.tab}">
+      <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab}">
       <div class="web-filter-panel">
         <div class="web-toolbar">
           <div class="web-filter web-filter--search">
@@ -2036,7 +2030,7 @@ const Web = {
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('animales publicados') : this._sinPublicaciones();
       const tabla = `<table class="data-table web-tabla web-tabla--animal"><thead><tr><th scope="col">Animal</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`;
       const claves = filas.filter(f => f.estado_publicacion !== 'retirado').map(f => 'animal:' + f.animal_id);
-      return this._tablaCard('Animales publicables', 'Fichas individuales con o sin publicación web.', filas.length, tabla + this._pieAnimales(), claves);
+      return this._tablaCard('Fichas de animales', 'Cada ficha puede estar visible u oculta en la web.', filas.length, tabla + this._pieAnimales(), claves);
     }
     if (this.tab === 'grupo') {
       const filas = this._ordenar((this.grupos || []).filter(g => {
@@ -2048,7 +2042,7 @@ const Web = {
       }));
       if (!filas.length) return this._hayFiltros() ? this._sinResultados('grupos') : this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
       const claves = filas.filter(g => g.publicacion_id && g.estado_publicacion !== 'retirado').map(g => 'grupo:' + g.grupo_id);
-      return this._tablaCard('Grupos de adopción conjunta', 'Publicaciones que agrupan varios animales.', filas.length, `<table class="data-table web-tabla web-tabla--grupo"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`, claves);
+      return this._tablaCard('Grupos de adopción conjunta', 'Agrupan varios animales en una sola publicación.', filas.length, `<table class="data-table web-tabla web-tabla--grupo"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`, claves);
     }
     const esFinal = this.tab === 'final_feliz';
     const esRecuerdo = this.tab === 'recuerdo';
@@ -2068,7 +2062,7 @@ const Web = {
     const titulo = esFinal ? 'Finales felices' : (esRecuerdo ? 'Recuerdos' : 'Eventos');
     const sub = esFinal ? 'Galería de animales que encontraron su hogar.' : (esRecuerdo ? 'Historias y recuerdos de la asociación.' : 'Agenda pública de la asociación.');
     const colTipo = esFinal ? '' : '<th scope="col">Tipo</th>';
-    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla web-tabla--evento"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
+    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla web-tabla--evento${esFinal ? ' web-tabla--final' : ''}"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
   },
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
@@ -2211,7 +2205,7 @@ const Web = {
           ? `<span class="web-sub" title="Enlace retirado (410); el slug sigue reservado">Enlace 410 · slug reservado</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarWebGrupo" data-arg0="${this._esc(g.grupo_id)}" data-arg1="${this._esc(g.nombre || '')}">Restaurar</button>`
           : `<button type="button" class="btn ${g.publicacion_id ? 'btn-outline-green' : 'btn-primary'} btn-sm" data-action="abrirGrupoWeb" data-arg0="${this._esc(g.grupo_id)}">${Icons.pencil} ${g.publicacion_id ? 'Editar' : 'Configurar'}</button>
-        <details class="action-menu">
+        ${g.publicacion_id ? `<details class="action-menu">
           <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
           <div class="action-menu-list">
             ${g.publicacion_id
@@ -2228,7 +2222,7 @@ const Web = {
               ? `<button type="button" class="btn btn-danger btn-sm" data-action="eliminarWebGrupo" data-arg0="${this._esc(g.grupo_id)}" data-arg1="${this._esc(g.nombre || '')}" title="Eliminar la publicación web del grupo (los animales y sus fichas no se modifican)">${Icons.trash} Eliminar borrador</button>`
               : ''}
           </div>
-        </details>`}
+        </details>` : ''}`}
       </td>
     </tr>`;
   },
@@ -2686,7 +2680,7 @@ const Web = {
       if (el) el.innerHTML = this._html();
       if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
       this._actualizarResultadoStatus();
-      const activo = document.getElementById('web-tab-' + (this.tab === 'grupo' ? 'animal' : this.tab));
+      const activo = document.getElementById('web-tab-' + this.tab);
       if (activo && typeof activo.focus === 'function') activo.focus();
     };
     if (!this._secundarioCargado && this.tab !== 'animal') {
@@ -2699,8 +2693,7 @@ const Web = {
   _actualizarContadoresTabs() {
     const c = this._contadoresTab();
     const pendiente = !this._soloAnimalesWeb() && !!this._pendienteSecundario;
-    const totalAnimales = c.animal.total + (pendiente ? 0 : (Number(c.grupo.total) || 0));
-    const mapa = { animal: totalAnimales, evento: c.evento.total, recuerdo: c.recuerdo.total, final_feliz: c.final_feliz.total };
+    const mapa = { animal: c.animal.total, grupo: c.grupo.total, evento: c.evento.total, recuerdo: c.recuerdo.total, final_feliz: c.final_feliz.total };
     Object.keys(mapa).forEach((k) => {
       const btn = document.getElementById('web-tab-' + k);
       if (!btn) return;
@@ -2708,15 +2701,8 @@ const Web = {
       const count = btn.querySelector('.web-tab-count');
       if (count) count.textContent = total;
       const sr = btn.querySelector('.sr-only');
-      if (sr) sr.textContent = k === 'animal'
-        ? (pendiente ? `, ${c.animal.total} fichas` : `, ${c.animal.total} fichas y ${Number(c.grupo.total) || 0} grupos`)
-        : (total === '…' ? ', sin cargar' : `, ${total} ${total === 1 ? 'publicación' : 'publicaciones'}`);
+      if (sr) sr.textContent = total === '…' ? ', sin cargar' : `, ${total} ${total === 1 ? 'publicación' : 'publicaciones'}`;
     });
-    if (typeof document.querySelector !== 'function') return;
-    const segFichas = document.querySelector('#page-web .web-segment [data-action="cambiarTabWeb"][data-arg0="animal"]');
-    if (segFichas) segFichas.textContent = 'Fichas (' + c.animal.total + ')';
-    const segGrupos = document.querySelector('#page-web .web-segment [data-action="cambiarTabWeb"][data-arg0="grupo"]');
-    if (segGrupos) segGrupos.textContent = 'Grupos (' + (pendiente ? '…' : (Number(c.grupo.total) || 0)) + ')';
   },
 
   /** Agrupa las pulsaciones: repintar cientos de filas por tecla se notaba. */
@@ -7021,6 +7007,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       document.body.appendChild(lista);
     }
     lista.classList.add('action-menu-list--portal');
+    if (typeof menu.closest === 'function' && menu.closest('#page-web')) lista.classList.add('web-action-menu');
     const r = menu.getBoundingClientRect();
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = document.documentElement.clientHeight || window.innerHeight;
