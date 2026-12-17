@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-17 · Rama: `main` · Caché local: `gn-encuestas-v949` (desplegada: `gn-encuestas-v949`) · Último commit UI: `d5a397e` · Commit de la Fase A: `59c48a4`
+> Última actualización: 2026-12-17 · Rama: `main` · Caché local: `gn-encuestas-v950` (desplegada: `gn-encuestas-v950`) · Último commit UI: `ba89ee5` · Commit de la Fase A: `59c48a4`
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -19,9 +19,9 @@
 | UI/UX (plan 2026-12-15) | ✅ Completado (Fases 0–5) | Nada del plan UI/UX; solo backlog B3/B4 aparte. |
 | Publicaciones (P0–P7 / Fase A) | ✅ Cerrada y desplegada (2026-12-17) | Solo queda P6 (entrega externa a `main`, Fase B). |
 | Backlog avisos push B1/B2/B5 | 🟡 Hecho/desplegado | Verificación manual de B5 en Android/Chrome real. |
-| Backlog UI/UX B3/B4 | 🟡 Hecho en local y `.gs` subidos | B3 búsqueda global/atajos y B4 avisos push implementados; falta commit/deploy frontend y prueba en dispositivo real. |
-| Backup nocturno y Excel completo | 🟡 `.gs` subido / frontend local | `BackupDatos.gs` en Apps Script (falta instalar trigger 00:00); botones «Excel completo» en local. |
-| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegado y probado en producción | `AdopcionesIrun.gs` + endpoints en Apps Script (versión 296); activador diario 08:00 activo; panel y modal probados en el dashboard publicado (commit `d5a397e`, caché `v949`). Solo informe: no crea ni da de baja animales. |
+| Backlog UI/UX B3/B4 | 🟡 Desplegado (2026-12-17) | B3 búsqueda global/atajos y B4 avisos push desplegados en `d5a397e`; falta revisión visual y prueba en dispositivo real. |
+| Backup nocturno y Excel completo | ✅ Trigger instalado (2026-12-17) | `BackupDatos.gs` en Apps Script y trigger diario 00:00 `crearBackupNocturno` instalado; botones «Excel completo» desplegados en `d5a397e`. |
+| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegado y probado en producción | `AdopcionesIrun.gs` + endpoints en Apps Script (versión 297); activador diario 08:00 activo; cruce con los disponibles del gestor y panel/modal probados en producción (commit `ba89ee5`, caché `v950`). Solo informe: no crea ni da de baja animales. |
 
 ## Fases de ejecución (lo que falta)
 
@@ -64,7 +64,7 @@ Pasos:
 
 **Qué incluye:** B3 y B4.
 
-**Decisiones y cierre local:** B3 busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. B4 avisa al equipo (`PUSH_ROLES_EQUIPO`) de cupo bajo/completo en eventos próximos (≤14 días, umbral de 2 plazas o menos como el panel), evento cerrado (incluido auto-cierre) y aprobación/rechazo de voluntariado, con textos sin DNI/email, tags estables y deduplicación por `ScriptProperties`; al reabrir se limpian los avisos. `Push.gs`, `VoluntarioActividades.gs` y `Voluntarios.gs` subidos a Apps Script y verificados; `BackupDatos.gs` también subido, pero el trigger diario sigue pendiente de ejecutar `instalarTriggerBackupNocturno` en el editor.
+**Decisiones y cierre local:** B3 busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. B4 avisa al equipo (`PUSH_ROLES_EQUIPO`) de cupo bajo/completo en eventos próximos (≤14 días, umbral de 2 plazas o menos como el panel), evento cerrado (incluido auto-cierre) y aprobación/rechazo de voluntariado, con textos sin DNI/email, tags estables y deduplicación por `ScriptProperties`; al reabrir se limpian los avisos. `Push.gs`, `VoluntarioActividades.gs` y `Voluntarios.gs` subidos a Apps Script y verificados; `BackupDatos.gs` también subido y trigger diario 00:00 instalado en el editor el 17/12/2026 (`crearBackupNocturno`, 6 activadores en total).
 
 #### D1. B3 — Búsqueda global y atajos de teclado
 1. Definir alcance: qué entidades busca (animales, personas, solicitudes, publicaciones, etc.) y desde dónde.
@@ -141,7 +141,7 @@ Pasos:
 
 - No subir secretos: `.env`, `src/js/config.js`, `apps-script/Config.gs` y `.gs` locales no se versionan.
 - Backend `.gs`: lo sube manualmente el responsable a Apps Script y crea versión nueva del Web App.
-- **Backup nocturno:** `BackupDatos.gs` ya está en Apps Script; para activarlo hay que ejecutar `instalarTriggerBackupNocturno` una vez desde el editor.
+- **Backup nocturno:** `BackupDatos.gs` está en Apps Script con el trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
 - **Revisión adopciones Irun:** activador diario a las 08:00 instalado (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en `ScriptProperties` (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
 - Frontend: `git push` a `main` despliega tras CI; si cambia JS/CSS, subir `CACHE_NAME`.
 - Datos de prueba: usar `ZZ TEST <TS>`, limpiar y no tocar datos reales.
@@ -155,7 +155,7 @@ Pasos:
 - **QA publicaciones (16/12/2026):** ZZ TEST `20261216183422` (evento, recuerdo, final feliz) crear/publicar/ocultar/retirar/restaurar/eliminar, sin restos. Backend v290.
 - **Fase A (17/12/2026):** P7 móvil/accesibilidad + `auditar:ui` en verde; `CACHE_NAME` v946; desplegado en `59c48a4`.
 - **B3/B4 y cierre local (17/12/2026):** búsqueda global `Ctrl/Cmd+K`; avisos push de cupo bajo/completo (eventos próximos ≤14 días, ≤2 plazas), evento cerrado y aprobación/rechazo de voluntariado; `BackupDatos.gs` y exportaciones Excel completas. `Push.gs`, `VoluntarioActividades.gs`, `Voluntarios.gs` y `BackupDatos.gs` subidos y verificados; `CACHE_NAME` local v949. `npm test` 2256 tests (2247 pass, 0 fail, 9 skip); `auditar:local` 108 vistas / 5 roles / 0 avisos.
-- **Irun adopciones (17/12/2026):** `AdopcionesIrun.gs` descarga el listado municipal, guarda snapshot e informe troceados en `ScriptProperties` y compara por referencia (primera ejecución = línea base). Endpoints `irun-adopciones` (GET) e `irun-adopciones-revisar` (POST), restringidos a admin/coordinador. Activador diario a las 08:00 instalado y revisión real verificada: 63 animales, 0 altas, 0 bajas; informe `OK` en el registro de ejecución. Web App actualizado a la versión 296. En esta fase solo hay informe: no se crean animales ni se dan de baja fichas automáticamente. Panel `#irun-panel` + modal «Ver informe» + botón «Revisar ahora» desplegados en producción (commit `d5a397e`, `CACHE_NAME` v949) y probados con el admin de prueba: 63 en la web, 0 altas, 0 bajas, modal completo y «Revisar ahora» actualizando la hora de revisión; sin errores de consola.
+- **Irun adopciones (17/12/2026):** `AdopcionesIrun.gs` descarga el listado municipal, guarda snapshot e informe troceados en `ScriptProperties` y compara por referencia (primera ejecución = línea base). Además cruza la web con los animales disponibles del Ayuntamiento del gestor: muestra «En la web y no en el gestor», «En el gestor y fuera de la web» y referencias a revisar (varias referencias o sin referencia, con coincidencia por nombre si existe). Endpoints `irun-adopciones` (GET) e `irun-adopciones-revisar` (POST), restringidos a admin/coordinador. Activador diario a las 08:00 instalado. Web App actualizado a la versión 297 (commit `ba89ee5`, `CACHE_NAME` v950). En esta fase solo hay informe: no se crean animales ni se dan de baja fichas automáticamente. Verificado en producción con el admin de prueba (17/12/2026): panel con 63 en la web, 67 en el gestor, 4 en la web sin ficha en el gestor (Ali, Izar, Jackie, Swimming), 8 en el gestor fuera de la web (MIMI, YUKI, NAI, MILO, PANTERA, BLACKY, PERICO, EKI) y 4 referencias a revisar (FLEQUI, MIMI, Bully, ESPERANZA); modal completo; «Revisar ahora» actualizó la revisión a las 07:19:38; sin errores de consola.
 - **Entrega externa (P6, Fase B):** la web externa debe usar `type` explícito (`evento|recuerdo|final_feliz|animal|animal_grupo`), no inferir por título/categoría. `final_feliz` sin `slug/url/canonical` y no pedir `publicacion?slug=`. Endpoints: `eventos-publicos`, `recuerdos-publicos` (o `historias-publicas` compatible), `finales-felices-publicos`, `publicacion?slug=`, `redirects`, `sitemap`. Contrato completo en `docs/ENTREGA_WEB_MAIN.md`. **No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.**
 - **Despliegue:** frontend por push a `main` (CI). `.gs` manual a Apps Script + versión nueva Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
 
