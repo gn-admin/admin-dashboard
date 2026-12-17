@@ -4455,8 +4455,9 @@ const Dashboard = {
     if (!el) return;
     if (!this._irunPuedeVer()) { this._sinPermisoPage(el); return; }
     const p = this._cargarIrunInforme();
+    const a = (typeof this._ensureListas === 'function') ? this._ensureListas(['animales']).catch(() => {}) : Promise.resolve();
     this._pintarIrunPagina(el);
-    await p;
+    await Promise.all([p, a]);
     if (el && el.classList.contains('active')) this._pintarIrunPagina(el);
   },
 
@@ -4546,7 +4547,7 @@ const Dashboard = {
     return aviso || 'Revisa la referencia de esta ficha.';
   },
 
-  _irunAvisoCardHtml(a) {
+  _irunAvisoCardHtml(a, idx) {
     a = a || {};
     const nombre = a.nombre || 'Sin nombre';
     const refs = Array.isArray(a.referencias_gestor) && a.referencias_gestor.length
@@ -4561,23 +4562,31 @@ const Dashboard = {
       refG ? `<span class="irun-chip irun-chip--ref">Gestor: ${this._esc(refG)}</span>` : `<span class="irun-chip irun-chip--warn">Gestor: sin referencia</span>`,
       refW ? `<span class="irun-chip irun-chip--web">Web: ${this._esc(refW)}</span>` : ''
     ].filter(Boolean).join('');
+    const animal = this._irunAnimalDe(a);
+    const ic = (typeof Icons !== 'undefined' && Icons) ? Icons : {};
+    const acciones = (animal && Number.isInteger(idx) && this._irunPuedeEditarAnimales())
+      ? `<div class="irun-card-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="irunReasignarReferencia" data-arg0="${idx}" title="Cambiar la referencia del animal en el gestor para que coincida con la web">${ic.pencil || ''} Reasignar referencia</button></div>`
+      : '';
     return `<li class="irun-card irun-card--aviso">
       <div class="irun-card-media">${media}</div>
       <div class="irun-card-body">
         <div class="irun-card-head"><h4 class="irun-card-name">${this._esc(nombre)}</h4></div>
         <div class="irun-card-chips">${chips}</div>
         <p class="irun-card-note">${this._esc(this._irunAvisoTexto(a))}</p>
+        ${acciones}
       </div>
     </li>`;
   },
 
   _irunAvisosHtml(avisos) {
-    const lista = this._irunOrdenar(avisos);
+    const origen = Array.isArray(avisos) ? avisos : [];
+    const lista = this._irunOrdenar(origen);
     if (!lista.length) return `<p class="irun-empty">Sin referencias pendientes: todas las fichas del gestor tienen una referencia clara.</p>`;
-    return `<ul class="irun-cards">${lista.map(a => this._irunAvisoCardHtml(a)).join('')}</ul>`;
+    return `<ul class="irun-cards">${lista.map(a => this._irunAvisoCardHtml(a, origen.indexOf(a))).join('')}</ul>`;
   },
 
-  _irunContenidoHtml(inf) {
+  _irunContenidoHtml(inf, opts) {
+    const esPagina = !!(opts && opts.pagina);
     const total = Number(inf.total_actual) || 0;
     const anterior = Number(inf.total_anterior) || 0;
     const hayCruce = typeof inf.gestor_total === 'number' && inf.gestor_disponible !== false;
@@ -4619,8 +4628,9 @@ const Dashboard = {
     if (!hayCruce) {
       notas += `<div class="card irun-page-card"><div class="card-body"><p class="irun-note">${inf.gestor_disponible === false ? 'No se ha podido leer el listado de animales del gestor para cruzarlo con la web.' : 'Pulsa «Revisar ahora» para cruzar la web con el gestor.'}</p></div></div>`;
     }
-    notas += `<div class="irun-page-notes"><p class="irun-note">Solo informativo: esta revisión no crea ni modifica fichas de animales.</p>${this.irunTriggerInstalado === false ? `<p class="irun-note">El activador diario todavía no está instalado en Apps Script.</p>` : ''}</div>`;
-    return `${meta}${kpis}${paneles}${notas}`;
+    notas += `<div class="irun-page-notes"><p class="irun-note">La revisión automática no crea ni modifica fichas de animales: los botones de abajo solo actúan cuando los pulsas.</p>${this.irunTriggerInstalado === false ? `<p class="irun-note">El activador diario todavía no está instalado en Apps Script.</p>` : ''}</div>`;
+    const contenido = `${meta}${kpis}${paneles}${notas}`;
+    return esPagina ? `<div class="irun-page-view">${contenido}</div>` : contenido;
   },
 
   _irunPaginaHtml(inf) {
@@ -4628,7 +4638,7 @@ const Dashboard = {
     if (inf.status === 'error') {
       return `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty"><strong>La última revisión devolvió un error</strong><br>${this._esc(inf.error || 'Error en la última revisión')}<br>Última revisión correcta: ${this._esc(inf.ultimo_ok_en || '—')}</div></div></div>`;
     }
-    return this._irunContenidoHtml(inf);
+    return this._irunContenidoHtml(inf, { pagina: true });
   },
 
   async revisarIrunPagina() {
@@ -4667,6 +4677,208 @@ const Dashboard = {
     return rol === 'admin' || rol === 'coordinador';
   },
 
+  _irunPuedeEditarAnimales() {
+    return typeof this.puedeEditar !== 'function' || !!this.puedeEditar('animales');
+  },
+
+  _irunNormNombre(s) {
+    const base = String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ');
+    return this._normCampo(base).replace(/[^a-z0-9]+/g, '');
+  },
+
+  // Busca el animal del gestor al que se refiere una ficha del informe. Prioriza
+  // el id (lo añade el backend); si el informe guardado es antiguo, cruza por
+  // referencia y, como último recurso, por nombre normalizado.
+  _irunAnimalDe(item) {
+    if (!item) return null;
+    const animales = Array.isArray(this.animales) ? this.animales : [];
+    if (!animales.length) return null;
+    if (item.id) {
+      const porId = animales.find(a => a && String(a.id) === String(item.id));
+      if (porId) return porId;
+    }
+    const refs = (Array.isArray(item.referencias_gestor) && item.referencias_gestor.length)
+      ? item.referencias_gestor.map(r => String(r || '').trim()).filter(Boolean)
+      : this._irunRefsArray(item.referencia);
+    if (refs.length) {
+      const porRef = animales.find(a => {
+        if (!a || !this._esAyuntamiento(a)) return false;
+        return this._irunRefsArray(a.referencia).some(r => refs.indexOf(r) !== -1);
+      });
+      if (porRef) return porRef;
+    }
+    const nombre = this._irunNormNombre(item.nombre);
+    if (nombre) {
+      const porNombre = animales.find(a => {
+        if (!a || !this._esAyuntamiento(a)) return false;
+        return this._irunNormNombre(a.nombre) === nombre;
+      });
+      if (porNombre) return porNombre;
+    }
+    return null;
+  },
+
+  // Datos para abrir «Nuevo animal» desde una ficha de la web municipal sin
+  // gestor: especie existente si coincide; si no, «Otro...» con el texto web.
+  _irunPrefillAnimalDesdeWeb(item) {
+    item = item || {};
+    const especies = this._especiesDomesticas();
+    const tipo = String(item.tipo || '').trim();
+    const tipoNorm = this._normCampo(tipo);
+    const encontrada = especies.find(s => this._normCampo(s) === tipoNorm) || null;
+    const sexoNorm = this._normCampo(item.sexo || '');
+    const sexo = sexoNorm === 'hembra' ? 'Hembra' : (sexoNorm === 'macho' ? 'Macho' : '');
+    return {
+      nombre: String(item.nombre || '').trim(),
+      especie: encontrada || '__otro__',
+      especie_otra: encontrada ? '' : (tipo || 'Otra especie'),
+      raza: String(item.raza || '').trim(),
+      sexo,
+      estado: 'disponible',
+      contrato_ayuntamiento: true,
+      referencia: this._irunRefsTexto(item.referencia),
+      _imagenUrl: String(item.imagen || '').trim()
+    };
+  },
+
+  async irunCrearFichaAnimal(idx) {
+    const inf = this.irunInforme || {};
+    const lista = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
+    const item = lista[Number(idx)];
+    if (!item) { this.showSnackbar('No se encontró la ficha de la web municipal', 'warning'); return; }
+    if (!this._irunPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede crear animales', 'warning'); return; }
+    const prefill = this._irunPrefillAnimalDesdeWeb(item);
+    try { if (typeof this.closeInfoModal === 'function') this.closeInfoModal(); } catch (e) {}
+    try { if (typeof this.closeFormModal === 'function') this.closeFormModal(); } catch (e) {}
+    const enAnimales = this._paginaHash() === 'animales' && typeof document !== 'undefined' && !!document.getElementById('page-animales');
+    if (enAnimales) { this.showAnimalForm(prefill); return; }
+    this._irunPrefillPendiente = prefill;
+    if (typeof location !== 'undefined') location.hash = 'animales';
+  },
+
+  async irunDarDeBajaAnimal(idx) {
+    const inf = this.irunInforme || {};
+    const lista = Array.isArray(inf.gestor_sin_web) ? inf.gestor_sin_web : [];
+    const item = lista[Number(idx)];
+    if (!item) { this.showSnackbar('No se encontró el animal en el gestor', 'warning'); return; }
+    const a = this._irunAnimalDe(item);
+    if (!a) { this.showSnackbar('El animal no está en la lista cargada del gestor. Recarga e inténtalo de nuevo.', 'warning'); return; }
+    if (a.estado === 'baja') { this.showSnackbar('El animal ya está de baja', 'warning'); return; }
+    if (!this._irunPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede cambiar animales', 'warning'); return; }
+    const ok = await this._confirm(
+      '¿Seguro que quieres dar de baja a «' + (a.nombre || 'este animal') + '»? Se abrirá el formulario de baja con motivo, fecha y nota. Si estaba publicado, su publicación web se retira.',
+      'Dar de baja',
+      'Continuar'
+    );
+    if (!ok) return;
+    try { if (typeof this.closeInfoModal === 'function') this.closeInfoModal(); } catch (e) {}
+    this.darDeBajaAnimal(a.id, 'irun');
+  },
+
+  irunReasignarReferencia(idx) {
+    const inf = this.irunInforme || {};
+    const lista = Array.isArray(inf.avisos_referencia) ? inf.avisos_referencia : [];
+    const aviso = lista[Number(idx)];
+    if (!aviso) { this.showSnackbar('No se encontró el aviso de referencia', 'warning'); return; }
+    const a = this._irunAnimalDe(aviso);
+    if (!a) { this.showSnackbar('El animal no está en la lista cargada del gestor. Recarga e inténtalo de nuevo.', 'warning'); return; }
+    if (!this._irunPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede cambiar animales', 'warning'); return; }
+    const refW = this._irunRefsTexto(aviso.web_referencia);
+    const actual = String(a.referencia || '').trim();
+    const refs = (Array.isArray(aviso.referencias_gestor) && aviso.referencias_gestor.length)
+      ? aviso.referencias_gestor.join(' / ')
+      : this._irunRefsTexto(actual);
+    const ic = (typeof Icons !== 'undefined' && Icons) ? Icons : {};
+    this.showFormModal('Reasignar referencia · ' + (a.nombre || aviso.nombre || 'Animal'), `
+      <form data-submit="guardarReasignarReferenciaIrun" data-sarg0="${this._esc(a.id)}">
+        <div class="alert-item info" style="margin-bottom:14px">${ic.info || ''} <span>Cambia la referencia del animal en el gestor para que coincida con la web municipal. Solo se modifica este campo de la ficha.</span></div>
+        <div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-field"><div class="detail-question">Referencia en el gestor</div><div class="detail-answer">${this._esc(refs) || 'Sin referencia'}</div></div>
+          <div class="detail-field"><div class="detail-question">Referencia en la web municipal</div><div class="detail-answer">${refW ? this._esc(refW) : 'Sin referencia'}</div></div>
+        </div>
+        <div class="form-group">
+          <label for="irun-reasignar-ref">Nueva referencia en el gestor <span aria-hidden="true">*</span></label>
+          <input type="text" id="irun-reasignar-ref" class="form-input" value="${this._esc(actual)}" required aria-required="true" placeholder="Ej: 18138" autocomplete="off">
+          <div class="form-hint">${refW ? 'La web municipal usa la referencia ' + this._esc(refW) + '. Puedes escribirla o usar el botón.' : 'Escribe la referencia correcta del Ayuntamiento de Irun.'}</div>
+          ${refW ? `<button type="button" class="btn btn-outline-green btn-sm" style="margin-top:8px" data-action="irunUsarReferenciaWeb" data-arg0="${this._esc(refW)}">Usar la referencia web (${this._esc(refW)})</button>` : ''}
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">${ic.check || ''} Guardar referencia</button>
+        </div>
+      </form>`);
+    if (typeof setTimeout === 'function') {
+      setTimeout(() => {
+        const input = this._el('irun-reasignar-ref');
+        if (input && typeof input.focus === 'function') {
+          try { input.focus(); if (typeof input.select === 'function') input.select(); } catch (e) {}
+        }
+      }, 0);
+    }
+  },
+
+  irunUsarReferenciaWeb(ref) {
+    const input = this._el('irun-reasignar-ref');
+    if (!input) return;
+    input.value = String(ref || '');
+    if (typeof input.focus === 'function') { try { input.focus(); } catch (e) {} }
+    if (typeof input.select === 'function') { try { input.select(); } catch (e) {} }
+  },
+
+  async guardarReasignarReferenciaIrun(e, id) {
+    e.preventDefault();
+    const input = this._el('irun-reasignar-ref');
+    const nueva = String(input?.value || '').trim();
+    if (!nueva) {
+      this.showSnackbar('Escribe la nueva referencia', 'warning');
+      if (input && typeof input.focus === 'function') input.focus();
+      return;
+    }
+    if (!id) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    const anterior = String(a.referencia || '').trim();
+    if (nueva === anterior) { this.showSnackbar('La referencia ya es esa', 'info'); return; }
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    try {
+      if (typeof API === 'undefined' || typeof API.updateAnimal !== 'function') throw new Error('API no disponible');
+      const res = await API.updateAnimal(id, { referencia: nueva });
+      const fresh = (res && res.data) ? res.data : null;
+      if (fresh) Object.assign(a, fresh);
+      a.referencia = nueva;
+      try { if (typeof this._regLog === 'function') this._regLog('animal-referencia', 'Referencia de ' + (a.nombre || 'animal') + ': ' + (anterior || 'sin referencia') + ' → ' + nueva, 'animal', id); } catch (errLog) {}
+      try { if (typeof this.closeFormModal === 'function') this.closeFormModal(); } catch (errClose) {}
+      this.showSnackbar('Referencia actualizada', 'success');
+      await this._irunRefrescarTrasCambio();
+    } catch (err) {
+      this._snackErr(err, 'No se pudo guardar la referencia: ' + this._errMsg(err));
+    } finally {
+      finGuardar();
+    }
+  },
+
+  // Tras crear/editar desde el informe se vuelve a revisar para que el cruce
+  // refleje el cambio sin que el usuario tenga que pulsar «Revisar ahora».
+  async _irunRefrescarTrasCambio() {
+    try {
+      if (typeof API !== 'undefined' && typeof API.revisarIrunAdopciones === 'function') {
+        const res = await API.revisarIrunAdopciones();
+        const inf = res && res.data ? res.data : null;
+        if (inf) { this.irunInforme = inf; this._irunCargado = true; this._irunError = ''; }
+      }
+    } catch (err) {
+      this.showSnackbar('Cambio guardado, pero no se pudo actualizar el informe: ' + this._errMsg(err), 'warning');
+    }
+    const page = (typeof document !== 'undefined') ? document.getElementById('page-irun') : null;
+    if (page && page.classList.contains('active')) this._pintarIrunPagina(page);
+    const info = (typeof document !== 'undefined') ? document.getElementById('info-modal') : null;
+    const body = (typeof document !== 'undefined') ? document.getElementById('info-body') : null;
+    if (info && info.style && info.style.display === 'flex' && body && body.querySelector && body.querySelector('.irun-report')) {
+      this.showInfoModal('Informe Ayuntamiento Irun', this._irunInformeModalHtml(this.irunInforme));
+    }
+  },
+
   _irunThumbHtml(src, origen, alt) {
     if (!src) return '';
     const url = origen === 'gestor' ? this._mediaDriveSrc(src, 'w240') : src;
@@ -4674,9 +4886,12 @@ const Dashboard = {
   },
 
   _irunListaHtml(items, vacio, origen) {
-    const lista = this._irunOrdenar(items);
+    const origenItems = Array.isArray(items) ? items : [];
+    const lista = this._irunOrdenar(origenItems);
     if (!lista.length) return `<p class="irun-empty">${this._esc(vacio)}</p>`;
+    const ic = (typeof Icons !== 'undefined' && Icons) ? Icons : {};
     return `<ul class="irun-cards">${lista.map(it => {
+      const idx = origenItems.indexOf(it);
       const nombre = it.nombre || 'Sin nombre';
       const ref = this._irunRefsTexto(it.referencia);
       const meta = [it.tipo, it.sexo, it.raza].map(x => this._irunTexto(x)).filter(Boolean);
@@ -4686,12 +4901,19 @@ const Dashboard = {
       const metaHtml = meta.length
         ? `<p class="irun-card-meta">${meta.map((m, i) => `${i ? '<span class="irun-sep" aria-hidden="true">·</span>' : ''}<span>${this._esc(m)}</span>`).join('')}</p>`
         : `<p class="irun-card-meta irun-card-meta--muted">Sin datos de especie, sexo o raza</p>`;
+      let acciones = '';
+      if (origen === 'web') {
+        acciones = `<div class="irun-card-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="irunCrearFichaAnimal" data-arg0="${idx}" title="Crear la ficha del animal en el gestor con estos datos">${ic.plus || ''} Crear ficha</button></div>`;
+      } else if (origen === 'gestor' && this._irunAnimalDe(it) && this._irunPuedeEditarAnimales()) {
+        acciones = `<div class="irun-card-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="irunDarDeBajaAnimal" data-arg0="${idx}" title="Dar de baja el animal con la misma lógica que desde su ficha">${ic.ban || ''} Dar de baja</button></div>`;
+      }
       return `<li class="irun-card">
         <div class="irun-card-media">${this._irunMediaHtml(it, origen, nombre)}</div>
         <div class="irun-card-body">
           <div class="irun-card-head"><h4 class="irun-card-name">${this._esc(nombre)}</h4></div>
           <div class="irun-card-chips">${refHtml}</div>
           ${metaHtml}
+          ${acciones}
         </div>
       </li>`;
     }).join('')}</ul>`;
@@ -4741,6 +4963,7 @@ const Dashboard = {
       this.showInfoModal('Informe Ayuntamiento Irun', this._irunCargandoHtml('Cargando el último informe…'));
       await this._cargarIrunInforme();
     }
+    if (typeof this._ensureListas === 'function') { try { await this._ensureListas(['animales']); } catch (e) {} }
     if (!this.irunInforme) {
       const msg = this._irunError || 'Todavía no hay informe de Irun.';
       this.showInfoModal('Informe Ayuntamiento Irun', `<div class="irun-empty">${this._esc(msg)}</div>`);
@@ -4774,6 +4997,7 @@ const Dashboard = {
         this.irunInforme = inf;
         this._irunError = '';
         this._irunCargado = true;
+        if (typeof this._ensureListas === 'function') { try { await this._ensureListas(['animales']); } catch (e) {} }
         this.showInfoModal('Informe Ayuntamiento Irun', this._irunInformeModalHtml(inf));
         if (typeof this.showSnackbar === 'function') {
           this.showSnackbar(inf.status === 'error' ? 'La revisión de Irun devolvió un error' : 'Revisión de Irun completada', inf.status === 'error' ? 'warning' : 'success');
@@ -4789,6 +5013,7 @@ const Dashboard = {
     }
     this.showInfoModal('Informe Ayuntamiento Irun', this._irunCargandoHtml('Cargando el último informe…'));
     await this._cargarIrunInforme();
+    if (typeof this._ensureListas === 'function') { try { await this._ensureListas(['animales']); } catch (e) {} }
     if (this.irunInforme) {
       this.showInfoModal('Informe Ayuntamiento Irun', this._irunInformeModalHtml(this.irunInforme));
     } else {
@@ -7758,6 +7983,7 @@ const Dashboard = {
   },
 
   closeFormModal() {
+    this._irunImagenToken = null;
     // Cerrar el modal también abandona una subida pendiente de la galería:
     // libera las URL de vista previa y evita dejar archivos seleccionados en memoria.
     this._galeriaPendienteLimpiar();
@@ -10095,6 +10321,13 @@ const Dashboard = {
     if (detallesFiltros) {
       detallesFiltros.addEventListener('toggle', () => { this._currentAnimalFiltrosOpen = detallesFiltros.open; });
     }
+    // Alta abierta desde el informe de Irun: se consume una sola vez, ya con
+    // el formulario y el modal de alta disponibles.
+    const pendiente = this._irunPrefillPendiente;
+    if (pendiente) {
+      this._irunPrefillPendiente = null;
+      try { this.showAnimalForm(pendiente); } catch (e) { console.warn('Prefill Irun:', e); }
+    }
   },
 
   // En escritorio los filtros están siempre desplegados. En móvil/tablet
@@ -10901,11 +11134,46 @@ const Dashboard = {
     `);
   },
 
+  // Descarga la imagen de la web municipal para adjuntarla al alta abierta
+  // desde el informe de Irun. Si falla, el formulario sigue y se avisa.
+  async _irunCargarImagenFicha(url, nombre) {
+    const u = String(url || '').trim();
+    if (!u) return;
+    const token = {};
+    this._irunImagenToken = token;
+    const ponerEstado = (txt) => { const el = this._el('an-foto-irun-estado'); if (el) el.textContent = txt; };
+    ponerEstado('Descargando la imagen de la web municipal…');
+    try {
+      if (typeof API === 'undefined' || typeof API.getIrunImagen !== 'function') throw new Error('API no disponible');
+      const res = await API.getIrunImagen(u);
+      const d = res && res.data ? res.data : null;
+      if (!d || !d.base64) throw new Error((res && res.error) || 'La web no devolvió ninguna imagen');
+      if (this._irunImagenToken !== token) return;
+      const mime = String(d.mime || 'image/jpeg');
+      const raw = String(d.base64 || '').replace(/\s+/g, '');
+      const bin = atob(raw);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const file = new File([bytes], String(d.nombre || 'irun.jpg'), { type: mime });
+      this._animalFotoPrefill = file;
+      const preview = this._el('an-foto-preview');
+      if (preview) preview.innerHTML = `<img class="animal-foto-preview-img" src="${this._esc('data:' + mime + ';base64,' + raw)}" alt="Foto de ${this._esc(nombre || 'el animal')}">`;
+      ponerEstado('Imagen descargada de la web municipal. Se guardará al crear la ficha.');
+    } catch (err) {
+      if (this._irunImagenToken !== token) return;
+      ponerEstado('No se pudo descargar la imagen de la web municipal. Puedes elegir una a mano.');
+    }
+  },
+
   showAnimalForm(data) {
-    const isEdit = !!data;
+    const isEdit = !!(data && data.id);
     const especies = this._especiesDomesticas();
-    const custom = data?.especie && !especies.includes(data.especie) ? data.especie : null;
-    const especieOpts = especies.map(s=>`<option value="${s}" ${data?.especie===s?'selected':''}>${s}</option>`).join('') + (custom ? `<option value="${this._esc(custom)}" selected>${this._esc(custom)}</option>` : '') + `<option value="__otro__">Otro...</option>`;
+    const esOtro = data?.especie === '__otro__';
+    const custom = data?.especie && !esOtro && !especies.includes(data.especie) ? data.especie : null;
+    const otra = esOtro ? String(data?.especie_otra || '') : '';
+    const especieOpts = especies.map(s=>`<option value="${s}" ${data?.especie===s?'selected':''}>${s}</option>`).join('') + (custom ? `<option value="${this._esc(custom)}" selected>${this._esc(custom)}</option>` : '') + `<option value="__otro__"${esOtro?' selected':''}>Otro...</option>`;
+    this._animalFotoPrefill = null;
+    this._irunImagenToken = null;
     const listaGrupos = this._listaGrupos();
     const grupoVal = data?.grupo || (data?.grupo_id ? ((this._grupoInfo(data.grupo_id) || {}).nombre || '') : '') || data?.grupo_id || '';
     const normVal = this._normGrupo(grupoVal);
@@ -10927,7 +11195,7 @@ const Dashboard = {
       </div>
       <div class="wizard-step is-active" data-wizard-step="1">
       <fieldset class="form-section"><legend>Identificación</legend>
-      <div class="form-row"><div class="form-group"><label for="an-nombre">Nombre <span aria-hidden="true">*</span></label><input type="text" id="an-nombre" value="${this._esc(data?.nombre||'')}" required aria-required="true" placeholder="Ej: Luna"></div><div class="form-group"><label for="an-especie">Especie <span aria-hidden="true">*</span></label><select id="an-especie" required aria-required="true" data-change="_toggleEspecieOtra" data-cpass="value">${especieOpts}</select><input type="text" id="an-especie-otra" style="display:none;margin-top:4px" placeholder="Otra especie" aria-label="Otra especie" value="${custom ? this._esc(custom) : ''}"><p class="form-hint">Si no aparece, elige <b>Otro...</b> y escribe la especie. De momento, adopcion y acogida de <b>cualquier especie</b> se tramitan con las encuestas de perros, gatos y acogida.</p></div></div>
+      <div class="form-row"><div class="form-group"><label for="an-nombre">Nombre <span aria-hidden="true">*</span></label><input type="text" id="an-nombre" value="${this._esc(data?.nombre||'')}" required aria-required="true" placeholder="Ej: Luna"></div><div class="form-group"><label for="an-especie">Especie <span aria-hidden="true">*</span></label><select id="an-especie" required aria-required="true" data-change="_toggleEspecieOtra" data-cpass="value">${especieOpts}</select><input type="text" id="an-especie-otra" style="display:${esOtro?'block':'none'};margin-top:4px" placeholder="Otra especie" aria-label="Otra especie" value="${this._esc(esOtro ? otra : (custom || ''))}"><p class="form-hint">Si no aparece, elige <b>Otro...</b> y escribe la especie. De momento, adopcion y acogida de <b>cualquier especie</b> se tramitan con las encuestas de perros, gatos y acogida.</p></div></div>
       <div class="form-row"><div class="form-group"><label for="an-raza">Raza <span class="form-hint-inline">(recomendado)</span></label><input type="text" id="an-raza" value="${this._esc(data?.raza||'')}" placeholder="Ej: Mestizo"></div><div class="form-group"><label for="an-sexo">Sexo <span aria-hidden="true">*</span></label><select id="an-sexo" required aria-required="true"><option value="Macho" ${data?.sexo==='Macho'?'selected':''}>Macho</option><option value="Hembra" ${data?.sexo==='Hembra'?'selected':''}>Hembra</option></select></div></div>
       </fieldset>
       <fieldset class="form-section"><legend>Identificación oficial</legend>
@@ -10951,7 +11219,7 @@ const Dashboard = {
       <div class="form-row"><div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="an-urgente" ${this._esUrgente(data)?'checked':''}> Necesita acogida/adopción urgente</label></div></div>
       </fieldset>
       <fieldset class="form-section"><legend>Foto principal</legend>
-      <div class="form-row"><div class="form-group animal-foto-bloque"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview" class="animal-foto-preview">${this._fotoSrc(data) ? `<img class="animal-foto-preview-img" src="${this._esc(this._fotoSrc(data))}" alt="Foto principal de ${this._esc(data?.nombre || 'el animal')}">` : ''}</div><label class="foto-cuadrada-opcion"><input type="checkbox" id="an-foto-cuadrada" checked aria-describedby="an-foto-cuadrada-ayuda"> <span>Recortar a cuadrado para la ficha y la web</span></label><p class="foto-cuadrada-ayuda" id="an-foto-cuadrada-ayuda">La foto original se guarda en Drive; si es muy grande, se guarda una copia de alta calidad. Si lo desmarcas, la ficha usa la original. También puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
+      <div class="form-row"><div class="form-group animal-foto-bloque"><label for="an-foto">Foto principal (opcional)</label><input type="file" id="an-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="an-foto-preview"><div id="an-foto-preview" class="animal-foto-preview">${this._fotoSrc(data) ? `<img class="animal-foto-preview-img" src="${this._esc(this._fotoSrc(data))}" alt="Foto principal de ${this._esc(data?.nombre || 'el animal')}">` : ''}</div><p class="form-hint" id="an-foto-irun-estado" role="status" aria-live="polite"></p><label class="foto-cuadrada-opcion"><input type="checkbox" id="an-foto-cuadrada" checked aria-describedby="an-foto-cuadrada-ayuda"> <span>Recortar a cuadrado para la ficha y la web</span></label><p class="foto-cuadrada-ayuda" id="an-foto-cuadrada-ayuda">La foto original se guarda en Drive; si es muy grande, se guarda una copia de alta calidad. Si lo desmarcas, la ficha usa la original. También puedes colocarla en <code>src/assets/animales/</code> y referenciarla por ruta en el campo Foto (URL) del carnet.</p></div><div class="form-group"><label for="an-foto-url">Foto (URL/ruta opcional)</label><input type="text" id="an-foto-url" value="${this._esc(data?.foto_url||'')}" placeholder="Ej: assets/animales/luna.jpg"></div></div>
       </fieldset>
       <fieldset class="form-section"><legend>Notas</legend>
       <div class="form-group"><div class="form-label-row"><label for="an-descripcion">Descripción <span class="form-hint-inline">(opcional)</span></label><button type="button" class="btn btn-outline-green btn-sm" data-action="sugerirDescripcionAnimal">Sugerir descripción</button></div><textarea id="an-descripcion" rows="3" placeholder="Cuenta cómo es, su carácter y qué familia busca.">${this._esc(data?.descripcion||'')}</textarea><p class="form-hint">Opcional. Si la dejas vacía, la publicación web propondrá una descripción con los datos de la ficha.</p></div>
@@ -10964,6 +11232,7 @@ const Dashboard = {
         <button type="submit" class="btn btn-primary" id="wiz-submit" style="display:none">Guardar</button>
       </div>
     </form>`);
+    if (!isEdit && data?._imagenUrl) this._irunCargarImagenFicha(data._imagenUrl, data.nombre || '');
   },
 
   showAnimalFormById(id) {
@@ -11291,7 +11560,7 @@ const Dashboard = {
     const quitaCheck = !!(isEdit && existing && this._esApadrinable(existing) && !data.apadrinable);
     const fotoUrlInput = this._el('an-foto-url');
     const fotoInput = this._el('an-foto');
-    const fotoFile = fotoInput?.files?.[0] || null;
+    const fotoFile = fotoInput?.files?.[0] || (!isEdit ? this._animalFotoPrefill : null) || null;
     let fotoDataUrl = '';
     if (fotoFile) {
       fotoDataUrl = await this._leerArchivoDataUrl(fotoFile);
@@ -11407,6 +11676,7 @@ const Dashboard = {
           : 'Animal actualizado';
         this.showSnackbar(aviso, quitaCheck && !cerrados ? 'warning' : 'success');
       } else {
+        this._animalFotoPrefill = null;
         if (!listVisible) this.renderAnimales(animalesPage);
         const puedeWeb = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web');
         if (puedeWeb) {
@@ -11546,7 +11816,7 @@ const Dashboard = {
   },
 
   /** Abre el formulario de baja de un animal. */
-  darDeBajaAnimal(id) {
+  darDeBajaAnimal(id, origen) {
     const a = this._byId(this.animales, id);
     if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
     if (a.estado === 'baja') { this.showSnackbar('El animal ya está de baja', 'warning'); return; }
@@ -11556,7 +11826,7 @@ const Dashboard = {
     const hoy = this._hoyInput();
     const motivos = this._motivosBajaAnimal().map(m => `<option value="${this._esc(m)}">${this._esc(m)}</option>`).join('');
     this.showFormModal('Dar de baja · ' + (a.nombre || ''), `
-      <form data-submit="guardarBajaAnimal" data-sarg0="${this._esc(id)}">
+      <form data-submit="guardarBajaAnimal" data-sarg0="${this._esc(id)}" data-sarg1="${origen === 'irun' ? 'irun' : ''}">
         <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>El animal sale de la gestión activa, pero <b>no se borra</b>: conserva su ficha y su historial. Si estaba publicado, su publicación web se retira.</span></div>
         <div class="detail-section" style="margin-bottom:12px">
           <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(a.nombre || '—')} · ${this._esc(this._animalEstadoLabel(a.estado))}</div></div>
@@ -11571,8 +11841,9 @@ const Dashboard = {
   },
 
   /** Guarda la baja: estado, nota, cierre de casos, apadrinamientos y web. */
-  async guardarBajaAnimal(e, id) {
+  async guardarBajaAnimal(e, id, origen) {
     e.preventDefault();
+    const desdeIrun = origen === 'irun';
     const a = this._byId(this.animales, id);
     if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
     const motivo = (document.getElementById('ba-motivo')?.value || '').trim();
@@ -11608,7 +11879,8 @@ const Dashboard = {
       this.showSnackbar(aviso, 'success');
       const page = document.getElementById('page-animales');
       if (page) { try { await this.renderAnimales(page, false); } catch (err) { /* sin lista visible */ } }
-      if (typeof this.viewAnimal === 'function') this.viewAnimal(id);
+      if (desdeIrun) await this._irunRefrescarTrasCambio();
+      else if (typeof this.viewAnimal === 'function') this.viewAnimal(id);
     } catch (err) {
       Object.assign(a, snap);
       this._snackErr(err, 'No se pudo dar de baja: ' + this._errMsg(err));

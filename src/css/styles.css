@@ -20283,7 +20283,42 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 .irun-card-meta--muted { font-style: italic; }
 .irun-sep { opacity: .55; }
 .irun-card-note { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--gray-600); overflow-wrap: anywhere; }
+.irun-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.irun-card-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; }
+.irun-card-actions .btn svg { width: 15px; height: 15px; flex: 0 0 auto; }
 
+/* Página del informe (el modal mantiene el diseño compacto de .irun-report) */
+.irun-page-view { display: grid; gap: 18px; }
+.irun-page-view .irun-page-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 16px; border: 1px solid var(--border-color); border-left: 4px solid var(--primary); border-radius: 12px; background: var(--surface); }
+.irun-page-view .irun-page-meta .irun-note { font-size: .84rem; color: var(--gray-600); }
+.irun-page-view .irun-kpis { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+.irun-page-view .irun-kpi { gap: 5px; padding: 16px 18px; border-radius: 14px; border-top: 3px solid var(--primary); box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+.irun-page-view .irun-kpi.is-warn { border-top-color: #f79009; }
+.irun-page-view .irun-kpi.is-ok { border-top-color: #12b76a; }
+.irun-page-view .irun-kpi-label { font-size: .74rem; letter-spacing: .03em; }
+.irun-page-view .irun-kpi-value { font-size: 1.7rem; }
+.irun-page-view .irun-kpi-foot { font-size: .79rem; }
+.irun-page-view .irun-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.irun-page-view .irun-panel { gap: 14px; padding: 18px; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.irun-page-view .irun-panel.is-warn { border-color: #fedf89; }
+.irun-page-view .irun-panel-title { font-size: 1rem; }
+.irun-page-view .irun-panel-sub { font-size: .81rem; }
+.irun-page-view .irun-panel-count { min-width: 30px; height: 26px; font-size: .8rem; }
+.irun-page-view .irun-panel:not(.irun-panel--wide) .irun-cards { grid-template-columns: 1fr; gap: 10px; }
+.irun-page-view .irun-panel--wide .irun-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.irun-page-view .irun-card { padding: 12px; border-radius: 12px; background: var(--surface); transition: border-color .15s ease, box-shadow .15s ease; }
+.irun-page-view .irun-card:hover { border-color: var(--border-color-strong, var(--border-color)); box-shadow: 0 4px 12px rgba(16, 24, 40, .06); }
+.irun-page-view .irun-card--aviso { background: var(--surface); }
+.irun-page-view .irun-card-name { font-size: .96rem; }
+.irun-page-view .irun-card-meta { font-size: .8rem; }
+.irun-page-view .irun-card-note { font-size: .83rem; }
+.irun-page-view .irun-empty { padding: 18px 12px; text-align: center; border: 1px dashed var(--border-color); border-radius: 12px; background: var(--surface-soft, var(--surface)); }
+.irun-page-view .irun-page-notes { padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface-muted); }
+
+@media (max-width: 1100px) {
+  .irun-page-view .irun-panels { grid-template-columns: 1fr; }
+  .irun-page-view .irun-panel--wide .irun-cards { grid-template-columns: 1fr; }
+}
 @media (max-width: 900px) {
   .irun-panels { grid-template-columns: 1fr; }
 }
@@ -20294,11 +20329,20 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
   .irun-kpi-value { font-size: 1.35rem; }
   .irun-panel { padding: 14px; }
   .irun-cards, .irun-panel--wide .irun-cards { grid-template-columns: 1fr; }
+  .irun-page-view { gap: 14px; }
+  .irun-page-view .irun-page-meta { padding: 10px 12px; }
+  .irun-page-view .irun-kpi { padding: 12px 14px; }
+  .irun-page-view .irun-kpi-value { font-size: 1.45rem; }
+  .irun-page-view .irun-panel { padding: 14px; }
+  .irun-page-view .irun-panel--wide .irun-cards { grid-template-columns: 1fr; }
+  .irun-page-view .irun-card-actions .btn, .irun-card-actions .btn { width: 100%; min-height: 44px; }
 }
 @media (max-width: 360px) {
   .irun-kpis { grid-template-columns: 1fr; }
   .irun-card-media { width: 54px; height: 54px; }
   .irun-card--aviso .irun-card-media { width: 60px; height: 60px; }
+  .irun-page-view .irun-kpis { grid-template-columns: 1fr; }
+  .irun-page-view .irun-card { padding: 10px; gap: 10px; }
 }
 
 /* Búsqueda global (Ctrl/Cmd+K) */

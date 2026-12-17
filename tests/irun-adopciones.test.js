@@ -58,14 +58,24 @@ function montar(respuestas, opts = {}) {
         idx++;
         const code = r && r.code ? r.code : 200;
         const body = r && r.body !== undefined ? r.body : '';
-        return { getResponseCode: () => code, getContentText: () => body };
+        return {
+          getResponseCode: () => code,
+          getContentText: () => body,
+          getBlob: () => ({
+            getContentType: () => (r && r.contentType) || 'text/html',
+            getBytes: () => (r && r.bytes) || []
+          })
+        };
       }
     },
     LockService: {
       getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
     },
     Session: { getScriptTimeZone: () => 'Europe/Madrid' },
-    Utilities: { formatDate: (d, tz, fmt) => new Date(d).toISOString().slice(0, fmt.indexOf('HH') > -1 ? 19 : 10).replace('T', ' ') },
+    Utilities: {
+      formatDate: (d, tz, fmt) => new Date(d).toISOString().slice(0, fmt.indexOf('HH') > -1 ? 19 : 10).replace('T', ' '),
+      base64Encode: bytes => Buffer.from(Array.from(bytes, b => b & 0xff)).toString('base64')
+    },
     console
   };
   vm.createContext(ctx);
@@ -159,11 +169,11 @@ describe('Irun · revisión de adopciones', () => {
 
   it('cruza la web con los disponibles del Ayuntamiento del gestor', { skip: OMITIR }, () => {
     const gestor = [
-      { nombre: 'FLEQUI', referencia: '18235/18138', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true },
-      { nombre: 'MIMI', referencia: '18236/18205', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: 'TRUE' },
-      { nombre: 'YUKI', referencia: '18473', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true },
-      { nombre: 'ESPERANZA', referencia: '', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true },
-      { nombre: 'MIMI', referencia: '18448', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true },
+      { id: 'a1', nombre: 'FLEQUI', referencia: '18235/18138', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true },
+      { id: 'a2', nombre: 'MIMI', referencia: '18236/18205', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: 'TRUE' },
+      { id: 'a3', nombre: 'YUKI', referencia: '18473', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true },
+      { id: 'a4', nombre: 'ESPERANZA', referencia: '', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true },
+      { id: 'a5', nombre: 'MIMI', referencia: '18448', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true },
       { nombre: 'ADOPTADO', referencia: '99999', especie: 'Perro', estado: 'adoptado', contrato_ayuntamiento: true },
       { nombre: 'NO AYTO', referencia: '88888', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: false }
     ];
@@ -180,11 +190,14 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(res.data.gestor_total, 5);
     assert.deepEqual(JSON.parse(JSON.stringify(res.data.gestor_sin_web.map(x => x.nombre))), ['MIMI', 'YUKI']);
     assert.equal(res.data.gestor_sin_web[0].referencia, '18236/18205');
+    assert.equal(res.data.gestor_sin_web[0].id, 'a2');
+    assert.equal(res.data.gestor_sin_web[1].id, 'a3');
     assert.deepEqual(JSON.parse(JSON.stringify(res.data.web_sin_gestor.map(x => x.referencia))), ['18575']);
     assert.equal(res.data.web_sin_gestor[0].nombre, 'Ali');
     const avisos = JSON.parse(JSON.stringify(res.data.avisos_referencia));
     assert.equal(avisos.length, 3);
-    assert.ok(avisos.some(a => a.nombre === 'ESPERANZA' && /no tiene referencia/i.test(a.aviso) && a.web_referencia === '18661'));
+    assert.ok(avisos.some(a => a.nombre === 'ESPERANZA' && a.id === 'a4' && /no tiene referencia/i.test(a.aviso) && a.web_referencia === '18661'));
+    assert.ok(avisos.some(a => a.nombre === 'FLEQUI' && a.id === 'a1'));
     assert.equal(res.data.coinciden_por_nombre, 1);
   });
 
@@ -221,6 +234,47 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(nikito.coincide_por, 'nombre');
     assert.equal(nikito.imagen_gestor, 'https://drive.google.com/file/d/NIKITO/view');
     assert.equal(nikito.imagen_web, 'https://www.irun.org/images/adopcionperros/imagenes/18600.jpg');
+  });
+
+  it('la lectura del gestor incluye el id de cada animal', { skip: OMITIR }, () => {
+    const { ctx } = montar([], { gestor: [{ id: 'id-1', nombre: 'A', contrato_ayuntamiento: true, estado: 'disponible' }] });
+    const items = ctx._irunAdopcionesLeerGestor_();
+    assert.equal(items.length, 1);
+    assert.equal(items[0].id, 'id-1');
+  });
+
+  it('descarga una imagen de irun.org en base64 y rechaza otros dominios o respuestas no válidas', { skip: OMITIR }, () => {
+    const bytes = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
+    const { ctx, fetchLog } = montar([
+      { code: 200, contentType: 'image/jpeg', bytes },
+      { code: 200, contentType: 'application/octet-stream', bytes },
+      { code: 404, contentType: 'text/html', bytes: [] },
+      { code: 200, contentType: 'text/html', bytes: [60, 104, 116, 109, 108, 62] }
+    ]);
+    const ok = ctx.irunAdopcionesImagen({ url: 'http://www.irun.org/images/adopcionperros/imagenes/18658.jpg' });
+    assert.equal(ok.status, 'success');
+    assert.equal(ok.data.mime, 'image/jpeg');
+    assert.equal(ok.data.nombre, 'irun_18658.jpg');
+    assert.equal(Buffer.from(ok.data.base64, 'base64')[0], 0xff);
+    assert.equal(fetchLog[0].url, 'https://www.irun.org/images/adopcionperros/imagenes/18658.jpg');
+
+    const porExt = ctx.irunAdopcionesImagen({ url: 'https://irun.org/images/adopcionperros/imagenes/18659.png' });
+    assert.equal(porExt.status, 'success');
+    assert.equal(porExt.data.mime, 'image/png');
+    assert.equal(porExt.data.nombre, 'irun_18659.png');
+
+    const otro = ctx.irunAdopcionesImagen({ url: 'https://evil.example/a.jpg' });
+    assert.equal(otro.status, 'error');
+    assert.match(otro.error, /Ayuntamiento de Irun/i);
+    assert.equal(fetchLog.length, 2);
+
+    const noEncontrada = ctx.irunAdopcionesImagen({ url: 'https://www.irun.org/no-existe.jpg' });
+    assert.equal(noEncontrada.status, 'error');
+    assert.match(noEncontrada.error, /HTTP 404/);
+
+    const noImagen = ctx.irunAdopcionesImagen({ url: 'https://www.irun.org/adopciones' });
+    assert.equal(noImagen.status, 'error');
+    assert.match(noImagen.error, /no es una imagen/i);
   });
 
   it('lee la imagen del gestor desde foto_drive_id, foto, foto_url o portada_url', { skip: OMITIR }, () => {

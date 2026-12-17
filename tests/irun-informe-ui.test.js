@@ -12,6 +12,8 @@ const Dashboard = require('../src/js/dashboard.js');
 function dashboard() {
   const d = Object.create(Dashboard);
   d._mediaDriveSrc = (v) => v || '';
+  d.animales = [];
+  d.puedeEditar = () => true;
   return d;
 }
 
@@ -148,5 +150,90 @@ describe('Informe Ayuntamiento Irun · UI', () => {
     const html = dashboard()._irunPaginaHtml({ status: 'success', total_actual: 63, total_anterior: 63, gestor_disponible: false });
     assert.match(html, /No se ha podido leer el listado de animales del gestor/);
     assert.doesNotMatch(html, /irun-panels/);
+  });
+
+  it('la página usa el diseño irun-page-view y el modal mantiene irun-report', () => {
+    const d = dashboard();
+    const pagina = d._irunPaginaHtml(INFORME);
+    assert.match(pagina, /^<div class="irun-page-view">/);
+    assert.ok(pagina.includes('irun-page-view'));
+    const modal = d._irunInformeModalHtml(INFORME);
+    assert.match(modal, /class="irun-report"/);
+    assert.doesNotMatch(modal, /irun-page-view/);
+  });
+
+  it('ofrece Crear ficha en las fichas de la web que no están en el gestor', () => {
+    const d = dashboard();
+    const html = d._irunPaginaHtml(INFORME);
+    assert.match(html, /data-action="irunCrearFichaAnimal" data-arg0="0"/);
+    assert.match(html, /data-action="irunCrearFichaAnimal" data-arg0="1"/);
+    assert.match(html, /> Crear ficha<\/button>/);
+    assert.doesNotMatch(html, /data-action="irunDarDeBajaAnimal"/);
+    assert.doesNotMatch(html, /data-action="irunReasignarReferencia"/);
+  });
+
+  it('ofrece Dar de baja en los animales del gestor que existen en la lista cargada', () => {
+    const d = dashboard();
+    const sinLista = d._irunPaginaHtml(INFORME);
+    assert.doesNotMatch(sinLista, /data-action="irunDarDeBajaAnimal"/);
+    d.animales = [{ id: 'y1', nombre: 'YUKI', referencia: '18473', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true }];
+    const html = d._irunPaginaHtml(INFORME);
+    assert.match(html, /data-action="irunDarDeBajaAnimal" data-arg0="0"/);
+    assert.match(html, /> Dar de baja<\/button>/);
+  });
+
+  it('ofrece Reasignar referencia solo en avisos que existen en el gestor cargado', () => {
+    const d = dashboard();
+    assert.doesNotMatch(d._irunPaginaHtml(INFORME), /data-action="irunReasignarReferencia"/);
+    d.animales = [
+      { id: 'f1', nombre: 'FLEQUI', referencia: '18235/18138', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true },
+      { id: 'n1', nombre: 'NIKITO', referencia: '', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true }
+    ];
+    const html = d._irunPaginaHtml(INFORME);
+    assert.equal((html.match(/data-action="irunReasignarReferencia"/g) || []).length, 1);
+    assert.match(html, /data-action="irunReasignarReferencia" data-arg0="0"/);
+    assert.match(html, /> Reasignar referencia<\/button>/);
+    assert.equal(d._irunAnimalDe({ nombre: 'NIKITO (2 años aprox.)', referencia: '' }).id, 'n1');
+  });
+
+  it('prepara el alta desde la ficha web: contrato, referencia, especie y sexo', () => {
+    const d = dashboard();
+    const prefill = d._irunPrefillAnimalDesdeWeb({
+      nombre: 'Ali', referencia: '18575', tipo: 'Perro', sexo: 'MACHO', raza: 'Mestizo',
+      imagen: 'https://www.irun.org/ali.jpg'
+    });
+    assert.equal(prefill.nombre, 'Ali');
+    assert.equal(prefill.especie, 'Perro');
+    assert.equal(prefill.especie_otra, '');
+    assert.equal(prefill.sexo, 'Macho');
+    assert.equal(prefill.estado, 'disponible');
+    assert.equal(prefill.contrato_ayuntamiento, true);
+    assert.equal(prefill.referencia, '18575');
+    assert.equal(prefill._imagenUrl, 'https://www.irun.org/ali.jpg');
+
+    const otro = d._irunPrefillAnimalDesdeWeb({ nombre: 'Draco', referencia: '9', tipo: 'DRAGÓN', sexo: 'Hembra', raza: '' });
+    assert.equal(otro.especie, '__otro__');
+    assert.equal(otro.especie_otra, 'DRAGÓN');
+    assert.equal(otro.sexo, 'Hembra');
+  });
+
+  it('el formulario de alta admite la especie Otro... precargada y pide la imagen de Irun', () => {
+    const d = dashboard();
+    let html = '';
+    d.showFormModal = (_titulo, contenido) => { html = contenido; };
+    let imagenPedida = null;
+    d._irunCargarImagenFicha = (url, nombre) => { imagenPedida = { url, nombre }; };
+    d.showAnimalForm({
+      nombre: 'Draco', especie: '__otro__', especie_otra: 'Dragón', raza: 'Mestizo', sexo: 'Macho',
+      estado: 'disponible', contrato_ayuntamiento: true, referencia: '19001',
+      _imagenUrl: 'https://www.irun.org/draco.jpg'
+    });
+    assert.match(html, /<option value="__otro__" selected>Otro\.\.\.<\/option>/);
+    assert.match(html, /id="an-especie-otra"[^>]*value="Dragón"/);
+    assert.match(html, /id="an-especie-otra"[^>]*style="display:block/);
+    assert.match(html, /id="an-contrato-ayto"[^>]*checked/);
+    assert.match(html, /id="an-referencia"[^>]*value="19001"/);
+    assert.match(html, /id="an-foto-irun-estado"/);
+    assert.deepEqual(imagenPedida, { url: 'https://www.irun.org/draco.jpg', nombre: 'Draco' });
   });
 });

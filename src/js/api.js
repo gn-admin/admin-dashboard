@@ -329,6 +329,7 @@ const API = {
   // Revisión de adopciones del Ayuntamiento de Irun (mini informe de altas/bajas).
   async getIrunAdopciones() { return this._get('irun-adopciones'); },
   async revisarIrunAdopciones() { return this._post('irun-adopciones-revisar', {}, { sinCarga: true }); },
+  async getIrunImagen(url) { return this._post('irun-adopciones-imagen', { url: String(url || '') }, { sinCarga: true }); },
 
   // Animales (CRUD)
   async getAnimales(since) {
