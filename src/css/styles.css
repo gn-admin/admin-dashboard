@@ -20406,7 +20406,7 @@ button.web-summary-pill.is-active,
   box-shadow: none;
 }
 .web-toolbar {
-  grid-template-columns: minmax(0, 1fr) 200px;
+  grid-template-columns: minmax(0, 1fr) 240px;
   align-items: center;
   gap: 10px 12px;
 }
