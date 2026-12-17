@@ -463,15 +463,15 @@ describe('Web: delegaciones de media en DashboardWeb', () => {
 describe('Web: grupos y eventos bajo demanda', () => {
   it('la pestaña secundaria muestra esqueleto mientras no se ha pedido', () => {
     const ctx = Object.assign({}, Web, {
-      tab: 'grupo',
+      tab: 'evento',
       _pendienteSecundario: true,
       _secundarioCargado: false,
-      grupos: []
+      eventos: []
     });
     const html = ctx._tabla();
     assert.match(html, /aria-busy="true"/);
-    assert.match(html, /Cargando los grupos/);
-    assert.ok(!/No hay grupos de adopci/.test(html), 'no debe anunciar vacío antes de cargar');
+    assert.match(html, /Cargando los eventos/);
+    assert.ok(!/No hay eventos/.test(html), 'no debe anunciar vacío antes de cargar');
   });
 
   it('al abrir la pestaña se piden eventos y grupos una sola vez', async () => {

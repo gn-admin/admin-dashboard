@@ -1271,9 +1271,8 @@ const Web = {
     await this.cargarEsencial();
     this._cargando = false;
     const soloWeb = this._soloAnimalesWeb();
-    // Grupos y eventos se piden solo si la pestaña abierta los necesita; en
-    // Animales quedan pendientes (contadores con puntos suspensivos) hasta que
-    // se cambia de pestaña. Así el gestor hace 2 lecturas al entrar, no 4.
+    // Grupos y eventos se cargan siempre en la gestión completa: los grupos
+    // se listan dentro de la pestaña Animales.
     this._pendienteSecundario = !soloWeb && !this._secundarioCargado;
     this._renderPantalla();
     if (!this.error) this._cacheGuardar();
@@ -1282,8 +1281,6 @@ const Web = {
       if (soloWeb) {
         this._secundarioCargado = true;
         this._pendienteSecundario = false;
-        this._errorSecundario = '';
-      } else if (this.tab === 'animal') {
         this._errorSecundario = '';
       } else {
         this.cargarSecundario().then((ok) => {
@@ -1401,9 +1398,8 @@ const Web = {
     this.error = '';
     this._req += 1;
     const solo = this._soloAnimalesWeb();
-    // El refresco pide grupos y eventos solo si su pestaña está abierta: en
-    // Animales son dos lecturas que no se ven.
-    const conSecundario = !solo && this.tab !== 'animal';
+    // Los grupos se listan en la pestaña Animales: siempre se piden con los eventos.
+    const conSecundario = !solo;
     const [resumen, animales, eventos, grupos] = await Promise.allSettled([
       API.getWebResumen(),
       API.getWebAnimales(this._paramsAnimales(1)),
@@ -1581,13 +1577,12 @@ const Web = {
     const srSec = (n) => secundarioPendiente ? ', sin cargar' : `, ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`;
     const accionPrincipal = soloAnimales || this.tab === 'animal'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionWeb">${Icons.plus} Publicar animal</button>`
-      : (this.tab === 'grupo'
-        ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionGrupoWeb">${Icons.plus} Publicar grupo</button>`
-        : (this.tab === 'evento'
-          ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento</button>`
-          : (this.tab === 'recuerdo'
-            ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionRecuerdoWeb">${Icons.plus} Nuevo recuerdo</button>`
-            : `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionFinalFelizWeb">${Icons.plus} Nuevo final feliz</button>`)));
+      : (this.tab === 'evento'
+        ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento</button>`
+        : (this.tab === 'recuerdo'
+          ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionRecuerdoWeb">${Icons.plus} Nuevo recuerdo</button>`
+          : `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionFinalFelizWeb">${Icons.plus} Nuevo final feliz</button>`));
+    const totalAnimales = Number(c.animal.total) + (secundarioPendiente ? 0 : Number(c.grupo.total || 0));
     return `<div class="page-list-container">
       <section class="web-page-head">
         <div class="web-page-copy">
@@ -1600,6 +1595,7 @@ const Web = {
           <details class="action-menu web-page-menu">
             <summary class="btn btn-outline-green btn-sm web-more-btn" aria-label="Más acciones" title="Más acciones"><span aria-hidden="true">⋮</span><span class="web-more-text">Más</span></summary>
             <div class="action-menu-list">
+              ${soloAnimales ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="nuevaPublicacionGrupoWeb">${Icons.users} Publicar grupo</button>`}
               <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarWeb">${Icons.refresh} Actualizar</button>
               ${soloAnimales ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="regenerarWeb" data-pass="el" title="Lanza el despliegue de GitHub Pages ahora">${Icons.refresh} Regenerar web</button>`}
               <a class="btn btn-outline-green btn-sm" href="https://gruponebak.net" target="_blank" rel="noopener">${Icons.eye} Ver web pública</a>
@@ -1614,9 +1610,8 @@ const Web = {
       </div>
       ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
-        <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${c.animal.total}</span><span class="sr-only">${srSec(c.animal.total)}</span></button>
-        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-grupo" aria-controls="web-panel" class="web-tab ${this.tab === 'grupo' ? 'active' : ''}" aria-selected="${this.tab === 'grupo'}" data-action="cambiarTabWeb" data-arg0="grupo"><span class="web-tab-icon" aria-hidden="true">${Icons.users}</span><span class="web-tab-label">Grupos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.grupo.total)}</span><span class="sr-only">${srSec(c.grupo.total)}</span></button>
-        <button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>
+        <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${secundarioPendiente ? '…' : totalAnimales}</span><span class="sr-only">${secundarioPendiente ? ', sin cargar' : `, ${totalAnimales} ${totalAnimales === 1 ? 'publicación' : 'publicaciones'}`}</span></button>
+        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>
         <button type="button" role="tab" id="web-tab-recuerdo" aria-controls="web-panel" class="web-tab ${this.tab === 'recuerdo' ? 'active' : ''}" aria-selected="${this.tab === 'recuerdo'}" data-action="cambiarTabWeb" data-arg0="recuerdo"><span class="web-tab-icon" aria-hidden="true">${Icons.fileText || Icons.calendar}</span><span class="web-tab-label">Recuerdos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.recuerdo.total)}</span><span class="sr-only">${srSec(c.recuerdo.total)}</span></button>
         <button type="button" role="tab" id="web-tab-final_feliz" aria-controls="web-panel" class="web-tab ${this.tab === 'final_feliz' ? 'active' : ''}" aria-selected="${this.tab === 'final_feliz'}" data-action="cambiarTabWeb" data-arg0="final_feliz"><span class="web-tab-icon" aria-hidden="true">${Icons.heart || Icons.checkCircle || Icons.paw}</span><span class="web-tab-label">Finales felices</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.final_feliz.total)}</span><span class="sr-only">${srSec(c.final_feliz.total)}</span></button>`}
       </div>
@@ -1625,7 +1620,7 @@ const Web = {
         <div class="web-toolbar">
           <div class="web-filter web-filter--search">
             <label for="web-buscar">Buscar</label>
-            <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input id="web-buscar" type="text" aria-label="${this.tab === 'animal' ? 'Buscar por nombre, título o slug' : (this.tab === 'grupo' ? 'Buscar por grupo, miembros o slug' : 'Buscar por título, slug o categoría')}" placeholder="${this.tab === 'animal' ? 'Nombre o slug...' : (this.tab === 'grupo' ? 'Grupo o miembro...' : 'Título o categoría...')}" value="${this._esc(this._filtros.q)}" data-input="onWebSearch"></div>
+            <div class="search-box"><span class="search-icon" aria-hidden="true"></span><input id="web-buscar" type="text" aria-label="${this.tab === 'animal' ? 'Buscar por nombre, grupo, título o slug' : 'Buscar por título, slug o categoría'}" placeholder="${this.tab === 'animal' ? 'Nombre, grupo o slug...' : 'Título o categoría...'}" value="${this._esc(this._filtros.q)}" data-input="onWebSearch"></div>
           </div>
           <div class="web-filter web-filter--estado">
             <label for="web-estado">Estado</label>
@@ -2011,14 +2006,28 @@ const Web = {
     </div>`;
   },
 
+  /** Fecha corta dd/mm/aaaa para la columna «Actualizado». */
+  _fechaCorta(iso) {
+    const s = String(iso || '').trim();
+    if (!s) return '—';
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[3] + '/' + m[2] + '/' + m[1];
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return '—';
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return dd + '/' + mm + '/' + d.getFullYear();
+  },
+
   _tabla() {
+    if (this.tab === 'grupo') this.tab = 'animal';
     const q = this._normalizarTexto(this._filtros.q).trim();
     const coincide = (texto) => !q || this._normalizarTexto(texto).includes(q);
     if (this.tab !== 'animal' && this._pendienteSecundario && !this._errorSecundario) {
       return this._cargandoTablaSecundario();
     }
     if (this.tab !== 'animal' && this._errorSecundario) {
-      const lista = this.tab === 'grupo' ? (this.grupos || []) : (this.eventos || []);
+      const lista = this.eventos || [];
       if (!lista.length) return this._errorTabla();
     }
     if (this.tab === 'animal') {
@@ -2027,22 +2036,23 @@ const Web = {
         if (this._filtros.incompletas && (a.estado_publicacion === 'retirado' || !((a.completitud && a.completitud.faltan) || []).length)) return false;
         return coincide((a.nombre || '') + ' ' + (a.titulo || '') + ' ' + (a.slug || '') + ' ' + (a.especie || ''));
       }));
-      if (!filas.length) return this._hayFiltros() ? this._sinResultados('animales publicados') : this._sinPublicaciones();
-      const tabla = `<table class="data-table web-tabla web-tabla--animal"><thead><tr><th scope="col">Animal</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`;
-      const claves = filas.filter(f => f.estado_publicacion !== 'retirado').map(f => 'animal:' + f.animal_id);
-      return this._tablaCard('Fichas de animales', 'Cada ficha puede estar visible u oculta en la web.', filas.length, tabla + this._pieAnimales(), claves);
-    }
-    if (this.tab === 'grupo') {
-      const filas = this._ordenar((this.grupos || []).filter(g => {
-        // mostrar grupos con publicación o grupos obligatorios candidatos
+      const filasGrupo = this._ordenar((this.grupos || []).filter(g => {
         if (!g.publicacion_id && !g.grupo_obligatorio) return false;
         if (this._filtros.estado && (g.estado_publicacion || 'sin_publicar') !== this._filtros.estado) return false;
         if (this._filtros.incompletas && ((g.estado_publicacion || 'sin_publicar') === 'retirado' || !((g.completitud && g.completitud.faltan) || []).length)) return false;
         return coincide((g.nombre || '') + ' ' + (g.titulo || '') + ' ' + (g.slug || '') + ' ' + (g.miembros_nombres || []).join(' '));
       }));
-      if (!filas.length) return this._hayFiltros() ? this._sinResultados('grupos') : this._vacio('No hay grupos de adopción conjunta', 'Crea una publicación para un grupo con adopción conjunta.', 'nuevaPublicacionGrupoWeb', 'Publicar grupo');
-      const claves = filas.filter(g => g.publicacion_id && g.estado_publicacion !== 'retirado').map(g => 'grupo:' + g.grupo_id);
-      return this._tablaCard('Grupos de adopción conjunta', 'Agrupan varios animales en una sola publicación.', filas.length, `<table class="data-table web-tabla web-tabla--grupo"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(g => this._filaGrupo(g)).join('')}</tbody></table>`, claves);
+      if (!filas.length && !filasGrupo.length) return this._hayFiltros() ? this._sinResultados('animales o grupos') : this._sinPublicaciones();
+      const tablaAnimales = filas.length
+        ? `<table class="data-table web-tabla web-tabla--animal"><thead><tr><th scope="col">Animal</th><th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(a => this._filaAnimal(a)).join('')}</tbody></table>`
+        : '';
+      const tablaGrupos = filasGrupo.length
+        ? `<table class="data-table web-tabla web-tabla--grupo"><thead><tr><th scope="col">Grupo</th><th scope="col">Miembros</th><th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filasGrupo.map(g => this._filaGrupo(g)).join('')}</tbody></table>`
+        : '';
+      const claves = filas.filter(f => f.estado_publicacion !== 'retirado').map(f => 'animal:' + f.animal_id)
+        .concat(filasGrupo.filter(g => g.publicacion_id && g.estado_publicacion !== 'retirado').map(g => 'grupo:' + g.grupo_id));
+      const tituloLista = filas.length && filasGrupo.length ? 'Animales y grupos' : (filasGrupo.length ? 'Grupos de adopción conjunta' : 'Fichas de animales');
+      return this._tablaCard(tituloLista, 'Cada ficha o grupo puede estar visible u oculta en la web. Los grupos agrupan varios animales en una sola publicación.', filas.length + filasGrupo.length, tablaAnimales + tablaGrupos + this._pieAnimales(), claves);
     }
     const esFinal = this.tab === 'final_feliz';
     const esRecuerdo = this.tab === 'recuerdo';
@@ -2062,7 +2072,7 @@ const Web = {
     const titulo = esFinal ? 'Finales felices' : (esRecuerdo ? 'Recuerdos' : 'Eventos');
     const sub = esFinal ? 'Galería de animales que encontraron su hogar.' : (esRecuerdo ? 'Historias y recuerdos de la asociación.' : 'Agenda pública de la asociación.');
     const colTipo = esFinal ? '' : '<th scope="col">Tipo</th>';
-    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla web-tabla--evento${esFinal ? ' web-tabla--final' : ''}"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
+    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla web-tabla--evento${esFinal ? ' web-tabla--final' : ''}"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
   },
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
@@ -2112,6 +2122,7 @@ const Web = {
       <td data-label="Animal">
         <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${icono}</span><div class="web-celda-texto"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div>
       </td>
+      <td data-label="Actualizado"><span class="web-sub" title="Última actualización">${this._esc(this._fechaCorta(a.actualizado_en))}</span></td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${this._guardando['animal:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions${a.publicacion_id ? '' : ' table-actions--single'}">
@@ -2159,6 +2170,7 @@ const Web = {
         <div class="web-celda-nombre">${sel}${iconoPortada}<div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
       </td>
       ${sufijoTipo}
+      <td data-label="Actualizado"><span class="web-sub" title="Última actualización">${this._esc(this._fechaCorta(e.actualizado_en))}</span></td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(e.estado_publicacion)}">${this._esc(this.estadoLabel(e.estado_publicacion))}</span>${this._guardando[tipo + ':' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions">
@@ -2198,6 +2210,7 @@ const Web = {
         <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${Icons.users}</span><div class="web-celda-texto"><b>${this._esc(g.nombre || '—')}</b>${g.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${Number(g.miembros_count) || 0} miembro${Number(g.miembros_count) === 1 ? '' : 's'}${g.slug ? ` · <code>${this._esc(g.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Miembros"><span class="web-sub">${this._esc(miembros.join(', ') || '—')}</span>${conflicto ? '<div class="web-sub">Hay publicaciones individuales publicadas: resuélvelas para publicar el grupo.</div>' : ''}</td>
+      <td data-label="Actualizado"><span class="web-sub" title="Última actualización">${this._esc(this._fechaCorta(g.actualizado_en))}</span></td>
       <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(g.estado_publicacion)}">${this._esc(this.estadoLabel(g.estado_publicacion))}</span>${this._guardando['grupo:' + String(g.grupo_id)] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${estadoPublico ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(estadoPublico))}</div>` : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions${g.publicacion_id ? '' : ' table-actions--single'}">
@@ -2512,13 +2525,29 @@ const Web = {
   sincronizarTituloSeo(el) {
     const prefijo = this._prefijoFormulario(el, 'web');
     const meta = document.getElementById(prefijo + '-seo-title');
-    if (!meta) return;
-    const texto = String((el && el.value) || '').trim().slice(0, 70);
-    const previo = String(meta.dataset.autoTexto || '');
-    const actual = String(meta.value || '').trim();
-    if (actual && actual !== previo) return; // la escribió una persona
-    meta.value = texto;
-    meta.dataset.autoTexto = texto;
+    if (meta) {
+      const texto = String((el && el.value) || '').trim().slice(0, 70);
+      const previo = String(meta.dataset.autoTexto || '');
+      const actual = String(meta.value || '').trim();
+      if (!actual || actual === previo) { // la escribió una persona: se respeta
+        meta.value = texto;
+        meta.dataset.autoTexto = texto;
+      }
+    }
+    // Animales: el slug automático sigue al título mientras no se edite a mano.
+    if (prefijo === 'web' && el && el.id === 'web-titulo') {
+      const slugEl = document.getElementById('web-slug');
+      if (slugEl) {
+        const previoSlug = String(slugEl.dataset.autoTexto || '');
+        const actualSlug = String(slugEl.value || '').trim();
+        if (!actualSlug || actualSlug === previoSlug) {
+          const origen = Object.assign({}, this._webOrigen || {}, { nombre: String(el.value || '').trim() });
+          const sugerido = this.slugAnimalSugerido(origen, this._slugsExistentes || []);
+          slugEl.value = sugerido;
+          slugEl.dataset.autoTexto = sugerido;
+        }
+      }
+    }
   },
 
   /**
@@ -2639,7 +2668,7 @@ const Web = {
   _restaurarEstadoUrl() {
     const p = this._urlWebParams();
     const tab = p.get('web_tab');
-    if (tab === 'animal' || tab === 'grupo' || tab === 'evento' || tab === 'recuerdo' || tab === 'final_feliz') this.tab = tab;
+    if (tab === 'animal' || tab === 'grupo' || tab === 'evento' || tab === 'recuerdo' || tab === 'final_feliz') this.tab = tab === 'grupo' ? 'animal' : tab;
     const q = p.get('web_q');
     if (q !== null) this._filtros.q = q;
     const estado = p.get('web_estado');
@@ -2668,7 +2697,8 @@ const Web = {
   },
 
   cambiarTab(tab) {
-    const permitido = ['evento', 'grupo', 'recuerdo', 'final_feliz'].indexOf(tab) !== -1;
+    if (tab === 'grupo') tab = 'animal';
+    const permitido = ['evento', 'recuerdo', 'final_feliz'].indexOf(tab) !== -1;
     this.tab = (!this._soloAnimalesWeb() && permitido) ? tab : 'animal';
     this._filtros.estado = '';
     this._filtros.incompletas = false;
@@ -2693,7 +2723,7 @@ const Web = {
   _actualizarContadoresTabs() {
     const c = this._contadoresTab();
     const pendiente = !this._soloAnimalesWeb() && !!this._pendienteSecundario;
-    const mapa = { animal: c.animal.total, grupo: c.grupo.total, evento: c.evento.total, recuerdo: c.recuerdo.total, final_feliz: c.final_feliz.total };
+    const mapa = { animal: Number(c.animal.total) + (pendiente ? 0 : Number(c.grupo.total || 0)), evento: c.evento.total, recuerdo: c.recuerdo.total, final_feliz: c.final_feliz.total };
     Object.keys(mapa).forEach((k) => {
       const btn = document.getElementById('web-tab-' + k);
       if (!btn) return;
@@ -3240,7 +3270,7 @@ const Web = {
   },
 
   /** Sección de fotos: portada y galería con orden, alt automático y recorte. */
-  _galeriaSeccionHtml(prefijo, galeria, id, fotosFicha, altBase, soloAnimal) {
+  _galeriaSeccionHtml(prefijo, galeria, id, fotosFicha, altBase, soloAnimal, etiqueta) {
     const p = String(prefijo || 'web');
     const fotos = Array.isArray(fotosFicha) ? fotosFicha : [];
     const importar = (soloAnimal && fotos.length && !this._fotosImportadasOcultas)
@@ -3255,9 +3285,9 @@ const Web = {
     const icono = (typeof Icons !== 'undefined' && Icons.eye) || '';
     const texto = this._esc(this.mediaTextoGaleria(Array.isArray(galeria) ? galeria : []));
     return `<details class="detail-collapse" id="${p}-galeria-seccion" data-pub-rol="galeria">
-      <summary>${icono} Imágenes</summary>
+      <summary>${icono} ${this._esc(etiqueta || 'Imágenes')}</summary>
       <div class="detail-collapse-body">
-        <p class="web-nota">La portada se cambia arriba, en Publicación. Arrastra las tarjetas o usa las flechas para cambiar el orden. «Recortar» abre el encuadre y el zoom. Las fotos de la ficha se copian a la publicación: recortarlas no cambia la ficha del animal.</p>
+        <p class="web-nota">La portada se cambia arriba. Arrastra las tarjetas o usa las flechas para cambiar el orden. «Recortar» abre el encuadre y el zoom. Las fotos de la ficha se copian a la publicación: recortarlas no cambia la ficha del animal.</p>
         ${importar}
         <div id="${p}-galeria-cards" class="web-media-cards web-galeria-grid" aria-live="polite"></div>
         <textarea id="${p}-galeria" hidden>${texto}</textarea>
@@ -3372,18 +3402,28 @@ const Web = {
     const slugInicial = (d.id && d.slug) ? d.slug : this.slugAnimalSugerido(origen, slugsExistentes || []);
     const contenidoGuardado = String(d.contenido_html || '').trim();
     const contenidoInicial = contenidoGuardado || this._textoAHtmlParrafos(origen.descripcion || this.descripcionSugeridaAnimal(origen));
+    const extractoInicial = String(d.extracto || '').trim() || this.descripcionSugeridaAnimal(origen).slice(0, 160);
+    this._slugsExistentes = Array.isArray(slugsExistentes) ? slugsExistentes : [];
     const faltanForm = this._faltantesFormulario(faltan, d, { titulo: origen.nombre, contenido: contenidoInicial });
-    const metaInicial = (String(seo.metaDescription || '').trim() || String(d.extracto || '').trim()).slice(0, 160);
+    const metaInicial = (String(seo.metaDescription || '').trim() || extractoInicial).slice(0, 160);
     const carpetaPublica = { animal: 'animales', evento: 'eventos', historia: 'historias' }[d.tipo || 'animal'] || 'animales';
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
-      <p class="web-form-nivel"><span>Básico</span> Lo esencial</p>
-      <p class="web-intro">Título, una descripción corta, la descripción larga y las fotos. La dirección web y el SEO se rellenan solos.</p>
-      ${this._webFormNavHtml([['web-titulo', 'Publicación'], ['web-galeria-seccion', 'Fotos'], ['web-mas-seccion', 'Más opciones']])}
+      ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['web-galeria-seccion', 'Imágenes'], ['web-videos-seccion', 'Vídeos'], ['web-seo-seccion', 'SEO'], ['web-mas-seccion', 'Avanzado']])}
       ${this._pendientesHtml(faltanForm, 'web')}
-
-      <div class="form-group"><label for="web-titulo">Título *</label><input type="text" id="web-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" required><p class="web-slug-hint">El nombre que verá la gente. Por defecto, el del animal.</p></div>
+      <div class="pub-visibilidad" data-pub-fuera="1">
+        <div class="form-group"><label for="web-estado-publicacion">Visibilidad *</label>
+          <select id="web-estado-publicacion" class="form-input">
+            ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
+          </select>
+          <p class="web-slug-hint">Elige si se publica antes de rellenar el resto. Borrador: solo lo ves tú. Publicado: aparece en la web.</p>
+        </div>
+      </div>
+      <p class="web-form-nivel"><span>Básico</span> Lo esencial</p>
+      <p class="web-intro">Nombre, título, descripciones, portada y etiquetas. Si vienes de la ficha del animal, se rellena solo desde ella.</p>
+      <div class="form-group"><label for="web-nombre">Nombre del animal</label><input type="text" id="web-nombre" class="form-input" value="${this._esc(origen.nombre || '')}" readonly><p class="web-slug-hint">Sale de la ficha interna. Si empiezas una publicación nueva, escribe el nombre en el título.</p></div>
+      <div class="form-group"><label for="web-titulo">Título público *</label><input type="text" id="web-titulo" class="form-input" value="${this._esc(d.titulo || origen.nombre || '')}" data-input="sincronizarTituloSeo" required><p class="web-slug-hint">El nombre que verá la gente. Por defecto, el del animal; el SEO se actualiza solo.</p></div>
       <div class="web-gen-datos">
         <div class="web-gen-datos-copy">
           <p class="web-gen-datos-titulo">Generar con IA</p>
@@ -3392,9 +3432,14 @@ const Web = {
         <button type="button" class="btn btn-outline-green btn-sm" id="web-generar-datos-btn" data-action="generarDatosWebAnimal" data-arg0="${this._esc(d.origen_id || origen.id || '')}">Generar datos</button>
       </div>
       <p id="web-generar-datos-estado" class="web-gen-datos-estado" role="status" aria-live="polite"></p>
-      <div class="form-group"><label for="web-extracto">Descripción corta *</label><textarea id="web-extracto" class="form-input" rows="2" data-max="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: cómo es y qué familia busca.">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en Google. Ideal: hasta 160 caracteres; si se pasa, Google lo corta.</p></div>
+      <div class="form-group"><label for="web-extracto">Descripción corta *</label><textarea id="web-extracto" class="form-input" rows="2" data-max="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: cómo es y qué familia busca.">${this._esc(extractoInicial)}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en Google. Ideal: hasta 160 caracteres; si se pasa, Google lo corta.</p></div>
       ${this._editorHtml('web-contenido', 'Descripción larga', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto })}
+      <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label>
+        <input type="text" id="web-tags" class="form-input" list="web-tags-sug" value="${this._esc((d.tags || []).join(', '))}" placeholder="casos externos, necesidades especiales">
+        <datalist id="web-tags-sug">${['casos externos', 'necesidades especiales', 'urgente', 'adopción', 'acogida', 'cachorro', 'senior', 'sociable', 'tímido', 'perro', 'gato'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
+        <p class="web-slug-hint">Sirven para filtrar y destacar casos. Recomendadas: «casos externos», «necesidades especiales», «urgente».</p>
+      </div>
 
       <div class="web-auto-datos">
         <p class="web-auto-titulo">Se rellena solo</p>
@@ -3405,26 +3450,59 @@ const Web = {
           <li><span>Imagen al compartir</span><b>la portada</b></li>
         </ul>
       </div>
-      <div class="form-group"><label for="web-estado-publicacion">Visibilidad *</label>
-        <select id="web-estado-publicacion" class="form-input">
-          ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-        </select><p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
-
       ${this._avanzadoIntroHtml()}
       ${this._galeriaSeccionHtml('web', gallery, d.id, fotosFicha, altAuto, true)}
 
-      <details class="detail-collapse" id="web-mas-seccion">
-        <summary>Más opciones</summary>
+      <details class="detail-collapse" id="web-videos-seccion">
+        <summary>${Icons.activity || Icons.fileText || ''} Vídeos</summary>
         <div class="detail-collapse-body">
-          <p class="web-nota">Nada de esto hace falta para publicar. Abre solo lo que necesites.</p>
+          ${this._videosContenidoHtml('web', videos, d.id)}
+        </div>
+      </details>
+
+      <details class="detail-collapse" id="web-seo-seccion">
+        <summary>${Icons.search} SEO</summary>
+        <div class="detail-collapse-body">
+          <p class="web-nota">SEO básico: se rellena solo con el título, la descripción y la ficha. Puedes revisarlo y cambiarlo: si escribes a mano, se respeta.</p>
+          <div class="form-group"><label for="web-seo-title">Título SEO (meta title)</label><input type="text" id="web-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Es el texto azul que sale en Google. Se copia del título público; ideal 50–60 caracteres.</p></div>
+          <div class="form-group"><label for="web-slug">Dirección web (slug)</label>
+            <input type="text" id="web-slug" class="form-input" value="${this._esc(slugInicial)}" placeholder="luna-en-adopcion" data-auto-texto="${this._esc(slugInicial)}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
+            <p id="web-slug-hint" class="web-slug-hint">Se genera sola a partir del título y la ficha. Si la cambias a mano, se respeta.${this.historialSlugHtml(d.slug_historial)}</p></div>
+          <div class="form-group"><label for="web-seo-desc">Descripción SEO (meta description)</label><textarea id="web-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="Vacío = descripción corta." data-auto-texto="${this._esc(extractoInicial)}">${this._esc(metaInicial)}</textarea><p class="web-slug-hint">Es el texto que acompaña al enlace en Google. Se copia de la descripción corta; ideal 140–160 caracteres.</p></div>
+          <details class="detail-collapse detail-collapse-inner"><summary>Más ajustes de SEO, visibilidad y orden</summary>
+            <div class="detail-collapse-body">
+              <p class="web-nota">Opcional. Sirve para decidir si Google indexa la ficha, si aparece en los listados y en qué orden.</p>
+              <div class="form-row">
+                <div class="form-group"><label for="web-categoria">Categoría pública</label>
+                  <select id="web-categoria" class="form-input">
+                    ${CATEGORIAS_PUBLICAS.map(c => `<option ${categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
+                  </select><p class="web-slug-hint">Filtro y etiqueta de la web. Se elige sola según especie y estado.</p></div>
+                <div class="form-group"><label for="web-estado-publico">Estado público</label>
+                  <select id="web-estado-publico" class="form-input">
+                    <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
+                    ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
+                  </select>
+                  <p class="web-slug-hint">Automático: cambia con la ficha. Manual: lo fijas tú.</p>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="web-indexable"><input type="checkbox" id="web-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la ficha (sitemap).</p></div>
+                <div class="form-group"><label for="web-listed"><input type="checkbox" id="web-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label><p class="web-slug-hint">Si se desmarca, no aparece en Animales ni en búsquedas.</p></div>
+                <div class="form-group"><label for="web-featured"><input type="checkbox" id="web-featured" ${d.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Sale primero o resaltado en la web.</p></div>
+              </div>
+              <div class="form-group"><label for="web-orden">Orden</label><input type="number" id="web-orden" class="form-input" value="${Number(d.orden) || 0}"><p class="web-slug-hint">Número menor = sale antes en los listados.</p></div>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="detail-collapse" id="web-mas-seccion">
+        <summary>Avanzado</summary>
+        <div class="detail-collapse-body">
+          <p class="web-nota">Opcional y en orden de importancia. Nada de esto hace falta para publicar.</p>
 
           <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">Vídeo</h3>
-            ${this._videosContenidoHtml('web', videos, d.id)}
-          </div>
-
-          <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">Perfil en la web</h3>
+            <h3 class="pub-extra-titulo">1. Perfil en la web</h3>
             <p class="web-nota">Esto es lo que usa la web para el perfil y los filtros. Se rellena desde la ficha interna del animal; aquí solo cambias el tamaño y la ciudad si hace falta.</p>
             <div class="web-perfil-web">
               <p class="web-perfil-titulo">Perfil público${esAyto ? ' · Ayuntamiento de Irun' : ''}</p>
@@ -3500,12 +3578,14 @@ const Web = {
           </div>
 
           <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
+            <h3 class="pub-extra-titulo">2. Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
+            <p class="web-nota">Elige qué bloques se ven en la ficha y en qué orden. Por defecto ya está bien.</p>
             ${this._fichaPresentacionHtml('web-', this._webFichaForm)}
           </div>
 
           <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">Botón y etiquetas <span class="web-slug-hint">(opcional)</span></h3>
+            <h3 class="pub-extra-titulo">3. Botón de acción (CTA) <span class="web-slug-hint">(opcional)</span></h3>
+            <p class="web-nota">Añade un botón al final de la ficha para llevar a adopción, acogida o contacto.</p>
             <div class="form-row">
               <div class="form-group"><label for="web-cta-label">CTA · etiqueta</label><input type="text" id="web-cta-label" class="form-input" value="${this._esc(cta.label || '')}" placeholder="Quiero adoptar"></div>
               <div class="form-group"><label for="web-cta-url">CTA · URL</label><input type="text" id="web-cta-url" class="form-input" value="${this._esc(cta.url || '')}" placeholder="https://..."></div>
@@ -3515,50 +3595,17 @@ const Web = {
                   ${['adopcion', 'acogida', 'contacto'].map(k => `<option value="${k}" ${cta.kind === k ? 'selected' : ''}>${k}</option>`).join('')}
                 </select></div>
             </div>
-            <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label><input type="text" id="web-tags" class="form-input" value="${this._esc((d.tags || []).join(', '))}" placeholder="perro, adopcion"></div>
           </div>
 
           <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">SEO y dirección web</h3>
-            ${this._seoGuiaHtml(d)}
-            <div class="form-group"><label for="web-slug">Dirección web (slug)</label>
-              <input type="text" id="web-slug" class="form-input" value="${this._esc(slugInicial)}" placeholder="luna-en-adopcion" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
-              <p id="web-slug-hint" class="web-slug-hint">Propuesta: nombre + referencia (Ayuntamiento) o nombre + raza (propio). Si coincide con otra, se añade un número.${this.historialSlugHtml(d.slug_historial)}</p></div>
-            <div class="form-row">
-              <div class="form-group"><label for="web-categoria">Categoría pública</label>
-                <select id="web-categoria" class="form-input">
-                  ${CATEGORIAS_PUBLICAS.map(c => `<option ${categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
-                </select><p class="web-slug-hint">Se elige sola según la especie y el estado.</p></div>
-              <div class="form-group"><label for="web-estado-publico">Estado público</label>
-                <select id="web-estado-publico" class="form-input">
-                  <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
-                  ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
-                </select>
-                <p class="web-slug-hint">Automático: cambia solo cuando cambia la ficha del animal.</p>
-              </div>
-            </div>
-            <div class="form-group"><label for="web-seo-title">Meta title</label><input type="text" id="web-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Vacío = título público. Ideal: 50–60 caracteres.</p></div>
-            <div class="form-group"><label for="web-seo-desc">Meta description</label><textarea id="web-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="Vacío = descripción corta." data-auto-texto="${this._esc(d.extracto || '')}">${this._esc(metaInicial)}</textarea><p class="web-slug-hint">Vacío = descripción corta. Ideal: 140–160 caracteres.</p></div>
-            <details class="detail-collapse detail-collapse-inner"><summary>Avanzado SEO · indexación, visibilidad y orden</summary>
-              <div class="detail-collapse-body">
-                <p class="web-nota">Déjalo como está salvo que necesites ocultar la ficha de Google o de los listados.</p>
-                <div class="form-row">
-                  <div class="form-group"><label><input type="checkbox" id="web-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable (aparece en sitemap)</label></div>
-                  <div class="form-group"><label><input type="checkbox" id="web-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label></div>
-                  <div class="form-group"><label><input type="checkbox" id="web-featured" ${d.featured ? 'checked' : ''}> Destacado</label></div>
-                  <div class="form-group"><label for="web-orden">Orden</label><input type="number" id="web-orden" class="form-input" value="${Number(d.orden) || 0}"></div>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">Archivos y datos extra <span class="web-slug-hint">(opcional)</span></h3>
+            <h3 class="pub-extra-titulo">4. Archivos y datos extra <span class="web-slug-hint">(opcional)</span></h3>
+            <p class="web-nota">Documentos e iconos de la ficha. No hacen falta para publicar.</p>
             ${this._extraMediaContenidoHtml('web', documents, icons, carpetaFicha, d.id)}
           </div>
 
           <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">Ficha interna del animal</h3>
+            <h3 class="pub-extra-titulo">5. Ficha interna del animal</h3>
+            <p class="web-nota">Copia la portada, galería, vídeos y documentos a la ficha interna al guardar.</p>
             <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada, galería, vídeos y documentos en la ficha interna. <span class="web-sub">Opcional. Reutiliza los mismos archivos.</span></span></label></div>
           </div>
         </div>
@@ -5362,8 +5409,10 @@ const Web = {
     });
 
     // Agrupa los campos básicos, el editor y la portada en sus secciones.
+    // La visibilidad (data-pub-fuera) se queda fuera de las secciones.
+    const esFuera = el => !!(el && el.dataset && el.dataset.pubFuera === '1');
     const base = Array.from(form.children || []).filter(el =>
-      el !== nav && !(el.classList && el.classList.contains('pub-section'))
+      el !== nav && !esFuera(el) && !(el.classList && el.classList.contains('pub-section'))
     );
     const iEditorBase = base.indexOf(editor);
     const iCoverBase = base.indexOf(cover);
@@ -5373,14 +5422,18 @@ const Web = {
     // portada. Las fotos de la galería quedan en su propia sección.
     this._crearSeccionPublicacion(
       base.slice(0, iEditorBase).concat([editor], base.slice(iCoverBase, iAvanzadoBase)),
-      'pub-seccion-publicacion', 'Publicación', iconos.fileText || '', 'Publicación', true
+      'pub-seccion-publicacion', 'Básico', iconos.fileText || '', 'Básico', true
     );
 
     // Barra de secciones + contenido: dos columnas en escritorio, una en móvil.
     const main = document.createElement('div');
     main.className = 'pub-form-main';
-    Array.from(form.children || []).forEach(el => { if (el !== nav) main.appendChild(el); });
+    const fuera = Array.from(form.children || []).filter(esFuera);
+    Array.from(form.children || []).forEach(el => { if (el !== nav && !esFuera(el)) main.appendChild(el); });
     form.appendChild(main);
+    // La visibilidad queda arriba del contenido, fuera de las tarjetas de sección.
+    const anclaMain = main.firstChild;
+    fuera.forEach(el => main.insertBefore(el, anclaMain));
 
     const secciones = Array.from(main.querySelectorAll('.pub-section'));
     nav.innerHTML = '';
@@ -5849,8 +5902,16 @@ const Web = {
       <input type="hidden" id="we-auto-slug" value="${autoSlug ? '1' : '0'}">
       <input type="hidden" id="we-auto-title" value="${autoTitle ? '1' : '0'}">
       <input type="hidden" id="we-auto-desc" value="${autoDesc ? '1' : '0'}">
-      <p class="web-form-nivel"><span>Básico</span> ${esEvento ? 'Lo esencial del evento' : 'Lo esencial del recuerdo'}</p>
+      ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['we-galeria-seccion', 'Imágenes'], ['we-videos-seccion', 'Vídeos'], ['we-seo-seccion', 'SEO'], ['we-mas-seccion', 'Avanzado']])}
       ${this._pendientesHtml(faltanEvento, 'we')}
+      <div class="pub-visibilidad" data-pub-fuera="1">
+        <div class="form-group"><label for="we-estado">Visibilidad *</label>
+          <select id="we-estado" class="form-input">${estados.map(e => `<option value="${e}" ${estadoActual === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}</select>
+          <p class="web-slug-hint">Elige si se publica antes de rellenar el resto. Borrador: solo lo ves tú. Publicado: aparece en la web.</p>
+        </div>
+      </div>
+      <p class="web-form-nivel"><span>Básico</span> ${esEvento ? 'Lo esencial del evento' : 'Lo esencial del recuerdo'}</p>
+      <p class="web-intro">${esEvento ? 'Título, fecha, descripción corta y larga, portada y etiquetas.' : 'Título, descripción, portada y etiquetas. Como en las fichas de animales, pero sin ficha asociada: se rellena a mano.'}</p>
       <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarSeoEditorialWeb"></div>
       ${esEvento ? `<div class="form-row">
         <div class="form-group"><label for="we-start">Fecha de inicio *</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" data-input="actualizarSeoEditorialWeb" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
@@ -5867,18 +5928,41 @@ const Web = {
       ${this._editorHtml('we-contenido', 'Descripción *', datos.contenido_html, esEvento ? '<p>Cuenta el evento...</p>' : '<p>Cuenta el recuerdo...</p>', datos.css_publicacion)}
       ${this._portadaBasicaHtml('we', cover, datos.id, esEvento ? 'Obligatoria en eventos.' : 'Opcional pero recomendada en recuerdos.', '', '', { altAuto, requerida: esEvento })}
       ${esEvento ? `<div class="form-group"><label for="we-loc-name">Lugar principal</label><input type="text" id="we-loc-name" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Ej: Parque de San Juan, Irun"></div>` : ''}
-      <div class="form-group"><label for="we-estado">Visibilidad *</label>
-        <select id="we-estado" class="form-input">${estados.map(e => `<option value="${e}" ${estadoActual === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}</select>
-        <p class="web-slug-hint">Borrador: solo lo ves tú. Publicado: aparece en la web.</p></div>
-      <p class="web-slug-hint" id="we-seo-resumen">${this._resumenSeoEditorialHtml(tipo, { slug: slugValor, metaTitle: metaTitleValor, metaDescription: metaDescValor })}</p>
-      <details class="detail-collapse" id="we-mas-seccion">
-        <summary>Más opciones</summary>
+      <div class="form-group"><label for="we-tags">Etiquetas (separadas por comas)</label>
+        <input type="text" id="we-tags" class="form-input" list="we-tags-sug" value="${this._esc((datos.tags || []).join(', '))}" placeholder="evento, adopción">
+        <datalist id="we-tags-sug">${['evento', 'adopción', 'acogida', 'voluntariado', 'jornada', 'mercadillo', 'puertas abiertas'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
+        <p class="web-slug-hint">Ayudan a filtrar y a ordenar el contenido. Opcional.</p>
+      </div>
+      ${this._avanzadoIntroHtml()}
+      ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false)}
+      <details class="detail-collapse" id="we-videos-seccion">
+        <summary>${Icons.activity || Icons.fileText || ''} Vídeos</summary>
         <div class="detail-collapse-body">
-          <p class="web-nota">Nada de esto hace falta para publicar. Abre solo lo que necesites.</p>
-          <details class="detail-collapse detail-collapse-inner"><summary>Galería y vídeos</summary><div class="detail-collapse-body">
-            ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false)}
-            ${this._videosSeccionHtml('we', videos, datos.id)}
+          ${this._videosContenidoHtml('we', videos, datos.id)}
+        </div>
+      </details>
+      <details class="detail-collapse" id="we-seo-seccion">
+        <summary>${Icons.search} SEO</summary>
+        <div class="detail-collapse-body">
+          <p class="web-nota">Se rellena solo con el título, la descripción${esEvento ? ' y la fecha' : ''}. Puedes revisarlo y cambiarlo: si escribes a mano, se respeta.</p>
+          <p class="web-slug-hint" id="we-seo-resumen">${this._resumenSeoEditorialHtml(tipo, { slug: slugValor, metaTitle: metaTitleValor, metaDescription: metaDescValor })}</p>
+          <div class="form-group"><label for="we-seo-title">Título SEO (meta title)</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(metaTitleValor)}" maxlength="70" data-input="actualizarSeoEditorialWeb" data-campo-seo="title"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="title" id="we-reset-title" ${autoTitle ? 'hidden' : ''}>Restablecer automático</button><p class="web-slug-hint">Es el texto azul que sale en Google. Se copia del título; ideal 50–60 caracteres.</p></div>
+          <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(slugValor)}" data-input="actualizarSeoEditorialWeb" data-campo-seo="slug"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="slug" id="we-reset-slug" ${autoSlug ? 'hidden' : ''}>Restablecer automático</button><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título${esEvento ? ' y la fecha' : ''}. Si la cambias a mano, se respeta.</p>${this.historialSlugHtml(datos.slug_historial)}</div>
+          <div class="form-group"><label for="we-seo-desc">Descripción SEO (meta description)</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" data-input="actualizarSeoEditorialWeb" data-campo-seo="desc">${this._esc(metaDescValor)}</textarea><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="desc" id="we-reset-desc" ${autoDesc ? 'hidden' : ''}>Restablecer automático</button><p class="web-slug-hint">Es el texto que acompaña al enlace en Google. Se copia de la descripción; ideal 140–160 caracteres.</p></div>
+          <details class="detail-collapse detail-collapse-inner"><summary>Más ajustes de SEO, visibilidad y orden</summary><div class="detail-collapse-body">
+            <p class="web-nota">Opcional. Sirve para decidir si Google indexa la ficha y si aparece en los listados.</p>
+            <div class="form-row">
+              <div class="form-group"><label for="we-indexable"><input type="checkbox" id="we-indexable" ${datos.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la publicación (sitemap).</p></div>
+              <div class="form-group"><label for="we-listed"><input type="checkbox" id="we-listed" ${datos.listed !== false ? 'checked' : ''}> Visible en listados</label><p class="web-slug-hint">Si se desmarca, no aparece en su sección.</p></div>
+              <div class="form-group"><label for="we-featured"><input type="checkbox" id="we-featured" ${datos.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Se resalta en la web.</p></div>
+            </div>
           </div></details>
+        </div>
+      </details>
+      <details class="detail-collapse" id="we-mas-seccion">
+        <summary>Avanzado</summary>
+        <div class="detail-collapse-body">
+          <p class="web-nota">Opcional: logística, inscripción y botón. Nada de esto hace falta para publicar.</p>
           ${esEvento ? `<details class="detail-collapse detail-collapse-inner"><summary>Logística e inscripción</summary><div class="detail-collapse-body">
             <div class="form-row">
               <div class="form-group"><label for="we-loc-address">Dirección</label><input type="text" id="we-loc-address" class="form-input" value="${this._esc(loc.address || '')}"></div>
@@ -5902,24 +5986,15 @@ const Web = {
             <div class="form-group web-sessions" id="we-sessions"><label>Sesiones</label><div id="we-sessions-list" data-sessions-list>${sesionesHtml}</div><button type="button" class="btn btn-outline-green btn-sm" data-action="addEventSession">Añadir sesión</button></div>
             <input type="hidden" id="we-timezone" data-evento-campo="timezone" value="${this._esc(timezone)}">
           </div></details>` : ''}
-          <details class="detail-collapse detail-collapse-inner" id="we-seo-avanzado"><summary>SEO y dirección web</summary><div class="detail-collapse-body">
-            <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(slugValor)}" data-input="actualizarSeoEditorialWeb" data-campo-seo="slug"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="slug" id="we-reset-slug" ${autoSlug ? 'hidden' : ''}>Restablecer automático</button><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título${esEvento ? ' y la fecha' : ''}.</p>${this.historialSlugHtml(datos.slug_historial)}</div>
-            <div class="form-group"><label for="we-seo-title">Meta title</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(metaTitleValor)}" maxlength="70" data-input="actualizarSeoEditorialWeb" data-campo-seo="title"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="title" id="we-reset-title" ${autoTitle ? 'hidden' : ''}>Restablecer automático</button></div>
-            <div class="form-group"><label for="we-seo-desc">Meta description</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" data-input="actualizarSeoEditorialWeb" data-campo-seo="desc">${this._esc(metaDescValor)}</textarea><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="desc" id="we-reset-desc" ${autoDesc ? 'hidden' : ''}>Restablecer automático</button></div>
-            <div class="form-row">
-              <div class="form-group"><label><input type="checkbox" id="we-indexable" ${datos.indexable !== false ? 'checked' : ''}> Indexable</label></div>
-              <div class="form-group"><label><input type="checkbox" id="we-listed" ${datos.listed !== false ? 'checked' : ''}> Visible en listados</label></div>
-              <div class="form-group"><label><input type="checkbox" id="we-featured" ${datos.featured ? 'checked' : ''}> Destacado</label></div>
-            </div>
-          </div></details>
-          <details class="detail-collapse detail-collapse-inner"><summary>Etiquetas y CTA</summary><div class="detail-collapse-body">
-            <div class="form-group"><label for="we-tags">Etiquetas (separadas por comas)</label><input type="text" id="we-tags" class="form-input" value="${this._esc((datos.tags || []).join(', '))}"></div>
+          <div class="pub-extra-bloque">
+            <h3 class="pub-extra-titulo">Botón de acción (CTA) <span class="web-slug-hint">(opcional)</span></h3>
+            <p class="web-nota">Añade un botón al final de la publicación para apuntarse o pedir información.</p>
             <div class="form-row">
               <div class="form-group"><label for="we-cta-label">Texto del botón</label><input type="text" id="we-cta-label" class="form-input" value="${this._esc((datos.cta && datos.cta.label) || '')}"></div>
               <div class="form-group"><label for="we-cta-url">URL del botón</label><input type="text" id="we-cta-url" class="form-input" value="${this._esc((datos.cta && datos.cta.url) || '')}"></div>
               <div class="form-group"><label for="we-cta-kind">Tipo</label><select id="we-cta-kind" class="form-input"><option value="">—</option>${['adopcion', 'acogida', 'contacto', 'url'].map(k => `<option value="${k}" ${(datos.cta && datos.cta.kind) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
             </div>
-          </div></details>
+          </div>
         </div>
       </details>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)">Guardar publicación</button></div>
@@ -5935,6 +6010,7 @@ const Web = {
     this._animalesFinalFeliz = null;
     const media = datos.media || {};
     const cover = media.coverImage || {};
+    const gallery = Array.isArray(media.gallery) ? media.gallery : [];
     const altAuto = String(datos.titulo || '').trim();
     const origen = datos.origen_tipo === 'animal' ? 'animal' : 'manual';
     const faltanFf = this._faltantesFormulario(faltan, datos, { portadaObligatoria: true, portada: cover.src, sinContenido: true });
@@ -5957,7 +6033,9 @@ const Web = {
       <div class="form-group"><label for="we-titulo">Nombre *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarPreviewFinalFeliz" placeholder="Nombre del animal"></div>
       ${this._portadaBasicaHtml('we', cover, datos.id, 'Obligatoria. Foto cuadrada del final feliz.', '', '', { altAuto, requerida: true, preview: true })}
       <div class="web-ff-preview"><p class="web-nota">Vista previa cuadrada</p><img id="we-ff-preview" src="${this._esc(cover.src ? (this.normalizarMediaUrl(cover.src, 'portada') || cover.src) : '')}" alt="${this._esc(altAuto || 'Vista previa')}"${cover.src ? '' : ' hidden'}></div>
-      <p class="web-nota">Al publicar, la ficha del animal no se modifica. Si eliges un animal adoptado, la foto se copia a la carpeta de finales felices.</p>
+      <p class="web-nota">SEO básico: el nombre y el texto alternativo de la portada. Los finales felices no tienen página propia ni meta tags.</p>
+      ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false, 'Más fotos (galería)')}
+      <p class="web-nota">Al publicar, la ficha del animal no se modifica. Si eliges un animal adoptado, la foto se copia a la carpeta de finales felices. En la web, al pulsar la portada se abre la galería con estas fotos.</p>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-outline-green" name="accion" value="borrador">Guardar borrador</button><button type="submit" class="btn btn-primary" name="accion" value="publicado">Publicar</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Final feliz' + (datos.id ? '' : ' · nuevo'), html);
@@ -6045,6 +6123,11 @@ const Web = {
     const v = id => document.getElementById(id);
     const txt = id => (v(id) ? String(v(id).value || '').trim() : '');
     const cover = this.normalizarMediaUrl(txt('we-cover'), 'portada');
+    const alt = txt('we-cover-alt') || txt('we-titulo');
+    const gallery = this.parseGaleria(v('we-galeria') ? v('we-galeria').value : '', alt)
+      .map(g => Object.assign({}, g, { src: this.normalizarMediaUrl(g.src, 'galeria') })).filter(g => g.src);
+    const media = { coverImage: { src: cover, alt } };
+    if (gallery.length) media.gallery = gallery;
     const origenTipo = txt('we-origen-tipo') === 'animal' ? 'animal' : 'manual';
     return {
       version: txt('we-version'),
@@ -6053,7 +6136,7 @@ const Web = {
       titulo: txt('we-titulo'),
       origen_tipo: origenTipo,
       origen_id: origenTipo === 'animal' ? txt('we-origen-id') : '',
-      media: { coverImage: { src: cover, alt: txt('we-cover-alt') || txt('we-titulo') } }
+      media: media
     };
   },
 
@@ -6333,11 +6416,14 @@ const Web = {
       ${this._webFormNavHtml([['wg-estado', 'Estado'], ['wg-titulo', 'Título'], ['wg-contenido', 'Descripción'], ['wg-cover', 'Portada'], ['wg-galeria', 'Galería'], ['wg-seo-title', 'SEO']])}
       <p class="web-nota">Ficha pública del grupo <b>${this._esc(origen.nombre || d.titulo || '')}</b> · ${Number(origen.miembros_count) || miembros.length} miembro${(Number(origen.miembros_count) || miembros.length) === 1 ? '' : 's'}. Los datos de cada animal salen de su ficha interna y aquí solo se edita la presentación conjunta.</p>
       ${this._pendientesHtml(faltan, 'wg')}
-      <div class="form-row">
+      <div class="pub-visibilidad" data-pub-fuera="1">
         <div class="form-group"><label for="wg-estado">Estado de publicación *</label>
           <select id="wg-estado" class="form-input">
             ${['borrador', 'privado', 'publicado', 'oculto'].map(e => `<option value="${e}" ${(d.estado_publicacion || 'borrador') === e ? 'selected' : ''}>${this.estadoLabel(e)}</option>`).join('')}
-          </select></div>
+          </select>
+          <p class="web-slug-hint">Elige si se publica antes de rellenar el resto.</p></div>
+      </div>
+      <div class="form-row">
         <div class="form-group"><label for="wg-slug">Slug *</label>
           <input type="text" id="wg-slug" class="form-input" value="${this._esc(d.slug || slugAuto || '')}" placeholder="${this._esc(slugAuto || 'nombre-animal-1-nombre-animal-2')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal_grupo">
           <p id="web-slug-hint" class="web-slug-hint">Se genera solo con los nombres de los animales del grupo.</p>${this.historialSlugHtml(d.slug_historial)}</div>
@@ -7004,6 +7090,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (!lista) return;
     if (lista.parentElement !== document.body) {
       menu._listaPortal = lista;
+      lista._menu = menu;
       document.body.appendChild(lista);
     }
     lista.classList.add('action-menu-list--portal');
@@ -7049,6 +7136,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (lista.parentElement !== menu) {
       try { menu.appendChild(lista); } catch (e) { /* ignore */ }
     }
+    delete lista._menu;
     lista.classList.remove('action-menu-list--portal');
     lista.style.position = '';
     lista.style.right = '';
@@ -7065,18 +7153,33 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (menu.open) posicionarMenu(menu); else limpiarMenu(menu);
   }, true);
 
-  document.addEventListener('click', (e) => {
-    const openMenus = document.querySelectorAll('details.action-menu[open]');
-    openMenus.forEach((m) => {
+  // En fase de captura: el menú se cierra y la lista vuelve a su <details>
+  // antes de que la acción repinte la tabla. Si la acción quitara el <details>
+  // del DOM con la lista aún en <body>, quedaría un menú huérfano imposible de
+  // cerrar; por eso también se limpian las listas sin menú vivo.
+  const cerrarMenusFuera = (objetivo) => {
+    document.querySelectorAll('details.action-menu[open]').forEach((m) => {
       const list = m._listaPortal || m.querySelector('.action-menu-list');
-      const insideList = !!(list && e.target && list.contains(e.target));
+      const insideList = !!(list && objetivo && list.contains(objetivo));
       // Fuera del menú: cierra. Dentro de la lista (botón o enlace): cierra tras la acción.
-      if (!m.contains(e.target) || insideList) {
+      if (!m.contains(objetivo) || insideList) {
         m.removeAttribute('open');
         limpiarMenu(m);
       }
     });
-  });
+    document.querySelectorAll('.action-menu-list--portal').forEach((lista) => {
+      const menu = lista._menu;
+      if (!menu || !menu.isConnected) lista.remove();
+      else if (!menu.open) limpiarMenu(menu);
+    });
+  };
+
+  document.addEventListener('click', (e) => {
+    cerrarMenusFuera(e.target);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') cerrarMenusFuera(null);
+  }, true);
 
   // Si la página o la tabla se desplazan, el menú abierto sigue a su botón;
   // se cierra solo cuando el botón sale del viewport.

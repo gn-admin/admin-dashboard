@@ -1252,11 +1252,6 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-  .topbar-freshness {
-    display: none;
-  }
-}
 
 #refresh-btn.is-loading {
   opacity: 0.55;
@@ -7907,6 +7902,8 @@ html[data-theme="dark"] .tabla-orden-label { color: #c7d3cc; }
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  font-family: inherit;
+  cursor: pointer;
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
@@ -11068,6 +11065,14 @@ button.web-summary-pill.is-active:hover { box-shadow: inset 0 0 0 1px var(--prim
     justify-content: center;
   }
 }
+/* Visibilidad fuera de las secciones: barra propia arriba del formulario. */
+.pub-visibilidad {
+  margin: 0 0 14px; padding: 12px 14px;
+  border: 1px solid var(--surface-border); border-left: 3px solid var(--primary);
+  border-radius: var(--radius); background: var(--surface);
+}
+.pub-visibilidad .form-group { margin: 0; }
+.pub-visibilidad .web-slug-hint { margin-bottom: 0; }
 .web-form-nivel {
   display: flex; align-items: center; gap: 8px;
   margin: 2px 0 10px; font-size: var(--text-sm, 0.875rem);
@@ -11451,18 +11456,30 @@ html[data-theme="dark"] .web-perfil-alerta { background: #2a2210; border-color: 
 .web-tabla td.table-actions .btn { justify-content: flex-end; }
 .web-tabla td.table-actions .action-menu { margin-left: 4px; }
 .web-tabla code { overflow-wrap: anywhere; word-break: break-word; }
-/* Anchos estables: las acciones no comprimen el nombre ni los estados. */
-.web-tabla--animal th:nth-child(2), .web-tabla--animal td:nth-child(2) { width: 15%; }
-.web-tabla--animal th:nth-child(3), .web-tabla--animal td:nth-child(3) { width: 17%; }
-.web-tabla--animal th:nth-child(4), .web-tabla--animal td:nth-child(4) { width: 20%; }
-.web-tabla--grupo th:nth-child(2), .web-tabla--grupo td:nth-child(2) { width: 22%; }
-.web-tabla--grupo th:nth-child(3), .web-tabla--grupo td:nth-child(3) { width: 14%; }
-.web-tabla--grupo th:nth-child(4), .web-tabla--grupo td:nth-child(4) { width: 16%; }
-.web-tabla--grupo th:nth-child(5), .web-tabla--grupo td:nth-child(5) { width: 20%; }
-.web-tabla--evento th:nth-child(2), .web-tabla--evento td:nth-child(2) { width: 10%; }
-.web-tabla--evento th:nth-child(3), .web-tabla--evento td:nth-child(3) { width: 15%; }
-.web-tabla--evento th:nth-child(4), .web-tabla--evento td:nth-child(4) { width: 17%; }
-.web-tabla--evento th:nth-child(5), .web-tabla--evento td:nth-child(5) { width: 20%; }
+/* Anchos estables: las acciones no comprimen el nombre ni los estados.
+   La columna «Actualizado» rellena el hueco entre el nombre y el estado. */
+.web-tabla--animal th:nth-child(1), .web-tabla--animal td:nth-child(1) { width: 38%; }
+.web-tabla--animal th:nth-child(2), .web-tabla--animal td:nth-child(2) { width: 13%; }
+.web-tabla--animal th:nth-child(3), .web-tabla--animal td:nth-child(3) { width: 15%; }
+.web-tabla--animal th:nth-child(4), .web-tabla--animal td:nth-child(4) { width: 16%; }
+.web-tabla--animal th:nth-child(5), .web-tabla--animal td:nth-child(5) { width: 18%; }
+.web-tabla--grupo th:nth-child(1), .web-tabla--grupo td:nth-child(1) { width: 26%; }
+.web-tabla--grupo th:nth-child(2), .web-tabla--grupo td:nth-child(2) { width: 18%; }
+.web-tabla--grupo th:nth-child(3), .web-tabla--grupo td:nth-child(3) { width: 12%; }
+.web-tabla--grupo th:nth-child(4), .web-tabla--grupo td:nth-child(4) { width: 13%; }
+.web-tabla--grupo th:nth-child(5), .web-tabla--grupo td:nth-child(5) { width: 13%; }
+.web-tabla--grupo th:nth-child(6), .web-tabla--grupo td:nth-child(6) { width: 18%; }
+.web-tabla--evento th:nth-child(1), .web-tabla--evento td:nth-child(1) { width: 29%; }
+.web-tabla--evento th:nth-child(2), .web-tabla--evento td:nth-child(2) { width: 9%; }
+.web-tabla--evento th:nth-child(3), .web-tabla--evento td:nth-child(3) { width: 12%; }
+.web-tabla--evento th:nth-child(4), .web-tabla--evento td:nth-child(4) { width: 13%; }
+.web-tabla--evento th:nth-child(5), .web-tabla--evento td:nth-child(5) { width: 16%; }
+.web-tabla--evento th:nth-child(6), .web-tabla--evento td:nth-child(6) { width: 21%; }
+.web-tabla--final th:nth-child(1), .web-tabla--final td:nth-child(1) { width: 36%; }
+.web-tabla--final th:nth-child(2), .web-tabla--final td:nth-child(2) { width: 14%; }
+.web-tabla--final th:nth-child(3), .web-tabla--final td:nth-child(3) { width: 15%; }
+.web-tabla--final th:nth-child(4), .web-tabla--final td:nth-child(4) { width: 16%; }
+.web-tabla--final th:nth-child(5), .web-tabla--final td:nth-child(5) { width: 19%; }
 /* Menú de acciones con etiqueta visible: no depende solo de los tres puntos. */
 .web-more-btn { gap: 4px; min-width: 0; padding: 0 10px; }
 .web-more-btn .web-more-text { font-size: .76rem; font-weight: 700; line-height: 1; }
@@ -14220,17 +14237,20 @@ body::before { display: none; }
 .topbar-left { gap: 10px; min-width: 0; flex: 1 1 auto; }
 .topbar-title {
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0;
-  color: var(--ui-muted);
+  color: var(--ui-ink);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.topbar-title::before {
-  content: 'Panel / ';
-  color: #98a2b3;
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  flex: 0 0 auto;
 }
 /* El título recibe foco programático al cambiar de página para lectores de
    pantalla; no debe parecer un control enfocado. */
@@ -14909,8 +14929,15 @@ body::before { display: none; }
   }
   .topbar-title {
     font-size: 12.5px;
-    font-weight: 500;
-    color: var(--ui-muted);
+    font-weight: 600;
+    color: var(--ui-ink);
+  }
+  .topbar-tools { gap: 2px; margin-left: 2px; }
+  .topbar-freshness {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
   }
   .main-content { padding: 14px 14px 24px; }
   .dash-hero {
@@ -14976,6 +15003,7 @@ body::before { display: none; }
 }
 
 @media (max-width: 359px) {
+  .topbar-freshness { display: none; }
   .animal-card-img { height: 96px; }
   /* Tres botones no caben en una fila y el texto se recortaba. */
   .dash-hero-btn { flex: 1 1 calc(50% - 3px); }
@@ -15771,8 +15799,6 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
 .rec-note svg { flex: 0 0 auto; width: 14px; height: 14px; margin-top: 1px; }
 
 @media (max-width: 767px) {
-  /* En móvil el topbar queda con alertas y «Más acciones»; actualizar pasa al menú. */
-  #refresh-btn { display: none !important; }
 
   /* El panel se ancla al viewport, no a la campana: con 366 px de ancho
      pegado a la derecha se salía por la izquierda. */
@@ -20178,28 +20204,23 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 .web-filter--search { display: flex; gap: 8px; align-items: center; }
 
 /* Ayuntamiento de Irun · informe de altas y bajas */
-.irun-panel-body { display: grid; gap: 10px; }
-.irun-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.irun-counts--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 600px) { .irun-counts--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.irun-count { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--surface-soft); }
-.irun-count--new { border-color: rgba(22, 163, 74, .35); }
-.irun-count--gone { border-color: rgba(220, 38, 38, .35); }
-.irun-count-value { font-size: 1.35rem; font-weight: 700; line-height: 1.1; color: var(--gray-900, #111827); }
-.irun-count-label { font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gray-500); }
 .irun-section-title { margin: 4px 0 0; font-size: .78rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--gray-500); }
 .irun-note { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--gray-500); }
 .irun-empty { padding: 10px 0; font-size: .88rem; line-height: 1.45; color: var(--gray-500); }
 .irun-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.irun-list--compact { gap: 4px; }
 .irun-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--surface); }
 .irun-thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: var(--surface-muted); }
 .irun-item-main { min-width: 0; display: grid; gap: 2px; }
 .irun-item-title { font-size: .9rem; font-weight: 600; color: var(--gray-900, #111827); overflow-wrap: anywhere; }
 .irun-ref { margin-left: 4px; font-size: .78rem; font-weight: 600; color: var(--gray-500); }
 .irun-item-sub { font-size: .78rem; color: var(--gray-500); overflow-wrap: anywhere; }
-.irun-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.irun-src { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--surface-muted); color: var(--gray-500); font-size: .68rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: middle; }
+.irun-thumbs { display: flex; gap: 4px; flex: 0 0 auto; }
 .irun-report { display: grid; gap: 8px; }
+.irun-loading { display: flex; align-items: center; gap: 10px; padding: 14px 0; color: var(--gray-600); font-size: .9rem; }
+.irun-spinner { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid var(--gray-300, #d1d5db); border-top-color: var(--primary); border-radius: 50%; animation: irun-spin .8s linear infinite; }
+@keyframes irun-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .irun-spinner { animation: none; } }
 
 /* Búsqueda global (Ctrl/Cmd+K) */
 .global-search-btn { color: var(--gray-600); }
@@ -20661,3 +20682,16 @@ html[data-theme="dark"] .web-action-menu .btn:hover:not(:disabled),
 html[data-theme="dark"] .web-action-menu a.btn:hover { background: #18251e; color: #fff; }
 html[data-theme="dark"] .web-action-menu .btn.btn-danger { color: #fca5a5; }
 html[data-theme="dark"] .web-action-menu .btn.btn-danger:hover:not(:disabled) { background: #331b1b; color: #fca5a5; }
+
+/* Topbar y acciones del hero en móvil: búsqueda, frescura y actualizar
+   quedan visibles en la cabecera sin tapar las alertas ni el menú. */
+@media (max-width: 767px) {
+  .topbar { padding-left: 10px; padding-right: 10px; }
+  .topbar .btn-icon { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
+  .topbar-left { gap: 6px; }
+  .topbar-right { gap: 4px; }
+  .topbar-tools { gap: 2px; margin-left: 0; }
+  .topbar-freshness { max-width: 96px; font-size: 11px; }
+  .dash-hero-actions { flex-wrap: wrap; }
+  .dash-hero-btn { flex: 1 1 calc(50% - 6px); white-space: normal; text-align: center; line-height: 1.2; }
+}

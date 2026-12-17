@@ -208,6 +208,35 @@ a:hover { color: var(--pub-primary-dark); }
 .pub-final-media { aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; background: #e8f0ea; display: flex; align-items: center; justify-content: center; color: var(--pub-muted); font-size: .8rem; border: 1px solid rgba(223, 232, 226, .8); }
 .pub-final-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pub-final figcaption { font-weight: 700; font-size: 1rem; line-height: 1.25; text-align: center; color: var(--pub-ink, #1d2b22); }
+.pub-final-abrir { position: relative; width: 100%; padding: 0; cursor: pointer; font: inherit; }
+.pub-final-abrir:focus-visible { outline: 2px solid var(--pub-primary, #2f7d57); outline-offset: 3px; }
+.pub-final-mas {
+  position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(17, 24, 39, .72); color: #fff; font-size: .78rem; font-weight: 700;
+}
+.pub-galeria-overlay {
+  position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(15, 23, 42, .82);
+}
+.pub-galeria-overlay[hidden] { display: none; }
+.pub-galeria-dialog { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; max-width: min(1100px, 100%); max-height: 100%; }
+.pub-galeria-img { max-width: min(86vw, 1000px); max-height: 82vh; object-fit: contain; border-radius: 14px; background: #0f172a; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+.pub-galeria-cerrar, .pub-galeria-nav {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px;
+  background: rgba(255, 255, 255, .92); color: #111827; font-size: 1.5rem; line-height: 1; cursor: pointer;
+}
+.pub-galeria-cerrar { position: absolute; top: -8px; right: -8px; z-index: 2; }
+.pub-galeria-nav[hidden] { display: none; }
+.pub-galeria-cerrar:focus-visible, .pub-galeria-nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pub-galeria-contador {
+  position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); margin: 0;
+  color: #fff; font-size: .85rem; font-weight: 600;
+}
+@media (max-width: 640px) {
+  .pub-galeria-dialog { gap: 6px; }
+  .pub-galeria-cerrar, .pub-galeria-nav { width: 40px; height: 40px; }
+  .pub-galeria-img { max-width: calc(100vw - 24px); max-height: 74vh; }
+}
 
 .pub-card {
   display: flex; flex-direction: column; overflow: hidden; height: 100%;

@@ -170,7 +170,9 @@ describe('Publicaciones · SEO automático y payload', () => {
       estado_publicacion: 'publicado', media: { coverImage: { src: 'https://x/luna.jpg', alt: 'Luna' } },
       seo: { metaTitle: 'x' }, contenido_html: '<p>no</p>', extracto: 'no'
     }, null, { ficha: true, acogidas: [] });
-    assert.deepEqual(Object.keys(out).sort(), ['coverImage', 'id', 'orden', 'publishedAt', 'title', 'type']);
+    assert.deepEqual(Object.keys(out).sort(), ['coverImage', 'gallery', 'id', 'orden', 'publishedAt', 'title', 'type']);
+    assert.ok(Array.isArray(out.gallery));
+    assert.equal(out.gallery.length, 0);
     assert.equal(out.type, 'final_feliz');
     assert.equal(out.slug, undefined);
     assert.equal(out.seo, undefined);

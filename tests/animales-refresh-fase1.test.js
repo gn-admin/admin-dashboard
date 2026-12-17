@@ -517,7 +517,8 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
       rapido: Dashboard._syncRapidoHasta,
       version: Dashboard._syncVersion,
       versiones: Dashboard._syncVersions,
-      guardado: Dashboard._guardadoPropio
+      guardado: Dashboard._guardadoPropio,
+      falloActivo: Dashboard._syncFalloActivo
     };
     const llamadas = [];
     let delay;
@@ -541,6 +542,7 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
     Dashboard._syncRapidoHasta = 0;
     Dashboard._syncVersion = 'v1';
     Dashboard._syncVersions = versionesIniciales === undefined ? { ...VERSIONES } : versionesIniciales;
+    Dashboard._syncFalloActivo = false;
     try {
       return await fn({ llamadas, getDelay: () => delay });
     } finally {
@@ -561,6 +563,7 @@ describe('_syncAhora: dashboard, dominios y modal', () => {
       Dashboard._syncVersion = prev.version;
       Dashboard._syncVersions = prev.versiones;
       Dashboard._guardadoPropio = prev.guardado;
+      Dashboard._syncFalloActivo = prev.falloActivo;
     }
   };
 
@@ -668,6 +671,7 @@ describe('_syncAhora: backoff ante fallo', () => {
       inFlight: Dashboard._syncInFlight,
       refreshing: Dashboard._refreshing,
       timer: Dashboard._syncTimer,
+      falloActivo: Dashboard._syncFalloActivo,
       warn: console.warn
     };
     let delay;
@@ -678,6 +682,7 @@ describe('_syncAhora: backoff ante fallo', () => {
     Dashboard._syncInFlight = false;
     Dashboard._refreshing = false;
     Dashboard._syncTimer = null;
+    Dashboard._syncFalloActivo = false;
     console.warn = () => {};
     try {
       await Dashboard._syncAhora();
@@ -691,6 +696,53 @@ describe('_syncAhora: backoff ante fallo', () => {
       Dashboard._syncInFlight = prev.inFlight;
       Dashboard._refreshing = prev.refreshing;
       Dashboard._syncTimer = prev.timer;
+      Dashboard._syncFalloActivo = prev.falloActivo;
+      console.warn = prev.warn;
+    }
+  });
+
+  it('un fallo seguido solo avisa una vez y se rearma al recuperar', async () => {
+    const prev = {
+      auth: global.Auth,
+      api: global.API,
+      doc: global.document,
+      programar: Dashboard._programarSync,
+      inFlight: Dashboard._syncInFlight,
+      refreshing: Dashboard._refreshing,
+      timer: Dashboard._syncTimer,
+      falloActivo: Dashboard._syncFalloActivo,
+      warn: console.warn
+    };
+    let avisos = 0;
+    let falla = true;
+    global.Auth = { currentUser: { email: 'prueba@ejemplo.com' } };
+    global.API = { getSync: async () => { if (falla) throw new Error('timeout'); return { unchanged: true, version: 'v1' }; } };
+    global.document = { visibilityState: 'visible' };
+    Dashboard._programarSync = () => {};
+    Dashboard._syncInFlight = false;
+    Dashboard._refreshing = false;
+    Dashboard._syncTimer = null;
+    Dashboard._syncFalloActivo = false;
+    console.warn = () => { avisos++; };
+    try {
+      await Dashboard._syncAhora();
+      await Dashboard._syncAhora();
+      assert.equal(avisos, 1);
+      falla = false;
+      await Dashboard._syncAhora();
+      assert.equal(Dashboard._syncFalloActivo, false);
+      falla = true;
+      await Dashboard._syncAhora();
+      assert.equal(avisos, 2);
+    } finally {
+      if (prev.auth === undefined) delete global.Auth; else global.Auth = prev.auth;
+      if (prev.api === undefined) delete global.API; else global.API = prev.api;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+      Dashboard._programarSync = prev.programar;
+      Dashboard._syncInFlight = prev.inFlight;
+      Dashboard._refreshing = prev.refreshing;
+      Dashboard._syncTimer = prev.timer;
+      Dashboard._syncFalloActivo = prev.falloActivo;
       console.warn = prev.warn;
     }
   });

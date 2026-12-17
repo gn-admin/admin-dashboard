@@ -188,6 +188,49 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(res.data.coinciden_por_nombre, 1);
   });
 
+  it('cruza referencias combinadas y alias de nombre, y adjunta imágenes del gestor y de la web', { skip: OMITIR }, () => {
+    const gestor = [
+      { nombre: 'MIMI', referencia: '18236/18205', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true, foto_url: 'https://drive.google.com/file/d/MIMI/view' },
+      { nombre: 'FLEQUI', referencia: '18239 / 18169', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true, portada_url: 'https://drive.google.com/file/d/FLEQUI/view' },
+      { nombre: 'NIKITO', referencia: '', especie: 'Perro', estado: 'disponible', contrato_ayuntamiento: true, foto_url: 'https://drive.google.com/file/d/NIKITO/view' }
+    ];
+    const web = [
+      { ref: '18205', nombre: 'Mimi/Luma', tipo: 'PERRO', sexo: 'HEMBRA', raza: 'MESTIZO' },
+      { ref: '18169', nombre: 'Bully', tipo: 'PERRO', sexo: 'MACHO', raza: 'MESTIZO' },
+      { ref: '18600', nombre: 'NIKITO (2 años aprox.)', tipo: 'PERRO', sexo: 'MACHO', raza: 'MESTIZO' }
+    ];
+    const { ctx } = montar([{ code: 200, body: htmlCon(web) }], { gestor });
+    const res = ctx.revisarAdopcionesIrun();
+    assert.equal(res.data.status, 'success');
+    assert.equal(res.data.gestor_sin_web.length, 0);
+    assert.equal(res.data.web_sin_gestor.length, 0);
+    const avisos = JSON.parse(JSON.stringify(res.data.avisos_referencia));
+    const mimi = avisos.find(a => a.nombre === 'MIMI');
+    assert.ok(mimi, 'MIMI debe aparecer en avisos por llevar varias referencias');
+    assert.match(mimi.aviso, /coincide con la web por 18205/);
+    assert.equal(mimi.imagen_gestor, 'https://drive.google.com/file/d/MIMI/view');
+    assert.equal(mimi.imagen_web, 'https://www.irun.org/images/adopcionperros/imagenes/18205.jpg');
+    const nikito = avisos.find(a => a.nombre === 'NIKITO');
+    assert.ok(nikito, 'NIKITO debe coincidir por nombre aunque la web añada aclaraciones');
+    assert.match(nikito.aviso, /Sin referencia en el gestor; coincide por nombre/);
+    assert.equal(nikito.imagen_gestor, 'https://drive.google.com/file/d/NIKITO/view');
+    assert.equal(nikito.imagen_web, 'https://www.irun.org/images/adopcionperros/imagenes/18600.jpg');
+  });
+
+  it('lee la imagen del gestor desde foto_drive_id, foto, foto_url o portada_url', { skip: OMITIR }, () => {
+    const gestor = [
+      { nombre: 'A', contrato_ayuntamiento: true, estado: 'disponible', foto_drive_id: 'FILEID12345678901234567890' },
+      { nombre: 'B', contrato_ayuntamiento: true, estado: 'disponible', foto: 'https://x/b.jpg' },
+      { nombre: 'C', contrato_ayuntamiento: true, estado: 'disponible', foto_url: 'https://x/c.jpg' },
+      { nombre: 'D', contrato_ayuntamiento: true, estado: 'disponible', portada_url: 'https://x/d.jpg' }
+    ];
+    const { ctx } = montar([], { gestor });
+    const items = ctx._irunAdopcionesLeerGestor_();
+    assert.deepEqual(JSON.parse(JSON.stringify(items.map(i => i.imagen))), [
+      'FILEID12345678901234567890', 'https://x/b.jpg', 'https://x/c.jpg', 'https://x/d.jpg'
+    ]);
+  });
+
   it('si no puede leer el gestor mantiene el informe de la web sin romper', { skip: OMITIR }, () => {
     const { ctx } = montar([{ code: 200, body: htmlCon([
       { ref: '1', nombre: 'Uno', tipo: 'PERRO', sexo: 'MACHO', raza: 'MESTIZO' }

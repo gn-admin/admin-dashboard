@@ -30,7 +30,7 @@ const Dashboard = {
   // Prioridad (urgent): 'all' | 'solo' — combinable con estado y especie.
   _currentPrioridadFilter: 'all', _currentProcedenciaFilter: 'all', _currentAnimalSearch: '', _currentSocioSearch: '',
   _loaded: {}, _loading: {}, _cached: {}, _pageToken: 0, _snackbarTimer: null, _shown: {},
-  _dominiosVistos: {}, _cambiosPendientes: {}, _syncRapidoHasta: 0, _ultimaActualizacion: 0,
+  _dominiosVistos: {}, _cambiosPendientes: {}, _syncRapidoHasta: 0, _ultimaActualizacion: 0, _syncFalloActivo: false,
 
   async init() {
     this.loadLocal();
@@ -2616,8 +2616,8 @@ const Dashboard = {
     }
   },
 
-  _confirm(msg, title, okLabel, cancelLabel) {
-    return this._confirmModal(msg == null ? '' : String(msg), { title, okLabel, cancelLabel, html: false });
+  _confirm(msg, title, okLabel, cancelLabel, cancelValue) {
+    return this._confirmModal(msg == null ? '' : String(msg), { title, okLabel, cancelLabel, cancelValue, html: false });
   },
 
   // Igual que `_confirm`, pero el cuerpo admite HTML (por ejemplo la lista de
@@ -2650,7 +2650,7 @@ const Dashboard = {
       }
       modal._resolve = resolve;
       if (ok) { ok.textContent = o.okLabel || 'Confirmar'; ok.onclick = () => this._closeConfirm(true); }
-      if (cancel) { cancel.textContent = o.cancelLabel || 'Cancelar'; cancel.onclick = () => this._closeConfirm(false); }
+      if (cancel) { cancel.textContent = o.cancelLabel || 'Cancelar'; cancel.onclick = () => this._closeConfirm(o.cancelValue !== undefined ? o.cancelValue : false); }
       modal.onclick = (e) => { if (e.target === modal) this._closeConfirm(false); };
       // El aviso puede abrirse desde otro modal (p. ej. al cerrar una
       // publicación con cambios): queda por encima de él.
@@ -2686,7 +2686,7 @@ const Dashboard = {
     if (ok) ok.onclick = null;
     if (cancel) cancel.onclick = null;
     modal.onclick = null;
-    if (r) r(val === true);
+    if (r) r(val);
   },
 
   cancelConfirm(val) { this._closeConfirm(val === true); },
@@ -4243,6 +4243,7 @@ const Dashboard = {
     if (isCoord && showEncuestas) heroBtns.push(`<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`);
     if (showWeb) heroBtns.push(`<a class="dash-hero-btn" href="#web">${Icons.eye} Publicaciones</a>`);
     if (showAnimales) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw} Ver animales</a>`);
+    if (this._irunPuedeVer()) heroBtns.push(`<button type="button" class="dash-hero-btn dash-hero-btn--ghost" data-action="verInformeIrun">${Icons.fileText} Informe Ayuntamiento Irun</button>`);
     if (isAdmin && showReportes) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#reportes">${Icons.barChart} Reportes</a>`);
     if (!heroBtns.length && showActividad) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#actividad">${Icons.activity} Actividad</a>`);
     if (!heroBtns.length) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#dashboard">${Icons.dashboard} Inicio</a>`);
@@ -4397,8 +4398,6 @@ const Dashboard = {
           <div class="dash-actions">${this._adopcionAvisosHtml(adopcionAvisos)}</div>
         </section>` : ''}
 
-        ${this._homeIrunPanel()}
-
         ${filaRecientesAccesos}
 
         ${mostrarTesoreria ? `<section class="dash-panel dash-panel--full">
@@ -4415,7 +4414,6 @@ const Dashboard = {
           </div>
         </section>` : ''}
       </div>`;
-    this._asegurarIrunInformePanel(el);
   },
 
   // ==================== AYUNTAMIENTO DE IRUN ====================
@@ -4424,74 +4422,18 @@ const Dashboard = {
     return rol === 'admin' || rol === 'coordinador';
   },
 
-  _homeIrunPanel() {
-    if (!this._irunPuedeVer()) return '';
-    const action = `<button type="button" class="btn btn-outline-green btn-sm" data-action="revisarIrunAdopciones">${Icons.refresh} Revisar ahora</button>`;
-    return `<section class="dash-panel" id="irun-panel">
-      <header class="dash-panel-head">
-        <div>
-          <h3 class="dash-panel-title">Ayuntamiento de Irun</h3>
-          <p class="dash-panel-sub">Altas y bajas en la web municipal de adopciones</p>
-        </div>
-        ${action}
-      </header>
-      <div class="irun-panel-body" id="irun-panel-body">${this._irunPanelBodyHtml()}</div>
-    </section>`;
+  _irunThumbHtml(src, origen, alt) {
+    if (!src) return '';
+    const url = origen === 'gestor' ? this._mediaDriveSrc(src, 'w200') : src;
+    return `<img class="irun-thumb" src="${this._esc(url)}" alt="${this._esc(alt || '')}" loading="lazy">`;
   },
 
-  _irunPanelBodyHtml() {
-    if (this._irunCargando && !this.irunInforme) return `<div class="irun-empty">Cargando informe de Irun…</div>`;
-    if (this._irunError && !this.irunInforme) return `<div class="irun-empty">No se pudo cargar el informe: ${this._esc(this._irunError)}</div>`;
-    const inf = this.irunInforme;
-    if (!inf) return `<div class="irun-empty">Aún no hay revisión. Pulsa «Revisar ahora» o espera al activador diario.</div>`;
-    if (inf.status === 'error') {
-      return `<div class="irun-empty"><strong>Error en la última revisión</strong><br>${this._esc(inf.error || 'Error desconocido')}<br><span class="irun-note">${this._esc(inf.generado_en || '')}</span></div>`;
-    }
-    const altas = Array.isArray(inf.altas) ? inf.altas : [];
-    const bajas = Array.isArray(inf.bajas) ? inf.bajas : [];
-    const total = Number(inf.total_actual) || 0;
-    const hayCruce = typeof inf.gestor_total === 'number' && inf.gestor_disponible !== false;
-    const gestorTotal = Number(inf.gestor_total) || 0;
-    const sinGestor = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
-    const fueraWeb = Array.isArray(inf.gestor_sin_web) ? inf.gestor_sin_web : [];
-    const avisos = Array.isArray(inf.avisos_referencia) ? inf.avisos_referencia : [];
-    const mini = (items) => `<ul class="irun-list irun-list--compact">${items.slice(0, 3).map(it => `<li class="irun-item"><div class="irun-item-main"><div class="irun-item-title">${this._esc(it.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(it.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc([it.tipo, it.sexo, it.raza].filter(Boolean).join(' · ') || 'Sin datos')}</div></div></li>`).join('')}</ul>`;
-    let html = `<div class="irun-counts${hayCruce ? ' irun-counts--4' : ''}">
-      <div class="irun-count irun-count--new"><span class="irun-count-value">${altas.length}</span><span class="irun-count-label">Altas web</span></div>
-      <div class="irun-count irun-count--gone"><span class="irun-count-value">${bajas.length}</span><span class="irun-count-label">Bajas web</span></div>
-      <div class="irun-count"><span class="irun-count-value">${this._esc(String(total))}</span><span class="irun-count-label">En la web</span></div>
-      ${hayCruce ? `<div class="irun-count"><span class="irun-count-value">${this._esc(String(gestorTotal))}</span><span class="irun-count-label">En el gestor</span></div>` : ''}
-    </div>`;
-    if (inf.primera_ejecucion) {
-      html += `<p class="irun-note">Primera revisión: se guarda la lista actual de ${this._esc(String(total))} animales como referencia. Las próximas revisiones marcarán altas y bajas.</p>`;
-    } else if (altas.length || bajas.length) {
-      if (altas.length) html += `<div class="irun-section-title">Altas en la web (${altas.length})</div>${mini(altas)}`;
-      if (bajas.length) html += `<div class="irun-section-title">Bajas en la web (${bajas.length})</div>${mini(bajas)}`;
-    } else {
-      html += `<p class="irun-note">Sin altas ni bajas en la web frente a la revisión anterior.</p>`;
-    }
-    if (hayCruce) {
-      if (!sinGestor.length && !fueraWeb.length) {
-        html += `<p class="irun-note">El gestor y la web coinciden: los ${this._esc(String(gestorTotal))} disponibles del Ayuntamiento están en la web.</p>`;
-      } else {
-        if (sinGestor.length) html += `<div class="irun-section-title">En la web y no en el gestor (${sinGestor.length})</div>${mini(sinGestor)}`;
-        if (fueraWeb.length) html += `<div class="irun-section-title">En el gestor y fuera de la web (${fueraWeb.length})</div>${mini(fueraWeb)}`;
-      }
-      if (avisos.length) html += `<p class="irun-note">Referencias a revisar en el gestor: ${avisos.length}.</p>`;
-    } else if (inf.gestor_disponible === false) {
-      html += `<p class="irun-note">No se ha podido leer el listado de animales del gestor.</p>`;
-    } else {
-      html += `<p class="irun-note">Pulsa «Revisar ahora» para cruzar la web con el gestor.</p>`;
-    }
-    html += `<div class="irun-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="verInformeIrun">Ver informe completo</button><span class="irun-note">Última revisión: ${this._esc(inf.generado_en || '—')}</span></div>`;
-    return html;
-  },
-
-  _irunListaHtml(items, vacio) {
+  _irunListaHtml(items, vacio, origen) {
     if (!items.length) return `<p class="irun-empty">${vacio}</p>`;
+    const etiqueta = origen === 'gestor' ? 'Gestor' : 'Web';
     return `<ul class="irun-list">${items.map(it => `<li class="irun-item">
-      ${it.imagen ? `<img class="irun-thumb" src="${this._esc(it.imagen)}" alt="" loading="lazy">` : ''}
-      <div class="irun-item-main"><div class="irun-item-title">${this._esc(it.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(it.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc([it.tipo, it.sexo, it.raza].filter(Boolean).join(' · ') || 'Sin datos')}</div></div>
+      ${this._irunThumbHtml(it.imagen, origen, it.nombre || '')}
+      <div class="irun-item-main"><div class="irun-item-title">${this._esc(it.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(it.referencia || '—')}</span> <span class="irun-src">${etiqueta}</span></div><div class="irun-item-sub">${this._esc([it.tipo, it.sexo, it.raza].filter(Boolean).join(' · ') || 'Sin datos')}</div></div>
     </li>`).join('')}</ul>`;
   },
 
@@ -4509,20 +4451,26 @@ const Dashboard = {
     const sinGestor = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
     const fueraWeb = Array.isArray(inf.gestor_sin_web) ? inf.gestor_sin_web : [];
     const avisos = Array.isArray(inf.avisos_referencia) ? inf.avisos_referencia : [];
+    const fecha = inf.generado_en || inf.fecha || '—';
     let html = `<div class="irun-report">
-      <p class="irun-note">Última revisión: ${this._esc(inf.generado_en || '—')} · Web municipal: ${this._esc(String(total))} animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' disponibles del Ayuntamiento' : ''}</p>`;
+      <p class="irun-note"><strong>Informe del ${this._esc(fecha)}</strong> · Web municipal: ${this._esc(String(total))} animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' disponibles del Ayuntamiento' : ''}</p>`;
     if (inf.primera_ejecucion) {
       html += `<p class="irun-note">Primera revisión: se ha guardado la lista actual como referencia. A partir de la próxima revisión se marcarán altas y bajas en la web.</p>`;
     } else {
       html += `<p class="irun-note">Cambios en la web frente a la revisión anterior (${this._esc(String(anterior))} animales).</p>`;
     }
-    html += `<h4 class="irun-section-title">Altas en la web (${altas.length})</h4>${this._irunListaHtml(altas, 'Sin altas en la web frente a la revisión anterior.')}
-      <h4 class="irun-section-title">Bajas en la web (${bajas.length})</h4>${this._irunListaHtml(bajas, 'Sin bajas en la web frente a la revisión anterior.')}`;
+    html += `<h4 class="irun-section-title">Altas en la web (${altas.length})</h4>${this._irunListaHtml(altas, 'Sin altas en la web frente a la revisión anterior.', 'web')}
+      <h4 class="irun-section-title">Bajas en la web (${bajas.length})</h4>${this._irunListaHtml(bajas, 'Sin bajas en la web frente a la revisión anterior.', 'web')}`;
     if (hayCruce) {
-      html += `<h4 class="irun-section-title">En la web y no en el gestor (${sinGestor.length})</h4>${this._irunListaHtml(sinGestor, 'Todas las fichas de la web están en el gestor.')}
-        <h4 class="irun-section-title">En el gestor y fuera de la web (${fueraWeb.length})</h4>${this._irunListaHtml(fueraWeb, 'Todos los disponibles del Ayuntamiento siguen en la web.')}`;
+      html += `<h4 class="irun-section-title">En la web y no en el gestor (${sinGestor.length})</h4>${this._irunListaHtml(sinGestor, 'Todas las fichas de la web están en el gestor.', 'web')}
+        <h4 class="irun-section-title">En el gestor y fuera de la web (${fueraWeb.length})</h4>${this._irunListaHtml(fueraWeb, 'Todos los disponibles del Ayuntamiento siguen en la web.', 'gestor')}`;
       if (avisos.length) {
-        html += `<h4 class="irun-section-title">Referencias a revisar (${avisos.length})</h4><ul class="irun-list">${avisos.map(a => `<li class="irun-item"><div class="irun-item-main"><div class="irun-item-title">${this._esc(a.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(a.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc(a.aviso || '')}${a.web_referencia ? ' · Web: Ref. ' + this._esc(a.web_referencia) : ''}</div></div></li>`).join('')}</ul>`;
+        html += `<h4 class="irun-section-title">Referencias a revisar (${avisos.length})</h4><ul class="irun-list">${avisos.map(a => {
+          const imgG = this._irunThumbHtml(a.imagen_gestor || a.imagen, 'gestor', (a.nombre || '') + ' (gestor)');
+          const imgW = this._irunThumbHtml(a.imagen_web, 'web', (a.nombre || '') + ' (web)');
+          const thumbs = (imgG || imgW) ? `<div class="irun-thumbs">${imgG}${imgW}</div>` : '';
+          return `<li class="irun-item">${thumbs}<div class="irun-item-main"><div class="irun-item-title">${this._esc(a.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(a.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc(a.aviso || '')}${a.web_referencia ? ' · Web: Ref. ' + this._esc(a.web_referencia) : ''}</div></div></li>`;
+        }).join('')}</ul>`;
       }
     } else if (inf.gestor_disponible === false) {
       html += `<p class="irun-note">No se ha podido leer el listado de animales del gestor para cruzarlo con la web.</p>`;
@@ -4534,69 +4482,96 @@ const Dashboard = {
     return html + `</div>`;
   },
 
-  _asegurarIrunInformePanel(el) {
-    if (!this._irunPuedeVer()) return;
-    if (this._irunCargado || this._irunCargando) return;
+  _irunCargandoHtml(texto) {
+    return `<div class="irun-loading" role="status" aria-live="polite"><span class="irun-spinner" aria-hidden="true"></span><span>${this._esc(texto || 'Cargando informe de Irun…')}</span></div>`;
+  },
+
+  async _cargarIrunInforme(force) {
+    if (this._irunCargando && this._irunCargaPromesa) return this._irunCargaPromesa;
+    if (this._irunCargado && !force && this.irunInforme) return this.irunInforme;
     this._irunCargando = true;
-    this._pintarIrunPanel();
-    const pedir = (typeof API !== 'undefined' && typeof API.getIrunAdopciones === 'function')
-      ? API.getIrunAdopciones()
-      : Promise.reject(new Error('API no disponible'));
-    Promise.resolve(pedir).then(res => {
-      const d = res && res.data ? res.data : {};
-      this.irunInforme = d.informe || null;
-      this.irunTriggerInstalado = !!d.trigger_instalado;
-      this._irunError = '';
-      this._irunCargado = true;
-    }).catch(err => {
-      this._irunError = (err && err.message) || 'No se pudo cargar el informe de Irun';
-      this._irunCargado = true;
-    }).finally(() => {
-      this._irunCargando = false;
-      this._pintarIrunPanel();
-    });
-  },
-
-  _pintarIrunPanel() {
-    if (typeof document === 'undefined') return;
-    const cont = document.getElementById('irun-panel-body');
-    if (!cont) return;
-    cont.innerHTML = this._irunPanelBodyHtml();
-    this.injectIcons();
-    try { if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI(); } catch (e) {}
-  },
-
-  async revisarIrunAdopciones() {
-    if (this._irunRevisando) return;
-    this._irunRevisando = true;
-    const btns = [...document.querySelectorAll('[data-action="revisarIrunAdopciones"]')];
-    btns.forEach(b => { b.disabled = true; b.classList.add('is-loading'); });
-    try {
-      if (typeof API === 'undefined' || typeof API.revisarIrunAdopciones !== 'function') throw new Error('API no disponible');
-      const res = await API.revisarIrunAdopciones();
-      const inf = res && res.data ? res.data : null;
-      if (!inf) throw new Error('La revisión no devolvió informe');
-      this.irunInforme = inf;
-      this._irunError = '';
-      this._irunCargado = true;
-      this._pintarIrunPanel();
-      if (typeof this.showSnackbar === 'function') {
-        this.showSnackbar(inf.status === 'error' ? 'La revisión de Irun devolvió un error' : 'Revisión de Irun completada', inf.status === 'error' ? 'warning' : 'success');
+    this._irunCargaPromesa = (async () => {
+      try {
+        if (typeof API === 'undefined' || typeof API.getIrunAdopciones !== 'function') throw new Error('API no disponible');
+        const res = await API.getIrunAdopciones();
+        const d = res && res.data ? res.data : {};
+        this.irunInforme = d.informe || null;
+        this.irunTriggerInstalado = !!d.trigger_instalado;
+        this._irunError = '';
+        this._irunCargado = true;
+        return this.irunInforme;
+      } catch (err) {
+        this._irunError = (err && err.message) || 'No se pudo cargar el informe de Irun';
+        this._irunCargado = true;
+        return null;
+      } finally {
+        this._irunCargando = false;
+        this._irunCargaPromesa = null;
       }
-    } catch (err) {
-      this._irunError = (err && err.message) || 'No se pudo revisar la web de Irun';
-      if (typeof this.showSnackbar === 'function') this.showSnackbar(this._irunError, 'error');
-      this._pintarIrunPanel();
-    } finally {
-      this._irunRevisando = false;
-      [...document.querySelectorAll('[data-action="revisarIrunAdopciones"]')].forEach(b => { b.disabled = false; b.classList.remove('is-loading'); });
-    }
+    })();
+    return this._irunCargaPromesa;
   },
 
-  verInformeIrun() {
-    const inf = this.irunInforme;
-    if (!inf) { if (typeof this.showSnackbar === 'function') this.showSnackbar('Todavía no hay informe de Irun.', 'warning'); return; }
-    this.showInfoModal('Adopciones · Ayuntamiento de Irun', this._irunInformeModalHtml(inf));
+  async verInformeIrun() {
+    if (!this._irunPuedeVer()) return;
+    if (!this.irunInforme) {
+      this.showInfoModal('Informe Ayuntamiento Irun', this._irunCargandoHtml('Cargando el último informe…'));
+      await this._cargarIrunInforme();
+    }
+    if (!this.irunInforme) {
+      const msg = this._irunError || 'Todavía no hay informe de Irun.';
+      this.showInfoModal('Informe Ayuntamiento Irun', `<div class="irun-empty">${this._esc(msg)}</div>`);
+      return;
+    }
+    this.showInfoModal('Informe Ayuntamiento Irun', this._irunInformeModalHtml(this.irunInforme));
+  },
+
+  async abrirInformeIrunAnimales() {
+    if (!this._irunPuedeVer()) {
+      if (typeof this.showSnackbar === 'function') this.showSnackbar('Tu rol no puede consultar el informe de Irun.', 'warning');
+      return;
+    }
+    const revisar = await this._confirm(
+      '¿Quieres revisar ahora la web del Ayuntamiento y el gestor? Si eliges «Ver informe actual» se mostrará el último informe guardado con su fecha.',
+      'Informe Ayuntamiento Irun',
+      'Revisar ahora',
+      'Ver informe actual',
+      'ver'
+    );
+    if (revisar === false) return;
+    if (revisar === true) {
+      if (this._irunRevisando) return;
+      this._irunRevisando = true;
+      this.showInfoModal('Informe Ayuntamiento Irun', this._irunCargandoHtml('Revisando la web de Irun y el gestor…'));
+      try {
+        if (typeof API === 'undefined' || typeof API.revisarIrunAdopciones !== 'function') throw new Error('API no disponible');
+        const res = await API.revisarIrunAdopciones();
+        const inf = res && res.data ? res.data : null;
+        if (!inf) throw new Error('La revisión no devolvió informe');
+        this.irunInforme = inf;
+        this._irunError = '';
+        this._irunCargado = true;
+        this.showInfoModal('Informe Ayuntamiento Irun', this._irunInformeModalHtml(inf));
+        if (typeof this.showSnackbar === 'function') {
+          this.showSnackbar(inf.status === 'error' ? 'La revisión de Irun devolvió un error' : 'Revisión de Irun completada', inf.status === 'error' ? 'warning' : 'success');
+        }
+      } catch (err) {
+        this._irunError = (err && err.message) || 'No se pudo revisar la web de Irun';
+        this.showInfoModal('Informe Ayuntamiento Irun', `<div class="irun-empty"><strong>No se pudo completar la revisión</strong><br>${this._esc(this._irunError)}</div>`);
+        if (typeof this.showSnackbar === 'function') this.showSnackbar(this._irunError, 'error');
+      } finally {
+        this._irunRevisando = false;
+      }
+      return;
+    }
+    this.showInfoModal('Informe Ayuntamiento Irun', this._irunCargandoHtml('Cargando el último informe…'));
+    await this._cargarIrunInforme();
+    if (this.irunInforme) {
+      this.showInfoModal('Informe Ayuntamiento Irun', this._irunInformeModalHtml(this.irunInforme));
+    } else {
+      const msg = this._irunError || 'Todavía no hay informe de Irun.';
+      this.showInfoModal('Informe Ayuntamiento Irun', `<div class="irun-empty">${this._esc(msg)}</div>`);
+    }
   },
 
   // ==================== DASHBOARD POR ROL ====================
@@ -4738,7 +4713,8 @@ const Dashboard = {
       actions: [
         `<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#acogidas">${Icons.home} Acogidas</a>`,
-        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw || Icons.heart} Animales</a>`
+        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw || Icons.heart} Animales</a>`,
+        ...(this._irunPuedeVer() ? [`<button type="button" class="dash-hero-btn dash-hero-btn--ghost" data-action="verInformeIrun">${Icons.fileText} Informe Ayuntamiento Irun</button>`] : [])
       ],
       kpis: [
         this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Solicitudes pendientes', !encuestasCargando ? `${enProceso} en proceso` : '—', !encuestasCargando),
@@ -4750,7 +4726,6 @@ const Dashboard = {
         ...(avisosAdopcion.length ? [this._homePanel({ title: 'Pruebas y seguimiento', sub: 'Pruebas de adaptación y seguimiento post-adopción pendientes', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
         this._homePanel({ title: 'Acogidas y urgencias', sub: 'Seguimiento operativo del equipo', body: this._homeAnimalList(prioridad) }),
         this._homePanel({ title: 'Actividad reciente', sub: 'Últimos movimientos del equipo', body: this._homeActividadList(5) }),
-        this._homeIrunPanel(),
         this._homePanelRow(
           this._homePanel({ title: 'Solicitudes recientes', sub: 'Últimas entradas de las encuestas', body: this._recentListHtml() }),
           this._homePanel({ title: 'Accesos rápidos', sub: 'Operación diaria', body: this._homeQuick([
@@ -4764,7 +4739,6 @@ const Dashboard = {
         )
       ]
     });
-    this._asegurarIrunInformePanel(el);
   },
 
   _paintVoluntarioHome(el) {
@@ -9854,7 +9828,7 @@ const Dashboard = {
           eyebrow: 'Gestión de animales',
           title: 'Animales',
           sub: 'Fichas, estados, grupos y acogidas. Los urgentes se muestran primero.',
-          acciones: this._botonExcelCompleto('exportAnimalesExcel', 'Descargar todos los animales en Excel'),
+          acciones: this._botonExcelCompleto('exportAnimalesExcel', 'Descargar todos los animales en Excel') + (this._irunPuedeVer() ? this._botonInformeIrun() : ''),
         })}
         <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar animales a Excel" data-action="exportAnimalesExcel">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><details class="animal-filter-details"${this._animalFiltrosAbiertos() ? ' open' : ''}><summary class="animal-filter-summary">Filtros</summary><div class="filter-row">
@@ -11984,6 +11958,7 @@ const Dashboard = {
     let fallo = false;
     try {
       const res = await API.getSync(this._syncVersion);
+      this._syncFalloActivo = false;
       if (res && res.unchanged === false) {
         const versiones = res.versions || null;
         const page = (typeof App !== 'undefined' && App.currentPage) || '';
@@ -12032,7 +12007,11 @@ const Dashboard = {
     } catch (err) {
       // Backend antiguo (404) o red caída: no machacar cada 20 s.
       fallo = true;
-      console.warn('Sync:', err);
+      // Un fallo persistente se registra una vez, no en cada reintento.
+      if (!this._syncFalloActivo) {
+        this._syncFalloActivo = true;
+        console.warn('Sync:', err);
+      }
     } finally {
       this._syncInFlight = false;
       this._programarSync(fallo ? 60000 : undefined);

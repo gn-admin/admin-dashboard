@@ -1,5 +1,6 @@
 const CarnetGenerator = {
   _qrReady: null,
+  _logoPromise: null,
   _cache: {},
 
   generateCarnetId(area) {
@@ -26,7 +27,7 @@ const CarnetGenerator = {
   _perfilInfo(perfil) {
     const mapa = {
       socio: { etiqueta: 'SOCIO', color: '#1FC95B', suave: '#e8faf0', nombre: 'socio' },
-      voluntario: { etiqueta: 'VOLUNTARIADO', color: '#2563eb', suave: '#e8f0ff', nombre: 'voluntario' },
+      voluntario: { etiqueta: 'VOLUNTARIADO', color: '#1FC95B', suave: '#e8faf0', nombre: 'voluntario' },
       ambos: { etiqueta: 'SOCIO + VOLUNTARIADO', color: '#7c3aed', suave: '#f1ebff', nombre: 'socio y voluntario' }
     };
     return mapa[perfil] || mapa.socio;
@@ -65,8 +66,21 @@ const CarnetGenerator = {
     return this._qrReady;
   },
 
+  async _cargarLogo() {
+    if (this._logoPromise) return this._logoPromise;
+    if (typeof Image === 'undefined') return null;
+    this._logoPromise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = 'assets/icons/logo-nebak.jpg';
+    });
+    return this._logoPromise;
+  },
+
   async generateCarnet(persona, options = {}) {
     await this._ensureQRCode();
+    const logo = await this._cargarLogo();
     const perfil = this.perfilDe(persona, options);
     const info = this._perfilInfo(perfil);
     const activo = this.estaActivo(persona, options);
@@ -82,17 +96,29 @@ const CarnetGenerator = {
     this._roundRect(ctx, 0, 0, width, height, 16);
     ctx.fill();
 
-    // Banda superior segun perfil: Socio (verde), Voluntariado (azul), Ambos (morado)
+    // Banda superior segun perfil: Socio (verde), Voluntariado (verde de la agrupación), Ambos (morado)
     ctx.fillStyle = info.color;
     ctx.fillRect(0, 0, width, 70);
 
-    // Logo texto
+    // Logo de la agrupación a la izquierda del título
+    let textoX = 20;
+    if (logo) {
+      const logoSize = 40;
+      const logoX = 16;
+      const logoY = 15;
+      ctx.save();
+      this._roundRect(ctx, logoX, logoY, logoSize, logoSize, 8);
+      ctx.clip();
+      ctx.drawImage(logo, logoX, logoY, logoSize, logoSize);
+      ctx.restore();
+      textoX = logoX + logoSize + 10;
+    }
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 22px Inter, Arial, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('GRUPO NEBAK', 20, 30);
+    ctx.fillText('GRUPO NEBAK', textoX, 30);
     ctx.font = '12px Inter, Arial, sans-serif';
-    ctx.fillText('Protectora de Animales', 20, 50);
+    ctx.fillText('Protectora de Animales', textoX, 50);
 
     // Badge activo/inactivo
     const badge = activo ? 'ACTIVO' : 'INACTIVO';

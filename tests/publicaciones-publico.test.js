@@ -26,6 +26,21 @@ describe('Visor público · secciones y tarjetas', () => {
     assert.doesNotMatch(html, /Ver ficha/);
   });
 
+  it('la tarjeta de final feliz abre la galería con portada y fotos extra', () => {
+    const html = Publico._cardFinalFeliz({
+      id: 'web_ff', type: 'final_feliz', title: 'Luna',
+      coverImage: { src: 'https://x/luna.jpg', alt: 'Luna' },
+      gallery: [{ src: 'https://x/luna-2.jpg', alt: 'Luna en casa' }, { src: 'https://x/luna.jpg' }]
+    });
+    assert.match(html, /data-pub-final-galeria=/);
+    assert.match(html, /pub-final-mas/);
+    const fotos = Publico._galeriaFinalFeliz({
+      title: 'Luna', coverImage: { src: 'https://x/luna.jpg' },
+      gallery: [{ src: 'https://x/luna-2.jpg' }, { src: 'https://x/luna.jpg' }]
+    });
+    assert.deepEqual(fotos.map(f => f.src), ['https://x/luna.jpg', 'https://x/luna-2.jpg']);
+  });
+
   it('_card deriva los finales felices a la tarjeta de galería', () => {
     const html = Publico._card({ type: 'final_feliz', title: 'Milo', coverImage: { src: 'https://x/milo.jpg' } });
     assert.match(html, /class="pub-final"/);

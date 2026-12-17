@@ -344,7 +344,7 @@ const API = {
   async getSync(since) {
     const params = {};
     if (since) params.since = since;
-    return this._get('sync', params, { timeoutMs: 8000, intentos: 1 });
+    return this._get('sync', params, { timeoutMs: 15000, intentos: 1 });
   },
   // Varias listas en una sola ejecución de Apps Script (arranque del panel).
   async getListas(keys) {
