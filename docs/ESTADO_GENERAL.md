@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-17 · Rama: `main` · Caché local: `gn-encuestas-v949` (desplegada: `gn-encuestas-v946`) · Commit de la Fase A: `59c48a4`
+> Última actualización: 2026-12-17 · Rama: `main` · Caché local: `gn-encuestas-v949` (desplegada: `gn-encuestas-v949`) · Último commit UI: `d5a397e` · Commit de la Fase A: `59c48a4`
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -21,7 +21,7 @@
 | Backlog avisos push B1/B2/B5 | 🟡 Hecho/desplegado | Verificación manual de B5 en Android/Chrome real. |
 | Backlog UI/UX B3/B4 | 🟡 Hecho en local y `.gs` subidos | B3 búsqueda global/atajos y B4 avisos push implementados; falta commit/deploy frontend y prueba en dispositivo real. |
 | Backup nocturno y Excel completo | 🟡 `.gs` subido / frontend local | `BackupDatos.gs` en Apps Script (falta instalar trigger 00:00); botones «Excel completo» en local. |
-| Revisión adopciones Ayuntamiento de Irun | 🟡 Backend desplegado y activador diario activo / frontend local | `AdopcionesIrun.gs` + endpoints en Apps Script (versión 296); panel y modal en el dashboard en local; falta commit/deploy y revisión visual. Solo informe: no crea ni da de baja animales. |
+| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegado y probado en producción | `AdopcionesIrun.gs` + endpoints en Apps Script (versión 296); activador diario 08:00 activo; panel y modal probados en el dashboard publicado (commit `d5a397e`, caché `v949`). Solo informe: no crea ni da de baja animales. |
 
 ## Fases de ejecución (lo que falta)
 
@@ -134,7 +134,7 @@ Pasos:
 | B1 — aviso push documento voluntariado pendiente de validar | ✅ | `.gs` versión 288; plantilla probada 3/3. |
 | B2 — aviso push deploy web fallido | ✅ | `.gs` versión 288; plantilla probada 3/3. No vigila fin de workflow GitHub. |
 | B5 — acción «Abrir» en notificación | 🟡 | Código desplegado (SW v946, `3594f81`). Falta prueba manual en Android/Chrome real. |
-| B3 — búsqueda global y atajos de teclado | 🟡 | Implementado en local (`Ctrl/Cmd+K`, modal accesible, índice en memoria, deep links). `CACHE_NAME` v949; falta commit/deploy y revisión visual. |
+| B3 — búsqueda global y atajos de teclado | 🟡 | Implementado y desplegado (`Ctrl/Cmd+K`, modal accesible, índice en memoria, deep links); falta revisión visual manual. `CACHE_NAME` v949, commit `d5a397e`. |
 | B4 — cupo bajo/evento cerrado y aprobación/rechazo voluntariado | 🟡 | `.gs` subidos (Push/VoluntarioActividades/Voluntarios); pruebas locales en verde; falta prueba push real. |
 
 ## 4. Reglas operativas (no olvidar)
@@ -155,7 +155,7 @@ Pasos:
 - **QA publicaciones (16/12/2026):** ZZ TEST `20261216183422` (evento, recuerdo, final feliz) crear/publicar/ocultar/retirar/restaurar/eliminar, sin restos. Backend v290.
 - **Fase A (17/12/2026):** P7 móvil/accesibilidad + `auditar:ui` en verde; `CACHE_NAME` v946; desplegado en `59c48a4`.
 - **B3/B4 y cierre local (17/12/2026):** búsqueda global `Ctrl/Cmd+K`; avisos push de cupo bajo/completo (eventos próximos ≤14 días, ≤2 plazas), evento cerrado y aprobación/rechazo de voluntariado; `BackupDatos.gs` y exportaciones Excel completas. `Push.gs`, `VoluntarioActividades.gs`, `Voluntarios.gs` y `BackupDatos.gs` subidos y verificados; `CACHE_NAME` local v949. `npm test` 2256 tests (2247 pass, 0 fail, 9 skip); `auditar:local` 108 vistas / 5 roles / 0 avisos.
-- **Irun adopciones (17/12/2026):** `AdopcionesIrun.gs` descarga el listado municipal, guarda snapshot e informe troceados en `ScriptProperties` y compara por referencia (primera ejecución = línea base). Endpoints `irun-adopciones` (GET) e `irun-adopciones-revisar` (POST), restringidos a admin/coordinador. Activador diario a las 08:00 instalado y revisión real verificada: 63 animales, 0 altas, 0 bajas; informe `OK` en el registro de ejecución. Web App actualizado a la versión 296. En esta fase solo hay informe: no se crean animales ni se dan de baja fichas automáticamente. Panel `#irun-panel` + modal «Ver informe» + botón «Revisar ahora» en el dashboard (local). `CACHE_NAME` local v949.
+- **Irun adopciones (17/12/2026):** `AdopcionesIrun.gs` descarga el listado municipal, guarda snapshot e informe troceados en `ScriptProperties` y compara por referencia (primera ejecución = línea base). Endpoints `irun-adopciones` (GET) e `irun-adopciones-revisar` (POST), restringidos a admin/coordinador. Activador diario a las 08:00 instalado y revisión real verificada: 63 animales, 0 altas, 0 bajas; informe `OK` en el registro de ejecución. Web App actualizado a la versión 296. En esta fase solo hay informe: no se crean animales ni se dan de baja fichas automáticamente. Panel `#irun-panel` + modal «Ver informe» + botón «Revisar ahora» desplegados en producción (commit `d5a397e`, `CACHE_NAME` v949) y probados con el admin de prueba: 63 en la web, 0 altas, 0 bajas, modal completo y «Revisar ahora» actualizando la hora de revisión; sin errores de consola.
 - **Entrega externa (P6, Fase B):** la web externa debe usar `type` explícito (`evento|recuerdo|final_feliz|animal|animal_grupo`), no inferir por título/categoría. `final_feliz` sin `slug/url/canonical` y no pedir `publicacion?slug=`. Endpoints: `eventos-publicos`, `recuerdos-publicos` (o `historias-publicas` compatible), `finales-felices-publicos`, `publicacion?slug=`, `redirects`, `sitemap`. Contrato completo en `docs/ENTREGA_WEB_MAIN.md`. **No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.**
 - **Despliegue:** frontend por push a `main` (CI). `.gs` manual a Apps Script + versión nueva Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
 
