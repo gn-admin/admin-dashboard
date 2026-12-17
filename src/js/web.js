@@ -465,7 +465,6 @@ const Web = {
     if (/t[ií]mid|miedos/.test(rasgos)) add('tímido');
     const estado = String(o.estado_publico_derivado || o.estado_publico || o.estado || '').toLowerCase();
     if (estado === 'en_acogida' || estado === 'acogida') add('acogida');
-    if (estado === 'en_adopcion' || estado === 'disponible' || estado === 'adopcion') add('adopción');
     if (estado === 'adoptado') add('adoptado');
     if (this.esAyuntamientoAnimal(o)) add('casos externos');
     return tags;
@@ -3540,8 +3539,8 @@ const Web = {
       ${this._editorHtml('web-contenido', 'Descripción larga', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto, rectangular: true, ratio: true })}
       <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label>
-        <input type="text" id="web-tags" class="form-input" list="web-tags-sug-datalist" value="${this._esc((d.tags || []).join(', '))}" placeholder="casos externos, adopción">
-        <datalist id="web-tags-sug-datalist">${['casos externos', 'necesidades especiales', 'urgente', 'adopción', 'acogida', 'cachorro', 'senior', 'joven', 'sociable', 'tímido', 'adoptado'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
+        <input type="text" id="web-tags" class="form-input" list="web-tags-sug-datalist" value="${this._esc((d.tags || []).join(', '))}" placeholder="casos externos, urgente">
+        <datalist id="web-tags-sug-datalist">${['casos externos', 'necesidades especiales', 'urgente', 'acogida', 'cachorro', 'senior', 'joven', 'sociable', 'tímido', 'adoptado'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
         ${this._tagsSugeridasHtml(origen, d.tags || [])}
         <p class="web-slug-hint">Sirven para filtrar y destacar casos. Pulsa una sugerencia para añadirla o escribe las tuyas.</p>
       </div>
