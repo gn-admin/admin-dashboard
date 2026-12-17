@@ -20229,7 +20229,7 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 .irun-item-title { font-size: .9rem; font-weight: 600; color: var(--gray-900, #111827); overflow-wrap: anywhere; }
 .irun-ref { margin-left: 4px; font-size: .78rem; font-weight: 600; color: var(--gray-500); }
 .irun-item-sub { font-size: .78rem; color: var(--gray-500); overflow-wrap: anywhere; }
-.irun-src { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--surface-muted); color: var(--gray-500); font-size: .68rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: middle; }
+.irun-src { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--surface-muted); color: var(--gray-500); font-size: .7rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: middle; }
 .irun-thumbs { display: flex; gap: 4px; flex: 0 0 auto; }
 .irun-report { display: grid; gap: 8px; }
 .irun-loading { display: flex; align-items: center; gap: 10px; padding: 14px 0; color: var(--gray-600); font-size: .9rem; }
@@ -20751,6 +20751,6 @@ html[data-theme="dark"] .web-action-menu .btn.btn-danger:hover:not(:disabled) { 
 /* Etiquetas sugeridas del gestor web */
 .web-tags-sugeridas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; }
 .web-tags-sug-titulo { font-size: var(--text-xs, 0.75rem); color: var(--gray-500, #6b7280); }
-.web-tag-chip { border: 1px solid var(--primary, #16a34a); background: var(--primary-light, #dcfce7); color: var(--primary-dark, #0a431e); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; cursor: pointer; line-height: 1.4; }
+.web-tag-chip { display: inline-flex; align-items: center; min-height: 24px; border: 1px solid var(--primary, #16a34a); background: var(--primary-light, #dcfce7); color: var(--primary-dark, #0a431e); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; cursor: pointer; line-height: 1.4; }
 .web-tag-chip:hover { filter: brightness(0.97); }
 html[data-theme="dark"] .web-tag-chip { background: #14301f; color: #7ce3a4; border-color: #2f6b45; }
