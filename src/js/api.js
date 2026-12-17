@@ -512,6 +512,7 @@ const API = {
   async getVoluntarioEventos(params = {}) { return this._get('voluntario-eventos', params); },
   async getVoluntarioEvento(id) { return this._get('voluntario-evento', { id }); },
   async saveVoluntarioEvento(data) { return this._post('voluntario-evento', data || {}); },
+  async eliminarVoluntarioEvento(id) { return this._post('voluntario-evento-eliminar', { id }); },
   async getVoluntarioEventoResumen(publicacionId) { return this._get('voluntario-evento-resumen', { publicacion_id: publicacionId }); },
   // Asignación: {voluntario_id, publicacion_ids:[]} o {publicacion_id, voluntario_ids:[]}.
   async asignarVoluntarioEventos(data) { return this._post('voluntario-asignar', data || {}); },

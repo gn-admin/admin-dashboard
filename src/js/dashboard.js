@@ -21602,7 +21602,7 @@ const Dashboard = {
     const inscritos = Number((ev && ev.resumen_voluntariado && ev.resumen_voluntariado.inscritos) || 0);
     const texto = 'Se eliminará «' + titulo + '»' +
       (fecha && fecha !== 'Sin fecha' ? ' (' + fecha + ')' : '') +
-      ' del listado y del gestor web; su ficha dejará de existir. ' +
+      ' del listado de convocatorias internas y de su hoja. No afecta a los eventos públicos de la web. ' +
       (inscritos
         ? (inscritos === 1 ? '1 persona inscrita conservará' : inscritos + ' personas inscritas conservarán') +
           ' el nombre y la fecha del evento en su ficha, pero el evento ya no se podrá abrir. '
@@ -21612,7 +21612,7 @@ const Dashboard = {
     const busyKey = 'del-evento-vol:' + key;
     if (!this._busyStart(busyKey)) return;
     try {
-      try { const res = await API.eliminarWebEvento(key); this._assertDeleted(res, 'El evento'); }
+      try { const res = await API.eliminarVoluntarioEvento(key); this._assertDeleted(res, 'El evento'); }
       catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
       this._voluntarioEventosLista = null;
       this._voluntarioEventoActual = null;
