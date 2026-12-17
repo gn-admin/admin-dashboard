@@ -20218,20 +20218,10 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .web-filter--search { display: flex; gap: 8px; align-items: center; }
 
-/* Ayuntamiento de Irun · informe de altas y bajas */
-.irun-section-title { margin: 4px 0 0; font-size: .78rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--gray-500); }
-.irun-note { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--gray-500); }
-.irun-empty { padding: 10px 0; font-size: .88rem; line-height: 1.45; color: var(--gray-500); }
-.irun-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.irun-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--surface); }
-.irun-thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: var(--surface-muted); }
-.irun-item-main { min-width: 0; display: grid; gap: 2px; }
-.irun-item-title { font-size: .9rem; font-weight: 600; color: var(--gray-900, #111827); overflow-wrap: anywhere; }
-.irun-ref { margin-left: 4px; font-size: .78rem; font-weight: 600; color: var(--gray-500); }
-.irun-item-sub { font-size: .78rem; color: var(--gray-500); overflow-wrap: anywhere; }
-.irun-src { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--surface-muted); color: var(--gray-500); font-size: .7rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: middle; }
-.irun-thumbs { display: flex; gap: 4px; flex: 0 0 auto; }
-.irun-report { display: grid; gap: 8px; }
+/* Ayuntamiento de Irun · informe de diferencias */
+.irun-note { margin: 0; font-size: .82rem; line-height: 1.5; color: var(--gray-500); }
+.irun-empty { padding: 14px 0; font-size: .88rem; line-height: 1.5; color: var(--gray-500); }
+.irun-report { display: grid; gap: 14px; }
 .irun-loading { display: flex; align-items: center; gap: 10px; padding: 14px 0; color: var(--gray-600); font-size: .9rem; }
 .irun-spinner { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid var(--gray-300, #d1d5db); border-top-color: var(--primary); border-radius: 50%; animation: irun-spin .8s linear infinite; }
 @keyframes irun-spin { to { transform: rotate(360deg); } }
@@ -20249,29 +20239,66 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 .tools-card-arrow { display: inline-flex; flex: 0 0 auto; color: var(--gray-400, #9ca3af); }
 .tools-card-arrow svg { width: 18px; height: 18px; }
 
-/* Informe Ayuntamiento Irun · página en cards */
+/* Informe Ayuntamiento Irun · página, modal y listados */
 .irun-page { display: grid; gap: 14px; }
 .irun-page-meta { display: grid; gap: 4px; }
 .irun-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-.irun-kpi { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface); }
-.irun-kpi-label { font-size: .76rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--gray-500); }
-.irun-kpi-value { font-size: 1.5rem; font-weight: 700; line-height: 1.1; color: var(--gray-900, #111827); }
-.irun-kpi-foot { font-size: .76rem; line-height: 1.35; color: var(--gray-500); }
+.irun-kpi { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface); min-width: 0; }
+.irun-kpi-label { font-size: .75rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--gray-500); overflow-wrap: anywhere; }
+.irun-kpi-value { font-size: 1.55rem; font-weight: 700; line-height: 1.1; color: var(--gray-900, #111827); }
+.irun-kpi-foot { font-size: .78rem; line-height: 1.4; color: var(--gray-500); }
 .irun-kpi.is-ok .irun-kpi-value { color: #067647; }
 .irun-kpi.is-warn .irun-kpi-value { color: #b54708; }
-.irun-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
-.irun-panel { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface); min-width: 0; }
-.irun-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.irun-panel-title { margin: 0; font-size: .9rem; font-weight: 700; color: var(--gray-900, #111827); }
-.irun-panel-count { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--surface-muted); color: var(--gray-600); font-size: .76rem; font-weight: 700; }
+.irun-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; align-items: start; }
+.irun-panel { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--surface); min-width: 0; }
+.irun-panel--wide { grid-column: 1 / -1; }
+.irun-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.irun-panel-head-text { min-width: 0; display: grid; gap: 3px; }
+.irun-panel-title { margin: 0; font-size: .95rem; font-weight: 700; line-height: 1.3; color: var(--gray-900, #111827); }
+.irun-panel-sub { margin: 0; font-size: .78rem; line-height: 1.4; color: var(--gray-500); }
+.irun-panel-count { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--surface-muted); color: var(--gray-600); font-size: .78rem; font-weight: 700; flex: 0 0 auto; }
 .irun-panel.is-ok .irun-panel-count { background: #ecfdf3; color: #067647; }
 .irun-panel.is-warn .irun-panel-count { background: #fffaeb; color: #b54708; }
 .irun-panel-body { min-width: 0; }
 .irun-page-card { padding: 0; }
 .irun-page-notes { display: grid; gap: 4px; }
+
+.irun-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
+.irun-panel--wide .irun-cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.irun-card { display: flex; align-items: flex-start; gap: 12px; padding: 10px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface-soft, var(--surface)); min-width: 0; }
+.irun-card--aviso { background: var(--surface); }
+.irun-card-media { flex: 0 0 auto; width: 62px; height: 62px; border-radius: 10px; overflow: hidden; background: var(--surface-muted); }
+.irun-card--aviso .irun-card-media { width: 72px; height: 72px; }
+.irun-thumb { display: block; width: 100%; height: 100%; object-fit: cover; }
+.irun-thumb--placeholder { display: grid; place-items: center; font-size: 1.15rem; font-weight: 700; color: var(--gray-500); }
+.irun-card-body { min-width: 0; flex: 1 1 auto; display: grid; gap: 6px; }
+.irun-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.irun-card-name { margin: 0; font-size: .93rem; font-weight: 700; line-height: 1.25; color: var(--gray-900, #111827); overflow-wrap: anywhere; }
+.irun-card-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.irun-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.irun-chip--ref { background: var(--surface-muted); color: var(--gray-700, #333333); }
+.irun-chip--web { background: var(--primary-lighter); color: var(--primary-text, var(--primary-dark)); }
+.irun-chip--warn { background: var(--warning-light); color: #b54708; }
+.irun-card-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: .78rem; line-height: 1.4; color: var(--gray-500); }
+.irun-card-meta--muted { font-style: italic; }
+.irun-sep { opacity: .55; }
+.irun-card-note { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--gray-600); overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .irun-panels { grid-template-columns: 1fr; }
+}
 @media (max-width: 767px) {
   .tools-grid { grid-template-columns: 1fr; }
-  .irun-panels { grid-template-columns: 1fr; }
+  .irun-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .irun-kpi { padding: 12px; }
+  .irun-kpi-value { font-size: 1.35rem; }
+  .irun-panel { padding: 14px; }
+  .irun-cards, .irun-panel--wide .irun-cards { grid-template-columns: 1fr; }
+}
+@media (max-width: 360px) {
+  .irun-kpis { grid-template-columns: 1fr; }
+  .irun-card-media { width: 54px; height: 54px; }
+  .irun-card--aviso .irun-card-media { width: 60px; height: 60px; }
 }
 
 /* Búsqueda global (Ctrl/Cmd+K) */

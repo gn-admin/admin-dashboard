@@ -184,7 +184,7 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(res.data.web_sin_gestor[0].nombre, 'Ali');
     const avisos = JSON.parse(JSON.stringify(res.data.avisos_referencia));
     assert.equal(avisos.length, 3);
-    assert.ok(avisos.some(a => a.nombre === 'ESPERANZA' && /sin referencia/i.test(a.aviso) && a.web_referencia === '18661'));
+    assert.ok(avisos.some(a => a.nombre === 'ESPERANZA' && /no tiene referencia/i.test(a.aviso) && a.web_referencia === '18661'));
     assert.equal(res.data.coinciden_por_nombre, 1);
   });
 
@@ -207,12 +207,18 @@ describe('Irun · revisión de adopciones', () => {
     const avisos = JSON.parse(JSON.stringify(res.data.avisos_referencia));
     const mimi = avisos.find(a => a.nombre === 'MIMI');
     assert.ok(mimi, 'MIMI debe aparecer en avisos por llevar varias referencias');
-    assert.match(mimi.aviso, /coincide con la web por 18205/);
+    assert.match(mimi.aviso, /constan varias referencias \(18236 y 18205\)/);
+    assert.match(mimi.aviso, /coincide con la web municipal por la referencia 18205/);
+    assert.equal(mimi.motivo, 'varias_referencias');
+    assert.equal(mimi.coincide_por, 'referencia');
+    assert.deepEqual(mimi.referencias_gestor, ['18236', '18205']);
     assert.equal(mimi.imagen_gestor, 'https://drive.google.com/file/d/MIMI/view');
     assert.equal(mimi.imagen_web, 'https://www.irun.org/images/adopcionperros/imagenes/18205.jpg');
     const nikito = avisos.find(a => a.nombre === 'NIKITO');
     assert.ok(nikito, 'NIKITO debe coincidir por nombre aunque la web añada aclaraciones');
-    assert.match(nikito.aviso, /Sin referencia en el gestor; coincide por nombre/);
+    assert.match(nikito.aviso, /no tiene referencia y coincide con la web municipal por nombre \(Ref\. 18600\)/);
+    assert.equal(nikito.motivo, 'sin_referencia');
+    assert.equal(nikito.coincide_por, 'nombre');
     assert.equal(nikito.imagen_gestor, 'https://drive.google.com/file/d/NIKITO/view');
     assert.equal(nikito.imagen_web, 'https://www.irun.org/images/adopcionperros/imagenes/18600.jpg');
   });

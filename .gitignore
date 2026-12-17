@@ -89,6 +89,7 @@ tests/*
 # Sync: se ejecutan en CI. `sync-version` prueba el módulo real SyncComun.gs.
 !tests/sync-vistas.test.js
 !tests/animales-refresh-fase1.test.js
+!tests/animal-form-identificacion.test.js
 !tests/refresco-pantalla.test.js
 !tests/presupuestos-peticiones.test.js
 !tests/sync-version.test.js
@@ -168,3 +169,4 @@ scripts/*
 !tests/publicaciones-publico.test.js
 !tests/publicaciones-gestor.test.js
 !tests/irun-adopciones.test.js
+!tests/irun-informe-ui.test.js
