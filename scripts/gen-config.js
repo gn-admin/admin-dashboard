@@ -184,7 +184,7 @@ const backendConfig = `var CONFIG = {
   MAX_UPLOAD_BYTES: ${env('MAX_UPLOAD_BYTES', String(5 * 1024 * 1024))},
   BACKUP_EMAIL: '${env('BACKUP_EMAIL', 'PON_AQUI_EL_EMAIL_DESTINO@example.com')}',
   BACKUP_DRIVE_FOLDER_ID: '${env('BACKUP_DRIVE_FOLDER_ID')}',
-  BACKUP_INCLUDE_DRIVE_FILES: ${env('BACKUP_INCLUDE_DRIVE_FILES', 'false') === 'true' ? 'true' : 'false'},
+  BACKUP_BBDD_FOLDER_ID: '${env('BACKUP_BBDD_FOLDER_ID', '')}',
   // Admins por email (desde .env: ADMIN_EMAILS=a@x.es,b@y.es).
   ADMIN_EMAILS: ${JSON.stringify(envLista('ADMIN_EMAILS'))},
 
@@ -232,6 +232,9 @@ const backendConfig = `var CONFIG = {
     // documento que Voluntarios y una pestaña nueva; se puede separar con
     // SHEET_VOLUNTARIO_ACTIVIDADES_ID.
     voluntarioActividades: { sheetId: '${env('SHEET_VOLUNTARIO_ACTIVIDADES_ID', env('SHEET_VOLUNTARIOS_ID'))}', sheetName: '${env('SHEET_VOLUNTARIO_ACTIVIDADES_TAB', 'VoluntarioActividades')}' },
+    // Convocatorias internas de voluntariado: hoja propia, separada de las
+    // publicaciones web. Si se deja vacía, usa el documento de Voluntarios.
+    voluntarioEventos: { sheetId: '${env('SHEET_VOLUNTARIO_EVENTOS_ID', env('SHEET_VOLUNTARIOS_ID'))}', sheetName: '${env('SHEET_VOLUNTARIO_EVENTOS_TAB', 'VoluntarioEventos')}' },
     blacklist: { sheetId: '${env('SHEET_BLACKLIST_ID')}', sheetName: '${env('SHEET_BLACKLIST_TAB', 'Blacklist')}' },
     actividad: { sheetId: '${env('SHEET_ACTIVIDAD_ID')}', sheetName: '${env('SHEET_ACTIVIDAD_TAB', 'Actividad')}' },
     candidaturas: { sheetId: '${env('SHEET_CANDIDATURAS_ID')}', sheetName: '${env('SHEET_CANDIDATURAS_TAB', 'Candidaturas')}' },

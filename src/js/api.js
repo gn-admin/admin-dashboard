@@ -507,9 +507,11 @@ const API = {
   // Reactivación de una ficha en BAJA (misma persona, sin duplicar).
   async reactivarVoluntario(id, data) { return this._post('voluntarios-reactivar', { id, ...(data || {}) }); },
 
-  // Voluntariado · eventos (misma ficha de `web-publicaciones`) y actividades.
+  // Voluntariado · eventos internos (hoja propia, separada de las publicaciones web) y actividades.
   async getVoluntarioActividades(params = {}) { return this._get('voluntario-actividades', params); },
   async getVoluntarioEventos(params = {}) { return this._get('voluntario-eventos', params); },
+  async getVoluntarioEvento(id) { return this._get('voluntario-evento', { id }); },
+  async saveVoluntarioEvento(data) { return this._post('voluntario-evento', data || {}); },
   async getVoluntarioEventoResumen(publicacionId) { return this._get('voluntario-evento-resumen', { publicacion_id: publicacionId }); },
   // Asignación: {voluntario_id, publicacion_ids:[]} o {publicacion_id, voluntario_ids:[]}.
   async asignarVoluntarioEventos(data) { return this._post('voluntario-asignar', data || {}); },

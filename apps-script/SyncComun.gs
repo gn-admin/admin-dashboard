@@ -197,7 +197,7 @@ var DATA_POST_ENDPOINTS = [
   'voluntarios-sincronizar-form1', 'voluntarios-rechazar', 'voluntarios-baja',
   'voluntarios-enviar-carnet', 'voluntarios-reactivar', 'voluntario-asignar',
   'voluntario-actividad', 'voluntario-registrar-asistencia',
-  'voluntario-actividad-estado', 'voluntario-evento-cerrar',
+  'voluntario-actividad-estado', 'voluntario-evento', 'voluntario-evento-cerrar',
   'voluntario-evento-reabrir', 'voluntario-evento-estado', 'blacklist',
   'candidaturas', 'acogidas', 'apadrinamientos', 'contratos', 'gastos',
   'recordatorios', 'donaciones', 'seguimientos', 'historial-fases-adopcion',

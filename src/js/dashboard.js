@@ -510,6 +510,8 @@ const Dashboard = {
       almacen: () => this.renderAlmacen(el),
       push: () => this.renderPush(el),
       web: () => (typeof Web !== 'undefined' ? Web.render(el) : Promise.resolve()),
+      herramientas: () => this.renderHerramientas(el),
+      irun: () => this.renderIrun(el),
     };
     el.innerHTML = this._pageSkeleton(page);
     el.setAttribute('aria-busy', 'true');
@@ -720,9 +722,10 @@ const Dashboard = {
     set('mas-icon-push', Icons.bell || Icons.activity);
     set('mas-icon-web', Icons.eye);
     set('mas-icon-blacklist', Icons.ban);
+    set('mas-icon-herramientas', Icons.settings);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, herramientas: Icons.settings, irun: Icons.fileText };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -763,12 +766,12 @@ const Dashboard = {
 
   _paginasPorRol: {
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web','herramientas','irun'],
     voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
-    tesoreria: ['dashboard','animales','donaciones','apadrinamientos','almacen','actividad'],
+    tesoreria: ['dashboard','animales','donaciones','apadrinamientos','almacen','actividad','herramientas'],
     consulta: ['dashboard','animales'],
     sin_acceso: []
   },
@@ -4418,6 +4421,158 @@ const Dashboard = {
           </div>
         </section>` : ''}
       </div>`;
+  },
+
+  renderHerramientas(el) {
+    if (!el) return;
+    const tools = [
+      { page: 'apadrinamientos', title: 'Apadrinamientos', desc: 'Padrinos, pagos e histórico de apadrinamientos.', icon: Icons.paw },
+      { page: 'socios', title: 'Socios', desc: 'Solicitudes, socios activos e histórico.', icon: Icons.users },
+      { page: 'blacklist', title: 'Lista Negra', desc: 'Personas y solicitudes en lista negra.', icon: Icons.ban },
+      { page: 'reportes', title: 'Reportes y actividad', desc: 'Informes, recordatorios y registro de actividad.', icon: Icons.barChart },
+      { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity },
+      { page: 'donaciones', title: 'Donaciones', desc: 'Registro y seguimiento de donaciones.', icon: Icons.trendingUp },
+      { page: 'almacen', title: 'Almacén', desc: 'Inventario y material del refugio.', icon: Icons.box },
+      { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Altas, bajas y diferencias entre la web municipal y el gestor.', icon: Icons.fileText }
+    ];
+    const visibles = tools.filter(t => this.puedeAccederPagina(t.page));
+    const cards = visibles.map(t => `<a class="tools-card" href="#${this._esc(t.page)}" data-tool-page="${this._esc(t.page)}">
+      <span class="tools-card-icon">${t.icon || Icons.settings}</span>
+      <span class="tools-card-main"><span class="tools-card-title">${this._esc(t.title)}</span><span class="tools-card-desc">${this._esc(t.desc)}</span></span>
+      <span class="tools-card-arrow" aria-hidden="true">${Icons.arrowRight}</span>
+    </a>`).join('');
+    const head = this._screenHead({
+      eyebrow: 'Herramientas',
+      title: 'Herramientas',
+      sub: 'Accede a las herramientas de gestión del refugio.',
+      pills: [this._screenPill(visibles.length, 'herramientas')]
+    });
+    el.innerHTML = `<div class="page-list-container tools-page">${head}${visibles.length ? `<div class="tools-grid">${cards}</div>` : this._emptyState('Sin herramientas disponibles', 'Tu rol no tiene acceso a ninguna herramienta.')}</div>`;
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  async renderIrun(el) {
+    if (!el) return;
+    if (!this._irunPuedeVer()) { this._sinPermisoPage(el); return; }
+    const p = this._cargarIrunInforme();
+    this._pintarIrunPagina(el);
+    await p;
+    if (el && el.classList.contains('active')) this._pintarIrunPagina(el);
+  },
+
+  _pintarIrunPagina(el) {
+    if (!el) return;
+    const revisando = !!this._irunRevisando;
+    const cargando = !revisando && !!this._irunCargando;
+    const ocupado = revisando || cargando;
+    const boton = `<button type="button" class="btn btn-primary btn-sm" data-action="revisarIrunPagina"${ocupado ? ' disabled aria-busy="true"' : ''}>${Icons.refresh} ${revisando ? 'Revisando…' : (cargando ? 'Cargando…' : 'Revisar ahora')}</button>`;
+    const head = this._screenHead({
+      eyebrow: 'Herramientas',
+      title: 'Informe Ayuntamiento Irun',
+      sub: 'Altas, bajas y diferencias entre la web municipal y el gestor de adopciones.',
+      acciones: boton
+    });
+    let body = '';
+    if (revisando) {
+      body = `<div class="card irun-page-card"><div class="card-body">${this._irunCargandoHtml('Revisando la web de Irun y el gestor…')}</div></div>`;
+    } else if (cargando) {
+      body = `<div class="card irun-page-card"><div class="card-body">${this._irunCargandoHtml('Cargando informe de Irun…')}</div></div>`;
+    } else if (this._irunError && !this.irunInforme) {
+      body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._irunError)}</div></div></div>`;
+    } else if (!this.irunInforme) {
+      body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty">Todavía no hay informe de Irun. Pulsa «Revisar ahora» para generarlo.</div></div></div>`;
+    } else {
+      body = this._irunPaginaHtml(this.irunInforme);
+    }
+    el.innerHTML = `<div class="page-list-container irun-page">${head}${body}</div>`;
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  _irunAvisosHtml(avisos) {
+    if (!avisos.length) return `<p class="irun-empty">Sin referencias a revisar.</p>`;
+    return `<ul class="irun-list">${avisos.map(a => {
+      const imgG = this._irunThumbHtml(a.imagen_gestor || a.imagen, 'gestor', (a.nombre || '') + ' (gestor)');
+      const imgW = this._irunThumbHtml(a.imagen_web, 'web', (a.nombre || '') + ' (web)');
+      const thumbs = (imgG || imgW) ? `<div class="irun-thumbs">${imgG}${imgW}</div>` : '';
+      return `<li class="irun-item">${thumbs}<div class="irun-item-main"><div class="irun-item-title">${this._esc(a.nombre || 'Sin nombre')} <span class="irun-ref">Ref. ${this._esc(a.referencia || '—')}</span></div><div class="irun-item-sub">${this._esc(a.aviso || '')}${a.web_referencia ? ' · Web: Ref. ' + this._esc(a.web_referencia) : ''}</div></div></li>`;
+    }).join('')}</ul>`;
+  },
+
+  _irunPaginaHtml(inf) {
+    if (!inf) return '';
+    if (inf.status === 'error') {
+      return `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty"><strong>La última revisión devolvió un error</strong><br>${this._esc(inf.error || 'Error en la última revisión')}<br>Última revisión correcta: ${this._esc(inf.ultimo_ok_en || '—')}</div></div></div>`;
+    }
+    const altas = Array.isArray(inf.altas) ? inf.altas : [];
+    const bajas = Array.isArray(inf.bajas) ? inf.bajas : [];
+    const total = Number(inf.total_actual) || 0;
+    const anterior = Number(inf.total_anterior) || 0;
+    const hayCruce = typeof inf.gestor_total === 'number' && inf.gestor_disponible !== false;
+    const gestorTotal = Number(inf.gestor_total) || 0;
+    const sinGestor = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
+    const fueraWeb = Array.isArray(inf.gestor_sin_web) ? inf.gestor_sin_web : [];
+    const avisos = Array.isArray(inf.avisos_referencia) ? inf.avisos_referencia : [];
+    const fecha = inf.generado_en || inf.fecha || '—';
+    const kpi = (label, value, foot, tono) => `<div class="irun-kpi${tono ? ' is-' + tono : ''}"><span class="irun-kpi-label">${this._esc(label)}</span><span class="irun-kpi-value">${this._esc(String(value))}</span><span class="irun-kpi-foot">${this._esc(foot || '')}</span></div>`;
+    const panel = (title, count, content, tono) => `<section class="irun-panel${tono ? ' is-' + tono : ''}"><header class="irun-panel-head"><h3 class="irun-panel-title">${this._esc(title)}</h3><span class="irun-panel-count">${this._esc(String(count))}</span></header><div class="irun-panel-body">${content}</div></section>`;
+    const kpis = `<div class="irun-kpis">
+      ${kpi('Web municipal', total, `Revisión anterior: ${anterior}`, '')}
+      ${kpi('Gestor (disponibles)', hayCruce ? gestorTotal : '—', hayCruce ? 'Animales disponibles del Ayuntamiento' : 'Sin datos del gestor', '')}
+      ${kpi('Altas en la web', altas.length, 'Frente a la revisión anterior', 'ok')}
+      ${kpi('Bajas en la web', bajas.length, 'Frente a la revisión anterior', 'warn')}
+      ${hayCruce ? kpi('En la web y no en el gestor', sinGestor.length, 'Fichas de la web sin equivalente', '') : ''}
+      ${hayCruce ? kpi('En el gestor y fuera de la web', fueraWeb.length, 'Disponibles que no están en la web', '') : ''}
+      ${hayCruce ? kpi('Referencias a revisar', avisos.length, 'Posibles coincidencias de referencia', avisos.length ? 'warn' : '') : ''}
+    </div>`;
+    const meta = `<div class="irun-page-meta">
+      <p class="irun-note"><strong>Informe del ${this._esc(fecha)}</strong> · Web municipal: ${this._esc(String(total))} animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' disponibles del Ayuntamiento' : ''}</p>
+      ${inf.primera_ejecucion
+        ? `<p class="irun-note">Primera revisión: se ha guardado la lista actual como referencia. A partir de la próxima revisión se marcarán altas y bajas en la web.</p>`
+        : `<p class="irun-note">Cambios en la web frente a la revisión anterior (${this._esc(String(anterior))} animales).</p>`}
+    </div>`;
+    const paneles = `<div class="irun-panels">
+      ${panel('Altas en la web', altas.length, this._irunListaHtml(altas, 'Sin altas en la web frente a la revisión anterior.', 'web'), 'ok')}
+      ${panel('Bajas en la web', bajas.length, this._irunListaHtml(bajas, 'Sin bajas en la web frente a la revisión anterior.', 'web'), 'warn')}
+      ${hayCruce ? panel('En la web y no en el gestor', sinGestor.length, this._irunListaHtml(sinGestor, 'Todas las fichas de la web están en el gestor.', 'web'), '') : ''}
+      ${hayCruce ? panel('En el gestor y fuera de la web', fueraWeb.length, this._irunListaHtml(fueraWeb, 'Todos los disponibles del Ayuntamiento siguen en la web.', 'gestor'), '') : ''}
+      ${hayCruce && avisos.length ? panel('Referencias a revisar', avisos.length, this._irunAvisosHtml(avisos), 'warn') : ''}
+    </div>`;
+    let notas = '';
+    if (!hayCruce) {
+      notas += `<div class="card irun-page-card"><div class="card-body"><p class="irun-note">${inf.gestor_disponible === false ? 'No se ha podido leer el listado de animales del gestor para cruzarlo con la web.' : 'Pulsa «Revisar ahora» para cruzar la web con el gestor.'}</p></div></div>`;
+    }
+    notas += `<div class="irun-page-notes"><p class="irun-note">Solo informe: esta revisión no crea ni modifica fichas de animales.</p>${this.irunTriggerInstalado === false ? `<p class="irun-note">El activador diario todavía no está instalado en Apps Script.</p>` : ''}</div>`;
+    return `${meta}${kpis}${paneles}${notas}`;
+  },
+
+  async revisarIrunPagina() {
+    if (!this._irunPuedeVer()) {
+      if (typeof this.showSnackbar === 'function') this.showSnackbar('Tu rol no puede revisar el informe de Irun.', 'warning');
+      return;
+    }
+    if (this._irunRevisando || this._irunCargando) return;
+    this._irunRevisando = true;
+    this._irunError = '';
+    const el = document.getElementById('page-irun');
+    if (el) this._pintarIrunPagina(el);
+    try {
+      if (typeof API === 'undefined' || typeof API.revisarIrunAdopciones !== 'function') throw new Error('API no disponible');
+      const res = await API.revisarIrunAdopciones();
+      const inf = res && res.data ? res.data : null;
+      if (!inf) throw new Error('La revisión no devolvió informe');
+      this.irunInforme = inf;
+      this._irunError = '';
+      this._irunCargado = true;
+      if (typeof this.showSnackbar === 'function') {
+        this.showSnackbar(inf.status === 'error' ? 'La revisión de Irun devolvió un error' : 'Revisión de Irun completada', inf.status === 'error' ? 'warning' : 'success');
+      }
+    } catch (err) {
+      this._irunError = (err && err.message) || 'No se pudo revisar la web de Irun';
+      if (typeof this.showSnackbar === 'function') this.showSnackbar(this._irunError, 'error');
+    } finally {
+      this._irunRevisando = false;
+      if (el) this._pintarIrunPagina(el);
+    }
   },
 
   // ==================== AYUNTAMIENTO DE IRUN ====================

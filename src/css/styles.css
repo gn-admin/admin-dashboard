@@ -953,6 +953,13 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
   display: block;
 }
 
+/* En rail, Herramientas se reduce a un único icono; sus submenús se abren
+   desde la pantalla Herramientas o al expandir el menú. */
+.sidebar-link--tools { display: none; }
+.sidebar.collapsed .sidebar-link--tools { display: flex; }
+.sidebar.collapsed .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools),
+.sidebar.collapsed .sidebar-section[data-section="herramientas"] > .sidebar-group { display: none; }
+
 .sidebar.collapsed .section-chevron {
   display: none;
 }
@@ -15313,6 +15320,11 @@ html[data-theme="dark"] .modal-footer { background: var(--surface-soft); }
   .sidebar.sidebar--peek .sidebar-section-title { display: flex; }
   .sidebar.sidebar--peek .sidebar-section-title span { display: inline; }
   .sidebar.sidebar--peek .sidebar-section.collapsed > .sidebar-link { display: none; }
+  .sidebar.sidebar--peek .sidebar-link--tools { display: none; }
+  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools) { display: flex; }
+  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"] > .sidebar-group { display: block; }
+  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"].collapsed > .sidebar-link,
+  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"].collapsed > .sidebar-group { display: none; }
   .sidebar.sidebar--peek .section-chevron { display: flex; }
   .sidebar.sidebar--peek .sidebar-link {
     width: auto;
@@ -15374,6 +15386,9 @@ html[data-theme="dark"] .modal-footer { background: var(--surface-soft); }
     cursor: pointer;
   }
   .sidebar:not(.open):not(.sidebar--peek) .sidebar-group-items { display: none; }
+  .sidebar:not(.open):not(.sidebar--peek) .sidebar-link--tools { display: flex; }
+  .sidebar:not(.open):not(.sidebar--peek) .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools),
+  .sidebar:not(.open):not(.sidebar--peek) .sidebar-section[data-section="herramientas"] > .sidebar-group { display: none; }
   .sidebar:not(.open):not(.sidebar--peek) .sidebar-group-head .sidebar-link {
     width: 34px;
     min-height: 34px;
@@ -20222,6 +20237,43 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 @keyframes irun-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .irun-spinner { animation: none; } }
 
+/* Herramientas */
+.tools-page { display: grid; gap: 16px; }
+.tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.tools-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface); color: inherit; text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.tools-card:hover { border-color: var(--primary); box-shadow: 0 6px 18px rgba(16, 24, 40, .08); transform: translateY(-1px); }
+.tools-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 10px; background: var(--surface-muted); color: var(--primary); }
+.tools-card-main { min-width: 0; display: grid; gap: 2px; flex: 1 1 auto; }
+.tools-card-title { font-size: .92rem; font-weight: 600; color: var(--gray-900, #111827); }
+.tools-card-desc { font-size: .8rem; line-height: 1.4; color: var(--gray-500); }
+.tools-card-arrow { display: inline-flex; flex: 0 0 auto; color: var(--gray-400, #9ca3af); }
+.tools-card-arrow svg { width: 18px; height: 18px; }
+
+/* Informe Ayuntamiento Irun · página en cards */
+.irun-page { display: grid; gap: 14px; }
+.irun-page-meta { display: grid; gap: 4px; }
+.irun-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.irun-kpi { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface); }
+.irun-kpi-label { font-size: .76rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--gray-500); }
+.irun-kpi-value { font-size: 1.5rem; font-weight: 700; line-height: 1.1; color: var(--gray-900, #111827); }
+.irun-kpi-foot { font-size: .76rem; line-height: 1.35; color: var(--gray-500); }
+.irun-kpi.is-ok .irun-kpi-value { color: #067647; }
+.irun-kpi.is-warn .irun-kpi-value { color: #b54708; }
+.irun-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.irun-panel { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface); min-width: 0; }
+.irun-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.irun-panel-title { margin: 0; font-size: .9rem; font-weight: 700; color: var(--gray-900, #111827); }
+.irun-panel-count { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--surface-muted); color: var(--gray-600); font-size: .76rem; font-weight: 700; }
+.irun-panel.is-ok .irun-panel-count { background: #ecfdf3; color: #067647; }
+.irun-panel.is-warn .irun-panel-count { background: #fffaeb; color: #b54708; }
+.irun-panel-body { min-width: 0; }
+.irun-page-card { padding: 0; }
+.irun-page-notes { display: grid; gap: 4px; }
+@media (max-width: 767px) {
+  .tools-grid { grid-template-columns: 1fr; }
+  .irun-panels { grid-template-columns: 1fr; }
+}
+
 /* Búsqueda global (Ctrl/Cmd+K) */
 .global-search-btn { color: var(--gray-600); }
 .gs-modal[hidden] { display: none !important; }
@@ -20695,3 +20747,10 @@ html[data-theme="dark"] .web-action-menu .btn.btn-danger:hover:not(:disabled) { 
   .dash-hero-actions { flex-wrap: wrap; }
   .dash-hero-btn { flex: 1 1 calc(50% - 6px); white-space: normal; text-align: center; line-height: 1.2; }
 }
+
+/* Etiquetas sugeridas del gestor web */
+.web-tags-sugeridas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; }
+.web-tags-sug-titulo { font-size: var(--text-xs, 0.75rem); color: var(--gray-500, #6b7280); }
+.web-tag-chip { border: 1px solid var(--primary, #16a34a); background: var(--primary-light, #dcfce7); color: var(--primary-dark, #0a431e); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; cursor: pointer; line-height: 1.4; }
+.web-tag-chip:hover { filter: brightness(0.97); }
+html[data-theme="dark"] .web-tag-chip { background: #14301f; color: #7ce3a4; border-color: #2f6b45; }

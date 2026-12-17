@@ -1928,6 +1928,13 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Comprobaciones:** `npm test` 2258 tests (2249 pass, 0 fail, 9 skip); `npm run auditar:local` 108 vistas, 5 roles, 0 avisos; tests focalizados de web/diseño/push en verde; `git diff --check` limpio. En local a 1440 y 390: sin desbordes, consola vacía, pestaña Grupos carga 2 publicaciones y el menú de fila se abre portalizado. En producción: workflow «Deploy a GitHub Pages» en success para `6a2fcbb` (v951) y verificación visual del rediseño; se detectó el select de estado truncado a 1440 con barra lateral abierta, se ensanchó la columna a 240 px y se subió v952. El primer intento de deploy de v952 falló en el prerender por un `fetch failed` puntual en la ficha «dracula» (sin relación con el cambio); se relanzó con el commit de documentación.
 - **Commit:** `6a2fcbb` en `main` (v951); corrección de ancho y docs en el commit siguiente (v952).
 
+## 2026-12-17 — Backup nocturno en ZIP de toda la carpeta BBDD (local, pendiente de subir)
+
+- **Cambio:** `apps-script/BackupDatos.gs` crea `backup-bbdd-YYYY-MM-DD.zip` en `BACKUP_DRIVE_FOLDER_ID` con toda la carpeta BBDD: hojas de cálculo exportadas a Excel, subcarpetas, fotos, documentos y vídeos, conservando la ruta dentro del ZIP. Las hojas configuradas fuera de BBDD se añaden en la raíz como `backup_<clave>_<fecha>.xlsx`.
+- **Configuración:** `.env` y `Config.gs` locales apuntan `BACKUP_DRIVE_FOLDER_ID` a la nueva carpeta de zips. `BACKUP_BBDD_FOLDER_ID` es opcional; si está vacío se usa `DRIVE_ANIMALES_FOLDER_ID` (carpeta que contiene «Animales»). `scripts/gen-config.js` y `.env.example` actualizados. `BACKUP_INCLUDE_DRIVE_FILES` deja de usarse: las carpetas entran siempre.
+- **Pruebas:** `tests/backup-datos.test.js` (3 tests) cubre ZIP con hojas/carpetas/documentos, hojas externas y ZIP ya existente. `npm test` 2266 tests (2257 pass, 9 skip, 0 fail).
+- **Pendiente:** subir `BackupDatos.gs` y `Config.gs` a Apps Script y publicar una versión nueva del Web App. Si BBDD es muy grande, el ZIP puede chocar con el límite de ejecución de Apps Script; conviene probarlo una vez en el editor.
+
 ## 2026-12-17 — Web / Contenido: listados, menú Más, grupos en Animales y modales simplificados
 
 - **Listados:** nueva columna «Actualizado» (`dd/mm/aaaa`, `_fechaCorta`) en animales, grupos, eventos, recuerdos y finales felices para rellenar el hueco entre nombre y estado. Anchos de columna ajustados en `src/css/styles.css`.

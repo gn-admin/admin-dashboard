@@ -128,7 +128,7 @@ const App = {
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
     if (GRUPOS_MAS.some(g => p.startsWith(g))) return 'mas';
-    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web'];
+    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web', 'push', 'actividad', 'herramientas', 'irun'];
     return mas.includes(p) ? 'mas' : '';
   },
 
@@ -204,7 +204,12 @@ const App = {
         if (active) l.setAttribute('aria-current', 'page');
         else l.removeAttribute('aria-current');
       });
-      const masParent = p => GRUPOS_MAS.find(g => String(p || '').startsWith(g)) || p;
+      const masParent = p => {
+        const s = String(p || '');
+        if (s.startsWith('apadrinamientos') || s.startsWith('socios')) return 'herramientas';
+        if (['herramientas', 'blacklist', 'reportes', 'push', 'donaciones', 'almacen', 'irun', 'actividad'].includes(s)) return 'herramientas';
+        return GRUPOS_MAS.find(g => s.startsWith(g)) || s;
+      };
       const masPage = masParent(page);
       const masExacto = [...document.querySelectorAll('.mas-menu-item[data-page]')].some(i => i.dataset.page === page);
       document.querySelectorAll('.mas-menu-item').forEach(i => {
@@ -250,6 +255,8 @@ const App = {
         donaciones: 'Donaciones',
         almacen: 'Almacén',
         push: 'Avisos push',
+        herramientas: 'Herramientas',
+        irun: 'Informe Ayuntamiento Irun',
         web: 'Web / Contenido público'
       };
       const title = titles[page] || 'Dashboard';

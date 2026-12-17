@@ -416,6 +416,74 @@ const Web = {
     return 'Otros en adopción';
   },
 
+  /** Categorías que tienen sentido para cada tipo de publicación. */
+  categoriasPorTipo(tipo, actual) {
+    const t = this._tipoEditorial(tipo || 'animal');
+    let lista;
+    if (t === 'evento') lista = ['Eventos'];
+    else if (t === 'recuerdo') lista = ['Recuerdos'];
+    else if (t === 'final_feliz') lista = ['Historias'];
+    else lista = ['Gatos en adopción', 'Perros en adopción', 'Otros en adopción', 'Caso externo'];
+    const a = String(actual || '').trim();
+    if (a && lista.indexOf(a) === -1) lista = lista.concat([a]);
+    return lista;
+  },
+
+  /** Etiquetas recomendadas a partir de los datos de la ficha del animal. */
+  tagsSugeridas(origen) {
+    const o = origen || {};
+    const tags = [];
+    const add = t => { if (tags.indexOf(t) === -1) tags.push(t); };
+    const urg = String(o.urgente == null ? '' : o.urgente).trim().toLowerCase();
+    if (o.urgente === true || ['sí', 'si', 'true', '1'].indexOf(urg) !== -1) add('urgente');
+    const nec = o.necesidades_especiales;
+    const necTxt = String(nec == null ? '' : nec).trim().toLowerCase();
+    if (nec === true || (necTxt && ['no', 'false', '0'].indexOf(necTxt) === -1)) add('necesidades especiales');
+    const edad = String(o.edad || '').toLowerCase();
+    const m = edad.match(/(\d+)\s*(años|anos|año|meses|mes)\b/);
+    if (m) {
+      const n = Number(m[1]);
+      if (/mes/.test(m[2]) || n < 1) add('cachorro');
+      else if (n >= 8) add('senior');
+    } else if (/cachorr|beb[eé]/.test(edad)) add('cachorro');
+    else if (/senior|mayor/.test(edad)) add('senior');
+    const rasgos = [o.caracter, o.temperamento, Array.isArray(o.temperament) ? o.temperament.join(' ') : o.temperament, o.descripcion]
+      .filter(Boolean).join(' ').toLowerCase();
+    if (/sociab|buen[oa] con/.test(rasgos)) add('sociable');
+    if (/t[ií]mid|miedos/.test(rasgos)) add('tímido');
+    const esp = String(o.especie || '').toLowerCase();
+    if (/perr/.test(esp)) add('perro');
+    if (/gat/.test(esp)) add('gato');
+    const estado = String(o.estado_publico_derivado || o.estado_publico || o.estado || '').toLowerCase();
+    if (estado === 'en_acogida' || estado === 'acogida') add('acogida');
+    if (estado === 'en_adopcion' || estado === 'disponible' || estado === 'adopcion') add('adopción');
+    if (this.esAyuntamientoAnimal(o)) add('casos externos');
+    return tags;
+  },
+
+  _tagsSugeridasHtml(origen, actuales) {
+    const ya = (actuales || []).map(t => this._normalizarTexto(t));
+    const sugeridas = this.tagsSugeridas(origen).filter(t => ya.indexOf(this._normalizarTexto(t)) === -1);
+    if (!sugeridas.length) return '';
+    return `<div id="web-tags-sug" class="web-tags-sugeridas"><span class="web-tags-sug-titulo">Sugeridas según la ficha:</span>${sugeridas.map(t => `<button type="button" class="web-tag-chip" data-action="anadirTagWeb" data-arg0="${this._esc(t)}">+ ${this._esc(t)}</button>`).join('')}</div>`;
+  },
+
+  anadirTagWeb(tag) {
+    const input = document.getElementById('web-tags');
+    if (!input) return;
+    const actuales = this.parseLista(input.value);
+    const nuevo = String(tag || '').trim();
+    if (!nuevo) return;
+    if (!actuales.some(t => this._normalizarTexto(t) === this._normalizarTexto(nuevo))) actuales.push(nuevo);
+    input.value = actuales.join(', ');
+    const cont = document.getElementById('web-tags-sug');
+    if (cont) {
+      const html = this._tagsSugeridasHtml(this._webOrigen, actuales);
+      if (html) cont.outerHTML = html; else cont.remove();
+    }
+    input.focus();
+  },
+
   /** URLs sueltas dentro de un texto con forma de objeto de Apps Script. */
   _urlsDeTexto(texto) {
     const out = [];
@@ -3356,11 +3424,7 @@ const Web = {
     const animal = d.animal || {};
     const cover = media.coverImage || {};
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
-    const icons = Array.isArray(media.icons) ? media.icons : [];
     const videos = Array.isArray(media.videos) ? media.videos : [];
-    const documents = Array.isArray(media.documents) ? media.documents : [];
-    const carpetaFicha = this._carpetaFicha(d.tipo || 'animal', d.slug);
-    const cta = d.cta || {};
     const compat = animal.compatibility || {};
     const adop = animal.adoption || {};
     const sponsor = animal.sponsor || {};
@@ -3393,8 +3457,12 @@ const Web = {
     const opcionesTamano = (tamWeb ? '' : '<option value="">Sin dato</option>')
       + tamBase.map(v => `<option value="${v}" ${tamElegido === v ? 'selected' : ''}>${v}</option>`).join('')
       + ((tamWeb && !tamElegido) ? `<option value="${this._esc(tamWeb)}" selected>${this._esc(tamWeb)}</option>` : '');
-    const categoria = d.categoria || this.categoriaSugerida(origen, 'animal');
+    const categoriaAuto = this.categoriaSugerida(origen, 'animal');
+    const categoriaActual = String(d.categoria || '').trim();
+    const categoriaOpciones = this.categoriasPorTipo('animal', categoriaActual);
+    const categoriaManual = (categoriaActual && categoriaActual !== categoriaAuto) ? categoriaActual : '';
     this._webFichaForm = d.ficha || d.ficha_json || null;
+    this._webAnimalBase = d;
     this._webOrigen = origen || {};
     this._fotosImportadasOcultas = false;
     // Una publicación ya guardada conserva su slug. Una nueva usa la regla de
@@ -3436,9 +3504,30 @@ const Web = {
       ${this._editorHtml('web-contenido', 'Descripción larga', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
       ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto })}
       <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label>
-        <input type="text" id="web-tags" class="form-input" list="web-tags-sug" value="${this._esc((d.tags || []).join(', '))}" placeholder="casos externos, necesidades especiales">
-        <datalist id="web-tags-sug">${['casos externos', 'necesidades especiales', 'urgente', 'adopción', 'acogida', 'cachorro', 'senior', 'sociable', 'tímido', 'perro', 'gato'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
-        <p class="web-slug-hint">Sirven para filtrar y destacar casos. Recomendadas: «casos externos», «necesidades especiales», «urgente».</p>
+        <input type="text" id="web-tags" class="form-input" list="web-tags-sug-datalist" value="${this._esc((d.tags || []).join(', '))}" placeholder="casos externos, necesidades especiales">
+        <datalist id="web-tags-sug-datalist">${['casos externos', 'necesidades especiales', 'urgente', 'adopción', 'acogida', 'cachorro', 'senior', 'sociable', 'tímido', 'perro', 'gato'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
+        ${this._tagsSugeridasHtml(origen, d.tags || [])}
+        <p class="web-slug-hint">Sirven para filtrar y destacar casos. Pulsa una sugerencia para añadirla o escribe las tuyas.</p>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="web-categoria">Categoría pública</label>
+          <select id="web-categoria" class="form-input">
+            <option value="" ${categoriaManual ? '' : 'selected'}>Automática · ${this._esc(categoriaAuto)}</option>
+            ${categoriaOpciones.map(c => `<option value="${this._esc(c)}" ${categoriaManual === c ? 'selected' : ''}>${this._esc(c)}</option>`).join('')}
+          </select>
+          <p class="web-slug-hint">Se elige sola según especie y estado. Cámbiala solo si quieres fijar otra.</p>
+        </div>
+        <div class="form-group"><label for="web-estado-publico">Estado público</label>
+          <select id="web-estado-publico" class="form-input">
+            <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
+            ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
+          </select>
+          <p class="web-slug-hint">Automático: cambia con la ficha. Manual: lo fijas tú.</p>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="web-listed"><input type="checkbox" id="web-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label><p class="web-slug-hint">Si se desmarca, no aparece en Animales ni en búsquedas.</p></div>
+        <div class="form-group"><label for="web-featured"><input type="checkbox" id="web-featured" ${d.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Sale primero o resaltado en la web.</p></div>
       </div>
 
       <div class="web-auto-datos">
@@ -3469,40 +3558,17 @@ const Web = {
             <input type="text" id="web-slug" class="form-input" value="${this._esc(slugInicial)}" placeholder="luna-en-adopcion" data-auto-texto="${this._esc(slugInicial)}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
             <p id="web-slug-hint" class="web-slug-hint">Se genera sola a partir del título y la ficha. Si la cambias a mano, se respeta.${this.historialSlugHtml(d.slug_historial)}</p></div>
           <div class="form-group"><label for="web-seo-desc">Descripción SEO (meta description)</label><textarea id="web-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="Vacío = descripción corta." data-auto-texto="${this._esc(extractoInicial)}">${this._esc(metaInicial)}</textarea><p class="web-slug-hint">Es el texto que acompaña al enlace en Google. Se copia de la descripción corta; ideal 140–160 caracteres.</p></div>
-          <details class="detail-collapse detail-collapse-inner"><summary>Más ajustes de SEO, visibilidad y orden</summary>
-            <div class="detail-collapse-body">
-              <p class="web-nota">Opcional. Sirve para decidir si Google indexa la ficha, si aparece en los listados y en qué orden.</p>
-              <div class="form-row">
-                <div class="form-group"><label for="web-categoria">Categoría pública</label>
-                  <select id="web-categoria" class="form-input">
-                    ${CATEGORIAS_PUBLICAS.map(c => `<option ${categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
-                  </select><p class="web-slug-hint">Filtro y etiqueta de la web. Se elige sola según especie y estado.</p></div>
-                <div class="form-group"><label for="web-estado-publico">Estado público</label>
-                  <select id="web-estado-publico" class="form-input">
-                    <option value="auto" ${d.estado_publico_modo === 'manual' ? '' : 'selected'}>Automático · ${this._esc(this._estadoPublicoLabel((d.estado_publico_efectivo || d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion')))}</option>
-                    ${['en_adopcion', 'en_acogida', 'reservado', 'adoptado', 'cerrado'].map(e => `<option value="${e}" ${d.estado_publico_modo === 'manual' && (d.estado_publico_efectivo || d.estado_publico) === e ? 'selected' : ''}>${this._esc(this._estadoPublicoLabel(e))}</option>`).join('')}
-                  </select>
-                  <p class="web-slug-hint">Automático: cambia con la ficha. Manual: lo fijas tú.</p>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group"><label for="web-indexable"><input type="checkbox" id="web-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la ficha (sitemap).</p></div>
-                <div class="form-group"><label for="web-listed"><input type="checkbox" id="web-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label><p class="web-slug-hint">Si se desmarca, no aparece en Animales ni en búsquedas.</p></div>
-                <div class="form-group"><label for="web-featured"><input type="checkbox" id="web-featured" ${d.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Sale primero o resaltado en la web.</p></div>
-              </div>
-              <div class="form-group"><label for="web-orden">Orden</label><input type="number" id="web-orden" class="form-input" value="${Number(d.orden) || 0}"><p class="web-slug-hint">Número menor = sale antes en los listados.</p></div>
-            </div>
-          </details>
+          <div class="form-group"><label for="web-indexable"><input type="checkbox" id="web-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la ficha (sitemap).</p></div>
         </div>
       </details>
 
       <details class="detail-collapse" id="web-mas-seccion">
         <summary>Avanzado</summary>
         <div class="detail-collapse-body">
-          <p class="web-nota">Opcional y en orden de importancia. Nada de esto hace falta para publicar.</p>
+          <p class="web-nota">Opcional. La ficha interna ya rellena el perfil, la salud y el estado; aquí solo cambias lo que quieras mostrar distinto.</p>
 
           <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">1. Perfil en la web</h3>
+            <h3 class="pub-extra-titulo">Perfil en la web</h3>
             <p class="web-nota">Esto es lo que usa la web para el perfil y los filtros. Se rellena desde la ficha interna del animal; aquí solo cambias el tamaño y la ciudad si hace falta.</p>
             <div class="web-perfil-web">
               <p class="web-perfil-titulo">Perfil público${esAyto ? ' · Ayuntamiento de Irun' : ''}</p>
@@ -3518,24 +3584,11 @@ const Web = {
                 <p class="web-slug-hint">Salen en la ficha: pequeño, mediano o grande.</p></div>
               <div class="form-group"><label for="web-loc-city">Ciudad</label><input type="text" id="web-loc-city" class="form-input" value="${this._esc(loc.city || '')}" placeholder="Irun"></div>
             </div>
+            <div class="form-group"><label for="web-orden">Orden editorial</label><input type="number" id="web-orden" class="form-input" value="${Number(d.orden) || 0}"><p class="web-slug-hint">Solo se usa si la web ordena por «Orden del panel». Número menor = sale antes.</p></div>
             <details class="detail-collapse detail-collapse-inner">
-              <summary>Carácter, salud, adopción y contacto</summary>
+              <summary>Datos públicos opcionales (carácter, adopción, contacto y salud)</summary>
               <div class="detail-collapse-body">
-                <p class="web-nota">Opcional. Si lo dejas vacío, la web usa lo de la ficha interna o no lo muestra.</p>
-                <div class="web-heredado">
-                  <p class="web-heredado-titulo">Datos heredados de la ficha interna (solo lectura)</p>
-                  <div class="web-heredado-grid">
-                    ${this._heredadoItem('Nombre', origen.nombre)}
-                    ${this._heredadoItem('Estado interno', origen.estado)}
-                    ${this._heredadoItem('Estado web automático', this._estadoPublicoLabel(origen.estado_publico_derivado))}
-                    ${this._heredadoItem('Vacunas', this._heredadoBool(origen.vacunas, 'Sí', 'No'))}
-                    ${this._heredadoItem('Esterilizado/a', origen.esterilizada ? 'Sí' : 'No')}
-                    ${this._heredadoItem('Microchip', origen.microchip ? 'Sí' : 'No')}
-                    ${this._heredadoItem('Desparasitado', this._heredadoBool(origen.desparasitado, 'Sí', 'Sin dato'))}
-                    ${this._heredadoItem('Necesidades especiales', origen.necesidades_especiales || 'Sin dato')}
-                  </div>
-                  <p class="web-nota">Estos valores salen solos del maestro de animales. No se editan aquí. <button type="button" class="btn btn-outline-green btn-sm" data-action="irFichaAnimalDesdeWeb" data-arg0="${this._esc(d.origen_id || origen.id || '')}">${Icons.eye} Ver ficha interna</button></p>
-                </div>
+                <p class="web-nota">Opcional. Si lo dejas vacío, la web usa lo de la ficha interna o no lo muestra. La salud se hereda de la ficha; cámbiala solo si hace falta.</p>
                 <div class="form-row">
                   <div class="form-group"><label for="web-color">Color</label><input type="text" id="web-color" class="form-input" value="${this._esc(animal.color || origen.color || '')}"></div>
                   <div class="form-group"><label for="web-loc-prov">Provincia</label><input type="text" id="web-loc-prov" class="form-input" value="${this._esc(loc.province || '')}" placeholder="Gipuzkoa"></div>
@@ -3577,37 +3630,6 @@ const Web = {
             </details>
           </div>
 
-          <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">2. Presentación de la ficha <span class="web-slug-hint">(opcional)</span></h3>
-            <p class="web-nota">Elige qué bloques se ven en la ficha y en qué orden. Por defecto ya está bien.</p>
-            ${this._fichaPresentacionHtml('web-', this._webFichaForm)}
-          </div>
-
-          <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">3. Botón de acción (CTA) <span class="web-slug-hint">(opcional)</span></h3>
-            <p class="web-nota">Añade un botón al final de la ficha para llevar a adopción, acogida o contacto.</p>
-            <div class="form-row">
-              <div class="form-group"><label for="web-cta-label">CTA · etiqueta</label><input type="text" id="web-cta-label" class="form-input" value="${this._esc(cta.label || '')}" placeholder="Quiero adoptar"></div>
-              <div class="form-group"><label for="web-cta-url">CTA · URL</label><input type="text" id="web-cta-url" class="form-input" value="${this._esc(cta.url || '')}" placeholder="https://..."></div>
-              <div class="form-group"><label for="web-cta-kind">CTA · intención</label>
-                <select id="web-cta-kind" class="form-input">
-                  <option value="" ${cta.kind ? '' : 'selected'}>Enlace normal</option>
-                  ${['adopcion', 'acogida', 'contacto'].map(k => `<option value="${k}" ${cta.kind === k ? 'selected' : ''}>${k}</option>`).join('')}
-                </select></div>
-            </div>
-          </div>
-
-          <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">4. Archivos y datos extra <span class="web-slug-hint">(opcional)</span></h3>
-            <p class="web-nota">Documentos e iconos de la ficha. No hacen falta para publicar.</p>
-            ${this._extraMediaContenidoHtml('web', documents, icons, carpetaFicha, d.id)}
-          </div>
-
-          <div class="pub-extra-bloque">
-            <h3 class="pub-extra-titulo">5. Ficha interna del animal</h3>
-            <p class="web-nota">Copia la portada, galería, vídeos y documentos a la ficha interna al guardar.</p>
-            <div class="form-group"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="web-propagar-ficha" ${''}> <span>Guardar también esta portada, galería, vídeos y documentos en la ficha interna. <span class="web-sub">Opcional. Reutiliza los mismos archivos.</span></span></label></div>
-          </div>
         </div>
       </details>
 
@@ -3622,6 +3644,9 @@ const Web = {
     const v = id => document.getElementById(id);
     const txt = id => (v(id) ? String(v(id).value || '').trim() : '');
     const checked = id => !!(v(id) && v(id).checked);
+    const base = this._webAnimalBase || {};
+    const baseMedia = base.media || {};
+    const baseAnimal = base.animal || {};
     const alt = txt('web-cover-alt') || String((this._webOrigen && this._webOrigen.nombre) || '').trim() || txt('web-titulo');
     this._mediaIgnorados = 0;
     const norm = (valor, tipo) => {
@@ -3633,21 +3658,22 @@ const Web = {
       .map(g => Object.assign({}, g, { src: norm(g.src, 'galeria') })).filter(g => g.src);
     const videos = this.parseVideos(v('web-videos') ? v('web-videos').value : '')
       .map(vid => Object.assign({}, vid, { url: norm(vid.url, 'video') })).filter(vid => vid.url);
-    const documentos = this.parseDocumentos(v('web-docs') ? v('web-docs').value : '')
-      .map(doc => Object.assign({}, doc, { url: norm(doc.url, 'documento') })).filter(doc => doc.url);
+    const documentos = v('web-docs')
+      ? this.parseDocumentos(v('web-docs').value).map(doc => Object.assign({}, doc, { url: norm(doc.url, 'documento') })).filter(doc => doc.url)
+      : (Array.isArray(base.documents) ? base.documents : (Array.isArray(baseMedia.documents) ? baseMedia.documents : []));
     // Documentos privados (D8): van en `documents_json`, no dentro de `media_json`.
     const mediaOut = {
       coverImage: { src: norm(txt('web-cover'), 'portada'), alt },
       gallery: galeria,
       videos: videos,
-      icons: this.parseIconos(v('web-iconos') ? v('web-iconos').value : '')
+      icons: v('web-iconos') ? this.parseIconos(v('web-iconos').value) : (Array.isArray(baseMedia.icons) ? baseMedia.icons : [])
     };
     const data = {
       version: txt('web-version'),
       estado_publicacion: txt('web-estado-publicacion') || txt('web-estado') || 'borrador',
       slug: this.normalizarSlug(txt('web-slug') || txt('web-titulo')),
       titulo: txt('web-titulo'),
-      categoria: txt('web-categoria') || this.categoriaSugerida(this._webOrigen, 'animal'),
+      categoria: txt('web-categoria'),
       // `auto` = derivar de la ficha; el resto es override manual.
       estado_publico: txt('web-estado-publico') === 'auto' ? '' : txt('web-estado-publico'),
       estado_publico_modo: txt('web-estado-publico') === 'auto' ? 'auto' : 'manual',
@@ -3657,13 +3683,15 @@ const Web = {
       indexable: checked('web-indexable'),
       listed: checked('web-listed'),
       featured: checked('web-featured'),
-      orden: Number(txt('web-orden')) || 0,
+      orden: v('web-orden') ? (Number(txt('web-orden')) || 0) : (Number(base.orden) || 0),
       media: mediaOut,
       documents: documentos,
       tags: this.parseLista(txt('web-tags')),
-      cta: txt('web-cta-label') && txt('web-cta-url')
-        ? Object.assign({ label: txt('web-cta-label'), url: txt('web-cta-url') }, txt('web-cta-kind') ? { kind: txt('web-cta-kind') } : {})
-        : null,
+      cta: v('web-cta-label')
+        ? (txt('web-cta-label') && txt('web-cta-url')
+          ? Object.assign({ label: txt('web-cta-label'), url: txt('web-cta-url') }, txt('web-cta-kind') ? { kind: txt('web-cta-kind') } : {})
+          : null)
+        : (base.cta || null),
       // Solo lo editable: canonical, OG y robots los deriva el backend.
       seo: {
         metaTitle: txt('web-seo-title'),
@@ -3680,6 +3708,7 @@ const Web = {
         location: { city: txt('web-loc-city'), province: txt('web-loc-prov') },
         contact: { email: txt('web-contact-email'), phone: txt('web-contact-tel') },
         health: (() => {
+          if (!v('web-health-vaccinated')) return baseAnimal.health || {};
           const salud = {};
           [['vaccinated', 'web-health-vaccinated'], ['dewormed', 'web-health-dewormed'],
             ['neutered', 'web-health-neutered'], ['microchipped', 'web-health-microchipped'],
@@ -3692,8 +3721,10 @@ const Web = {
         })()
       }
     };
-    const ficha = this._leerFichaPresentacion('web-');
-    if (ficha) data.ficha = ficha;
+    if (v('web-ficha-plantilla')) {
+      const ficha = this._leerFichaPresentacion('web-');
+      if (ficha) data.ficha = ficha;
+    }
     return data;
   },
 
@@ -4526,7 +4557,7 @@ const Web = {
     const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
     if (!fin) return;
     const datos = this._leerFormAnimal();
-    const propagar = !!document.getElementById('web-propagar-ficha') && document.getElementById('web-propagar-ficha').checked;
+    const propagar = false; // La ficha interna ya no se copia desde el gestor web.
     const ignorados = this._mediaIgnorados;
     if (!datos.titulo) { this._snack('Falta el título público', 'warning'); fin(); return; }
     // Si se guarda como borrador, se pregunta si publicar ahora. El borrador
@@ -4616,7 +4647,7 @@ const Web = {
     if (!id) { this._mostrarFormEventoVoluntariado(null); return; }
     this._modalCargando('Evento de voluntariado', 'Cargando el evento…');
     try {
-      const res = await API.getWebEvento(id);
+      const res = await API.getVoluntarioEvento(id);
       this._mostrarFormEventoVoluntariado(res.data || null);
     } catch (err) {
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
@@ -4642,7 +4673,6 @@ const Web = {
     const estadoVol = String((pub && pub.estado_voluntariado) || 'abierto');
     const sesiones = this.sesionesEventoConId(pub || {});
     const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
-    const publicado = pub && ['publicado', 'oculto'].indexOf(String(pub.estado_publicacion || '').toLowerCase()) !== -1;
     const html = `<form data-submit="saveWebEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
       <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version || '')}">
       <p class="web-form-nivel"><span>Básico</span> ${pub ? 'Datos internos de la convocatoria' : 'Nueva convocatoria interna'}</p>
@@ -4701,7 +4731,7 @@ const Web = {
       </div>
       <div data-evento-paso="3" hidden>
       <div class="form-group"><label for="wev-notas">Notas internas</label><textarea id="wev-notas" class="form-input" rows="3" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc((pub && pub.notas_voluntariado) || '')}</textarea></div>
-      <p class="web-nota">Este evento de voluntariado es siempre privado: no se publica en la web y no es un evento público. Aquí se editan los datos de la convocatoria; si ya existe una ficha pública, su contenido se conserva.</p>
+      <p class="web-nota">Este evento de voluntariado es interno: se guarda en su propia hoja y no se mezcla con los eventos públicos de la web.</p>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="2">Atrás</button><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
@@ -4760,7 +4790,7 @@ const Web = {
 
   async duplicarEventoVoluntariado(id) {
     try {
-      const res = await API.getWebEvento(id);
+      const res = await API.getVoluntarioEvento(id);
       const d = res && res.data ? res.data : {};
       this._mostrarFormEventoVoluntariado(Object.assign({}, d, {
         id: '', version: '', slug: '', titulo: (d.titulo || 'Evento') + ' (copia)'
@@ -4808,8 +4838,8 @@ const Web = {
       fin();
       return;
     }
-    // Se reenvía la ficha completa: `webUpsertEvento` reconstruye la fila y un
-    // payload parcial borraría contenido, media y SEO de una ficha ya publicada.
+    // Se reenvía la ficha completa para conservar los campos internos y, si
+    // aún queda alguna fila antigua en WebPublicaciones, no perder su contenido.
     // `sessions` se conserva tal cual: este modal no edita las sesiones.
     const evento = Object.assign({}, eventoSepa, {
       allDay: allDay,
@@ -4851,7 +4881,7 @@ const Web = {
       notas_voluntariado: txt('wev-notas')
     };
     try {
-      const res = await API.saveWebEvento(datos);
+      const res = await API.saveVoluntarioEvento(datos);
       fin();
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
       this._limpiarBorrador();
@@ -5933,6 +5963,10 @@ const Web = {
         <datalist id="we-tags-sug">${['evento', 'adopción', 'acogida', 'voluntariado', 'jornada', 'mercadillo', 'puertas abiertas'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
         <p class="web-slug-hint">Ayudan a filtrar y a ordenar el contenido. Opcional.</p>
       </div>
+      <div class="form-row">
+        <div class="form-group"><label for="we-listed"><input type="checkbox" id="we-listed" ${datos.listed !== false ? 'checked' : ''}> Visible en listados</label><p class="web-slug-hint">Si se desmarca, no aparece en su sección.</p></div>
+        <div class="form-group"><label for="we-featured"><input type="checkbox" id="we-featured" ${datos.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Se resalta en la web.</p></div>
+      </div>
       ${this._avanzadoIntroHtml()}
       ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false)}
       <details class="detail-collapse" id="we-videos-seccion">
@@ -5949,14 +5983,7 @@ const Web = {
           <div class="form-group"><label for="we-seo-title">Título SEO (meta title)</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(metaTitleValor)}" maxlength="70" data-input="actualizarSeoEditorialWeb" data-campo-seo="title"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="title" id="we-reset-title" ${autoTitle ? 'hidden' : ''}>Restablecer automático</button><p class="web-slug-hint">Es el texto azul que sale en Google. Se copia del título; ideal 50–60 caracteres.</p></div>
           <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(slugValor)}" data-input="actualizarSeoEditorialWeb" data-campo-seo="slug"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="slug" id="we-reset-slug" ${autoSlug ? 'hidden' : ''}>Restablecer automático</button><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título${esEvento ? ' y la fecha' : ''}. Si la cambias a mano, se respeta.</p>${this.historialSlugHtml(datos.slug_historial)}</div>
           <div class="form-group"><label for="we-seo-desc">Descripción SEO (meta description)</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" data-input="actualizarSeoEditorialWeb" data-campo-seo="desc">${this._esc(metaDescValor)}</textarea><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="desc" id="we-reset-desc" ${autoDesc ? 'hidden' : ''}>Restablecer automático</button><p class="web-slug-hint">Es el texto que acompaña al enlace en Google. Se copia de la descripción; ideal 140–160 caracteres.</p></div>
-          <details class="detail-collapse detail-collapse-inner"><summary>Más ajustes de SEO, visibilidad y orden</summary><div class="detail-collapse-body">
-            <p class="web-nota">Opcional. Sirve para decidir si Google indexa la ficha y si aparece en los listados.</p>
-            <div class="form-row">
-              <div class="form-group"><label for="we-indexable"><input type="checkbox" id="we-indexable" ${datos.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la publicación (sitemap).</p></div>
-              <div class="form-group"><label for="we-listed"><input type="checkbox" id="we-listed" ${datos.listed !== false ? 'checked' : ''}> Visible en listados</label><p class="web-slug-hint">Si se desmarca, no aparece en su sección.</p></div>
-              <div class="form-group"><label for="we-featured"><input type="checkbox" id="we-featured" ${datos.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Se resalta en la web.</p></div>
-            </div>
-          </div></details>
+          <div class="form-group"><label for="we-indexable"><input type="checkbox" id="we-indexable" ${datos.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la publicación (sitemap).</p></div>
         </div>
       </details>
       <details class="detail-collapse" id="we-mas-seccion">
@@ -6408,6 +6435,9 @@ const Web = {
     const contacto = group.contact || {};
     const modoAuto = d.estado_publico_modo !== 'manual';
     const derivado = d.estado_publico_derivado || origen.estado_publico_derivado || 'en_adopcion';
+    const categoriaAuto = this.categoriaSugerida({ estado_publico_derivado: derivado, especie: miembros.map(m => m.especie || '').join(' ') }, 'animal_grupo');
+    const categoriaActual = String(d.categoria || '').trim();
+    const categoriaManual = (categoriaActual && categoriaActual !== categoriaAuto) ? categoriaActual : '';
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
     const html = `<form data-submit="guardarGrupoWeb" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
@@ -6430,11 +6460,12 @@ const Web = {
       </div>
       <div class="form-group"><label for="wg-titulo">Título público *</label><input type="text" id="wg-titulo" class="form-input" value="${this._esc(d.titulo || tituloAuto || origen.nombre || '')}" data-input="sincronizarTituloSeo" required><p class="web-slug-hint">Por defecto se unen los nombres de los animales del grupo. La meta title se copia de este título.</p></div>
       <div class="form-row">
-        <div class="form-group"><label for="wg-categoria">Categoría pública *</label>
+        <div class="form-group"><label for="wg-categoria">Categoría pública</label>
           <select id="wg-categoria" class="form-input">
-            <option value="">Seleccionar...</option>
-            ${['Gatos en adopción', 'Perros en adopción', 'Otros en adopción', 'Acogidas', 'Adoptados', 'Cerrados', 'En adopción'].map(c => `<option ${d.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
-          </select></div>
+            <option value="" ${categoriaManual ? '' : 'selected'}>Automática · ${this._esc(categoriaAuto)}</option>
+            ${this.categoriasPorTipo('animal_grupo', categoriaActual).map(c => `<option value="${this._esc(c)}" ${categoriaManual === c ? 'selected' : ''}>${this._esc(c)}</option>`).join('')}
+          </select>
+          <p class="web-slug-hint">Se elige sola según especie y estado de los miembros. Cámbiala solo si quieres fijar otra.</p></div>
         <div class="form-group"><label for="wg-estado-publico">Estado público *</label>
           <select id="wg-estado-publico" class="form-input">
             <option value="auto" ${modoAuto ? 'selected' : ''}>Automático · ${this._esc(this._estadoPublicoLabel(derivado))}</option>
@@ -6442,6 +6473,10 @@ const Web = {
           </select>
           <p class="web-slug-hint">Automático: se agrega de los estados de los miembros (todos adoptados, alguno reservado, etc.). Elige un valor para fijarlo.</p>
         </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label><input type="checkbox" id="wg-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label><p class="web-slug-hint">Si se desmarca, no aparece en su sección.</p></div>
+        <div class="form-group"><label><input type="checkbox" id="wg-featured" ${d.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Se resalta en la web.</p></div>
       </div>
       <div class="form-group"><label for="wg-extracto">Descripción corta</label><textarea id="wg-extracto" class="form-input" rows="2" maxlength="160" data-input="sincronizarDescripcionSeo" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas y en la meta description. Ideal: hasta 160 caracteres.</p></div>
       ${this._editorHtml('wg-contenido', 'Descripción pública *', d.contenido_html, '<p>Historia del grupo, cómo son y qué buscan...</p>', d.css_publicacion)}
@@ -6512,6 +6547,7 @@ const Web = {
             <div class="form-group"><label for="wg-contact-email">Email de contacto</label><input type="email" id="wg-contact-email" class="form-input" value="${this._esc(contacto.email || '')}"></div>
             <div class="form-group"><label for="wg-contact-tel">Teléfono de contacto</label><input type="text" id="wg-contact-tel" class="form-input" value="${this._esc(contacto.phone || '')}"></div>
           </div>
+          <div class="form-group"><label for="wg-orden">Orden editorial</label><input type="number" id="wg-orden" class="form-input" value="${Number(d.orden) || 0}"><p class="web-slug-hint">Solo se usa si la web ordena por «Orden del panel». Número menor = sale antes.</p></div>
         </div>
       </details>
 
@@ -6540,17 +6576,7 @@ const Web = {
           ${this._seoGuiaHtml(d)}
           <div class="form-group"><label for="wg-seo-title">Meta title</label><input type="text" id="wg-seo-title" class="form-input" value="${this._esc(this.seoTitle(d) || tituloAuto)}" maxlength="70" placeholder="${this._esc(tituloAuto || 'Título público')}" data-auto-texto="${this._esc(d.titulo || tituloAuto || '')}"><p class="web-slug-hint">Se copia del título del grupo. Si lo cambias a mano, se respeta. Ideal: 50–60 caracteres.</p></div>
           <div class="form-group"><label for="wg-seo-desc">Meta description</label><textarea id="wg-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="${this._esc(String(d.extracto || 'Ej: Camada Luna, tres cachorros sociables que buscan familia.').slice(0, 160))}" data-auto-texto="${this._esc(d.extracto || '')}">${this._esc((String(seo.metaDescription || '').trim() || String(d.extracto || '').trim()).slice(0, 160))}</textarea><p class="web-slug-hint">Se copia de la descripción corta. Si lo cambias a mano, se respeta. Ideal: 140–160 caracteres.</p></div>
-          <details class="detail-collapse detail-collapse-inner"><summary>Avanzado SEO · indexación, visibilidad y orden</summary>
-            <div class="detail-collapse-body">
-              <p class="web-nota">Déjalo como está salvo que necesites ocultar la ficha de Google o de los listados.</p>
-              <div class="form-row">
-                <div class="form-group"><label><input type="checkbox" id="wg-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable (aparece en sitemap)</label></div>
-                <div class="form-group"><label><input type="checkbox" id="wg-listed" ${d.listed !== false ? 'checked' : ''}> Visible en listados</label></div>
-                <div class="form-group"><label><input type="checkbox" id="wg-featured" ${d.featured ? 'checked' : ''}> Destacado</label></div>
-                <div class="form-group"><label for="wg-orden">Orden</label><input type="number" id="wg-orden" class="form-input" value="${Number(d.orden) || 0}"></div>
-              </div>
-            </div>
-          </details>
+          <div class="form-group"><label><input type="checkbox" id="wg-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable (aparece en sitemap)</label></div>
         </div>
       </div>
 
