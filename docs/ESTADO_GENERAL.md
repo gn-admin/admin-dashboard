@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-17 · Rama: `main` · Caché local: `gn-encuestas-v956` (desplegada: `gn-encuestas-v956`) · Último commit UI: `6fbd392` · Commit de la Fase A: `59c48a4`
+> Última actualización: 2026-12-17 · Rama: `main` · Caché local: `gn-encuestas-v966` (desplegada: `gn-encuestas-v966`) · Último commit UI: `aab5cba` · Commit de la Fase A: `59c48a4`
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
