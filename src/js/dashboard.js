@@ -4034,6 +4034,10 @@ const Dashboard = {
     return `<button type="button" class="btn btn-outline-green btn-sm" data-action="${this._esc(accion)}" title="${this._esc(texto)}" aria-label="${this._esc(texto)}">${Icons.download} Excel completo</button>`;
   },
 
+  _botonInformeIrun() {
+    return `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirInformeIrunAnimales" title="Consultar o revisar el informe del Ayuntamiento de Irun" aria-label="Informe Ayuntamiento Irun">${Icons.fileText} Informe Ayuntamiento Irun</button>`;
+  },
+
   // Carga por bloques: pinta ya la cabecera real de la pantalla y un bloque de
   // esqueleto por sección mientras llegan los datos. El render completo la
   // sustituye al terminar. Así la cabecera no espera a las peticiones pesadas
