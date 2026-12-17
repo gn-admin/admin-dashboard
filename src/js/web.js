@@ -194,14 +194,25 @@ const Web = {
     return candidato;
   },
 
+  /** Número de referencia del Ayuntamiento (el último si hay varios, p. ej. «18239 /18169»). */
+  _numeroReferenciaAnimal(a) {
+    const o = a || {};
+    const ref = String(o.referencia == null ? '' : o.referencia).trim();
+    const nums = ref.match(/\d{3,}/g);
+    if (nums && nums.length) return nums[nums.length - 1];
+    const extra = String(o.microchip || o.pasaporte || '').trim();
+    const m = extra.match(/\d{3,}/g);
+    return m && m.length ? m[m.length - 1] : '';
+  },
+
   /**
-   * Slug propuesto para una publicación nueva: nombre + identificación si es
-   * del Ayuntamiento; nombre + raza si es propio. Si choca, añade un número.
+   * Slug propuesto para una publicación nueva: nombre + número de referencia
+   * si es del Ayuntamiento; nombre + raza si es propio. Si choca, añade un número.
    */
   slugAnimalSugerido(origen, existentes) {
     const a = origen || {};
     const identificacion = this.esAyuntamientoAnimal(a)
-      ? (a.referencia || a.microchip || a.pasaporte || '')
+      ? this._numeroReferenciaAnimal(a)
       : (a.raza || '');
     const base = this.normalizarSlug([a.nombre, identificacion].filter(Boolean).join(' ')) || 'animal';
     return this.slugUnico(base, existentes);
@@ -447,16 +458,15 @@ const Web = {
       else if (n >= 8) add('senior');
     } else if (/cachorr|beb[eé]/.test(edad)) add('cachorro');
     else if (/senior|mayor/.test(edad)) add('senior');
+    else if (/joven/.test(edad)) add('joven');
     const rasgos = [o.caracter, o.temperamento, Array.isArray(o.temperament) ? o.temperament.join(' ') : o.temperament, o.descripcion]
       .filter(Boolean).join(' ').toLowerCase();
     if (/sociab|buen[oa] con/.test(rasgos)) add('sociable');
     if (/t[ií]mid|miedos/.test(rasgos)) add('tímido');
-    const esp = String(o.especie || '').toLowerCase();
-    if (/perr/.test(esp)) add('perro');
-    if (/gat/.test(esp)) add('gato');
     const estado = String(o.estado_publico_derivado || o.estado_publico || o.estado || '').toLowerCase();
     if (estado === 'en_acogida' || estado === 'acogida') add('acogida');
     if (estado === 'en_adopcion' || estado === 'disponible' || estado === 'adopcion') add('adopción');
+    if (estado === 'adoptado') add('adoptado');
     if (this.esAyuntamientoAnimal(o)) add('casos externos');
     return tags;
   },
@@ -662,12 +672,18 @@ const Web = {
     const icono = (typeof Icons !== 'undefined' && Icons.pencil) || '';
     const iconoSubir = (typeof Icons !== 'undefined' && Icons.upload) || '';
     const iconoFoto = (typeof Icons !== 'undefined' && Icons.eye) || '';
-    const editor = this._portadaEditorHtml(prefix, id, respaldo, 'Usar imagen cuadrada');
+    const esRect = !!opts.rectangular;
+    const editor = this._portadaEditorHtml(prefix, id, respaldo, esRect ? 'Aplicar recorte 4:3' : 'Usar imagen cuadrada', opts);
     const nota = src
-      ? 'La web la muestra en cuadrado. Puedes ajustar el encuadre cuando quieras.'
+      ? (esRect
+        ? 'La web muestra la ficha en formato rectangular (4:3). Ajusta el encuadre para centrar al animal.'
+        : 'La web la muestra en cuadrado. Puedes ajustar el encuadre cuando quieras.')
       : (respaldo
         ? 'Si no subes una, se usa ' + String(respaldoTexto || 'la foto de la ficha') + '.'
         : 'Sin portada. Añade una foto para que la publicación destaque al compartirla.');
+    const foco = (c.focus && typeof c.focus === 'object') ? c.focus : {};
+    const focoX = Number.isFinite(Number(foco.x)) ? Math.max(0, Math.min(100, Math.round(Number(foco.x)))) : 50;
+    const focoY = Number.isFinite(Number(foco.y)) ? Math.max(0, Math.min(100, Math.round(Number(foco.y)))) : 50;
     return `<div class="web-cover-card ${vista ? 'tiene-imagen' : 'sin-imagen'}" id="${prefix}-cover-card" data-required="${requerida ? '1' : '0'}">
       <div class="web-cover-thumb">
         <img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="${this._esc(altValor || 'Portada')}"${vista ? '' : ' hidden'}>
@@ -686,6 +702,8 @@ const Web = {
           <div class="form-group"><label for="${prefix}-cover-alt">Texto para Google (alt)</label><input type="text" id="${prefix}-cover-alt" class="form-input" value="${this._esc(altValor)}" placeholder="${this._esc(altAuto || 'Describe la imagen')}"><p class="web-slug-hint">Por defecto se usa el nombre.</p></div>
         </details>
         <input type="file" id="${prefix}-file-portada" accept="image/*" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="portada" data-carg1="${prefix}" data-carg2="${this._esc(id || '')}">
+        <input type="hidden" id="${prefix}-cover-focus-x" value="${focoX}">
+        <input type="hidden" id="${prefix}-cover-focus-y" value="${focoY}">
       </div>
     </div>
     ${editor}`;
@@ -840,11 +858,25 @@ const Web = {
     const fallback = String(editor.getAttribute('data-fallback') || '').trim();
     const src = String(srcOverride || (input && input.value) || fallback || '').trim();
     if (!src) { this._snack('Añade una imagen antes de ajustar', 'warning'); return; }
-    const ratio = (ratioOverride === undefined || ratioOverride === null || ratioOverride === '') ? 1 : ratioOverride;
-    const estado = { prefijo: p, src: this._portadaSrcRecorte(src), x: 50, y: 50, zoom: 100, ratio: ratio };
-    this._portadaAjuste = estado;
     const ratioSel = document.getElementById(p + '-portada-ratio');
-    if (ratioSel && ratio) ratioSel.value = String(ratio);
+    let ratio = (ratioOverride === undefined || ratioOverride === null || ratioOverride === '') ? null : Number(ratioOverride);
+    if (!ratio && ratioSel) ratio = Number(ratioSel.value) || null;
+    if (!ratio) ratio = 1;
+    if (ratioSel && ratioSel.options) {
+      for (let i = 0; i < ratioSel.options.length; i++) {
+        if (Math.abs(Number(ratioSel.options[i].value) - ratio) < 0.001) {
+          ratio = Number(ratioSel.options[i].value);
+          ratioSel.value = ratioSel.options[i].value;
+          break;
+        }
+      }
+    }
+    const fx = document.getElementById(p + '-cover-focus-x');
+    const fy = document.getElementById(p + '-cover-focus-y');
+    const x0 = fx && Number.isFinite(Number(fx.value)) ? Math.max(0, Math.min(100, Math.round(Number(fx.value)))) : 50;
+    const y0 = fy && Number.isFinite(Number(fy.value)) ? Math.max(0, Math.min(100, Math.round(Number(fy.value)))) : 50;
+    const estado = { prefijo: p, src: this._portadaSrcRecorte(src), x: x0, y: y0, zoom: 100, ratio: ratio };
+    this._portadaAjuste = estado;
     // Las fotos de Drive pueden fallar por CORS en el canvas. Se piden al
     // backend en base64 y se recortan desde un data URL.
     if (/(?:drive|docs)\.google\.com|googleusercontent\.com/i.test(src)) {
@@ -947,7 +979,7 @@ const Web = {
       this._snack(esGaleria ? 'Recortando la foto…' : 'Recortando la portada…');
       const dataUrl = await this._recortarPortadaCuadrada(st.src, st.x, st.y, st.zoom, ratio);
       const mime = String(dataUrl).indexOf('data:image/png') === 0 ? 'image/png' : 'image/jpeg';
-      const nombre = (esGaleria ? 'galeria-recorte-' : 'portada-cuadrada-') + Date.now() + (mime === 'image/png' ? '.png' : '.jpg');
+      const nombre = (esGaleria ? 'galeria-recorte-' : (Math.abs(ratio - 1) < 0.01 ? 'portada-cuadrada-' : 'portada-rectangular-')) + Date.now() + (mime === 'image/png' ? '.png' : '.jpg');
       const tipoSubida = esGaleria ? 'galeria' : 'portada';
       const res = await API.subirMediaWeb(pubId, tipoSubida, dataUrl, nombre, mime);
       const d = (res && res.data) || {};
@@ -971,6 +1003,10 @@ const Web = {
       }
       const campo = document.getElementById(p + '-cover');
       if (campo) campo.value = d.url;
+      const fx = document.getElementById(p + '-cover-focus-x');
+      const fy = document.getElementById(p + '-cover-focus-y');
+      if (fx) fx.value = String(Math.round(st.x));
+      if (fy) fy.value = String(Math.round(st.y));
       const alt = document.getElementById(p + '-cover-alt');
       if (alt && !String(alt.value || '').trim()) alt.value = this._altBasePublicacion(p) || 'Portada de la publicación';
       const actual = document.getElementById(p + '-portada-actual');
@@ -978,7 +1014,7 @@ const Web = {
       this._pintarMediaFormulario(p);
       if (typeof document !== 'undefined' && document.querySelector('form[data-submit="saveWebFinalFeliz"]')) this.actualizarPreviewFinalFeliz();
       this.cerrarAjustePortadaWeb(p);
-      this._snack('Portada recortada en cuadrado. Guarda la publicación para aplicarla.');
+      this._snack('Portada recortada' + (Math.abs(ratio - 1) < 0.01 ? ' en cuadrado' : ' en 4:3') + '. Guarda la publicación para aplicarla.');
     } catch (err) {
       this._snackErr(err, 'No se pudo aplicar la portada: ' + this._errTexto(err));
     } finally {
@@ -3502,10 +3538,10 @@ const Web = {
       <p id="web-generar-datos-estado" class="web-gen-datos-estado" role="status" aria-live="polite"></p>
       <div class="form-group"><label for="web-extracto">Descripción corta *</label><textarea id="web-extracto" class="form-input" rows="2" data-max="160" data-input="sincronizarDescripcionSeo" placeholder="Una o dos frases: cómo es y qué familia busca.">${this._esc(extractoInicial)}</textarea><p class="web-slug-hint">Sale en las tarjetas de la web y en Google. Ideal: hasta 160 caracteres; si se pasa, Google lo corta.</p></div>
       ${this._editorHtml('web-contenido', 'Descripción larga', contenidoInicial, '<p>Cuenta cómo es el animal, su carácter y qué familia busca...</p>', d.css_publicacion)}
-      ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto })}
+      ${this._portadaBasicaHtml('web', cover, d.id, 'si no subes otra, se usa la foto de la ficha del animal.', fotoFicha, 'la foto de la ficha del animal', { altAuto, rectangular: true, ratio: true })}
       <div class="form-group"><label for="web-tags">Etiquetas (separadas por comas)</label>
-        <input type="text" id="web-tags" class="form-input" list="web-tags-sug-datalist" value="${this._esc((d.tags || []).join(', '))}" placeholder="casos externos, necesidades especiales">
-        <datalist id="web-tags-sug-datalist">${['casos externos', 'necesidades especiales', 'urgente', 'adopción', 'acogida', 'cachorro', 'senior', 'sociable', 'tímido', 'perro', 'gato'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
+        <input type="text" id="web-tags" class="form-input" list="web-tags-sug-datalist" value="${this._esc((d.tags || []).join(', '))}" placeholder="casos externos, adopción">
+        <datalist id="web-tags-sug-datalist">${['casos externos', 'necesidades especiales', 'urgente', 'adopción', 'acogida', 'cachorro', 'senior', 'joven', 'sociable', 'tímido', 'adoptado'].map(t => `<option value="${t}"></option>`).join('')}</datalist>
         ${this._tagsSugeridasHtml(origen, d.tags || [])}
         <p class="web-slug-hint">Sirven para filtrar y destacar casos. Pulsa una sugerencia para añadirla o escribe las tuyas.</p>
       </div>
@@ -3662,8 +3698,21 @@ const Web = {
       ? this.parseDocumentos(v('web-docs').value).map(doc => Object.assign({}, doc, { url: norm(doc.url, 'documento') })).filter(doc => doc.url)
       : (Array.isArray(base.documents) ? base.documents : (Array.isArray(baseMedia.documents) ? baseMedia.documents : []));
     // Documentos privados (D8): van en `documents_json`, no dentro de `media_json`.
+    const focoBase = (baseMedia.coverImage && baseMedia.coverImage.focus && typeof baseMedia.coverImage.focus === 'object') ? baseMedia.coverImage.focus : null;
+    const focoX = v('web-cover-focus-x');
+    const focoY = v('web-cover-focus-y');
+    let foco = null;
+    if (focoX && focoY) {
+      const fx = Number(focoX.value); const fy = Number(focoY.value);
+      if (isFinite(fx) && isFinite(fy)) foco = { x: Math.max(0, Math.min(100, Math.round(fx))), y: Math.max(0, Math.min(100, Math.round(fy))) };
+    } else if (focoBase) {
+      const fx = Number(focoBase.x); const fy = Number(focoBase.y);
+      if (isFinite(fx) && isFinite(fy)) foco = { x: Math.max(0, Math.min(100, Math.round(fx))), y: Math.max(0, Math.min(100, Math.round(fy))) };
+    }
+    const coverOut = { src: norm(txt('web-cover'), 'portada'), alt };
+    if (foco) coverOut.focus = foco;
     const mediaOut = {
-      coverImage: { src: norm(txt('web-cover'), 'portada'), alt },
+      coverImage: coverOut,
       gallery: galeria,
       videos: videos,
       icons: v('web-iconos') ? this.parseIconos(v('web-iconos').value) : (Array.isArray(baseMedia.icons) ? baseMedia.icons : [])
@@ -3847,7 +3896,7 @@ const Web = {
             <option value="embed" ${videoModo === 'embed' ? 'selected' : ''}>Reproductor integrado (click-to-load)</option>
           </select></div>
         <div class="form-group"><label for="${prefijo}ficha-tags">Etiquetas de la ficha (vacío = heredar)</label>
-          <input type="text" id="${prefijo}ficha-tags" class="form-input" value="${this._esc(tags)}" placeholder="perro, adopcion"></div>
+          <input type="text" id="${prefijo}ficha-tags" class="form-input" value="${this._esc(tags)}" placeholder="adopción, urgente"></div>
       </div>
       <div class="form-group"><label><input type="checkbox" id="${prefijo}ficha-lectura" ${cfg.mostrarLectura !== false ? 'checked' : ''}> Mostrar tiempo de lectura</label></div>
       <p class="web-slug-hint">El orden manda en la ficha y en el prerender; los listados no cargan la ficha. Si no tocas nada se mantiene el comportamiento actual.</p>`;
@@ -6480,7 +6529,7 @@ const Web = {
       </div>
       <div class="form-group"><label for="wg-extracto">Descripción corta</label><textarea id="wg-extracto" class="form-input" rows="2" maxlength="160" data-input="sincronizarDescripcionSeo" placeholder="Resumen corto para listados y buscador">${this._esc(d.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas y en la meta description. Ideal: hasta 160 caracteres.</p></div>
       ${this._editorHtml('wg-contenido', 'Descripción pública *', d.contenido_html, '<p>Historia del grupo, cómo son y qué buscan...</p>', d.css_publicacion)}
-      ${this._portadaBasicaHtml('wg', cover, d.id, 'si está vacía se usa la primera foto disponible de los miembros.', respaldoGrupo, 'la primera foto disponible de los miembros')}
+      ${this._portadaBasicaHtml('wg', cover, d.id, 'si está vacía se usa la primera foto disponible de los miembros.', respaldoGrupo, 'la primera foto disponible de los miembros', { rectangular: true, ratio: true })}
       ${this._avanzadoIntroHtml()}
 
       <details class="detail-collapse"><summary>${Icons.fileText} Media extra (galería, vídeos, iconos)</summary>
@@ -6604,6 +6653,15 @@ const Web = {
       .map(vid => Object.assign({}, vid, { url: norm(vid.url, 'video') })).filter(vid => vid.url);
     const documentos = this.parseDocumentos(v('wg-docs') ? v('wg-docs').value : '')
       .map(doc => Object.assign({}, doc, { url: norm(doc.url, 'documento') })).filter(doc => doc.url);
+    const focoX = v('wg-cover-focus-x');
+    const focoY = v('wg-cover-focus-y');
+    let foco = null;
+    if (focoX && focoY) {
+      const fx = Number(focoX.value); const fy = Number(focoY.value);
+      if (isFinite(fx) && isFinite(fy)) foco = { x: Math.max(0, Math.min(100, Math.round(fx))), y: Math.max(0, Math.min(100, Math.round(fy))) };
+    }
+    const coverOut = { src: norm(txt('wg-cover'), 'portada'), alt };
+    if (foco) coverOut.focus = foco;
     const data = {
       version: txt('wg-version'),
       estado_publicacion: txt('wg-estado') || 'borrador',
@@ -6620,7 +6678,7 @@ const Web = {
       featured: checked('wg-featured'),
       orden: Number(txt('wg-orden')) || 0,
       media: {
-        coverImage: { src: norm(txt('wg-cover'), 'portada'), alt },
+        coverImage: coverOut,
         gallery: galeria,
         videos: videos,
         icons: this.parseIconos(v('wg-iconos') ? v('wg-iconos').value : '')

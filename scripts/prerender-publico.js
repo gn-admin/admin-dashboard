@@ -401,10 +401,26 @@ function construirSalida(publicaciones, base, retiradas, redirects) {
   return { paginas: paginas, sitemap: sitemapXml(urls), robots: robotsTxt(base), indice: indice };
 }
 
-async function json(url) {
-  const res = await fetch(url, { headers: { accept: 'application/json' } });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+async function json(url, intentos = 4) {
+  let ultimo = null;
+  for (let i = 0; i < intentos; i += 1) {
+    try {
+      const res = await fetch(url, { headers: { accept: 'application/json' } });
+      if (!res.ok) {
+        const err = new Error('HTTP ' + res.status);
+        err.status = res.status;
+        if (res.status >= 500 || res.status === 429) { ultimo = err; }
+        else throw err;
+      } else {
+        return await res.json();
+      }
+    } catch (e) {
+      ultimo = e;
+      if (e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429) throw e;
+    }
+    if (i < intentos - 1) await new Promise(r => setTimeout(r, 800 * Math.pow(2, i)));
+  }
+  throw ultimo || new Error('No se pudo leer ' + url);
 }
 
 async function recolectarRetiradas(api) {

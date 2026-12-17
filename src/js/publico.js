@@ -749,10 +749,22 @@ const Publico = {
     return inicio + (inicio && fin ? '–' : '') + fin;
   },
 
+  /** Posición del foco de la portada (`coverImage.focus`) como valor CSS. */
+  _focoPortada(p) {
+    const f = p && p.coverImage && p.coverImage.focus;
+    if (!f || typeof f !== 'object') return '';
+    const x = Number(f.x); const y = Number(f.y);
+    if (!isFinite(x) || !isFinite(y)) return '';
+    const cx = Math.max(0, Math.min(100, Math.round(x)));
+    const cy = Math.max(0, Math.min(100, Math.round(y)));
+    return cx + '% ' + cy + '%';
+  },
+
   _portadaTarjeta(p) {
     return {
       img: this.urlSegura((p.coverImage && p.coverImage.src) || p.image),
-      alt: (p.coverImage && p.coverImage.alt) || p.title || ''
+      alt: (p.coverImage && p.coverImage.alt) || p.title || '',
+      pos: this._focoPortada(p)
     };
   },
 
@@ -771,11 +783,11 @@ const Publico = {
 
   /** Tarjeta de la galería de finales felices: foto cuadrada y nombre; abre la galería al pulsar. */
   _cardFinalFeliz(p) {
-    const { img, alt } = this._portadaTarjeta(p);
+    const { img, alt, pos } = this._portadaTarjeta(p);
     const galeria = this._galeriaFinalFeliz(p);
     const media = img
       ? `<button type="button" class="pub-final-media pub-final-abrir" data-pub-final-galeria="${this.esc(JSON.stringify(galeria))}" aria-label="Ver fotos de ${this.esc(p.title || 'final feliz')}">` +
-        `<img src="${this.esc(img)}" alt="${this.esc(alt)}" loading="lazy">` +
+        `<img src="${this.esc(img)}" alt="${this.esc(alt)}" loading="lazy"${pos ? ` style="object-position:${this.esc(pos)}"` : ''}>` +
         (galeria.length > 1 ? `<span class="pub-final-mas" aria-hidden="true">+${galeria.length - 1}</span>` : '') +
         '</button>'
       : '<div class="pub-final-media"><span>Sin imagen</span></div>';
@@ -787,7 +799,7 @@ const Publico = {
 
   _card(p, opciones) {
     if (p && p.type === 'final_feliz') return this._cardFinalFeliz(p);
-    const { img, alt } = this._portadaTarjeta(p);
+    const { img, alt, pos } = this._portadaTarjeta(p);
     const esGrupo = !!(p && (p.isGroup || p.type === 'animal_grupo'));
     const g = p.group || (esGrupo ? p.animal : null) || {};
     const animal = esGrupo
@@ -805,7 +817,7 @@ const Publico = {
       ? `<span class="pub-tag pub-tag--pasado">Ya celebrado</span>`
       : '';
     const tarjeta = `<a class="pub-card" href="#/publicacion/${encodeURIComponent(p.slug || '')}">
-      <div class="pub-card-media${img ? '' : ' pub-card-media--vacia'}">${img ? `<img src="${this.esc(img)}" alt="${this.esc(alt)}" loading="lazy">` : '<span>Sin imagen</span>'}</div>
+      <div class="pub-card-media${img ? '' : ' pub-card-media--vacia'}">${img ? `<img src="${this.esc(img)}" alt="${this.esc(alt)}" loading="lazy"${pos ? ` style="object-position:${this.esc(pos)}"` : ''}>` : '<span>Sin imagen</span>'}</div>
       <div class="pub-card-body">
         ${urgente}${celebrado}${p.category ? `<span class="pub-tag">${this.esc(p.category)}</span>` : ''}
         ${meta ? `<p class="pub-card-meta">${this.esc(meta)}</p>` : ''}
@@ -916,6 +928,7 @@ const Publico = {
 
     const img = this.urlSegura((p.coverImage && p.coverImage.src) || p.image);
     const alt = (p.coverImage && p.coverImage.alt) || p.title || '';
+    const imgPos = this._focoPortada(p);
     const estado = p.status ? `<span class="pub-tag pub-tag--estado">${this.esc(this.estadoTexto(p.status))}</span>` : '';
     const urgente = p.urgent ? `<span class="pub-tag pub-tag--urgente">Urgente</span>` : '';
     const ctaObj = (ctaFuente && this.urlSegura(ctaFuente.url)) ? ctaFuente : null;
@@ -1017,7 +1030,7 @@ const Publico = {
             ${metaLinea ? `<div class="pub-meta">${metaLinea}</div>` : ''}
             ${acciones}
           </div>
-          ${img ? `<div class="pub-ficha-media"><img src="${this.esc(img)}" alt="${this.esc(alt)}" fetchpriority="high"></div>` : ''}
+          ${img ? `<div class="pub-ficha-media"><img src="${this.esc(img)}" alt="${this.esc(alt)}" fetchpriority="high"${imgPos ? ` style="object-position:${this.esc(imgPos)}"` : ''}></div>` : ''}
         </header>
         ${cuerpo.join('\n')}
         ${ctaFinal}
