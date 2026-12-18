@@ -932,8 +932,14 @@ const Publico = {
     const estado = p.status ? `<span class="pub-tag pub-tag--estado">${this.esc(this.estadoTexto(p.status))}</span>` : '';
     const urgente = p.urgent ? `<span class="pub-tag pub-tag--urgente">Urgente</span>` : '';
     const ctaObj = (ctaFuente && this.urlSegura(ctaFuente.url)) ? ctaFuente : null;
+    const ctaUrl = ctaObj ? this.urlSegura(ctaObj.url) : '';
+    // Los enlaces externos (prensa, formularios, webs de terceros) se abren en
+    // una pestaña nueva; los internos o anclas siguen en la misma.
+    const ctaAtributos = /^https?:\/\//i.test(ctaUrl)
+      ? ' target="_blank" rel="noopener noreferrer"'
+      : ' rel="noopener"';
     const cta = (b.cta && ctaObj)
-      ? `<a class="pub-btn" href="${this.esc(this.urlSegura(ctaObj.url))}" rel="noopener">${this.esc(ctaObj.label || 'Ver más')}</a>`
+      ? `<a class="pub-btn" href="${this.esc(ctaUrl)}"${ctaAtributos}>${this.esc(ctaObj.label || 'Ver más')}</a>`
       : '';
     const etiquetas = (b.etiquetas && tags.length) ? tags.filter(Boolean).map(t => `<span class="pub-chip">${this.esc(t)}</span>`).join('') : '';
     const hechos = (b.datos && icons.length) ? icons.filter(i => i && (i.label || i.value)).map(i => {
