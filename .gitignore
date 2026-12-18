@@ -101,6 +101,9 @@ scripts/*
 # Gate de contrato (solo lectura): lo usa CI y debe versionarse.
 !scripts/contract-smoke.mjs
 !tests/contract-smoke.test.js
+# Diagnóstico de columnas aditivas: solo lectura, lo usa el runbook y CI.
+!scripts/diagnostico-columnas.gs
+!tests/diagnostico-pestanas.test.js
 
 !tests/cartel-lote.test.js
 !tests/carteles-sin-limite.test.js
