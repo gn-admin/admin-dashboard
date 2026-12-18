@@ -4,6 +4,20 @@
 > Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-18 — Revisión y despliegue de la interfaz de eventos de voluntariado
+
+- **Revisión:** el listado, la ficha y el formulario de eventos de voluntariado ya no muestran restos de publicación web. Los eventos retirados solo permiten «Ver»; «Duplicar» y «Eliminar» quedan en «Más». El formulario envía solo los campos editables y el backend conserva el resto. Acciones renombradas sin sufijo «Web» (`abrirEventoVoluntariado`, `duplicarEventoVoluntariado`, `saveEventoVoluntariado`) y `CACHE_NAME` **v981**.
+- **Pruebas:** **365/365** pruebas versionadas en verde; pruebas dirigidas de eventos, frontend, reabrir, diseño, backups y push en verde.
+- **Despliegue:** commit `b9e2d95` en `main`; workflow Deploy terminado en verde. Producción sirve `gn-encuestas-v981`, `dashboard.js` y `web.js` con las acciones nuevas y sin los nombres antiguos ni textos de publicación web.
+- **Verificado en producción (Playwright, admin, solo lectura):** login, listado de eventos (1 fila), acciones principales y menú «Más» con clic real, alta y edición del formulario sin guardar, ficha con pestañas, textos internos correctos y sin errores de JavaScript/consola.
+
+## 2026-12-18 — Backup movido a la carpeta nueva compartida
+
+- **Acceso:** la carpeta nueva de backups (`Gestor Nebak_Copias Seguridad`) ya es accesible para la cuenta que ejecuta Apps Script (`nebakadopciones@gmail.com`): comprobado por Drive API con permiso para añadir archivos y sin contenido inicial.
+- **Configuración:** `.env` y `apps-script/Config.gs` apuntan `BACKUP_DRIVE_FOLDER_ID` a la carpeta nueva; solo cambia esa línea y `BACKUP_BBDD_FOLDER_ID` se mantiene.
+- **Despliegue:** backend Apps Script actualizado con `clasp` y publicado como versión **322** en la implementación activa. El endpoint `backups` responde `success` y lista la carpeta nueva.
+- **Verificación:** backup real `backup-bbdd-2026-12-18_18-06-44.zip`, 41.695.908 bytes (39,76 MB), 3 partes, 28 hojas, 348 archivos y 500 carpetas. En la carpeta nueva están el manifiesto y las 3 partes; la carpeta anterior conserva sus 12 archivos sin cambios. Sin archivos versionados modificados.
+
 ## 2026-12-18 — Informe Irun: diferencia 63/62 explicada y copias de seguridad completas
 
 - **Causa 63 vs 62:** la web municipal publica 63 fichas y todas cruzan con el gestor; el gestor tiene 80 animales del Ayuntamiento (62 disponibles, 1 en_adopcion, 9 adoptado, 8 baja). La ficha que explica la diferencia es MAX (Ref. 17961), en estado `en_adopcion`, que sigue publicada en la web. El KPI del gestor solo cuenta disponibles.
