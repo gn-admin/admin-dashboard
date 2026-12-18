@@ -1609,6 +1609,13 @@ const Web = {
           ${retiradas ? pill('retirado', retiradas, 'retiradas') : ''}`;
   },
 
+  /** Item de prueba/QA (títulos, slugs o ids tipo «ZZ TEST ...» o «E2E ...»). */
+  _esItemSaludPrueba(it) {
+    if (!it) return false;
+    const re = /(?:^|[^a-z0-9])(zz[\s_-]*(?:test|qa)|e2e)(?=$|[^a-z0-9])/;
+    return [it.titulo, it.slug, it.id].some(v => re.test(this._normalizarTexto(v || '')));
+  },
+
   /** Salud del contenido: chequeos que no se ven en la tabla, con acceso a la ficha. */
   _saludHtml() {
     const s = this.resumen && this.resumen.salud;
@@ -1619,12 +1626,18 @@ const Web = {
       ['sin_portada', 'Sin portada', 'No se pueden publicar hasta añadir una imagen.'],
       ['borradores_antiguos', 'Borradores parados', 'Sin tocar desde hace más de 60 días.']
     ];
-    const total = defs.reduce((n, d) => n + (Number((s[d[0]] || {}).total) || 0), 0);
+    const datos = clave => {
+      const check = s[clave] || {};
+      const crudos = Array.isArray(check.items) ? check.items : [];
+      const items = crudos.filter(it => !this._esItemSaludPrueba(it));
+      const ocultos = crudos.length - items.length;
+      const n = Math.max(0, (Number(check.total) || 0) - ocultos);
+      return { items, n };
+    };
+    const total = defs.reduce((n, d) => n + datos(d[0]).n, 0);
     const bloques = defs.map(d => {
-      const check = s[d[0]] || {};
-      const n = Number(check.total) || 0;
+      const { items, n } = datos(d[0]);
       if (!n) return '';
-      const items = check.items || [];
       const lista = items.map(it => {
         const titulo = this._esc(it.titulo || it.slug || 'Sin título');
         const slug = it.slug ? ` <code>${this._esc(it.slug)}</code>` : '';
@@ -1897,12 +1910,14 @@ const Web = {
     return 'hace ' + Math.round(h / 24) + ' d';
   },
 
-  /** Texto comparable: minúsculas y sin tildes («adopcion» encuentra «Adopción»). */
+  /** Texto comparable: minúsculas, sin tildes y con espacios colapsados («adopcion» encuentra «Adopción»). */
   _normalizarTexto(valor) {
     return String(valor == null ? '' : valor)
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   },
 
   /** Orden del listado visible, con la misma clave que `nombreClave` del backend:
@@ -3113,10 +3128,10 @@ const Web = {
 
   /** Lista de candidatos del selector (solo animales sin publicación). */
   _pickerLista() {
-    const q = String(this._pickerQ || '').toLowerCase();
+    const q = this._normalizarTexto(this._pickerQ || '');
     const libres = this.animalesSinPublicacion(this._fuenteCandidatos()).filter(a => {
       if (!q) return true;
-      return ((a.nombre || '') + ' ' + (a.especie || '') + ' ' + (a.raza || '')).toLowerCase().includes(q);
+      return this._normalizarTexto((a.nombre || '') + ' ' + (a.especie || '') + ' ' + (a.raza || '')).includes(q);
     });
     if (!libres.length) {
       if (q) return `<p class="web-picker-vacio">Ningún animal sin publicar coincide con la búsqueda.</p>`;

@@ -513,6 +513,7 @@ const Dashboard = {
       web: () => (typeof Web !== 'undefined' ? Web.render(el) : Promise.resolve()),
       herramientas: () => this.renderHerramientas(el),
       irun: () => this.renderIrun(el),
+      backups: () => this.renderBackups(el),
     };
     el.innerHTML = this._pageSkeleton(page);
     el.setAttribute('aria-busy', 'true');
@@ -4433,6 +4434,7 @@ const Dashboard = {
       { page: 'apadrinamientos', title: 'Apadrinamientos', desc: 'Padrinos, pagos e histórico de apadrinamientos.', icon: Icons.paw },
       { page: 'socios', title: 'Socios', desc: 'Solicitudes, socios activos e histórico.', icon: Icons.users },
       { page: 'reportes', title: 'Reportes y actividad', desc: 'Informes, recordatorios y registro de actividad.', icon: Icons.barChart },
+      { page: 'backups', title: 'Copias de seguridad', desc: 'ZIP generados de toda la carpeta BBDD y su descarga.', icon: Icons.database || Icons.fileText },
       { page: 'donaciones', title: 'Donaciones', desc: 'Registro y seguimiento de donaciones.', icon: Icons.trendingUp },
       { page: 'almacen', title: 'Almacén', desc: 'Inventario y material del refugio.', icon: Icons.box }
     ];
@@ -5950,7 +5952,25 @@ const Dashboard = {
     ];
     return defs.filter(d => d.ok).map(d => {
       const lista = (this.responses && this.responses[d.surveyId]) || [];
-      const count = lista.filter(r => { if (!r) return false; const e = this.getEstado(r.id, d.surveyId); return e !== 'descartada' && e !== 'finalizada' && this._esHoy(r.fecha_creacion); }).length;
+      const esVoluntariado = d.surveyId === 'voluntariado-solicitud';
+      const abierta = r => {
+        if (!r) return false;
+        const e = this.getEstado(r.id, d.surveyId);
+        if (esVoluntariado) return this._voluntarioSolicitudAbierta(e);
+        return e !== 'descartada' && e !== 'finalizada' && e !== 'aprobada';
+      };
+      const abiertas = lista.filter(abierta);
+      let count = abiertas.filter(r => this._esHoy(r.fecha_creacion)).length;
+      if (esVoluntariado) {
+        // Las altas manuales en SOLICITUD también son solicitudes pendientes.
+        // Se excluyen las que ya tienen su respuesta del formulario para no
+        // contarlas dos veces, igual que en Voluntariado · Solicitudes.
+        const paraDedupe = lista.filter(r => r && this.getEstado(r.id, d.surveyId) !== 'descartada');
+        const manuales = (this.voluntarios || []).filter(v => v && String(v.estado || '').toUpperCase() === 'SOLICITUD'
+          && this._esHoy(v.fecha_solicitud || v.fecha_creacion)
+          && !paraDedupe.some(r => this._voluntarioCoincideRespuesta(v, r)));
+        count += manuales.length;
+      }
       return { ...d, count };
     }).filter(d => d.count > 0);
   },
@@ -6855,11 +6875,11 @@ const Dashboard = {
     // Orden real por fecha de la solicitud: el formato 2026/11/27 09:40 AM no
     // lo entiende Date.parse, asi que se compara el timestamp ya normalizado.
     let r = (this._historicos || []).slice().sort((a, b) => this._fechaHistoricosTs(b.fecha_creacion) - this._fechaHistoricosTs(a.fecha_creacion));
-    const s = String(filtros.texto || '').toLowerCase().trim();
+    const s = this._normCampo(filtros.texto || '');
     if (s) {
       r = r.filter(x => {
         const encuesta = (x._surveyShort || '') + ' ' + (x._surveyId || '');
-        return (this._nombreCompleto(x) + ' ' + (x.email || '') + ' ' + encuesta).toLowerCase().includes(s);
+        return this._normCampo(this._nombreCompleto(x) + ' ' + (x.email || '') + ' ' + encuesta).includes(s);
       });
     }
     if (filtros.surveyId) r = r.filter(x => x._surveyId === filtros.surveyId);
@@ -7057,14 +7077,14 @@ const Dashboard = {
   },
 
   filterEncuesta(container, surveyId) {
-    const s = container?.querySelector('.search-box input')?.value?.toLowerCase() || '';
+    const s = this._normCampo(container?.querySelector('.search-box input')?.value || '');
     const st = container?.querySelector('.filter-row select')?.value || '';
     const c = document.getElementById('response-list-'+surveyId);
     if (!c) return;
     let r = this._sortEncuestas((this.responses[surveyId]||[])
       .filter(x=>!this.checkBlacklist(x.nombre,x.email))
       .filter(x=>{const e=this.getEstado(x.id,surveyId);return e!=='descartada'&&e!=='finalizada';}));
-    if (s) r = r.filter(x=>((x.nombre||'')+' '+(x.apellidos||'')+' '+(x.email||'')).toLowerCase().includes(s));
+    if (s) r = r.filter(x=>this._normCampo((x.nombre||'')+' '+(x.apellidos||'')+' '+(x.email||'')).includes(s));
     if (st) r = r.filter(x=>this.getEstado(x.id, surveyId)===st);
     this._visiblesEncuesta = this._visiblesEncuesta || {};
     this._visiblesEncuesta[surveyId] = r.map(x => String(x.id));
@@ -11502,6 +11522,7 @@ const Dashboard = {
       'Perdido',
       'Robado',
       'Devuelto al ayuntamiento/origen',
+      'Adopción Ayuntamiento',
       'Trasladado a otra sede',
       'Duplicado/error de alta',
       'Otro'
@@ -11869,7 +11890,8 @@ const Dashboard = {
       this.showSnackbar('No tienes permiso para cambiar animales', 'warning'); return;
     }
     const hoy = this._hoyInput();
-    const motivos = this._motivosBajaAnimal().map(m => `<option value="${this._esc(m)}">${this._esc(m)}</option>`).join('');
+    const motivoInicial = origen === 'irun' ? 'Adopción Ayuntamiento' : '';
+    const motivos = this._motivosBajaAnimal().map(m => `<option value="${this._esc(m)}"${m === motivoInicial ? ' selected' : ''}>${this._esc(m)}</option>`).join('');
     this.showFormModal('Dar de baja · ' + (a.nombre || ''), `
       <form data-submit="guardarBajaAnimal" data-sarg0="${this._esc(id)}" data-sarg1="${origen === 'irun' ? 'irun' : ''}">
         <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>El animal sale de la gestión activa, pero <b>no se borra</b>: conserva su ficha y su historial. Si estaba publicado, su publicación web se retira.</span></div>
@@ -13544,9 +13566,9 @@ const Dashboard = {
   _cartelRecrearListaHtml() {
     const st = this._cartelesRecrearState;
     if (!st) return '';
-    const filtro = String(st.filtro || '').toLowerCase().trim();
+    const filtro = this._normCampo(st.filtro || '');
     const visibles = filtro
-      ? st.lista.filter(a => String(a.nombre || '').toLowerCase().includes(filtro) || String(a.referencia || '').toLowerCase().includes(filtro))
+      ? st.lista.filter(a => this._normCampo(a.nombre || '').includes(filtro) || this._normCampo(a.referencia || '').includes(filtro))
       : st.lista;
     if (!visibles.length) return '<p class="form-hint">Sin resultados.</p>';
     return visibles.map(a => `<label class="cartel-recrear-item">
@@ -16121,7 +16143,7 @@ const Dashboard = {
   },
 
   _normBusqueda(s) {
-    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return this._normCampo(s);
   },
 
   _cuestionariosAdopcionHtml(q) {
@@ -20369,13 +20391,13 @@ const Dashboard = {
     this.renderSocios(this._sociosEl(), undefined);
   },
   filterSocios(input) {
-    const q = String(input?.value || '').toLowerCase().trim();
+    const q = this._normCampo(input?.value || '');
     this._currentSocioSearch = q;
     const cont = this._sociosEl()?.querySelector('.page-list-container');
     if (!cont) return;
     let visibles = 0;
     const filas = cont.querySelectorAll('.data-table tbody tr[data-action="viewSocio"]');
-    filas.forEach(tr => { const ok = !q || (tr.textContent || '').toLowerCase().includes(q); tr.style.display = ok ? '' : 'none'; if (ok) visibles++; });
+    filas.forEach(tr => { const ok = !q || this._normCampo(tr.textContent || '').includes(q); tr.style.display = ok ? '' : 'none'; if (ok) visibles++; });
     const vacio = cont.querySelector('[data-role="socios-no-results"]');
     if (vacio) vacio.style.display = (q && visibles === 0 && filas.length) ? '' : 'none';
     const count = cont.querySelector('.response-count');
@@ -20465,6 +20487,7 @@ const Dashboard = {
       else { const res = await API.createSocio(data); if (res?.data) this.socios.push(res.data); }
     } catch (err) { this._snackErr(err, 'No se pudo guardar: ' + this._errMsg(err)); finGuardar(); return; }
     finGuardar();
+    this._scheduleTopbarAlerts();
     this.cancelForm(this._sociosPageId());
     if (isEdit) this.viewSocio(id); else this.renderSocios(this._sociosEl(), grupo || this._sociosGrupo || null);
     this.showSnackbar(isEdit ? 'Socio actualizado' : 'Socio creado', 'success');
@@ -20578,6 +20601,7 @@ const Dashboard = {
     if (estado === 'RECHAZADO') data.fecha_baja = data.fecha_baja || s.fecha_baja || hoy;
     try { await API.updateSocio(id, data); } catch (err) { this._snackErr(err, 'No se pudo actualizar el estado'); return; }
     Object.assign(s, data);
+    this._scheduleTopbarAlerts();
     this.viewSocio(id);
   },
 
@@ -20596,6 +20620,7 @@ const Dashboard = {
       try { const res = await API.deleteSocio(id); this._assertDeleted(res, 'El socio'); }
       catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
       this.socios = this.socios.filter(s => s.id !== id);
+      this._scheduleTopbarAlerts();
       this._hideDetail(this._sociosPageId());
       this.renderSocios(this._sociosEl(), undefined);
       this.showSnackbar('Socio eliminado', 'success');
@@ -21120,7 +21145,7 @@ const Dashboard = {
   },
 
   filterVoluntarios(input) {
-    const q = String(input && input.value || '').toLowerCase().trim();
+    const q = this._normCampo(input && input.value || '');
     this._currentVoluntarioSearch = q;
     const page = this._voluntariosEl();
     const cont = page && page.querySelector('.page-list-container');
@@ -21129,7 +21154,7 @@ const Dashboard = {
     const filas = cont.querySelectorAll('.data-table tbody tr[data-vol-row], .data-table tbody tr[data-action="viewVoluntario"]');
     filas.forEach(tr => {
       const texto = tr.dataset.volSearch !== undefined ? tr.dataset.volSearch : (tr.textContent || '');
-      const ok = !q || String(texto).toLowerCase().includes(q);
+      const ok = !q || this._normCampo(texto).includes(q);
       tr.style.display = ok ? '' : 'none';
       if (ok) visibles++;
     });
@@ -21340,6 +21365,7 @@ const Dashboard = {
       return;
     }
     finGuardar();
+    this._scheduleTopbarAlerts();
     this.cancelForm(this._voluntariosPageId());
     if (isEdit) this.viewVoluntario(id);
     else this.renderVoluntarios(this._voluntariosEl());
@@ -21780,6 +21806,7 @@ const Dashboard = {
       this._voluntarioEventosLista = [];
       this._voluntarioEventosError = (err && err.message) || 'No se pudieron cargar los eventos';
     }
+    this._scheduleTopbarAlerts();
     return this._voluntarioEventosLista;
   },
 
@@ -21837,7 +21864,7 @@ const Dashboard = {
 
   _voluntarioEventosFiltrar(eventos, filtro, q) {
     const f = String(filtro || 'all');
-    const term = String(q || '').toLowerCase().trim();
+    const term = this._normCampo(q || '');
     let visibles = (Array.isArray(eventos) ? eventos : []).filter(Boolean).slice();
     if (f === 'abiertos') visibles = visibles.filter(ev => this._voluntarioEventoPuedeInscribir(ev));
     else if (f === 'proximos') visibles = visibles.filter(ev => !this._voluntarioEventoEsRetirado(ev) && ev.proximo);
@@ -21845,7 +21872,7 @@ const Dashboard = {
     else if (f === 'cerrados') visibles = visibles.filter(ev => !this._voluntarioEventoEsRetirado(ev) && this._voluntarioEventoEsCerrado(ev));
     else if (f === 'retirados') visibles = visibles.filter(ev => this._voluntarioEventoEsRetirado(ev));
     if (term) {
-      visibles = visibles.filter(ev => [ev.titulo, ev.categoria, (ev.evento && (ev.evento.location || {}).name), this._voluntarioEventoFecha(ev)].join(' ').toLowerCase().includes(term));
+      visibles = visibles.filter(ev => this._normCampo([ev.titulo, ev.categoria, (ev.evento && (ev.evento.location || {}).name), this._voluntarioEventoFecha(ev)].join(' ')).includes(term));
     }
     return visibles;
   },
@@ -22333,6 +22360,7 @@ const Dashboard = {
     this._voluntarioEventosLista = null;
     this.cancelForm(this._voluntariosPageId());
     await this.viewVoluntario(volId);
+    this._cargarVoluntarioEventos(true).catch(() => {});
     this.showSnackbar(ids.length === 1 ? 'Asignado al evento' : 'Asignado a ' + ids.length + ' eventos', 'success');
   },
 
@@ -22610,6 +22638,7 @@ const Dashboard = {
       const nuevas = Number(d.creadas || 0);
       const repetidas = Number(d.duplicadas || 0);
       this._voluntarioEventosLista = null;
+      this._cargarVoluntarioEventos(true).catch(() => {});
       return { texto: nuevas ? ' Preinscrito en ' + nuevas + ' evento(s).' : (repetidas ? ' Ya estaba preinscrito en el evento.' : ''), warning: false };
     } catch (err) {
       return { texto: ' No se pudo preinscribir en los eventos: ' + this._errMsg(err), warning: true };
@@ -22705,6 +22734,7 @@ const Dashboard = {
     const d = (res && res.data) || {};
     const v = this._byId(this.voluntarios, id);
     if (v) Object.assign(v, { estado: d.estado || 'PENDIENTE_CURSO', dni_nie: data.dni_nie, seccion_asignada: data.seccion_asignada, area_actividad: data.area_actividad, token_expira_en: d.token_expira_en || '', token_alta: v.token_alta || 'activo', fase_enlace: 'curso' });
+    this._scheduleTopbarAlerts();
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
     const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '');
     this.cancelForm(this._voluntariosPageId());
@@ -22920,6 +22950,7 @@ const Dashboard = {
       this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
     }
+    this._scheduleTopbarAlerts();
     const aviso = this._voluntarioResultadoEnvio(d, r.email || '');
     const extra = await this._voluntarioPreinscribirEventos(d.id, eventosSel);
     const mensaje = this._voluntarioAvisoAprobacion(aviso, extra);
@@ -22934,6 +22965,7 @@ const Dashboard = {
     const ok = await this.setEstado(responseId, 'descartada', surveyId);
     if (!ok) { this.showSnackbar('No se pudo descartar la solicitud', 'error'); return; }
     await this.renderVoluntarios(this._voluntariosEl());
+    this._scheduleTopbarAlerts();
     this.showSnackbar('Solicitud descartada', 'success');
   },
 
@@ -23846,6 +23878,7 @@ const Dashboard = {
     finGuardar();
     const v = this._byId(this.voluntarios, id);
     if (v) Object.assign(v, { estado: 'RECHAZADO', token_alta: '', token_expira_en: '' });
+    this._scheduleTopbarAlerts();
     this._ultimoEnlaceVoluntario = null;
     this.cancelForm(this._voluntariosPageId());
     this.viewVoluntario(id);
@@ -23873,6 +23906,7 @@ const Dashboard = {
     finGuardar();
     const v = this._byId(this.voluntarios, id);
     if (v) Object.assign(v, { estado: 'BAJA', fecha_baja: new Date().toISOString(), token_alta: '', token_expira_en: '' });
+    this._scheduleTopbarAlerts();
     this._ultimoEnlaceVoluntario = null;
     this.cancelForm(this._voluntariosPageId());
     this.viewVoluntario(id);
@@ -23941,6 +23975,7 @@ const Dashboard = {
       try { const res = await API.deleteVoluntario(id); this._assertDeleted(res, 'El voluntario'); }
       catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
       this.voluntarios = (this.voluntarios || []).filter(v => String(v.id) !== String(id));
+      this._scheduleTopbarAlerts();
       this._ultimoEnlaceVoluntario = null;
       this._hideDetail(this._voluntariosPageId());
       this.renderVoluntarios(this._voluntariosEl());

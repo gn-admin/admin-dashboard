@@ -1,7 +1,7 @@
 /**
  * Cartel de adopción (Ayuntamiento de Irun).
  *
- * Carga `apps-script/CartelConfig.gs` y `apps-script/Cartel.gs` reales en un
+ * Carga `apps-script/Irun.gs` real (cartel y su configuración) en un
  * contexto aislado y ejercita la lógica pura y el renderizado con Drive y
  * Slides simulados: nombre de archivo, casillas visibles y recolocadas, icono
  * del tipo, foto con recorte, sustitución del PDF existente y rechazo de todo
@@ -18,7 +18,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const RAIZ = path.join(__dirname, '..');
-const FICHEROS = ['CartelConfig.gs', 'Cartel.gs'].map(f => path.join(RAIZ, 'apps-script', f));
+const FICHEROS = ['Irun.gs'].map(f => path.join(RAIZ, 'apps-script', f));
 if (!FICHEROS.every(f => fs.existsSync(f))) {
   const { test } = require('node:test');
   test('backend del cartel no disponible (omitido)', { skip: true }, () => {});

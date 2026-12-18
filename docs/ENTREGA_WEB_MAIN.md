@@ -2,7 +2,8 @@
 
 > **Fase B / P6.** Documento de handoff para el equipo que mantiene la web pública.
 > **Regla:** desde este repositorio **no se modifica** `C:\Users\JonEg\Documents\proyectos\main`. Este documento describe lo que `main` debe consumir y cómo comprobarlo.
-> **Fecha:** 2026-12-17. **Canal:** backend de Apps Script ya desplegado (QA de publicaciones del 16/12/2026 sobre la versión 290).
+> **Fecha:** 2026-12-18. **Canal:** backend de Apps Script ya desplegado (QA de publicaciones del 16/12/2026 sobre la versión 290; backend consolidado en 9 módulos el 18/12/2026).
+> **Estado en `main` (2026-12-18):** `bf9acaf` (`feat: Historias por categorías y nueva categoría Prensa`). Producción sirve `/historias/` (Eventos, Recuerdos, Finales felices, Otras historias y Prensa), subpáginas `/historias/<categoría>/` y fichas canónicas `/publicaciones/<slug>.html` y `/post/?slug=...`. El menú superior solo tiene «Historias» (sin desplegable).
 
 ## 1. Qué tiene que hacer `main`
 
@@ -16,13 +17,13 @@
 
 | `type` | Ruta pública | Ficha/detalle | Sitemap | Notas |
 |---|---|---:|---:|---|
-| `animal` | `/animales/<slug>` | Sí | Sí | Ficha individual. Puede quedar superada por su grupo. |
+| `animal` | `/animales/<slug>` (canónica en producción: `/publicaciones/<slug>.html`) | Sí | Sí | Ficha individual. Puede quedar superada por su grupo. |
 | `animal_grupo` | `/animales/<slug>` | Sí | Sí | Si el grupo está publicado, la ficha individual responde 301 al grupo. |
-| `evento` | `/eventos/<slug>` | Sí | Sí | Evento con fechas, sesiones, ubicación y cierre. |
-| `recuerdo` | `/historias/<slug>` | Sí | Sí | Mantiene la ruta histórica `/historias/`. |
-| `final_feliz` | — | **No** | **No** | Solo galería. Sin `slug`, `url`, `canonical` ni SEO. |
+| `evento` | Listado `/historias/eventos/`; ficha `/publicaciones/<slug>.html` o `/post/?slug=...` | Sí | Sí | Evento con fechas, sesiones, ubicación y cierre. |
+| `recuerdo` | Listado `/historias/recuerdos/`; ficha `/publicaciones/<slug>.html` o `/post/?slug=...` | Sí | Sí | Mantiene la ruta histórica `/historias/`. |
+| `final_feliz` | Galería `/historias/finales-felices/` | **No** | **No** | Solo galería. Sin `slug`, `url`, `canonical` ni SEO. |
 | `voluntario_evento` | — | No | No | Interno/privado. No debe pedirse desde la web pública. |
-| `historia` | `/historias/<slug>` | Sí | Sí | **Legado**: se trata como `recuerdo`. Solo lectura; no crear nuevas. |
+| `historia` | `/historias/<slug>` (legado) | Sí | Sí | **Legado**: se trata como `recuerdo`. Solo lectura; no crear nuevas. |
 
 **Estados de publicación:** `borrador`, `privado`, `publicado`, `oculto`, `retirado`.
 
@@ -100,14 +101,15 @@ Campos base de una publicación publicada:
 ## 5. Checklist de aceptación en `main`
 
 - [ ] Confirmar que el render usa `type` explícito y **no** infiere por título/categoría/ruta.
-- [ ] Eventos: listado y ficha `/eventos/<slug>` con fechas, ubicación y sesiones.
-- [ ] Recuerdos: listado y ficha `/historias/<slug>`.
-- [ ] Finales felices: solo galería; sin enlace a ficha, sin `publicacion?slug=` y fuera del sitemap.
+- [x] Eventos: listado y ficha (verificado `/historias/eventos/` y fichas `/publicaciones/<slug>.html`).
+- [x] Recuerdos: listado y ficha (verificado `/historias/recuerdos/` y fichas canónicas).
+- [ ] Finales felices: solo galería; sin enlace a ficha, sin `publicacion?slug=` y fuera del sitemap (galería `/historias/finales-felices/` desplegada; falta confirmar el flujo completo).
 - [ ] Animales y grupos: sin cambios; un enlace individual superado por grupo responde 301 al grupo.
 - [ ] Retirados: 410 lógico o página `noindex`; nunca en sitemap ni listados.
 - [ ] Sitemap, robots y redirects generados desde el canal.
 - [ ] Sin regresiones en animales, acogidas y voluntariado.
 - [ ] Evidencia registrada (capturas o logs, fecha y commit de `main`).
+- [ ] Menú superior con acceso a las categorías (hoy solo muestra «Historias» sin desplegable).
 
 ## 6. Comprobaciones de solo lectura
 

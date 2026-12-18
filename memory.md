@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-18 — Copias de seguridad: ZIP de BBDD y descarga autenticada
+
+- **Pantalla Herramientas → Copias de seguridad (solo admin):** lista los ZIP de la carpeta de copias con fecha/hora y tamaño, botón «Generar backup» que añade el nuevo elemento y botón «Descargar» que pide el ZIP al backend con token (sin enlace directo a Drive).
+- **Backend:** `Mantenimiento.gs` genera el ZIP con toda la carpeta BBDD y exporta hojas externas, lista los ZIP y sirve la descarga solo admin; `SyncComun.gs` restringe `backups` y `backup-descargar` a admin y permite `backup-generar`; `Code.gs` añade las rutas y el control de admin.
+- **Comprobado:** `npm test` **533 tests (531 pasan, 2 omitidas, 0 fallan)**; `npm run auditar:local` **117 vistas / 5 roles / 0 avisos**; Playwright local de la pantalla en escritorio (1440×900) y móvil (390×844) con API simulada: listado, nuevo elemento y URL de descarga correcta, 0 fallos. `CACHE_NAME` **v975**. Sin datos reales ni escrituras.
+- **Pendiente manual:** subir `Code.gs`, `Mantenimiento.gs` y `SyncComun.gs` a Apps Script y crear nueva versión del Web App; no sobrescribir el `Config.gs` real.
+
 ## 2026-12-18 — Formularios y modales de acogidas, adopciones, apadrinamientos, donaciones y almacén
 
 - **Revisión visual:** formularios y modales de las cinco secciones con datos de ejemplo en 1440×900, 820×1180 y 390×844, midiendo desbordes, controles pequeños, pie sticky y solapes del aviso (toast).
@@ -13,12 +20,71 @@
   - Textos: tildes y signos en formularios y modales de familia acogedora, prueba, entrega, seguimiento, contrato de adopción, contrato de acogida, apadrinamiento, donaciones, almacén y correo del contrato; «Revisión» se muestra con tilde sin cambiar el valor guardado `Revision`; se abrevia el placeholder del buscador de animal en móvil.
 - **Comprobado:** 41 formularios/modales en 3 anchos con Playwright local (123 comprobaciones), sin desbordes, sin pie oculto y sin toast sobre controles; `npm test` **523 tests (521 pasan, 2 omitidas, 0 fallan)**; `npm run auditar:local` 114 vistas / 5 roles / 0 avisos. `CACHE_NAME` **v972** en `main` (`src/sw.js` y `tests/push-panel.test.js`); la campana pendiente tendrá que usar v973 al publicarse.
 
-## 2026-12-18 — Revisión UI/UX (móvil, tablet y escritorio)
+## 2026-12-18 — Irun: botón a la web municipal, orden de secciones y ajustes de menú
 
-- **Ronda 1 (`237d92a`, v970):** frescura de Avisos push en móvil, tarjetas 2×2 en tablet, plurales y botón «Cerrar» en la búsqueda.
-- **Ronda 2:** revisión visual de acogidas, adopciones, apadrinamientos, donaciones, almacén, reportes, Irun, herramientas y fichas de acogida/adopción; plurales, textos de tarjetas, enlaces táctiles de 24 px, KPIs de Irun en tablet y memoria anual/PDF.
-- **Ronda 3:** botón «Ver web municipal» junto a «Revisar ahora», «Referencias a revisar» antes de los listados, orden de Herramientas y menú móvil sin separadores redundantes; en escritorio el hub «Herramientas» queda oculto en la sección lateral.
-- **Comprobado:** `npm test` **523 tests (521 pasan, 2 omitidas, 0 fallan)**; `npm run auditar:local` 114 vistas / 5 roles / 0 avisos; revisión visual con datos de ejemplo en 1440/820/390 sin desbordes. `CACHE_NAME` **v971** en `main` (commit `bd60a76` + ajuste de caché).
+- **Informe Ayuntamiento Irun:** botón «Ver web municipal» junto a «Revisar ahora» que abre en pestaña nueva `https://www.irun.org/es/policia-local-y-convivencia/proteccion-animal/adopcion-animales`; «Referencias a revisar» pasa antes que «En la web y no en el gestor» y «En el gestor y fuera de la web» (también en los KPIs).
+- **Menú Herramientas:** orden en la sección lateral y en la pantalla Herramientas: Informe Ayuntamiento Irun, Lista Negra, Avisos push, Reportes y actividad, Apadrinamientos, Socios, Donaciones y Almacén. En escritorio el enlace «Herramientas» queda oculto dentro de la sección (solo se muestra el icono en el rail colapsado); en móvil «Más» se quitan los separadores «Voluntariado» y «Herramientas».
+- **Comprobado:** `tests/irun-informe-ui.test.js`, `tests/push-panel.test.js` y `tests/voluntarios-navegacion.test.js` en verde; comprobación con Playwright: enlace oculto en escritorio, orden correcto y menú móvil sin esos separadores; capturas de Irun en 1440 y 390 sin desbordes. `npm test` **523 tests (521 pasan, 2 omitidas, 0 fallan)**; `npm run auditar:local` 114 vistas / 5 roles / 0 avisos. `CACHE_NAME` **v971** desplegado en `main` (commits `bd60a76` y `c169dec`).
+
+## 2026-12-18 — Revisión UI/UX ampliada: acogidas, adopciones, apadrinamientos, donaciones, almacén, reportes, Irun y herramientas
+
+- **Revisión visual:** 17 rutas y las fichas de acogida y adopción con datos de ejemplo en 1440×900, 820×1180 y 390×844, más medición de desbordes, textos <11 px, controles <24 px y errores de consola. Sin credenciales de producción en `.env`; no se tocaron datos reales.
+- **Corregido:**
+  - Plurales en acogidas, adopciones, apadrinamientos, donaciones, reportes y actividad («1 pendiente», «1 cuota pendiente», «1 caso anulado», «1 respuesta · 1 activa», «1 registro»…).
+  - Reportes: «adopciones en curso» cuenta solo las abiertas; la memoria anual usa «Adopciones registradas» y separa contador y detalle con «·»; tildes en «Analítica», «Análisis», «Duración», «Todavía» y «aún».
+  - Donaciones: en tablet/móvil la etiqueta «Apadrinamiento»/«Teaming» baja de línea para no partir el nombre del donante; tildes en formularios y avisos.
+  - Acogidas: las tarjetas móviles muestran completos la familia y las fechas; los avisos y «Últimos casos» de los hubs envuelven el texto en móvil.
+  - Fichas de acogida y adopción: enlaces de contacto y de datos con altura mínima de 24 px.
+  - Irun: KPIs en 3 columnas en tablet (3+2) en vez de 4+1.
+  - Memoria anual en PDF: «Adopciones registradas» y «Donaciones por adopción».
+- **Comprobado:** revisión local con 57 capturas sin desbordes, textos <11 px, controles <24 px ni errores de consola; `npm test` **522 tests (520 pasan, 2 omitidas, 0 fallan)**; `npm run auditar:local` 114 vistas / 5 roles / 0 avisos. `CACHE_NAME` **v971** desplegado en `main` (commits `bd60a76` y `c169dec`).
+
+## 2026-12-18 — Campana del topbar: estados aprobados dejan de contar como pendientes
+
+- **Causa:** `_alertasEncuestasHoy` contaba como pendientes todas las respuestas del día salvo `descartada` y `finalizada`. Al aprobar una solicitud de voluntariado (`estado = aprobada`) seguía apareciendo en la campana. Además, aprobar/rechazar un socio no reprogramaba la campana y los eventos de voluntariado tampoco al recargarse.
+- **Corregido en `src/js/dashboard.js`:**
+  - La campana excluye `aprobada` en todas las encuestas; en voluntariado solo cuentan las solicitudes abiertas (`pendiente`/`en_proceso`) y suma las altas manuales en `SOLICITUD` de hoy sin duplicar respuestas del formulario.
+  - Se reprograma la campana al guardar/aprobar/rechazar/dar de baja socios y voluntarios, al eliminar, al recargar eventos de voluntariado y al preinscribir en eventos.
+- **Pruebas:** nuevo `tests/topbar-alertas.test.js` (6 casos). `npm test` **522 tests (520 pasan, 2 omitidas, 0 fallan)**. Verificado en navegador local con API simulada: badge 1 antes de aprobar y oculto después, sin alertas de voluntariado en el panel. Pendiente de commit y despliegue; al publicarlo, subir `CACHE_NAME` a **v972** (v971 ya está desplegado).
+
+## 2026-12-18 — Revisión UI/UX tablet/escritorio/móvil
+
+- **Revisión visual:** capturas con datos de ejemplo (animales, familias, adopciones, acogidas, socios, voluntariado, encuestas, web y push) a 1440×900, 820×1180 y 390×844, más búsqueda global, formulario «Nuevo animal» y menú «Más». Sin credenciales de producción en `.env`, así que no se probó contra datos reales.
+- **Corregido:**
+  - Avisos push en móvil: la línea de frescura se recortaba por la derecha (`white-space: nowrap`); ahora parte en varias líneas y el botón «Actualizar» queda al lado.
+  - Avisos push en tablet: las 4 tarjetas quedaban 3+1; ahora usan `screen-stats--4` y se ven 2×2.
+  - Plurales: «1 envío con error» en la píldora de Avisos push y «1 pendiente» en el resumen de Contenido web.
+  - Búsqueda global: el botón de cierre muestra «Cerrar» (antes «Esc»).
+- **Comprobado:** `npm test` 516 tests (514 pasan, 2 omitidas, 0 fallan); `npm run auditar:local` 114 vistas / 5 roles / 0 avisos; capturas revisadas de nuevo tras los cambios. `CACHE_NAME` **v970** desplegado en `main` (commit `237d92a`).
+
+## 2026-12-18 — Push.gs restaurado y avisos B4 retirados
+
+- **Causa:** la subida del `Push.gs` local antiguo pisó en producción la versión con log, salud `#push`, plantillas, nuevos casos, contratos, documento de voluntariado, deploy y recordatorio de eventos 24 h.
+- **Restauración (`apps-script/Push.gs`):** reconstruidas todas las funciones que esperan `tests/push-backend.test.js` y `memory.md`: helpers `_pushUrlFicha_`, `_pushRecortar_`, `_pushSlugTag_`; encuestas con texto genérico y enlace `?id=resp_...`; socios, animales urgente y fases sin nombres/DNI; nuevos casos de adopción/acogida; contratos firmado/devuelto; documento de voluntariado; deploy web fallido; recordatorio de eventos 24 h; log de envíos, limpieza de tokens de 90 días y `estadoAvisosPush`; prueba por plantilla con filtro `PUSH_SOLO_EMAIL_PRUEBA`.
+- **Retirados (decisión del usuario):** avisos push de solicitud de voluntariado aprobada/rechazada, evento cerrado y cupo bajo/completo; quitadas las llamadas en `Voluntariado.gs` y las funciones `enviarPushVoluntarioAprobado`, `enviarPushVoluntarioRechazado`, `enviarPushEventoCupoBajo`, `enviarPushEventoCerrado` y `limpiarAvisosEventoVoluntariado`.
+- **Enganches en `Code.gs`:** `push-estado` (solo admin), aviso de nuevo caso en `adopciones`/`acogidas` con `_insertado`, id del socio en el aviso, `_avisoContratoPush_` y `desenlace: devuelto` en `update-contrato`, `_webAvisarDeployFallido_` tras cada disparo de deploy, y `appendToSheet` marca `_insertado` sin exponerlo.
+- **Voluntariado.gs:** aviso `enviarPushDocumentoVoluntario` tras subida pública y tras subida desde el gestor (solo si queda pendiente de validación).
+- **Revisión previa a subir (18/12/2026):** `enviarPushEventosManana` ahora convierte la fila con `webFilaAPublicacion` para leer `evento_json` real (antes leía `fila.evento`, que no existe en la hoja); el aviso de contrato firmado se envía después de guardar la fila; `update-contrato` no repite el aviso si ya estaba devuelto; quitado código muerto (`_pushSinAcentos_`, `eventosAfectados`).
+- **Pruebas:** `tests/push-backend.test.js` ya no se omite: **53/53**; `npm test` completo 516 tests (514 pass, 2 skip, 0 fail). `node --check` correcto en `Push.gs`, `Code.gs` y `Voluntariado.gs`; sin funciones duplicadas entre los 9 `.gs`. Sin cambios de frontend (`CACHE_NAME` sigue en `v969`).
+- **Pendiente manual:** subir `Push.gs`, `Code.gs` y `Voluntariado.gs` a Apps Script y crear versión nueva del Web App.
+
+## 2026-12-18 — Docs al día y revisión de avisos push
+
+- **Backend subido:** los 9 `.gs` consolidados (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`) están subidos a Apps Script; los archivos antiguos quedan retirados. Los triggers mantienen los nombres de función.
+- **Docs actualizados:** `docs/ESTADO_GENERAL.md` refleja el estado real (v969, commit `516a859`, backend en 9 módulos subido, web pública con categorías de Historias, Sasha e Irun cerrados, backup en `Mantenimiento.gs`). `docs/ENTREGA_WEB_MAIN.md` recoge las rutas reales de producción (`/historias/<categoría>/`, fichas `/publicaciones/<slug>.html` y `/post/?slug=...`) y el estado del checklist en `main` (`bf9acaf`).
+- **Avisos push revisados:** los avisos de cupo bajo/completo, solicitud de voluntariado aprobada/rechazada y evento cerrado avisaban al mismo equipo (`admin`/`coordinador`) que hacía la acción. Decisión (18/12/2026): retirados los cuatro; ver la entrada «Push.gs restaurado y avisos B4 retirados».
+- **Nota local:** el `Push.gs` de esta copia no contiene las funciones que sí esperan `tests/push-backend.test.js` y `memory.md` (`_pushUrlFicha_`, `estadoAvisosPush`, log, plantillas, nuevos casos, contratos, documento de voluntariado, deploy y recordatorio de eventos 24 h); la prueba se omite por esa guarda. Antes de volver a subir `Push.gs` hay que confirmar cuál es la versión buena en Apps Script.
+
+## 2026-12-18 — Backend `.gs` consolidado en 9 archivos
+
+- **Problema:** había 19 `.gs` en `apps-script/`. `Backup.gs` duplicaba 70 funciones de `WebPublicaciones.gs` (podía pisar la versión buena) y `PdfService.gs`/`Pruebas.gs` eran legado/temporal sin uso.
+- **Estructura final (9 archivos):** `Code.gs`, `Config.gs`, `Acceso.gs` (Auth + Roles + DataFilter), `SyncComun.gs`, `Voluntariado.gs` (Voluntarios + VoluntarioActividades), `Push.gs`, `WebPublicaciones.gs`, `Irun.gs` (CartelConfig + Cartel + AdopcionesIrun) y `Mantenimiento.gs` (BackupDatos + ResetDatos + AutorizarCorreo).
+- **Sin pérdida de funciones:** concatenación íntegra de los módulos; comprobado que todos los símbolos de cada grupo siguen presentes y que no hay funciones/variables globales duplicadas. `node --check` en copia `.js` de los 9 archivos: OK.
+- **Retirados:** `Backup.gs`, `PdfService.gs` y `Pruebas.gs`. Copia de seguridad de los archivos tocados en `backups/legacy-gs/2026-12-18/` (ignorado por git).
+- **Ajustes:** tests que cargan `.gs` actualizados (`cartel.test.js`, `irun-adopciones.test.js`, `push-backend.test.js`, `voluntarios-reparacion.test.js`); `.gitignore` cambia las excepciones de `Cartel.gs`/`CartelConfig.gs` por `!apps-script/Irun.gs`; `apps-script/README.md` con el mapa nuevo y los pasos de subida.
+- **Revisión final:** todos los símbolos de los archivos activos anteriores están presentes en los 9 actuales; `Backup.gs` no tenía ningún símbolo único; `PdfService.gs` (`generatePdf`, `generatePdfFromTemplate`, `PDF_CONFIG`) y `Pruebas.gs` (`myFunction`) no tenían referencias. Sin duplicados globales. Limpiados mensajes/comentarios que citaban `ResetDatos.gs`/`Roles.gs`/`Cartel.gs`; el error de `reset-datos` ahora pide `Mantenimiento.gs`. `scripts/gen-config.js` actualizado en el comentario de compatibilidad y `Config.gs` local en el comentario de `ROLES_USUARIOS`.
+- **Pruebas:** `npm test` 464 tests (461 pass, 3 skip, 0 fail). No se ha desplegado en Apps Script.
+- **Pendiente manual:** subir los 9 archivos a Apps Script y borrar del proyecto los antiguos (incluido `Backup.gs`); no sobrescribir el `Config.gs` real; crear nueva versión del Web App. Los triggers existentes siguen valiendo porque los nombres de función no cambian.
 
 ## 2026-12-18 — Adopciones duplicadas e informe de Irun
 
@@ -1919,7 +1985,7 @@ npx --no-install serve src -l 8099 --no-clipboard
 - **Backup nocturno:** `apps-script/BackupDatos.gs` creado y subido a `GN-Backend`; copia las hojas de `CONFIG.sheets` y `CONFIG.surveys` a una carpeta diaria en Drive, evita duplicados del día y avisa por correo. Probado con simulación local. **Pendiente:** ejecutar `instalarTriggerBackupNocturno` en el editor de Apps Script para activar el trigger diario 00:00 (no se pudo con `clasp run`).
 - **Excel completo:** botones «Excel completo» en Animales, hub de Adopciones, hub de Acogidas, hub de Voluntarios y hub de Encuestas; nuevas exportaciones multihoja de adopciones, acogidas (+ familias), voluntariado (+ solicitudes y eventos) y encuestas (incluye descartadas/finalizadas).
 - **B3 búsqueda global:** botón en la barra y atajo `Ctrl/Cmd+K`; modal accesible con búsqueda en memoria de animales, familias, adopciones, acogidas, voluntariado, socios y respuestas de encuestas cargadas; flechas/Enter/Esc, deep links `#ruta?id=...`, cierre con foco restaurado y sin llamadas por pulsación (solo `_ensureListas` best-effort al abrir). Estilos `.gs-*` y prueba `tests/busqueda-global.test.js`.
-- **B4 avisos push:** `Push.gs` añade `enviarPushVoluntarioAprobado`, `enviarPushVoluntarioRechazado`, `enviarPushEventoCupoBajo`, `enviarPushEventoCerrado` y `limpiarAvisosEventoVoluntariado`; `VoluntarioActividades.gs` avisa al preinscribir/registrar/cambiar estado y al cerrar (manual o auto-cierre) y limpia al reabrir; `Voluntarios.gs` avisa al aprobar y rechazar. Destinatarios `PUSH_ROLES_EQUIPO`, textos sin DNI/email, tags estables, enlaces directos, umbral de cupo ≤2 plazas y solo eventos próximos (≤14 días); deduplicación por `ScriptProperties`. Pruebas `tests/voluntariado-push.test.js` y ampliaciones en `tests/voluntario-actividades.test.js` y `tests/voluntarios-backend.test.js`.
+- **B4 avisos push (retirados el 18/12/2026):** `Push.gs` añade `enviarPushVoluntarioAprobado`, `enviarPushVoluntarioRechazado`, `enviarPushEventoCupoBajo`, `enviarPushEventoCerrado` y `limpiarAvisosEventoVoluntariado`; `VoluntarioActividades.gs` avisa al preinscribir/registrar/cambiar estado y al cerrar (manual o auto-cierre) y limpia al reabrir; `Voluntarios.gs` avisa al aprobar y rechazar. Destinatarios `PUSH_ROLES_EQUIPO`, textos sin DNI/email, tags estables, enlaces directos, umbral de cupo ≤2 plazas y solo eventos próximos (≤14 días); deduplicación por `ScriptProperties`. Pruebas `tests/voluntariado-push.test.js` y ampliaciones en `tests/voluntario-actividades.test.js` y `tests/voluntarios-backend.test.js`.
 - **Verificación local:** `npm test` 2251 tests, 2242 pass, 0 fail, 9 skip; `npm run auditar:local` 108 vistas, 5 roles, 0 avisos. `CACHE_NAME` local `gn-encuestas-v948`. Sin commit/push (no solicitado) y sin tocar datos reales ni `main`.
 - **Apps Script:** subidos con `clasp` `Push.js`, `VoluntarioActividades.js`, `Voluntarios.js` y `BackupDatos.js` a `GN-Backend` (19 archivos, sin cambios en `Config.gs`/`Code.gs`/`Backup.gs`); verificado con `clasp pull` y diff de los cuatro archivos. Sin desplegar aún versión nueva del Web App.
 - **Pendiente:** revisar visualmente la búsqueda global y los botones Excel; commit/deploy frontend; probar notificaciones push reales; instalar trigger de backup; Fase B (handoff externo) y Fase C (móvil real).

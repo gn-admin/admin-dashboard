@@ -172,7 +172,7 @@ const backendConfig = `var CONFIG = {
   PUBLIC_WEB_VOLUNTARIOS_URL: '${env('PUBLIC_WEB_VOLUNTARIOS_URL', 'https://gn-admin.github.io/main')}',
   // Onboarding de voluntariado: versión vigente y caducidad del enlace.
   VOLUNTARIADO_VERSION_FORMACION: '${env('VOLUNTARIADO_VERSION_FORMACION', 'v2026.1')}',
-  // Compatibilidad con el Voluntarios.gs anterior: la fuente canónica es
+  // Compatibilidad con el módulo de voluntariado anterior: la fuente canónica es
   // CONFIG.surveys['voluntariado-solicitud']. Se mantienen para poder pegar
   // este Config.gs antes de actualizar el resto de ficheros .gs.
   VOLUNTARIADO_FORM1_SHEET_ID: '${env('VOLUNTARIADO_FORM1_SHEET_ID', '')}',

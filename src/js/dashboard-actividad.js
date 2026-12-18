@@ -108,14 +108,14 @@
   },
 
   filterActividad(container) {
-    const q = container?.querySelector('.search-box input')?.value?.toLowerCase() || '';
+    const q = this._normCampo(container?.querySelector('.search-box input')?.value || '');
     const t = container?.querySelector('.filter-row select')?.value || '';
     const c = container?.querySelector('.actividad-tabla') || document.getElementById('actividad-tabla');
     if (!c) return;
     const tv = (f) => { const d = Date.parse(String(f || '').replace(' ', 'T')); return isNaN(d) ? 0 : d; };
     let rows = [...(this.actividad || [])].sort((a, b) => tv(b.fecha) - tv(a.fecha));
     if (t) rows = rows.filter(r => r.tipo === t);
-    if (q) rows = rows.filter(r => ((r.usuario || '') + ' ' + (r.detalle || '') + ' ' + (r.descripcion || '') + ' ' + (r.tipo || '')).toLowerCase().includes(q));
+    if (q) rows = rows.filter(r => this._normCampo([r.usuario, r.detalle, r.descripcion, r.tipo].join(' ')).includes(q));
     const clave = c.id === 'actividad-tabla-reportes' ? 'actividad-reportes' : 'actividad';
     c.innerHTML = rows.length ? this._renderActividadTabla(rows, clave) : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.search}</div><h3>Sin resultados</h3><p>Prueba con otra palabra o quita el filtro de tipo.</p></div>`;
     const n = container?.querySelector('.response-count');

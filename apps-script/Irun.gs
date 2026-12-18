@@ -1,4 +1,137 @@
 /**
+ * GN-Encuestas · Ayuntamiento de Irun
+ * ---------------------------------------------------------------------------
+ * Configuración y generación del cartel de adopción (CartelConfig.gs y
+ * Cartel.gs) y revisión de adopciones municipales (AdopcionesIrun.gs).
+ */
+
+/**
+ * Configuración del cartel de adopción del Ayuntamiento de Irun.
+ *
+ * Aquí viven los textos fijos, los teléfonos, los nombres de los elementos de
+ * la plantilla y la geometría de la rejilla. Los **identificadores** (plantilla
+ * y carpeta de PDFs) no se escriben aquí: llegan de `Config.gs`, que se genera
+ * desde `.env` (`APPS_SCRIPT_CARTEL_PLANTILLA_ID` y `APPS_SCRIPT_CARTEL_CARPETA_ID`).
+ *
+ * Este archivo NO se genera: se puede editar sin que `npm run build` lo pise.
+ */
+var CARTEL_CONFIG = {
+  // Encuadre de la foto dentro de su marco.
+  //  · 'recorte': llena el marco y recorta lo que sobra, centrado y sin deformar.
+  //  · 'completo': la foto cabe entera y deja bandas del color del fondo.
+  // La API de Slides no permite desplazar el recorte (cropProperties es de solo
+  // lectura), así que el recorte siempre va centrado: el sujeto debe estar en
+  // el centro de la foto. Con 'completo' no se corta nada pero la foto sale
+  // más pequeña.
+  encuadre: {
+    modo: 'recorte'
+  },
+
+  // Textos que se inyectan en los marcadores. Si la plantilla no tiene el
+  // marcador, el texto de la propia diapositiva se queda como está.
+  textos: {
+    subtitulo: 'Su historia no termina aquí.\nPuede empezar contigo: pregunta por',
+    // La franja de contacto de la plantilla ya lleva los teléfonos dibujados;
+    // este texto solo se usa si la plantilla incluye el marcador {{CONTACTO}}.
+    contacto: 'Contacto: 600 04 25 94 - 625 14 05 88'
+  },
+
+  // Marcadores de texto de la plantilla.
+  marcadores: {
+    nombre: '{{NOMBRE}}',
+    subtitulo: '{{SUBTITULO}}',
+    contacto: '{{CONTACTO}}',
+    foto: 'FOTO'
+  },
+
+  // Casillas de datos, en orden de lectura. `titulo` es el texto alternativo
+  // del grupo que forma cada casilla (icono + rótulo + valor + borde).
+  celdas: [
+    { clave: 'referencia', marcador: '{{REFERENCIA}}', titulo: 'CELDA_REFERENCIA', rotulo: 'Referencia' },
+    { clave: 'sexo',       marcador: '{{SEXO}}',       titulo: 'CELDA_SEXO',       rotulo: 'Sexo' },
+    { clave: 'tipo',       marcador: '{{TIPO}}',       titulo: 'CELDA_TIPO',       rotulo: 'Tipo' },
+    { clave: 'raza',       marcador: '{{RAZA}}',       titulo: 'CELDA_RAZA',       rotulo: 'Raza' }
+  ],
+
+  // Rejilla de la tabla de datos (en puntos PostScript, A4 = 595,32 x 841,92).
+  rejilla: {
+    x: 104.2,
+    y: 221.6,
+    ancho: 193.3,
+    alto: 40.75,
+    columnas: 2,
+    huecoX: 0,
+    huecoY: 0,
+    // Desvío admitido (pt) entre la rejilla real y la configurada. Por encima,
+    // `diagnosticoCartel()` avisa antes de que se recoloquen las casillas.
+    tolerancia: 3
+  },
+
+  // Ajuste del nombre: baja de cuerpo hasta que quepa en el ancho disponible.
+  tipografia: {
+    nombreTamanos: [36, 30, 24, 20],
+    nombreAncho: 300,        // pt útiles junto al título
+    factorAncho: 0.52        // ancho medio de un carácter de Calibri Bold (em)
+  },
+
+  // Iconos del tipo: imágenes con estos nombres en el texto alternativo.
+  iconos: {
+    prefijo: 'ICONO_',
+    perro: 'PERRO',
+    gato: 'GATO',
+    otro: 'OTRO'
+  },
+
+  // Nombre del archivo y comportamiento en Drive.
+  archivo: {
+    sinReferencia: 'SIN-REF',
+    maxLargo: 120
+  },
+  compartir: true,           // PDF visible para cualquiera con el enlace
+  esperaLockMs: 30000
+};
+
+/** ID guardado en las propiedades del script, o '' si no hay o no se puede leer. */
+function cartelPropiedad_(clave) {
+  if (typeof PropertiesService === 'undefined') return '';
+  try {
+    return String(PropertiesService.getScriptProperties().getProperty(clave) || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+/**
+ * Configuración resuelta. Los IDs se leen en cada llamada (no al cargar el
+ * archivo) porque `Config.gs` puede evaluarse después que este.
+ */
+function cartelConfig() {
+  var cfg = (typeof CONFIG !== 'undefined' && CONFIG) ? CONFIG : {};
+  var base = (typeof CARTEL_CONFIG !== 'undefined' && CARTEL_CONFIG) ? CARTEL_CONFIG : {};
+  var out = {};
+  for (var k in base) {
+    if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k];
+  }
+  // Los IDs salen de Config.gs o, si esa clave no está, de las propiedades
+  // del script (`crearPlantillaCartel`, `fijarPlantillaCartel`,
+  // `fijarCarpetaCartel`).
+  out.plantillaId = String(cfg.CARTEL_PLANTILLA_ID || '').trim() || cartelPropiedad_('CARTEL_PLANTILLA_ID');
+  out.carpetaId = String(cfg.CARTEL_CARPETA_ID || '').trim() || cartelPropiedad_('CARTEL_CARPETA_ID');
+  out.origenId = String(cfg.CARTEL_ORIGEN_ID || '').trim();
+  out.compartir = base.compartir !== false;
+  return out;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { CARTEL_CONFIG: CARTEL_CONFIG, cartelConfig: cartelConfig };
+}
+
+
+// ============================================================================
+// Cartel de adopción en PDF (antes Cartel.gs)
+// ============================================================================
+
+/**
  * Cartel de adopción en PDF · Ayuntamiento de Irun.
  *
  * Solo se genera para animales con `contrato_ayuntamiento` (los mismos que el
@@ -1487,4 +1620,662 @@ function cartelTiposElementos(pres) {
   }
   (pres.getSlides() || []).forEach(function (diapo) { (diapo.getPageElements() || []).forEach(visita); });
   return cuenta;
+}
+
+
+// ============================================================================
+// Revisión de adopciones del Ayuntamiento de Irun (antes AdopcionesIrun.gs)
+// ============================================================================
+
+/**
+ * GESTOR WEB · revisión de adopciones del Ayuntamiento de Irun
+ * ---------------------------------------------------------------------------
+ * Descarga el listado público de adopción de animales del Ayuntamiento de Irun
+ * y guarda un mini informe con las altas y bajas respecto a la revisión
+ * anterior. La comparación se hace por la referencia municipal.
+ *
+ * En esta fase el informe es SOLO INFORMATIVO: no crea animales ni da de baja
+ * fichas del gestor. Esas acciones automáticas quedan para una fase posterior.
+ *
+ * El estado (último informe y última lista vista) se guarda en
+ * ScriptProperties troceado para no superar el límite por propiedad. No se
+ * guardan secretos ni datos personales.
+ */
+
+var IRUN_ADOPCIONES_CFG = {
+  BASE: 'https://www.irun.org',
+  LISTADO: 'https://www.irun.org/es/policia-local-y-convivencia/proteccion-animal/adopcion-animales',
+  HANDLER: 'revisarAdopcionesIrun',
+  HORA: 8,
+  // Propiedades de script (se trocean en bloques de 8 KB).
+  PROP_INFORME: 'IRUN_ADOPCIONES_INFORME',
+  PROP_SNAPSHOT: 'IRUN_ADOPCIONES_SNAPSHOT',
+  PROP_TRIGGER_ID: 'IRUN_ADOPCIONES_TRIGGER_ID'
+};
+
+function _irunAdopcionesProp_() {
+  return PropertiesService.getScriptProperties();
+}
+
+function _irunAdopcionesChunk_() {
+  return 8000;
+}
+
+function _irunAdopcionesGuardarJson_(prefijo, valor) {
+  var props = _irunAdopcionesProp_();
+  var raw = JSON.stringify(valor == null ? null : valor);
+  if (!raw) raw = 'null';
+  var tam = _irunAdopcionesChunk_();
+  var bloques = [];
+  for (var i = 0; i < raw.length; i += tam) bloques.push(raw.slice(i, i + tam));
+  if (!bloques.length) bloques.push('');
+  var previos = Number(props.getProperty(prefijo + '_N') || 0) || 0;
+  for (var j = 0; j < bloques.length; j++) props.setProperty(prefijo + '_' + j, bloques[j]);
+  for (var k = bloques.length; k < previos; k++) props.deleteProperty(prefijo + '_' + k);
+  props.setProperty(prefijo + '_N', String(bloques.length));
+  return true;
+}
+
+function _irunAdopcionesLeerJson_(prefijo) {
+  try {
+    var props = _irunAdopcionesProp_();
+    var n = Number(props.getProperty(prefijo + '_N') || 0) || 0;
+    if (!n) return null;
+    var raw = '';
+    for (var i = 0; i < n; i++) raw += props.getProperty(prefijo + '_' + i) || '';
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+function _irunAdopcionesFecha_() {
+  var tz = 'Europe/Madrid';
+  try { tz = Session.getScriptTimeZone() || tz; } catch (e) {}
+  try { return Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'); }
+  catch (e2) { return new Date().toISOString().slice(0, 10); }
+}
+
+function _irunAdopcionesTimestamp_() {
+  var tz = 'Europe/Madrid';
+  try { tz = Session.getScriptTimeZone() || tz; } catch (e) {}
+  try { return Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'); }
+  catch (e2) { return new Date().toISOString(); }
+}
+
+function _irunAdopcionesLimpiarTexto_(html) {
+  var s = String(html == null ? '' : html);
+  s = s.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ');
+  s = s.replace(/<[^>]+>/g, ' ');
+  var ent = {
+    nbsp: ' ', amp: '&', quot: '"', apos: "'", lt: '<', gt: '>',
+    aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú',
+    uuml: 'ü', ntilde: 'ñ', ccedil: 'ç',
+    Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú',
+    Uuml: 'Ü', Ntilde: 'Ñ', Ccedil: 'Ç'
+  };
+  s = s.replace(/&#x([0-9a-f]+);/gi, function (_, h) {
+    try { return String.fromCharCode(parseInt(h, 16)); } catch (e) { return ''; }
+  });
+  s = s.replace(/&#(\d+);/g, function (_, n) {
+    try { return String.fromCharCode(Number(n)); } catch (e) { return ''; }
+  });
+  s = s.replace(/&([a-z]+);/gi, function (t, n) {
+    return ent[n] || ent[n.toLowerCase()] || t;
+  });
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function _irunAdopcionesAbsoluta_(url) {
+  var u = String(url || '').replace(/&amp;/g, '&').trim();
+  if (!u) return '';
+  if (u.indexOf('//') === 0) u = 'https:' + u;
+  else if (u.charAt(0) === '/') u = IRUN_ADOPCIONES_CFG.BASE + u;
+  else if (!/^https?:\/\//i.test(u)) u = IRUN_ADOPCIONES_CFG.BASE + '/' + u;
+  u = u.replace(/^http:\/\/(?:www\.)?irun\.org/i, 'https://www.irun.org');
+  return u;
+}
+
+function _irunAdopcionesCampo_(bloque, etiqueta) {
+  var re = new RegExp('<th[^>]*>\\s*' + etiqueta + '\\s*</th>\\s*<(?:td|th)[^>]*>([\\s\\S]*?)</(?:td|th)>', 'i');
+  var m = String(bloque || '').match(re);
+  return m ? _irunAdopcionesLimpiarTexto_(m[1]) : '';
+}
+
+function _irunAdopcionesClave_(item) {
+  var refs = _irunAdopcionesRefsDe_(item && item.referencia);
+  if (refs.length) return 'ref:' + refs.slice().sort().join('|');
+  var partes = [
+    (item && item.nombre) || '',
+    (item && item.tipo) || '',
+    (item && item.sexo) || '',
+    (item && item.raza) || ''
+  ].map(function (x) { return String(x).trim().toLowerCase(); }).filter(Boolean);
+  return partes.length ? 'sinref:' + partes.join('|') : '';
+}
+
+function _irunAdopcionesEsAyuntamiento_(a) {
+  var v = a && a.contrato_ayuntamiento;
+  return v === true || v === 1 || v === '1' || v === 'TRUE' || v === 'true' || v === 'SI' || v === 'Si' || v === 'si';
+}
+
+function _irunAdopcionesRefsDe_(ref) {
+  var s = String(ref || '').trim();
+  if (!s) return [];
+  // Las referencias son números. Se extraen todos los grupos de dígitos para
+  // entender «18236/18205», «18239 /18169», «Ref. 18236» o «18236-18205».
+  var nums = s.match(/\d+/g) || [];
+  var salida = [];
+  var vistos = {};
+  for (var i = 0; i < nums.length; i++) {
+    var n = String(Number(nums[i]));
+    if (!n || n === 'NaN' || vistos[n]) continue;
+    vistos[n] = true;
+    salida.push(n);
+  }
+  if (salida.length) return salida;
+  return s.split(/[\/;|,\s]+/).map(function (x) {
+    return x.trim();
+  }).filter(Boolean);
+}
+
+function _irunAdopcionesNormNombre_(s) {
+  var x = String(s || '').toLowerCase();
+  try { x = x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  catch (e) {
+    x = x.replace(/[áàäâã]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i')
+      .replace(/[óòöôõ]/g, 'o').replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n').replace(/ç/g, 'c');
+  }
+  return x.replace(/[^a-z0-9]/g, '');
+}
+
+/** Nombres comparables: quita aclaraciones entre paréntesis y separa alias «Mimi/Luma». */
+function _irunAdopcionesNombresDe_(nombre) {
+  var s = String(nombre || '').toLowerCase().replace(/\([^)]*\)/g, ' ');
+  var alias = s.split(/[\/,;|]+/).map(function (x) {
+    return _irunAdopcionesNormNombre_(x);
+  }).filter(Boolean);
+  var completo = _irunAdopcionesNormNombre_(s);
+  if (completo && alias.indexOf(completo) === -1) alias.unshift(completo);
+  return alias;
+}
+
+/**
+ * Lee los animales del Ayuntamiento del gestor, estén disponibles o en otro
+ * estado (reservado, adoptado, etc.). Se cruzan todos para que un animal que
+ * ya existe en el gestor no se marque como «falta registrar» solo porque no
+ * esté disponible; el campo `disponible` separa los que entran en los paneles
+ * de diferencias. Devuelve null si no se puede leer la hoja.
+ */
+function _irunAdopcionesLeerGestor_() {
+  try {
+    if (typeof readSheet !== 'function' || typeof CONFIG === 'undefined' ||
+        !CONFIG || !CONFIG.sheets || !CONFIG.sheets.animales) return null;
+    var filas = readSheet(CONFIG.sheets.animales) || [];
+    var salida = [];
+    for (var i = 0; i < filas.length; i++) {
+      var a = filas[i] || {};
+      if (!_irunAdopcionesEsAyuntamiento_(a)) continue;
+      var estado = String(a.estado || '').trim().toLowerCase();
+      salida.push({
+        id: String(a.id || '').trim(),
+        referencia: String(a.referencia || '').trim(),
+        nombre: String(a.nombre || '').trim(),
+        tipo: String(a.especie || '').trim(),
+        sexo: String(a.sexo || '').trim(),
+        raza: String(a.raza || '').trim(),
+        imagen: String(a.foto_drive_id || a.foto || a.foto_url || a.portada_url || '').trim(),
+        estado: estado,
+        disponible: estado === 'disponible'
+      });
+    }
+    return salida;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Compatibilidad: una lista antigua sin `disponible` ni `estado` era de disponibles. */
+function _irunAdopcionesEsDisponible_(g) {
+  if (!g) return false;
+  if (g.disponible !== undefined) {
+    var d = g.disponible;
+    return d === true || d === 1 || d === '1' || d === 'TRUE' || d === 'true';
+  }
+  if (g.estado !== undefined) {
+    return String(g.estado || '').trim().toLowerCase() === 'disponible';
+  }
+  return true;
+}
+
+/**
+ * Cruza la lista de la web municipal con los animales disponibles del gestor.
+ * Empareja primero por referencia (una ficha del gestor puede llevar varias
+ * referencias separadas por «/») y después por nombre exacto normalizado entre
+ * los que aún no tienen pareja. No modifica nada: solo clasifica diferencias.
+ */
+function irunAdopcionesConciliar_(web, gestor) {
+  var webItems = Array.isArray(web) ? web : [];
+  var hayGestor = Array.isArray(gestor);
+  if (!hayGestor) {
+    return {
+      gestor_disponible: false,
+      gestor_total: 0,
+      gestor_sin_web: [],
+      web_sin_gestor: [],
+      avisos_referencia: [],
+      coinciden_por_nombre: 0
+    };
+  }
+  var gestorItems = gestor;
+  var webPorRef = {};
+  webItems.forEach(function (w, i) {
+    _irunAdopcionesRefsDe_(w.referencia).forEach(function (r) {
+      if (webPorRef[r] === undefined) webPorRef[r] = i;
+    });
+  });
+  var usadoWeb = {};
+  var usadoGestor = {};
+  var parejaPorNombre = {};
+  var refCoincidente = {};
+
+  gestorItems.forEach(function (g, gi) {
+    var refs = _irunAdopcionesRefsDe_(g.referencia);
+    for (var i = 0; i < refs.length; i++) {
+      var wi = webPorRef[refs[i]];
+      if (wi !== undefined && !usadoWeb[wi]) {
+        usadoWeb[wi] = gi + 1;
+        usadoGestor[gi] = wi + 1;
+        refCoincidente[gi] = refs[i];
+        break;
+      }
+    }
+  });
+
+  var webPorNombre = {};
+  webItems.forEach(function (w, i) {
+    if (usadoWeb[i]) return;
+    _irunAdopcionesNombresDe_(w.nombre).forEach(function (n) {
+      if (!webPorNombre[n]) webPorNombre[n] = [];
+      if (webPorNombre[n].indexOf(i) === -1) webPorNombre[n].push(i);
+    });
+  });
+  gestorItems.forEach(function (g, gi) {
+    if (usadoGestor[gi]) return;
+    var alias = _irunAdopcionesNombresDe_(g.nombre);
+    for (var a = 0; a < alias.length && !usadoGestor[gi]; a++) {
+      var lista = webPorNombre[alias[a]] || [];
+      while (lista.length) {
+        var wi = lista.shift();
+        if (usadoWeb[wi]) continue;
+        usadoWeb[wi] = gi + 1;
+        usadoGestor[gi] = wi + 1;
+        parejaPorNombre[gi] = wi;
+        break;
+      }
+    }
+  });
+
+  var gestorSinWeb = [];
+  var webSinGestor = [];
+  var avisos = [];
+  var gestorTotalDisponibles = 0;
+  gestorItems.forEach(function (g, gi) {
+    var esDisponible = _irunAdopcionesEsDisponible_(g);
+    if (esDisponible) gestorTotalDisponibles++;
+    var refs = _irunAdopcionesRefsDe_(g.referencia);
+    var wi = usadoGestor[gi] ? usadoGestor[gi] - 1 : -1;
+    var webItem = wi >= 0 ? webItems[wi] : null;
+    var webRef = webItem ? webItem.referencia : '';
+    if (!usadoGestor[gi] && esDisponible) gestorSinWeb.push(g);
+    if (!esDisponible) return;
+    if (!refs.length) {
+      var sinRefCoincide = wi >= 0;
+      avisos.push({
+        id: g.id || '',
+        nombre: g.nombre,
+        referencia: '',
+        referencias_gestor: [],
+        web_referencia: webRef,
+        motivo: 'sin_referencia',
+        coincide_por: sinRefCoincide ? 'nombre' : '',
+        imagen_gestor: g.imagen || '',
+        imagen_web: webItem ? (webItem.imagen || '') : '',
+        aviso: sinRefCoincide
+          ? 'La ficha del gestor no tiene referencia y coincide con la web municipal por nombre' + (webRef ? ' (Ref. ' + webRef + ')' : '')
+          : 'La ficha del gestor no tiene referencia y no aparece en la web municipal'
+      });
+    } else if (refs.length > 1) {
+      var coincideRef = refCoincidente[gi] || '';
+      var refsTxt = refs.join(' y ');
+      var avisoVarias = '';
+      if (wi < 0) avisoVarias = 'En el gestor constan varias referencias (' + refsTxt + ') y ninguna aparece en la web municipal';
+      else if (coincideRef) avisoVarias = 'En el gestor constan varias referencias (' + refsTxt + ') y coincide con la web municipal por la referencia ' + coincideRef;
+      else avisoVarias = 'En el gestor constan varias referencias (' + refsTxt + ') y coincide con la web municipal por nombre' + (webRef ? ' (Ref. ' + webRef + ')' : '');
+      avisos.push({
+        id: g.id || '',
+        nombre: g.nombre,
+        referencia: g.referencia,
+        referencias_gestor: refs,
+        web_referencia: webRef,
+        motivo: 'varias_referencias',
+        coincide_por: wi < 0 ? '' : (coincideRef ? 'referencia' : 'nombre'),
+        imagen_gestor: g.imagen || '',
+        imagen_web: webItem ? (webItem.imagen || '') : '',
+        aviso: avisoVarias
+      });
+    }
+  });
+  webItems.forEach(function (w, i) {
+    if (!usadoWeb[i]) webSinGestor.push(w);
+  });
+
+  return {
+    gestor_disponible: hayGestor,
+    gestor_total: gestorTotalDisponibles,
+    gestor_sin_web: gestorSinWeb,
+    web_sin_gestor: webSinGestor,
+    avisos_referencia: avisos,
+    coinciden_por_nombre: Object.keys(parejaPorNombre).length
+  };
+}
+
+/**
+ * Extrae las fichas de animales del HTML del listado municipal.
+ * Cada ficha es una tarjeta con imagen, referencia y tabla (nombre, tipo,
+ * sexo y raza). Devuelve una lista de objetos.
+ */
+function irunAdopcionesParsear_(html) {
+  var texto = String(html || '');
+  var partes = texto.split(/<div\s+class=["'][^"']*\bcol-12\b[^"']*\bcol-md-6\b[^"']*\bcol-xl-4\b[^"']*["'][^>]*>/i);
+  var salida = [];
+  var vistos = {};
+  for (var i = 1; i < partes.length; i++) {
+    var bloque = partes[i];
+    var imgTag = bloque.match(/<img\b[^>]*>/i);
+    var imagen = '';
+    if (imgTag) {
+      var src = imgTag[0].match(/\s(?:data-src|src)=["']([^"']+)["']/i);
+      if (src) imagen = _irunAdopcionesAbsoluta_(src[1]);
+    }
+    var referencia = _irunAdopcionesCampo_(bloque, 'Referencia');
+    var nombre = _irunAdopcionesCampo_(bloque, 'Nombre');
+    var tipo = _irunAdopcionesCampo_(bloque, 'Tipo');
+    var sexo = _irunAdopcionesCampo_(bloque, 'Sexo');
+    var raza = _irunAdopcionesCampo_(bloque, 'Raza');
+    if (!referencia && imgTag) {
+      var alt = imgTag[0].match(/\salt=["'][^"']*Referencia\s*([^"']+)["']/i);
+      if (alt) referencia = _irunAdopcionesLimpiarTexto_(alt[1]);
+    }
+    if (!referencia && !nombre) continue;
+    var item = {
+      referencia: referencia,
+      nombre: nombre,
+      tipo: tipo,
+      sexo: sexo,
+      raza: raza,
+      imagen: imagen
+    };
+    var clave = _irunAdopcionesClave_(item);
+    if (!clave || vistos[clave]) continue;
+    vistos[clave] = true;
+    salida.push(item);
+  }
+  return salida;
+}
+
+function _irunAdopcionesDescargar_(url) {
+  var resp = UrlFetchApp.fetch(url, {
+    muteHttpExceptions: true,
+    followRedirects: true,
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (compatible; GN-Encuestas/1.0; +https://gn-admin.github.io/admin-dashboard/)',
+      'Accept-Language': 'es-ES,es;q=0.9'
+    }
+  });
+  var code = resp.getResponseCode();
+  if (code !== 200) throw new Error('HTTP ' + code + ' en la web de Irun');
+  return resp.getContentText('UTF-8');
+}
+
+/**
+ * Descarga una imagen del listado municipal para adjuntarla al crear la ficha
+ * del animal desde el informe. Solo acepta URLs del propio dominio irun.org
+ * (evita que el endpoint sirva como proxy a cualquier dirección) y devuelve
+ * la imagen en base64 para que el panel la trate como si se hubiera elegido a
+ * mano.
+ */
+function irunAdopcionesImagen(body) {
+  var url = String((body && body.url) || '').trim();
+  if (!url) return { status: 'error', error: 'Falta la URL de la imagen' };
+  var m = url.match(/^https?:\/\/(?:www\.)?irun\.org(\/[^\s]*)$/i);
+  if (!m) return { status: 'error', error: 'Solo se pueden descargar imágenes de la web del Ayuntamiento de Irun' };
+  var target = 'https://www.irun.org' + m[1];
+  try {
+    var resp = UrlFetchApp.fetch(target, {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; GN-Encuestas/1.0; +https://gn-admin.github.io/admin-dashboard/)',
+        'Accept': 'image/*,*/*;q=0.8',
+        'Referer': 'https://www.irun.org/'
+      }
+    });
+    var code = resp.getResponseCode();
+    if (code !== 200) return { status: 'error', error: 'HTTP ' + code + ' al descargar la imagen de Irun' };
+    var blob = resp.getBlob();
+    var mime = String((blob && blob.getContentType && blob.getContentType()) || '').split(';')[0].trim().toLowerCase();
+    var extUrl = (target.match(/\.([a-z0-9]+)(?:[?#]|$)/i) || ['', ''])[1].toLowerCase();
+    var mimeExt = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' }[extUrl] || '';
+    var permitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (permitidos.indexOf(mime) === -1) mime = mimeExt;
+    if (permitidos.indexOf(mime) === -1) {
+      return { status: 'error', error: 'El archivo descargado no es una imagen válida' };
+    }
+    var bytes = (blob && blob.getBytes && blob.getBytes()) || [];
+    var maxBytes = Number((typeof CONFIG !== 'undefined' && CONFIG && CONFIG.MAX_UPLOAD_BYTES) || (5 * 1024 * 1024));
+    if (!bytes || !bytes.length) return { status: 'error', error: 'La imagen descargada está vacía' };
+    if (bytes.length > maxBytes) return { status: 'error', error: 'La imagen supera el máximo permitido' };
+    var ext = { 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }[mime] || '.jpg';
+    var base = (target.split('?')[0].split('/').pop() || 'imagen').replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_-]+/g, '_') || 'imagen';
+    return {
+      status: 'success',
+      data: {
+        base64: Utilities.base64Encode(bytes),
+        mime: mime,
+        nombre: 'irun_' + base + ext
+      }
+    };
+  } catch (err) {
+    return { status: 'error', error: 'No se pudo descargar la imagen: ' + (err && err.message ? err.message : String(err)) };
+  }
+}
+
+/**
+ * Ejecuta una revisión: descarga la web municipal, compara por referencia con
+ * la última lista guardada y guarda el mini informe. Nunca crea ni modifica
+ * animales del gestor.
+ */
+function revisarAdopcionesIrun() {
+  var cfg = IRUN_ADOPCIONES_CFG;
+  var lock = null;
+  try {
+    lock = LockService.getScriptLock();
+    if (lock && !lock.tryLock(30000)) {
+      return { status: 'warning', error: 'Ya hay una revisión de Irun en curso' };
+    }
+  } catch (e) { lock = null; }
+
+  var inicio = new Date().getTime();
+  var generado = _irunAdopcionesTimestamp_();
+  var anterior = _irunAdopcionesLeerJson_(cfg.PROP_INFORME);
+  var ultimoOk = '';
+  if (anterior && anterior.status === 'success' && anterior.generado_en) ultimoOk = anterior.generado_en;
+  else if (anterior && anterior.ultimo_ok_en) ultimoOk = anterior.ultimo_ok_en;
+
+  try {
+    var html = _irunAdopcionesDescargar_(cfg.LISTADO);
+    var actual = irunAdopcionesParsear_(html);
+    if (!actual.length) throw new Error('No se han detectado fichas de animales en el listado');
+
+    var snapshot = _irunAdopcionesLeerJson_(cfg.PROP_SNAPSHOT);
+    var previos = snapshot && Array.isArray(snapshot.items) ? snapshot.items : null;
+    var primera = !previos;
+    var altas = [];
+    var bajas = [];
+    if (previos) {
+      var mapaPrev = {};
+      previos.forEach(function (x) {
+        var k = _irunAdopcionesClave_(x);
+        if (k) mapaPrev[k] = x;
+      });
+      var vistos = {};
+      actual.forEach(function (x) {
+        var k = _irunAdopcionesClave_(x);
+        if (!k) return;
+        vistos[k] = true;
+        if (!mapaPrev[k]) altas.push(x);
+      });
+      previos.forEach(function (x) {
+        var k = _irunAdopcionesClave_(x);
+        if (k && !vistos[k]) bajas.push(x);
+      });
+    }
+
+    var gestor = _irunAdopcionesLeerGestor_();
+    var conc = irunAdopcionesConciliar_(actual, gestor);
+
+    var informe = {
+      status: 'success',
+      generado_en: generado,
+      fecha: _irunAdopcionesFecha_(),
+      fuente: cfg.LISTADO,
+      total_actual: actual.length,
+      total_anterior: previos ? previos.length : 0,
+      primera_ejecucion: primera,
+      altas: altas,
+      bajas: bajas,
+      sin_cambios: previos ? Math.max(0, actual.length - altas.length) : actual.length,
+      gestor_disponible: conc.gestor_disponible,
+      gestor_total: conc.gestor_total,
+      gestor_sin_web: conc.gestor_sin_web,
+      web_sin_gestor: conc.web_sin_gestor,
+      avisos_referencia: conc.avisos_referencia,
+      coinciden_por_nombre: conc.coinciden_por_nombre,
+      ultimo_ok_en: generado,
+      duracion_ms: new Date().getTime() - inicio
+    };
+    _irunAdopcionesGuardarJson_(cfg.PROP_SNAPSHOT, { actualizado_en: generado, items: actual });
+    _irunAdopcionesGuardarJson_(cfg.PROP_INFORME, informe);
+    try {
+      console.log('Irun adopciones OK: ' + JSON.stringify({
+        total: actual.length, altas: altas.length, bajas: bajas.length, primera: primera,
+        gestor: conc.gestor_disponible ? conc.gestor_total : null,
+        gestor_sin_web: conc.gestor_sin_web.length,
+        web_sin_gestor: conc.web_sin_gestor.length
+      }));
+    } catch (eLog) {}
+    return { status: 'success', data: informe };
+  } catch (err) {
+    var mensaje = (err && err.message) ? err.message : String(err);
+    var informeError = {
+      status: 'error',
+      generado_en: generado,
+      fecha: _irunAdopcionesFecha_(),
+      fuente: cfg.LISTADO,
+      error: 'No se pudo revisar la web de Irun: ' + mensaje,
+      total_actual: 0,
+      total_anterior: 0,
+      primera_ejecucion: false,
+      altas: [],
+      bajas: [],
+      sin_cambios: 0,
+      gestor_disponible: false,
+      gestor_total: 0,
+      gestor_sin_web: [],
+      web_sin_gestor: [],
+      avisos_referencia: [],
+      coinciden_por_nombre: 0,
+      ultimo_ok_en: ultimoOk,
+      duracion_ms: new Date().getTime() - inicio
+    };
+    _irunAdopcionesGuardarJson_(cfg.PROP_INFORME, informeError);
+    try { console.log('Irun adopciones ERROR: ' + mensaje); } catch (eLog) {}
+    return { status: 'success', data: informeError };
+  } finally {
+    try { if (lock) lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/** Devuelve el último informe y el estado del activador para el panel. */
+function adopcionesIrunInforme() {
+  var informe = _irunAdopcionesLeerJson_(IRUN_ADOPCIONES_CFG.PROP_INFORME);
+  var triggers = _irunAdopcionesTriggers_();
+  return {
+    status: 'success',
+    data: {
+      informe: informe || null,
+      trigger_instalado: triggers.length > 0,
+      handler: IRUN_ADOPCIONES_CFG.HANDLER,
+      hora: IRUN_ADOPCIONES_CFG.HORA
+    }
+  };
+}
+
+function _irunAdopcionesTriggers_() {
+  var salida = [];
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (String(triggers[i].getHandlerFunction()) === IRUN_ADOPCIONES_CFG.HANDLER) salida.push(triggers[i]);
+    }
+  } catch (e) {}
+  return salida;
+}
+
+/** Instala el activador diario (una sola vez; repetirlo no lo duplica). */
+function instalarTriggerAdopcionesIrun() {
+  var cfg = IRUN_ADOPCIONES_CFG;
+  var previos = _irunAdopcionesTriggers_();
+  var borrados = 0;
+  for (var i = 0; i < previos.length; i++) {
+    ScriptApp.deleteTrigger(previos[i]);
+    borrados++;
+  }
+  var trigger = ScriptApp.newTrigger(cfg.HANDLER)
+    .timeBased()
+    .everyDays(1)
+    .atHour(cfg.HORA)
+    .create();
+  var id = '';
+  try { id = trigger.getUniqueId(); } catch (e) {}
+  try { _irunAdopcionesProp_().setProperty(cfg.PROP_TRIGGER_ID, id); } catch (e2) {}
+  return {
+    status: 'success',
+    trigger_id: id,
+    handler: cfg.HANDLER,
+    hora: cfg.HORA,
+    cada_dias: 1,
+    borrados: borrados
+  };
+}
+
+function desinstalarTriggerAdopcionesIrun() {
+  var previos = _irunAdopcionesTriggers_();
+  for (var i = 0; i < previos.length; i++) ScriptApp.deleteTrigger(previos[i]);
+  try { _irunAdopcionesProp_().deleteProperty(IRUN_ADOPCIONES_CFG.PROP_TRIGGER_ID); } catch (e) {}
+  return { status: 'success', borrados: previos.length };
+}
+
+function estadoAdopcionesIrun() {
+  var res = adopcionesIrunInforme();
+  var triggers = _irunAdopcionesTriggers_();
+  var ids = [];
+  for (var i = 0; i < triggers.length; i++) {
+    try { ids.push(triggers[i].getUniqueId()); } catch (e) { ids.push(''); }
+  }
+  res.data.instalado = triggers.length > 0;
+  res.data.trigger_ids = ids;
+  return res;
 }

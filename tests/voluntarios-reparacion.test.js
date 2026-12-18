@@ -1,7 +1,7 @@
 /**
  * Voluntariado · reparación de fichas antiguas (Fase 4.3).
  *
- * Carga `apps-script/Voluntarios.gs` en un contexto aislado y simula la hoja
+ * Carga `apps-script/Voluntariado.gs` en un contexto aislado y simula la hoja
  * de respuestas del Form 1 y la hoja de Voluntarios. Comprueba que la
  * reparación simula por defecto, exige confirmación para escribir, solo
  * rellena campos vacíos de fichas ACTIVO y no toca fichas dadas de baja ni
@@ -14,7 +14,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const RAIZ = path.join(__dirname, '..');
-const VOLUNTARIOS = path.join(RAIZ, 'apps-script', 'Voluntarios.gs');
+const VOLUNTARIOS = path.join(RAIZ, 'apps-script', 'Voluntariado.gs');
 const _volGs = fs.existsSync(VOLUNTARIOS) ? fs.readFileSync(VOLUNTARIOS, 'utf8') : '';
 if (!_volGs.includes('repararFichasAntiguasVoluntarios')) {
   const { test } = require('node:test');
@@ -124,7 +124,7 @@ function entorno(filasForm1, filasVoluntarios) {
     }
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(VOLUNTARIOS, 'utf8'), ctx, { filename: 'Voluntarios.gs' });
+  vm.runInContext(fs.readFileSync(VOLUNTARIOS, 'utf8'), ctx, { filename: 'Voluntariado.gs' });
   // La prueba no necesita crear ni migrar cabeceras reales de la hoja.
   ctx._voluntariosAsegurarHoja_ = () => {};
   return { ctx, vol, escrituras, auditorias };

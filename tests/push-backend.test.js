@@ -636,7 +636,7 @@ describe('push · documentos de voluntariado', () => {
   });
 
   it('la subida avisa tras guardar y nunca falla si el push falla', () => {
-    const fuente = fs.readFileSync(path.join(RAIZ, 'apps-script', 'Voluntarios.gs'), 'utf8');
+    const fuente = fs.readFileSync(path.join(RAIZ, 'apps-script', 'Voluntariado.gs'), 'utf8');
     const llamadas = fuente.match(/enviarPushDocumentoVoluntario\(tipo, fila\.id\)/g) || [];
     assert.equal(llamadas.length, 2, 'subida pública y subida desde el gestor');
     assert.match(fuente, /_voluntariosAudit_\('subir_documento'[\s\S]{0,250}try \{[\s\S]{0,160}enviarPushDocumentoVoluntario\(tipo, fila\.id\)[\s\S]{0,80}\} catch \(errPush\) \{\}/);

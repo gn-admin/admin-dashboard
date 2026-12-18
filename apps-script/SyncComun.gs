@@ -11,6 +11,7 @@ function _isAdmin(user) { return _role(user) === 'admin'; }
 
 function _canReadEndpoint(endpoint, user) {
   var role = _role(user);
+  if (endpoint === 'backups' || endpoint === 'backup-descargar') return _isAdmin(user);
   if (_isAdmin(user) || role === 'coordinador') return true;
   // D1: sin_acceso solo puede leer su perfil (para que el frontend muestre el estado).
   // `inicio` entra porque para ese rol devuelve exactamente ese mismo perfil minimizado.
@@ -115,7 +116,9 @@ var DATA_ENDPOINTS_EXCLUIDOS = {
   // Revisa la web de Irun y guarda el informe en ScriptProperties, no en hojas.
   'irun-adopciones-revisar': 1,
   // Descarga una imagen de la web de Irun para el formulario; no escribe hojas.
-  'irun-adopciones-imagen': 1
+  'irun-adopciones-imagen': 1,
+  // Genera un ZIP en Drive; no escribe en ninguna hoja.
+  'backup-generar': 1
 };
 
 // Mapa endpoint POST -> dominios afectados. Los prefijos `web-` y
@@ -219,7 +222,8 @@ var DATA_POST_ENDPOINTS = [
   'web-animales', 'web-animales-estado', 'web-grupos', 'web-grupos-estado',
   'web-eventos', 'web-eventos-estado', 'web-media-subir', 'web-media-eliminar', 'web-media-leer',
   'web-deploy', 'web-deploy-acogida', 'web-deploy-estado', 'web-deploy-cuerpo',
-  'web-generar-descripcion', 'irun-adopciones-revisar', 'irun-adopciones-imagen'
+  'web-generar-descripcion', 'irun-adopciones-revisar', 'irun-adopciones-imagen',
+  'backup-generar'
 ];
 
 // Versión global: puerta barata del poll. Si no cambia, `sync` no lee el mapa.

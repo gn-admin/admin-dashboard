@@ -105,11 +105,9 @@ scripts/*
 # Arnés local de UI/UX: sin backend ni credenciales, se ejecuta en CI.
 !scripts/auditoria-local-ui.mjs
 
-# Cartel de adopción: código sin IDs ni datos personales (los IDs siguen en
-# Config.gs, que queda fuera). Se versiona para no perderlo.
-!apps-script/Cartel.gs
-!apps-script/CartelConfig.gs
-# Lógica compartida de sync/versiones: sin IDs ni secretos, se prueba en CI.
+# Irun (cartel e informe de adopciones) y SyncComun: código sin IDs ni datos
+# personales (los IDs y secretos siguen en Config.gs, que queda fuera).
+!apps-script/Irun.gs
 !apps-script/SyncComun.gs
 !tests/cartel.test.js
 !tests/cartel-lote.test.js
@@ -172,3 +170,8 @@ scripts/*
 !tests/irun-informe-ui.test.js
 # Adopciones: evitar casos duplicados al asignar una solicitud o reintentar el alta.
 !tests/adopcion-duplicados.test.js
+# Copias de seguridad: ZIP de BBDD, listado y descarga autenticada.
+!tests/backup-datos.test.js
+!tests/backups-panel.test.js
+# Campana del topbar: alertas pendientes y estados aprobados.
+!tests/topbar-alertas.test.js

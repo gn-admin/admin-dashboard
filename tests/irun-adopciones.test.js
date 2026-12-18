@@ -1,5 +1,5 @@
 /**
- * Revisión de adopciones del Ayuntamiento de Irun (apps-script/AdopcionesIrun.gs).
+ * Revisión de adopciones del Ayuntamiento de Irun (apps-script/Irun.gs).
  * Carga el `.gs` real con un `UrlFetchApp` y `PropertiesService` simulados:
  * comprueba el parseo de las tarjetas, la primera línea base, las altas/bajas
  * por referencia y que un error no pise la última lista buena.
@@ -11,10 +11,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const RAIZ = path.join(__dirname, '..');
-// El backend .gs no se versiona: en CI no existe y el test se omite.
-const RUTA_FUENTE = path.join(RAIZ, 'apps-script', 'AdopcionesIrun.gs');
+// Irun.gs se versiona (no lleva secretos); si faltara, el test se omite.
+const RUTA_FUENTE = path.join(RAIZ, 'apps-script', 'Irun.gs');
 const FUENTE = fs.existsSync(RUTA_FUENTE) ? fs.readFileSync(RUTA_FUENTE, 'utf8') : '';
-const OMITIR = FUENTE ? false : 'Sin apps-script/AdopcionesIrun.gs en este entorno';
+const OMITIR = FUENTE ? false : 'Sin apps-script/Irun.gs en este entorno';
 
 function tarjeta(ref, nombre, tipo, sexo, raza, imagen) {
   return `<div class="col-12 col-md-6 col-xl-4 mb-4">
@@ -79,7 +79,7 @@ function montar(respuestas, opts = {}) {
     console
   };
   vm.createContext(ctx);
-  vm.runInContext(FUENTE, ctx, { filename: 'AdopcionesIrun.gs' });
+  vm.runInContext(FUENTE, ctx, { filename: 'Irun.gs' });
   return { ctx, props, fetchLog };
 }
 
