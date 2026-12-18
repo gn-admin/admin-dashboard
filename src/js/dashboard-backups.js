@@ -35,26 +35,70 @@
     return (n / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
   },
 
+  _backupContenidoTexto(it) {
+    const c = it && it.contenido;
+    if (!c || typeof c !== 'object') return '';
+    const partes = [];
+    const n = (v) => Number(v) || 0;
+    if (n(c.hojas)) partes.push(n(c.hojas) + (n(c.hojas) === 1 ? ' hoja' : ' hojas'));
+    if (n(c.archivos)) partes.push(n(c.archivos) + (n(c.archivos) === 1 ? ' archivo' : ' archivos'));
+    if (n(c.carpetas)) partes.push(n(c.carpetas) + (n(c.carpetas) === 1 ? ' carpeta' : ' carpetas'));
+    return partes.join(' · ');
+  },
+
+  _backupsPartesHtml(it, id) {
+    const partes = Array.isArray(it && it.partes) ? it.partes : [];
+    if (partes.length <= 1) return '';
+    const descargando = !!this._backupDescargando;
+    const filas = partes.map((p, i) => {
+      const pid = String((p && p.id) || '');
+      const nombre = String((p && p.nombre) || ('parte-' + (i + 1)));
+      const tam = this._backupTamanoTexto(p && p.tamano);
+      return `<li>
+        <span class="backups-parte-nombre">${this._esc(nombre)}</span>
+        <span class="backups-parte-tam">${this._esc(tam)}</span>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="descargarBackupParte" data-arg0="${this._esc(id)}" data-arg1="${i}"${!pid || descargando ? ' disabled' : ''}>${this._backupIco('download')} Descargar</button>
+      </li>`;
+    }).join('');
+    return `<details class="backups-partes"><summary>Ver ${partes.length} partes</summary><ul>${filas}</ul></details>`;
+  },
+
   _backupsListaHtml() {
     const items = Array.isArray(this._backups) ? this._backups : [];
     if (!items.length) {
       return `<div class="empty-state empty-state-illustrated">
         <div class="empty-state-icon">${this._backupIco('database') || this._backupIco('fileText')}</div>
         <h3>Sin copias de seguridad</h3>
-        <p>Todavía no hay ningún ZIP en la carpeta de copias. Pulsa «Generar backup» para crear el primero.</p>
+        <p>Todavía no hay ninguna copia en la carpeta. Pulsa «Generar backup» para crear la primera.</p>
       </div>`;
     }
     const filas = items.map(it => {
       const id = String((it && it.id) || '');
       const nombre = String((it && it.nombre) || 'backup.zip');
       const partes = Array.isArray(it && it.partes) ? it.partes : [];
-      const tamano = this._backupTamanoTexto(it && it.tamano) + (partes.length > 1 ? ` · ${partes.length} partes` : '');
       const descargando = !!this._backupDescargando && String(this._backupDescargando) === id;
+      const prog = descargando && this._backupDescargaProgreso ? this._backupDescargaProgreso : null;
+      const pct = prog ? Math.max(0, Math.min(100, Number(prog.porcentaje) || 0)) : 0;
+      const etiquetaDescarga = descargando
+        ? (pct > 0 ? 'Descargando… ' + pct + ' %' : 'Descargando…')
+        : (partes.length > 1 ? 'Descargar todo' : 'Descargar');
+      const meta = [];
+      const contenido = this._backupContenidoTexto(it);
+      if (contenido) meta.push(contenido);
+      if (partes.length > 1) meta.push(partes.length + ' partes');
+      else if (partes.length === 1 && partes[0] && partes[0].tamano) meta.push('1 archivo');
+      const avisos = Number(it && it.errores_count) || 0;
+      const avisoTexto = String((it && it.aviso) || (avisos ? 'La copia se generó con ' + avisos + ' aviso(s).' : ''));
+      const alerta = avisoTexto
+        ? `<div class="backups-badges"><span class="backups-alerta" title="${this._esc(avisoTexto)}">Con avisos${avisos ? ' (' + avisos + ')' : ''}</span></div>`
+        : '';
+      const metaHtml = meta.length ? `<span class="backups-meta">${this._esc(meta.join(' · '))}</span>` : '';
+      const partesHtml = this._backupsPartesHtml(it, id);
       return `<tr>
-        <td data-label="Archivo"><b>${this._esc(nombre)}</b></td>
+        <td data-label="Archivo"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${partesHtml}</div></td>
         <td data-label="Generado" style="white-space:nowrap">${this._esc(this._backupFechaTexto(it))}</td>
-        <td data-label="Tamaño" style="white-space:nowrap">${this._esc(tamano)}</td>
-        <td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${this._backupIco('download')} ${descargando ? 'Descargando…' : 'Descargar'}</button></td>
+        <td data-label="Tamaño" style="white-space:nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
+        <td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${this._backupIco('download')} ${this._esc(etiquetaDescarga)}</button></td>
       </tr>`;
     }).join('');
     return `<div class="card"><div class="card-body-flush">
@@ -74,8 +118,58 @@
     const ic = this._backupIco('refresh');
     if (!generando) return `${ic} Generar backup`;
     let pct = 0;
-    if (progreso && progreso.fase === 'empaquetado') pct = Number(progreso.porcentaje) || 0;
+    if (progreso && (progreso.fase === 'empaquetado' || progreso.porcentaje)) pct = Number(progreso.porcentaje) || 0;
     return `${ic} ${pct > 0 ? 'Generando… ' + pct + ' %' : 'Generando…'}`;
+  },
+
+  _backupBotonRecargarHtml() {
+    const ic = this._backupIco('refresh');
+    const recargando = !!this._backupRecargando;
+    return `<button type="button" class="btn btn-outline-green btn-sm" data-action="recargarBackups"${recargando ? ' disabled aria-busy="true"' : ''}>${ic} ${recargando ? 'Actualizando…' : 'Actualizar'}</button>`;
+  },
+
+  _backupPintarProgreso() {
+    const el = this._backupPaginaEl();
+    const box = el && typeof el.querySelector === 'function' ? el.querySelector('#backups-progreso') : null;
+    if (!box) return;
+    let texto = '';
+    let pct = 0;
+    if (this._backupGenerando) {
+      const p = this._backupProgreso || {};
+      const fase = String(p.fase || '');
+      if (fase === 'inventario') {
+        texto = 'Inventariando archivos y carpetas de la BBDD…' +
+          (Number(p.archivos) ? ' (' + Number(p.archivos) + ' archivos, ' + Number(p.carpetas || 0) + ' carpetas)' : '');
+      } else if (fase === 'empaquetado') {
+        pct = Math.max(0, Math.min(100, Number(p.porcentaje) || 0));
+        const total = Number(p.entradas) || 0;
+        const hechas = Number(p.procesadas) || 0;
+        const partes = Number(p.partes) || 0;
+        texto = 'Empaquetando la copia… ' + hechas + '/' + total + ' entradas' +
+          (partes ? ' · ' + partes + (partes === 1 ? ' parte' : ' partes') : '') +
+          (pct ? ' · ' + pct + ' %' : '');
+      } else if (fase === 'inicio') {
+        texto = 'Iniciando la copia de seguridad…';
+      } else {
+        texto = 'Generando la copia de seguridad…';
+      }
+      if (Number(p.errores)) texto += ' · ' + Number(p.errores) + ' aviso(s)';
+    } else if (this._backupDescargando && this._backupDescargaProgreso) {
+      const d = this._backupDescargaProgreso;
+      pct = Math.max(0, Math.min(100, Number(d.porcentaje) || 0));
+      const partes = Number(d.partes) || 1;
+      const parte = Number(d.parte) || 1;
+      texto = 'Descargando ' + (partes > 1 ? 'parte ' + parte + ' de ' + partes : 'la copia') + '…' +
+        (pct ? ' ' + pct + ' %' : '');
+    }
+    if (!texto) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = `<div class="backups-progreso-texto">${this._esc(texto)}</div>` +
+      (pct > 0 ? `<div class="backups-progreso-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progreso"><span style="width:${pct}%"></span></div>` : '');
   },
 
   _backupBytesDesdeBase64(base64) {
@@ -101,13 +195,14 @@
     this._backupDescargarBlob(blob, nombre);
   },
 
-  async _backupDescargarParte(parteId) {
+  async _backupDescargarParte(parteId, alProgreso) {
     const trozos = [];
     let offset = 0;
     let nombre = '';
     let mime = 'application/zip';
     let eof = false;
     let vueltas = 0;
+    let total = 0;
     while (!eof) {
       if (++vueltas > 10000) throw new Error('La descarga necesita demasiados fragmentos');
       const res = await API.descargarBackup(parteId, offset);
@@ -119,11 +214,16 @@
       if (bytes.length) trozos.push(bytes);
       if (d.nombre) nombre = String(d.nombre);
       if (d.mime) mime = String(d.mime);
+      if (d.size !== undefined && d.size !== null) total = Number(d.size) || 0;
       const tieneSiguiente = d.next_offset !== undefined && d.next_offset !== null;
       const next = tieneSiguiente ? Number(d.next_offset) : (offset + bytes.length);
       eof = d.eof === true || bytes.length === 0 || !tieneSiguiente ||
         (d.size !== undefined && next >= Number(d.size));
       offset = next;
+      if (typeof alProgreso === 'function') {
+        const pctFin = total ? Math.min(100, Math.floor((offset / total) * 100)) : (eof ? 100 : 0);
+        try { alProgreso({ porcentaje: pctFin, offset: offset, size: total, eof: eof }); } catch (e) {}
+      }
     }
     return { blob: new Blob(trozos, { type: mime || 'application/zip' }), nombre };
   },
@@ -134,7 +234,30 @@
       const cont = el.querySelector('#backups-lista');
       if (cont) cont.innerHTML = this._backupsListaHtml();
     }
+    this._backupPintarProgreso();
     if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  async _backupDescargarUnaParte(item, parte, indice, totalPartes) {
+    const pid = String((parte && parte.id) || '');
+    if (!pid) throw new Error('La parte de la copia no tiene identificador');
+    this._backupDescargaProgreso = {
+      id: String((item && item.id) || ''),
+      parte: indice + 1,
+      partes: totalPartes,
+      porcentaje: 0
+    };
+    this._backupRepintarLista();
+    const out = await this._backupDescargarParte(pid, (p) => {
+      if (!this._backupDescargaProgreso) return;
+      this._backupDescargaProgreso.porcentaje = p.porcentaje;
+      this._backupRepintarLista();
+    });
+    const nombre = totalPartes === 1
+      ? String(out.nombre || (item && item.nombre) || (parte && parte.nombre) || 'backup.zip')
+      : String((parte && parte.nombre) || out.nombre || ('parte-' + (indice + 1) + '.zip'));
+    this._backupDescargarBlob(out.blob, nombre);
+    return nombre;
   },
 
   async descargarBackup(id) {
@@ -142,6 +265,7 @@
     if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
     if (this._backupDescargando) return;
     this._backupDescargando = bid;
+    this._backupDescargaProgreso = { id: bid, parte: 1, partes: 1, porcentaje: 0 };
     this._backupRepintarLista();
     try {
       const item = (this._backups || []).find(x => String(x && x.id) === bid) || null;
@@ -150,16 +274,8 @@
         : [{ id: bid, nombre: (item && item.nombre) || 'backup.zip' }];
       let ultimoNombre = '';
       for (let i = 0; i < partes.length; i++) {
-        const parte = partes[i] || {};
-        const pid = String(parte.id || '');
-        if (!pid) throw new Error('La parte de la copia no tiene identificador');
-        const out = await this._backupDescargarParte(pid);
-        const nombre = partes.length === 1
-          ? String(out.nombre || (item && item.nombre) || parte.nombre || 'backup.zip')
-          : String(parte.nombre || out.nombre || ('parte-' + (i + 1) + '.zip'));
-        this._backupDescargarBlob(out.blob, nombre);
-        ultimoNombre = nombre;
-        if (i < partes.length - 1) await new Promise(r => setTimeout(r, 120));
+        if (i > 0) await new Promise(r => setTimeout(r, 200));
+        ultimoNombre = await this._backupDescargarUnaParte(item, partes[i] || {}, i, partes.length);
       }
       this.showSnackbar(partes.length > 1
         ? ('Descarga iniciada: ' + partes.length + ' partes')
@@ -169,6 +285,32 @@
       else this.showSnackbar((err && err.message) || 'No se pudo descargar la copia de seguridad', 'error');
     } finally {
       this._backupDescargando = '';
+      this._backupDescargaProgreso = null;
+      this._backupRepintarLista();
+    }
+  },
+
+  async descargarBackupParte(id, indice) {
+    const bid = String(id || '').trim();
+    const idx = Number(indice);
+    if (!bid || !Number.isInteger(idx) || idx < 0) { this.showSnackbar('No se encontró la parte de la copia', 'warning'); return; }
+    if (this._backupDescargando) return;
+    const item = (this._backups || []).find(x => String(x && x.id) === bid) || null;
+    const partes = (item && Array.isArray(item.partes)) ? item.partes : [];
+    const parte = partes[idx];
+    if (!item || !parte) { this.showSnackbar('No se encontró la parte de la copia', 'warning'); return; }
+    this._backupDescargando = bid;
+    this._backupDescargaProgreso = { id: bid, parte: idx + 1, partes: partes.length, porcentaje: 0 };
+    this._backupRepintarLista();
+    try {
+      const nombre = await this._backupDescargarUnaParte(item, parte, idx, partes.length);
+      this.showSnackbar('Descarga iniciada: ' + nombre, 'success');
+    } catch (err) {
+      if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo descargar la parte de la copia');
+      else this.showSnackbar((err && err.message) || 'No se pudo descargar la parte de la copia', 'error');
+    } finally {
+      this._backupDescargando = '';
+      this._backupDescargaProgreso = null;
       this._backupRepintarLista();
     }
   },
@@ -190,13 +332,15 @@
     const head = this._screenHead({
       eyebrow: 'Herramientas',
       title: 'Copias de seguridad',
-      sub: 'ZIP con toda la carpeta BBDD: documentos, fotos, hojas de cálculo y sus subcarpetas.',
-      acciones: boton
+      sub: 'Copia completa de la carpeta BBDD: hojas de cálculo, documentos, fotos y sus subcarpetas.',
+      acciones: `${this._backupBotonRecargarHtml()}${boton}`
     });
     el.innerHTML = `<div class="page-list-container backups-page">${head}
+      <div id="backups-progreso" class="backups-progreso" role="status" aria-live="polite" hidden></div>
       <div id="backups-lista" class="backups-lista" aria-live="polite"><div class="card"><div class="card-body">Cargando copias de seguridad…</div></div></div>
     </div>`;
     if (typeof this.injectIcons === 'function') this.injectIcons();
+    this._backupPintarProgreso();
     await this._cargarBackups(el);
   },
 
@@ -206,6 +350,7 @@
     try {
       const res = await API.getBackups();
       this._backups = Array.isArray(res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+      this._backupsError = '';
       cont.innerHTML = this._backupsListaHtml();
       if (typeof this.injectIcons === 'function') this.injectIcons();
     } catch (err) {
@@ -220,10 +365,33 @@
     }
   },
 
+  async recargarBackups() {
+    if (this._backupRecargando || this._backupGenerando) return;
+    const el = this._backupPaginaEl();
+    if (!el) return;
+    this._backupRecargando = true;
+    const btn = typeof el.querySelector === 'function' ? el.querySelector('[data-action="recargarBackups"]') : null;
+    const pintar = () => {
+      if (!btn) return;
+      btn.disabled = !!this._backupRecargando;
+      if (this._backupRecargando) btn.setAttribute('aria-busy', 'true');
+      else btn.removeAttribute('aria-busy');
+      btn.innerHTML = this._backupBotonRecargarHtml().replace(/^<button[^>]*>/, '').replace(/<\/button>$/, '');
+    };
+    pintar();
+    try {
+      await this._cargarBackups(el);
+    } finally {
+      this._backupRecargando = false;
+      pintar();
+      if (typeof this.injectIcons === 'function') this.injectIcons();
+    }
+  },
+
   async generarBackup() {
     if (this._backupGenerando) return;
     this._backupGenerando = true;
-    this._backupProgreso = null;
+    this._backupProgreso = { fase: 'inicio' };
     const el = this._backupPaginaEl();
     const boton = el && typeof el.querySelector === 'function' ? el.querySelector('[data-action="generarBackup"]') : null;
     const pintarBoton = (progreso) => {
@@ -237,15 +405,18 @@
         boton.innerHTML = this._backupBotonHtml(false);
       }
     };
-    pintarBoton(null);
+    pintarBoton(this._backupProgreso);
+    this._backupPintarProgreso();
     try {
       let res = await API.generarBackup();
       let data = (res && res.data) || {};
       let vueltas = 0;
       while (data.estado === 'generando' && data.job) {
         if (++vueltas > 10000) throw new Error('El backup tarda demasiado; vuelve a intentarlo');
-        this._backupProgreso = data.progreso || null;
-        pintarBoton(data.progreso);
+        const prog = Object.assign({}, data.progreso || {}, { fase: data.fase || (data.progreso && data.progreso.fase) || '' });
+        this._backupProgreso = prog;
+        pintarBoton(prog);
+        this._backupPintarProgreso();
         res = await API.pasoBackup(data.job);
         data = (res && res.data) || {};
       }
@@ -260,12 +431,9 @@
         this._backups = [item].concat((this._backups || []).filter(x => String(x && x.id) !== String(item.id)));
       }
       if (!item) throw new Error('El backup terminó pero no aparece en la lista');
-      if (el && typeof el.querySelector === 'function') {
-        const cont = el.querySelector('#backups-lista');
-        if (cont) cont.innerHTML = this._backupsListaHtml();
-      }
-      if (typeof this.injectIcons === 'function') this.injectIcons();
+      this._backupProgreso = null;
       this._backupsError = '';
+      this._backupRepintarLista();
       if (data.aviso) this.showSnackbar(String(data.aviso), 'warning');
       else this.showSnackbar('Backup generado', 'success');
     } catch (err) {
@@ -275,6 +443,7 @@
       this._backupGenerando = false;
       this._backupProgreso = null;
       pintarBoton(null);
+      this._backupPintarProgreso();
       if (typeof this.injectIcons === 'function') this.injectIcons();
     }
   }

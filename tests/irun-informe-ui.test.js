@@ -160,6 +160,50 @@ describe('Informe Ayuntamiento Irun · UI', () => {
     assert.ok(paneles.indexOf('Referencias a revisar') < paneles.indexOf('En el gestor y fuera de la web'));
   });
 
+  it('explica en un banner por qué difieren la web y el gestor (63 frente a 62)', () => {
+    const d = dashboard();
+    const inf = Object.assign({}, INFORME, {
+      total_actual: 63,
+      total_anterior: 63,
+      gestor_disponible: true,
+      gestor_total: 62,
+      gestor_total_global: 80,
+      gestor_no_disponibles_en_web: [
+        { id: 'max', nombre: 'MAX', referencia: '17961', estado: 'en_adopcion', web_referencia: '17961' }
+      ],
+      web_sin_gestor: [],
+      gestor_sin_web: [],
+      avisos_referencia: []
+    });
+    const html = d._irunPaginaHtml(inf);
+    assert.match(html, /class="irun-banner"/);
+    assert.match(html, /Por qué no coinciden las cifras/);
+    assert.match(html, /La web municipal muestra 63 animales y el gestor 62 disponibles del Ayuntamiento\./);
+    assert.match(html, /MAX \(Ref\. 17961\), en adopción/);
+    assert.match(html, /sigue en la web municipal, pero en el gestor está en otro estado \(no disponible\)/);
+    const modal = d._irunInformeModalHtml(inf);
+    assert.match(modal, /class="irun-banner"/);
+    assert.match(modal, /MAX \(Ref\. 17961\), en adopción/);
+  });
+
+  it('no muestra banner si las cifras coinciden y usa texto genérico en informes antiguos', () => {
+    const d = dashboard();
+    const igual = Object.assign({}, INFORME, {
+      total_actual: 63, gestor_disponible: true, gestor_total: 63,
+      web_sin_gestor: [], gestor_sin_web: [], avisos_referencia: []
+    });
+    assert.doesNotMatch(d._irunPaginaHtml(igual), /class="irun-banner"/);
+    const viejo = Object.assign({}, INFORME, {
+      total_actual: 63, gestor_disponible: true, gestor_total: 62,
+      web_sin_gestor: [], gestor_sin_web: [], avisos_referencia: []
+    });
+    delete viejo.gestor_no_disponibles_en_web;
+    const html = d._irunPaginaHtml(viejo);
+    assert.match(html, /class="irun-banner"/);
+    assert.match(html, /Puede deberse a fichas de la web que ya están en el gestor en otro estado/);
+    assert.match(html, /El contador del gestor solo suma los disponibles/);
+  });
+
   it('sin cruce con el gestor avisa y no inventa paneles', () => {
     const html = dashboard()._irunPaginaHtml({ status: 'success', total_actual: 63, total_anterior: 63, gestor_disponible: false });
     assert.match(html, /No se ha podido leer el listado de animales del gestor/);

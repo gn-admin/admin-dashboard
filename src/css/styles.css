@@ -20290,6 +20290,31 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 /* Informe Ayuntamiento Irun · página, modal y listados */
 .irun-page { display: grid; gap: 14px; }
 .irun-page-meta { display: grid; gap: 4px; }
+.irun-banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--warning-border, #fedf89); border-radius: 12px; background: var(--warning-light, #fffaeb); color: var(--warning-text, #7a2e0e); font-size: .84rem; line-height: 1.5; }
+.irun-banner-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: #f79009; color: #fff; font-weight: 700; font-size: .78rem; line-height: 1; }
+.irun-banner-body { min-width: 0; }
+.irun-banner-body strong { display: block; margin-bottom: 2px; font-size: .86rem; font-weight: 700; }
+.irun-banner-body p { margin: 0; overflow-wrap: anywhere; }
+
+/* Copias de seguridad */
+.backups-page .screen-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.backups-progreso { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface-muted); color: var(--gray-600); font-size: .84rem; line-height: 1.4; }
+.backups-progreso[hidden] { display: none; }
+.backups-progreso-barra { height: 6px; border-radius: 999px; background: var(--border-color); overflow: hidden; }
+.backups-progreso-barra span { display: block; height: 100%; border-radius: 999px; background: var(--primary); transition: width .2s ease; }
+.backups-archivo { display: grid; gap: 3px; min-width: 0; }
+.backups-archivo b { overflow-wrap: anywhere; }
+.backups-meta { font-size: .78rem; line-height: 1.4; color: var(--gray-500); }
+.backups-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.backups-alerta { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--warning-light); color: var(--warning-text); font-size: .75rem; font-weight: 600; }
+.backups-partes { margin-top: 4px; font-size: .8rem; }
+.backups-partes summary { cursor: pointer; color: var(--gray-600); min-height: 24px; display: inline-flex; align-items: center; }
+.backups-partes ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; }
+.backups-partes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.backups-parte-nombre { overflow-wrap: anywhere; font-weight: 600; color: var(--gray-700, #374151); }
+.backups-parte-tam { color: var(--gray-500); white-space: nowrap; }
+.backups-partes .btn { min-height: 28px; }
+@media (prefers-reduced-motion: reduce) { .backups-progreso-barra span { transition: none; } }
 .irun-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .irun-kpi { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface); min-width: 0; }
 .irun-kpi-label { font-size: .75rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--gray-500); overflow-wrap: anywhere; }

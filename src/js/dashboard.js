@@ -328,7 +328,7 @@ const Dashboard = {
   // viajes de 2-4 s para sus contadores. El lote es fijo y el backend autoriza
   // clave a clave (`denegadas`), así que no hay que adivinar el rol antes de
   // tenerlo; una clave denegada no cuesta ninguna ejecución extra.
-  // Si el `.gs` desplegado aún no tiene `inicio`, se sigue por el perfil de
+  // Si el backend desplegado aún no tiene `inicio`, se sigue por el perfil de
   // siempre sin repetir el intento en esta pestaña.
   async _cargarArranque() {
     const soloPerfil = () => API.getUserProfile();
@@ -370,7 +370,7 @@ const Dashboard = {
     }
   },
 
-  // Memoria de sesión: un despliegue antiguo del `.gs` no paga el fallo en cada
+  // Memoria de sesión: un despliegue antiguo del backend no paga el fallo en cada
   // carga de esta pestaña.
   _arranqueAgrupadoDisponible() {
     try { return sessionStorage.getItem('gn_inicio_bundle') !== '0'; } catch { return true; }
@@ -1136,7 +1136,7 @@ const Dashboard = {
     const u = profile || authUser || {};
     const name = String(u.name || (authUser && authUser.email) || u.email || 'Usuario').trim() || 'Usuario';
     const email = String(u.email || (authUser && authUser.email) || '').trim();
-    // El rol lo define el backend (user-profile/Roles.gs). Si no hay perfil resuelto,
+    // El rol lo define el backend (user-profile). Si no hay perfil resuelto,
     // usar un rol mínimo por seguridad; nunca asumir admin por defecto.
     const role = String((profile && profile.role) || u.role || 'consulta').trim().toLowerCase() || 'consulta';
     return { name, email, role, roleLabel: this._roleLabel(role), avatar: name.charAt(0).toUpperCase() || 'U' };
@@ -1564,7 +1564,7 @@ const Dashboard = {
     return true;
   },
 
-  // Memoria de sesión: si el `.gs` desplegado aún no tiene el endpoint, la
+  // Memoria de sesión: si el backend desplegado aún no tiene el endpoint, la
   // llamada fallida no se repite en cada carga de esta pestaña.
   _encuestasAgrupadasDisponibles() {
     if (this._encuestasPausaHasta && Date.now() < this._encuestasPausaHasta) return false;
@@ -4593,6 +4593,55 @@ const Dashboard = {
     return `<ul class="irun-cards">${lista.map(a => this._irunAvisoCardHtml(a, origen.indexOf(a))).join('')}</ul>`;
   },
 
+  _irunEstadoTexto(estado) {
+    const e = String(estado || '').trim().toLowerCase();
+    const mapa = {
+      disponible: 'disponible', en_adopcion: 'en adopción', adoptado: 'adoptado', adoptada: 'adoptada',
+      en_acogida: 'en acogida', acogido: 'acogido', acogida: 'acogida', reservado: 'reservado',
+      reservada: 'reservada', baja: 'de baja', anulado: 'anulado', anulada: 'anulada',
+      devuelto: 'devuelto', devuelta: 'devuelta', fallecido: 'fallecido', fallecida: 'fallecida'
+    };
+    return mapa[e] || e.replace(/_/g, ' ') || 'no disponible';
+  },
+
+  _irunBannerHtml(inf, ctx) {
+    const c = ctx || {};
+    const hayCruce = !!c.hayCruce;
+    const total = Number(c.total) || 0;
+    const gestorTotal = Number(c.gestorTotal) || 0;
+    if (!hayCruce || total === gestorTotal) return '';
+    const sinGestor = Array.isArray(c.sinGestor) ? c.sinGestor : [];
+    const fueraWeb = Array.isArray(c.fueraWeb) ? c.fueraWeb : [];
+    const noDisp = Array.isArray(inf && inf.gestor_no_disponibles_en_web) ? inf.gestor_no_disponibles_en_web : null;
+    const piezas = [];
+    if (noDisp && noDisp.length) {
+      const nombres = noDisp.slice(0, 3).map(x => {
+        const ref = this._irunRefsTexto(x.referencia || x.web_referencia);
+        const estado = this._irunEstadoTexto(x.estado);
+        return (x.nombre || 'Sin nombre') + (ref ? ' (Ref. ' + ref + ')' : '') + (estado ? ', ' + estado : '');
+      }).join('; ');
+      const extra = noDisp.length > 3 ? ' y ' + (noDisp.length - 3) + ' más' : '';
+      piezas.push((noDisp.length === 1 ? 'La ficha' : 'Las ' + noDisp.length + ' fichas') +
+        ' ' + (noDisp.length === 1 ? 'sigue' : 'siguen') + ' en la web municipal,' +
+        ' pero en el gestor ' + (noDisp.length === 1 ? 'está en otro estado' : 'están en otro estado') +
+        ' (no disponible' + (noDisp.length === 1 ? '' : 's') + '): ' + nombres + extra + '.');
+    }
+    if (sinGestor.length) {
+      piezas.push(sinGestor.length + (sinGestor.length === 1 ? ' ficha de la web no tiene ficha en el gestor.' : ' fichas de la web no tienen ficha en el gestor.'));
+    }
+    if (fueraWeb.length) {
+      piezas.push(fueraWeb.length + (fueraWeb.length === 1 ? ' animal disponible del gestor ya no aparece en la web municipal.' : ' animales disponibles del gestor ya no aparecen en la web municipal.'));
+    }
+    const dif = total - gestorTotal;
+    const cabecera = 'La web municipal muestra ' + total + ' animales y el gestor ' + gestorTotal +
+      ' disponibles del Ayuntamiento. La diferencia es de ' + Math.abs(dif) + (Math.abs(dif) === 1 ? ' ficha' : ' fichas') +
+      (dif > 0 ? ' más en la web' : ' más en el gestor') + '.';
+    const explicacion = piezas.length
+      ? cabecera + ' ' + piezas.join(' ')
+      : cabecera + ' Puede deberse a fichas de la web que ya están en el gestor en otro estado, fichas de la web sin ficha en el gestor o animales disponibles que ya no aparecen en la web municipal. El contador del gestor solo suma los disponibles; la web municipal puede tardar en retirar una ficha.';
+    return `<div class="irun-banner" role="note"><span class="irun-banner-icon" aria-hidden="true">i</span><div class="irun-banner-body"><strong>Por qué no coinciden las cifras</strong><p>${this._esc(explicacion)}</p></div></div>`;
+  },
+
   _irunContenidoHtml(inf, opts) {
     const esPagina = !!(opts && opts.pagina);
     const total = Number(inf.total_actual) || 0;
@@ -4644,7 +4693,8 @@ const Dashboard = {
       notas += `<div class="card irun-page-card"><div class="card-body"><p class="irun-note">${inf.gestor_disponible === false ? 'No se ha podido leer el listado de animales del gestor para cruzarlo con la web.' : 'Pulsa «Revisar ahora» para cruzar la web con el gestor.'}</p></div></div>`;
     }
     notas += `<div class="irun-page-notes"><p class="irun-note">La revisión automática no crea ni modifica fichas de animales: los botones de abajo solo actúan cuando los pulsas.</p>${this.irunTriggerInstalado === false ? `<p class="irun-note">El activador diario todavía no está instalado en Apps Script.</p>` : ''}</div>`;
-    const contenido = `${meta}${kpis}${paneles}${notas}`;
+    const banner = this._irunBannerHtml(inf, { hayCruce, total, gestorTotal, sinGestor, fueraWeb });
+    const contenido = `${meta}${kpis}${banner}${paneles}${notas}`;
     return esPagina ? `<div class="irun-page-view">${contenido}</div>` : contenido;
   },
 
@@ -6590,7 +6640,7 @@ const Dashboard = {
 
   _bulkBarHtml(surveyId) {
     // Misma puerta que el botón de la ficha: la lista negra solo la escribe un
-    // admin (Code.gs la marca adminOnly).
+    // admin (el backend la marca adminOnly).
     const puedeBlacklist = typeof this._rolActual === 'function' && this._rolActual() === 'admin';
     return `<div class="bulk-bar is-empty" id="bulk-bar-${surveyId}"${this._modoSeleccionActivo(surveyId) ? '' : ' hidden'}>
       <span class="bulk-hint">Ninguna seleccionada</span>

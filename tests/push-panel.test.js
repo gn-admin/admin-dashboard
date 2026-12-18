@@ -43,7 +43,7 @@ describe('push · pantalla admin de salud', () => {
     assert.match(leer('src/js/app.js'), /push:\s*'Avisos push'/);
     assert.match(leer('src/js/dashboard.js'), /push:\s*\(\)\s*=>\s*this\.renderPush\(el\)/);
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v976';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v977';/);
     assert.match(sw, /actions: \[\{ action: 'abrir', title: 'Abrir' \}\]/);
     assert.match(sw, /'\.\/js\/dashboard-push\.js'/);
   });
@@ -53,11 +53,6 @@ describe('push · pantalla admin de salud', () => {
     const m = dash.match(/coordinador:\s*\[([^\]]*)\]/);
     assert.ok(m, 'lista de páginas de coordinador');
     assert.ok(!/['"]push['"]/.test(m[1]), 'coordinador no debe incluir push');
-    // Code.gs no está versionado: en CI no existe; en local se comprueba el gate real.
-    const codePath = path.join(RAIZ, 'apps-script/Code.gs');
-    if (fs.existsSync(codePath) && fs.readFileSync(codePath, 'utf8').includes("push-estado")) {
-      assert.match(fs.readFileSync(codePath, 'utf8'), /case 'push-estado':[\s\S]*?!_isAdmin\(user\)[\s\S]*?_deny\(/);
-    }
   });
 
   it('puedeAccederPagina solo permite push a admin', () => {

@@ -27,23 +27,8 @@ function dashboardFake(extra = {}) {
     showSnackbar(msg, tipo) { this._snack = { msg, tipo }; },
     _snackErr(err, msg) { this._error = { err, msg }; },
     _backups: [],
-    _backupIco: mod._backupIco,
-    _backupFechaTexto: mod._backupFechaTexto,
-    _backupTamanoTexto: mod._backupTamanoTexto,
-    _backupsListaHtml: mod._backupsListaHtml,
-    _backupBotonHtml: mod._backupBotonHtml,
-    _backupBytesDesdeBase64: mod._backupBytesDesdeBase64,
-    _backupDescargarBlob: mod._backupDescargarBlob,
-    _backupDescargarBase64: mod._backupDescargarBase64,
-    _backupDescargarParte: mod._backupDescargarParte,
-    _backupRepintarLista: mod._backupRepintarLista,
-    descargarBackup: mod.descargarBackup,
-    _backupPaginaEl: mod._backupPaginaEl,
-    renderBackups: mod.renderBackups,
-    _cargarBackups: mod._cargarBackups,
-    generarBackup: mod.generarBackup
   };
-  return Object.assign(base, extra);
+  return Object.assign(base, mod, extra);
 }
 
 describe('backups · pantalla de Copias de seguridad', () => {
@@ -56,7 +41,7 @@ describe('backups · pantalla de Copias de seguridad', () => {
     assert.match(leer('src/js/dashboard.js'), /backups:\s*\(\)\s*=>\s*this\.renderBackups\(el\)/);
     assert.match(leer('src/js/dashboard.js'), /page:\s*'backups'[\s\S]*?Copias de seguridad/);
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v976';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v977';/);
     assert.match(sw, /'\.\/js\/dashboard-backups\.js'/);
   });
 
@@ -71,19 +56,6 @@ describe('backups · pantalla de Copias de seguridad', () => {
     }
     Dashboard.userProfile = { role: 'admin' };
     assert.equal(Dashboard.puedeAccederPagina('backups'), true, 'admin');
-    const codePath = path.join(RAIZ, 'apps-script/Code.gs');
-    if (fs.existsSync(codePath) && fs.readFileSync(codePath, 'utf8').includes("case 'backups':")) {
-      const code = fs.readFileSync(codePath, 'utf8');
-      assert.match(code, /case 'backups':[\s\S]*?!_isAdmin\(user\)[\s\S]*?_deny\(/);
-      assert.match(code, /case 'backup-descargar':[\s\S]*?!_isAdmin\(user\)[\s\S]*?_deny\(/);
-      assert.match(code, /case 'backup-paso':[\s\S]*?!_isAdmin\(user\)[\s\S]*?_deny\(/);
-    }
-    const syncPath = path.join(RAIZ, 'apps-script/SyncComun.gs');
-    if (fs.existsSync(syncPath)) {
-      const sync = fs.readFileSync(syncPath, 'utf8');
-      assert.match(sync, /endpoint === 'backups' \|\| endpoint === 'backup-descargar'/);
-      assert.match(sync, /'backup-paso'\s*:\s*1/);
-    }
   });
 
   it('un rol sin permiso no llama al endpoint', async () => {
@@ -109,6 +81,7 @@ describe('backups · pantalla de Copias de seguridad', () => {
         data: [
           {
             id: 'man-2', nombre: 'backup-bbdd-2026-12-18_11-30-00.zip', generado_en: '18/12/2026 11:30', tamano: 2048,
+            contenido: { hojas: 12, archivos: 340, carpetas: 25 }, errores_count: 2, aviso: 'Backup generado con 2 aviso(s).',
             partes: [
               { id: 'p-1', nombre: 'backup-bbdd-2026-12-18_11-30-00-part001.zip', tamano: 1024 },
               { id: 'p-2', nombre: 'backup-bbdd-2026-12-18_11-30-00-part002.zip', tamano: 1024 }
@@ -125,11 +98,16 @@ describe('backups · pantalla de Copias de seguridad', () => {
       await d.renderBackups(el);
       assert.match(el.innerHTML, /Copias de seguridad/);
       assert.match(el.innerHTML, /data-action="generarBackup"/);
+      assert.match(el.innerHTML, /data-action="recargarBackups"/);
+      assert.match(el.innerHTML, /id="backups-progreso"/);
       assert.match(cont.innerHTML, /backup-bbdd-2026-12-18_11-30-00\.zip/);
       assert.match(cont.innerHTML, /18\/12\/2026 11:30/);
       assert.match(cont.innerHTML, /2 partes/);
+      assert.match(cont.innerHTML, /12 hojas · 340 archivos · 25 carpetas/);
+      assert.match(cont.innerHTML, /Con avisos \(2\)/);
+      assert.match(cont.innerHTML, /data-action="descargarBackupParte" data-arg0="man-2" data-arg1="0"/);
       assert.match(cont.innerHTML, /data-action="descargarBackup" data-arg0="man-2"/);
-      assert.match(cont.innerHTML, /Descargar/);
+      assert.match(cont.innerHTML, /Descargar todo/);
     } finally {
       global.API = prevApi;
       global.Icons = prevIcons;
@@ -171,6 +149,80 @@ describe('backups · pantalla de Copias de seguridad', () => {
     } finally {
       global.API = prevApi;
       global.Icons = prevIcons;
+      global.document = prevDoc;
+    }
+  });
+
+  it('«Descargar todo» descarga cada parte y limpia el progreso', async () => {
+    const prevApi = global.API;
+    const prevIcons = global.Icons;
+    const prevDoc = global.document;
+    global.Icons = Icons;
+    const cont = { innerHTML: '' };
+    const el = { innerHTML: '', querySelector: (s) => s === '#backups-lista' ? cont : null };
+    global.document = { getElementById: (id) => id === 'page-backups' ? el : null };
+    const pedidos = [];
+    const descargados = [];
+    global.API = {
+      descargarBackup: async (id, offset) => {
+        pedidos.push({ id, offset });
+        const d = id === 'part-1'
+          ? { nombre: 'backup-part001.zip', mime: 'application/zip', size: 4, offset: 0, length: 4, next_offset: 4, eof: true, base64: Buffer.from([0x50, 0x4b, 3, 4]).toString('base64') }
+          : { nombre: 'backup-part002.zip', mime: 'application/zip', size: 4, offset: 0, length: 4, next_offset: 4, eof: true, base64: Buffer.from([1, 2, 3, 4]).toString('base64') };
+        return { status: 'success', data: d };
+      }
+    };
+    const d = dashboardFake({
+      _backups: [{ id: 'man-1', nombre: 'backup.zip', generado_en: '18/12/2026 11:30', tamano: 8, partes: [
+        { id: 'part-1', nombre: 'backup-part001.zip', tamano: 4 },
+        { id: 'part-2', nombre: 'backup-part002.zip', tamano: 4 }
+      ] }],
+      _backupDescargarBlob: (blob, nombre) => { descargados.push({ size: blob.size, nombre }); }
+    });
+    try {
+      await d.descargarBackup('man-1');
+      assert.deepEqual(pedidos, [{ id: 'part-1', offset: 0 }, { id: 'part-2', offset: 0 }]);
+      assert.deepEqual(descargados, [{ size: 4, nombre: 'backup-part001.zip' }, { size: 4, nombre: 'backup-part002.zip' }]);
+      assert.equal(d._backupDescargando, '');
+      assert.equal(d._backupDescargaProgreso, null);
+      assert.equal(d._snack.tipo, 'success');
+      assert.match(d._snack.msg, /2 partes/);
+    } finally {
+      global.API = prevApi;
+      global.Icons = prevIcons;
+      global.document = prevDoc;
+    }
+  });
+
+  it('muestra el progreso de generación y de descarga en el panel', () => {
+    const prevDoc = global.document;
+    const progBox = { hidden: true, innerHTML: '' };
+    const el = { innerHTML: '', querySelector: (s) => s === '#backups-progreso' ? progBox : null };
+    global.document = { getElementById: (id) => id === 'page-backups' ? el : null };
+    try {
+      const d = dashboardFake({
+        _backupGenerando: true,
+        _backupProgreso: { fase: 'empaquetado', porcentaje: 50, entradas: 10, procesadas: 5, partes: 1 }
+      });
+      d._backupPintarProgreso();
+      assert.equal(progBox.hidden, false);
+      assert.match(progBox.innerHTML, /Empaquetando la copia/);
+      assert.match(progBox.innerHTML, /5\/10 entradas/);
+      assert.match(progBox.innerHTML, /50 %/);
+      assert.match(progBox.innerHTML, /role="progressbar"/);
+      d._backupGenerando = false;
+      d._backupDescargando = 'man-1';
+      d._backupDescargaProgreso = { id: 'man-1', parte: 2, partes: 3, porcentaje: 40 };
+      d._backupPintarProgreso();
+      assert.equal(progBox.hidden, false);
+      assert.match(progBox.innerHTML, /parte 2 de 3/);
+      assert.match(progBox.innerHTML, /40 %/);
+      d._backupDescargando = '';
+      d._backupDescargaProgreso = null;
+      d._backupPintarProgreso();
+      assert.equal(progBox.hidden, true);
+      assert.equal(progBox.innerHTML, '');
+    } finally {
       global.document = prevDoc;
     }
   });
