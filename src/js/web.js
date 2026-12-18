@@ -4738,7 +4738,7 @@ const Web = {
     const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
     const html = `<form data-submit="saveWebEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
       <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version || '')}">
-      <p class="web-form-nivel"><span>Básico</span> ${pub ? 'Datos internos de la convocatoria' : 'Nueva convocatoria interna'}</p>
+      <p class="web-form-nivel"><span>Evento interno</span> ${pub ? 'Editar convocatoria' : 'Nueva convocatoria'}</p>
       <div class="web-evento-pasos" data-evento-pasos>
         <span class="web-evento-paso is-active" data-paso-indicador="1">1. Cuándo</span>
         <span class="web-evento-paso" data-paso-indicador="2">2. Dónde y plazas</span>
@@ -4751,7 +4751,7 @@ const Web = {
         <div class="form-group"><label for="wev-fin">Fecha de fin</label><input type="date" id="wev-fin" class="form-input" data-evento-campo="endDate" value="${this._esc(fin)}"></div>
       </div>
       <div class="web-evento-presets">
-        <span class="web-evento-presets-label">Preset:</span>
+        <span class="web-evento-presets-label">Fechas rápidas:</span>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="hoy">Hoy</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="manana">Mañana</button>
         <button type="button" class="btn btn-outline-green btn-sm" data-action="aplicarPresetEvento" data-arg0="sabado">Este sábado</button>

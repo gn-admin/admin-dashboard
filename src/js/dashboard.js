@@ -3752,6 +3752,17 @@ const Dashboard = {
     else Array.prototype.forEach.call(pasos, centrar);
   },
 
+  // Abre o cierra un menú «Más» de una fila. El clic en el resumen no debe
+  // activar la acción de toda la fila.
+  toggleActionMenu(el) {
+    const menu = el && typeof el.closest === 'function' ? el.closest('details.action-menu') : null;
+    if (!menu) return;
+    const abrir = !menu.open;
+    document.querySelectorAll('details.action-menu[open]').forEach(m => { if (m !== menu) m.removeAttribute('open'); });
+    if (abrir) menu.setAttribute('open', '');
+    else menu.removeAttribute('open');
+  },
+
   // Acciones de una ficha: pocas visibles y el resto dentro del menú «Más».
   _accionesFichaHtml(principales, secundarias) {
     const pri = (principales || []).filter(Boolean).join('');
@@ -21973,7 +21984,7 @@ const Dashboard = {
 
   _voluntarioEventoEstadoInfo(ev) {
     if (this._voluntarioEventoEsRetirado(ev)) {
-      return { label: 'Retirado', cls: 'descartada', desc: 'Ficha retirada de la web; no admite nuevas preinscripciones.' };
+      return { label: 'Retirado', cls: 'descartada', desc: 'Evento retirado: no admite nuevas preinscripciones.' };
     }
     const e = String((ev && ev.estado_voluntariado) || 'abierto').toLowerCase();
     const mapa = {
@@ -22029,17 +22040,18 @@ const Dashboard = {
       const avisos = [];
       if (!retirado && ev.pendiente_cierre) avisos.push('<span class="estado-badge pendiente" style="font-size:.7rem">Pendiente de cierre</span>');
       if (!retirado && ev.proximo) avisos.push('<span class="estado-badge elegida" style="font-size:.7rem">Próximo</span>');
-      if (!retirado && ev.estado_publicacion === 'privado') avisos.push('<span class="estado-badge en_proceso" style="font-size:.7rem">Privado</span>');
       const ocupacion = this._voluntarioEventoOcupacion(ev);
       const inscritos = Number(resumen.inscritos || 0);
       const asistieron = Number(resumen.asistieron || 0);
       const busqueda = this._esc([ev.titulo, ev.categoria, this._voluntarioEventoFecha(ev), info.label].join(' '));
       const puedeBorrar = !retirado && String(ev.estado_publicacion || 'borrador') !== 'publicado';
+      const accionesMenu = [];
+      if (puedeEditar) accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.copy} Duplicar</button>`);
+      if (puedeEditar && puedeBorrar) accionesMenu.push(`<button type="button" class="btn btn-danger btn-sm" data-action="eliminarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.trash} Eliminar</button>`);
       const acciones = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.eye} Ver</button>` +
-        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.copy} Duplicar</button>` : '') +
         (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>` : '') +
-        (puedeEditar && puedeBorrar ? `<button type="button" class="btn btn-danger btn-sm" data-action="eliminarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.trash} Eliminar</button>` : '');
-      return `<tr data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}" style="cursor:pointer">
+        (accionesMenu.length ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones" data-pass="el" data-action="toggleActionMenu"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">${accionesMenu.join('')}</div></details>` : '');
+      return `<tr class="vol-eventos-row" data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}" style="cursor:pointer">
         <td class="personas-name-cell" data-label="Evento"><div style="min-width:0"><span class="personas-name-main">${this._esc(ev.titulo || 'Evento sin título')}</span><span class="personas-name-sub">${this._esc(ev.categoria || 'Eventos')}${avisos.length ? ' · ' + avisos.join(' ') : ''}</span></div></td>
         <td data-label="Fecha">${this._esc(this._voluntarioEventoFecha(ev))}</td>
         <td data-label="Convocatoria"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span></td>
@@ -22073,7 +22085,7 @@ const Dashboard = {
         </div>
         <div class="card"><div class="card-body-flush"><table class="data-table personas-table">
           <thead><tr><th scope="col">Evento</th><th scope="col">Fecha</th><th scope="col">Convocatoria</th><th scope="col">Voluntariado</th><th scope="col">Acciones</th></tr></thead>
-          <tbody>${filas}${!eventos.length ? `<tr><td colspan="5"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos de voluntariado</h3><p>Crea un evento privado, marca «requiere voluntarios» y gestiona aquí sus preinscripciones y su asistencia.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariadoWeb">${Icons.plus} Crear evento</button>` : ''}</div></td></tr>` : ''}
+          <tbody>${filas}${!eventos.length ? `<tr><td colspan="5"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos de voluntariado</h3><p>Crea una convocatoria y gestiona aquí sus preinscripciones, su asistencia y su cierre.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariadoWeb">${Icons.plus} Crear evento</button>` : ''}</div></td></tr>` : ''}
             <tr data-role="voluntarios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="5"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro título, categoría o fecha.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
@@ -22164,28 +22176,30 @@ const Dashboard = {
     const info = this._voluntarioEventoEstadoInfo(ev);
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('voluntarios');
     const cerrado = this._voluntarioEventoEsCerrado(ev);
-    const estadoPublicacion = String(ev.estado_publicacion || 'borrador').toLowerCase();
-    const retirado = estadoPublicacion === 'retirado';
-    // Un evento de voluntariado es siempre privado y no se convierte en evento
-    // público: los eventos públicos son otra ficha independiente.
-    const fichaPublica = '';
-    const fichaPrivada = `<p class="web-nota vol-notas">Este evento de voluntariado es siempre privado: solo se ve en el gestor y no se publica en la web. Los eventos públicos se crean aparte en Web · Eventos.</p>`;
+    const retirado = this._voluntarioEventoEsRetirado(ev);
     const completo = String(ev.estado_voluntariado || 'abierto').toLowerCase() === 'completo';
+    // Cabecera: las acciones de uso frecuente quedan fuera de «Más»; en «Más»
+    // quedan los cambios de estado y el cierre de la convocatoria.
+    const accionesHero = [];
     const accionesMenu = [];
-    if (puedeEditar) {
-      accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar evento</button>`);
+    if (puedeEditar && !retirado) {
       if (this._voluntarioEventoPuedeInscribir(ev)) {
-        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
+        accionesHero.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
       }
-      if (!retirado) {
-        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Registrar asistencia</button>`);
-        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirLectorQR" data-arg0="${this._esc(id)}">${Icons.checkCircle} Escanear QR</button>`);
+      accionesHero.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>`);
+      if (!cerrado) {
         accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioEventoEstado" data-arg0="${this._esc(id)}" data-arg1="${completo ? 'abierto' : 'completo'}">${completo ? 'Marcar abierta' : 'Marcar completo'}</button>`);
       }
-      if (!cerrado && !retirado && !completo) {
+      if (!cerrado && !completo) {
         accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Cerrar convocatoria</button>`);
       }
     }
+    const botonQR = puedeEditar && !retirado && !cerrado
+      ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirLectorQR" data-arg0="${this._esc(id)}">${Icons.checkCircle} Escanear QR</button>`
+      : '';
+    const botonAsistencia = (clase) => puedeEditar && !retirado && !cerrado
+      ? `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${this._esc(id)}">${Icons.checkCircle} Registrar asistencia</button>`
+      : '';
     const filaAsistencia = (a) => {
       const est = this._voluntarioActividadEstadoInfo(a.estado);
       const estadoAct = String(a.estado || '').toLowerCase();
@@ -22259,7 +22273,7 @@ const Dashboard = {
     const lugar = ev.evento && ev.evento.location && ev.evento.location.name ? ev.evento.location.name : '';
     let siguiente;
     if (retirado) {
-      siguiente = { tono: 'muted', icono: Icons.xCircle, titulo: 'Evento retirado', desc: 'El evento ya no se muestra en la web. Su historial y las personas inscritas se conservan.', meta: '', acciones: '' };
+      siguiente = { tono: 'muted', icono: Icons.xCircle, titulo: 'Evento retirado', desc: 'El evento está retirado y no admite nuevas inscripciones. Se conserva el historial y las personas inscritas.', meta: '', acciones: '' };
     } else if (cerrado) {
       siguiente = {
         tono: 'ok', icono: Icons.checkCircle, titulo: 'Convocatoria cerrada',
@@ -22272,30 +22286,26 @@ const Dashboard = {
         tono: 'warn', icono: Icons.alertTriangle, titulo: 'Cupo completo',
         desc: 'Ya no entran más voluntarios con el cupo actual. Registra la asistencia o cierra la convocatoria cuando termine.',
         meta: `${ocupacionTxt} · ${inscritosTxt}`,
-        acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${id}">${Icons.checkCircle} Cerrar convocatoria</button>` : ''
+        acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${id}">${Icons.checkCircle} Cerrar convocatoria</button>` + botonAsistencia() + botonQR : ''
       };
     } else {
       siguiente = {
         tono: 'info', icono: Icons.calendar, titulo: 'Convocatoria abierta',
         desc: 'Gestiona las preinscripciones y registra quién llega al evento. El cierre conserva la asistencia en el historial.',
         meta: `${ocupacionTxt}${lugar ? ' · ' + this._esc(lugar) : ''}`,
-        acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showRegistrarAsistenciaVoluntarioForm" data-arg0="${id}">${Icons.checkCircle} Registrar asistencia</button>` : ''
+        acciones: puedeEditar ? botonAsistencia('btn-primary') + botonQR : ''
       };
     }
     const hero = this._fichaHeroHtml({
       media: `<span aria-hidden="true">${this._esc(this._inicialesNombre(ev.titulo))}</span>`,
       title: ev.titulo || 'Evento',
-      badges: `<span class="estado-badge ${info.cls}">${this._esc(info.label)}</span>${retirado ? '' : ` <span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span>`}`,
+      badges: `<span class="estado-badge ${info.cls}">${this._esc(info.label)}</span>`,
       subtitle: `${this._esc(this._voluntarioEventoFecha(ev))}${lugar ? ' · ' + this._esc(lugar) : ''}`,
       contact: info.desc ? `<span class="ficha-contact">${Icons.info}<span>${this._esc(info.desc)}</span></span>` : '',
-      actions: this._accionesFichaHtml([], accionesMenu)
+      actions: this._accionesFichaHtml(accionesHero, accionesMenu)
     });
-    const notaPublicacion = fichaPublica || fichaPrivada
-      ? `<section class="ficha-card ficha-card--wide"><header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.eye}</span><div class="ficha-card-head-text"><h3>Publicación web</h3><p>Contenido público y visibilidad.</p></div></header>${fichaPublica}${fichaPrivada}</section>`
-      : '';
     const tabResumen = `<div class="tab-panel active" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
       <div class="ficha-grid ficha-grid--start">
-        ${notaPublicacion}
         <section class="ficha-card">
           <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Resumen de la convocatoria</h3><p>Asistencia y ocupación.</p></div></header>
           <dl class="ficha-data">
@@ -22312,7 +22322,6 @@ const Dashboard = {
             ${this._fichaDatoHtml('Fecha', this._esc(this._voluntarioEventoFecha(ev)))}
             ${this._fichaDatoHtml('Lugar', lugar ? this._esc(lugar) : '')}
             ${this._fichaDatoHtml('Estado', `<span class="estado-badge ${info.cls}">${this._esc(info.label)}</span>`)}
-            ${this._fichaDatoHtml('Publicación', `<span class="estado-badge ${ev.estado_publicacion === 'privado' ? 'en_proceso' : (ev.estado_publicacion === 'publicado' ? 'aprobada' : 'pendiente')}">${this._esc(ev.estado_publicacion || 'borrador')}</span>`)}
             ${this._fichaDatoHtml('Sesiones', sesiones.length ? String(sesiones.length) : 'Sin sesiones')}
           </dl>
         </section>

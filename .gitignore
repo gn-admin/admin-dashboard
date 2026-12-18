@@ -81,6 +81,7 @@ tests/*
 !tests/voluntarios-formacion.test.js
 !tests/fichas-vuelta-filtro.test.js
 !tests/voluntarios-ficha-tabs.test.js
+!tests/voluntarios-eventos-ui.test.js
 # Sync: se ejecutan en CI.
 !tests/sync-vistas.test.js
 !tests/animales-refresh-fase1.test.js

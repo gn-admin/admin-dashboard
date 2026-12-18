@@ -75,9 +75,10 @@ describe('Voluntarios · Eventos · Reabrir convocatoria', () => {
         await Dashboard.viewVoluntarioEvento(eventoId);
       }, { eventoId: EVENTO_ID, evento: EVENTO });
 
-      const notaPrivada = page.locator('#page-voluntarios-eventos .web-nota').filter({ hasText: 'siempre privado' });
-      await notaPrivada.waitFor({ state: 'visible' });
-      // Un evento de voluntariado no se convierte en evento público.
+      await page.locator('#page-voluntarios-eventos .ficha-hero').waitFor({ state: 'visible' });
+      // Un evento de voluntariado es interno: no hay restos de publicación web
+      // ni opción de convertirlo en evento público.
+      assert.doesNotMatch(await page.locator('#page-voluntarios-eventos').innerText(), /Publicación web|siempre privado/);
       assert.equal(await page.locator('#page-voluntarios-eventos [data-action="abrirEventoWeb"]').count(), 0,
         'el evento de voluntariado no debe ofrecer convertirse en público');
       assert.equal(await page.evaluate(() => window.__fichaPublicaPedida), null);
