@@ -117,8 +117,9 @@ var DATA_ENDPOINTS_EXCLUIDOS = {
   'irun-adopciones-revisar': 1,
   // Descarga una imagen de la web de Irun para el formulario; no escribe hojas.
   'irun-adopciones-imagen': 1,
-  // Genera un ZIP en Drive; no escribe en ninguna hoja.
-  'backup-generar': 1
+  // Genera partes de backup en Drive; no escribe en ninguna hoja.
+  'backup-generar': 1,
+  'backup-paso': 1
 };
 
 // Mapa endpoint POST -> dominios afectados. Los prefijos `web-` y
@@ -223,7 +224,7 @@ var DATA_POST_ENDPOINTS = [
   'web-eventos', 'web-eventos-estado', 'web-media-subir', 'web-media-eliminar', 'web-media-leer',
   'web-deploy', 'web-deploy-acogida', 'web-deploy-estado', 'web-deploy-cuerpo',
   'web-generar-descripcion', 'irun-adopciones-revisar', 'irun-adopciones-imagen',
-  'backup-generar'
+  'backup-generar', 'backup-paso'
 ];
 
 // Versión global: puerta barata del poll. Si no cambia, `sync` no lee el mapa.

@@ -47,11 +47,13 @@
     const filas = items.map(it => {
       const id = String((it && it.id) || '');
       const nombre = String((it && it.nombre) || 'backup.zip');
+      const partes = Array.isArray(it && it.partes) ? it.partes : [];
+      const tamano = this._backupTamanoTexto(it && it.tamano) + (partes.length > 1 ? ` · ${partes.length} partes` : '');
       const descargando = !!this._backupDescargando && String(this._backupDescargando) === id;
       return `<tr>
         <td data-label="Archivo"><b>${this._esc(nombre)}</b></td>
         <td data-label="Generado" style="white-space:nowrap">${this._esc(this._backupFechaTexto(it))}</td>
-        <td data-label="Tamaño" style="white-space:nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
+        <td data-label="Tamaño" style="white-space:nowrap">${this._esc(tamano)}</td>
         <td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${this._backupIco('download')} ${descargando ? 'Descargando…' : 'Descargar'}</button></td>
       </tr>`;
     }).join('');
@@ -68,16 +70,23 @@
     </div></div>`;
   },
 
-  _backupBotonHtml(generando) {
+  _backupBotonHtml(generando, progreso) {
     const ic = this._backupIco('refresh');
-    return `${ic} ${generando ? 'Generando…' : 'Generar backup'}`;
+    if (!generando) return `${ic} Generar backup`;
+    let pct = 0;
+    if (progreso && progreso.fase === 'empaquetado') pct = Number(progreso.porcentaje) || 0;
+    return `${ic} ${pct > 0 ? 'Generando… ' + pct + ' %' : 'Generando…'}`;
   },
 
-  _backupDescargarBase64(base64, nombre) {
+  _backupBytesDesdeBase64(base64) {
     const bin = atob(String(base64 || ''));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+    return bytes;
+  },
+
+  _backupDescargarBlob(blob, nombre) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = nombre || 'backup.zip';
@@ -85,6 +94,38 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { if (a.parentNode) document.body.removeChild(a); URL.revokeObjectURL(url); }, 30000);
+  },
+
+  _backupDescargarBase64(base64, nombre) {
+    const blob = new Blob([this._backupBytesDesdeBase64(base64)], { type: 'application/zip' });
+    this._backupDescargarBlob(blob, nombre);
+  },
+
+  async _backupDescargarParte(parteId) {
+    const trozos = [];
+    let offset = 0;
+    let nombre = '';
+    let mime = 'application/zip';
+    let eof = false;
+    let vueltas = 0;
+    while (!eof) {
+      if (++vueltas > 10000) throw new Error('La descarga necesita demasiados fragmentos');
+      const res = await API.descargarBackup(parteId, offset);
+      const d = (res && res.data) || {};
+      if (!d.base64 && Number(d.size) !== 0) {
+        throw new Error((res && res.error) || 'El servidor no devolvió el archivo');
+      }
+      const bytes = this._backupBytesDesdeBase64(d.base64 || '');
+      if (bytes.length) trozos.push(bytes);
+      if (d.nombre) nombre = String(d.nombre);
+      if (d.mime) mime = String(d.mime);
+      const tieneSiguiente = d.next_offset !== undefined && d.next_offset !== null;
+      const next = tieneSiguiente ? Number(d.next_offset) : (offset + bytes.length);
+      eof = d.eof === true || bytes.length === 0 || !tieneSiguiente ||
+        (d.size !== undefined && next >= Number(d.size));
+      offset = next;
+    }
+    return { blob: new Blob(trozos, { type: mime || 'application/zip' }), nombre };
   },
 
   _backupRepintarLista() {
@@ -103,12 +144,26 @@
     this._backupDescargando = bid;
     this._backupRepintarLista();
     try {
-      const res = await API.descargarBackup(bid);
-      const d = (res && res.data) || {};
-      if (!d.base64) throw new Error((res && res.error) || 'El servidor no devolvió el archivo');
-      const nombre = d.nombre || 'backup.zip';
-      this._backupDescargarBase64(d.base64, nombre);
-      this.showSnackbar('Descarga iniciada: ' + nombre, 'success');
+      const item = (this._backups || []).find(x => String(x && x.id) === bid) || null;
+      const partes = (item && Array.isArray(item.partes) && item.partes.length)
+        ? item.partes
+        : [{ id: bid, nombre: (item && item.nombre) || 'backup.zip' }];
+      let ultimoNombre = '';
+      for (let i = 0; i < partes.length; i++) {
+        const parte = partes[i] || {};
+        const pid = String(parte.id || '');
+        if (!pid) throw new Error('La parte de la copia no tiene identificador');
+        const out = await this._backupDescargarParte(pid);
+        const nombre = partes.length === 1
+          ? String(out.nombre || (item && item.nombre) || parte.nombre || 'backup.zip')
+          : String(parte.nombre || out.nombre || ('parte-' + (i + 1) + '.zip'));
+        this._backupDescargarBlob(out.blob, nombre);
+        ultimoNombre = nombre;
+        if (i < partes.length - 1) await new Promise(r => setTimeout(r, 120));
+      }
+      this.showSnackbar(partes.length > 1
+        ? ('Descarga iniciada: ' + partes.length + ' partes')
+        : ('Descarga iniciada: ' + ultimoNombre), 'success');
     } catch (err) {
       if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo descargar la copia de seguridad');
       else this.showSnackbar((err && err.message) || 'No se pudo descargar la copia de seguridad', 'error');
@@ -131,7 +186,7 @@
       return;
     }
     if (!Array.isArray(this._backups)) this._backups = [];
-    const boton = `<button type="button" class="btn btn-primary btn-sm" data-action="generarBackup"${this._backupGenerando ? ' disabled aria-busy="true"' : ''}>${this._backupBotonHtml(!!this._backupGenerando)}</button>`;
+    const boton = `<button type="button" class="btn btn-primary btn-sm" data-action="generarBackup"${this._backupGenerando ? ' disabled aria-busy="true"' : ''}>${this._backupBotonHtml(!!this._backupGenerando, this._backupProgreso)}</button>`;
     const head = this._screenHead({
       eyebrow: 'Herramientas',
       title: 'Copias de seguridad',
@@ -168,23 +223,33 @@
   async generarBackup() {
     if (this._backupGenerando) return;
     this._backupGenerando = true;
+    this._backupProgreso = null;
     const el = this._backupPaginaEl();
     const boton = el && typeof el.querySelector === 'function' ? el.querySelector('[data-action="generarBackup"]') : null;
-    const pintarBoton = () => {
+    const pintarBoton = (progreso) => {
       if (!boton) return;
       boton.disabled = !!this._backupGenerando;
       if (this._backupGenerando) {
         boton.setAttribute('aria-busy', 'true');
-        boton.innerHTML = this._backupBotonHtml(true);
+        boton.innerHTML = this._backupBotonHtml(true, progreso);
       } else {
         boton.removeAttribute('aria-busy');
         boton.innerHTML = this._backupBotonHtml(false);
       }
     };
-    pintarBoton();
+    pintarBoton(null);
     try {
-      const res = await API.generarBackup();
-      const data = (res && res.data) || {};
+      let res = await API.generarBackup();
+      let data = (res && res.data) || {};
+      let vueltas = 0;
+      while (data.estado === 'generando' && data.job) {
+        if (++vueltas > 10000) throw new Error('El backup tarda demasiado; vuelve a intentarlo');
+        this._backupProgreso = data.progreso || null;
+        pintarBoton(data.progreso);
+        res = await API.pasoBackup(data.job);
+        data = (res && res.data) || {};
+      }
+      if (data.estado === 'error') throw new Error((res && res.error) || 'No se pudo generar el backup');
       let item = data.item || (data.id ? data : null);
       if (!item) {
         const lista = await API.getBackups();
@@ -194,6 +259,7 @@
       } else {
         this._backups = [item].concat((this._backups || []).filter(x => String(x && x.id) !== String(item.id)));
       }
+      if (!item) throw new Error('El backup terminó pero no aparece en la lista');
       if (el && typeof el.querySelector === 'function') {
         const cont = el.querySelector('#backups-lista');
         if (cont) cont.innerHTML = this._backupsListaHtml();
@@ -207,7 +273,8 @@
       else this.showSnackbar((err && err.message) || 'No se pudo generar el backup', 'error');
     } finally {
       this._backupGenerando = false;
-      pintarBoton();
+      this._backupProgreso = null;
+      pintarBoton(null);
       if (typeof this.injectIcons === 'function') this.injectIcons();
     }
   }

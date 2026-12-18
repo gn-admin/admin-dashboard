@@ -43,7 +43,7 @@ describe('push · pantalla admin de salud', () => {
     assert.match(leer('src/js/app.js'), /push:\s*'Avisos push'/);
     assert.match(leer('src/js/dashboard.js'), /push:\s*\(\)\s*=>\s*this\.renderPush\(el\)/);
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v975';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v976';/);
     assert.match(sw, /actions: \[\{ action: 'abrir', title: 'Abrir' \}\]/);
     assert.match(sw, /'\.\/js\/dashboard-push\.js'/);
   });

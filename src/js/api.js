@@ -327,11 +327,17 @@ const API = {
   async unsubscribePush(data) { return this._post('push-unsubscribe', data, { sinCarga: true }); },
   async getPushEstado(limite) { return this._get('push-estado', limite ? { limite } : {}); },
 
-  // Copias de seguridad (solo admin). La descarga pasa por el backend con
-  // token: así funciona aunque el admin no tenga permiso directo en Drive.
+  // Copias de seguridad (solo admin). La generación avanza por pasos y la
+  // descarga pide fragmentos al backend con token; nunca enlaza a Drive.
   async getBackups() { return this._get('backups', {}, { timeoutMs: 30000 }); },
-  async generarBackup() { return this._post('backup-generar', {}, { sinCarga: true, timeoutMs: 360000 }); },
-  async descargarBackup(id) { return this._get('backup-descargar', { id: String(id || '') }, { timeoutMs: 360000, intentos: 1 }); },
+  async generarBackup() { return this._post('backup-generar', {}, { sinCarga: true, timeoutMs: 300000 }); },
+  async pasoBackup(id) { return this._post('backup-paso', { id: String(id || '') }, { sinCarga: true, timeoutMs: 300000 }); },
+  async descargarBackup(id, offset, limit) {
+    const params = { id: String(id || '') };
+    if (offset !== undefined && offset !== null) params.offset = String(offset);
+    if (limit !== undefined && limit !== null) params.limit = String(limit);
+    return this._get('backup-descargar', params, { timeoutMs: 120000, intentos: 1 });
+  },
 
   // Revisión de adopciones del Ayuntamiento de Irun (mini informe de altas/bajas).
   async getIrunAdopciones() { return this._get('irun-adopciones'); },
