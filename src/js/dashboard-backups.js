@@ -77,11 +77,15 @@
       const nombre = String((it && it.nombre) || 'backup.zip');
       const partes = Array.isArray(it && it.partes) ? it.partes : [];
       const descargando = !!this._backupDescargando && String(this._backupDescargando) === id;
+      const eliminando = !!this._backupEliminando && String(this._backupEliminando) === id;
+      const ocupado = !!(this._backupDescargando || this._backupEliminando);
       const prog = descargando && this._backupDescargaProgreso ? this._backupDescargaProgreso : null;
       const pct = prog ? Math.max(0, Math.min(100, Number(prog.porcentaje) || 0)) : 0;
       const etiquetaDescarga = descargando
         ? (pct > 0 ? 'Descargando… ' + pct + ' %' : 'Descargando…')
         : (partes.length > 1 ? 'Descargar todo' : 'Descargar');
+      const icoDescarga = this._backupIco('download');
+      const icoBasura = this._backupIco('trash');
       const meta = [];
       const contenido = this._backupContenidoTexto(it);
       if (contenido) meta.push(contenido);
@@ -98,7 +102,7 @@
         <td data-label="Archivo"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${partesHtml}</div></td>
         <td data-label="Generado" style="white-space:nowrap">${this._esc(this._backupFechaTexto(it))}</td>
         <td data-label="Tamaño" style="white-space:nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
-        <td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${this._backupIco('download')} ${this._esc(etiquetaDescarga)}</button></td>
+        <td data-label="Acciones" class="table-actions backups-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${icoDescarga} ${this._esc(etiquetaDescarga)}</button><button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}${eliminando ? ' aria-busy="true"' : ''}>${icoBasura} ${eliminando ? 'Eliminando…' : 'Eliminar'}</button></td>
       </tr>`;
     }).join('');
     return `<div class="card"><div class="card-body-flush">
@@ -159,8 +163,12 @@
       pct = Math.max(0, Math.min(100, Number(d.porcentaje) || 0));
       const partes = Number(d.partes) || 1;
       const parte = Number(d.parte) || 1;
-      texto = 'Descargando ' + (partes > 1 ? 'parte ' + parte + ' de ' + partes : 'la copia') + '…' +
-        (pct ? ' ' + pct + ' %' : '');
+      if (String(d.fase || '') === 'union') {
+        texto = 'Uniendo las partes en un solo ZIP…' + (pct ? ' ' + pct + ' %' : '');
+      } else {
+        texto = 'Descargando ' + (partes > 1 ? 'parte ' + parte + ' de ' + partes : 'la copia') + '…' +
+          (pct ? ' ' + pct + ' %' : '');
+      }
     }
     if (!texto) {
       box.hidden = true;
@@ -193,6 +201,229 @@
   _backupDescargarBase64(base64, nombre) {
     const blob = new Blob([this._backupBytesDesdeBase64(base64)], { type: 'application/zip' });
     this._backupDescargarBlob(blob, nombre);
+  },
+
+  _backupTablaCrc32() {
+    if (this.__backupCrcTabla) return this.__backupCrcTabla;
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    this.__backupCrcTabla = t;
+    return t;
+  },
+
+  _backupCrc32(bytes) {
+    const t = this._backupTablaCrc32();
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) crc = t[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  },
+
+  async _backupDeflate(bytes) {
+    if (typeof CompressionStream !== 'function' || !bytes || !bytes.length) return null;
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (e) { return null; }
+  },
+
+  async _backupInflar(bytes) {
+    if (!bytes || !bytes.length) return new Uint8Array(0);
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('Este navegador no puede leer las partes ZIP de la copia');
+    }
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  },
+
+  /** Lee un ZIP (métodos almacenar y deflate) y devuelve sus entradas. */
+  async _backupLeerZip(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const min = Math.max(0, u8.length - 22 - 65535);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= min; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('La parte no es un ZIP válido');
+    const total = dv.getUint16(eocd + 10, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    const dec = new TextDecoder('utf-8');
+    const salida = [];
+    let p = cdOffset;
+    for (let i = 0; i < total; i++) {
+      if (p + 46 > u8.length || dv.getUint32(p, true) !== 0x02014b50) {
+        throw new Error('Cabecera central del ZIP no válida');
+      }
+      const method = dv.getUint16(p + 10, true);
+      const compSize = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true);
+      const extraLen = dv.getUint16(p + 30, true);
+      const commentLen = dv.getUint16(p + 32, true);
+      const localOffset = dv.getUint32(p + 42, true);
+      const nombre = dec.decode(u8.subarray(p + 46, p + 46 + nameLen));
+      p += 46 + nameLen + extraLen + commentLen;
+      if (localOffset + 30 > u8.length || dv.getUint32(localOffset, true) !== 0x04034b50) {
+        throw new Error('Cabecera local del ZIP no válida');
+      }
+      const lNameLen = dv.getUint16(localOffset + 26, true);
+      const lExtraLen = dv.getUint16(localOffset + 28, true);
+      const inicio = localOffset + 30 + lNameLen + lExtraLen;
+      const comp = u8.subarray(inicio, inicio + compSize);
+      let datos;
+      if (method === 0) datos = comp.slice();
+      else if (method === 8) datos = await this._backupInflar(comp);
+      else throw new Error('Método de compresión ZIP no soportado: ' + method);
+      salida.push({ nombre, datos, esCarpeta: /\/$/.test(nombre) });
+    }
+    return salida;
+  },
+
+  /** Crea un ZIP nuevo con las entradas indicadas (carpetas y archivos). */
+  async _backupCrearZip(entradas, alProgreso) {
+    const lista = Array.isArray(entradas) ? entradas : [];
+    const ahora = new Date();
+    const dosTime = ((ahora.getHours() & 31) << 11) | ((ahora.getMinutes() & 63) << 5) | (Math.floor(ahora.getSeconds() / 2) & 31);
+    const dosDate = (((Math.max(1980, ahora.getFullYear()) - 1980) & 127) << 9) | (((ahora.getMonth() + 1) & 15) << 5) | (ahora.getDate() & 31);
+    const enc = new TextEncoder();
+    const bloques = [];
+    const central = [];
+    let offset = 0;
+    const total = lista.length;
+    for (let i = 0; i < total; i++) {
+      const e = lista[i] || {};
+      let nombre = String(e.nombre || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      const esCarpeta = !!e.esCarpeta || /\/$/.test(nombre);
+      if (esCarpeta && !/\/$/.test(nombre)) nombre += '/';
+      if (!nombre) continue;
+      const nameBytes = enc.encode(nombre);
+      const datos = esCarpeta ? new Uint8Array(0)
+        : (e.datos instanceof Uint8Array ? e.datos : new Uint8Array(e.datos || []));
+      const crc = esCarpeta ? 0 : this._backupCrc32(datos);
+      let method = 0;
+      let comp = datos;
+      if (!esCarpeta && datos.length > 0) {
+        const z = await this._backupDeflate(datos);
+        if (z && z.length < datos.length) { method = 8; comp = z; }
+      }
+      const flags = 0x0800;
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, flags, true);
+      lv.setUint16(8, method, true);
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, comp.length, true);
+      lv.setUint32(22, datos.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lh.set(nameBytes, 30);
+      bloques.push(lh, comp);
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, flags, true);
+      cv.setUint16(10, method, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, comp.length, true);
+      cv.setUint32(24, datos.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(38, esCarpeta ? 0x10 : 0, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      central.push(ch);
+      offset += lh.length + comp.length;
+      if (typeof alProgreso === 'function') { try { alProgreso(i + 1, total); } catch (err) {} }
+    }
+    const cdSize = central.reduce((a, b) => a + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, central.length, true);
+    ev.setUint16(10, central.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    const out = new Uint8Array(offset + cdSize + 22);
+    let pos = 0;
+    for (const b of bloques) { out.set(b, pos); pos += b.length; }
+    for (const c of central) { out.set(c, pos); pos += c.length; }
+    out.set(eocd, pos);
+    return new Blob([out], { type: 'application/zip' });
+  },
+
+  _backupTipoParte(parte) {
+    const t = String((parte && parte.tipo) || '').toLowerCase();
+    if (t === 'zip' || t === 'directo') return t;
+    const nombre = String((parte && parte.nombre) || '');
+    const mime = String((parte && parte.mime) || '');
+    if (/-part\d+\.zip$/i.test(nombre)) return 'zip';
+    if (/-part\d+-/i.test(nombre)) return 'directo';
+    if (mime && mime !== 'application/zip') return 'directo';
+    return /\.zip$/i.test(nombre) ? 'zip' : 'directo';
+  },
+
+  /** Descarga todas las partes y las une en un único ZIP con carpetas y archivos. */
+  async _backupUnirPartes(item, partes) {
+    const lista = Array.isArray(partes) ? partes : [];
+    const bid = String((item && item.id) || '');
+    const entradas = [];
+    const vistos = new Set();
+    const agregar = (nombre, datos, esCarpeta) => {
+      let n = String(nombre || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      if (!n) return;
+      if (esCarpeta && !/\/$/.test(n)) n += '/';
+      if (vistos.has(n)) return;
+      vistos.add(n);
+      entradas.push({ nombre: n, datos: datos || new Uint8Array(0), esCarpeta: !!esCarpeta });
+    };
+    for (let i = 0; i < lista.length; i++) {
+      const parte = lista[i] || {};
+      const pid = String(parte.id || '');
+      if (!pid) throw new Error('La parte de la copia no tiene identificador');
+      this._backupDescargaProgreso = { id: bid, parte: i + 1, partes: lista.length, porcentaje: 0 };
+      this._backupRepintarLista();
+      const out = await this._backupDescargarParte(pid, (p) => {
+        if (!this._backupDescargaProgreso) return;
+        const base = Math.floor((i / lista.length) * 100);
+        const tramo = 100 / lista.length;
+        this._backupDescargaProgreso.porcentaje = Math.min(100, Math.floor(base + ((Number(p.porcentaje) || 0) * tramo) / 100));
+        this._backupRepintarLista();
+      });
+      const bytes = new Uint8Array(await out.blob.arrayBuffer());
+      if (this._backupTipoParte(parte) === 'zip') {
+        const hijos = await this._backupLeerZip(bytes);
+        hijos.forEach(h => agregar(h.nombre, h.datos, h.esCarpeta));
+      } else {
+        agregar(String(parte.ruta || parte.nombre || ('parte-' + (i + 1))), bytes, false);
+      }
+    }
+    const dirs = [];
+    entradas.forEach(e => {
+      if (e.esCarpeta) return;
+      const trozos = e.nombre.split('/');
+      for (let k = 1; k < trozos.length; k++) {
+        const d = trozos.slice(0, k).join('/') + '/';
+        if (!vistos.has(d)) { vistos.add(d); dirs.push({ nombre: d, datos: new Uint8Array(0), esCarpeta: true }); }
+      }
+    });
+    const todas = dirs.concat(entradas);
+    this._backupDescargaProgreso = { id: bid, parte: lista.length || 1, partes: lista.length || 1, porcentaje: 0, fase: 'union' };
+    this._backupRepintarLista();
+    return await this._backupCrearZip(todas, (hechas, total) => {
+      if (!this._backupDescargaProgreso) return;
+      this._backupDescargaProgreso.fase = 'union';
+      this._backupDescargaProgreso.porcentaje = total ? Math.min(100, Math.floor((hechas / total) * 100)) : 100;
+      if (typeof this._backupPintarProgreso === 'function') this._backupPintarProgreso();
+    });
   },
 
   async _backupDescargarParte(parteId, alProgreso) {
@@ -263,7 +494,7 @@
   async descargarBackup(id) {
     const bid = String(id || '').trim();
     if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
-    if (this._backupDescargando) return;
+    if (this._backupDescargando || this._backupEliminando) return;
     this._backupDescargando = bid;
     this._backupDescargaProgreso = { id: bid, parte: 1, partes: 1, porcentaje: 0 };
     this._backupRepintarLista();
@@ -272,20 +503,74 @@
       const partes = (item && Array.isArray(item.partes) && item.partes.length)
         ? item.partes
         : [{ id: bid, nombre: (item && item.nombre) || 'backup.zip' }];
-      let ultimoNombre = '';
-      for (let i = 0; i < partes.length; i++) {
-        if (i > 0) await new Promise(r => setTimeout(r, 200));
-        ultimoNombre = await this._backupDescargarUnaParte(item, partes[i] || {}, i, partes.length);
+      const nombreFinal = String((item && item.nombre) || (partes[0] && partes[0].nombre) || 'backup.zip');
+      let nombreDescargado = nombreFinal;
+      if (partes.length > 1) {
+        const blob = await this._backupUnirPartes(item, partes);
+        this._backupDescargarBlob(blob, nombreFinal);
+        nombreDescargado = nombreFinal;
+      } else {
+        const parte = partes[0] || {};
+        const pid = String(parte.id || '');
+        if (!pid) throw new Error('La parte de la copia no tiene identificador');
+        this._backupDescargaProgreso = { id: bid, parte: 1, partes: 1, porcentaje: 0 };
+        this._backupRepintarLista();
+        const out = await this._backupDescargarParte(pid, (p) => {
+          if (!this._backupDescargaProgreso) return;
+          this._backupDescargaProgreso.porcentaje = p.porcentaje;
+          this._backupRepintarLista();
+        });
+        if (this._backupTipoParte(parte) === 'directo') {
+          const bytes = new Uint8Array(await out.blob.arrayBuffer());
+          this._backupDescargaProgreso = { id: bid, parte: 1, partes: 1, porcentaje: 0, fase: 'union' };
+          this._backupRepintarLista();
+          const blob = await this._backupCrearZip([{
+            nombre: String(parte.ruta || parte.nombre || nombreFinal),
+            datos: bytes,
+            esCarpeta: false
+          }]);
+          this._backupDescargarBlob(blob, nombreFinal);
+          nombreDescargado = nombreFinal;
+        } else {
+          this._backupDescargarBlob(out.blob, nombreFinal);
+          nombreDescargado = nombreFinal;
+        }
       }
-      this.showSnackbar(partes.length > 1
-        ? ('Descarga iniciada: ' + partes.length + ' partes')
-        : ('Descarga iniciada: ' + ultimoNombre), 'success');
+      this.showSnackbar('Descarga iniciada: ' + nombreDescargado, 'success');
     } catch (err) {
       if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo descargar la copia de seguridad');
       else this.showSnackbar((err && err.message) || 'No se pudo descargar la copia de seguridad', 'error');
     } finally {
       this._backupDescargando = '';
       this._backupDescargaProgreso = null;
+      this._backupRepintarLista();
+    }
+  },
+
+  async eliminarBackup(id) {
+    const bid = String(id || '').trim();
+    if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
+    if (this._backupDescargando || this._backupEliminando) return;
+    const item = (this._backups || []).find(x => String(x && x.id) === bid) || null;
+    if (!item) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
+    const nombre = String(item.nombre || 'backup.zip');
+    const mensaje = '¿Eliminar la copia de seguridad «' + nombre + '»? Se borrarán todos sus archivos y partes. Esta acción no se puede deshacer.';
+    let ok = false;
+    if (typeof this._confirm === 'function') ok = await this._confirm(mensaje, 'Eliminar copia de seguridad', 'Eliminar');
+    else if (typeof window !== 'undefined' && typeof window.confirm === 'function') ok = window.confirm(mensaje);
+    if (!ok) return;
+    this._backupEliminando = bid;
+    this._backupRepintarLista();
+    try {
+      const res = await API.eliminarBackup(bid);
+      if (res && res.status === 'error') throw new Error(res.error || 'No se pudo eliminar la copia de seguridad');
+      this._backups = (this._backups || []).filter(x => String(x && x.id) !== bid);
+      this.showSnackbar('Copia de seguridad eliminada', 'success');
+    } catch (err) {
+      if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo eliminar la copia de seguridad');
+      else this.showSnackbar((err && err.message) || 'No se pudo eliminar la copia de seguridad', 'error');
+    } finally {
+      this._backupEliminando = '';
       this._backupRepintarLista();
     }
   },

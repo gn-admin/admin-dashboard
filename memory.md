@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-18 — Copias de seguridad: un solo ZIP al descargar todo y eliminar con confirmación
+
+- **Descargar todo:** si el backup tiene varias partes, el frontend descarga todas, lee los ZIP de cada parte y los archivos directos, y genera un único ZIP (`item.nombre`) con las carpetas y archivos dentro, sin partes ZIP anidadas. Si hay una única parte directa, también se envuelve en un ZIP con su ruta. Las partes `directo` llevan `tipo` y `ruta` en el manifiesto/API para conservar su carpeta.
+- **Eliminar:** botón «Eliminar» por copia con confirmación obligatoria (`_confirm`); el backend añade el endpoint POST `backup-eliminar` (solo admin), que valida contra `backupListar()`, manda a la papelera las partes y el manifiesto (o el ZIP antiguo) y borra la carpeta del backup si queda vacía.
+- **Backend:** `Mantenimiento.gs` guarda `tipo`/`desde`/`hasta`/`ruta` de las partes nuevas y calcula `tipo`/`ruta` en las antiguas; `SyncComun.gs` excluye `backup-eliminar` del sync de datos y lo añade a los POST conocidos.
+- **Pruebas:** `tests/backups-panel.test.js` 11/11 (une ZIP real con deflate + archivo directo, parte directa única, cancelar/confirmar borrado); `npm test` **2377/2377**; `npm run auditar:local` **117 vistas / 5 roles / 0 avisos**.
+- **Despliegue:** Apps Script versión **329** en la implementación activa; `backups` responde `success` con 2 copias y `backup-eliminar` rechaza un id inexistente. Frontend `CACHE_NAME` **v984** pendiente de subir a `main`.
+
 ## 2026-12-18 — Cada backup en su propia carpeta
 
 - **Backend:** cada backup nuevo se guarda en una subcarpeta de la carpeta de copias con el nombre base del ZIP (`backup-bbdd-YYYY-MM-DD_HH-mm-ss`), con su manifiesto y todas sus partes. El manifiesto guarda `carpeta_id`, `carpeta_nombre` y `carpeta_url`.

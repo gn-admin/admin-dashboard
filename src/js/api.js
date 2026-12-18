@@ -116,6 +116,7 @@ const API = {
     if (ep === 'web-deploy') return 'Lanzando el despliegue…';
     if (ep === 'web-generar-descripcion') return 'Generando la descripción…';
     if (ep === 'backup-generar') return 'Generando backup…';
+    if (ep === 'backup-eliminar') return 'Eliminando la copia de seguridad…';
     // Leer el estado del deploy es una consulta, no una publicación: sin este
     // caso, el comodín de abajo la anunciaba como «Actualizando la publicación…».
     if (ep === 'web-deploy-estado') return 'Comprobando el estado del deploy…';
@@ -332,6 +333,7 @@ const API = {
   async getBackups() { return this._get('backups', {}, { timeoutMs: 30000 }); },
   async generarBackup() { return this._post('backup-generar', {}, { sinCarga: true, timeoutMs: 300000 }); },
   async pasoBackup(id) { return this._post('backup-paso', { id: String(id || '') }, { sinCarga: true, timeoutMs: 300000 }); },
+  async eliminarBackup(id) { return this._post('backup-eliminar', { id: String(id || '') }, { sinCarga: true, timeoutMs: 120000 }); },
   async descargarBackup(id, offset, limit) {
     const params = { id: String(id || '') };
     if (offset !== undefined && offset !== null) params.offset = String(offset);
