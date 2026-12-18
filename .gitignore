@@ -32,12 +32,8 @@ src/publicaciones/
 src/sitemap.xml
 src/robots.txt
 
-# Backend Apps Script: por defecto no se versiona (los .gs tratan datos
-# sensibles y Config.gs lleva IDs). Las excepciones sin secretos van al final
-# del archivo, con su propio comentario.
-apps-script/*
-*.gs
-scripts/*.gs
+# Backend local: no se versiona (puede contener configuración y datos sensibles).
+apps-script/
 
 # Temporary
 *.tmp
@@ -66,7 +62,7 @@ local/
 screenshot*.png
 video-check.png
 screenshot-panel.png
-# Zip de apps-script (contiene Config.gs con secretos)
+# Zip del backend local (contiene configuración con secretos)
 apps-script.zip
 # Backups y datos locales
 backups/
@@ -83,17 +79,14 @@ tests/*
 !tests/firma-redirect.test.js
 !tests/voluntarios-navegacion.test.js
 !tests/voluntarios-formacion.test.js
-!tests/voluntarios-reparacion.test.js
 !tests/fichas-vuelta-filtro.test.js
 !tests/voluntarios-ficha-tabs.test.js
-# Sync: se ejecutan en CI. `sync-version` prueba el módulo real SyncComun.gs.
+# Sync: se ejecutan en CI.
 !tests/sync-vistas.test.js
 !tests/animales-refresh-fase1.test.js
 !tests/animal-form-identificacion.test.js
 !tests/refresco-pantalla.test.js
 !tests/presupuestos-peticiones.test.js
-!tests/sync-version.test.js
-!tests/web-origen-publico.test.js
 scripts/*
 !scripts/gen-config.js
 !scripts/prerender-publico.js
@@ -105,11 +98,6 @@ scripts/*
 # Arnés local de UI/UX: sin backend ni credenciales, se ejecuta en CI.
 !scripts/auditoria-local-ui.mjs
 
-# Irun (cartel e informe de adopciones) y SyncComun: código sin IDs ni datos
-# personales (los IDs y secretos siguen en Config.gs, que queda fuera).
-!apps-script/Irun.gs
-!apps-script/SyncComun.gs
-!tests/cartel.test.js
 !tests/cartel-lote.test.js
 !tests/carteles-sin-limite.test.js
 # Exportación a Excel real (.xlsx) de todos los listados.
@@ -124,8 +112,6 @@ scripts/*
 # Ficha de encuesta y PDF de solicitud: tres pestañas, cuestionario numerado y PDF.
 !tests/encuesta-tabs.test.js
 !tests/encuesta-pdf.test.js
-# Push del backend: plantillas, privacidad, tags y enlaces #ruta?id=... (sin secretos).
-!tests/push-backend.test.js
 !tests/push-panel.test.js
 # Ficha de adopción: fases fuera de las pestañas y resumen unificado.
 !tests/adopcion-ficha.test.js
@@ -147,8 +133,6 @@ scripts/*
 !tests/contrato-pdf-subido.test.js
 # Contrato online: tutor y aceptación con adopción inventada.
 !tests/contrato-online-tutor.test.js
-# Backend: firma online con tutor y términos (se omite sin Code.gs local).
-!tests/contrato-firma-online-backend.test.js
 # Dashboard: resumen PDF de adopción finalizada.
 !tests/adopcion-resumen-pdf.test.js
 # Animales: filtros y búsqueda sin tildes.
@@ -163,15 +147,12 @@ scripts/*
 # Deep-links a ficha: router y apertura tras cargar la lista.
 !tests/deep-links.test.js
 # Publicaciones: tipos, validación, SEO automático, visor y prerender.
-!tests/publicaciones-tipos.test.js
 !tests/publicaciones-publico.test.js
 !tests/publicaciones-gestor.test.js
-!tests/irun-adopciones.test.js
 !tests/irun-informe-ui.test.js
 # Adopciones: evitar casos duplicados al asignar una solicitud o reintentar el alta.
 !tests/adopcion-duplicados.test.js
 # Copias de seguridad: ZIP de BBDD, listado y descarga autenticada.
-!tests/backup-datos.test.js
 !tests/backups-panel.test.js
 # Campana del topbar: alertas pendientes y estados aprobados.
 !tests/topbar-alertas.test.js

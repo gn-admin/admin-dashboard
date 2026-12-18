@@ -4,7 +4,7 @@
  * Helpers puros de normalización/validación del objeto `ficha` (aditivo).
  * Los comparten el gestor (`src/js/web.js`), el visor y el prerender
  * (`src/js/publico.js`), y replican las mismas reglas que el backend
- * (`webNormalizarFicha` en `apps-script/WebPublicaciones.gs`).
+ * (`webNormalizarFicha` en el backend).
  *
  * Reglas clave:
  * - Ausencia de `ficha` => comportamiento actual (no forzar estructura).

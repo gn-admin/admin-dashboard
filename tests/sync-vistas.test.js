@@ -12,7 +12,7 @@ const Dashboard = require('../src/js/dashboard.js');
 const Web = require('../src/js/web.js');
 const API = require('../src/js/api.js');
 
-// Mismos dominios que publica `sync` en el backend (Code.gs · DATA_DOMINIOS).
+// Mismos dominios que publica `sync` en el backend (DATA_DOMINIOS).
 const DOMINIOS = new Set([
   'animales', 'familias', 'adopciones', 'seguimientos', 'historial',
   'contratos', 'acogidas', 'candidaturas', 'socios', 'voluntarios',

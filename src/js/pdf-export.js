@@ -721,7 +721,7 @@ const PdfExport = {
 
     bloques.forEach((b) => {
       const tipo = b && b.tipo;
-      // Copia de una firma en la forma antigua, para el .gs aún sin actualizar:
+      // Copia de una firma en la forma antigua, para el backend aún sin actualizar:
       // aquí ya la pinta el grupo, así que no se repite.
       if (b && b.legado) return;
       // Las firmas consecutivas comparten fila; cualquier otro bloque la cierra.

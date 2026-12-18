@@ -83,7 +83,7 @@ _blacklistFormHTML(data, id) {
 },
 
 // Boton de la ficha de una solicitud. La lista negra solo la escribe un admin
-// (Code.gs: adminOnly), asi que no se pinta para el resto de roles.
+// (backend: adminOnly), asi que no se pinta para el resto de roles.
 _btnListaNegraSolicitud(surveyId, responseId, yaEnLista) {
   const listaCargada = this._loaded.blacklist || !!(this._cached && this._cached.blacklist);
   if (this._rolActual() !== 'admin' || yaEnLista || !listaCargada) return '';

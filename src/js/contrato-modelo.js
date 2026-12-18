@@ -166,11 +166,11 @@ const ContratoModelo = {
       ] });
     }
 
-    // Compatibilidad mientras el .gs desplegado no conozca los grupos: ese
+    // Compatibilidad mientras el backend desplegado no conozca los grupos: ese
     // renderizador solo pinta `firma` y `firmaEntidad`, así que cada grupo deja
     // detrás su copia en esa forma, marcada `legado`. Los renderizadores
     // nuevos la ignoran (no se duplica) y el antiguo la imprime, de modo que el
-    // PDF nunca se queda sin firmas por enviar antes de subir `Code.gs`.
+    // PDF nunca se queda sin firmas por enviar antes de subir el backend.
     const conLegado = [];
     bloques.forEach((b) => {
       conLegado.push(b);

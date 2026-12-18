@@ -482,7 +482,7 @@ const API = {
   async deleteHistorialFaseAdopcion(id) { return this._post('delete-historial-fase-adopcion', { id }); },
 
   // Voluntariado (onboarding legal). El supertoken y los documentos se
-  // gestionan en Voluntarios.gs; aquí solo se consume el CRUD interno.
+  // gestionan en el backend; aquí solo se consume el CRUD interno.
   async getVoluntarios() { return this._get('voluntarios'); },
   async createVoluntario(data) { return this._post('voluntarios', data); },
   async updateVoluntario(id, data) { const r = await this._post('update-voluntario', { id, ...data }); if (!r.data) throw new Error('El backend no devolvió el registro (id sin sincronizar)'); return r; },

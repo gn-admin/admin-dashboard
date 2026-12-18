@@ -56,7 +56,7 @@ gn-encuestas/
 
 ## Despliegue
 
-1. Configurar Google Apps Script y desplegar el backend (`apps-script/`).
+1. Configurar el backend local de Google Apps Script y desplegarlo (no versionado).
 2. Configurar Firebase Authentication.
 3. Subir el repo a GitHub y activar **Pages → Source: GitHub Actions** (rama `main`).
 4. Añadir las variables frontend en Settings → Secrets and variables → Actions.
@@ -67,6 +67,6 @@ El workflow ejecuta `npm test` y `npm run prerender` antes de publicar: si algun
 ## Documentación operativa
 
 - [`PUSH_SETUP.md`](PUSH_SETUP.md) — notificaciones push (FCM), recordatorios diarios y avisos de encuestas nuevas.
-- [`DEPLOY_GS.md`](DEPLOY_GS.md) — despliegue y rollback de Apps Script (incluye §10 para `Push.gs`).
+- Despliegue y rollback del backend local: ver `.internal-docs/DEPLOY_GS.md` (interno, no versionado).
 - [`PENDIENTES.md`](PENDIENTES.md) — trabajo pendiente y estado operativo.
 - [`memory.md`](memory.md) — registro de entregas verificadas.

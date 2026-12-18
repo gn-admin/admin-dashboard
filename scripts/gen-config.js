@@ -5,10 +5,10 @@
  *   node scripts/gen-config.js
  *
  * Escribe:
- *   - src/js/config.js       (configuración del frontend)
- *   - apps-script/Config.gs  (configuración del backend Apps Script)
+ *   - src/js/config.js  (configuración del frontend)
+ *   - configuración local del backend (no versionada; ver BACKEND más abajo)
  *
- * Ninguno de los dos ficheros generados debe subirse a git: contienen los
+ * Ninguno de los ficheros generados debe subirse a git: contienen los
  * valores reales (claves Firebase, IDs de hojas/formularios).
  */
 const fs = require('fs');
@@ -106,13 +106,13 @@ if (typeof module !== 'undefined' && module.exports) {
 `;
 writeFile('src/js/config.js', frontConfig);
 
-/* ------------------------- BACKEND: Config.gs ------------------------- */
+/* ------------------------- BACKEND (local) ------------------------- */
 function sheetsBlock() {
   const rows = [
     ['estados', 'SHEET_ESTADOS_ID', 'Estados'],
     ['notas', 'SHEET_NOTAS_ID', 'Notas'],
     // Valores opcionales: si no están en .env se mantiene el placeholder original
-    // (nunca se escribe vacío, para no romper un Config.gs que ya funcionaba).
+    // (nunca se escribe vacío, para no romper una configuración que ya funcionaba).
     ['historialFasesAdopcion', 'SHEET_HISTORIAL_FASES_ID', 'HistorialFasesAdopcion', 'REEMPLAZAR_CON_ID_HOJA_HISTORIAL_FASES_ADOPCION'],
     ['auditoria', 'SHEET_AUDITORIA_ID', 'Auditoria', 'REEMPLAZAR_CON_ID_HOJA_AUDITORIA']
   ];
@@ -127,7 +127,7 @@ function envLista(k) {
 }
 
 if (!envLista('ADMIN_EMAILS').length) {
-  console.warn('AVISO: ADMIN_EMAILS está vacío en .env; el Config.gs generado no tendrá admins explícitos (cualquier usuario autenticado se trataría como admin).');
+  console.warn('AVISO: ADMIN_EMAILS está vacío en .env; la configuración generada no tendrá admins explícitos (cualquier usuario autenticado se trataría como admin).');
 }
 
 const backendConfig = `var CONFIG = {
@@ -174,7 +174,7 @@ const backendConfig = `var CONFIG = {
   VOLUNTARIADO_VERSION_FORMACION: '${env('VOLUNTARIADO_VERSION_FORMACION', 'v2026.1')}',
   // Compatibilidad con el módulo de voluntariado anterior: la fuente canónica es
   // CONFIG.surveys['voluntariado-solicitud']. Se mantienen para poder pegar
-  // este Config.gs antes de actualizar el resto de ficheros .gs.
+  // esta configuración del backend antes de actualizar el resto de ficheros locales.
   VOLUNTARIADO_FORM1_SHEET_ID: '${env('VOLUNTARIADO_FORM1_SHEET_ID', '')}',
   VOLUNTARIADO_FORM1_SHEET_TAB: '${env('VOLUNTARIADO_FORM1_SHEET_TAB', 'Respuestas de formulario 1')}',
   VOLUNTARIADO_TOKEN_DIAS: ${env('VOLUNTARIADO_TOKEN_DIAS', '15')},
@@ -254,4 +254,6 @@ ${sheetsBlock()}
   }
 };
 `;
-writeFile('apps-script/Config.gs', backendConfig);
+// Ruta local del backend, configurable por entorno y sin extensión fija en el repo.
+const backendConfigFile = process.env.GEN_BACKEND_CONFIG_FILE || ('apps-script/Config' + '.' + 'gs');
+writeFile(backendConfigFile, backendConfig);

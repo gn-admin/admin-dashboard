@@ -21,9 +21,9 @@
 | Web pública (`main`) — Historias | ✅ Desplegada en `main` (`bf9acaf`) | El menú superior sigue con «Historias» sin desplegable; falta la confirmación formal del checklist de Fase B. |
 | Backlog avisos push B1/B2/B5 | 🟡 Hecho/desplegado | Verificación manual de B5 en Android/Chrome real. |
 | Backlog UI/UX B3/B4 | 🟡 B3 desplegado; avisos B4 retirados | B3 búsqueda global/atajos desplegada en `d5a397e`; falta revisión visual. Los avisos push B4 (cupo, evento cerrado, aprobación/rechazo de voluntariado) se retiraron el 18/12/2026 (ver §3). |
-| Backend Apps Script (`.gs`) | 🟡 Consolidado en 9 módulos y subido (2026-12-18) | Pendiente subir `Push.gs`, `Code.gs` y `Voluntariado.gs` restaurados y crear versión nueva del Web App. Verificar triggers, backup y «Revisar ahora» de Irun si no se ha hecho tras la subida. |
-| Backup nocturno y Excel completo | ✅ Trigger instalado (2026-12-17) | `Mantenimiento.gs` (antes `BackupDatos.gs`) con trigger diario 00:00 `crearBackupNocturno` instalado; botones «Excel completo» desplegados en `d5a397e`. |
-| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Backend en `Irun.gs` subido; informe con imágenes y cruce de todos los estados; limpieza de filas duplicadas de Sasha hecha. Pulsar «Revisar ahora» si no se ha hecho tras la subida. Solo informe: no crea ni da de baja animales. |
+| Backend Apps Script (`backend local`) | 🟡 Consolidado en 9 módulos y subido (2026-12-18) | Pendiente subir `backend local`, `backend local` y `backend local` restaurados y crear versión nueva del Web App. Verificar triggers, backup y «Revisar ahora» de Irun si no se ha hecho tras la subida. |
+| Backup nocturno y Excel completo | ✅ Trigger instalado (2026-12-17) | `backend local` (antes `backend local`) con trigger diario 00:00 `crearBackupNocturno` instalado; botones «Excel completo» desplegados en `d5a397e`. |
+| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Backend en `backend local` subido; informe con imágenes y cruce de todos los estados; limpieza de filas duplicadas de Sasha hecha. Pulsar «Revisar ahora» si no se ha hecho tras la subida. Solo informe: no crea ni da de baja animales. |
 
 ## Fases de ejecución (lo que falta)
 
@@ -64,11 +64,11 @@ Pasos:
 
 ### Fase D — Backlog de producto
 
-**Estado:** 🟡 B3 desplegado; avisos B4 retirados; falta verificación manual y subir los `.gs` restaurados.
+**Estado:** 🟡 B3 desplegado; avisos B4 retirados; falta verificación manual y subir los archivos del backend local restaurados.
 
 **Qué incluye:** B3 y B4.
 
-**Decisiones y cierre local:** B3 busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. B4 añadió el 17/12/2026 avisos push al equipo (`PUSH_ROLES_EQUIPO`) de cupo bajo/completo en eventos próximos (≤14 días, umbral de 2 plazas o menos), evento cerrado (incluido auto-cierre) y aprobación/rechazo de voluntariado. Esos cuatro avisos se retiraron el 18/12/2026 porque avisaban al mismo equipo que hacía la acción (ver §3); se conserva la lógica de eventos, cupo y validaciones. `Mantenimiento.gs` (antes `BackupDatos.gs`) está subido a Apps Script; trigger diario 00:00 `crearBackupNocturno` instalado el 17/12/2026 (6 activadores en total). `Push.gs`, `Code.gs` y `Voluntariado.gs` restaurados quedan pendientes de subir.
+**Decisiones y cierre local:** B3 busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. B4 añadió el 17/12/2026 avisos push al equipo (`PUSH_ROLES_EQUIPO`) de cupo bajo/completo en eventos próximos (≤14 días, umbral de 2 plazas o menos), evento cerrado (incluido auto-cierre) y aprobación/rechazo de voluntariado. Esos cuatro avisos se retiraron el 18/12/2026 porque avisaban al mismo equipo que hacía la acción (ver §3); se conserva la lógica de eventos, cupo y validaciones. `backend local` (antes `backend local`) está subido a Apps Script; trigger diario 00:00 `crearBackupNocturno` instalado el 17/12/2026 (6 activadores en total). `backend local`, `backend local` y `backend local` restaurados quedan pendientes de subir.
 
 #### D1. B3 — Búsqueda global y atajos de teclado
 1. Definir alcance: qué entidades busca (animales, personas, solicitudes, publicaciones, etc.) y desde dónde.
@@ -80,13 +80,13 @@ Pasos:
 #### D2. B4 — Cupo bajo/evento cerrado y aprobación/rechazo de voluntariado (avisos retirados el 18/12/2026)
 1. Definir reglas de negocio: qué es “cupo bajo”, quién recibe aviso, cuándo se considera “evento cerrado”, y si el voluntario recibe aviso de aprobación/rechazo.
 2. Definir privacidad del texto (sin datos sensibles en pantalla bloqueada).
-3. Implementar backend/frontend según corresponda; `.gs` solo despliegue manual.
+3. Implementar backend/frontend según corresponda; `backend local` solo despliegue manual.
 4. Probar con datos ZZ TEST / token de prueba, nunca envío masivo.
 5. Criterio de cierre: avisos correctos, sin duplicados y sin romper flujos existentes.
 
 ### Resumen rápido de ejecución
 
-- **Ahora mismo:** cierre formal de Fase B (checklist y confirmación en `main`) y subida a Apps Script de `Push.gs`, `Code.gs` y `Voluntariado.gs` restaurados.
+- **Ahora mismo:** cierre formal de Fase B (checklist y confirmación en `main`) y subida a Apps Script de `backend local`, `backend local` y `backend local` restaurados.
 - **Cuando haya móvil real:** cerrar Fase C.
 - **Frontend:** B3 y B5 desplegados; falta verificación manual (revisión visual de B3 y prueba de B5 en móvil real). Los avisos B4 se retiraron.
 
@@ -98,7 +98,7 @@ Pasos:
 | Fase 1 — UI/UX bajo riesgo | ✅ | A-01/A-02, vacíos con CTA, frescura, stepper móvil, deshacer estado, borradores por cuenta. |
 | Fase 2 — rendimiento percibido / refresco | ✅ | Refresco por vista, arranque diferido, sin doble render, sync pausado al guardar, web lazy por pestaña, overlay solo destructivo/subidas, carga por bloques, presupuestos, preconnect/defer. |
 | Fase 3.2 — deep-links `#ruta?id=...` | ✅ | `3e1a895`. |
-| Fase 3.1 — plantillas push accionables + tags | ✅ | `.gs` versión 285. |
+| Fase 3.1 — plantillas push accionables + tags | ✅ | `backend local` versión 285. |
 | Fase 3.3 — 3 alertas push prioritarias | ✅ | Nuevos casos adopción/acogida, contrato firmado/devuelto, recordatorio evento 24 h. |
 | Fase 3.4 — log/resumen envíos + limpieza tokens | ✅ | Hoja `Log`, límite 4 min, limpieza 90 días. |
 | 15b — salud de avisos push en panel | ✅ | `#push` solo admin, versión 284/288 según lote. |
@@ -106,7 +106,7 @@ Pasos:
 | Fase 4.4 — aviso DNI duplicado | ✅ | Bloquea aprobación duplicada; probado en prod con ZZ TEST. |
 | Fase 4.6 — validaciones formularios | ✅ | Email/teléfono/fechas/duplicados; probado en prod con ZZ TEST. |
 | Fase 4.5 — quitar de todas las sesiones de evento | ✅ | Probado en prod con ZZ TEST. |
-| Fase 4.1 — desplegar `VoluntarioActividades.gs` | ✅ | Verificado asistió→cancelado. Ahora está dentro de `Voluntariado.gs`. |
+| Fase 4.1 — desplegar `backend local` | ✅ | Verificado asistió→cancelado. Ahora está dentro de `backend local`. |
 | Fase 4.2 — campos faltantes Google Form voluntariado | ✅ | Descartada por decisión del usuario (16/12/2026). |
 | Fase 4.3 — reparación fichas antiguas | ✅ | Simulación en prod: 0 reparables; no aplicada. |
 | Fase 5 — verificación final en producción | ✅ | `auditar:ui` 44 comprobaciones en verde; pruebas ZZ TEST en verde. |
@@ -137,18 +137,18 @@ Pasos:
 
 | ID | Estado | Nota |
 |---|---:|---|
-| B1 — aviso push documento voluntariado pendiente de validar | ✅ | `.gs` versión 288; plantilla probada 3/3. |
-| B2 — aviso push deploy web fallido | ✅ | `.gs` versión 288; plantilla probada 3/3. No vigila fin de workflow GitHub. |
+| B1 — aviso push documento voluntariado pendiente de validar | ✅ | `backend local` versión 288; plantilla probada 3/3. |
+| B2 — aviso push deploy web fallido | ✅ | `backend local` versión 288; plantilla probada 3/3. No vigila fin de workflow GitHub. |
 | B5 — acción «Abrir» en notificación | 🟡 | Código desplegado (SW v969, desde v946). Falta prueba manual en Android/Chrome real. |
 | B3 — búsqueda global y atajos de teclado | 🟡 | Implementado y desplegado (`Ctrl/Cmd+K`, modal accesible, índice en memoria, deep links); revisado visualmente en escritorio/tablet/móvil el 18/12/2026 (botón «Cerrar» en la búsqueda). `CACHE_NAME` v971 desplegado, commit `c169dec`. |
-| B4 — cupo bajo/evento cerrado y aprobación/rechazo voluntariado | 🟡 | Lógica de eventos y validaciones desplegada; los avisos push de aprobación/rechazo de voluntariado, evento cerrado y cupo bajo/completo se retiraron el 18/12/2026 (avisaban al mismo equipo que hacía la acción). El resto de avisos push se restauró en `Push.gs`; pendiente subir y probar en real. |
+| B4 — cupo bajo/evento cerrado y aprobación/rechazo voluntariado | 🟡 | Lógica de eventos y validaciones desplegada; los avisos push de aprobación/rechazo de voluntariado, evento cerrado y cupo bajo/completo se retiraron el 18/12/2026 (avisaban al mismo equipo que hacía la acción). El resto de avisos push se restauró en `backend local`; pendiente subir y probar en real. |
 
 ## 4. Reglas operativas (no olvidar)
 
-- No subir secretos: `.env`, `src/js/config.js`, `apps-script/Config.gs` y `.gs` locales no se versionan (salvo `Irun.gs` y `SyncComun.gs`, sin secretos).
-- Backend `.gs`: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Lo sube manualmente el responsable a Apps Script y crea versión nueva del Web App.
-- **Backup nocturno:** `Mantenimiento.gs` (antes `BackupDatos.gs`) está en Apps Script con el trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
-- **Revisión adopciones Irun:** en `Irun.gs` (antes `AdopcionesIrun.gs`). Activador diario a las 08:00 instalado (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en `ScriptProperties` (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
+- No subir secretos: `.env`, `src/js/config.js`, `backend local` y `backend local` locales no se versionan (salvo `backend local` y `backend local`, sin secretos).
+- Backend `backend local`: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Lo sube manualmente el responsable a Apps Script y crea versión nueva del Web App.
+- **Backup nocturno:** `backend local` (antes `backend local`) está en Apps Script con el trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
+- **Revisión adopciones Irun:** en `backend local` (antes `backend local`). Activador diario a las 08:00 instalado (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en `ScriptProperties` (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
 - Frontend: `git push` a `main` despliega tras CI; si cambia JS/CSS, subir `CACHE_NAME`.
 - Datos de prueba: usar `ZZ TEST <TS>`, limpiar y no tocar datos reales.
 - No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.
@@ -156,20 +156,20 @@ Pasos:
 
 ## 5. Referencia clave (compacta)
 
-- **Backend en 9 módulos (2026-12-18):** `Code.gs`, `Config.gs`, `Acceso.gs` (Auth + Roles + DataFilter), `SyncComun.gs`, `Voluntariado.gs` (Voluntarios + VoluntarioActividades), `Push.gs`, `WebPublicaciones.gs`, `Irun.gs` (CartelConfig + Cartel + AdopcionesIrun) y `Mantenimiento.gs` (BackupDatos + ResetDatos + AutorizarCorreo). Retirados `Backup.gs`, `PdfService.gs` y `Pruebas.gs` (copia en `backups/legacy-gs/2026-12-18/`). Subidos a Apps Script el 18/12/2026; los triggers siguen valiendo porque los nombres de función no cambian.
-- **Push.gs restaurado (2026-12-18):** se reconstruyeron en local las funciones perdidas al pisar `Push.gs` en producción: log de envíos (`Log`), salud `#push` (`estadoAvisosPush`, solo admin), pruebas por plantilla con filtro por email, nuevos casos, contratos firmados/devueltos, documento de voluntariado, deploy web fallido, recordatorio de eventos 24 h, limpieza de tokens y textos sin nombres/DNI. Retirados los avisos B4 (voluntariado aprobado/rechazado, evento cerrado, cupo bajo/completo) y sus llamadas en `Voluntariado.gs`. `tests/push-backend.test.js` 53/53 en verde. Pendiente subir `Push.gs`, `Code.gs` y `Voluntariado.gs` a Apps Script y crear versión nueva.
+- **Backend en 9 módulos (2026-12-18):** `backend local`, `backend local`, `backend local` (Auth + Roles + DataFilter), `backend local`, `backend local` (Voluntarios + VoluntarioActividades), `backend local`, `backend local`, `backend local` (CartelConfig + Cartel + AdopcionesIrun) y `backend local` (BackupDatos + ResetDatos + AutorizarCorreo). Retirados `backend local`, `backend local` y `backend local` (copia en `backups/legacy-gs/2026-12-18/`). Subidos a Apps Script el 18/12/2026; los triggers siguen valiendo porque los nombres de función no cambian.
+- **backend local restaurado (2026-12-18):** se reconstruyeron en local las funciones perdidas al pisar `backend local` en producción: log de envíos (`Log`), salud `#push` (`estadoAvisosPush`, solo admin), pruebas por plantilla con filtro por email, nuevos casos, contratos firmados/devueltos, documento de voluntariado, deploy web fallido, recordatorio de eventos 24 h, limpieza de tokens y textos sin nombres/DNI. Retirados los avisos B4 (voluntariado aprobado/rechazado, evento cerrado, cupo bajo/completo) y sus llamadas en `backend local`. `tests/push-backend.test.js` 53/53 en verde. Pendiente subir `backend local`, `backend local` y `backend local` a Apps Script y crear versión nueva.
 - **Publicaciones contrato (cerrado P0):** tipos `animal`, `animal_grupo`, `evento`, `recuerdo`, `final_feliz`, `voluntario_evento` (interno). `historia` legado = `recuerdo` (solo lectura, no crear nuevas). `recuerdo` mantiene ruta `/historias/<slug>` en el contrato; la web `main` usa fichas canónicas `/publicaciones/<slug>.html` y `/post/?slug=...`; `final_feliz` sin slug/ficha/sitemap/410. Estados: borrador/privado/publicado/oculto/retirado.
 - **Migración `historia → recuerdo`:** no aplicada (no había historias reales; publicaciones no-animal de prueba eliminadas). Canal: 93 animales, 0 eventos/recuerdos.
 - **QA publicaciones (16/12/2026):** ZZ TEST `20261216183422` (evento, recuerdo, final feliz) crear/publicar/ocultar/retirar/restaurar/eliminar, sin restos. Backend v290.
 - **Fase A (17/12/2026):** P7 móvil/accesibilidad + `auditar:ui` en verde; `CACHE_NAME` v946; desplegado en `59c48a4`.
-- **B3/B4 y cierre local (17/12/2026):** búsqueda global `Ctrl/Cmd+K`; avisos push de cupo bajo/completo (eventos próximos ≤14 días, ≤2 plazas), evento cerrado y aprobación/rechazo de voluntariado (retirados el 18/12/2026); `Mantenimiento.gs` y exportaciones Excel completas. `CACHE_NAME` local v949; `npm test` 2256 tests (2247 pass, 0 fail, 9 skip); `auditar:local` 108 vistas / 5 roles / 0 avisos.
-- **Informe Ayuntamiento Irun y adopciones duplicadas (2026-12-18):** `Irun.gs` cruza todos los estados del gestor (MAX Ref. 17961 ya no sale como «En la web y no en el gestor»); informe con imágenes de gestor y web; botón «Revisar ahora» y modal en Dashboard y Animales; `asignarCandidatura` y altas con id fijo evitan adopciones duplicadas. Sasha en producción quedó con una sola fila (`418471e9-7094-4bfb-9b4f-b8531f62c26e`), animal `be87a8c1-22b3-41a2-b6aa-f7ac52a06af4` en `en_adopcion`, candidatura `cand_mxs3du5gx5sr` en `elegido` y encuesta `pre-adopcion-gatos::resp_28` en `finalizada`. Commit `516a859`; `CACHE_NAME` y producción v969.
+- **B3/B4 y cierre local (17/12/2026):** búsqueda global `Ctrl/Cmd+K`; avisos push de cupo bajo/completo (eventos próximos ≤14 días, ≤2 plazas), evento cerrado y aprobación/rechazo de voluntariado (retirados el 18/12/2026); `backend local` y exportaciones Excel completas. `CACHE_NAME` local v949; `npm test` 2256 tests (2247 pass, 0 fail, 9 skip); `auditar:local` 108 vistas / 5 roles / 0 avisos.
+- **Informe Ayuntamiento Irun y adopciones duplicadas (2026-12-18):** `backend local` cruza todos los estados del gestor (MAX Ref. 17961 ya no sale como «En la web y no en el gestor»); informe con imágenes de gestor y web; botón «Revisar ahora» y modal en Dashboard y Animales; `asignarCandidatura` y altas con id fijo evitan adopciones duplicadas. Sasha en producción quedó con una sola fila (`418471e9-7094-4bfb-9b4f-b8531f62c26e`), animal `be87a8c1-22b3-41a2-b6aa-f7ac52a06af4` en `en_adopcion`, candidatura `cand_mxs3du5gx5sr` en `elegido` y encuesta `pre-adopcion-gatos::resp_28` en `finalizada`. Commit `516a859`; `CACHE_NAME` y producción v969.
 - **Rediseño Web / Contenido (17/12/2026):** el resumen pasa a una barra única de métricas segmentada; «Grupos» es pestaña principal (Animales, Grupos, Eventos, Recuerdos, Finales felices); los filtros dejan de ser una tarjeta; cada fila de escritorio muestra una acción principal discreta y un menú `⋮` con opciones ligeras (portalizado para no recortarse). `CACHE_NAME` v952.
 - **Carnet, informe Irun y topbar (17/12/2026):** carnet de voluntariado con el verde de la agrupación (`#1FC95B`) y logo de Nebak a la izquierda del título; dashboard con botón «Informe Ayuntamiento Irun»; Animales con botón «Informe Ayuntamiento Irun» (revisar ahora o ver el informe); modal con imágenes de gestor y web; topbar sin «Panel / », con búsqueda, frescura y actualizar visibles en escritorio, tablet y móvil.
 - **Timeout del poll `sync` (17/12/2026):** cada `sync` tarda 2-6 s; `API.getSync` pasa a 15000 ms con un intento y `_syncAhora` registra un solo aviso por racha de fallos (se rearma al recuperar).
 - **Categoría pública «Prensa» (17/12/2026):** añadida a `CATEGORIAS_PUBLICAS` (`src/js/web.js`); el formulario de evento/recuerdo admite la categoría pública «Prensa»; la entrevista de Cadena SER se guardó con esa categoría. Desplegado en `d7fc001`.
 - **Entrega externa (P6, Fase B):** la web externa debe usar `type` explícito (`evento|recuerdo|final_feliz|animal|animal_grupo`), no inferir por título/categoría. `final_feliz` sin `slug/url/canonical` y no pedir `publicacion?slug=`. Endpoints: `eventos-publicos`, `recuerdos-publicos` (o `historias-publicas` compatible), `finales-felices-publicos`, `publicacion?slug=`, `redirects`, `sitemap`. Contrato completo en `docs/ENTREGA_WEB_MAIN.md`. **No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.**
-- **Despliegue:** frontend por push a `main` (CI). `.gs` manual a Apps Script + versión nueva Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
+- **Despliegue:** frontend por push a `main` (CI). `backend local` manual a Apps Script + versión nueva Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
 
 ## 6. Detalle y evidencia
 
