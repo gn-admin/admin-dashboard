@@ -447,6 +447,8 @@ const Web = {
     const add = t => { if (tags.indexOf(t) === -1) tags.push(t); };
     const urg = String(o.urgente == null ? '' : o.urgente).trim().toLowerCase();
     if (o.urgente === true || ['sí', 'si', 'true', '1'].indexOf(urg) !== -1) add('urgente');
+    const especie = String(o.especie || '').trim().toLowerCase();
+    if (especie) add(especie);
     const nec = o.necesidades_especiales;
     const necTxt = String(nec == null ? '' : nec).trim().toLowerCase();
     if (nec === true || (necTxt && ['no', 'false', '0'].indexOf(necTxt) === -1)) add('necesidades especiales');
@@ -464,6 +466,7 @@ const Web = {
     if (/sociab|buen[oa] con/.test(rasgos)) add('sociable');
     if (/t[ií]mid|miedos/.test(rasgos)) add('tímido');
     const estado = String(o.estado_publico_derivado || o.estado_publico || o.estado || '').toLowerCase();
+    if (estado === 'disponible' || estado === 'en_adopcion' || estado === 'en adopcion') add('adopción');
     if (estado === 'en_acogida' || estado === 'acogida') add('acogida');
     if (estado === 'adoptado') add('adoptado');
     if (this.esAyuntamientoAnimal(o)) add('casos externos');
@@ -812,7 +815,11 @@ const Web = {
     if (rr) rr.addEventListener('change', () => {
       const st = this._webPortadaEstado(prefijo);
       if (!st) return;
-      st.ratio = Number(rr.value) || 1;
+      const ratio = Number(rr.value) || 1;
+      if (Math.abs(ratio - Number(st.ratio || 1)) > 0.001) {
+        st.ratio = ratio;
+        st.cambiado = true;
+      }
       this._webPortadaPintar(prefijo);
     });
     let arrastrando = false;
@@ -837,15 +844,20 @@ const Web = {
   _webPortadaSet(prefijo, x, y) {
     const st = this._webPortadaEstado(prefijo);
     if (!st) return;
-    st.x = Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
-    st.y = Math.max(0, Math.min(100, Math.round(Number(y) || 0)));
+    const nx = Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
+    const ny = Math.max(0, Math.min(100, Math.round(Number(y) || 0)));
+    if (nx !== st.x || ny !== st.y) st.cambiado = true;
+    st.x = nx;
+    st.y = ny;
     this._webPortadaControles(prefijo);
   },
 
   _webPortadaZoom(prefijo, z) {
     const st = this._webPortadaEstado(prefijo);
     if (!st) return;
-    st.zoom = Math.max(100, Math.min(300, Math.round(Number(z) || 100)));
+    const nz = Math.max(100, Math.min(300, Math.round(Number(z) || 100)));
+    if (nz !== st.zoom) st.cambiado = true;
+    st.zoom = nz;
     this._webPortadaControles(prefijo);
   },
 
@@ -874,7 +886,7 @@ const Web = {
     const fy = document.getElementById(p + '-cover-focus-y');
     const x0 = fx && Number.isFinite(Number(fx.value)) ? Math.max(0, Math.min(100, Math.round(Number(fx.value)))) : 50;
     const y0 = fy && Number.isFinite(Number(fy.value)) ? Math.max(0, Math.min(100, Math.round(Number(fy.value)))) : 50;
-    const estado = { prefijo: p, src: this._portadaSrcRecorte(src), x: x0, y: y0, zoom: 100, ratio: ratio };
+    const estado = { prefijo: p, src: this._portadaSrcRecorte(src), x: x0, y: y0, zoom: 100, ratio: ratio, cambiado: false };
     this._portadaAjuste = estado;
     // Las fotos de Drive pueden fallar por CORS en el canvas. Se piden al
     // backend en base64 y se recortan desde un data URL.
@@ -906,10 +918,37 @@ const Web = {
     const p = prefijo || 'web';
     const st = this._webPortadaEstado(p);
     if (!st) return;
+    if (st.x !== 50 || st.y !== 50 || st.zoom !== 100) st.cambiado = true;
     st.x = 50;
     st.y = 50;
     st.zoom = 100;
     this._webPortadaControles(p);
+  },
+
+  /**
+   * Si el usuario ajustó el encuadre y pulsa Guardar sin pulsar «Aplicar
+   * recorte», aplica el recorte antes de leer el formulario. Si falla, el
+   * guardado se detiene para no guardar la portada anterior sin avisar.
+   */
+  async _aplicarRecortePendienteAntesDeGuardar(form) {
+    let vueltas = 0;
+    while (this._portadaAplicando && vueltas < 600) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      vueltas += 1;
+    }
+    const st = this._portadaAjuste;
+    if (!st || !st.cambiado) return true;
+    const p = st.prefijo;
+    const editor = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(p + '-portada-editor') : null;
+    if (!editor || editor.hidden || editor.isConnected === false) return true;
+    if (form && typeof form.contains === 'function' && !form.contains(editor)) return true;
+    const btn = form && typeof form.querySelector === 'function'
+      ? form.querySelector(`[data-action="aplicarAjustePortadaWeb"][data-arg0="${p}"]`)
+      : null;
+    const pubId = btn ? String(btn.getAttribute('data-arg1') || '') : '';
+    this._snack('Aplicando el recorte antes de guardar…');
+    await this.aplicarAjustePortadaWeb(p, pubId);
+    return !this._webPortadaEstado(p);
   },
 
   cerrarAjustePortadaWeb(prefijo) {
@@ -955,8 +994,8 @@ const Web = {
       const oculto = form.querySelector('input[type="hidden"][id$="-version"]');
       if (oculto) oculto.value = nuevaVersion;
     }
-    const btn = form.querySelector('[data-action="aplicarAjustePortadaWeb"]');
-    if (btn) btn.setAttribute('data-arg1', id);
+    const btns = form.querySelectorAll('[data-action="aplicarAjustePortadaWeb"]');
+    for (let i = 0; i < btns.length; i++) btns[i].setAttribute('data-arg1', id);
     const uploads = form.querySelectorAll('[data-carg2]');
     for (let i = 0; i < uploads.length; i++) uploads[i].setAttribute('data-carg2', id);
     return id;
@@ -4619,6 +4658,10 @@ const Web = {
     if (e && e.preventDefault) e.preventDefault();
     const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
     if (!fin) return;
+    const form = e && e.target && typeof e.target.closest === 'function'
+      ? e.target.closest('form')
+      : (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#form-body form') : null);
+    if (!(await this._aplicarRecortePendienteAntesDeGuardar(form))) { fin(); return; }
     const datos = this._leerFormAnimal();
     const propagar = false; // La ficha interna ya no se copia desde el gestor web.
     const ignorados = this._mediaIgnorados;
@@ -6219,6 +6262,11 @@ const Web = {
     if (e && e.preventDefault) e.preventDefault();
     const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
     if (!fin) return;
+    const form = e && e.target && typeof e.target.closest === 'function'
+      ? e.target.closest('form')
+      : (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#form-body form') : null);
+    if (!(await this._aplicarRecortePendienteAntesDeGuardar(form))) { fin(); return; }
+    if (!id && form) id = form.getAttribute('data-sarg0') || id;
     const submitter = e && e.submitter ? e.submitter : null;
     // Sin botón explícito (Ctrl+S o Enter) se guarda como borrador, no se publica por accidente.
     const estado = submitter && submitter.value === 'publicado' ? 'publicado' : 'borrador';
@@ -6359,6 +6407,11 @@ const Web = {
     if (e && e.preventDefault) e.preventDefault();
     const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
     if (!fin) return;
+    const form = e && e.target && typeof e.target.closest === 'function'
+      ? e.target.closest('form')
+      : (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#form-body form') : null);
+    if (!(await this._aplicarRecortePendienteAntesDeGuardar(form))) { fin(); return; }
+    if (!id && form) id = form.getAttribute('data-sarg0') || id;
     const datos = this._leerFormEvento();
     const ignorados = this._mediaIgnorados;
     const esEvento = datos.tipo === 'evento';
@@ -6710,6 +6763,11 @@ const Web = {
     if (e && e.preventDefault) e.preventDefault();
     const fin = (typeof Dashboard !== 'undefined' && Dashboard._guardando) ? Dashboard._guardando(e && e.target) : () => {};
     if (!fin) return;
+    const form = e && e.target && typeof e.target.closest === 'function'
+      ? e.target.closest('form')
+      : (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#form-body form') : null);
+    if (!(await this._aplicarRecortePendienteAntesDeGuardar(form))) { fin(); return; }
+    if (!grupoId && form) grupoId = form.getAttribute('data-sarg0') || grupoId;
     const datos = this._leerFormGrupo();
     const ignorados = this._mediaIgnorados;
     if (!datos.titulo) { this._snack('Falta el título público del grupo', 'warning'); fin(); return; }

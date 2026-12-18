@@ -502,3 +502,82 @@ describe('Web: grupos y eventos bajo demanda', () => {
     }
   });
 });
+describe('Web: recorte pendiente de portada antes de guardar', () => {
+  it('marca el recorte como cambiado solo cuando cambian posición o zoom', () => {
+    const prevDoc = global.document;
+    const prevAjuste = Web._portadaAjuste;
+    global.document = { getElementById: () => null };
+    Web._portadaAjuste = { prefijo: 'web', src: 'x', x: 50, y: 50, zoom: 100, ratio: 1.3333333, cambiado: false };
+    try {
+      Web._webPortadaSet('web', 50, 50);
+      assert.equal(Web._portadaAjuste.cambiado, false);
+      Web._webPortadaSet('web', 60, 50);
+      assert.equal(Web._portadaAjuste.cambiado, true);
+      Web._portadaAjuste.cambiado = false;
+      Web._webPortadaZoom('web', 100);
+      assert.equal(Web._portadaAjuste.cambiado, false);
+      Web._webPortadaZoom('web', 120);
+      assert.equal(Web._portadaAjuste.cambiado, true);
+    } finally {
+      Web._portadaAjuste = prevAjuste;
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+    }
+  });
+
+  it('aplica el recorte pendiente antes de guardar si el usuario lo cambió', async () => {
+    const prevDoc = global.document;
+    const prevAjuste = Web._portadaAjuste;
+    const prevAplicar = Web.aplicarAjustePortadaWeb;
+    const prevSnack = Web._snack;
+    const prevAplicando = Web._portadaAplicando;
+    let llamada = null;
+    const editor = { hidden: false, isConnected: true };
+    const btn = { getAttribute: n => (n === 'data-arg1' ? 'pub_1' : null) };
+    const form = { contains: el => el === editor, querySelector: () => btn };
+    global.document = { getElementById: id => (id === 'web-portada-editor' ? editor : null) };
+    Web._portadaAjuste = { prefijo: 'web', src: 'x', x: 60, y: 50, zoom: 100, ratio: 1.3333333, cambiado: true };
+    Web._portadaAplicando = false;
+    Web._snack = () => {};
+    Web.aplicarAjustePortadaWeb = async (p, id) => { llamada = { p, id }; Web._portadaAjuste = null; };
+    try {
+      const ok = await Web._aplicarRecortePendienteAntesDeGuardar(form);
+      assert.equal(ok, true);
+      assert.deepEqual(llamada, { p: 'web', id: 'pub_1' });
+    } finally {
+      Web.aplicarAjustePortadaWeb = prevAplicar;
+      Web._snack = prevSnack;
+      Web._portadaAjuste = prevAjuste;
+      Web._portadaAplicando = prevAplicando;
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+    }
+  });
+
+  it('no aplica nada si no se tocó el recorte y bloquea el guardado si falla', async () => {
+    const prevDoc = global.document;
+    const prevAjuste = Web._portadaAjuste;
+    const prevAplicar = Web.aplicarAjustePortadaWeb;
+    const prevSnack = Web._snack;
+    const prevAplicando = Web._portadaAplicando;
+    let llamadas = 0;
+    const editor = { hidden: false, isConnected: true };
+    const form = { contains: el => el === editor, querySelector: () => ({ getAttribute: () => '' }) };
+    global.document = { getElementById: id => (id === 'web-portada-editor' ? editor : null) };
+    Web._portadaAplicando = false;
+    Web._snack = () => {};
+    Web.aplicarAjustePortadaWeb = async () => { llamadas += 1; };
+    try {
+      Web._portadaAjuste = { prefijo: 'web', src: 'x', x: 50, y: 50, zoom: 100, ratio: 1.3333333, cambiado: false };
+      assert.equal(await Web._aplicarRecortePendienteAntesDeGuardar(form), true);
+      assert.equal(llamadas, 0);
+      Web._portadaAjuste = { prefijo: 'web', src: 'x', x: 60, y: 50, zoom: 100, ratio: 1.3333333, cambiado: true };
+      assert.equal(await Web._aplicarRecortePendienteAntesDeGuardar(form), false, 'si el recorte falla, el guardado se detiene');
+      assert.equal(llamadas, 1);
+    } finally {
+      Web.aplicarAjustePortadaWeb = prevAplicar;
+      Web._snack = prevSnack;
+      Web._portadaAjuste = prevAjuste;
+      Web._portadaAplicando = prevAplicando;
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+    }
+  });
+});

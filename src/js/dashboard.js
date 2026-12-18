@@ -24745,6 +24745,7 @@ if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./dashboard-blacklist.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-web.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-push.js')); } catch (e) { /* browser-only load */ }
+  try { Object.assign(Dashboard, require('./dashboard-backups.js')); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasObligatorias = require('./encuestas-obligatorias.js'); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasSecciones = require('./encuestas-secciones.js'); } catch (e) { /* browser-only load */ }
   module.exports = Dashboard;
