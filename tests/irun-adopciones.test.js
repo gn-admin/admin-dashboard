@@ -236,6 +236,30 @@ describe('Irun · revisión de adopciones', () => {
     assert.equal(nikito.imagen_web, 'https://www.irun.org/images/adopcionperros/imagenes/18600.jpg');
   });
 
+  it('cruza también animales del Ayuntamiento en otro estado para no marcarlos como sin ficha', { skip: OMITIR }, () => {
+    const gestor = [
+      { id: 'max', nombre: 'MAX', referencia: '17961', especie: 'Perro', estado: 'en_adopcion', contrato_ayuntamiento: true },
+      { id: 'sasha', nombre: 'SASHA', referencia: '18000', especie: 'Gato', estado: 'disponible', contrato_ayuntamiento: true },
+      { id: 'old', nombre: 'ADOPTADO', referencia: '99999', especie: 'Perro', estado: 'adoptado', contrato_ayuntamiento: true }
+    ];
+    const web = [
+      { ref: '17961', nombre: 'MAX', tipo: 'PERRO', sexo: 'MACHO', raza: 'PASTOR BELGA' },
+      { ref: '18000', nombre: 'SASHA', tipo: 'GATO', sexo: 'HEMBRA', raza: 'EUROPEO' },
+      { ref: '18575', nombre: 'Ali', tipo: 'GATO', sexo: 'HEMBRA', raza: 'EUROPEO' }
+    ];
+    const { ctx } = montar([{ code: 200, body: htmlCon(web) }], { gestor });
+    const items = ctx._irunAdopcionesLeerGestor_();
+    assert.equal(items.length, 3);
+    assert.equal(items.find(x => x.id === 'max').disponible, false);
+    assert.equal(items.find(x => x.id === 'max').estado, 'en_adopcion');
+    const res = ctx.revisarAdopcionesIrun();
+    assert.equal(res.data.status, 'success');
+    assert.equal(res.data.gestor_total, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(res.data.web_sin_gestor.map(x => x.referencia))), ['18575']);
+    assert.deepEqual(JSON.parse(JSON.stringify(res.data.gestor_sin_web)), []);
+    assert.deepEqual(JSON.parse(JSON.stringify(res.data.avisos_referencia)), []);
+  });
+
   it('la lectura del gestor incluye el id de cada animal', { skip: OMITIR }, () => {
     const { ctx } = montar([], { gestor: [{ id: 'id-1', nombre: 'A', contrato_ayuntamiento: true, estado: 'disponible' }] });
     const items = ctx._irunAdopcionesLeerGestor_();

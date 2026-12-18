@@ -4591,7 +4591,14 @@ const Dashboard = {
     const anterior = Number(inf.total_anterior) || 0;
     const hayCruce = typeof inf.gestor_total === 'number' && inf.gestor_disponible !== false;
     const gestorTotal = Number(inf.gestor_total) || 0;
-    const sinGestor = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
+    const sinGestorBruto = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
+    // Defensa extra: si el animal ya existe en el gestor (aunque esté reservado,
+    // en acogida o adoptado), no debe salir como «falta registrar». Se conserva
+    // el índice original de `web_sin_gestor` para que las acciones sigan yendo
+    // a la ficha correcta del informe.
+    const sinGestor = sinGestorBruto
+      .filter(it => !this._irunAnimalDe(it))
+      .map(it => Object.assign({}, it, { _irunIdx: sinGestorBruto.indexOf(it) }));
     const fueraWeb = Array.isArray(inf.gestor_sin_web) ? inf.gestor_sin_web : [];
     const avisos = Array.isArray(inf.avisos_referencia) ? inf.avisos_referencia : [];
     const fecha = inf.generado_en || inf.fecha || '—';
@@ -4891,7 +4898,7 @@ const Dashboard = {
     if (!lista.length) return `<p class="irun-empty">${this._esc(vacio)}</p>`;
     const ic = (typeof Icons !== 'undefined' && Icons) ? Icons : {};
     return `<ul class="irun-cards">${lista.map(it => {
-      const idx = origenItems.indexOf(it);
+      const idx = Number.isInteger(it && it._irunIdx) ? it._irunIdx : origenItems.indexOf(it);
       const nombre = it.nombre || 'Sin nombre';
       const ref = this._irunRefsTexto(it.referencia);
       const meta = [it.tipo, it.sexo, it.raza].map(x => this._irunTexto(x)).filter(Boolean);
@@ -8597,48 +8604,73 @@ const Dashboard = {
   },
 
   async asignarCandidatura(surveyId, responseId) {
-    if (this.getEstado(responseId, surveyId) !== 'aprobada') {
-      this.showSnackbar('La solicitud no esta aprobada', 'warning');
-      this.viewDetail(surveyId, responseId);
-      return;
-    }
-    let c = this._candidaturasDe(surveyId, responseId)[0];
-    if (!c) c = this._crearCandidatura(surveyId, responseId, surveyId === 'pre-acogida' ? 'acogida' : 'adopcion');
-    if (!c) return;
-    const selKey = surveyId + '-' + responseId;
-    const animalSel = document.getElementById('asg-animal-' + selKey);
-    const a = animalSel ? this.animales.find(x => x.id === animalSel.value) : null;
-    if (!a) {
-      this.showSnackbar('Busca y selecciona un animal', 'warning');
-      document.getElementById('asg-animal-buscar-' + selKey)?.focus();
-      return;
-    }
-    let familiaId = null;
-    if (c.tipo === 'acogida') {
-      const fs = document.getElementById('asg-familia-' + selKey);
-      familiaId = fs ? fs.value : c.familia_id;
+    // Bloquea dobles toques mientras se crea el caso: antes dos clics seguidos
+    // pasaban la validación y creaban una fila nueva por clic.
+    const busyKey = 'asignar-candidatura:' + surveyId + ':' + responseId;
+    if (!this._busyStart(busyKey)) return;
+    try {
+      if (this.getEstado(responseId, surveyId) !== 'aprobada') {
+        this.showSnackbar('La solicitud no esta aprobada', 'warning');
+        this.viewDetail(surveyId, responseId);
+        return;
+      }
+      let c = this._candidaturasDe(surveyId, responseId)[0];
+      if (!c) c = this._crearCandidatura(surveyId, responseId, surveyId === 'pre-acogida' ? 'acogida' : 'adopcion');
+      if (!c) return;
+      const solicitudKey = surveyId + '::' + responseId;
+      const casoAbierto = c.tipo === 'acogida'
+        ? (this.acogidas || []).find(x => x && !this._acogidaCerrada(x) && String(x.solicitud_id || '') === solicitudKey)
+        : (this.adopciones || []).find(x => x && !this._adopcionCerrada(x) && String(x.solicitud_id || '') === solicitudKey);
+      if (casoAbierto) {
+        if (!c.animal_id) {
+          c.animal_id = casoAbierto.animal_id || '';
+          c.estado = 'elegido';
+          this.saveLocal();
+          await this._updateLocalYApi('candidaturas', c);
+        }
+        await this.setEstado(responseId, 'finalizada', surveyId);
+        this.closeFormModal();
+        this.viewDetail(surveyId, responseId);
+        this.showSnackbar('Esta solicitud ya tiene un caso abierto', 'warning');
+        return;
+      }
+      const selKey = surveyId + '-' + responseId;
+      const animalSel = document.getElementById('asg-animal-' + selKey);
+      const a = animalSel ? this.animales.find(x => x.id === animalSel.value) : null;
+      if (!a) {
+        this.showSnackbar('Busca y selecciona un animal', 'warning');
+        document.getElementById('asg-animal-buscar-' + selKey)?.focus();
+        return;
+      }
+      let familiaId = null;
+      if (c.tipo === 'acogida') {
+        const fs = document.getElementById('asg-familia-' + selKey);
+        familiaId = fs ? fs.value : c.familia_id;
         if (!familiaId) { this.showSnackbar('Selecciona una familia de acogida', 'warning'); return; }
+      }
+      const fechaInput = document.getElementById('asg-fecha-' + selKey);
+      const fechaInicio = (fechaInput && fechaInput.value) || this._hoyInput();
+      const ok = await this._crearCasoDesdeCandidatura(c, a, familiaId, fechaInicio);
+      if (!ok) return;
+      c.animal_id = a.id;
+      c.familia_id = familiaId;
+      c.estado = 'elegido';
+      this.saveLocal();
+      await this._updateLocalYApi('candidaturas', c);
+      // Al asignar animal la solicitud queda finalizada: el caso sigue en
+      // Adopciones/Acogidas y la solicitud pasa a Historicos.
+      await this.setEstado(responseId, 'finalizada', surveyId);
+      // La nota de la asignacion entra en la linea temporal con la fecha de
+      // inicio, y la ficha ya aprobada la muestra arriba.
+      const notaAsignacion = (document.getElementById('asg-nota-' + selKey)?.value || '').trim();
+      if (notaAsignacion) await this.agregarNota(surveyId, responseId, notaAsignacion, fechaInicio);
+      this.closeFormModal();
+      this.viewDetail(surveyId, responseId);
+      this._regLog(c.tipo === 'acogida' ? 'acogida' : 'adopcion', (c.tipo === 'acogida' ? 'Caso de acogida' : 'Candidato asignado') + ': ' + a.nombre + (c.tipo === 'acogida' && familiaId ? ' a familia' : ''), 'candidatura', c.id);
+      this.showSnackbar('Candidato asignado. Caso creado.', 'success');
+    } finally {
+      this._busyEnd(busyKey);
     }
-    const fechaInput = document.getElementById('asg-fecha-' + selKey);
-    const fechaInicio = (fechaInput && fechaInput.value) || this._hoyInput();
-    const ok = await this._crearCasoDesdeCandidatura(c, a, familiaId, fechaInicio);
-    if (!ok) return;
-    c.animal_id = a.id;
-    c.familia_id = familiaId;
-    c.estado = 'elegido';
-    this.saveLocal();
-    await this._updateLocalYApi('candidaturas', c);
-    // Al asignar animal la solicitud queda finalizada: el caso sigue en
-    // Adopciones/Acogidas y la solicitud pasa a Historicos.
-    await this.setEstado(responseId, 'finalizada', surveyId);
-    // La nota de la asignacion entra en la linea temporal con la fecha de
-    // inicio, y la ficha ya aprobada la muestra arriba.
-    const notaAsignacion = (document.getElementById('asg-nota-' + selKey)?.value || '').trim();
-    if (notaAsignacion) await this.agregarNota(surveyId, responseId, notaAsignacion, fechaInicio);
-    this.closeFormModal();
-    this.viewDetail(surveyId, responseId);
-    this._regLog(c.tipo === 'acogida' ? 'acogida' : 'adopcion', (c.tipo === 'acogida' ? 'Caso de acogida' : 'Candidato asignado') + ': ' + a.nombre + (c.tipo === 'acogida' && familiaId ? ' a familia' : ''), 'candidatura', c.id);
-    this.showSnackbar('Candidato asignado. Caso creado.', 'success');
   },
 
   async _crearCasoDesdeCandidatura(c, a, familiaId, fechaInicio) {
@@ -8685,7 +8717,11 @@ const Dashboard = {
       // No se modifica el animal ni la familia hasta la activación.
       return true;
     }
+    // El id viaja en el alta: appendToSheet hace upsert por id, así un reintento
+    // o una respuesta perdida no crea otra fila para el mismo caso.
+    const adopcionIdNuevo = 'adp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     const adopcion = {
+      id: adopcionIdNuevo,
       animal: a.nombre + (a.raza ? ' (' + a.raza + ')' : ''),
       adoptante: c.nombre || c.email || 'Candidato',
       email: c.email || '',
@@ -8697,15 +8733,18 @@ const Dashboard = {
       solicitud_id: c.solicitud_id,
       animal_id: a.id
     };
-    let adopcionId = null;
+    let adopcionId = adopcionIdNuevo;
     try {
       const res = await API.createAdopcion(adopcion);
-      if (res.data) { this.adopciones.push(res.data); adopcionId = res.data.id; }
-      else adopcionId = 'adp_' + Date.now().toString(36);
+      const fresh = (res && res.data) ? res.data : adopcion;
+      if (fresh && fresh.id) adopcionId = fresh.id;
+      const ya = this.adopciones.find(x => x && String(x.id) === String(adopcionId));
+      if (ya) Object.assign(ya, fresh);
+      else this.adopciones.push(fresh);
     } catch (err) {
-      adopcionId = 'adp_' + Date.now().toString(36);
-      this._pushLocal('adopciones', { ...adopcion, id: adopcionId });
-      this._enqueueOp({ m: 'createAdopcion', a: [{ ...adopcion, id: adopcionId }] });
+      this._pushLocal('adopciones', adopcion);
+      this._enqueueOp({ m: 'createAdopcion', a: [adopcion] });
+      adopcionId = adopcionIdNuevo;
     }
     if (adopcionId) {
       const localRow = this.adopciones.find(x => x.id === adopcionId);
@@ -16268,7 +16307,9 @@ const Dashboard = {
     const isEdit = editMode === undefined ? !!data : !!editMode;
     const fases = this._fasesAdopcion();
     await this._ensureListas(['animales']);
+    const formId = isEdit ? String(data?.id || '') : ('adp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
     this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopción</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
+      <input type="hidden" id="ad-id" value="${this._esc(formId)}">
       <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max" data-input="onAnimalAdopcionTexto"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
       <div class="form-group adopcion-animal-campo"><label for="ad-animal-buscar">Animal del sistema</label>${this._adopcionAnimalPickerHtml(data)}<div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:6px">Al elegirlo se vincula y reserva su estado; si no está en el sistema, deja el nombre escrito a mano.</div></div>
       <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Teléfono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>
@@ -16301,6 +16342,7 @@ const Dashboard = {
       fecha: (document.getElementById('ad-fecha')?.value || '').trim() || this._hoyInput(),
       animal_id: document.getElementById('ad-animal-id').value
     };
+    if (!isEdit) data.id = (document.getElementById('ad-id')?.value || '').trim() || ('adp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
     if (data.email && !this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
     if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
     if (!this._fechaValida(data.fecha)) { this.showSnackbar('La fecha de inicio no es válida', 'warning'); finGuardar(); return; }
@@ -16337,7 +16379,7 @@ const Dashboard = {
         const ex = this._byId(this.adopciones, fresh && fresh.id ? fresh.id : null);
         if (ex) Object.assign(ex, fresh || {});
         else if (fresh) this.adopciones.push(fresh);
-        const newId = (fresh && fresh.id) ? fresh.id : id;
+        const newId = (fresh && fresh.id) ? fresh.id : data.id;
         if (data.animal_id) await this._reservarAnimal(data.animal_id, newId);
         id = newId;
       }

@@ -196,6 +196,27 @@ describe('Informe Ayuntamiento Irun · UI', () => {
     assert.equal(d._irunAnimalDe({ nombre: 'NIKITO (2 años aprox.)', referencia: '' }).id, 'n1');
   });
 
+  it('no pinta como «falta registrar» un animal que ya existe en el gestor en otro estado', () => {
+    const d = dashboard();
+    d.animales = [
+      { id: 'max', nombre: 'MAX', referencia: '17961', contrato_ayuntamiento: true, estado: 'en_adopcion' }
+    ];
+    const inf = Object.assign({}, INFORME, {
+      web_sin_gestor: [
+        { nombre: 'MAX', referencia: '17961', tipo: 'Perro', sexo: 'Macho', raza: 'Pastor Belga' },
+        { nombre: 'Ali', referencia: '18575', tipo: 'Perro', sexo: 'Macho', raza: 'Mestizo' }
+      ]
+    });
+    const html = d._irunPaginaHtml(inf);
+    const inicio = html.indexOf('<section class="irun-panel">');
+    const panel = html.slice(inicio, html.indexOf('</section>', inicio) + 10);
+    assert.match(panel, />1</);
+    assert.match(panel, /Ali/);
+    assert.doesNotMatch(panel, /MAX/);
+    // El índice del botón de alta sigue apuntando al elemento original del informe.
+    assert.match(panel, /data-action="irunCrearFichaAnimal" data-arg0="1"/);
+  });
+
   it('prepara el alta desde la ficha web: contrato, referencia, especie y sexo', () => {
     const d = dashboard();
     const prefill = d._irunPrefillAnimalDesdeWeb({

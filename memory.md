@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-17. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-18 — Adopciones duplicadas e informe de Irun
+
+- **Sasha repetida en Adopciones activas:** la hoja `adopciones` tenía 4 filas idénticas para la misma solicitud `pre-adopcion-gatos::resp_28` (mismo animal, adoptante, fecha, fase y estado). Se crearon al pulsar varias veces «Asignar animal» mientras la primera petición seguía en vuelo: `asignarCandidatura` no bloqueaba dobles toques y `createAdopcion` no enviaba id, así que el backend generaba un uuid nuevo en cada llamada.
+- **Arreglo:** `asignarCandidatura` usa `_busyStart` y reutiliza cualquier caso abierto de la misma solicitud; `_crearCasoDesdeCandidatura` y el formulario manual de alta generan un id `adp_...` fijo (campo oculto `#ad-id`) para que un reintento haga upsert por id y no duplique; el alta desde candidatura ya no crea una fila nueva si falla y se reintenta.
+- **Informe Ayuntamiento Irun:** `_irunAdopcionesLeerGestor_` lee todos los animales del Ayuntamiento (no solo los `disponible`) y los cruza con la web municipal; `gestor_total`, «En el gestor y fuera de la web» y «Referencias a revisar» siguen usando solo los disponibles. Así MAX (Ref. 17961, `en_adopcion`) ya no sale como «En la web y no en el gestor». El frontend además descarta de `web_sin_gestor` cualquier ficha que ya exista en el gestor en cualquier estado.
+- **Pruebas:** `npm test` en verde (**461 pasan, 3 omitidas, 0 fallan**; 464 en total), incluidas las nuevas `tests/adopcion-duplicados.test.js` y la de Irun en `tests/irun-adopciones.test.js` e `tests/irun-informe-ui.test.js`. `CACHE_NAME`: **v969**.
+- **Pendiente:** subir `apps-script/AdopcionesIrun.gs` a Apps Script (no versionado) y pulsar «Revisar ahora»; limpiar las 3 filas duplicadas de Sasha en producción (sin tocar).
+
 ## 2026-12-17 — Categoría Prensa en publicaciones web
 
 - **Categoría pública «Prensa»:** añadida a `CATEGORIAS_PUBLICAS` (`src/js/web.js`) para entrevistas, reportajes y apariciones en medios. El formulario de evento/recuerdo incluye ahora el campo «Categoría pública»: en recuerdos permite elegir «Recuerdos» o «Prensa». La entrevista de Cadena SER se guardó con categoría «Prensa».

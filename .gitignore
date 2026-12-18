@@ -170,3 +170,5 @@ scripts/*
 !tests/publicaciones-gestor.test.js
 !tests/irun-adopciones.test.js
 !tests/irun-informe-ui.test.js
+# Adopciones: evitar casos duplicados al asignar una solicitud o reintentar el alta.
+!tests/adopcion-duplicados.test.js
