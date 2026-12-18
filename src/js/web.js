@@ -1203,7 +1203,7 @@ const Web = {
     }
     try {
       localStorage.setItem(clave, JSON.stringify({ t: Date.now(), datos }));
-      this._pintarEstadoBorrador('Borrador local guardado. Se borra al guardar la publicación.');
+      this._pintarEstadoBorrador('Borrador local guardado. Se borra al guardar.');
     } catch (e) {
       this._pintarEstadoBorrador('No se pudo guardar el borrador local.');
     }
@@ -4703,9 +4703,8 @@ const Web = {
   },
 
   // Alta/edición de una convocatoria interna desde Voluntarios · Eventos.
-  // Es un formulario básico: la ficha pública (contenido, portada, SEO y
-  // publicación) se gestiona en Web / Contenido. Al editar se conserva todo lo
-  // que no se toca para no borrar esa parte pública.
+  // Al editar se conservan las sesiones y los campos internos que no se
+  // muestran en este formulario.
   async abrirEventoVoluntariado(id) {
     if (!id) { this._mostrarFormEventoVoluntariado(null); return; }
     this._modalCargando('Evento de voluntariado', 'Cargando el evento…');
@@ -4720,7 +4719,7 @@ const Web = {
 
   _mostrarFormEventoVoluntariado(d) {
     const pub = d && d.id ? d : null;
-    this._webEventoVoluntariadoBase = pub;
+    this._eventoVoluntariadoBase = pub;
     const ev = (pub && (pub.evento || pub.event)) || {};
     const loc = ev.location || {};
     const timezone = ev.timezone || 'Europe/Madrid';
@@ -4736,7 +4735,7 @@ const Web = {
     const estadoVol = String((pub && pub.estado_voluntariado) || 'abierto');
     const sesiones = this.sesionesEventoConId(pub || {});
     const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
-    const html = `<form data-submit="saveWebEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
+    const html = `<form data-submit="saveEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
       <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version || '')}">
       <p class="web-form-nivel"><span>Evento interno</span> ${pub ? 'Editar convocatoria' : 'Nueva convocatoria'}</p>
       <div class="web-evento-pasos" data-evento-pasos>
@@ -4794,13 +4793,13 @@ const Web = {
       </div>
       <div data-evento-paso="3" hidden>
       <div class="form-group"><label for="wev-notas">Notas internas</label><textarea id="wev-notas" class="form-input" rows="3" placeholder="Ej: llevar mesas, punto de encuentro…">${this._esc((pub && pub.notas_voluntariado) || '')}</textarea></div>
-      <p class="web-nota">Este evento de voluntariado es interno: se guarda en su propia hoja y no se mezcla con los eventos públicos de la web.</p>
+      <p class="web-nota">Evento interno: se guarda en su propia hoja de voluntariado.</p>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="anteriorPasoEvento" data-arg0="2">Atrás</button><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${pub ? 'Guardar cambios' : 'Crear evento'}</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) {
       Dashboard.showFormModal(pub ? 'Editar evento de voluntariado' : 'Nuevo evento de voluntariado', html);
       this._initBorradorFormulario();
-      this._initResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
+      this._initResumenEvento(document.querySelector('form[data-submit="saveEventoVoluntariado"]'));
       this._mostrarPasoEvento(1);
     }
   },
@@ -4812,7 +4811,7 @@ const Web = {
     inicio.value = fecha;
     const fin = document.getElementById('wev-fin');
     if (fin) fin.value = fecha;
-    this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
+    this._actualizarResumenEvento(document.querySelector('form[data-submit="saveEventoVoluntariado"]'));
   },
 
   _fechaPresetEvento(preset) {
@@ -4856,7 +4855,7 @@ const Web = {
       const res = await API.getVoluntarioEvento(id);
       const d = res && res.data ? res.data : {};
       this._mostrarFormEventoVoluntariado(Object.assign({}, d, {
-        id: '', version: '', slug: '', titulo: (d.titulo || 'Evento') + ' (copia)'
+        id: '', version: '', titulo: (d.titulo || 'Evento') + ' (copia)'
       }));
     } catch (err) {
       this._snackErr(err, 'No se pudo duplicar el evento');
@@ -4864,7 +4863,7 @@ const Web = {
   },
 
   _mostrarPasoEvento(n) {
-    const form = document.querySelector('form[data-submit="saveWebEventoVoluntariado"]');
+    const form = document.querySelector('form[data-submit="saveEventoVoluntariado"]');
     if (!form) return;
     const paso = Number(n) || 1;
     form.querySelectorAll('[data-evento-paso]').forEach((el) => {
@@ -4887,7 +4886,7 @@ const Web = {
     const inicio = txt('wev-inicio');
     if (!titulo) { this._snack('Falta el título', 'warning'); fin(); return; }
     if (!inicio) { this._snack('Falta la fecha de inicio', 'warning'); fin(); return; }
-    const base = this._webEventoVoluntariadoBase || {};
+    const base = this._eventoVoluntariadoBase || {};
     const eventoSepa = base.evento || base.event || {};
     const allDay = !!(document.getElementById('wev-allday') || {}).checked;
     const startTime = allDay ? '' : txt('wev-start-time');
@@ -4896,14 +4895,11 @@ const Web = {
     const finEvento = txt('wev-fin');
     const check = this._validarEvento({ allDay, startDate: inicio, endDate: finEvento, startTime, endTime, timezone });
     if (!check.ok) {
-      this._actualizarResumenEvento(document.querySelector('form[data-submit="saveWebEventoVoluntariado"]'));
+      this._actualizarResumenEvento(document.querySelector('form[data-submit="saveEventoVoluntariado"]'));
       this._snack(check.errores[0], 'warning');
       fin();
       return;
     }
-    // Se reenvía la ficha completa para conservar los campos internos y, si
-    // aún queda alguna fila antigua en WebPublicaciones, no perder su contenido.
-    // `sessions` se conserva tal cual: este modal no edita las sesiones.
     const evento = Object.assign({}, eventoSepa, {
       allDay: allDay,
       startDate: inicio,
@@ -4914,31 +4910,14 @@ const Web = {
       location: Object.assign({}, eventoSepa.location || {}, { name: txt('wev-lugar') }),
       sessions: this._leerSesionesEvento()
     });
-    const media = Object.assign({}, base.media || {});
-    if (base.media_folder_id && !media.folderId) media.folderId = base.media_folder_id;
+    // El backend conserva el resto de la ficha (cierre, metadatos y campos
+    // antiguos); aquí solo se envían los campos que edita este formulario.
     const datos = {
       id: base.id || undefined,
       version: base.version || '',
       tipo: 'voluntario_evento',
       titulo,
-      slug: base.slug || undefined,
-      estado_publicacion: 'privado',
-      indexable: false,
-      listed: false,
-      featured: false,
-      orden: base.orden,
-      extracto: base.extracto || '',
-      contenido_html: base.contenido_html || '',
-      categoria: base.categoria || 'Voluntariado',
-      estado_publico: base.estado_publico || 'programado',
-      autor: base.autor || '',
-      tags: base.tags || [],
-      media,
-      seo: base.seo || {},
-      cta: base.cta || null,
-      ficha: base.ficha || null,
       event: evento,
-      requiere_voluntarios: true,
       plazas_voluntarios: txt('wev-plazas') === '' ? '' : Number(txt('wev-plazas')),
       estado_voluntariado: txt('wev-estado-vol') || 'abierto',
       notas_voluntariado: txt('wev-notas')

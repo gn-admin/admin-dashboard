@@ -1021,7 +1021,7 @@ const Dashboard = {
         showRegistrarAsistenciaVoluntarioForm: 'voluntarios', saveRegistrarAsistenciaVoluntario: 'voluntarios',
         showActividadVoluntarioForm: 'voluntarios', saveActividadVoluntario: 'voluntarios',
         setVoluntarioActividadEstado: 'voluntarios', recargarVoluntarioEventos: 'voluntarios',
-        abrirEventoVoluntariadoWeb: 'voluntarios', duplicarEventoVoluntariadoWeb: 'voluntarios', siguientePasoEvento: 'voluntarios', anteriorPasoEvento: 'voluntarios', saveWebEventoVoluntariado: 'voluntarios',
+        abrirEventoVoluntariado: 'voluntarios', duplicarEventoVoluntariado: 'voluntarios', siguientePasoEvento: 'voluntarios', anteriorPasoEvento: 'voluntarios', saveEventoVoluntariado: 'voluntarios',
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
@@ -1056,7 +1056,7 @@ const Dashboard = {
         abrirGrupoWeb: 1, editarWebGrupo: 1, guardarGrupoWeb: 1, previewWebGrupo: 1, publicarWebGrupo: 1,
         ocultarWebGrupo: 1, retirarWebGrupo: 1, restaurarWebGrupo: 1, eliminarWebGrupo: 1,
         regenerarWeb: 1, archivarWeb: 1, restaurarWebEvento: 1,
-        abrirEventoVoluntariadoWeb: 1, duplicarEventoVoluntariadoWeb: 1, saveWebEventoVoluntariado: 1
+        abrirEventoVoluntariado: 1, duplicarEventoVoluntariado: 1, saveEventoVoluntariado: 1
       };
       const esCoordAdmin = rol === 'admin' || rol === 'coordinador';
       document.querySelectorAll('[data-action]').forEach(el => {
@@ -21853,8 +21853,8 @@ const Dashboard = {
 
   /* ==================== Voluntariado · eventos y actividades ==================== */
 
-  // El evento es la misma ficha del gestor web. Se cachea en memoria para no
-  // pedirlo en cada repintado; `force` refresca tras asignar o cerrar.
+  // Convocatorias internas de voluntariado. Se cachean en memoria para no
+  // pedirlas en cada repintado; `force` refresca tras asignar o cerrar.
   async _cargarVoluntarioEventos(force) {
     if (this._voluntarioEventosLista && !force) return this._voluntarioEventosLista;
     try {
@@ -21897,7 +21897,7 @@ const Dashboard = {
   // convocatoria abierta o completa (completo avisa, no bloquea).
   _voluntarioEventoPuedeInscribir(ev) {
     if (!ev) return false;
-    if (String(ev.estado_publicacion || '').toLowerCase() === 'retirado') return false;
+    if (this._voluntarioEventoEsRetirado(ev)) return false;
     if (this._voluntarioEventoEsCerrado(ev)) return false;
     return true;
   },
@@ -22044,14 +22044,15 @@ const Dashboard = {
       const inscritos = Number(resumen.inscritos || 0);
       const asistieron = Number(resumen.asistieron || 0);
       const busqueda = this._esc([ev.titulo, ev.categoria, this._voluntarioEventoFecha(ev), info.label].join(' '));
-      const puedeBorrar = !retirado && String(ev.estado_publicacion || 'borrador') !== 'publicado';
       const accionesMenu = [];
-      if (puedeEditar) accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.copy} Duplicar</button>`);
-      if (puedeEditar && puedeBorrar) accionesMenu.push(`<button type="button" class="btn btn-danger btn-sm" data-action="eliminarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.trash} Eliminar</button>`);
+      if (puedeEditar && !retirado) {
+        accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="duplicarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.copy} Duplicar</button>`);
+        accionesMenu.push(`<button type="button" class="btn btn-danger btn-sm" data-action="eliminarEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.trash} Eliminar</button>`);
+      }
       const acciones = `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}">${Icons.eye} Ver</button>` +
-        (puedeEditar ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>` : '') +
+        (puedeEditar && !retirado ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>` : '') +
         (accionesMenu.length ? `<details class="action-menu"><summary class="btn btn-outline-green btn-sm" aria-label="Más acciones" title="Más acciones" data-pass="el" data-action="toggleActionMenu"><span aria-hidden="true">⋮</span><span class="personas-more-label">Más</span></summary><div class="action-menu-list">${accionesMenu.join('')}</div></details>` : '');
-      return `<tr class="vol-eventos-row" data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}" style="cursor:pointer">
+      return `<tr class="vol-eventos-row" data-vol-row="1" data-vol-search="${busqueda}" role="button" tabindex="0" data-action="viewVoluntarioEvento" data-arg0="${this._esc(id)}">
         <td class="personas-name-cell" data-label="Evento"><div style="min-width:0"><span class="personas-name-main">${this._esc(ev.titulo || 'Evento sin título')}</span><span class="personas-name-sub">${this._esc(ev.categoria || 'Eventos')}${avisos.length ? ' · ' + avisos.join(' ') : ''}</span></div></td>
         <td data-label="Fecha">${this._esc(this._voluntarioEventoFecha(ev))}</td>
         <td data-label="Convocatoria"><span class="estado-badge ${info.cls}">${this._esc(info.label)}</span></td>
@@ -22073,7 +22074,7 @@ const Dashboard = {
           <div class="list-header-actions">
             <button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar eventos de voluntariado a Excel" data-action="exportVoluntariosExcel" data-arg0="eventos">${Icons.download}</button>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="recargarVoluntarioEventos">${Icons.refresh} Recargar</button>
-            ${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariadoWeb">${Icons.plus} Crear evento</button>` : ''}
+            ${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariado">${Icons.plus} Crear evento</button>` : ''}
           </div>
         </div>
         ${error ? `<p class="web-sub" style="margin:0 0 12px;color:var(--amber-800,#92400e)">${this._esc(error)}</p>` : ''}
@@ -22085,7 +22086,7 @@ const Dashboard = {
         </div>
         <div class="card"><div class="card-body-flush"><table class="data-table personas-table">
           <thead><tr><th scope="col">Evento</th><th scope="col">Fecha</th><th scope="col">Convocatoria</th><th scope="col">Voluntariado</th><th scope="col">Acciones</th></tr></thead>
-          <tbody>${filas}${!eventos.length ? `<tr><td colspan="5"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos de voluntariado</h3><p>Crea una convocatoria y gestiona aquí sus preinscripciones, su asistencia y su cierre.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariadoWeb">${Icons.plus} Crear evento</button>` : ''}</div></td></tr>` : ''}
+          <tbody>${filas}${!eventos.length ? `<tr><td colspan="5"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.calendar || Icons.fileText}</span><h3>Sin eventos de voluntariado</h3><p>Crea una convocatoria y gestiona aquí sus preinscripciones, su asistencia y su cierre.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoVoluntariado">${Icons.plus} Crear evento</button>` : ''}</div></td></tr>` : ''}
             <tr data-role="voluntarios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="5"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro título, categoría o fecha.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
@@ -22101,8 +22102,8 @@ const Dashboard = {
     this.renderVoluntarios(this._voluntariosEl(), 'eventos');
   },
 
-  // Elimina un evento o historia sin publicar. El modal explica las
-  // consecuencias; las personas inscritas conservan nombre y fecha en su ficha.
+  // Elimina una convocatoria interna. El modal explica las consecuencias;
+  // las personas inscritas conservan nombre y fecha en su ficha.
   async eliminarEventoVoluntariado(id) {
     const key = String(id || '');
     const ev = (this._voluntarioEventosLista || []).find(e => this._voluntarioEventoId(e) === key);
@@ -22111,7 +22112,7 @@ const Dashboard = {
     const inscritos = Number((ev && ev.resumen_voluntariado && ev.resumen_voluntariado.inscritos) || 0);
     const texto = 'Se eliminará «' + titulo + '»' +
       (fecha && fecha !== 'Sin fecha' ? ' (' + fecha + ')' : '') +
-      ' del listado de convocatorias internas y de su hoja. No afecta a los eventos públicos de la web. ' +
+      ' del listado de convocatorias internas y de su hoja. ' +
       (inscritos
         ? (inscritos === 1 ? '1 persona inscrita conservará' : inscritos + ' personas inscritas conservarán') +
           ' el nombre y la fecha del evento en su ficha, pero el evento ya no se podrá abrir. '
@@ -22186,7 +22187,7 @@ const Dashboard = {
       if (this._voluntarioEventoPuedeInscribir(ev)) {
         accionesHero.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showAsignarVoluntarioEventoForm" data-arg0="${this._esc(id)}">${Icons.plus} Asignar voluntarios</button>`);
       }
-      accionesHero.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariadoWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>`);
+      accionesHero.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirEventoVoluntariado" data-arg0="${this._esc(id)}">${Icons.pencil} Editar</button>`);
       if (!cerrado) {
         accionesMenu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="setVoluntarioEventoEstado" data-arg0="${this._esc(id)}" data-arg1="${completo ? 'abierto' : 'completo'}">${completo ? 'Marcar abierta' : 'Marcar completo'}</button>`);
       }
@@ -22284,7 +22285,7 @@ const Dashboard = {
     } else if (completo) {
       siguiente = {
         tono: 'warn', icono: Icons.alertTriangle, titulo: 'Cupo completo',
-        desc: 'Ya no entran más voluntarios con el cupo actual. Registra la asistencia o cierra la convocatoria cuando termine.',
+        desc: 'Cupo cubierto: puedes seguir asignando voluntarios. Registra la asistencia o cierra la convocatoria cuando termine.',
         meta: `${ocupacionTxt} · ${inscritosTxt}`,
         acciones: puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showCerrarVoluntarioEventoForm" data-arg0="${id}">${Icons.checkCircle} Cerrar convocatoria</button>` + botonAsistencia() + botonQR : ''
       };

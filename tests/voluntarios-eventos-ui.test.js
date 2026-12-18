@@ -18,21 +18,21 @@ const HTML_INDEX = fs.readFileSync(path.join(RAIZ, 'src/index.html'), 'utf8')
 
 const EVENTOS = [
   {
-    id: 'ev-abierto', titulo: 'Evento abierto', estado_publicacion: 'privado',
+    id: 'ev-abierto', titulo: 'Evento abierto', estado_publicacion: 'publicado',
     estado_voluntariado: 'abierto', proximo: true,
     evento: { startDate: '2026-12-20' },
     resumen_voluntariado: { inscritos: 1, asistieron: 0, ocupacion: 1 },
     plazas_voluntarios: 5
   },
   {
-    id: 'ev-completo', titulo: 'Evento completo', estado_publicacion: 'privado',
+    id: 'ev-completo', titulo: 'Evento completo',
     estado_voluntariado: 'completo', proximo: true,
     evento: { startDate: '2026-12-20' },
     resumen_voluntariado: { inscritos: 5, asistieron: 0, ocupacion: 5 },
     plazas_voluntarios: 5
   },
   {
-    id: 'ev-cerrado', titulo: 'Evento cerrado', estado_publicacion: 'privado',
+    id: 'ev-cerrado', titulo: 'Evento cerrado',
     estado_voluntariado: 'cerrado',
     evento: { startDate: '2026-12-20' },
     resumen_voluntariado: { inscritos: 0, asistieron: 0, ocupacion: 0 },
@@ -98,14 +98,15 @@ describe('Voluntarios · Eventos · interfaz', () => {
         }));
       });
       assert.equal(listado.length, 4);
-      listado.forEach((fila) => assert.doesNotMatch(fila.texto, /Privado/));
+      listado.forEach((fila) => assert.doesNotMatch(fila.texto, /Privado|Publicado|Publicación/));
       assert.ok(listado[0].directas.includes('viewVoluntarioEvento'));
-      assert.ok(listado[0].directas.includes('abrirEventoVoluntariadoWeb'));
-      assert.ok(!listado[0].directas.includes('duplicarEventoVoluntariadoWeb'));
+      assert.ok(listado[0].directas.includes('abrirEventoVoluntariado'));
+      assert.ok(!listado[0].directas.includes('duplicarEventoVoluntariado'));
       assert.ok(!listado[0].directas.includes('eliminarEventoVoluntariado'));
-      assert.deepEqual(listado[0].menu, ['duplicarEventoVoluntariadoWeb', 'eliminarEventoVoluntariado']);
+      assert.deepEqual(listado[0].menu, ['duplicarEventoVoluntariado', 'eliminarEventoVoluntariado']);
       assert.equal(listado[0].menuResumen, 'toggleActionMenu');
-      assert.ok(!listado[3].menu.includes('eliminarEventoVoluntariado'), 'un evento retirado no se elimina');
+      assert.deepEqual(listado[3].directas, ['viewVoluntarioEvento'], 'un evento retirado solo se consulta');
+      assert.deepEqual(listado[3].menu, [], 'un evento retirado no se edita, duplica ni elimina');
 
       // El clic real en «Más» abre y cierra el menú sin activar la fila.
       await page.evaluate(() => {
@@ -122,6 +123,25 @@ describe('Voluntarios · Eventos · interfaz', () => {
       await resumen.click();
       await page.locator('#page-voluntarios-eventos .screen-head').click();
       assert.equal(await page.locator('#page-voluntarios-eventos details.action-menu[open]').count(), 0);
+
+      // Formulario: sin rastros de publicación web ni textos de otros módulos.
+      const formulario = await page.evaluate(() => {
+        let host = document.getElementById('form-body');
+        const creado = !host;
+        if (!host) { host = document.createElement('div'); host.id = 'form-body'; document.body.appendChild(host); }
+        const orig = Dashboard.showFormModal;
+        Dashboard.showFormModal = (titulo, html) => { host.innerHTML = html; window.__formTitulo = titulo; };
+        try { Web._mostrarFormEventoVoluntariado(null); } finally { Dashboard.showFormModal = orig; }
+        const form = host.querySelector('form');
+        const datos = { titulo: window.__formTitulo, submit: form?.getAttribute('data-submit') || '', texto: form?.textContent || '' };
+        if (creado) host.remove(); else host.innerHTML = '';
+        return datos;
+      });
+      assert.equal(formulario.titulo, 'Nuevo evento de voluntariado');
+      assert.equal(formulario.submit, 'saveEventoVoluntariado');
+      assert.match(formulario.texto, /Evento interno/);
+      assert.match(formulario.texto, /Fechas rápidas/);
+      assert.doesNotMatch(formulario.texto, /web|publicaci|privado|borrador/i);
 
       // Ficha de evento abierto.
       const abierto = await page.evaluate(async (eventos) => {
@@ -147,14 +167,14 @@ describe('Voluntarios · Eventos · interfaz', () => {
           texto: sec.innerText
         };
       }, EVENTOS);
-      assert.doesNotMatch(abierto.texto, /Publicación web/);
+      assert.doesNotMatch(abierto.texto, /Publicación|Privado|Publicado|eventos públicos/i);
       assert.doesNotMatch(abierto.heroTexto, /Privado/);
       assert.deepEqual(abierto.heroBadges, ['Abierta']);
       assert.ok(!abierto.tarjetas.includes('Publicación web'));
       assert.ok(!abierto.datos.includes('Publicación'));
-      assert.ok(abierto.heroDirectas.includes('abrirEventoVoluntariadoWeb'));
+      assert.ok(abierto.heroDirectas.includes('abrirEventoVoluntariado'));
       assert.ok(abierto.heroDirectas.includes('showAsignarVoluntarioEventoForm'));
-      assert.ok(!abierto.heroMenu.includes('abrirEventoVoluntariadoWeb'));
+      assert.ok(!abierto.heroMenu.includes('abrirEventoVoluntariado'));
       assert.ok(!abierto.heroMenu.includes('showAsignarVoluntarioEventoForm'));
       assert.ok(abierto.heroMenu.includes('setVoluntarioEventoEstado'));
       assert.ok(abierto.heroMenu.includes('showCerrarVoluntarioEventoForm'));
@@ -202,7 +222,7 @@ describe('Voluntarios · Eventos · interfaz', () => {
           siguiente: [...sec.querySelectorAll('.ficha-next-actions > button')].map((b) => b.dataset.action)
         };
       }, EVENTOS);
-      assert.deepEqual(cerrado.heroDirectas, ['abrirEventoVoluntariadoWeb']);
+      assert.deepEqual(cerrado.heroDirectas, ['abrirEventoVoluntariado']);
       assert.deepEqual(cerrado.heroMenu, []);
       assert.deepEqual(cerrado.siguiente, ['reabrirVoluntarioEvento']);
 
@@ -224,7 +244,7 @@ describe('Voluntarios · Eventos · interfaz', () => {
       }, EVENTOS);
       assert.equal(retirado.acciones, 0);
       assert.deepEqual(retirado.badges, ['Retirado']);
-      assert.doesNotMatch(retirado.texto, /se muestra en la web|Publicación web/);
+      assert.doesNotMatch(retirado.texto, /web|publicaci/i);
 
       assert.equal(errores.length, 0, errores.map((e) => e.message).join('\n'));
     } finally {

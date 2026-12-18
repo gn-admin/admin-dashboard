@@ -10017,7 +10017,6 @@ body.pwa-modal-open {
   .vol-eventos-row .personas-row-actions > .action-menu { grid-column: 1 / -1; }
   .vol-eventos-row .personas-row-actions > .action-menu > summary {
     width: 100%;
-    min-height: 44px;
     padding: 8px 10px;
     font-size: .875rem;
     font-weight: 600;
