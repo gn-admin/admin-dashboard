@@ -1,8 +1,15 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-17. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-18 — Revisión UI/UX (móvil, tablet y escritorio)
+
+- **Ronda 1 (`237d92a`, v970):** frescura de Avisos push en móvil, tarjetas 2×2 en tablet, plurales y botón «Cerrar» en la búsqueda.
+- **Ronda 2:** revisión visual de acogidas, adopciones, apadrinamientos, donaciones, almacén, reportes, Irun, herramientas y fichas de acogida/adopción; plurales, textos de tarjetas, enlaces táctiles de 24 px, KPIs de Irun en tablet y memoria anual/PDF.
+- **Ronda 3:** botón «Ver web municipal» junto a «Revisar ahora», «Referencias a revisar» antes de los listados, orden de Herramientas y menú móvil sin separadores redundantes; en escritorio el hub «Herramientas» queda oculto en la sección lateral.
+- **Comprobado:** `npm test` **523 tests (521 pasan, 2 omitidas, 0 fallan)**; `npm run auditar:local` 114 vistas / 5 roles / 0 avisos; revisión visual con datos de ejemplo en 1440/820/390 sin desbordes. `CACHE_NAME` **v971** en `main` (commit `bd60a76` + ajuste de caché).
 
 ## 2026-12-18 — Adopciones duplicadas e informe de Irun
 

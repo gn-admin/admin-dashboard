@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-17 · Rama: `main` · Caché local: `gn-encuestas-v967` (desplegada: `gn-encuestas-v967`) · Último commit UI: `482d48b` · Commit de la Fase A: `59c48a4`
+> Última actualización: 2026-12-18 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v971` · Último commit UI: `bd60a76` · Commit de la Fase A: `59c48a4`
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -106,6 +106,7 @@ Pasos:
 | Fase 4.2 — campos faltantes Google Form voluntariado | ✅ | Descartada por decisión del usuario (16/12/2026). |
 | Fase 4.3 — reparación fichas antiguas | ✅ | Simulación en prod: 0 reparables; no aplicada. |
 | Fase 5 — verificación final en producción | ✅ | `auditar:ui` 44 comprobaciones en verde; pruebas ZZ TEST en verde. |
+| Revisión UI/UX (18/12/2026) | ✅ | Revisión visual con datos de ejemplo en 1440/820/390 px y `auditar:local` (114 vistas, 0 avisos). Ronda 1 (`237d92a`, v970): frescura de Avisos push en móvil, tarjetas 2×2 en tablet, plurales y botón «Cerrar» en la búsqueda. Rondas 2 y 3: acogidas, adopciones, apadrinamientos, donaciones, almacén, reportes, Irun, herramientas y fichas de acogida/adopción; plurales, textos de tarjetas, enlaces táctiles de 24 px, KPIs de Irun en tablet, memoria anual/PDF, botón «Ver web municipal», orden de secciones y menús. `CACHE_NAME` v971 en `main`. |
 
 ## 2. Plan de publicaciones — FASE A CERRADA (P6 pendiente)
 
@@ -134,7 +135,7 @@ Pasos:
 | B1 — aviso push documento voluntariado pendiente de validar | ✅ | `.gs` versión 288; plantilla probada 3/3. |
 | B2 — aviso push deploy web fallido | ✅ | `.gs` versión 288; plantilla probada 3/3. No vigila fin de workflow GitHub. |
 | B5 — acción «Abrir» en notificación | 🟡 | Código desplegado (SW v946, `3594f81`). Falta prueba manual en Android/Chrome real. |
-| B3 — búsqueda global y atajos de teclado | 🟡 | Implementado y desplegado (`Ctrl/Cmd+K`, modal accesible, índice en memoria, deep links); falta revisión visual manual. `CACHE_NAME` v949, commit `d5a397e`. |
+| B3 — búsqueda global y atajos de teclado | 🟡 | Implementado y desplegado (`Ctrl/Cmd+K`, modal accesible, índice en memoria, deep links); revisado visualmente en escritorio/tablet/móvil el 18/12/2026 (botón «Cerrar» en la búsqueda). `CACHE_NAME` v971, commit `bd60a76`. |
 | B4 — cupo bajo/evento cerrado y aprobación/rechazo voluntariado | 🟡 | `.gs` subidos (Push/VoluntarioActividades/Voluntarios); pruebas locales en verde; falta prueba push real. |
 
 ## 4. Reglas operativas (no olvidar)
