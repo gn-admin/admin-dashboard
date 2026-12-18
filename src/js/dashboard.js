@@ -9422,7 +9422,7 @@ const Dashboard = {
       <div class="form-group" id="ap-socio-wrap" style="${tipo === 'Externo' ? 'display:none' : ''}"><label for="ap-socio">Socio *</label><select id="ap-socio">${opts || '<option value="">Sin socios</option>'}</select></div>
       <div id="ap-externo-wrap" style="${tipo === 'Externo' ? '' : 'display:none'}">
         <div class="form-row"><div class="form-group"><label for="ap-nombre">Nombre *</label><input type="text" id="ap-nombre" value="${this._esc((p && p.padrino_nombre) || '')}"></div><div class="form-group"><label for="ap-email">Email</label><input type="email" id="ap-email" value="${this._esc((p && p.padrino_email) || '')}"></div></div>
-        <div class="form-row"><div class="form-group"><label for="ap-telefono">Telefono</label><input type="text" id="ap-telefono" value="${this._esc((p && p.padrino_telefono) || '')}"></div><div class="form-group"><label for="ap-aporte-e">Aporte (€/mes)</label><input type="text" id="ap-aporte-e" value="${this._esc(aporte)}" placeholder="Ej: 10"></div></div>
+        <div class="form-row"><div class="form-group"><label for="ap-telefono">Teléfono</label><input type="text" id="ap-telefono" value="${this._esc((p && p.padrino_telefono) || '')}"></div><div class="form-group"><label for="ap-aporte-e">Aporte (€/mes)</label><input type="text" id="ap-aporte-e" value="${this._esc(aporte)}" placeholder="Ej: 10"></div></div>
       </div>
       <div class="form-row" id="ap-comun-row"><div class="form-group" id="ap-aporte-wrap" style="${tipo === 'Externo' ? 'display:none' : ''}"><label for="ap-aporte">Aporte (€/mes)</label><input type="text" id="ap-aporte" value="${this._esc(aporte)}" placeholder="Ej: 10"></div><div class="form-group"><label for="ap-inicio">Inicio *</label><input type="date" id="ap-inicio" value="${this._esc(inicio)}" required></div></div>
       <div class="form-group"><label for="ap-notas">Notas</label><textarea id="ap-notas" rows="2">${this._esc(p ? p.notas || '' : '')}</textarea></div>
@@ -9554,7 +9554,7 @@ const Dashboard = {
     try {
       const p = this._byId(this.apadrinamientos, id);
       if (!p) return;
-      if (!(await this._confirm('Finalizar este apadrinamiento?', 'Finalizar'))) return;
+      if (!(await this._confirm('¿Finalizar este apadrinamiento?', 'Finalizar'))) return;
       p.estado = 'finalizada';
       p.fecha_fin = new Date().toISOString();
       this.saveLocal();
@@ -9583,7 +9583,7 @@ const Dashboard = {
         this.showSnackbar('Este apadrinamiento tiene ' + pagos.length + ' cobro(s) registrado(s). Finalízalo para conservar el historial de pagos.', 'warning');
         return;
       }
-      if (!(await this._confirm('Eliminar este apadrinamiento?', 'Eliminar'))) return;
+      if (!(await this._confirm('¿Eliminar este apadrinamiento?', 'Eliminar'))) return;
       if (this.APADRINAMIENTOS_REMOTE) {
         try {
           const res = await API.deleteApadrinamiento(id);
@@ -9605,7 +9605,7 @@ const Dashboard = {
     if (p.padrino_id) { this.showSnackbar('Ya esta vinculado a un socio', 'warning'); return; }
     const email = (p.padrino_email || '').toLowerCase().trim();
     const ya = email ? (this.socios || []).find(s => (s.email || '').toLowerCase().trim() === email) : null;
-    if (!(await this._confirm(ya ? ('Vincular con el socio existente ' + ya.nombre + '?') : ('Crear socio ' + (p.padrino_nombre || '') + '?'), 'Convertir a socio'))) return;
+    if (!(await this._confirm(ya ? ('¿Vincular con el socio existente ' + ya.nombre + '?') : ('¿Crear socio ' + (p.padrino_nombre || '') + '?'), 'Convertir a socio'))) return;
     this.showLoading();
     try {
       if (ya) {
@@ -14544,10 +14544,10 @@ const Dashboard = {
 
   showFamiliaForm(data) {
     const isEdit = !!data;
-    this._renderForm('acogidas-familias', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Familia Acogedora</h3><form data-submit="saveFamilia" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
+    this._renderForm('acogidas-familias', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} familia acogedora</h3><form data-submit="saveFamilia" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
       <div class="form-row"><div class="form-group"><label for="fa-nombre">Nombre *</label><input type="text" id="fa-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="fa-email">Email *</label><input type="email" id="fa-email" value="${this._esc(data?.email||'')}" required></div></div>
-      <div class="form-row"><div class="form-group"><label for="fa-telefono">Telefono</label><input type="text" id="fa-telefono" value="${this._esc(data?.telefono||'')}"></div><div class="form-group"><label for="fa-ubicacion">Ubicacion *</label><input type="text" id="fa-ubicacion" value="${this._esc(data?.ubicacion||'')}" required></div></div>
-      <div class="form-row"><div class="form-group"><label for="fa-especialidad">Especialidad</label><input type="text" id="fa-especialidad" value="${this._esc(data?.especialidad||'')}" placeholder="Ej: Gatos, Perros pequenos"></div><div class="form-group"><label for="fa-max">Max animales</label><input type="number" id="fa-max" value="${this._esc(data?.max_capacity||2)}" min="1"></div></div>
+      <div class="form-row"><div class="form-group"><label for="fa-telefono">Teléfono</label><input type="text" id="fa-telefono" value="${this._esc(data?.telefono||'')}"></div><div class="form-group"><label for="fa-ubicacion">Ubicación *</label><input type="text" id="fa-ubicacion" value="${this._esc(data?.ubicacion||'')}" required></div></div>
+      <div class="form-row"><div class="form-group"><label for="fa-especialidad">Especialidad</label><input type="text" id="fa-especialidad" value="${this._esc(data?.especialidad||'')}" placeholder="Ej: Gatos, perros pequeños"></div><div class="form-group"><label for="fa-max">Máx. animales</label><input type="number" id="fa-max" value="${this._esc(data?.max_capacity||2)}" min="1"></div></div>
       <div class="form-group"><label for="fa-notas">Notas</label><textarea id="fa-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="acogidas-familias">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
     </form></div>`);
@@ -14707,7 +14707,7 @@ const Dashboard = {
     const busyKey = 'del-familia:' + id;
     if (!this._busyStart(busyKey)) return;
     try {
-    if (!(await this._confirm('Eliminar esta familia acogedora permanentemente? El historial de acogidas se conserva (los casos abiertos se cierran) y los animales quedan disponibles.'))) return;
+    if (!(await this._confirm('¿Eliminar esta familia acogedora permanentemente? El historial de acogidas se conserva (los casos abiertos se cierran) y los animales quedan disponibles.'))) return;
     await this._ensureListas(['acogidas', 'contratos']);
     try { const res = await API.deleteFamilia(id); this._assertDeleted(res, 'La familia'); }
     catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
@@ -15533,12 +15533,12 @@ const Dashboard = {
     const fechaContrato = (snap && snap.fecha) || (this._contratoAcogidaDatos ? (this._contratoAcogidaDatos(caso).fecha || '') : '') || '';
     const tiene = n => m.material.some(x => x.toLowerCase() === String(n).toLowerCase());
     const items = (T.material || []).filter(n => n.toLowerCase() !== 'otros');
-    const casillas = items.map(n => `<label style="display:flex;align-items:flex-start;gap:6px"><input type="checkbox" value="${this._esc(n)}" ${tiene(n) ? 'checked' : ''}><span>${this._esc(n)}</span></label>`).join('');
+    const casillas = items.map(n => `<label class="check-item"><input type="checkbox" value="${this._esc(n)}" ${tiene(n) ? 'checked' : ''}><span>${this._esc(n)}</span></label>`).join('');
     return `<div class="detail-section" style="margin-top:10px">
       <div class="detail-section-title">Material prestado</div>
       <div class="detail-section-note">Marca lo que se entrega con el animal. Sale en el contrato de acogida y sirve para reclamarlo al finalizar.</div>
       <div class="form-row" style="margin-bottom:10px"><div class="form-group"><label for="ac-fecha">Fecha del contrato</label><input type="date" id="ac-fecha" value="${this._esc(fechaContrato)}"></div></div>
-      <div id="acogida-material-list" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:var(--text-sm)">${casillas}</div>
+      <div id="acogida-material-list" class="check-grid">${casillas}</div>
       <div class="form-row" style="margin-top:10px"><div class="form-group"><label for="mat-otros">Otros (detallar)</label><input type="text" id="mat-otros" value="${this._esc(m.otros)}" placeholder="Ej: cama, arnés"></div><div class="form-group"><label for="mat-fin">Devolución prevista</label><input type="date" id="mat-fin" value="${this._esc(m.finPrevisto)}"></div></div>
       <label class="contrato-acepta"><input type="checkbox" id="mat-devuelto" ${m.devuelto ? 'checked' : ''}><span>Material devuelto</span></label>
       <div class="form-row"><div class="form-group"><label for="mat-devuelto-en">Fecha de devolución</label><input type="date" id="mat-devuelto-en" value="${this._esc(m.devueltoEn)}"></div></div>
@@ -15736,7 +15736,7 @@ const Dashboard = {
 
   async actualizarContratoAcogida(id) {
     if (!this._byId(this.acogidas, id)) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
-    if (!(await this._confirm('Actualizar la copia guardada? Se reemplazaran los datos del contrato por los actuales.', 'Actualizar contrato'))) return;
+    if (!(await this._confirm('¿Actualizar la copia guardada? Se reemplazarán los datos del contrato por los actuales.', 'Actualizar contrato'))) return;
     await this.guardarContratoAcogida(id);
   },
 
@@ -15815,7 +15815,7 @@ const Dashboard = {
     const fechaGuardado = snapshot ? this._fmtFecha(guardado.guardado_en || guardado.fecha) : '';
     const hint = snapshot
       ? `Copia guardada${fechaGuardado && fechaGuardado !== '—' ? ' el ' + this._esc(fechaGuardado) : ''}. El PDF se genera con estos datos aunque cambie la ficha; usa Actualizar copia para reemplazarlos.`
-      : 'Documento de apoyo para firmar en papel. Guarda una copia de los datos para poder regenerarlo mas adelante; al descargar el PDF tambien se guarda.';
+      : 'Documento de apoyo para firmar en papel. Guarda una copia de los datos para poder regenerarlo más adelante; al descargar el PDF también se guarda.';
     const acciones = snapshot
       ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="actualizarContratoAcogida" data-arg0="${this._esc(c.id)}">${Icons.refresh} Actualizar copia</button>
          <button type="button" class="btn btn-primary btn-sm" data-action="descargarContratoAcogida" data-arg0="${this._esc(c.id)}">${Icons.download} Descargar PDF</button>`
@@ -16201,7 +16201,7 @@ const Dashboard = {
     const elegido = actual ? this._byId(this.animales, actual) : null;
     return hidden + `<div class="animal-picker" data-picker-key="adopcion">
       <div class="animal-picker-search">${Icons.search}
-        <input type="search" id="ad-animal-buscar" class="form-input" placeholder="Buscar por nombre, raza, especie o camada" autocomplete="off" aria-label="Buscar animal del sistema" aria-controls="ad-animal-opciones" aria-expanded="false" data-input="filtrarAnimalAdopcion" data-focus="abrirPickerAnimalAdopcion" data-action="abrirPickerAnimalAdopcion">
+        <input type="search" id="ad-animal-buscar" class="form-input" placeholder="Buscar por nombre, raza o especie" autocomplete="off" aria-label="Buscar animal del sistema" aria-controls="ad-animal-opciones" aria-expanded="false" data-input="filtrarAnimalAdopcion" data-focus="abrirPickerAnimalAdopcion" data-action="abrirPickerAnimalAdopcion">
       </div>
       <div class="animal-picker-list" id="ad-animal-opciones" role="listbox" aria-label="Animales disponibles" hidden>
         ${disp.map(a => { const on = String(a.id) === actual; return `<button type="button" class="animal-picker-option${on ? ' is-selected' : ''}" role="option" aria-selected="${on ? 'true' : 'false'}" data-action="elegirAnimalAdopcion" data-arg0="${this._esc(a.id)}" data-buscar="${this._esc(this._animalOpcionLabel(a).toLowerCase())}"><span class="animal-picker-option-label">${this._esc(this._animalOpcionLabel(a))}</span><span class="animal-picker-option-check" aria-hidden="true">${Icons.check}</span></button>`; }).join('')}
@@ -16314,12 +16314,12 @@ const Dashboard = {
     const fases = this._fasesAdopcion();
     await this._ensureListas(['animales']);
     const formId = isEdit ? String(data?.id || '') : ('adp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
-    this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} Adopción</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
+    this._renderForm('adopciones-activas', `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit?'Editar':'Nueva'} adopción</h3><form data-submit="saveAdopcion" data-sarg0="${isEdit?'true':'false'}" data-sarg1="${data?.id||''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
       <input type="hidden" id="ad-id" value="${this._esc(formId)}">
       <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max" data-input="onAnimalAdopcionTexto"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
       <div class="form-group adopcion-animal-campo"><label for="ad-animal-buscar">Animal del sistema</label>${this._adopcionAnimalPickerHtml(data)}<div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:6px">Al elegirlo se vincula y reserva su estado; si no está en el sistema, deja el nombre escrito a mano.</div></div>
       <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Teléfono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>
-      <div class="form-row"><div class="form-group"><label for="ad-fecha">Fecha de inicio</label><input type="date" id="ad-fecha" value="${this._esc(data?.fecha || this._hoyInput())}"></div><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${data?.fase===f?'selected':''}>${f}</option>`).join('')}</select></div></div>
+      <div class="form-row"><div class="form-group"><label for="ad-fecha">Fecha de inicio</label><input type="date" id="ad-fecha" value="${this._esc(data?.fecha || this._hoyInput())}"></div><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${data?.fase===f?'selected':''}>${this._esc(this._faseLabel(f))}</option>`).join('')}</select></div></div>
       <div class="form-group"><label for="ad-estado">Estado</label><input type="text" id="ad-estado" value="${this._esc(data?.estado||'')}" placeholder="Descripción del estado actual"></div>
       <div class="form-group"><label for="ad-notas">Notas</label><textarea id="ad-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="adopciones-activas">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
@@ -16851,9 +16851,9 @@ const Dashboard = {
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
     if (p.desenlace) { this.showSnackbar('El caso está cerrado; no se pueden añadir notas de fase.', 'warning'); return; }
     const hoy = this._hoyInput();
-    this.showFormModal('Nota de fase · ' + (p.fase || ''), `
+    this.showFormModal('Nota de fase · ' + this._faseLabel(p.fase || ''), `
       <form data-submit="guardarNotaFase" data-sarg0="${adopcionId}">
-        <div class="form-group"><label for="hf-fase-actual">Fase actual</label><input type="text" id="hf-fase-actual" value="${this._esc(p.fase || '')}" disabled></div>
+        <div class="form-group"><label for="hf-fase-actual">Fase actual</label><input type="text" id="hf-fase-actual" value="${this._esc(this._faseLabel(p.fase || ''))}" disabled></div>
         <div class="form-group"><label for="hf-fecha">Fecha de la nota *</label><input type="date" id="hf-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="hf-nota">Nota</label><textarea id="hf-nota" rows="4" placeholder="Escribe una nota para esta fase (opcional pero recomendada)"></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Se guardará con tu usuario y la fecha indicada.</div></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar nota</button></div>
@@ -16934,7 +16934,7 @@ const Dashboard = {
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoIdentidad" data-arg0="${p.id}">${Icons.pencil} Foto / nombre</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="anularContrato" data-arg0="${p.id}">${Icons.xCircle} Anular firma</button>
         </div>`);
-    return `<div class="detail-section contrato-seccion" id="contrato-${p.id}"><div class="detail-section-title">${Icons.fileText} Contrato de adopcion ${firmado ? `<span class="estado-badge ${estadoContrato.cls}">${estadoContrato.label}</span>` : ''}</div>
+    return `<div class="detail-section contrato-seccion" id="contrato-${p.id}"><div class="detail-section-title">${Icons.fileText} Contrato de adopción ${firmado ? `<span class="estado-badge ${estadoContrato.cls}">${estadoContrato.label}</span>` : ''}</div>
       ${firmado ? `
         <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer"><span class="estado-badge ${estadoContrato.cls}">${estadoContrato.label}</span>${soloPdf ? ' · PDF subido' : ''} · ${this._fmtFecha(contrato.fecha)}</div></div>
         <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(contrato.f1_nombre) || '—'}${contrato.f1_email ? ` · ${this._esc(contrato.f1_email)}` : ''}</div></div>
@@ -17032,9 +17032,9 @@ const Dashboard = {
       : (canAdd
         ? `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showPruebaForm" data-arg0="${p.id}">${Icons.plus} Registrar prueba</button></div>`
         : `<div style="padding:0 16px 16px"><button type="button" class="btn btn-outline-green btn-sm" disabled aria-disabled="true" title="Registra primero la entrega">${Icons.lock} Registrar prueba</button><div class="detail-section-note" style="padding:8px 0 0">La prueba de adaptación se registra tras la entrega del animal.</div></div>`);
-    return `<div class="detail-section"><div class="detail-section-title">${Icons.activity} Prueba de adaptacion <span class="section-chip">15-30 dias</span></div>
+    return `<div class="detail-section"><div class="detail-section-title">${Icons.activity} Prueba de adaptación <span class="section-chip">15-30 días</span></div>
       <div class="detail-section-note">Periodo corto para comprobar que el animal se adapta. No es lo mismo que el seguimiento a largo plazo (1, 3, 6 y 12 meses), que se gestiona en la sección de seguimiento post-adopción.</div>
-      ${p.fecha_entrega ? `<div class="detail-field"><div class="detail-question">Periodo orientativo</div><div class="detail-answer">${this._fmtFecha(p.fecha_entrega)} → ${ventana ? this._fmtFecha(ventana) : '30 dias'}</div></div>` : '<div class="detail-section-note">Registra primero la entrega para calcular el periodo orientativo de adaptacion.</div>'}
+      ${p.fecha_entrega ? `<div class="detail-field"><div class="detail-question">Periodo orientativo</div><div class="detail-answer">${this._fmtFecha(p.fecha_entrega)} → ${ventana ? this._fmtFecha(ventana) : '30 días'}</div></div>` : '<div class="detail-section-note">Registra primero la entrega para calcular el periodo orientativo de adaptación.</div>'}
       ${rows}
       ${addBtn}
     </div>`;
@@ -17118,7 +17118,7 @@ const Dashboard = {
       <div class="contrato-animal-editor-head">
         <div>
           <div class="contrato-animal-editor-title">${paw} Animal del contrato</div>
-          <div class="contrato-animal-editor-note">Revisa la identidad que aparecera en el documento. El nombre y la foto se guardan tambien en la ficha del animal.</div>
+          <div class="contrato-animal-editor-note">Revisa la identidad que aparecerá en el documento. El nombre y la foto se guardan también en la ficha del animal.</div>
         </div>
         <span class="section-chip" id="${prefix}-foto-chip">${foto ? 'Foto incluida' : 'Falta foto'}</span>
       </div>
@@ -17126,9 +17126,9 @@ const Dashboard = {
         <div class="contrato-animal-editor-foto" id="${prefix}-foto-preview">${fotoHtml}</div>
         <div class="contrato-animal-editor-fields">
           <label class="contrato-acepta" style="margin:0 0 10px"><input type="checkbox" id="${prefix}-actualizar" checked><span>Actualizar la ficha del animal con estos datos (nombre, raza, edad, sexo, microchip y foto)</span></label>
-          <div class="form-group"><label for="${prefix}-nombre">Nombre en el contrato *</label><input type="text" id="${prefix}-nombre" value="${this._esc(nombre)}" required><div class="form-hint">Si el animal va a tener un nombre nuevo o hay que corregir el actual, cambialo aqui: se actualizara tambien en su ficha y en el caso.</div></div>
+          <div class="form-group"><label for="${prefix}-nombre">Nombre en el contrato *</label><input type="text" id="${prefix}-nombre" value="${this._esc(nombre)}" required><div class="form-hint">Si el animal va a tener un nombre nuevo o hay que corregir el actual, cámbialo aquí: se actualizará también en su ficha y en el caso.</div></div>
           <div class="form-row"><div class="form-group"><label for="${prefix}-raza">Raza</label><input type="text" id="${prefix}-raza" value="${this._esc(o.raza || '')}" placeholder="Raza"></div><div class="form-group"><label for="${prefix}-edad">Edad</label><input type="text" id="${prefix}-edad" value="${this._esc(o.edad || '')}" placeholder="Ej: 2 años"></div></div>
-          <div class="form-row"><div class="form-group"><label for="${prefix}-sexo">Sexo</label><select id="${prefix}-sexo"><option value="">—</option><option value="Macho" ${o.sexo === 'Macho' ? 'selected' : ''}>Macho</option><option value="Hembra" ${o.sexo === 'Hembra' ? 'selected' : ''}>Hembra</option></select></div><div class="form-group"><label for="${prefix}-microchip">Microchip</label><input type="text" id="${prefix}-microchip" value="${this._esc(o.microchip || '')}" placeholder="Numero de microchip"></div></div>
+          <div class="form-row"><div class="form-group"><label for="${prefix}-sexo">Sexo</label><select id="${prefix}-sexo"><option value="">—</option><option value="Macho" ${o.sexo === 'Macho' ? 'selected' : ''}>Macho</option><option value="Hembra" ${o.sexo === 'Hembra' ? 'selected' : ''}>Hembra</option></select></div><div class="form-group"><label for="${prefix}-microchip">Microchip</label><input type="text" id="${prefix}-microchip" value="${this._esc(o.microchip || '')}" placeholder="Número de microchip"></div></div>
           ${o.contrato ? this._contratoAnimalDatosExtraHtml(o.contrato) : ''}
           <div class="form-group"><label for="${prefix}-foto">Foto del animal ${foto ? '' : '*'}</label><input type="file" id="${prefix}-foto" accept="image/*" data-change="_previewFotoAnimalContrato" data-cpass="el" data-carg0="${prefix}-foto-preview" data-carg1="${prefix}-foto-chip"><div class="form-hint">${foto ? 'Puedes mantener la foto actual o sustituirla.' : 'Obligatoria: el contrato debe incluir una imagen del animal.'} Se guarda en su ficha.</div></div>
         </div>
@@ -17162,7 +17162,7 @@ const Dashboard = {
       }
     }
     return `
-      <div class="form-group"><label for="ct-nombre-definitivo">Nombre definitivo</label><input type="text" id="ct-nombre-definitivo" value="${this._esc(x.nombre_definitivo || '')}" placeholder="Nombre con el que se adopta (opcional)"><div class="form-hint">Si el adoptante ya le ha puesto nombre, se usara en el contrato. En blanco, se mantiene el nombre de la ficha.</div></div>
+      <div class="form-group"><label for="ct-nombre-definitivo">Nombre definitivo</label><input type="text" id="ct-nombre-definitivo" value="${this._esc(x.nombre_definitivo || '')}" placeholder="Nombre con el que se adopta (opcional)"><div class="form-hint">Si el adoptante ya le ha puesto nombre, se usará en el contrato. En blanco, se mantiene el nombre de la ficha.</div></div>
       <div class="contrato-animal-editor-note" style="margin:4px 0 10px">Datos que aparecen en el contrato. No modifican la ficha del animal.</div>
       <div class="form-row"><div class="form-group"><label for="ct-animal-referencia">N.º de referencia</label><input type="text" id="ct-animal-referencia" value="${this._esc(x.animal_referencia || '')}" placeholder="Ej: 18152"></div><div class="form-group"><label for="ct-animal-fecha-nacimiento">Fecha de nacimiento</label><input type="date" id="ct-animal-fecha-nacimiento" value="${this._esc(fechaNac)}"></div></div>
       <div class="form-row"><div class="form-group"><label for="ct-animal-capa">Capa</label><input type="text" id="ct-animal-capa" value="${this._esc(x.animal_capa || '')}" placeholder="Ej: atigrada"></div><div class="form-group"><label for="ct-animal-color">Color</label><input type="text" id="ct-animal-color" value="${this._esc(x.animal_color || '')}" placeholder="Ej: negro y blanco"></div></div>
@@ -17639,14 +17639,14 @@ const Dashboard = {
     if (p.desenlace) { this.showSnackbar('El caso está cerrado; no se puede editar la entrega.', 'warning'); return; }
     await this._ensureListas(['contratos']);
     if (!this._contratoDeAdopcion(id)) {
-      this.showSnackbar('Firma el contrato de adopcion antes de registrar la entrega.', 'warning');
+      this.showSnackbar('Firma el contrato de adopción antes de registrar la entrega.', 'warning');
       this.showContratoForm(id);
       return;
     }
     const marcas = this._checklistMarks(p.entrega_checklist);
     this.showFormModal('Registrar entrega · ' + (p.animal || ''), `
       <form data-submit="saveEntrega" data-sarg0="${id}">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Registra la entrega fisica del animal. El checklist ayuda a comprobar que todo esta listo.</span></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Registra la entrega física del animal. El checklist ayuda a comprobar que todo está listo.</span></div>
         <div class="form-row"><div class="form-group"><label for="en-fecha">Fecha de entrega *</label><input type="date" id="en-fecha" value="${this._esc(p.fecha_entrega || new Date().toISOString().slice(0,10))}" required></div><div class="form-group"><label for="en-recibe">Persona que recibe</label><input type="text" id="en-recibe" value="${this._esc(p.adoptante || '')}" placeholder="Nombre del adoptante"></div></div>
         <div class="form-group"><label>Checklist de entrega</label><div class="check-grid">${this._entregaChecklist().map(it => { const fijo = it.id === 'contrato'; return `<label class="check-item"><input type="checkbox" id="en-chk-${it.id}" ${(fijo || marcas[it.id]) ? 'checked' : ''} ${fijo ? 'disabled' : ''}><span>${this._esc(it.label)}${fijo ? ' (ya verificado)' : ''}${it.opcional ? ' (opcional)' : ''}</span></label>`; }).join('')}</div></div>
         <div class="form-group"><label for="en-foto">Foto de la entrega (opcional)</label><input type="file" id="en-foto" accept="image/*"><div style="font-size:var(--text-xs);color:var(--gray-400);margin-top:4px">Se sube a Drive y queda enlazada al caso.</div></div>
@@ -17725,12 +17725,12 @@ const Dashboard = {
     if (p.desenlace) { this.showSnackbar('El caso está cerrado; no se puede registrar la prueba.', 'warning'); return; }
     if (!p.fecha_entrega) { this.showSnackbar('Registra primero la fecha de entrega para poder añadir la prueba de adaptación.', 'warning'); return; }
     await this._ensureListas(['seguimientos']);
-    this.showFormModal('Prueba de adaptacion · ' + (p.animal || ''), `
+    this.showFormModal('Prueba de adaptación · ' + (p.animal || ''), `
       <form data-submit="savePrueba" data-sarg0="${id}" data-omitir-conflicto="1">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>La <b>prueba</b> es el periodo corto de adaptacion (15-30 dias). El <b>seguimiento</b> se registra despues, a 1, 3, 6 y 12 meses.</span></div>
-        <div class="form-row"><div class="form-group"><label for="pb-fecha">Fecha *</label><input type="date" id="pb-fecha" value="${new Date().toISOString().slice(0,10)}" required></div><div class="form-group"><label for="pb-resultado">Resultado *</label><select id="pb-resultado" required><option value="Continua la adopcion">Continua la adopcion</option><option value="Seguimiento especial">Seguimiento especial</option><option value="Devolucion recomendada">Devolucion recomendada</option></select></div></div>
-        <div class="form-group"><label>Checklist de adaptacion</label><div class="check-grid">${this._pruebaChecklist().map(it => `<label class="check-item"><input type="checkbox" id="pb-chk-${it.id}"><span>${this._esc(it.label)}</span></label>`).join('')}</div></div>
-        <div class="form-group"><label for="pb-nota">Observaciones</label><textarea id="pb-nota" rows="3" placeholder="Como esta el animal, incidencias, acuerdos..."></textarea></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>La <b>prueba</b> es el periodo corto de adaptación (15-30 días). El <b>seguimiento</b> se registra después, a 1, 3, 6 y 12 meses.</span></div>
+        <div class="form-row"><div class="form-group"><label for="pb-fecha">Fecha *</label><input type="date" id="pb-fecha" value="${new Date().toISOString().slice(0,10)}" required></div><div class="form-group"><label for="pb-resultado">Resultado *</label><select id="pb-resultado" required><option value="Continua la adopcion">Continúa la adopción</option><option value="Seguimiento especial">Seguimiento especial</option><option value="Devolucion recomendada">Devolución recomendada</option></select></div></div>
+        <div class="form-group"><label>Checklist de adaptación</label><div class="check-grid">${this._pruebaChecklist().map(it => `<label class="check-item"><input type="checkbox" id="pb-chk-${it.id}"><span>${this._esc(it.label)}</span></label>`).join('')}</div></div>
+        <div class="form-group"><label for="pb-nota">Observaciones</label><textarea id="pb-nota" rows="3" placeholder="Cómo está el animal, incidencias, acuerdos..."></textarea></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar prueba</button></div>
       </form>`);
   },
@@ -17760,13 +17760,13 @@ const Dashboard = {
       tipo: 'Prueba',
       resultado,
       checklist: JSON.stringify(marcas),
-      nota: (document.getElementById('pb-nota').value || '').trim() || ('Prueba de adaptacion: ' + resultado)
+      nota: (document.getElementById('pb-nota').value || '').trim() || ('Prueba de adaptación: ' + resultado)
     };
     if (!this.seguimientos) this.seguimientos = [];
     this.seguimientos.push(row);
     this.saveLocal();
     this._apiCreateRow(() => API.createSeguimiento(row), { m: 'createSeguimiento', a: [row] });
-    this._regLog('seguimiento', 'Prueba de adaptacion (' + resultado + ') en adopcion de ' + (p.animal || ''), 'seguimiento', row.id);
+    this._regLog('seguimiento', 'Prueba de adaptación (' + resultado + ') en adopción de ' + (p.animal || ''), 'seguimiento', row.id);
     finGuardar();
     this.closeFormModal();
     this.viewAdopcion(adopcionId);
@@ -17775,6 +17775,11 @@ const Dashboard = {
 
   _fasesAdopcion() {
     return ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Entrega', 'Prueba', 'Seguimiento'];
+  },
+
+  // Etiqueta visible de una fase sin tocar el valor guardado en los datos.
+  _faseLabel(fase) {
+    return fase === 'Revision' ? 'Revisión' : (fase || '');
   },
 
   _usuarioActual() {
@@ -17866,7 +17871,7 @@ const Dashboard = {
   _requisitoAvance(p, contrato, seguimientos) {
     const fase = p && p.fase;
     if (fase === 'Contrato') {
-      if (!contrato) return 'Firma o sube el contrato de adopcion antes de pasar a la fase Entrega.';
+      if (!contrato) return 'Firma o sube el contrato de adopción antes de pasar a la fase Entrega.';
       const falta = this._contratoFirmaPendiente(contrato);
       if (falta === 'adoptante') return 'Falta la firma del adoptante en el contrato.';
       if (falta === 'tutor') return 'Falta la firma del tutor en el contrato.';
@@ -17926,15 +17931,15 @@ const Dashboard = {
 
   _entregaChecklist() {
     return [
-      { id: 'contrato', label: 'Contrato de adopcion firmado' },
+      { id: 'contrato', label: 'Contrato de adopción firmado' },
       { id: 'microchip', label: 'Microchip implantado y registrado' },
-      { id: 'vacunas', label: 'Vacunas al dia' },
-      { id: 'desparasitacion', label: 'Desparasitacion al dia' },
-      { id: 'esterilizacion', label: 'Esterilizacion (si procede)', opcional: true },
+      { id: 'vacunas', label: 'Vacunas al día' },
+      { id: 'desparasitacion', label: 'Desparasitación al día' },
+      { id: 'esterilizacion', label: 'Esterilización (si procede)', opcional: true },
       { id: 'cartilla', label: 'Cartilla sanitaria entregada' },
-      { id: 'pienso', label: 'Pienso de transicion entregado' },
-      { id: 'transportin', label: 'Transportin / arnes entregado', opcional: true },
-      { id: 'consejos', label: 'Consejos de adaptacion entregados' }
+      { id: 'pienso', label: 'Pienso de transición entregado' },
+      { id: 'transportin', label: 'Transportín / arnés entregado', opcional: true },
+      { id: 'consejos', label: 'Consejos de adaptación entregados' }
     ];
   },
 
@@ -17943,7 +17948,7 @@ const Dashboard = {
       { id: 'alimentacion', label: 'Come y bebe con normalidad' },
       { id: 'descanso', label: 'Duerme y descansa bien' },
       { id: 'hogar', label: 'Se adapta al hogar y a las rutinas' },
-      { id: 'convivencia', label: 'Convivencia con ninos / personas' },
+      { id: 'convivencia', label: 'Convivencia con niños / personas' },
       { id: 'animales', label: 'Convivencia con otros animales' },
       { id: 'salud', label: 'Salud y visitas al veterinario' },
       { id: 'comportamiento', label: 'Comportamiento y paseos' }
@@ -18017,6 +18022,8 @@ const Dashboard = {
     const bloqueo = this._requisitoAvance(p, this._contratoDeAdopcion(id), this.seguimientos);
     if (bloqueo) { this.showSnackbar(bloqueo, 'warning'); return; }
     const next = fases[idx + 1];
+    const faseActualLabel = this._faseLabel(p.fase);
+    const nextLabel = this._faseLabel(next);
     const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
     const decideAyto = next === 'Contrato' && this._contratoAyuntamiento(av);
     const decisionAyto = decideAyto ? `<div class="detail-section" style="margin-bottom:12px">
@@ -18028,8 +18035,8 @@ const Dashboard = {
     const hoy = this._hoyInput();
     this.showFormModal('Avanzar fase · ' + (p.animal || ''), `
       <form data-submit="guardarAvanceFase" data-sarg0="${id}">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Vas a cerrar <b>${this._esc(p.fase)}</b> y avanzar a <b>${this._esc(next)}</b>. Se guardará quién realiza el cambio y la fecha indicada.</span></div>
-        <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase)}</div></div><div class="detail-field"><div class="detail-question">Siguiente fase</div><div class="detail-answer">${this._esc(next)}</div></div></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Vas a cerrar <b>${this._esc(faseActualLabel)}</b> y avanzar a <b>${this._esc(nextLabel)}</b>. Se guardará quién realiza el cambio y la fecha indicada.</span></div>
+        <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(faseActualLabel)}</div></div><div class="detail-field"><div class="detail-question">Siguiente fase</div><div class="detail-answer">${this._esc(nextLabel)}</div></div></div>
         ${decisionAyto}
         <div class="form-group"><label for="af-fecha">Fecha del movimiento *</label><input type="date" id="af-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="af-nota">Nota de cierre de fase (opcional)</label><textarea id="af-nota" rows="4" placeholder="Observaciones, acuerdos, incidencias... Si no hay nota, se registrará como &quot;Sin nota&quot;."></textarea></div>
@@ -18117,8 +18124,8 @@ const Dashboard = {
     const hoy = this._hoyInput();
     this.showFormModal('Retroceder fase · ' + (p.animal || ''), `
       <form data-submit="guardarRetrocesoFase" data-sarg0="${id}">
-        <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>Vas a retroceder de <b>${this._esc(p.fase)}</b> a <b>${this._esc(prev)}</b>. ${this._esc(extra)} Se guardará quién realiza el cambio y la fecha indicada.</span></div>
-        <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase)}</div></div><div class="detail-field"><div class="detail-question">Fase destino</div><div class="detail-answer">${this._esc(prev)}</div></div></div>
+        <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>Vas a retroceder de <b>${this._esc(this._faseLabel(p.fase))}</b> a <b>${this._esc(this._faseLabel(prev))}</b>. ${this._esc(extra)} Se guardará quién realiza el cambio y la fecha indicada.</span></div>
+        <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(this._faseLabel(p.fase))}</div></div><div class="detail-field"><div class="detail-question">Fase destino</div><div class="detail-answer">${this._esc(this._faseLabel(prev))}</div></div></div>
         <div class="form-group"><label for="rf-fecha">Fecha del movimiento *</label><input type="date" id="rf-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="rf-nota">Nota del retroceso (opcional)</label><textarea id="rf-nota" rows="4" placeholder="Motivo del retroceso, observaciones... Si no hay nota, se registrará como &quot;Sin nota&quot;."></textarea></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.arrowLeft} Confirmar retroceso</button></div>
@@ -18175,7 +18182,7 @@ const Dashboard = {
     this.showFormModal('Registrar devolución · ' + (p.animal || ''), `
       <form data-submit="guardarDevolucion" data-sarg0="${id}">
         <div class="alert-item warning" style="margin-bottom:14px">${Icons.alertTriangle} <span>El caso <b>no se elimina</b>: quedará con desenlace <b>Devuelto</b> y se conservará en el historial. El animal volverá a <b>Disponible</b>.${vinculada ? ' La solicitud de preadopción vinculada quedará <b>Descartada</b> con este motivo y fecha.' : ''}</span></div>
-        <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div><div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div></div>
+        <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase ? this._faseLabel(p.fase) : '—')}</div></div><div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div></div>
         <div class="form-group"><label for="dv-fecha">Fecha de la devolución *</label><input type="date" id="dv-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="dv-motivo">Motivo de la devolución *</label><textarea id="dv-motivo" rows="4" required placeholder="Ej.: No se ha adaptado al hogar, cambio de circunstancias del adoptante..."></textarea>${vinculada ? '<div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Este motivo y la fecha quedarán visibles en la solicitud de preadopción.</div>' : ''}</div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Registrar devolución</button></div>
@@ -18245,7 +18252,7 @@ const Dashboard = {
         ? `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showSeguimientoForm" data-arg0="${adopcionId}">${Icons.plus} Nuevo seguimiento</button></div>`
         : `<div style="padding:0 16px 16px"><div class="detail-section-note" style="padding:0">Podrás registrar seguimientos a largo plazo cuando conste la fecha de entrega.</div></div>`);
     return `<div class="detail-section"><div class="detail-section-title">${Icons.calendar} Seguimiento post-adopcion · ${list.length}</div>
-      <div class="detail-section-note">Seguimiento a largo plazo (1, 3, 6 y 12 meses) calculado desde la entrega. La prueba de adaptacion (15-30 días) se registra en su propia sección.</div>
+      <div class="detail-section-note">Seguimiento a largo plazo (1, 3, 6 y 12 meses) calculado desde la entrega. La prueba de adaptación (15-30 días) se registra en su propia sección.</div>
       ${p && p.fecha_entrega ? timeline : `<div class="detail-section-note">Registra la fecha de entrega para calcular los hitos de 1, 3, 6 y 12 meses.</div>`}
       ${rows}
       ${nuevoBtn}</div>`;
@@ -18262,11 +18269,11 @@ const Dashboard = {
       .map(([v, l]) => `<option value="${v}" ${siguiente && siguiente.hito === v ? 'selected' : ''}>${l}</option>`).join('');
     this.showFormModal('Nuevo seguimiento', `
       <form data-submit="saveSeguimiento" data-sarg0="${p.id}" data-omitir-conflicto="1">
-      <div class="alert-item info" style="margin-bottom:14px">${Icons.calendar} <span>El <b>seguimiento</b> es el acompanamiento a largo plazo (1, 3, 6 y 12 meses). La <b>prueba</b> de adaptacion es el periodo corto de 15-30 dias y se registra en su propia seccion.</span></div>
+      <div class="alert-item info" style="margin-bottom:14px">${Icons.calendar} <span>El <b>seguimiento</b> es el acompañamiento a largo plazo (1, 3, 6 y 12 meses). La <b>prueba</b> de adaptación es el periodo corto de 15-30 días y se registra en su propia sección.</span></div>
       <div class="form-row"><div class="form-group"><label for="sg-fecha">Fecha *</label><input type="date" id="sg-fecha" value="${new Date().toISOString().slice(0, 10)}" required></div>
       <div class="form-group"><label for="sg-tipo">Tipo *</label><select id="sg-tipo" required><option value="Llamada">Llamada</option><option value="Visita">Visita</option><option value="Email">Email</option><option value="Otro">Otro</option></select></div></div>
       <div class="form-group"><label for="sg-hito">Hito</label><select id="sg-hito">${opciones}</select><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Selecciona el hito para marcarlo como hecho en la ficha.</div></div>
-      <div class="form-group"><label for="sg-nota">Nota *</label><textarea id="sg-nota" rows="3" required placeholder="Como esta el animal, acuerdos..."></textarea></div>
+      <div class="form-group"><label for="sg-nota">Nota *</label><textarea id="sg-nota" rows="3" required placeholder="Cómo está el animal, acuerdos..."></textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar seguimiento</button></div>
       </form>`);
   },
@@ -18310,7 +18317,7 @@ const Dashboard = {
     const s = this._byId(this.seguimientos, id);
     const p = s ? this._byId(this.adopciones, s.adopcion_id) : null;
     if (p && p.desenlace) { this.showSnackbar('El caso está cerrado; no se pueden eliminar registros.', 'warning'); return; }
-    if (!(await this._confirm('Eliminar este seguimiento?', 'Eliminar'))) return;
+    if (!(await this._confirm('¿Eliminar este seguimiento?', 'Eliminar'))) return;
     try {
       const res = await API.deleteSeguimiento(id);
       this._assertDeleted(res, 'El seguimiento');
@@ -18341,7 +18348,7 @@ const Dashboard = {
         <div class="detail-section" style="margin-bottom:12px">
           <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(p.animal || '—')}</div></div>
           <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div>
-          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase ? this._faseLabel(p.fase) : '—')}</div></div>
           <div class="detail-field"><div class="detail-question">Estado</div><div class="detail-answer">${this._esc(p.estado || '—')}</div></div>
         </div>
         <div class="form-group"><label for="an-fecha">Fecha de la anulación *</label><input type="date" id="an-fecha" value="${hoy}" required></div>
@@ -18455,7 +18462,7 @@ const Dashboard = {
         <div class="detail-section" style="margin-bottom:12px">
           <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(p.animal || '—')}</div></div>
           <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div>
-          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase ? this._faseLabel(p.fase) : '—')}</div></div>
         </div>
         <div class="form-group"><label for="ca-fecha">Fecha de la cesión *</label><input type="date" id="ca-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="ca-nota">Nota (opcional)</label><textarea id="ca-nota" rows="3" placeholder="Referencia del expediente, contacto del Ayuntamiento..."></textarea></div>
@@ -18514,7 +18521,7 @@ const Dashboard = {
         <div class="detail-section" style="margin-bottom:12px">
           <div class="detail-field"><div class="detail-question">Animal</div><div class="detail-answer">${this._esc(p.animal || '—')}</div></div>
           <div class="detail-field"><div class="detail-question">Adoptante</div><div class="detail-answer">${this._esc(p.adoptante || '—')}</div></div>
-          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase || '—')}</div></div>
+          <div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(p.fase ? this._faseLabel(p.fase) : '—')}</div></div>
         </div>
         <div class="form-group"><label for="adc-fecha">Fecha de cierre *</label><input type="date" id="adc-fecha" value="${hoy}" required></div>
         <div class="form-group"><label for="adc-motivo">Motivo / valoración</label><textarea id="adc-motivo" rows="4" placeholder="Ej.: Adaptación completada, seguimiento cerrado sin incidencias..."></textarea><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Queda en el historial como cierre del caso; si se deja vacío se guardará «Sin nota».</div></div>
@@ -18910,25 +18917,25 @@ const Dashboard = {
             ${hayBorrador ? `<div class="alert-item info" style="margin-bottom:14px">${Icons.checkCircle} <span>Hay datos guardados sin firmar. Se han cargado en este formulario; puedes corregirlos y volver a guardarlos.</span></div>` : ''}
             ${this._contratoAnimalEditorHtml({ prefix: 'ct-animal', nombre: d.animal || p.animal || '', foto: d.animal_foto || '', raza: d.raza || '', edad: d.edad || '', sexo: d.animal_sexo || '', microchip: d.animal_microchip || '', contrato: d })}
             <div class="form-group"><label for="ct-animal-otras-resenas">Otras reseñas (contrato)</label><textarea id="ct-animal-otras-resenas" rows="3" placeholder="Texto que saldrá en OTRAS RESEÑAS">${this._esc(d.animal_descripcion || '')}</textarea><div class="form-hint">Solo cambia este texto en el contrato. No modifica la descripción del animal.</div></div>
-            <div class="form-row"><div class="form-group"><label for="ct-fecha">Fecha de adopcion</label><input type="date" id="ct-fecha" value="${this._esc(d.fecha || '')}"></div><div class="form-group"><label for="ct-ciudad">Ciudad</label><input type="text" id="ct-ciudad" value="${this._esc(d.ciudad || '')}" placeholder="Localidad del contrato"></div></div>
-            <div class="form-row"><div class="form-group"><label for="ct-donacion">Donacion del adoptante (€)</label><input type="text" id="ct-donacion" value="${this._esc(d.donacion_adoptante)}" inputmode="decimal" placeholder="100"><div class="form-hint">Cantidad que el adoptante entrega a Grupo Nebak con la adopcion. Editable; por defecto 100 €.</div></div><div class="form-group"><label for="ct-indemnizacion">Indemnizacion (€)</label><input type="text" id="ct-indemnizacion" value="${this._esc(d.indemnizacion_importe)}" inputmode="decimal" placeholder="900"><div class="form-hint">Importe que el contrato fija para los supuestos de indemnizacion. Editable; por defecto 900 €.</div></div></div>
+            <div class="form-row"><div class="form-group"><label for="ct-fecha">Fecha de adopción</label><input type="date" id="ct-fecha" value="${this._esc(d.fecha || '')}"></div><div class="form-group"><label for="ct-ciudad">Ciudad</label><input type="text" id="ct-ciudad" value="${this._esc(d.ciudad || '')}" placeholder="Localidad del contrato"></div></div>
+            <div class="form-row"><div class="form-group"><label for="ct-donacion">Donación del adoptante (€)</label><input type="text" id="ct-donacion" value="${this._esc(d.donacion_adoptante)}" inputmode="decimal" placeholder="100"><div class="form-hint">Cantidad que el adoptante entrega a Grupo Nebak con la adopción. Editable; por defecto 100 €.</div></div><div class="form-group"><label for="ct-indemnizacion">Indemnización (€)</label><input type="text" id="ct-indemnizacion" value="${this._esc(d.indemnizacion_importe)}" inputmode="decimal" placeholder="900"><div class="form-hint">Importe que el contrato fija para los supuestos de indemnización. Editable; por defecto 900 €.</div></div></div>
 
             <div class="detail-section" style="margin-top:6px"><div class="detail-section-title">Adoptante</div>
               <div class="form-row"><div class="form-group"><label for="f1-nombre">Nombre completo *</label><input type="text" id="f1-nombre" value="${this._esc(d.f1_nombre || '')}" required></div><div class="form-group"><label for="f1-dni">DNI</label><input type="text" id="f1-dni" value="${this._esc(d.f1_dni || '')}" placeholder="12345678A"></div></div>
-              <div class="form-group"><label for="f1-direccion">Domicilio</label><input type="text" id="f1-direccion" value="${this._esc(d.f1_direccion || '')}" placeholder="Calle, numero, piso, ciudad"></div>
-              <div class="form-row"><div class="form-group"><label for="f1-email">Email</label><input type="email" id="f1-email" value="${this._esc(d.f1_email || '')}" placeholder="Se usa para enviar el contrato"><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">El contrato se enviara a este email y al de Grupo Nebak.</div></div><div class="form-group"><label for="f1-telefono">Telefono</label><input type="text" id="f1-telefono" value="${this._esc(d.f1_telefono || '')}"></div></div>
+              <div class="form-group"><label for="f1-direccion">Domicilio</label><input type="text" id="f1-direccion" value="${this._esc(d.f1_direccion || '')}" placeholder="Calle, número, piso, ciudad"></div>
+              <div class="form-row"><div class="form-group"><label for="f1-email">Email</label><input type="email" id="f1-email" value="${this._esc(d.f1_email || '')}" placeholder="Se usa para enviar el contrato"><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">El contrato se enviará a este email y al de Grupo Nebak.</div></div><div class="form-group"><label for="f1-telefono">Teléfono</label><input type="text" id="f1-telefono" value="${this._esc(d.f1_telefono || '')}"></div></div>
               ${modoOnline ? '' : this._firmaPadHtml('f1-firma', 'Firma del adoptante *')}
             </div>
 
             <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-tutor" ${tutorActivo ? 'checked' : ''} data-change="_toggleContratoTutor" data-cpass="checked"><span>El adoptante tiene tutor legal o persona de apoyo. Se añadirá una página con sus datos y <b>también tendrá que firmar</b>: el contrato necesita las dos firmas.</span></label>
 
             <div class="detail-section" id="contrato-tutor-section" style="${tutorActivo ? '' : 'display:none'}"><div class="detail-section-title">Tutor / persona de apoyo</div>
-              <div class="detail-section-note">Rellena esta seccion solo si el adoptante tiene tutor legal o una persona de apoyo. Sus datos y su firma apareceran en una pagina nueva del contrato y en el PDF.</div>
+              <div class="detail-section-note">Rellena esta sección solo si el adoptante tiene tutor legal o una persona de apoyo. Sus datos y su firma aparecerán en una página nueva del contrato y en el PDF.</div>
               <div class="form-row"><div class="form-group"><label for="f2-nombre">Nombre completo *</label><input type="text" id="f2-nombre" value="${this._esc(d.f2_nombre || '')}" placeholder="Nombre del tutor o persona de apoyo"></div><div class="form-group"><label for="f2-dni">DNI</label><input type="text" id="f2-dni" value="${this._esc(d.f2_dni || '')}" placeholder="12345678A"></div></div>
-              <div class="form-row"><div class="form-group"><label for="f2-relacion">Relacion con el adoptante</label><input type="text" id="f2-relacion" value="${this._esc(d.f2_relacion || '')}" placeholder="Ej: tutor legal, madre, pareja"></div></div>
+              <div class="form-row"><div class="form-group"><label for="f2-relacion">Relación con el adoptante</label><input type="text" id="f2-relacion" value="${this._esc(d.f2_relacion || '')}" placeholder="Ej: tutor legal, madre, pareja"></div></div>
               ${modoOnline ? '' : this._firmaPadHtml('f2-firma', 'Firma del tutor *')}
-              <div class="form-group"><label for="f2-direccion">Domicilio</label><input type="text" id="f2-direccion" value="${this._esc(d.f2_direccion || '')}" placeholder="Calle, numero, piso, ciudad"></div>
-              <div class="form-row"><div class="form-group"><label for="f2-email">Email</label><input type="email" id="f2-email" value="${this._esc(d.f2_email || '')}"></div><div class="form-group"><label for="f2-telefono">Telefono</label><input type="text" id="f2-telefono" value="${this._esc(d.f2_telefono || '')}"></div></div>
+              <div class="form-group"><label for="f2-direccion">Domicilio</label><input type="text" id="f2-direccion" value="${this._esc(d.f2_direccion || '')}" placeholder="Calle, número, piso, ciudad"></div>
+              <div class="form-row"><div class="form-group"><label for="f2-email">Email</label><input type="email" id="f2-email" value="${this._esc(d.f2_email || '')}"></div><div class="form-group"><label for="f2-telefono">Teléfono</label><input type="text" id="f2-telefono" value="${this._esc(d.f2_telefono || '')}"></div></div>
             </div>
 
             <label class="contrato-acepta contrato-acepta--tutor"><input type="checkbox" id="ct-mayor-65" ${r65Activo ? 'checked' : ''} data-change="_toggleClausula65" data-cpass="checked"><span>El adoptante es mayor de 65 años. Se añadirá la cláusula especial con la persona responsable.</span></label>
@@ -19979,12 +19986,12 @@ const Dashboard = {
 
   _mailtoHref(c, to, p) {
     const animal = (c && c.animal) || (p && p.animal) || 'animal';
-    const subject = 'Contrato de adopcion · ' + animal;
+    const subject = 'Contrato de adopción · ' + animal;
     const body = [
       'Hola,',
       '',
-      'Te enviamos el contrato de adopcion de ' + animal + ' y el anexo de clausulas de adopcion.',
-      'Puedes descargar ambos PDF desde el panel de Grupo Nebak (ficha del caso > Contrato > Descargar contrato / Descargar terminos).',
+      'Te enviamos el contrato de adopción de ' + animal + ' y el anexo de cláusulas de adopción.',
+      'Puedes descargar ambos PDF desde el panel de Grupo Nebak (ficha del caso > Contrato > Descargar contrato / Descargar términos).',
       '',
       'Grupo Nebak'
     ].join('\n');
@@ -20071,7 +20078,7 @@ const Dashboard = {
         <div class="form-group"><label>Destinatarios</label>
           ${emails.length ? `<div class="check-grid">${emails.map((e, i) => `<label class="check-item"><input type="checkbox" id="ce-to-${i}" value="${this._esc(e.email)}" ${e.checked ? 'checked' : ''}><span>${this._esc(e.label)}<br><b>${this._esc(e.email)}</b></span></label>`).join('')}</div>` : `<div class="alert-item warning">${Icons.alertTriangle} <span>El contrato no tiene emails guardados. Escribe uno abajo.</span></div>`}
         </div>
-        <div class="form-group"><label>Otro email del contrato (opcional)</label><input type="email" id="ce-otro" placeholder="otro@email.com"><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Solo se enviara si pertenece al contrato o a Grupo Nebak.</div></div>
+        <div class="form-group"><label>Otro email del contrato (opcional)</label><input type="email" id="ce-otro" placeholder="otro@email.com"><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Solo se enviará si pertenece al contrato o a Grupo Nebak.</div></div>
         ${avisoCorreo}
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="button" class="btn btn-outline-green" data-action="_mailtoContrato" data-arg0="${adopcionId}">${Icons.mail} Abrir en mi correo</button><button type="submit" class="btn btn-primary">${Icons.mail} Enviar</button></div>
       </form>`);

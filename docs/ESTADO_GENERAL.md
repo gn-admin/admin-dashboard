@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-18 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v971` · Último commit UI: `bd60a76` · Commit de la Fase A: `59c48a4`
+> Última actualización: 2026-12-18 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v972` · Último commit UI: `c169dec` · Commit de la Fase A: `59c48a4`
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -107,6 +107,7 @@ Pasos:
 | Fase 4.3 — reparación fichas antiguas | ✅ | Simulación en prod: 0 reparables; no aplicada. |
 | Fase 5 — verificación final en producción | ✅ | `auditar:ui` 44 comprobaciones en verde; pruebas ZZ TEST en verde. |
 | Revisión UI/UX (18/12/2026) | ✅ | Revisión visual con datos de ejemplo en 1440/820/390 px y `auditar:local` (114 vistas, 0 avisos). Ronda 1 (`237d92a`, v970): frescura de Avisos push en móvil, tarjetas 2×2 en tablet, plurales y botón «Cerrar» en la búsqueda. Rondas 2 y 3: acogidas, adopciones, apadrinamientos, donaciones, almacén, reportes, Irun, herramientas y fichas de acogida/adopción; plurales, textos de tarjetas, enlaces táctiles de 24 px, KPIs de Irun en tablet, memoria anual/PDF, botón «Ver web municipal», orden de secciones y menús. `CACHE_NAME` v971 en `main`. |
+| Revisión formularios/modales (18/12/2026) | ✅ | Revisión visual 1440/820/390 de formularios y modales de acogidas, adopciones, apadrinamientos, donaciones y almacén: toast con modal abierto arriba, material de acogida táctil (44 px) y tildes. `CACHE_NAME` v972 en `main`. |
 
 ## 2. Plan de publicaciones — FASE A CERRADA (P6 pendiente)
 

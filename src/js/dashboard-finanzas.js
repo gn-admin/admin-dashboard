@@ -67,7 +67,7 @@ showDonacionForm(opciones) {
     <form data-submit="saveDonacion" data-omitir-conflicto="1">
     <div class="form-group"><label for="dn-tipo">Tipo *</label><select id="dn-tipo" data-change="_toggleDonacionTipo"><option value="general"${teaming ? '' : ' selected'}>Donación general</option><option value="teaming"${teaming ? ' selected' : ''}>Liquidación de Teaming</option></select></div>
     <div id="dn-general-fields" style="${teaming ? 'display:none' : ''}">
-      <div class="form-row"><div class="form-group"><label for="dn-donante">Donante *</label><input type="text" id="dn-donante" placeholder="Nombre o Anonimo"></div>
+      <div class="form-row"><div class="form-group"><label for="dn-donante">Donante *</label><input type="text" id="dn-donante" placeholder="Nombre o Anónimo"></div>
       <div class="form-group"><label for="dn-importe">Importe (€) *</label><input type="text" id="dn-importe" placeholder="Ej: 50" inputmode="decimal"></div></div>
       <div class="form-row"><div class="form-group"><label for="dn-fecha">Fecha *</label><input type="date" id="dn-fecha" value="${hoy.toISOString().slice(0, 10)}"></div>
       <div class="form-group"><label for="dn-notas">Notas</label><input type="text" id="dn-notas" placeholder="Opcional"></div></div>
@@ -127,7 +127,7 @@ async saveDonacion(e) {
   this.donaciones.push(row);
   this.saveLocal();
   this._apiCreateRow(() => API.createDonacion(row), { m: 'createDonacion', a: [row] });
-  this._regLog('donacion', 'Donacion de ' + donante + ' (' + importe + ' €)', 'donacion', row.id);
+  this._regLog('donacion', 'Donación de ' + donante + ' (' + importe + ' €)', 'donacion', row.id);
   finGuardar();
   this.closeFormModal();
   this.renderDonaciones(document.getElementById('page-donaciones'));
@@ -141,7 +141,7 @@ async deleteDonacion(id) {
   if (!(await this._confirm('¿Eliminar esta donación?', 'Eliminar'))) return;
   try {
     const res = await API.deleteDonacion(id);
-    this._assertDeleted(res, 'La donacion');
+    this._assertDeleted(res, 'La donación');
   } catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
   this.donaciones = (this.donaciones || []).filter(x => x.id !== id);
   this.saveLocal();
@@ -306,7 +306,7 @@ async deleteInventario(id) {
   const busyKey = 'del-inv:' + id;
   if (!this._busyStart(busyKey)) return;
   try {
-  if (!(await this._confirm('Eliminar este artículo?', 'Eliminar'))) return;
+  if (!(await this._confirm('¿Eliminar este artículo?', 'Eliminar'))) return;
   try {
     const res = await API.deleteInventario(id);
     this._assertDeleted(res, 'El artículo');

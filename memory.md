@@ -4,6 +4,15 @@
 > Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-18 — Formularios y modales de acogidas, adopciones, apadrinamientos, donaciones y almacén
+
+- **Revisión visual:** formularios y modales de las cinco secciones con datos de ejemplo en 1440×900, 820×1180 y 390×844, midiendo desbordes, controles pequeños, pie sticky y solapes del aviso (toast).
+- **Corregido:**
+  - Aviso (toast) con un modal abierto: pasa arriba para no tapar los botones del pie sticky (en móvil ocupa la cabecera dejando libre el botón de cerrar; en el contrato a pantalla completa queda bajo su barra superior). También se corrige «Pendiente De Firma» → «Pendiente de firma» en el contrato.
+  - Acogidas: checklist de material prestado con `.check-grid`/`.check-item` (filas táctiles de 44 px en móvil y 2 columnas en tablet/escritorio) en vez de casillas de 13 px.
+  - Textos: tildes y signos en formularios y modales de familia acogedora, prueba, entrega, seguimiento, contrato de adopción, contrato de acogida, apadrinamiento, donaciones, almacén y correo del contrato; «Revisión» se muestra con tilde sin cambiar el valor guardado `Revision`; se abrevia el placeholder del buscador de animal en móvil.
+- **Comprobado:** 41 formularios/modales en 3 anchos con Playwright local (123 comprobaciones), sin desbordes, sin pie oculto y sin toast sobre controles; `npm test` **523 tests (521 pasan, 2 omitidas, 0 fallan)**; `npm run auditar:local` 114 vistas / 5 roles / 0 avisos. `CACHE_NAME` **v972** en `main` (`src/sw.js` y `tests/push-panel.test.js`); la campana pendiente tendrá que usar v973 al publicarse.
+
 ## 2026-12-18 — Revisión UI/UX (móvil, tablet y escritorio)
 
 - **Ronda 1 (`237d92a`, v970):** frescura de Avisos push en móvil, tarjetas 2×2 en tablet, plurales y botón «Cerrar» en la búsqueda.

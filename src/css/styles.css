@@ -2882,6 +2882,32 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
   animation: snackbarIn 0.25s ease-out;
 }
 
+/* Con un modal abierto el pie sticky ocupa la parte inferior: el aviso se
+   coloca arriba para no tapar los botones de accion. */
+body.modal-open .toast-error {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  z-index: 1200;
+}
+
+@media (max-width: 767px) {
+  body.modal-open .toast-error {
+    left: 12px;
+    right: 84px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    text-align: left;
+  }
+  /* El contrato a pantalla completa tiene cabecera y barra de acciones: el
+     aviso se coloca justo debajo para no tapar el boton de cerrar ni el de
+     ver documento. */
+  body.modal-open:has(#contrato-modal[style*="flex"]) .toast-error {
+    top: calc(128px + env(safe-area-inset-top, 0px));
+    right: 12px;
+  }
+}
+
 /* Aviso de cambios ajenos mientras hay un formulario abierto: discreto, no
    bloquea y desaparece solo cuando el poll puede repintar la pantalla. */
 .sync-live-banner {
@@ -4167,7 +4193,8 @@ select.form-input {
 /* El estado del contrato es una frase: sin capitalizar cada palabra y con
    salto de línea en móvil para no aplastar el título. */
 .contrato-seccion .detail-section-title { flex-wrap: wrap; }
-.contrato-seccion .estado-badge { text-transform: none; white-space: normal; max-width: 100%; }
+.contrato-seccion .estado-badge,
+.contrato-topbar-meta .estado-badge { text-transform: none; white-space: normal; max-width: 100%; }
 
 /* Elección de cómo formalizar el contrato dentro de la fase de Contrato. */
 .contrato-eleccion {
