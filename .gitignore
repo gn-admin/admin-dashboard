@@ -98,6 +98,9 @@ scripts/*
 !scripts/verificar-canal-origen.mjs
 # Arnés local de UI/UX: sin backend ni credenciales, se ejecuta en CI.
 !scripts/auditoria-local-ui.mjs
+# Gate de contrato (solo lectura): lo usa CI y debe versionarse.
+!scripts/contract-smoke.mjs
+!tests/contract-smoke.test.js
 
 !tests/cartel-lote.test.js
 !tests/carteles-sin-limite.test.js
