@@ -17150,6 +17150,13 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3 !important; }
   #page-blacklist .bl-search { flex: 1 1 100%; order: 3; }
 }
 
+/* La frescura de Avisos push es un texto largo: en móvil se parte en varias
+   líneas en vez de recortarse por la derecha. */
+#page-push .screen-list-head .response-count {
+  white-space: normal;
+  border-radius: 12px;
+}
+
 /* --- Tablet (768-1199 px): rail, más aire y tres resúmenes por fila --- */
 @media (min-width: 768px) and (max-width: 1199px) {
   .main-content {

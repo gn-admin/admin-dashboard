@@ -141,7 +141,7 @@
           pills: [
             this._screenPill(activos, 'tokens activos', 'live'),
             this._screenPill(rolesActivos, 'roles con avisos'),
-            this._screenPill(conError, 'envíos con error', conError ? 'warn' : '')
+            this._screenPill(conError, conError === 1 ? 'envío con error' : 'envíos con error', conError ? 'warn' : '')
           ]
         })}
         <div class="list-header screen-list-head" style="margin-bottom:12px">
@@ -149,7 +149,7 @@
           <button type="button" class="btn btn-outline-green btn-sm" data-action="loadPage" data-arg0="push">${Icons.refresh} Actualizar</button>
         </div>
         ${avisos.join('')}
-        <div class="stats-grid screen-stats" style="margin-bottom:20px">
+        <div class="stats-grid screen-stats screen-stats--4" style="margin-bottom:20px">
           <div class="stat-card screen-stat">
             <div class="stat-card-icon green">${Icons.bell || Icons.activity}</div>
             <div class="stat-card-info">

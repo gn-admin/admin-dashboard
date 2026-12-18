@@ -1605,7 +1605,7 @@ const Web = {
     return `${pill('publicado', num(t.publicados), 'visibles', 'is-live')}
           ${pill('borrador', num(t.borradores), 'borradores')}
           ${privadas ? pill('privado', privadas, 'privadas') : ''}
-          ${pill('incompletas', num(pendientes), 'con pendientes', pendientes ? 'is-warn' : '')}
+          ${pill('incompletas', num(pendientes), pendientes === 1 ? 'pendiente' : 'pendientes', pendientes ? 'is-warn' : '')}
           ${retiradas ? pill('retirado', retiradas, 'retiradas') : ''}`;
   },
 
