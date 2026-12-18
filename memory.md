@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-18 — Informe Irun: diferencia 63/62 explicada y copias de seguridad completas
+
+- **Causa 63 vs 62:** la web municipal publica 63 fichas y todas cruzan con el gestor; el gestor tiene 80 animales del Ayuntamiento (62 disponibles, 1 en_adopcion, 9 adoptado, 8 baja). La ficha que explica la diferencia es MAX (Ref. 17961), en estado `en_adopcion`, que sigue publicada en la web. El KPI del gestor solo cuenta disponibles.
+- **Informe Irun:** el backend local añade `gestor_total_global` y `gestor_no_disponibles_en_web`; el frontend muestra un banner explicativo en la página y en los modales (home y Animales) con las cifras y la ficha concreta, o texto genérico si el informe guardado es antiguo. Informe regenerado en producción: 63 web, 62 disponibles, 0 sin gestor, 0 fuera de web, 0 avisos, MAX en adopción.
+- **Copias de seguridad:** pantalla con botón Actualizar, progreso real de generación (fase/porcentaje/entradas/partes) y descarga (parte/porcentaje), contenido del backup (hojas, archivos, carpetas), avisos, lista desplegable de partes con descarga individual y botón «Descargar todo». El backend local guarda `contenido` y fecha de finalización en el manifiesto.
+- **Producción:** backend local versión **317**; frontend `CACHE_NAME` **v977** desplegado en `main` (commits `0da2522` y `3f68fec`). Backup real generado: `backup-bbdd-2026-12-18_16-24-25.zip`, 37.040.866 bytes, 3 partes, 28 hojas, 330 archivos, 489 carpetas, 0 errores; descarga verificada por fragmentos (cabecera ZIP `504b0304`) y descarga de la parte 3 desde la UI (279.861 bytes).
+- **Comprobado:** tests versionados **364/364**; tests locales de backend **19/19**; Playwright en producción (1440 y 390): banner en página y modales de home y Animales, listado de backups, recarga, descarga individual, sin desbordes horizontales ni errores de consola.
+
 ## 2026-12-18 — Copias de seguridad: ZIP de BBDD y descarga autenticada
 
 - **Pantalla Herramientas → Copias de seguridad (solo admin):** lista los ZIP de la carpeta de copias con fecha/hora y tamaño, botón «Generar backup» que añade el nuevo elemento y botón «Descargar» que pide el ZIP al backend con token (sin enlace directo a Drive).
