@@ -1037,9 +1037,9 @@ const PdfExport = {
       <h2>1. Resumen del ejercicio</h2>
       <table class="resumen">
         <tr><td class="k">Altas de animales registradas</td><td class="v">${m.altasN}</td></tr>
-        <tr><td class="k">Adopciones cerradas</td><td class="v">${m.adopcionesN}</td></tr>
+        <tr><td class="k">Adopciones registradas</td><td class="v">${m.adopcionesN}</td></tr>
         <tr><td class="k">Donaciones recibidas</td><td class="v">${m.donacionesN} · ${eur(m.donTotal)} €</td></tr>
-        <tr><td class="k">Donaciones por adopcion (contratos)</td><td class="v">${m.donacionAdopcionesN} · ${eur(m.donacionAdopciones)} €</td></tr>
+        <tr><td class="k">Donaciones por adopción (contratos)</td><td class="v">${m.donacionAdopcionesN} · ${eur(m.donacionAdopciones)} €</td></tr>
         <tr><td class="k">Gastos registrados</td><td class="v">${m.gastosN} · ${eur(m.gasTotal)} €</td></tr>
         <tr class="total-row"><td class="k">Balance del ejercicio</td><td class="v">${eur(m.balance)} €</td></tr>
         <tr><td class="k">Socios dados de alta en el ejercicio</td><td class="v">${m.sociosNuevos}</td></tr>
@@ -1048,7 +1048,7 @@ const PdfExport = {
       </table>
 
       <h2>2. Detalle</h2>
-      ${tabla('Adopciones cerradas en el ejercicio', ['Animal', 'Adoptante', 'Fecha', 'Estado'], tblAdop) || '<div class="vacio">Sin adopciones registradas en el ejercicio.</div>'}
+      ${tabla('Adopciones registradas en el ejercicio', ['Animal', 'Adoptante', 'Fecha', 'Estado'], tblAdop) || '<div class="vacio">Sin adopciones registradas en el ejercicio.</div>'}
       ${tabla('Altas de animales', ['Nombre', 'Especie', 'Raza', 'Fecha de ingreso', 'Estado'], tblAltas) || '<div class="vacio">Sin altas de animales en el ejercicio.</div>'}
       ${tabla('Donaciones', ['Fecha', 'Donante', 'Notas', 'Importe'], tblDon) || '<div class="vacio">Sin donaciones en el ejercicio.</div>'}
       <table class="resumen"><tr class="total-row"><td class="k">Total donaciones</td><td class="v">${eur(m.donTotal)} €</td></tr></table>

@@ -85,7 +85,8 @@ describe('Informe Ayuntamiento Irun · UI', () => {
 
   it('referencias a revisar: una miniatura por aviso y textos claros', () => {
     const html = dashboard()._irunPaginaHtml(INFORME);
-    const bloque = html.slice(html.indexOf('<section class="irun-panel is-warn'));
+    const inicio = html.indexOf('<section class="irun-panel is-warn');
+    const bloque = html.slice(inicio, html.indexOf('</section>', inicio) + 10);
     assert.equal((bloque.match(/class="irun-card irun-card--aviso"/g) || []).length, 4);
     assert.equal((bloque.match(/<img class="irun-thumb"/g) || []).length, 4);
     assert.doesNotMatch(bloque, /irun-thumbs/);
@@ -144,6 +145,19 @@ describe('Informe Ayuntamiento Irun · UI', () => {
     assert.doesNotMatch(html, /Altas en la web|Bajas en la web|altas y bajas/i);
     assert.match(html, /Informe del 2026-12-17 13:50:31/);
     assert.equal((html.match(/class="irun-card irun-card--aviso"/g) || []).length, 4);
+  });
+
+  it('incluye el botón a la web municipal y ordena Referencias a revisar antes de los listados', () => {
+    const d = dashboard();
+    const btn = d._irunWebBtnHtml();
+    assert.match(btn, /href="https:\/\/www\.irun\.org\/es\/policia-local-y-convivencia\/proteccion-animal\/adopcion-animales"/);
+    assert.match(btn, /target="_blank"/);
+    assert.match(btn, /rel="noopener noreferrer"/);
+    assert.match(btn, /Ver web municipal/);
+    const html = d._irunPaginaHtml(INFORME);
+    const paneles = html.slice(html.indexOf('<div class="irun-panels">'));
+    assert.ok(paneles.indexOf('Referencias a revisar') < paneles.indexOf('En la web y no en el gestor'));
+    assert.ok(paneles.indexOf('Referencias a revisar') < paneles.indexOf('En el gestor y fuera de la web'));
   });
 
   it('sin cruce con el gestor avisa y no inventa paneles', () => {

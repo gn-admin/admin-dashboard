@@ -323,14 +323,14 @@
           title: 'Padrinos y cuotas',
           sub: 'Aportaciones recurrentes, cobros del mes y animales que han tenido padrinos.',
           pills: [
-            this._screenPill(activos.length, 'apadrinamientos activos'),
-            this._screenPill(pendientesMes.length, 'cuotas pendientes', pendientesMes.length ? 'warn' : 'live'),
-            this._screenPill(historico.length, 'animales con historia')
+            this._screenPill(activos.length, activos.length === 1 ? 'apadrinamiento activo' : 'apadrinamientos activos'),
+            this._screenPill(pendientesMes.length, pendientesMes.length === 1 ? 'cuota pendiente' : 'cuotas pendientes', pendientesMes.length ? 'warn' : 'live'),
+            this._screenPill(historico.length, historico.length === 1 ? 'animal con historia' : 'animales con historia')
           ]
         })}
         <div class="dash-kpis">
           <div class="dash-kpi dash-kpi--static">
-            <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.paw}</span><span class="dash-delta flat">${finalizados.length} cerrados</span></span>
+            <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.paw}</span><span class="dash-delta flat">${finalizados.length} ${finalizados.length === 1 ? 'cerrado' : 'cerrados'}</span></span>
             <span class="dash-kpi-value">${activos.length}</span>
             <span class="dash-kpi-label">Apadrinamientos activos</span>
             <span class="dash-kpi-foot">${this._esc(this._eur(aporteMensual))} al mes comprometidos</span>
@@ -339,13 +339,13 @@
             <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.trendingUp}</span><span class="dash-delta ${cobMes.cur >= cobMes.prev ? 'up' : 'down'}">vs anterior</span></span>
             <span class="dash-kpi-value">${this._esc(this._eur(cobMes.cur))}</span>
             <span class="dash-kpi-label">Cobrado este mes</span>
-            <span class="dash-kpi-foot">${pagos.length} pagos · ${this._esc(this._eur(cobMes.prev))} el mes anterior</span>
+            <span class="dash-kpi-foot">${pagos.length} ${pagos.length === 1 ? 'pago' : 'pagos'} · ${this._esc(this._eur(cobMes.prev))} el mes anterior</span>
           </div>
           <div class="dash-kpi dash-kpi--static">
             <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.clock}</span><span class="dash-delta ${vencidas.length ? 'down' : 'flat'}">${vencidas.length} vencidas</span></span>
             <span class="dash-kpi-value">${this._esc(this._eur(pendienteMes))}</span>
             <span class="dash-kpi-label">Pendiente este mes</span>
-            <span class="dash-kpi-foot">${pendientesMes.length} de ${cuotasMes.length} cuotas</span>
+            <span class="dash-kpi-foot">${pendientesMes.length} de ${cuotasMes.length} ${cuotasMes.length === 1 ? 'cuota' : 'cuotas'}</span>
           </div>
           <div class="dash-kpi dash-kpi--static">
             <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.heart}</span><span class="dash-delta flat">histórico</span></span>
@@ -366,8 +366,8 @@
           <section class="dash-panel dash-panel--full">
             <header class="dash-panel-head"><div><h3 class="dash-panel-title">Accesos</h3><p class="dash-panel-sub">Cobros e histórico de animales</p></div></header>
             <div class="hub-grid hub-grid--two hub-panel-grid">
-              <a class="hub-card" href="#apadrinamientos-pagos"><div class="hub-card-icon">${Icons.trendingUp}</div><div class="hub-card-body"><div class="hub-card-title">Pagos</div><div class="hub-card-meta">${pendientesMes.length} pendientes · ${this._esc(this._eur(pendienteMes))}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
-              <a class="hub-card" href="#apadrinamientos-historico"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Histórico</div><div class="hub-card-meta">${historico.length} animales · ${finalizados.length} cerrados</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+              <a class="hub-card" href="#apadrinamientos-pagos"><div class="hub-card-icon">${Icons.trendingUp}</div><div class="hub-card-body"><div class="hub-card-title">Pagos</div><div class="hub-card-meta">${pendientesMes.length} ${pendientesMes.length === 1 ? 'pendiente' : 'pendientes'} · ${this._esc(this._eur(pendienteMes))}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+              <a class="hub-card" href="#apadrinamientos-historico"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Histórico</div><div class="hub-card-meta">${historico.length} ${historico.length === 1 ? 'animal' : 'animales'} · ${finalizados.length} ${finalizados.length === 1 ? 'cerrado' : 'cerrados'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
             </div>
           </section>
           <section class="dash-panel dash-panel--full">
@@ -421,8 +421,8 @@
           title: 'Pagos y cuotas',
           sub: 'Marca los cobros mensuales. Cada pago se guarda como donación vinculada al apadrinamiento.',
           pills: [
-            this._screenPill(activos.length, 'activos'),
-            this._screenPill(pendientesMes.length, 'pendientes este mes', pendientesMes.length ? 'warn' : 'live'),
+            this._screenPill(activos.length, activos.length === 1 ? 'activo' : 'activos'),
+            this._screenPill(pendientesMes.length, pendientesMes.length === 1 ? 'pendiente este mes' : 'pendientes este mes', pendientesMes.length ? 'warn' : 'live'),
             this._screenPill(this._eur(aporte), 'comprometidos al mes')
           ]
         })}
@@ -481,9 +481,9 @@
           title: 'Histórico de animales',
           sub: 'Todos los animales que han tenido padrinos, con su periodo y lo cobrado.',
           pills: [
-            this._screenPill(all.length, 'animales'),
+            this._screenPill(all.length, all.length === 1 ? 'animal' : 'animales'),
             this._screenPill(activos.length, 'con padrino ahora', activos.length ? 'live' : ''),
-            this._screenPill(cerrados.length, 'cerrados')
+            this._screenPill(cerrados.length, cerrados.length === 1 ? 'cerrado' : 'cerrados')
           ]
         })}
         <div class="list-header screen-list-head">

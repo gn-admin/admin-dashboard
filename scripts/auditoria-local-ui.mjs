@@ -306,8 +306,10 @@ async function probarRoles(browser, base) {
     const { contexto, pagina, errores, externas } = await nuevaPagina(browser, base, u.rol, { width: 1440, height: 900 });
     try {
       const datos = await pagina.evaluate(() => {
+        // El hub «Herramientas» queda oculto en la barra lateral de escritorio
+        // (sus herramientas se listan directamente); en móvil sigue en «Más».
         const nav = [...document.querySelectorAll('.sidebar-link[data-page]')]
-          .map(a => a.dataset.page).filter(p => p !== 'redes');
+          .map(a => a.dataset.page).filter(p => p !== 'redes' && p !== 'herramientas');
         const visible = (p) => {
           const a = document.querySelector(`.sidebar-link[data-page="${p}"]`);
           if (!a) return false;

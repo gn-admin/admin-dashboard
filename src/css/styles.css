@@ -955,7 +955,7 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
 
 /* En rail, Herramientas se reduce a un único icono; sus submenús se abren
    desde la pantalla Herramientas o al expandir el menú. */
-.sidebar-link--tools { display: none; }
+.sidebar-link.sidebar-link--tools { display: none; }
 .sidebar.collapsed .sidebar-link--tools { display: flex; }
 .sidebar.collapsed .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools),
 .sidebar.collapsed .sidebar-section[data-section="herramientas"] > .sidebar-group { display: none; }
@@ -5198,6 +5198,10 @@ html[data-theme="dark"] .contrato-pdf-name-box {
 .acogida-card-info {
   min-width: 0;
   flex: 1;
+}
+.acogida-card .response-email {
+  display: block;
+  overflow: visible;
 }
 
 .acogida-card-pct {
@@ -15268,6 +15272,10 @@ html[data-theme="dark"] .modal-footer { background: var(--surface-soft); }
 }
 .apadrinamiento-tabla td { vertical-align: middle; }
 .apadrinamiento-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--primary-lighter); color: var(--primary-dark); font-size: 10px; font-weight: 700; vertical-align: middle; white-space: nowrap; }
+@media (max-width: 1023px) {
+  .donante-valor { display: block; }
+  .donante-valor .apadrinamiento-tag { display: table; margin: 4px 0 0 auto; }
+}
 .apadrinamiento-animal { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .apadrinamiento-animal > span:last-child { min-width: 0; }
 .apadrinamiento-animal b { display: block; color: var(--ui-ink); font-size: 13px; }
@@ -15297,6 +15305,8 @@ html[data-theme="dark"] .modal-footer { background: var(--surface-soft); }
   .apadrinamiento-chart-wrap { padding: 4px 12px 10px; }
   .apadrinamiento-filter { width: 100%; }
   .hub-grid--two { grid-template-columns: 1fr; }
+  .hub-dashboard .dash-action-title,
+  .hub-dashboard .dash-action-sub { white-space: normal; overflow: visible; text-overflow: clip; }
 }
 
 /* Rail colapsado: al entrar con ratón o teclado se expande para que los
@@ -19487,6 +19497,7 @@ html[data-theme="dark"] .vol-skel-dot { background: #1b2a21; animation: none; }
   align-items: center;
   gap: 6px;
   min-width: 0;
+  min-height: 24px;
   font-size: .84rem;
   font-weight: 600;
   color: var(--gray-700);
@@ -19717,6 +19728,9 @@ a.ficha-contact:hover svg { color: var(--primary); }
   overflow-wrap: anywhere;
 }
 .ficha-dato dd a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--info-text);
   font-weight: 600;
   text-decoration: none;
@@ -20328,6 +20342,9 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
 }
 @media (max-width: 900px) {
   .irun-panels { grid-template-columns: 1fr; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .irun-kpis, .irun-page-view .irun-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
   .tools-grid { grid-template-columns: 1fr; }

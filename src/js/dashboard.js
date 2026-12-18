@@ -11,6 +11,7 @@ const DEEP_LINK_ADOPCIONES = ['adopciones-activas', 'adopciones-historicas', 'ad
 const DEEP_LINK_SOCIOS = ['socios', 'socios-solicitudes', 'socios-activos', 'socios-historico'];
 const DEEP_LINK_VOLUNTARIOS = ['voluntarios', 'voluntarios-formacion', 'voluntarios-activos', 'voluntarios-historico'];
 const UMBRAL_AVISO_CARTELES = 60;
+const IRUN_WEB_URL = 'https://www.irun.org/es/policia-local-y-convivencia/proteccion-animal/adopcion-animales';
 
 const Dashboard = {
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
@@ -4426,14 +4427,14 @@ const Dashboard = {
   renderHerramientas(el) {
     if (!el) return;
     const tools = [
+      { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.fileText },
+      { page: 'blacklist', title: 'Lista Negra', desc: 'Personas y solicitudes en lista negra.', icon: Icons.ban },
+      { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity },
       { page: 'apadrinamientos', title: 'Apadrinamientos', desc: 'Padrinos, pagos e histórico de apadrinamientos.', icon: Icons.paw },
       { page: 'socios', title: 'Socios', desc: 'Solicitudes, socios activos e histórico.', icon: Icons.users },
-      { page: 'blacklist', title: 'Lista Negra', desc: 'Personas y solicitudes en lista negra.', icon: Icons.ban },
       { page: 'reportes', title: 'Reportes y actividad', desc: 'Informes, recordatorios y registro de actividad.', icon: Icons.barChart },
-      { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity },
       { page: 'donaciones', title: 'Donaciones', desc: 'Registro y seguimiento de donaciones.', icon: Icons.trendingUp },
-      { page: 'almacen', title: 'Almacén', desc: 'Inventario y material del refugio.', icon: Icons.box },
-      { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.fileText }
+      { page: 'almacen', title: 'Almacén', desc: 'Inventario y material del refugio.', icon: Icons.box }
     ];
     const visibles = tools.filter(t => this.puedeAccederPagina(t.page));
     const cards = visibles.map(t => `<a class="tools-card" href="#${this._esc(t.page)}" data-tool-page="${this._esc(t.page)}">
@@ -4461,6 +4462,11 @@ const Dashboard = {
     if (el && el.classList.contains('active')) this._pintarIrunPagina(el);
   },
 
+  _irunWebBtnHtml() {
+    const ic = (typeof Icons !== 'undefined' && Icons.externalLink) ? Icons.externalLink : '';
+    return `<a class="btn btn-outline-green btn-sm" href="${IRUN_WEB_URL}" target="_blank" rel="noopener noreferrer" title="Abrir la web del Ayuntamiento de Irun en una pestaña nueva" aria-label="Abrir la web del Ayuntamiento de Irun">${ic} Ver web municipal</a>`;
+  },
+
   _pintarIrunPagina(el) {
     if (!el) return;
     const revisando = !!this._irunRevisando;
@@ -4471,7 +4477,7 @@ const Dashboard = {
       eyebrow: 'Herramientas',
       title: 'Informe Ayuntamiento Irun',
       sub: 'Diferencias entre la web municipal y el gestor de adopciones.',
-      acciones: boton
+      acciones: `${this._irunWebBtnHtml()}${boton}`
     });
     let body = '';
     if (revisando) {
@@ -4619,17 +4625,17 @@ const Dashboard = {
     const kpis = `<div class="irun-kpis">
       ${kpi('Web municipal', total, `Revisión anterior: ${anterior}`, '')}
       ${kpi('Gestor (disponibles)', hayCruce ? gestorTotal : '—', hayCruce ? 'Animales del Ayuntamiento disponibles' : 'Sin datos del gestor', '')}
+      ${hayCruce ? kpi('Referencias a revisar', avisos.length, 'Fichas con varias referencias o sin referencia', avisos.length ? 'warn' : 'ok') : ''}
       ${hayCruce ? kpi('En la web y no en el gestor', sinGestor.length, 'Fichas de la web sin equivalente en el gestor', '') : ''}
       ${hayCruce ? kpi('En el gestor y fuera de la web', fueraWeb.length, 'Disponibles que ya no están en la web', '') : ''}
-      ${hayCruce ? kpi('Referencias a revisar', avisos.length, 'Fichas con varias referencias o sin referencia', avisos.length ? 'warn' : 'ok') : ''}
     </div>`;
     const meta = `<div class="irun-page-meta">
       <p class="irun-note"><strong>Informe del ${this._esc(fecha)}</strong> · Web municipal: ${this._esc(String(total))} animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' disponibles del Ayuntamiento' : ''}</p>
     </div>`;
     const paneles = hayCruce ? `<div class="irun-panels">
+      ${panel('Referencias a revisar', avisos.length, this._irunAvisosHtml(avisos), avisos.length ? 'warn' : '', { wide: true, sub: 'Fichas del gestor sin referencia o con varias referencias. Solo requieren revisión manual.' })}
       ${panel('En la web y no en el gestor', sinGestor.length, this._irunListaHtml(sinGestor, 'Todas las fichas de la web municipal tienen ficha en el gestor.', 'web'), '', { sub: 'Fichas publicadas en la web municipal sin ficha equivalente en el gestor.' })}
       ${panel('En el gestor y fuera de la web', fueraWeb.length, this._irunListaHtml(fueraWeb, 'Todos los animales disponibles del Ayuntamiento siguen en la web municipal.', 'gestor'), '', { sub: 'Disponibles del Ayuntamiento que ya no aparecen en la web municipal.' })}
-      ${panel('Referencias a revisar', avisos.length, this._irunAvisosHtml(avisos), avisos.length ? 'warn' : '', { wide: true, sub: 'Fichas del gestor sin referencia o con varias referencias. Solo requieren revisión manual.' })}
     </div>` : '';
     let notas = '';
     if (!hayCruce) {
@@ -14404,10 +14410,10 @@ const Dashboard = {
       <span class="dash-action-meta"><span class="estado-badge ${this._acogidaEstadoCls(c)}">${this._esc(this._acogidaEstadoLabel(c))}</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
     </div>`).join('');
     const accesos = `
-      <a class="hub-card" href="#acogidas-familias"><div class="hub-card-icon">${Icons.users}</div><div class="hub-card-body"><div class="hub-card-title">Familias de acogida</div><div class="hub-card-meta">${familias.length} familias · ${libres.length} libres</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
-      <a class="hub-card" href="#acogidas-activas"><div class="hub-card-icon">${Icons.home}</div><div class="hub-card-body"><div class="hub-card-title">Acogidas activas</div><div class="hub-card-meta">${abiertas.length} casos abiertos · ${pendientes.length} pendientes</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
-      <a class="hub-card" href="#acogidas-historicas"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Históricas</div><div class="hub-card-meta">${finalizadas.length} finalizadas</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
-      <a class="hub-card" href="#acogidas-anuladas"><div class="hub-card-icon">${Icons.ban}</div><div class="hub-card-body"><div class="hub-card-title">Anuladas</div><div class="hub-card-meta">${anuladas.length} casos anulados</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>`;
+      <a class="hub-card" href="#acogidas-familias"><div class="hub-card-icon">${Icons.users}</div><div class="hub-card-body"><div class="hub-card-title">Familias de acogida</div><div class="hub-card-meta">${familias.length} ${familias.length === 1 ? 'familia' : 'familias'} · ${libres.length} ${libres.length === 1 ? 'libre' : 'libres'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#acogidas-activas"><div class="hub-card-icon">${Icons.home}</div><div class="hub-card-body"><div class="hub-card-title">Acogidas activas</div><div class="hub-card-meta">${abiertas.length} ${abiertas.length === 1 ? 'caso abierto' : 'casos abiertos'} · ${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#acogidas-historicas"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Históricas</div><div class="hub-card-meta">${finalizadas.length} ${finalizadas.length === 1 ? 'finalizada' : 'finalizadas'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#acogidas-anuladas"><div class="hub-card-icon">${Icons.ban}</div><div class="hub-card-body"><div class="hub-card-title">Anuladas</div><div class="hub-card-meta">${anuladas.length} ${anuladas.length === 1 ? 'caso anulado' : 'casos anulados'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>`;
     el.innerHTML = `<div class="page-list-container hub-dashboard">
       ${this._screenHead({
         eyebrow: 'Acogidas',
@@ -14426,19 +14432,19 @@ const Dashboard = {
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.home}</span><span class="dash-delta flat">en curso</span></span>
           <span class="dash-kpi-value">${abiertas.length}</span>
           <span class="dash-kpi-label">Casos abiertos</span>
-          <span class="dash-kpi-foot">${activas.length} activos · ${pendientes.length} pendientes</span>
+          <span class="dash-kpi-foot">${activas.length} ${activas.length === 1 ? 'activo' : 'activos'} · ${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}</span>
         </div>
         <div class="dash-kpi dash-kpi--static">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.heart}</span><span class="dash-delta flat">en casa</span></span>
           <span class="dash-kpi-value">${this._animalesEnAcogida().length}</span>
           <span class="dash-kpi-label">Animales en acogida</span>
-          <span class="dash-kpi-foot">${totalSerie} acogidas iniciadas en 12 meses</span>
+          <span class="dash-kpi-foot">${totalSerie} ${totalSerie === 1 ? 'acogida iniciada' : 'acogidas iniciadas'} en 12 meses</span>
         </div>
         <div class="dash-kpi dash-kpi--static">
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.clock}</span><span class="dash-delta flat">histórico</span></span>
           <span class="dash-kpi-value">${finalizadas.length}</span>
           <span class="dash-kpi-label">Acogidas finalizadas</span>
-          <span class="dash-kpi-foot">${anuladas.length} anuladas</span>
+          <span class="dash-kpi-foot">${anuladas.length} ${anuladas.length === 1 ? 'anulada' : 'anuladas'}</span>
         </div>
       </div>
       <div class="dash-grid">
@@ -14447,10 +14453,10 @@ const Dashboard = {
           <div class="dash-chart">${this._chartSvg(serie, { unit: 'caso', plural: 'casos', label: 'Acogidas iniciadas en los últimos 12 meses' })}</div>
         </section>
         <section class="dash-panel">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Estado de los casos</h3><p class="dash-panel-sub">${casos.length} casos registrados</p></div></header>
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Estado de los casos</h3><p class="dash-panel-sub">${casos.length} ${casos.length === 1 ? 'caso registrado' : 'casos registrados'}</p></div></header>
           <div class="dash-donut-wrap">
             <div class="dash-donut" style="background:${this._donaGradiente(stages)}" role="img" aria-label="Distribución de acogidas por estado">
-              <div class="dash-donut-hole"><span class="dash-donut-value">${casos.length}</span><span class="dash-donut-label">casos</span></div>
+              <div class="dash-donut-hole"><span class="dash-donut-value">${casos.length}</span><span class="dash-donut-label">${casos.length === 1 ? 'caso' : 'casos'}</span></div>
             </div>
             <ul class="dash-legend">${stages.map(([label, n, color]) => `<li class="dash-legend-item"><span class="dash-legend-dot" style="background:${color}"></span><span class="dash-legend-label">${label}</span><span class="dash-legend-value">${n}</span></li>`).join('')}</ul>
           </div>
@@ -14489,12 +14495,12 @@ const Dashboard = {
           title: 'Familias de acogida',
           sub: 'Capacidad, especialidad y disponibilidad de cada familia colaboradora.',
           pills: [
-            this._screenPill(counts.all, 'familias'),
-            this._screenPill(counts.Libre, 'libres', counts.Libre ? 'live' : ''),
-            this._screenPill(counts.Ocupada, 'ocupadas', counts.Ocupada ? 'warn' : '')
+            this._screenPill(counts.all, counts.all === 1 ? 'familia' : 'familias'),
+            this._screenPill(counts.Libre, counts.Libre === 1 ? 'libre' : 'libres', counts.Libre ? 'live' : ''),
+            this._screenPill(counts.Ocupada, counts.Ocupada === 1 ? 'ocupada' : 'ocupadas', counts.Ocupada ? 'warn' : '')
           ]
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} familias</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar familias de acogida a Excel" data-action="exportFamiliasExcel">${Icons.download}</button><button type="button" class="btn btn-primary btn-sm" data-action="showFamiliaForm">${Icons.plus} Nueva</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} ${filtered.length === 1 ? 'familia' : 'familias'}</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar familias de acogida a Excel" data-action="exportFamiliasExcel">${Icons.download}</button><button type="button" class="btn btn-primary btn-sm" data-action="showFamiliaForm">${Icons.plus} Nueva</button></div></div>
       <div class="filters-bar screen-toolbar"><div class="filter-row">
         <select aria-label="Filtrar familias de acogida" data-change="onFosterFilterChange" data-cpass="el">
           <option value="all" ${filter==='all'?'selected':''}>Todas (${counts.all})</option>
@@ -14994,13 +15000,13 @@ const Dashboard = {
     const pills = modo === 'activas'
       ? [
         this._screenPill(abiertas.length, 'en curso', abiertas.length ? 'live' : ''),
-        this._screenPill(pendientes.length, 'pendientes', pendientes.length ? 'warn' : ''),
+        this._screenPill(pendientes.length, pendientes.length === 1 ? 'pendiente' : 'pendientes', pendientes.length ? 'warn' : ''),
         this._screenPill(abiertas.filter(c => this._acogidaActiva(c)).length, 'en casa')
       ]
       : [
-        this._screenPill(visibles.length, modo === 'historicas' ? 'finalizadas' : 'anuladas'),
-        this._screenPill(casos.length, 'casos en total'),
-        this._screenPill(abiertas.length, 'abiertos')
+        this._screenPill(visibles.length, visibles.length === 1 ? (modo === 'historicas' ? 'finalizada' : 'anulada') : (modo === 'historicas' ? 'finalizadas' : 'anuladas')),
+        this._screenPill(casos.length, casos.length === 1 ? 'caso en total' : 'casos en total'),
+        this._screenPill(abiertas.length, abiertas.length === 1 ? 'abierto' : 'abiertos')
       ];
     el.innerHTML = `
       <div class="page-list-container">
@@ -15010,7 +15016,7 @@ const Dashboard = {
           sub: cfg.sub,
           pills
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} casos</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar acogidas a Excel" data-action="exportAcogidasExcel" data-arg0="${modo}">${Icons.download}</button><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial">${Icons.helpCircle} Guía</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${visibles.length} ${visibles.length === 1 ? 'caso' : 'casos'}</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar acogidas a Excel" data-action="exportAcogidasExcel" data-arg0="${modo}">${Icons.download}</button><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial">${Icons.helpCircle} Guía</button></div></div>
         ${pipeline}
         <div class="response-list">${visibles.length ? visibles.map(c => this._acogidaCardHtml(c, cfg.page)).join('') : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.home}</div><h3>${cfg.empty}</h3><p>${cfg.emptySub}</p></div>`}
         </div>
@@ -15910,18 +15916,18 @@ const Dashboard = {
       <span class="dash-action-meta"><span class="estado-badge ${p.fase === 'Contrato' ? 'en_proceso' : 'pendiente'}">${this._esc(p.fase || '—')}</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
     </div>`).join('');
     const accesos = `
-      <a class="hub-card" href="#adopciones-activas"><div class="hub-card-icon">${Icons.activity}</div><div class="hub-card-body"><div class="hub-card-title">Activos</div><div class="hub-card-meta">${activos.length} procesos en curso</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
-      <a class="hub-card" href="#adopciones-historicas"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Históricos</div><div class="hub-card-meta">${finalizados} finalizados · ${devueltos} devueltos</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
-      <a class="hub-card" href="#adopciones-anuladas"><div class="hub-card-icon">${Icons.ban}</div><div class="hub-card-body"><div class="hub-card-title">Anulados</div><div class="hub-card-meta">${anulados.length} casos anulados</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>`;
+      <a class="hub-card" href="#adopciones-activas"><div class="hub-card-icon">${Icons.activity}</div><div class="hub-card-body"><div class="hub-card-title">Activos</div><div class="hub-card-meta">${activos.length} ${activos.length === 1 ? 'proceso en curso' : 'procesos en curso'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#adopciones-historicas"><div class="hub-card-icon">${Icons.clock}</div><div class="hub-card-body"><div class="hub-card-title">Históricos</div><div class="hub-card-meta">${finalizados} ${finalizados === 1 ? 'finalizado' : 'finalizados'} · ${devueltos} ${devueltos === 1 ? 'devuelto' : 'devueltos'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
+      <a class="hub-card" href="#adopciones-anuladas"><div class="hub-card-icon">${Icons.ban}</div><div class="hub-card-body"><div class="hub-card-title">Anulados</div><div class="hub-card-meta">${anulados.length} ${anulados.length === 1 ? 'caso anulado' : 'casos anulados'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>`;
     el.innerHTML = `<div class="page-list-container hub-dashboard">
       ${this._screenHead({
         eyebrow: 'Adopciones',
         title: 'Gestión de adopciones',
         sub: 'Embudo completo: solicitudes, entregas, seguimiento y cierres.',
         pills: [
-          this._screenPill(activos.length, 'activos', activos.length ? 'live' : ''),
-          this._screenPill(historicos.length, 'históricos'),
-          this._screenPill(anulados.length, 'anulados', anulados.length ? 'warn' : '')
+          this._screenPill(activos.length, activos.length === 1 ? 'activo' : 'activos', activos.length ? 'live' : ''),
+          this._screenPill(historicos.length, historicos.length === 1 ? 'histórico' : 'históricos'),
+          this._screenPill(anulados.length, anulados.length === 1 ? 'anulado' : 'anulados', anulados.length ? 'warn' : '')
         ],
         acciones: this._botonExcelCompleto('exportAdopcionesCompletoExcel', 'Descargar todos los procesos de adopción en Excel'),
       })}
@@ -15942,13 +15948,13 @@ const Dashboard = {
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.checkCircle}</span><span class="dash-delta flat">histórico</span></span>
           <span class="dash-kpi-value">${historicos.length}</span>
           <span class="dash-kpi-label">Procesos históricos</span>
-          <span class="dash-kpi-foot">${finalizados} finalizados · ${devueltos} devueltos</span>
+          <span class="dash-kpi-foot">${finalizados} ${finalizados === 1 ? 'finalizado' : 'finalizados'} · ${devueltos} ${devueltos === 1 ? 'devuelto' : 'devueltos'}</span>
         </div>
         <div class="dash-kpi dash-kpi--static">
           <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.ban}</span><span class="dash-delta flat">cerrados</span></span>
           <span class="dash-kpi-value">${anulados.length}</span>
           <span class="dash-kpi-label">Procesos anulados</span>
-          <span class="dash-kpi-foot">${totalSerie} procesos en el período</span>
+          <span class="dash-kpi-foot">${totalSerie} ${totalSerie === 1 ? 'proceso' : 'procesos'} en el período</span>
         </div>
       </div>
       <div class="dash-grid">
@@ -15960,7 +15966,7 @@ const Dashboard = {
           <header class="dash-panel-head"><div><h3 class="dash-panel-title">Procesos activos por fase</h3><p class="dash-panel-sub">${activos.length} en curso</p></div></header>
           <div class="dash-donut-wrap">
             <div class="dash-donut" style="background:${this._donaGradiente(stages)}" role="img" aria-label="Distribución de procesos activos por fase">
-              <div class="dash-donut-hole"><span class="dash-donut-value">${activos.length}</span><span class="dash-donut-label">activos</span></div>
+              <div class="dash-donut-hole"><span class="dash-donut-value">${activos.length}</span><span class="dash-donut-label">${activos.length === 1 ? 'activo' : 'activos'}</span></div>
             </div>
             <ul class="dash-legend">${stages.map(([label, n, color]) => `<li class="dash-legend-item"><span class="dash-legend-dot" style="background:${color}"></span><span class="dash-legend-label">${this._esc(label)}</span><span class="dash-legend-value">${n}</span></li>`).join('')}</ul>
           </div>
@@ -16027,14 +16033,14 @@ const Dashboard = {
     </div></div>` : '';
     const pills = modo === 'activos'
       ? [
-        this._screenPill(activos.length, 'activos', activos.length ? 'live' : ''),
+        this._screenPill(activos.length, activos.length === 1 ? 'activo' : 'activos', activos.length ? 'live' : ''),
         this._screenPill(activos.filter(p => p.fase === 'Prueba').length, 'en prueba'),
         this._screenPill(activos.filter(p => p.fase === 'Seguimiento').length, 'en seguimiento')
       ]
       : [
-        this._screenPill(lista.length, modo === 'historicos' ? 'históricos' : 'anulados'),
-        this._screenPill(all.length, 'procesos en total'),
-        this._screenPill(activos.length, 'activos')
+        this._screenPill(lista.length, lista.length === 1 ? (modo === 'historicos' ? 'histórico' : 'anulado') : (modo === 'historicos' ? 'históricos' : 'anulados')),
+        this._screenPill(all.length, all.length === 1 ? 'proceso en total' : 'procesos en total'),
+        this._screenPill(activos.length, activos.length === 1 ? 'activo' : 'activos')
       ];
     const accion = modo === 'activos'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="showNuevaAdopcionPaso1">${Icons.plus} Nueva</button>`
@@ -16042,7 +16048,7 @@ const Dashboard = {
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({ eyebrow: cfg.eyebrow, title: cfg.title, sub: cfg.sub, pills })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${lista.length} procesos</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar adopciones a Excel" data-action="exportAdopcionesExcel" data-arg0="${modo}">${Icons.download}</button>${accion}</div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${lista.length} ${lista.length === 1 ? 'proceso' : 'procesos'}</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar adopciones a Excel" data-action="exportAdopcionesExcel" data-arg0="${modo}">${Icons.download}</button>${accion}</div></div>
         ${pipeline}
         <div data-form-container></div>
         <div class="response-list">${lista.length ? lista.map(p => this._adopcionCardHtml(p, cfg.page)).join('') : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.heart}</div><h3>${cfg.empty}</h3><p>${cfg.emptySub}</p></div>`}</div>
@@ -24111,6 +24117,8 @@ const Dashboard = {
     const tasaAdopcion = animalesActivos.length ? Math.round(adoptados/animalesActivos.length*100) : 0;
     const enProceso = activas.filter(r => this.getEstado(r.id, r._surveyId)==='en_proceso').length;
     const tasaConversion = total ? Math.round(enProceso/total*100) : 0;
+    const adopcionesEnCurso = this.adopciones.filter(p => !this._adopcionCerrada(p)).length;
+    const cuenta = (n, sing, plur) => `${n} ${n === 1 ? sing : plur}`;
 
     el.innerHTML = `
       ${this._screenHead({
@@ -24118,23 +24126,23 @@ const Dashboard = {
         title: 'Reportes y actividad',
         sub: 'Resultados de adopción, solicitudes, memoria anual y registro de cambios.',
         pills: [
-          this._screenPill(total, 'solicitudes activas'),
-          this._screenPill(adoptados, 'animales adoptados', adoptados ? 'live' : ''),
-          this._screenPill(sociosActivos, 'socios activos')
+          this._screenPill(total, total === 1 ? 'solicitud activa' : 'solicitudes activas'),
+          this._screenPill(adoptados, adoptados === 1 ? 'animal adoptado' : 'animales adoptados', adoptados ? 'live' : ''),
+          this._screenPill(sociosActivos, sociosActivos === 1 ? 'socio activo' : 'socios activos')
         ]
       })}
       <div class="stats-grid stats-grid--3" style="margin-bottom:16px">
-        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de adopción</div><div class="stat-card-value">${tasaAdopcion}%</div><div class="stat-card-change">${adoptados} adoptados / ${animalesActivos.length} total</div></div></div>
-        <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.clipboard}</div><div class="stat-card-info"><div class="stat-card-label">Total Encuestas</div><div class="stat-card-value">${total}</div><div class="stat-card-change">${perros} perros · ${gatos} gatos · ${acogida} acogida</div></div></div>
+        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de adopción</div><div class="stat-card-value">${tasaAdopcion}%</div><div class="stat-card-change">${cuenta(adoptados, 'adoptado', 'adoptados')} / ${animalesActivos.length} total</div></div></div>
+        <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.clipboard}</div><div class="stat-card-info"><div class="stat-card-label">Total Encuestas</div><div class="stat-card-value">${total}</div><div class="stat-card-change">${cuenta(perros, 'perro', 'perros')} · ${cuenta(gatos, 'gato', 'gatos')} · ${acogida} acogida</div></div></div>
         <div class="stat-card screen-stat screen-stat--amber"><div class="stat-card-icon orange">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Tasa de conversión</div><div class="stat-card-value">${tasaConversion}%</div><div class="stat-card-change">${enProceso} en proceso de ${total}</div></div></div>
       </div>
       <div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Resumen por entidad</h3></div><div class="card-body">
-        <div class="alert-item info">${Icons.dog} <span>${perros} encuestas perros</span></div>
-        <div class="alert-item info">${Icons.cat} <span>${gatos} encuestas gatos</span></div>
-        <div class="alert-item info">${Icons.home} <span>${acogida} solicitudes acogida</span></div>
-        <div class="alert-item info">${Icons.heart} <span>${animalesActivos.length} animales (${disponibles} disponibles, ${enAcogida} en acogida, ${adoptados} adoptados)</span></div>
-        <div class="alert-item info">${Icons.users} <span>${this.socios.length} socios (${sociosActivos} activos)</span></div>
-        <div class="alert-item info">${Icons.calendar} <span>${this.adopciones.length} adopciones en curso</span></div>
+        <div class="alert-item info">${Icons.dog} <span>${cuenta(perros, 'encuesta perros', 'encuestas perros')}</span></div>
+        <div class="alert-item info">${Icons.cat} <span>${cuenta(gatos, 'encuesta gatos', 'encuestas gatos')}</span></div>
+        <div class="alert-item info">${Icons.home} <span>${cuenta(acogida, 'solicitud acogida', 'solicitudes acogida')}</span></div>
+        <div class="alert-item info">${Icons.heart} <span>${cuenta(animalesActivos.length, 'animal', 'animales')} (${disponibles} disponibles, ${enAcogida} en acogida, ${adoptados} adoptados)</span></div>
+        <div class="alert-item info">${Icons.users} <span>${cuenta(this.socios.length, 'socio', 'socios')} (${sociosActivos} activos)</span></div>
+        <div class="alert-item info">${Icons.calendar} <span>${cuenta(adopcionesEnCurso, 'adopción en curso', 'adopciones en curso')}</span></div>
       </div></div>
       ${this._cardAnalitica()}
       <div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Memoria anual</h3></div><div class="card-body">
@@ -24163,7 +24171,7 @@ const Dashboard = {
             <button type="button" class="btn btn-outline-green btn-sm" data-action="exportActividadExcel">${Icons.download} Excel</button>
           </div>
         </div>
-        <div class="list-header"><span class="response-count" aria-live="polite" aria-atomic="true">${(this.actividad||[]).length} registros</span></div>
+        <div class="list-header"><span class="response-count" aria-live="polite" aria-atomic="true">${(this.actividad||[]).length} ${(this.actividad||[]).length === 1 ? 'registro' : 'registros'}</span></div>
         <div class="card-body-flush actividad-tabla" id="actividad-tabla-reportes">${(this.actividad||[]).length ? this._renderActividadTabla(this.actividad, 'actividad-reportes') : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.activity}</div><h3>Sin actividad registrada</h3><p>Cada alta, cambio de fase, contrato o gasto deja aqui su rastro.</p></div>`}</div>
       </div></div>`;
     this._pintarMemoria();
@@ -24214,7 +24222,7 @@ const Dashboard = {
       const descartadas = list.filter(r => this.getEstado(r.id, s.id) === 'descartada').length;
       const finalizadas = list.filter(r => this.getEstado(r.id, s.id) === 'finalizada').length;
       const vivas = list.length - descartadas - finalizadas;
-      return `<div class="detail-field"><div class="detail-question">${this._esc(s.name || s.id)}</div><div class="detail-answer"><b>${list.length}</b> respuestas · <b>${vivas}</b> activas · ${chips || '<span style="color:var(--gray-400)">sin respuestas</span>'}</div></div>`;
+      return `<div class="detail-field"><div class="detail-question">${this._esc(s.name || s.id)}</div><div class="detail-answer"><b>${list.length}</b> ${list.length === 1 ? 'respuesta' : 'respuestas'} · <b>${vivas}</b> ${vivas === 1 ? 'activa' : 'activas'} · ${chips || '<span style="color:var(--gray-400)">sin respuestas</span>'}</div></div>`;
     }).join('');
 
     const acog = (this.acogidas || []);
@@ -24225,21 +24233,21 @@ const Dashboard = {
     const minDia = dias.length ? Math.min.apply(null, dias) : null;
     const enCurso = acog.filter(c => c.fase !== 'finalizada' && c.estado !== 'finalizada').length;
     const acogHtml = [
-      `<div class="detail-field"><div class="detail-question">Duracion media de la acogida</div><div class="detail-answer">${media === null ? '<span style="color:var(--ui-muted)">Todavia sin casos finalizados con fechas</span>' : `<b>${media} dias</b> (min ${minDia} · max ${maxDia}) en ${dias.length} casos cerrados`}</div></div>`,
+      `<div class="detail-field"><div class="detail-question">Duración media de la acogida</div><div class="detail-answer">${media === null ? '<span style="color:var(--ui-muted)">Todavía sin casos finalizados con fechas</span>' : `<b>${media} ${media === 1 ? 'día' : 'días'}</b> (min ${minDia} · max ${maxDia}) en ${dias.length} ${dias.length === 1 ? 'caso cerrado' : 'casos cerrados'}`}</div></div>`,
       `<div class="detail-field"><div class="detail-question">Casos</div><div class="detail-answer">${acog.length} en total · ${enCurso} en curso · ${acog.length - enCurso} cerrados</div></div>`
     ].join('');
 
     const vols = (this.socios || []).filter(s => s.tipo === 'Voluntario' || s.tipo === 'Ambos');
     const conPeriodo = vols.filter(s => s.voluntariado_inicio || s.voluntariado_fin).length;
     const volHtml = [
-      `<div class="detail-field"><div class="detail-question">Voluntarios</div><div class="detail-answer"><b>${vols.length}</b> registrados (${vols.filter(s => s.activo).length} activos)</div></div>`,
+      `<div class="detail-field"><div class="detail-question">Voluntarios</div><div class="detail-answer"><b>${vols.length}</b> ${vols.length === 1 ? 'registrado' : 'registrados'} (${vols.filter(s => s.activo).length} ${vols.filter(s => s.activo).length === 1 ? 'activo' : 'activos'})</div></div>`,
       conPeriodo
         ? `<div class="detail-field"><div class="detail-question">Periodos</div><div class="detail-answer">${conPeriodo} con fechas de inicio/fin</div></div>`
-        : `<div class="detail-field"><div class="detail-question">Periodos</div><div class="detail-answer"><span style="color:var(--ui-muted)">Sin periodos registrados aun. Se indican en la ficha de cada voluntario.</span></div></div>`
+        : `<div class="detail-field"><div class="detail-question">Periodos</div><div class="detail-answer"><span style="color:var(--ui-muted)">Sin periodos registrados aún. Se indican en la ficha de cada voluntario.</span></div></div>`
     ].join('');
 
-    return `<div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Analitica</h3></div><div class="card-body">
-      <div class="detail-section"><div class="detail-section-title">${Icons.clipboard} Analisis de respuestas</div>${bloquesEnc || '<div class="detail-field"><div class="detail-answer">Sin encuestas configuradas</div></div>'}</div>
+    return `<div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Analítica</h3></div><div class="card-body">
+      <div class="detail-section"><div class="detail-section-title">${Icons.clipboard} Análisis de respuestas</div>${bloquesEnc || '<div class="detail-field"><div class="detail-answer">Sin encuestas configuradas</div></div>'}</div>
       <div class="detail-section"><div class="detail-section-title">${Icons.home} Acogidas</div>${acogHtml}</div>
       <div class="detail-section"><div class="detail-section-title">${Icons.users} Voluntariado</div>${volHtml}</div>
     </div></div>`;
@@ -24317,13 +24325,13 @@ const Dashboard = {
     const box = document.getElementById('memoria-resumen');
     if (!box) return;
     const m = this._memoriaData(this._memoriaAnio());
-    const fila = (valor, label, extra) => `<div class="detail-field"><div class="detail-question">${label}</div><div class="detail-answer"><b>${valor}</b>${extra ? ` <span style="color:var(--gray-500);font-size:.8rem">${extra}</span>` : ''}</div></div>`;
+    const fila = (valor, label, extra) => `<div class="detail-field"><div class="detail-question">${label}</div><div class="detail-answer"><b>${valor}</b>${extra ? ` <span style="color:var(--gray-500);font-size:.8rem">· ${extra}</span>` : ''}</div></div>`;
     box.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 24px">
         <div>${fila(m.altasN, 'Altas de animales')}</div>
-        <div>${fila(m.adopcionesN, 'Adopciones cerradas')}</div>
+        <div>${fila(m.adopcionesN, 'Adopciones registradas')}</div>
         <div>${fila(m.donacionesN, 'Donaciones recibidas', this._euros(m.donTotal) + ' €')}</div>
-        <div>${fila(m.donacionAdopcionesN, 'Donaciones por adopcion (contratos)', this._euros(m.donacionAdopciones) + ' €')}</div>
+        <div>${fila(m.donacionAdopcionesN, 'Donaciones por adopción (contratos)', this._euros(m.donacionAdopciones) + ' €')}</div>
         <div>${fila(m.gastosN, 'Gastos registrados', '−' + this._euros(m.gasTotal) + ' €')}</div>
         <div>${fila(this._euros(m.balance) + ' €', 'Balance del ejercicio')}</div>
         <div>${fila(m.sociosNuevos, 'Socios dados de alta', m.sociosTotal + ' en total · ' + m.sociosActivos + ' activos')}</div>

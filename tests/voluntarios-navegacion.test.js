@@ -101,7 +101,7 @@ describe('Voluntarios · navegación unificada', () => {
           voluntariosHijo: voluntarios?.classList.contains('mas-menu-item--child'),
           formacion: !!popup.querySelector('[data-page="voluntarios-formacion"]'),
           eventos: !!popup.querySelector('[data-page="voluntarios-eventos"]'),
-          seccion: [...popup.querySelectorAll('.mas-menu-sep')].some(el => el.textContent.trim() === 'Voluntariado')
+          seps: [...popup.querySelectorAll('.mas-menu-sep')].map(el => el.textContent.trim())
         };
       });
       assert.deepEqual(menu, {
@@ -111,7 +111,7 @@ describe('Voluntarios · navegación unificada', () => {
         voluntariosHijo: false,
         formacion: false,
         eventos: false,
-        seccion: true
+        seps: ['Gestión', 'Contenido']
       });
 
       await page.evaluate(() => App.toggleMasMenu());

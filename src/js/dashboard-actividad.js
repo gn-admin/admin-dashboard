@@ -47,8 +47,8 @@
           title: 'Actividad',
           sub: 'Quién hizo cada cambio y cuándo. El historial se conserva aunque cambie el registro.',
           pills: [
-            this._screenPill(rows.length, 'movimientos'),
-            this._screenPill(tipos.length, 'tipos de acción')
+            this._screenPill(rows.length, rows.length === 1 ? 'movimiento' : 'movimientos'),
+            this._screenPill(tipos.length, tipos.length === 1 ? 'tipo de acción' : 'tipos de acción')
           ]
         })}
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar en el registro de actividad" placeholder="Buscar en el registro..." data-input="onActividadSearchInput"></div>
@@ -61,7 +61,7 @@
             <button type="button" class="btn btn-outline-green btn-sm" data-action="exportActividadExcel">${Icons.download} Excel</button>
           </div>
         </div>
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${rows.length} registros</span></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}</span></div>
         <div class="card"><div class="card-body card-body-flush actividad-tabla" id="actividad-tabla">${cuerpo}</div></div>
       </div>
       <div class="page-detail-container"></div>`;

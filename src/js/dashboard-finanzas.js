@@ -45,12 +45,12 @@ async renderDonaciones(el) {
         sub: 'Aportaciones puntuales y donaciones recurrentes de particulares y empresas.',
       })}
       <div class="stats-grid" style="margin-bottom:16px">
-        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Total donado</div><div class="stat-card-value">${this._euros(total)} €</div><div class="stat-card-change">${items.length} donaciones registradas</div></div></div>
+        <div class="stat-card screen-stat"><div class="stat-card-icon green">${Icons.heart}</div><div class="stat-card-info"><div class="stat-card-label">Total donado</div><div class="stat-card-value">${this._euros(total)} €</div><div class="stat-card-change">${items.length} ${items.length === 1 ? 'donación registrada' : 'donaciones registradas'}</div></div></div>
         <div class="stat-card screen-stat screen-stat--blue"><div class="stat-card-icon blue">${Icons.trendingUp}</div><div class="stat-card-info"><div class="stat-card-label">Este mes</div><div class="stat-card-value">${this._euros(mes.cur)} €</div><div class="stat-card-change">${this._euros(mes.prev)} € el mes pasado</div></div></div>
       </div>
       ${typeof this._tmPanelHtml === 'function' ? this._tmPanelHtml() : ''}
-      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${items.length} donaciones</span><button type="button" class="btn btn-primary btn-sm" data-action="showDonacionForm">${Icons.plus} Nueva</button></div>
-      <div class="card">${this._tablaOrdenMovil('donaciones', [{ campo: 'fecha', etiqueta: 'Fecha' }, { campo: 'donante', etiqueta: 'Donante' }, { campo: 'importe', etiqueta: 'Importe' }])}<div class="card-body-flush"><table class="data-table"><thead><tr>${this._tablaTh('donaciones', 'fecha', 'Fecha', 'fecha')}${this._tablaTh('donaciones', 'donante', 'Donante', 'texto')}${this._tablaTh('donaciones', 'importe', 'Importe', 'num')}<th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.length ? items.map(d => `<tr><td data-label="Fecha">${d.fecha ? this._fmtFecha(d.fecha).split(' ')[0] : '—'}</td>      <td data-label="Donante">${this._esc(d.donante || '')}${this._apdEsPago && this._apdEsPago(d) ? ' <span class="apadrinamiento-tag" title="Cuota de apadrinamiento">Apadrinamiento</span>' : ''}${this._tmNormalizar && this._tmNormalizar(d) ? ' <span class="apadrinamiento-tag" title="Liquidación mensual de Teaming">Teaming</span>' : ''}</td><td data-label="Importe">${this._euros(d.importe)} €</td><td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-danger btn-sm" data-action="deleteDonacion" data-arg0="${this._esc(d.id)}" aria-label="Eliminar donación" title="Eliminar">${Icons.trash}</button></td></tr>`).join('') : `<tr><td colspan="4" class="table-empty"><div>Aun no hay donaciones.</div><button type="button" class="btn btn-primary btn-sm" style="margin-top:8px" data-action="showDonacionForm">${Icons.plus} Nueva donación</button></td></tr>`}</tbody></table></div></div>
+      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${items.length} ${items.length === 1 ? 'donación' : 'donaciones'}</span><button type="button" class="btn btn-primary btn-sm" data-action="showDonacionForm">${Icons.plus} Nueva</button></div>
+      <div class="card">${this._tablaOrdenMovil('donaciones', [{ campo: 'fecha', etiqueta: 'Fecha' }, { campo: 'donante', etiqueta: 'Donante' }, { campo: 'importe', etiqueta: 'Importe' }])}<div class="card-body-flush"><table class="data-table"><thead><tr>${this._tablaTh('donaciones', 'fecha', 'Fecha', 'fecha')}${this._tablaTh('donaciones', 'donante', 'Donante', 'texto')}${this._tablaTh('donaciones', 'importe', 'Importe', 'num')}<th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.length ? items.map(d => `<tr><td data-label="Fecha">${d.fecha ? this._fmtFecha(d.fecha).split(' ')[0] : '—'}</td>      <td data-label="Donante"><span class="donante-valor">${this._esc(d.donante || '')}${this._apdEsPago && this._apdEsPago(d) ? ' <span class="apadrinamiento-tag" title="Cuota de apadrinamiento">Apadrinamiento</span>' : ''}${this._tmNormalizar && this._tmNormalizar(d) ? ' <span class="apadrinamiento-tag" title="Liquidación mensual de Teaming">Teaming</span>' : ''}</span></td><td data-label="Importe">${this._euros(d.importe)} €</td><td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-danger btn-sm" data-action="deleteDonacion" data-arg0="${this._esc(d.id)}" aria-label="Eliminar donación" title="Eliminar">${Icons.trash}</button></td></tr>`).join('') : `<tr><td colspan="4" class="table-empty"><div>Aún no hay donaciones.</div><button type="button" class="btn btn-primary btn-sm" style="margin-top:8px" data-action="showDonacionForm">${Icons.plus} Nueva donación</button></td></tr>`}</tbody></table></div></div>
     </div>
     <div class="page-detail-container"></div>`;
 },
@@ -63,7 +63,7 @@ showDonacionForm(opciones) {
   const hoy = new Date();
   const mesActual = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
   const periodo = /^\d{4}-\d{2}$/.test(String(o.periodo || '')) ? String(o.periodo) : mesActual;
-  this.showFormModal(teaming ? 'Liquidación de Teaming' : 'Nueva donacion', `
+  this.showFormModal(teaming ? 'Liquidación de Teaming' : 'Nueva donación', `
     <form data-submit="saveDonacion" data-omitir-conflicto="1">
     <div class="form-group"><label for="dn-tipo">Tipo *</label><select id="dn-tipo" data-change="_toggleDonacionTipo"><option value="general"${teaming ? '' : ' selected'}>Donación general</option><option value="teaming"${teaming ? ' selected' : ''}>Liquidación de Teaming</option></select></div>
     <div id="dn-general-fields" style="${teaming ? 'display:none' : ''}">
@@ -97,7 +97,7 @@ _toggleDonacionTipo() {
   if (general) general.style.display = teaming ? 'none' : '';
   if (tm) tm.style.display = teaming ? '' : 'none';
   const titulo = document.getElementById('form-title');
-  if (titulo) titulo.textContent = teaming ? 'Liquidación de Teaming' : 'Nueva donacion';
+  if (titulo) titulo.textContent = teaming ? 'Liquidación de Teaming' : 'Nueva donación';
   const enviar = document.querySelector('form[data-submit="saveDonacion"] button[type="submit"]');
   if (enviar) enviar.textContent = teaming ? 'Guardar liquidación' : 'Guardar';
 },
@@ -131,14 +131,14 @@ async saveDonacion(e) {
   finGuardar();
   this.closeFormModal();
   this.renderDonaciones(document.getElementById('page-donaciones'));
-  this.showSnackbar('Donacion guardada', 'success');
+  this.showSnackbar('Donación guardada', 'success');
 },
 
 async deleteDonacion(id) {
   const busyKey = 'del-don:' + id;
   if (!this._busyStart(busyKey)) return;
   try {
-  if (!(await this._confirm('Eliminar esta donacion?', 'Eliminar'))) return;
+  if (!(await this._confirm('¿Eliminar esta donación?', 'Eliminar'))) return;
   try {
     const res = await API.deleteDonacion(id);
     this._assertDeleted(res, 'La donacion');
@@ -146,7 +146,7 @@ async deleteDonacion(id) {
   this.donaciones = (this.donaciones || []).filter(x => x.id !== id);
   this.saveLocal();
   this.renderDonaciones(document.getElementById('page-donaciones'));
-  this.showSnackbar('Donacion eliminada', 'success');
+  this.showSnackbar('Donación eliminada', 'success');
 
   } finally {
     this._busyEnd(busyKey);
