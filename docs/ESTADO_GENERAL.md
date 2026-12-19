@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-19 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v984` · Último commit: `ae1c86a` · Backend Apps Script activo: versión **329**
+> Última actualización: 2026-12-19 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v986` · Último commit: `3110a58` · Backend Apps Script activo: versión **330**
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -19,10 +19,11 @@
 |---|---|---|
 | UI/UX (plan 2026-12-15) | ✅ Completado (Fases 0–5) | Nada. Backlog B3/B4 aparte. |
 | Publicaciones (P0–P7 / Fase A) | ✅ Cerrada y desplegada (2026-12-17) | Solo el cierre formal de P6 (Fase B). |
+| Publicaciones · «Generar datos» | ✅ Modal para elegir ficha o descripción extra (v986, backend 330) | Nada. |
 | Web pública (`main`) — Historias | ✅ Desplegada en `main` (`bf9acaf`) | 🔴 Confirmación formal del checklist de Fase B y desplegable «Historias» en el menú (fuera de este repo). |
 | Avisos push B1/B2/B5 | ✅ B1/B2; 🟡 B5 | 🔴 Probar «Abrir» en notificación en un Android/Chrome real. |
 | Backlog UI/UX B3/B4 | ✅ B3 desplegado y revisado; B4 retirado | Nada de B3. B4 se retiró por decisión del equipo (avisaba a quien hacía la acción). |
-| Backend Apps Script | ✅ 9 módulos, versión **329** activa (2026-12-19) | Verificar triggers y pulsar «Revisar ahora» de Irun tras la subida. |
+| Backend Apps Script | ✅ 9 módulos, versión **330** activa (2026-12-19) | Verificar triggers y pulsar «Revisar ahora» de Irun tras la subida. |
 | Copias de seguridad | ✅ Un solo ZIP al descargar todo y eliminar con confirmación (v984, backend 329) | Nada. |
 | Backup nocturno y Excel completo | ✅ Trigger diario 00:00 instalado (2026-12-17) | Comprobar que el trigger sigue activo tras la versión 329. |
 | Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Pulsar «Revisar ahora» tras la versión 329. Solo genera informe; no toca animales. |

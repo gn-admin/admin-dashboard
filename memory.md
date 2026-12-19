@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-19 — Publicaciones: «Generar datos» pregunta si usar la ficha o añadir una descripción extra
+
+- **Frontend:** el botón «Generar datos» de la publicación de animal abre `web-gen-datos-modal` con dos opciones: «Aplicar solo lo que hay en la ficha» (por defecto) o «Añadir una descripción extra» (campo de hasta 600 caracteres, obligatorio si se elige esa opción). Al aceptar llama a `web-generar-descripcion` con `extra` solo si se eligió esa opción. Escape (capturado para no cerrar el formulario de debajo), Cancelar, X y clic fuera cierran sin generar. El error se oculta al escribir. `CACHE_NAME` **v986** (commits `db4b212` y `3110a58`).
+- **Backend:** `webGroqExtra` normaliza y limita el texto extra a 600 caracteres; `webGroqPromptUsuario(animal, extra)` añade el bloque al mismo prompt de la ficha; `webGenerarDescripcionAnimal` acepta `extra` (o `descripcion_extra`). No guarda nada. Apps Script versión **330** activa.
+- **Pruebas:** `tests/web-descripcion-ia.test.js` 8/8 (opciones, validación, límite y modal); pruebas locales del backend en `web-backend.test.js` (prompt con/sin extra y payload a Groq) en verde. `npm test` **2386/2386** antes del ajuste de Escape; pruebas dirigidas 24/24 tras el ajuste; `npm run auditar:local` **117 vistas / 5 roles / 0 avisos**.
+- **Verificado en producción (Playwright, admin, sin generar ni guardar):** el modal abre con «solo ficha» marcado y el foco en la opción; al elegir extra aparece el campo con foco; aceptar vacío muestra el error; escribir lo oculta; Escape, clic fuera y Cancelar cierran solo el modal y el formulario sigue abierto; 0 llamadas a Groq; sin errores de consola. No se llamó a Groq ni se guardó ninguna publicación.
+
 ## 2026-12-19 — Planes actualizados al estado real
 
 - **Documentos actualizados:** `docs/ESTADO_GENERAL.md` (v984, backend 329, commit `ae1c86a`), `.internal-docs/PLAN_UNIFICADO.md`, `.internal-docs/PENDIENTES.md` (§0.0 de estado vigente), `docs/ENTREGA_WEB_MAIN.md` y cabeceras de `PLAN_UX_MODAL_PUBLICACIONES`, `PLAN_EVENTOS_VOLUNTARIADO`, `PLAN_HTML_PUBLICACIONES`, `PLAN_MEDIA_WEB`, `PLAN_CONTRATO_ADOPCION_ONLINE` y `PLAN_MEJORAS_FUTURAS`.
