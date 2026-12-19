@@ -5306,6 +5306,210 @@ const Dashboard = {
     this.darDeBajaAnimal(a.id, 'milanuncios');
   },
 
+  _milanItemAccion(idx) {
+    const inf = this.milanunciosInforme || {};
+    const lista = Array.isArray(inf.coincidencias_acciones) ? inf.coincidencias_acciones : [];
+    return lista[Number(idx)] || null;
+  },
+
+  async milanRellenarDescripcion(idx) {
+    const item = this._milanItemAccion(idx);
+    if (!item) { this.showSnackbar('No se encontró la coincidencia', 'warning'); return; }
+    const a = this.animales.find(x => x && String(x.id) === String(item.ficha_id)) || this._milanAnimalDe(item);
+    if (!a) { this.showSnackbar('El animal no está en la lista cargada del gestor. Recarga e inténtalo de nuevo.', 'warning'); return; }
+    if (!this._milanPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede modificar animales', 'warning'); return; }
+    const nueva = String(item.anuncio_descripcion || '').trim();
+    if (!nueva) { this.showSnackbar('El anuncio no tiene descripción', 'warning'); return; }
+    const actual = String(a.descripcion || '').trim();
+    if (nueva === actual) { this.showSnackbar('La descripción ya coincide', 'info'); return; }
+    const ok = await this._confirm(
+      '¿Rellenar la descripción de «' + (a.nombre || 'este animal') + '» con la del anuncio de Milanuncios?\n\nActual: ' + (actual || '(vacía)') + '\n\nNueva: ' + nueva,
+      'Rellenar descripción',
+      'Aplicar'
+    );
+    if (!ok) return;
+    try { if (typeof this.closeInfoModal === 'function') this.closeInfoModal(); } catch (e) {}
+    try {
+      if (typeof API === 'undefined' || typeof API.updateAnimal !== 'function') throw new Error('API no disponible');
+      const res = await API.updateAnimal(a.id, { descripcion: nueva });
+      const fresh = (res && res.data) ? res.data : null;
+      if (fresh) Object.assign(a, fresh);
+      a.descripcion = nueva;
+      if (typeof this._regLog === 'function') this._regLog('animal-descripcion', 'Descripción de ' + (a.nombre || 'animal') + ' rellenada desde Milanuncios', 'animal', a.id);
+      this.showSnackbar('Descripción actualizada', 'success');
+      await this._milanRefrescarTrasCambio();
+    } catch (err) {
+      this._snackErr(err, 'No se pudo actualizar la descripción: ' + this._errMsg(err));
+    }
+  },
+
+  async milanModificarReferencia(idx) {
+    const item = this._milanItemAccion(idx);
+    if (!item) { this.showSnackbar('No se encontró la coincidencia', 'warning'); return; }
+    const a = this.animales.find(x => x && String(x.id) === String(item.ficha_id)) || this._milanAnimalDe(item);
+    if (!a) { this.showSnackbar('El animal no está en la lista cargada del gestor. Recarga e inténtalo de nuevo.', 'warning'); return; }
+    if (!this._milanPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede modificar animales', 'warning'); return; }
+    const actual = String(a.origen_id || '').trim();
+    const sugerida = String(item.anuncio_id || '').trim();
+    const urlAnuncio = String(item.anuncio_url || '').trim();
+    this.showFormModal('Modificar referencia · ' + (a.nombre || 'Animal'), `
+      <form data-submit="milanGuardarReferencia" data-sarg0="${this._esc(a.id)}" data-sarg1="${this._esc(sugerida)}">
+        <div class="alert-item info" style="margin-bottom:14px"><span>Cambia la referencia de Milanuncios de la ficha para vincularla con el anuncio. Solo se modifica este campo.</span></div>
+        <div class="detail-section" style="margin-bottom:12px">
+          <div class="detail-field"><div class="detail-question">Referencia en el gestor</div><div class="detail-answer">${this._esc(actual) || 'Sin referencia'}</div></div>
+          <div class="detail-field"><div class="detail-question">Referencia del anuncio</div><div class="detail-answer">${sugerida ? this._esc(sugerida) : 'Sin referencia'}</div></div>
+        </div>
+        <div class="form-group">
+          <label for="milan-reasignar-ref">Nueva referencia en el gestor <span aria-hidden="true">*</span></label>
+          <input type="text" id="milan-reasignar-ref" class="form-input" value="${this._esc(sugerida || actual)}" required aria-required="true" placeholder="Ej: ${this._esc(sugerida || '614950766')}" autocomplete="off">
+          <div class="form-hint">${sugerida ? 'El anuncio usa la referencia ' + this._esc(sugerida) + '. Puedes escribirla o usar el botón.' : 'Escribe la referencia correcta de Milanuncios.'}</div>
+          ${sugerida ? `<button type="button" class="btn btn-outline-green btn-sm" style="margin-top:8px" data-action="milanUsarReferenciaAnuncio" data-arg0="${this._esc(sugerida)}">Usar la referencia del anuncio (${this._esc(sugerida)})</button>` : ''}
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar referencia</button>
+        </div>
+      </form>`);
+    if (typeof setTimeout === 'function') {
+      setTimeout(() => {
+        const input = this._el('milan-reasignar-ref');
+        if (input && typeof input.focus === 'function') { try { input.focus(); if (typeof input.select === 'function') input.select(); } catch (e) {} }
+      }, 0);
+    }
+  },
+
+  milanUsarReferenciaAnuncio(ref) {
+    const input = this._el('milan-reasignar-ref');
+    if (!input) return;
+    input.value = String(ref || '');
+    if (typeof input.focus === 'function') { try { input.focus(); } catch (e) {} }
+    if (typeof input.select === 'function') { try { input.select(); } catch (e) {} }
+  },
+
+  async milanGuardarReferencia(e, id) {
+    e.preventDefault();
+    const input = this._el('milan-reasignar-ref');
+    const nueva = String(input?.value || '').trim();
+    if (!nueva) { this.showSnackbar('Escribe la nueva referencia', 'warning'); if (input && typeof input.focus === 'function') input.focus(); return; }
+    if (!id) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    const anterior = String(a.origen_id || '').trim();
+    if (nueva === anterior) { this.showSnackbar('La referencia ya es esa', 'info'); return; }
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    try {
+      if (typeof API === 'undefined' || typeof API.updateAnimal !== 'function') throw new Error('API no disponible');
+      const payload = { origen_id: nueva };
+      // Si la nueva referencia coincide con el anuncio, vincula también la URL.
+      const item = this._milanItemAccionByAnimal(id);
+      if (item && nueva === String(item.anuncio_id || '').trim() && item.anuncio_url) payload.origen_url = item.anuncio_url;
+      if (!a.origen) payload.origen = 'milanuncios';
+      const res = await API.updateAnimal(id, payload);
+      const fresh = (res && res.data) ? res.data : null;
+      if (fresh) Object.assign(a, fresh);
+      a.origen_id = nueva;
+      if (payload.origen_url) a.origen_url = payload.origen_url;
+      if (!a.origen) a.origen = 'milanuncios';
+      try { if (typeof this._regLog === 'function') this._regLog('animal-referencia', 'Referencia de ' + (a.nombre || 'animal') + ': ' + (anterior || 'sin referencia') + ' → ' + nueva, 'animal', id); } catch (errLog) {}
+      try { if (typeof this.closeFormModal === 'function') this.closeFormModal(); } catch (errClose) {}
+      this.showSnackbar('Referencia actualizada', 'success');
+      await this._milanRefrescarTrasCambio();
+    } catch (err) {
+      this._snackErr(err, 'No se pudo guardar la referencia: ' + this._errMsg(err));
+    } finally {
+      finGuardar();
+    }
+  },
+
+  _milanItemAccionByAnimal(id) {
+    const inf = this.milanunciosInforme || {};
+    const lista = Array.isArray(inf.coincidencias_acciones) ? inf.coincidencias_acciones : [];
+    return lista.find(x => x && String(x.ficha_id) === String(id)) || null;
+  },
+
+  async milanActualizarDatos(idx) {
+    const item = this._milanItemAccion(idx);
+    if (!item) { this.showSnackbar('No se encontró la coincidencia', 'warning'); return; }
+    const a = this.animales.find(x => x && String(x.id) === String(item.ficha_id)) || this._milanAnimalDe(item);
+    if (!a) { this.showSnackbar('El animal no está en la lista cargada del gestor. Recarga e inténtalo de nuevo.', 'warning'); return; }
+    if (!this._milanPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede modificar animales', 'warning'); return; }
+    const cambios = {};
+    const diffs = [];
+    if (item.anuncio_especie && a.especie !== item.anuncio_especie && (a.especie || '') !== item.anuncio_especie) {
+      cambios.especie = item.anuncio_especie;
+      diffs.push('Especie: ' + (a.especie || '(vacía)') + ' → ' + item.anuncio_especie);
+    }
+    if (item.anuncio_sexo && a.sexo !== item.anuncio_sexo) {
+      cambios.sexo = item.anuncio_sexo;
+      diffs.push('Sexo: ' + (a.sexo || '(vacío)') + ' → ' + item.anuncio_sexo);
+    }
+    if (item.anuncio_edad && a.edad !== item.anuncio_edad) {
+      cambios.edad = item.anuncio_edad;
+      diffs.push('Edad: ' + (a.edad || '(vacía)') + ' → ' + item.anuncio_edad);
+    }
+    if (item.anuncio_tamano && a.tamano !== item.anuncio_tamano) {
+      cambios.tamano = item.anuncio_tamano;
+      diffs.push('Tamaño: ' + (a.tamano || '(vacío)') + ' → ' + item.anuncio_tamano);
+    }
+    if (!Object.keys(cambios).length) { this.showSnackbar('No hay datos que actualizar', 'info'); return; }
+    const ok = await this._confirm(
+      '¿Actualizar los datos de «' + (a.nombre || 'este animal') + '» con los del anuncio?\n\n' + diffs.join('\n'),
+      'Actualizar datos',
+      'Aplicar'
+    );
+    if (!ok) return;
+    try { if (typeof this.closeInfoModal === 'function') this.closeInfoModal(); } catch (e) {}
+    try {
+      if (typeof API === 'undefined' || typeof API.updateAnimal !== 'function') throw new Error('API no disponible');
+      const res = await API.updateAnimal(a.id, cambios);
+      const fresh = (res && res.data) ? res.data : null;
+      if (fresh) Object.assign(a, fresh);
+      Object.assign(a, cambios);
+      this.showSnackbar('Datos actualizados', 'success');
+      await this._milanRefrescarTrasCambio();
+    } catch (err) {
+      this._snackErr(err, 'No se pudieron actualizar los datos: ' + this._errMsg(err));
+    }
+  },
+
+  async milanDescargarImagenFicha(idx) {
+    const item = this._milanItemAccion(idx);
+    if (!item) { this.showSnackbar('No se encontró la coincidencia', 'warning'); return; }
+    const a = this.animales.find(x => x && String(x.id) === String(item.ficha_id)) || this._milanAnimalDe(item);
+    if (!a) { this.showSnackbar('El animal no está en la lista cargada del gestor. Recarga e inténtalo de nuevo.', 'warning'); return; }
+    if (!this._milanPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede modificar animales', 'warning'); return; }
+    const url = String(item.anuncio_imagen || '').trim();
+    if (!url) { this.showSnackbar('El anuncio no tiene imagen', 'warning'); return; }
+    const ok = await this._confirm(
+      '¿Descargar la imagen del anuncio y asignarla a «' + (a.nombre || 'este animal') + '»?',
+      'Descargar imagen',
+      'Aplicar'
+    );
+    if (!ok) return;
+    try { if (typeof this.closeInfoModal === 'function') this.closeInfoModal(); } catch (e) {}
+    try {
+      if (typeof API === 'undefined' || typeof API.getMilanunciosImagen !== 'function') throw new Error('API no disponible');
+      const res = await API.getMilanunciosImagen(url);
+      const d = res && res.data ? res.data : null;
+      if (!d || !d.base64) throw new Error((res && res.error) || 'Milanuncios no devolvió ninguna imagen');
+      const raw = String(d.base64 || '').replace(/\s+/g, '');
+      if (typeof API.uploadFotoAnimal !== 'function') throw new Error('API no disponible');
+      const up = await API.uploadFotoAnimal(raw, 'animal_' + (a.nombre || 'animal').replace(/\s+/g, '_') + '_' + Date.now() + '.jpg', d.mime || 'image/jpeg', a.id, a.nombre || '');
+      if (!up || !up.data || !up.data.fileId) throw new Error('No se pudo subir la imagen');
+      const foto = 'https://drive.google.com/thumbnail?id=' + up.data.fileId + '&sz=w800';
+      const payload = { foto_drive_id: up.data.fileId, foto_url: up.data.webViewLink || up.data.webContentLink || '', foto: foto };
+      const res2 = await API.updateAnimal(a.id, payload);
+      const fresh = (res2 && res2.data) ? res2.data : null;
+      if (fresh) Object.assign(a, fresh);
+      Object.assign(a, payload);
+      this.showSnackbar('Imagen asignada', 'success');
+      await this._milanRefrescarTrasCambio();
+    } catch (err) {
+      this._snackErr(err, 'No se pudo asignar la imagen: ' + this._errMsg(err));
+    }
+  },
+
   async _milanRefrescarTrasCambio() {
     try {
       if (typeof API !== 'undefined' && typeof API.revisarMilanuncios === 'function') {
@@ -5455,6 +5659,60 @@ const Dashboard = {
     }).join('')}</ul>`;
   },
 
+  _milanListaCoincidenciasAccionesHtml(items) {
+    const origen = Array.isArray(items) ? items : [];
+    if (!origen.length) return `<p class="milan-empty">No hay coincidencias con diferencias.</p>`;
+    const ic = (typeof Icons !== 'undefined' && Icons) ? Icons : {};
+    const accionLabel = (a) => ({ descripcion: 'Rellenar descripción', referencia: 'Modificar referencia', datos: 'Actualizar datos', imagen: 'Descargar imagen' }[a] || a);
+    return `<ul class="milan-cards">${origen.map((it, idx) => {
+      const nombre = it.ficha_nombre || it.anuncio_nombre || 'Sin nombre';
+      const acciones = Array.isArray(it.acciones) ? it.acciones : [];
+      const chips = [
+        it.ficha_origen_id ? `<span class="milan-chip milan-chip--ref">Ficha ref. ${this._esc(String(it.ficha_origen_id))}</span>` : `<span class="milan-chip milan-chip--warn">Ficha sin referencia</span>`,
+        it.anuncio_id ? `<span class="milan-chip milan-chip--ref">Anuncio ${this._esc(String(it.anuncio_id))}</span>` : '',
+        it.emparejado_por === 'nombre' ? `<span class="milan-chip">Emparejado por nombre</span>` : ''
+      ].filter(Boolean).join('');
+      const diffs = [];
+      if (acciones.indexOf('descripcion') !== -1) diffs.push('La descripción del gestor difiere de la del anuncio' + (it.ficha_descripcion ? '' : ' (la ficha no tiene descripción)'));
+      if (acciones.indexOf('referencia') !== -1) diffs.push('La referencia de la ficha no coincide con el anuncio' + (it.emparejado_por === 'nombre' ? ' (emparejado por nombre)' : ''));
+      if (acciones.indexOf('datos') !== -1) diffs.push('Especie o sexo difieren: ficha ' + [it.ficha_tipo, it.ficha_sexo].filter(Boolean).join(' / ') + ' · anuncio ' + [it.anuncio_especie, it.anuncio_sexo].filter(Boolean).join(' / '));
+      if (acciones.indexOf('imagen') !== -1) diffs.push('La ficha no tiene imagen, pero el anuncio sí');
+      const btns = acciones.map(a => {
+        const action = a === 'descripcion' ? 'milanRellenarDescripcion' : a === 'referencia' ? 'milanModificarReferencia' : a === 'datos' ? 'milanActualizarDatos' : 'milanDescargarImagenFicha';
+        return `<button type="button" class="btn btn-outline-green btn-sm" data-action="${action}" data-arg0="${idx}" title="${this._esc(accionLabel(a))}">${ic.edit || ''} ${this._esc(accionLabel(a))}</button>`;
+      }).join('');
+      const accionesHtml = `<div class="milan-card-actions">${btns}${it.anuncio_url ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(it.anuncio_url)}" target="_blank" rel="noopener noreferrer">${ic.externalLink || ''} Ver anuncio</a>` : ''}</div>`;
+      return `<li class="milan-card">
+        <div class="milan-card-media">${this._milanMediaHtml({ imagen: it.anuncio_imagen || it.ficha_imagen }, 'web', nombre)}</div>
+        <div class="milan-card-body">
+          <div class="milan-card-head"><h4 class="milan-card-name">${this._esc(nombre)}</h4></div>
+          <div class="milan-card-chips">${chips}</div>
+          ${diffs.length ? `<ul class="milan-card-diffs">${diffs.map(d => `<li>${this._esc(d)}</li>`).join('')}</ul>` : ''}
+          ${it.anuncio_descripcion ? `<p class="milan-card-desc">${this._esc(String(it.anuncio_descripcion).slice(0, 220))}${String(it.anuncio_descripcion).length > 220 ? '…' : ''}</p>` : ''}
+          ${accionesHtml}
+        </div>
+      </li>`;
+    }).join('')}</ul>`;
+  },
+
+  _milanListaDuplicadosHtml(items) {
+    const origen = Array.isArray(items) ? items : [];
+    if (!origen.length) return '';
+    const ic = (typeof Icons !== 'undefined' && Icons) ? Icons : {};
+    return `<ul class="milan-cards">${origen.map(it => {
+      const nombre = it.nombre || 'Sin nombre';
+      const lista = Array.isArray(it.fichas) ? it.fichas : (Array.isArray(it.anuncios) ? it.anuncios : []);
+      const tipo = it.tipo === 'ficha' ? 'Fichas' : 'Anuncios';
+      return `<li class="milan-card milan-card--aviso">
+        <div class="milan-card-body">
+          <div class="milan-card-head"><h4 class="milan-card-name">${this._esc(nombre)}</h4></div>
+          <p class="milan-card-note">${this._esc(tipo)} con el mismo nombre (${lista.length}). Revísalos antes de modificar referencias o descripciones.</p>
+          ${lista.map(x => `<p class="milan-card-meta">${this._esc(x.id || '')}${x.origen_id ? ' · ref. ' + this._esc(x.origen_id) : ''}${x.url ? ' · ' + this._esc(x.url) : ''}</p>`).join('')}
+        </div>
+      </li>`;
+    }).join('')}</ul>`;
+  },
+
   _milanContenidoHtml(inf, opts) {
     const esPagina = !!(opts && opts.pagina);
     const total = Number(inf.total_actual) || 0;
@@ -5465,6 +5723,8 @@ const Dashboard = {
     const nuevos = nuevosBruto.filter(it => !this._milanAnimalDe(it));
     const bajas = Array.isArray(inf.posibles_bajas) ? inf.posibles_bajas : [];
     const noActivos = Array.isArray(inf.anuncios_no_activos) ? inf.anuncios_no_activos : [];
+    const coincidenciasAcciones = Array.isArray(inf.coincidencias_acciones) ? inf.coincidencias_acciones : [];
+    const duplicados = Array.isArray(inf.posibles_duplicados) ? inf.posibles_duplicados : [];
     const fecha = inf.generado_en || inf.fecha || '—';
     const kpi = (label, value, foot, tono) => `<div class="milan-kpi${tono ? ' is-' + tono : ''}"><span class="milan-kpi-label">${this._esc(label)}</span><span class="milan-kpi-value">${this._esc(String(value))}</span><span class="milan-kpi-foot">${this._esc(foot || '')}</span></div>`;
     const panel = (title, count, content, tono, pOpts) => {
@@ -5494,6 +5754,8 @@ const Dashboard = {
       ${panel('Nuevos casos', nuevos.length, this._milanListaNuevosHtml(nuevosBruto), nuevos.length ? 'warn' : '', { wide: true, sub: 'Anuncios publicados en Milanuncios sin ficha equivalente en el gestor.' })}
       ${panel('Posibles bajas', bajas.length, this._milanListaBajasHtml(bajas), bajas.length ? 'warn' : '', { sub: 'Fichas activas de origen Milanuncios que ya no aparecen en la tienda.' })}
       ${noActivos.length ? panel('Anuncios de fichas no activas', noActivos.length, this._milanListaNoActivosHtml(noActivos), 'warn', { wide: true, sub: 'Anuncios que siguen publicados aunque la ficha ya esté adoptada, de baja o fallecida.' }) : ''}
+      ${coincidenciasAcciones.length ? panel('Coincidencias con acciones sugeridas', coincidenciasAcciones.length, this._milanListaCoincidenciasAccionesHtml(coincidenciasAcciones), 'warn', { wide: true, sub: 'Fichas que ya existen y cuyo anuncio difiere en descripción, referencia, datos o imagen. Cada acción se aplica solo si la pulsas.' }) : ''}
+      ${duplicados.length ? panel('Posibles duplicados', duplicados.length, this._milanListaDuplicadosHtml(duplicados), 'warn', { wide: true, sub: 'Varias fichas o anuncios con el mismo nombre. Revísalos antes de modificar.' }) : ''}
     </div>` : '';
     const notas = `<div class="milan-page-notes"><p class="milan-note">La revisión no crea ni modifica fichas de animales: los botones de abajo solo actúan cuando los pulsas.</p></div>`;
     const sinCruce = !hayCruce ? `<div class="card milan-page-card"><div class="card-body"><p class="milan-note">${inf.gestor_disponible === false ? 'No se ha podido leer el listado de animales del gestor para cruzarlo con Milanuncios.' : 'Pulsa «Revisar ahora» para cruzar Milanuncios con el gestor.'}</p></div></div>` : '';

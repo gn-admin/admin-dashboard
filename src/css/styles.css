@@ -21153,6 +21153,7 @@ html[data-theme="dark"] .web-tab.active .web-tab-count { background: #14301f; co
 .milan-gallery-item { display: block; width: 42px; height: 42px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-color); background: var(--surface-muted); }
 .milan-gallery-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .milan-card-note { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--gray-600); overflow-wrap: anywhere; }
+.milan-card-diffs { margin: 8px 0 0; padding-left: 18px; font-size: .8rem; line-height: 1.45; color: var(--gray-600); }
 .milan-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .milan-card-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; }
 .milan-card-actions .btn svg { width: 15px; height: 15px; flex: 0 0 auto; }
