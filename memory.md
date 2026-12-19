@@ -4,6 +4,29 @@
 > Última actualización: 2026-12-19. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-19 — Visor público: buscador de Historias simplificado con fechas
+
+- **Buscador:** la barra de filtros se recompone con flex (búsqueda ancha + campos + botones en la misma fila en escritorio; apilada y a ancho completo en móvil), sin que los botones caigan a una segunda fila.
+- **Historial:** en Recuerdos/Historias solo quedan **Buscar**, **Categoría**, **Desde** y **Hasta**; se quitan Especie, Orden y Agenda. En Eventos se quita Especie; en Animales/Grupos se quita Agenda.
+- **Fechas:** el filtro Desde/Hasta recorta Historias por día de publicación (incluido) sobre todas las páginas del listado y vuelve a paginar en el visor.
+- **Archivos:** `src/js/publico.js`, `src/css/publico.css`, `src/sw.js` (`CACHE_NAME` **v991**) y tests (`tests/publico.test.js` y expectativas de caché).
+- **Comprobado:** pruebas dirigidas **190/190** en verde; vista previa de Recuerdos con datos reales a 1440 y 390 px, sin desbordes. Sin commit ni despliegue; no se tocó el proyecto externo `main`.
+
+## 2026-12-19 — Visor público: estilo de prensa alineado con gruponebak.net
+
+- **Estilo:** las notas de prensa (`categoria = Prensa`) estrenan portada inmersiva con la imagen de fondo, degradado oscuro, texto blanco y botones claros, como en gruponebak.net. El cuerpo de lectura gana aire y tamaño; la etiqueta de prensa usa el acento morado de la web (`#f1ecfb` / `#5b3a91`).
+- **Textos:** enlace «Volver a prensa», título de sección «La historia», CTA de tarjeta «Ver noticia →» y sin insignia «Publicado» en la portada.
+- **Archivos:** `src/js/publico.js` (`_esPrensa`, clases `pub-card--prensa` y `pub-detalle--prensa`) y `src/css/publico.css`; `CACHE_NAME` **v990** y tests actualizados.
+- **Comprobado:** pruebas dirigidas **188/188** en verde; vista previa local de la nota de El Diario Vasco a 1440 y 390 px, sin desbordes. No se tocó el proyecto externo `main` ni se desplegó la web.
+
+## 2026-12-19 — Informe Milanuncios (nuevos casos y posibles bajas)
+
+- **Herramienta:** nueva página `#milanuncios` (y tarjeta en Herramientas) visible para admin/coordinador, con la misma idea que el Informe del Ayuntamiento de Irún: descarga la tienda profesional de Grupo Nebak en Milanuncios, cruza los anuncios con las fichas del gestor y muestra **nuevos casos**, **posibles bajas** y **anuncios de fichas no activas**, con botones «Crear ficha» y «Dar de baja».
+- **Backend:** nuevo módulo `apps-script/Milanuncios.gs`; endpoints `milanuncios-informe`, `milanuncios-revisar` y `milanuncios-imagen`; restringidos a admin/coordinador en `SyncComun.gs`. El HTML de Milanuncios bloqueaba a Apps Script (HTTP 403 de Imperva), así que la descarga usa la API pública de la tienda (`https://stores.gw.milanuncios.com/v3/stores/128461/ads`), que devuelve anuncios, descripciones y fotos en JSON. Sin trigger diario: el informe se genera al pulsar «Revisar ahora».
+- **Frontend:** `milanuncios` en navegación, página, modales reutilizables y precarga de alta/baja; `CACHE_NAME` **v989**.
+- **Despliegue:** Apps Script versión **338** activa (la 336 fue la de diagnóstico, ya retirada; `DebugMilan` eliminado del proyecto). Informe real generado en producción: **11 anuncios**, **0 nuevos casos**, **3 posibles bajas** (Gatitos en adopción, Almo y Max), **12 fichas Milanuncios activas** de 14 totales, **11 coincidencias** (2 por nombre); guardado en `MILANUNCIOS_INFORME`/`MILANUNCIOS_SNAPSHOT`. Se corrigió que fichas de otras procedencias con `origen_id` numérico (Ayuntamiento/Adopta y Dales) contaran como Milanuncios.
+- **Pruebas:** `tests/milanuncios.test.js` (9) y `tests/milanuncios-ui.test.js` (10) en verde; `tests/backups-panel.test.js`, `tests/push-panel.test.js` y `tests/diseno.test.js` actualizados/comprobados. No se verificó la UI en navegador ni se desplegó la web admin (cambios locales sin commit).
+
 ## 2026-12-19 — Gestor web: pestañas Animales/Eventos/Recuerdos/Prensa/Finales felices y tipo de animal
 
 - **Pestañas:** el gestor Web/Contenido separa **Recuerdos** y **Prensa** en pestañas propias (Prensa agrupa los recuerdos con categoría `Prensa`) y mantiene **Animales**, **Eventos** y **Finales felices**. Cada pestaña tiene su botón de alta, contador, estado vacío y búsqueda; el formulario de Prensa abre con la categoría `Prensa` preseleccionada y avisa de que cambiarla mueve la publicación a la otra pestaña.

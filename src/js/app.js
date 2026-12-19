@@ -128,7 +128,7 @@ const App = {
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
     if (GRUPOS_MAS.some(g => p.startsWith(g))) return 'mas';
-    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web', 'push', 'actividad', 'herramientas', 'irun', 'backups'];
+    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web', 'push', 'actividad', 'herramientas', 'irun', 'milanuncios', 'backups'];
     return mas.includes(p) ? 'mas' : '';
   },
 
@@ -207,7 +207,7 @@ const App = {
       const masParent = p => {
         const s = String(p || '');
         if (s.startsWith('apadrinamientos') || s.startsWith('socios')) return 'herramientas';
-        if (['herramientas', 'blacklist', 'reportes', 'push', 'donaciones', 'almacen', 'irun', 'backups', 'actividad'].includes(s)) return 'herramientas';
+        if (['herramientas', 'blacklist', 'reportes', 'push', 'donaciones', 'almacen', 'irun', 'milanuncios', 'backups', 'actividad'].includes(s)) return 'herramientas';
         return GRUPOS_MAS.find(g => s.startsWith(g)) || s;
       };
       const masPage = masParent(page);
@@ -257,6 +257,7 @@ const App = {
         push: 'Avisos push',
         herramientas: 'Herramientas',
         irun: 'Informe Ayuntamiento Irun',
+        milanuncios: 'Informe Milanuncios',
         backups: 'Copias de seguridad',
         web: 'Web / Contenido público'
       };

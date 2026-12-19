@@ -346,6 +346,11 @@ const API = {
   async revisarIrunAdopciones() { return this._post('irun-adopciones-revisar', {}, { sinCarga: true }); },
   async getIrunImagen(url) { return this._post('irun-adopciones-imagen', { url: String(url || '') }, { sinCarga: true }); },
 
+  // Informe Milanuncios: anuncios de la tienda frente al gestor.
+  async getMilanunciosInforme() { return this._get('milanuncios-informe'); },
+  async revisarMilanuncios() { return this._post('milanuncios-revisar', {}, { sinCarga: true }); },
+  async getMilanunciosImagen(url) { return this._post('milanuncios-imagen', { url: String(url || '') }, { sinCarga: true }); },
+
   // Animales (CRUD)
   async getAnimales(since) {
     const v = (since !== undefined && since !== null && since !== '')

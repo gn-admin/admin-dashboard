@@ -51,7 +51,7 @@ const _FichaConfig = (typeof FichaConfig !== 'undefined' && FichaConfig)
     : null);
 
 const Publico = {
-  params: { type: SECCION_POR_DEFECTO.tipo, category: '', species: '', q: '', desde: '', sort: '', page: 1, pageSize: 12 },
+  params: { type: SECCION_POR_DEFECTO.tipo, category: '', species: '', q: '', desde: '', sort: '', fecha_desde: '', fecha_hasta: '', page: 1, pageSize: 12 },
   filtros: { type: [], category: [], status: [], species: [] },
   items: [],
   paginacion: null,
@@ -287,7 +287,7 @@ const Publico = {
       // Al cambiar de sección se limpian los filtros de la anterior: la galería
       // de finales felices no tiene barra de filtros y no debe heredar filtros
       // ocultos (por ejemplo, una categoría que esos registros no tienen).
-      this.params = { type: r.tipo, category: '', species: '', q: '', desde: '', sort: '', page: 1, pageSize: 12 };
+      this.params = { type: r.tipo, category: '', species: '', q: '', desde: '', sort: '', fecha_desde: '', fecha_hasta: '', page: 1, pageSize: 12 };
     }
     this.cargarLista();
   },
@@ -303,8 +303,11 @@ const Publico = {
       const form = e.target.closest('[data-pub-search]');
       if (!form) return;
       e.preventDefault();
-      const input = form.querySelector('input');
-      this.params.q = input ? input.value.trim() : '';
+      form.querySelectorAll('input[name]').forEach(campo => {
+        if (Object.prototype.hasOwnProperty.call(this.params, campo.name)) {
+          this.params[campo.name] = String(campo.value || '').trim();
+        }
+      });
       this.params.page = 1;
       this.cargarLista();
     });
@@ -336,7 +339,7 @@ const Publico = {
       const limpiar = e.target.closest('[data-pub-limpiar]');
       if (limpiar) {
         // «Limpiar» vacía los filtros, no cambia de sección.
-        this.params = { type: this.params.type, category: '', species: '', q: '', desde: '', sort: '', page: 1, pageSize: 12 };
+        this.params = { type: this.params.type, category: '', species: '', q: '', desde: '', sort: '', fecha_desde: '', fecha_hasta: '', page: 1, pageSize: 12 };
         this.cargarLista();
       }
     });
@@ -502,9 +505,26 @@ const Publico = {
     Object.keys(this.params).forEach(k => {
       const v = this.params[k];
       if (k === 'type' && v === 'favorito') return; // sección local, no se pide
+      // Las fechas de Historias se aplican en el visor sobre la lista completa.
+      if (k === 'fecha_desde' || k === 'fecha_hasta') return;
       if (v !== '' && v !== null && v !== undefined) params[k] = v;
     });
     return params;
+  },
+
+  /** Recorta Historias por día de publicación (`YYYY-MM-DD`, incluido). */
+  _filtrarRecuerdosPorFecha(items) {
+    const valida = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+    const desde = valida(this.params.fecha_desde);
+    const hasta = valida(this.params.fecha_hasta);
+    if (!desde && !hasta) return items || [];
+    return (items || []).filter(p => {
+      const dia = String((p && p.publishedAt) || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return false;
+      if (desde && dia < desde) return false;
+      if (hasta && dia > hasta) return false;
+      return true;
+    });
   },
 
   async cargarLista() {
@@ -520,6 +540,34 @@ const Publico = {
     }
     cont.innerHTML = `<div class="pub-estado" role="status"><span class="pub-spinner" aria-hidden="true"></span><p>Cargando publicaciones...</p></div>`;
     try {
+      const esRecuerdo = this.params.type === 'recuerdo';
+      if (esRecuerdo && (this.params.fecha_desde || this.params.fecha_hasta)) {
+        // Para filtrar por fecha sin perder páginas, se piden todas las Historias
+        // que cumplen búsqueda/categoría y se pagina en el visor.
+        const base = this.parametrosCanal();
+        delete base.page;
+        delete base.pageSize;
+        let pagina = 1, totalPaginas = 1, todas = [];
+        do {
+          const resP = await this.peticion(Object.assign({}, base, { page: pagina, pageSize: 50 }));
+          if (req !== this._req) return;
+          if (!resP || resP.status === 'error' || resP.status === 'warning') {
+            const partes = resP ? [resP.error, resP.detail, resP.code ? '[' + resP.code + ']' : ''].filter(Boolean) : [];
+            throw new Error(partes.join(' · ') || 'No se pudieron cargar las publicaciones.');
+          }
+          this.filtros = resP.filters || this.filtros;
+          todas = todas.concat(resP.data || []);
+          totalPaginas = (resP.pagination && resP.pagination.totalPages) || 1;
+          pagina++;
+        } while (pagina <= totalPaginas && pagina <= 10);
+        const filtradas = this._filtrarRecuerdosPorFecha(todas);
+        const porPagina = 12;
+        const pagActual = Math.max(1, parseInt(this.params.page, 10) || 1);
+        this.items = filtradas.slice((pagActual - 1) * porPagina, pagActual * porPagina);
+        this.paginacion = { page: pagActual, pageSize: porPagina, total: filtradas.length, totalPages: Math.ceil(filtradas.length / porPagina) };
+        this.renderLista();
+        return;
+      }
       const res = await this.peticion(this.parametrosCanal());
       if (req !== this._req) return;
       if (!res || res.status === 'error' || res.status === 'warning') {
@@ -619,9 +667,62 @@ const Publico = {
     const seccion = this.seccionActiva();
     const esFavoritos = this.params.type === 'favorito';
     const esFinales = this.params.type === 'final_feliz';
+    const esRecuerdo = this.params.type === 'recuerdo';
+    const esEvento = this.params.type === 'evento';
     const opciones = (lista, actual) => (lista || []).map(v => `<option value="${this.esc(v)}" ${actual === v ? 'selected' : ''}>${this.esc(this._etiquetaFiltro(v))}</option>`).join('');
 
-    const hayFiltros = !!(this.params.q || this.params.category || this.params.species || this.params.desde);
+    const hayFiltros = !!(this.params.q || this.params.category || this.params.species || this.params.desde || this.params.fecha_desde || this.params.fecha_hasta);
+    const campos = [
+      `<div class="pub-field pub-field--buscar">
+          <label for="pub-q">Buscar</label>
+          <input id="pub-q" type="search" name="q" value="${this.esc(this.params.q)}" placeholder="Título, texto, etiqueta...">
+        </div>`,
+      `<div class="pub-field">
+          <label for="pub-category">Categoría</label>
+          <select id="pub-category" name="category" data-pub-filtro="category">
+            <option value="">Todas</option>
+            ${opciones(this.filtros.category, this.params.category)}
+          </select>
+        </div>`
+    ];
+    if (!esRecuerdo && !esEvento) {
+      campos.push(`<div class="pub-field">
+          <label for="pub-species">Especie</label>
+          <select id="pub-species" data-pub-filtro="species">
+            <option value="">Todas</option>
+            ${opciones(this.filtros.species, this.params.species)}
+          </select>
+        </div>`);
+    }
+    if (!esRecuerdo) {
+      campos.push(`<div class="pub-field">
+          <label for="pub-orden">Orden</label>
+          <select id="pub-orden" data-pub-filtro="sort">
+            <option value="" ${this.params.sort === '' ? 'selected' : ''}>Más recientes</option>
+            <option value="orden" ${this.params.sort === 'orden' ? 'selected' : ''}>Orden del panel</option>
+            <option value="startDate" ${this.params.sort === 'startDate' ? 'selected' : ''}>Fecha del evento</option>
+          </select>
+        </div>`);
+    }
+    if (esEvento) {
+      campos.push(`<div class="pub-field">
+          <label for="pub-agenda">Agenda</label>
+          <select id="pub-agenda" data-pub-filtro="desde">
+            <option value="" ${this.params.desde === '' ? 'selected' : ''}>Todas las fechas</option>
+            <option value="hoy" ${this.params.desde === 'hoy' ? 'selected' : ''}>Ocultar ya celebrados</option>
+          </select>
+        </div>`);
+    }
+    if (esRecuerdo) {
+      campos.push(`<div class="pub-field">
+          <label for="pub-desde">Desde</label>
+          <input id="pub-desde" type="date" name="fecha_desde" data-pub-filtro="fecha_desde" value="${this.esc(this.params.fecha_desde)}">
+        </div>`);
+      campos.push(`<div class="pub-field">
+          <label for="pub-hasta">Hasta</label>
+          <input id="pub-hasta" type="date" name="fecha_hasta" data-pub-filtro="fecha_hasta" value="${this.esc(this.params.fecha_hasta)}">
+        </div>`);
+    }
     const vacio = esFavoritos
       ? `<div class="pub-error"><h1>Todavía no has guardado nada</h1><p>Abre la ficha de un animal o de un evento y pulsa «Me gusta»: se queda guardada en este navegador.</p></div>`
       : `<div class="pub-error"><h1>${hayFiltros ? 'Sin resultados' : 'Todavía no hay ' + this.esc(seccion.etiqueta.toLowerCase())}</h1><p>${hayFiltros ? 'No hay contenido que coincida con estos filtros. Prueba a limpiarlos.' : 'Cuando se publique contenido de este tipo aparecerá aquí.'}</p></div>`;
@@ -637,39 +738,7 @@ const Publico = {
       </section>
       ${this._tabs()}
       ${(esFavoritos || esFinales) ? '' : `<form class="pub-toolbar" data-pub-search role="search">
-        <div class="pub-field" style="flex:2 1 240px">
-          <label for="pub-q">Buscar</label>
-          <input id="pub-q" type="search" name="q" value="${this.esc(this.params.q)}" placeholder="Título, texto, etiqueta...">
-        </div>
-        <div class="pub-field">
-          <label for="pub-category">Categoría</label>
-          <select id="pub-category" data-pub-filtro="category">
-            <option value="">Todas</option>
-            ${opciones(this.filtros.category, this.params.category)}
-          </select>
-        </div>
-        <div class="pub-field">
-          <label for="pub-species">Especie</label>
-          <select id="pub-species" data-pub-filtro="species">
-            <option value="">Todas</option>
-            ${opciones(this.filtros.species, this.params.species)}
-          </select>
-        </div>
-        <div class="pub-field">
-          <label for="pub-orden">Orden</label>
-          <select id="pub-orden" data-pub-filtro="sort">
-            <option value="" ${this.params.sort === '' ? 'selected' : ''}>Más recientes</option>
-            <option value="orden" ${this.params.sort === 'orden' ? 'selected' : ''}>Orden del panel</option>
-            <option value="startDate" ${this.params.sort === 'startDate' ? 'selected' : ''}>Fecha del evento</option>
-          </select>
-        </div>
-        <div class="pub-field">
-          <label for="pub-agenda">Agenda</label>
-          <select id="pub-agenda" data-pub-filtro="desde">
-            <option value="" ${this.params.desde === '' ? 'selected' : ''}>Todas las fechas</option>
-            <option value="hoy" ${this.params.desde === 'hoy' ? 'selected' : ''}>Ocultar ya celebrados</option>
-          </select>
-        </div>
+        ${campos.join('')}
         <div class="pub-toolbar-actions">
           <button type="submit" class="pub-btn">Buscar</button>
           <button type="button" class="pub-btn pub-btn--ghost" data-pub-limpiar>Limpiar</button>
@@ -684,6 +753,12 @@ const Publico = {
       </nav>` : ''}`;
 
     this.aplicarSeo(null);
+  },
+
+  /** Una publicación es nota de prensa si su categoría es Prensa. */
+  _esPrensa(p) {
+    const cat = String((p && p.category) || '').trim().toLowerCase();
+    try { return cat.normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'prensa'; } catch (e) { return cat === 'prensa'; }
   },
 
   _etiquetaFiltro(valor) {
@@ -816,14 +891,17 @@ const Publico = {
     const celebrado = (evento && evento.pasado)
       ? `<span class="pub-tag pub-tag--pasado">Ya celebrado</span>`
       : '';
-    const tarjeta = `<a class="pub-card" href="#/publicacion/${encodeURIComponent(p.slug || '')}">
+    const esPrensa = this._esPrensa(p);
+    const claseCard = 'pub-card' + (esPrensa ? ' pub-card--prensa' : '');
+    const claseTag = 'pub-tag' + (esPrensa ? ' pub-tag--prensa' : '');
+    const tarjeta = `<a class="${claseCard}" href="#/publicacion/${encodeURIComponent(p.slug || '')}">
       <div class="pub-card-media${img ? '' : ' pub-card-media--vacia'}">${img ? `<img src="${this.esc(img)}" alt="${this.esc(alt)}" loading="lazy"${pos ? ` style="object-position:${this.esc(pos)}"` : ''}>` : '<span>Sin imagen</span>'}</div>
       <div class="pub-card-body">
-        ${urgente}${celebrado}${p.category ? `<span class="pub-tag">${this.esc(p.category)}</span>` : ''}
+        ${urgente}${celebrado}${p.category ? `<span class="${claseTag}">${this.esc(p.category)}</span>` : ''}
         ${meta ? `<p class="pub-card-meta">${this.esc(meta)}</p>` : ''}
         <h2>${this.esc(p.title)}</h2>
         ${p.excerpt ? `<p class="pub-card-excerpt">${this.esc(p.excerpt)}</p>` : ''}
-        <span class="pub-card-link">${p.type === 'recuerdo' || p.type === 'historia' ? 'Leer recuerdo →' : 'Ver ficha →'}</span>
+        <span class="pub-card-link">${p.type === 'recuerdo' || p.type === 'historia' ? (esPrensa ? 'Ver noticia →' : 'Leer recuerdo →') : 'Ver ficha →'}</span>
       </div>
     </a>`;
     if (!opciones || !opciones.quitar) return tarjeta;
@@ -905,6 +983,8 @@ const Publico = {
   htmlDetalle(p) {
     p = p || {};
     if (p.type === 'historia') p = Object.assign({}, p, { type: 'recuerdo' });
+    const esPrensa = this._esPrensa(p);
+    const textoVolver = esPrensa ? 'Volver a prensa' : 'Ver todas las publicaciones';
     // La vuelta lleva a la sección de la ficha, no siempre a Animales.
     const seccionPub = SECCIONES.filter((s) => s.tipo === p.type)[0] || SECCION_POR_DEFECTO;
     const enlaceLista = '#/' + seccionPub.slug;
@@ -929,7 +1009,7 @@ const Publico = {
     const img = this.urlSegura((p.coverImage && p.coverImage.src) || p.image);
     const alt = (p.coverImage && p.coverImage.alt) || p.title || '';
     const imgPos = this._focoPortada(p);
-    const estado = p.status ? `<span class="pub-tag pub-tag--estado">${this.esc(this.estadoTexto(p.status))}</span>` : '';
+    const estado = (p.status && !esPrensa) ? `<span class="pub-tag pub-tag--estado">${this.esc(this.estadoTexto(p.status))}</span>` : '';
     const urgente = p.urgent ? `<span class="pub-tag pub-tag--urgente">Urgente</span>` : '';
     const ctaObj = (ctaFuente && this.urlSegura(ctaFuente.url)) ? ctaFuente : null;
     const ctaUrl = ctaObj ? this.urlSegura(ctaObj.url) : '';
@@ -988,7 +1068,7 @@ const Publico = {
       ? `<button type="button" class="pub-btn pub-btn--ghost pub-fav-btn" data-favorito data-ficha="${this.esc(JSON.stringify(this._favoritoItem(p)))}" aria-pressed="${guardado ? 'true' : 'false'}" data-texto-normal="♡ Me gusta" data-texto-activo="♥ Guardado">${guardado ? '♥ Guardado' : '♡ Me gusta'}</button>`
       : '';
     const acciones = (cta || compartir || favorito)
-      ? `<div class="pub-acciones">${cta}${compartir}${favorito}<a class="pub-btn pub-btn--ghost" href="${enlaceLista}">Ver todas las publicaciones</a></div>`
+      ? `<div class="pub-acciones">${cta}${compartir}${favorito}<a class="pub-btn pub-btn--ghost" href="${enlaceLista}">${textoVolver}</a></div>`
       : '';
     const metaLinea = [
       urgente,
@@ -1002,7 +1082,7 @@ const Publico = {
       datos: hechos ? `<section class="pub-section" aria-label="Datos destacados"><div class="pub-section-head"><h2>Datos destacados</h2></div><div class="pub-facts-grid">${hechos}</div></section>` : '',
       etiquetas: etiquetas ? `<div class="pub-etiquetas">${etiquetas}</div>` : '',
       contenido: (b.contenido && p.contentHtml) ? `<section class="pub-section">
-          <div class="pub-section-head"><h2>Sobre este caso</h2></div>
+          <div class="pub-section-head"><h2>${esPrensa ? 'La historia' : 'Sobre este caso'}</h2></div>
           ${p.css ? `<style>${p.css}</style>` : ''}
           <div class="pub-body pub-html ${this.esc(cssScope)}">${p.contentHtml}</div>
         </section>` : '',
@@ -1022,12 +1102,12 @@ const Publico = {
     if (p.event && !eventoPintado) cuerpo.push(this._bloqueEvento(p.event, p.title));
 
     const ctaFinal = cta
-      ? `<div class="pub-cta pub-cta--final">${cta}<a class="pub-btn pub-btn--ghost" href="${enlaceLista}">Ver todas las publicaciones</a></div>`
+      ? `<div class="pub-cta pub-cta--final">${cta}<a class="pub-btn pub-btn--ghost" href="${enlaceLista}">${textoVolver}</a></div>`
       : '';
 
     return `
-      <a class="pub-back" href="${enlaceLista}">← Todas las publicaciones</a>
-      <article class="pub-detalle pub-detalle--${this.esc(plantilla)}">
+      <a class="pub-back" href="${enlaceLista}">← ${esPrensa ? 'Volver a prensa' : 'Todas las publicaciones'}</a>
+      <article class="pub-detalle pub-detalle--${this.esc(plantilla)}${esPrensa ? ' pub-detalle--prensa' : ''}">
         <header class="pub-ficha-hero">
           <div class="pub-ficha-copy">
             <p class="pub-eyebrow">${this.esc(p.category || 'Ficha')}</p>

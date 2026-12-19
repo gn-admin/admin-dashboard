@@ -57,6 +57,30 @@ describe('Visor público · secciones y tarjetas', () => {
     assert.doesNotMatch(html, /pub-evento/);
   });
 
+  it('una nota de prensa usa el estilo editorial de prensa', () => {
+    const html = Publico.htmlDetalle({
+      type: 'recuerdo', category: 'Prensa', slug: 'nota-prensa', title: 'Nota de prensa',
+      excerpt: 'Resumen de la nota.', contentHtml: '<p>Texto de la nota.</p>',
+      coverImage: { src: 'https://x/nota.jpg' }, publishedAt: '2026-12-18T12:00:00Z',
+      cta: { label: 'Leer noticia', url: 'https://x/noticia' }, tags: ['prensa']
+    });
+    assert.match(html, /pub-detalle--prensa/);
+    assert.match(html, /← Volver a prensa/);
+    assert.match(html, /<h2>La historia<\/h2>/);
+    assert.doesNotMatch(html, /Sobre este caso/);
+  });
+
+  it('la tarjeta de prensa usa el acento de prensa y «Ver noticia»', () => {
+    const html = Publico._card({
+      type: 'recuerdo', category: 'Prensa', slug: 'nota-prensa', title: 'Nota de prensa',
+      coverImage: { src: 'https://x/nota.jpg' }
+    });
+    assert.match(html, /pub-card--prensa/);
+    assert.match(html, /pub-tag--prensa/);
+    assert.match(html, /Ver noticia →/);
+    assert.doesNotMatch(html, /Leer recuerdo/);
+  });
+
   it('cambiar de sección limpia los filtros heredados', () => {
     const prevLocation = globalThis.location;
     const prevParams = Publico.params;
