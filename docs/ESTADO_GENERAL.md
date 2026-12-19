@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-18 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v972` · Último commit UI: `c169dec` · Commit de la Fase A: `59c48a4`
+> Última actualización: 2026-12-19 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v984` · Último commit: `ae1c86a` · Backend Apps Script activo: versión **329**
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -11,21 +11,50 @@
 - 🟡 Hecho en local o parcialmente hecho
 - ⏳ Pendiente
 - ⚠️ Requiere acción manual, decisión o ventana controlada
+- 🔴 Imprescindible para cerrar o usar lo ya desplegado
 
 ## Resumen ejecutivo
 
 | Área | Estado | Qué falta |
 |---|---|---|
-| UI/UX (plan 2026-12-15) | ✅ Completado (Fases 0–5) | Nada del plan UI/UX; solo backlog B3/B4 aparte. |
-| Publicaciones (P0–P7 / Fase A) | ✅ Cerrada y desplegada (2026-12-17) | Solo queda el cierre formal de P6 (Fase B). |
-| Web pública (`main`) — Historias | ✅ Desplegada en `main` (`bf9acaf`) | El menú superior sigue con «Historias» sin desplegable; falta la confirmación formal del checklist de Fase B. |
-| Backlog avisos push B1/B2/B5 | 🟡 Hecho/desplegado | Verificación manual de B5 en Android/Chrome real. |
-| Backlog UI/UX B3/B4 | 🟡 B3 desplegado; avisos B4 retirados | B3 búsqueda global/atajos desplegada en `d5a397e`; falta revisión visual. Los avisos push B4 (cupo, evento cerrado, aprobación/rechazo de voluntariado) se retiraron el 18/12/2026 (ver §3). |
-| Backend Apps Script (`backend local`) | 🟡 Consolidado en 9 módulos y subido (2026-12-18) | Pendiente subir `backend local`, `backend local` y `backend local` restaurados y crear versión nueva del Web App. Verificar triggers, backup y «Revisar ahora» de Irun si no se ha hecho tras la subida. |
-| Backup nocturno y Excel completo | ✅ Trigger instalado (2026-12-17) | `backend local` (antes `backend local`) con trigger diario 00:00 `crearBackupNocturno` instalado; botones «Excel completo» desplegados en `d5a397e`. |
-| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Backend en `backend local` subido; informe con imágenes y cruce de todos los estados; limpieza de filas duplicadas de Sasha hecha. Pulsar «Revisar ahora» si no se ha hecho tras la subida. Solo informe: no crea ni da de baja animales. |
+| UI/UX (plan 2026-12-15) | ✅ Completado (Fases 0–5) | Nada. Backlog B3/B4 aparte. |
+| Publicaciones (P0–P7 / Fase A) | ✅ Cerrada y desplegada (2026-12-17) | Solo el cierre formal de P6 (Fase B). |
+| Web pública (`main`) — Historias | ✅ Desplegada en `main` (`bf9acaf`) | 🔴 Confirmación formal del checklist de Fase B y desplegable «Historias» en el menú (fuera de este repo). |
+| Avisos push B1/B2/B5 | ✅ B1/B2; 🟡 B5 | 🔴 Probar «Abrir» en notificación en un Android/Chrome real. |
+| Backlog UI/UX B3/B4 | ✅ B3 desplegado y revisado; B4 retirado | Nada de B3. B4 se retiró por decisión del equipo (avisaba a quien hacía la acción). |
+| Backend Apps Script | ✅ 9 módulos, versión **329** activa (2026-12-19) | Verificar triggers y pulsar «Revisar ahora» de Irun tras la subida. |
+| Copias de seguridad | ✅ Un solo ZIP al descargar todo y eliminar con confirmación (v984, backend 329) | Nada. |
+| Backup nocturno y Excel completo | ✅ Trigger diario 00:00 instalado (2026-12-17) | Comprobar que el trigger sigue activo tras la versión 329. |
+| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Pulsar «Revisar ahora» tras la versión 329. Solo genera informe; no toca animales. |
+| Planes internos (`.internal-docs/PLAN_*.md`) | 🟡 Núcleos desplegados | Solo verificaciones y mejoras no bloqueantes (ver tabla inferior). |
 
-## Fases de ejecución (lo que falta)
+## Imprescindibles (lo que sí hay que cerrar)
+
+Ningún plan de código bloquea el uso actual del panel. Lo imprescindible es cerrar estas verificaciones o entregas:
+
+1. 🔴 **Fase B / P6 — cierre formal en `main`:** confirmar el checklist de [`docs/ENTREGA_WEB_MAIN.md`](ENTREGA_WEB_MAIN.md) y añadir el desplegable «Historias» al menú. Motivo: `main` es un proyecto externo y no se puede tocar desde este repo; depende de su responsable.
+2. 🔴 **Fase C / B5 — botón «Abrir» en notificación push:** probar en un Android/Chrome real con suscripción activa. Motivo: hace falta un móvil físico; no se puede comprobar desde este entorno.
+3. 🔴 **Firma online de contrato:** probar una firma con token válido de principio a fin. Motivo: requiere autorización para crear un contrato y enviar el correo; no se han tocado datos reales. Sin esta prueba, el flujo solo está validado con API simulada y con un token inválido.
+4. 🔴 **QR con cámara real:** probar el escáner con la cámara de un móvil real antes de usarlo en un evento. Motivo: la automatización del navegador no tiene permiso de cámara; el flujo equivalente se validó con entrada manual del código.
+
+Verificaciones operativas recomendadas (no bloquean el código):
+
+- Comprobar los activadores de Apps Script y pulsar «Revisar ahora» de Irun tras subir la versión 329. La API de Apps Script no lista los activadores y «Revisar ahora» regenera el informe guardado.
+- Gate P0 de contrato: el informe de columnas ya existe (`P0-14` resuelto). `P0-07` («Caso externo») queda como PASS condicionado por decisión del equipo hasta que exista el dominio propio de `main`.
+
+## No imprescindibles (mejoras o decisiones abiertas)
+
+- E2E con guardado real de HTML completo y comprobación de la ficha pública: el núcleo, el saneado y la vista previa están desplegados. Motivo: exige crear y limpiar una publicación de prueba en producción.
+- Metadatos de recorte en media (`source`, `sourceUrl`, `crop`), cola de subida y vídeos de 30 MB: el gestor visual de tarjetas, el recorte y los vídeos por enlace o archivo (15 MB) ya funcionan. Motivo: mejora no priorizada.
+- Inscripción con plazas por bloque en eventos (`sessions[].capacity` ligado a la inscripción): las sesiones y la asistencia por sesión ya funcionan. Motivo: no se ha pedido.
+- Contrato de acogida por correo: el panel lo imprime/descarga y el backend lo rechaza con un aviso claro. Motivo: faltan modelo, asunto y plantilla; es una decisión pendiente.
+- Prueba con impresora física y numeración de páginas: ahora no se numera (decisión D-C17, opción a). Motivo: la prueba necesita impresora real y la numeración exige cambiar de motor PDF o pie manual.
+- Decisiones abiertas D7 (autor/contacto), H-7 (orden de publicaciones en la UI), H-4 (importar desde ficha/refresco manual) y H-5 (aviso de publicación desactualizada). Motivo: son decisiones de producto de baja prioridad.
+- Plan de seguridad: ~84–85 % estimado, que era el objetivo. Queda configuración externa opcional o periódica: MFA/App Check, dominios y umbrales de reCAPTCHA, rotación del token y registrar pruebas por rol. Motivo: se configura en Firebase/consolas externas o es mantenimiento periódico.
+- Traslado a `main`: dominio propio, Search Console, sitemap en raíz, formularios y reCAPTCHA v2 en la web externa. Motivo: pertenece al proyecto externo; el traslado de dominio está aplazado a propósito.
+- `PLAN_MEJORAS_FUTURAS.md`: ideas como modo oscuro. Motivo: es una lista de ideas y limitaciones, no un plan aprobado.
+
+## Fases de ejecución
 
 Objetivo: cerrar lo pendiente con el menor riesgo, sin tocar datos reales y sin tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.
 
@@ -33,28 +62,27 @@ Objetivo: cerrar lo pendiente con el menor riesgo, sin tocar datos reales y sin 
 
 **Estado:** ✅ completada y desplegada (2026-12-17)
 
-**Cierre:** revisión móvil/accesibilidad de P7 y `npm run auditar:ui` en verde (13 rutas × escritorio/tablet/móvil, sin errores de consola ni desbordes 1440/390). Correcciones de desborde en la tabla del gestor, estado sucio/ESC en formularios editoriales, contraste y dianas táctiles del visor público, y `CACHE_NAME` en `gn-encuestas-v946`. Pruebas versionadas en verde y deploy automático de GitHub Pages desde `59c48a4`. `CACHE_NAME` actual en producción: `gn-encuestas-v971`.
+Revisión móvil/accesibilidad de P7 y `npm run auditar:ui` en verde. Correcciones de desborde, estado sucio/ESC en formularios editoriales, contraste y dianas táctiles del visor público. Pruebas versionadas en verde y deploy automático desde `59c48a4`. Caché actual en producción: `gn-encuestas-v984`.
 
 ### Fase B — Entrega externa de la web pública (coordinación, fuera de este repo)
 
-**Estado:** 🟡 en curso; `main` ya tiene desplegadas las pantallas nuevas de Historias (`bf9acaf`, 2026-12-18)
+**Estado:** 🟡 desplegada; falta el cierre formal
 
 **Handoff:** [`docs/ENTREGA_WEB_MAIN.md`](ENTREGA_WEB_MAIN.md) (contrato de `type`, rutas, endpoints, payload y checklist de aceptación).
 
 Pasos:
 1. No modificar `C:\Users\JonEg\Documents\proyectos\main` desde aquí.
-2. Entregar a quien mantenga `main` el documento de handoff.
-3. Pedir confirmación de que `main` usa `type` explícito y no infiere por título/categoría.
-4. Validar en la web pública: eventos/listado, recuerdos/listado+ficha, finales felices solo galería (sin ficha/enlace/«Me gusta»), y que no se pidan `publicacion?slug=` para final feliz.
-5. Criterio de cierre: web externa consume el canal nuevo sin regresiones y sin tocar animales/voluntariado.
+2. Pedir al responsable de `main` la confirmación del checklist de aceptación (incluido que el render usa `type` explícito).
+3. Añadir el desplegable «Historias» al menú superior.
+4. Criterio de cierre: checklist confirmado y sin regresiones en animales, acogidas y voluntariado.
 
 **Estado verificado en producción (2026-12-18):** `www.gruponebak.net` sirve `/historias/` con 5 tarjetas (Eventos 1, Recuerdos 0, Finales felices 0, Otras historias 0, Prensa 1) y subpáginas `/historias/eventos/`, `/historias/recuerdos/`, `/historias/finales-felices/`, `/historias/otras-historias/` y `/historias/prensa/` (entrevista Cadena SER). Las fichas canónicas siguen en `/publicaciones/<slug>.html` y `/post/?slug=...`; `/eventos/<slug>` y `/historias/<slug>` dan 404. El menú superior solo muestra «Historias» (sin desplegable).
 
 ### Fase C — Verificación manual de notificación (dispositivo real)
 
-**Estado:** ⚠️ pendiente manual
+**Estado:** ⚠️ pendiente manual (🔴 imprescindible)
 
-**Qué incluye:** B5 botón «Abrir» en notificación.
+**Qué incluye:** B5, botón «Abrir» en la notificación.
 
 Pasos:
 1. Usar un Android/Chrome real con una suscripción push activa del panel.
@@ -64,120 +92,99 @@ Pasos:
 
 ### Fase D — Backlog de producto
 
-**Estado:** 🟡 B3 desplegado; avisos B4 retirados; falta verificación manual y subir los archivos del backend local restaurados.
+**Estado:** ✅ B3 desplegado y revisado; B4 retirado; backend restaurado y subido (versión 329)
 
-**Qué incluye:** B3 y B4.
-
-**Decisiones y cierre local:** B3 busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. B4 añadió el 17/12/2026 avisos push al equipo (`PUSH_ROLES_EQUIPO`) de cupo bajo/completo en eventos próximos (≤14 días, umbral de 2 plazas o menos), evento cerrado (incluido auto-cierre) y aprobación/rechazo de voluntariado. Esos cuatro avisos se retiraron el 18/12/2026 porque avisaban al mismo equipo que hacía la acción (ver §3); se conserva la lógica de eventos, cupo y validaciones. `backend local` (antes `backend local`) está subido a Apps Script; trigger diario 00:00 `crearBackupNocturno` instalado el 17/12/2026 (6 activadores en total). `backend local`, `backend local` y `backend local` restaurados quedan pendientes de subir.
-
-#### D1. B3 — Búsqueda global y atajos de teclado
-1. Definir alcance: qué entidades busca (animales, personas, solicitudes, publicaciones, etc.) y desde dónde.
-2. Diseñar índice local en memoria (sin nuevas llamadas costosas por pulsación).
-3. Implementar UI de búsqueda + navegación por teclado + atajos.
-4. Añadir tests de rendimiento/filtrado y auditoría local.
-5. Criterio de cierre: búsqueda útil, rápida, accesible y sin romper router/foco.
-
-#### D2. B4 — Cupo bajo/evento cerrado y aprobación/rechazo de voluntariado (avisos retirados el 18/12/2026)
-1. Definir reglas de negocio: qué es “cupo bajo”, quién recibe aviso, cuándo se considera “evento cerrado”, y si el voluntario recibe aviso de aprobación/rechazo.
-2. Definir privacidad del texto (sin datos sensibles en pantalla bloqueada).
-3. Implementar backend/frontend según corresponda; `backend local` solo despliegue manual.
-4. Probar con datos ZZ TEST / token de prueba, nunca envío masivo.
-5. Criterio de cierre: avisos correctos, sin duplicados y sin romper flujos existentes.
-
-### Resumen rápido de ejecución
-
-- **Ahora mismo:** cierre formal de Fase B (checklist y confirmación en `main`) y subida a Apps Script de `backend local`, `backend local` y `backend local` restaurados.
-- **Cuando haya móvil real:** cerrar Fase C.
-- **Frontend:** B3 y B5 desplegados; falta verificación manual (revisión visual de B3 y prueba de B5 en móvil real). Los avisos B4 se retiraron.
+- **B3** (búsqueda global y atajos): busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. Revisado en escritorio/tablet/móvil (18/12/2026).
+- **B4** (avisos push): los cuatro avisos de cupo, evento cerrado y aprobación/rechazo de voluntariado se retiraron el 18/12/2026 porque avisaban al mismo equipo que hacía la acción. Se conserva la lógica de eventos, cupo y validaciones.
+- **Backend:** los 9 módulos están en Apps Script, versión **329** en la implementación activa (19/12/2026). Incluye las funciones restauradas de push y el endpoint `backup-eliminar`. Queda verificar triggers y «Revisar ahora» de Irun.
 
 ## 1. Plan UI/UX 2026-12-15 — COMPLETADO
 
 | Fase / punto | Estado | Nota |
 |---|---:|---|
-| Fase 0 — línea base y arnés local | ✅ | `npm run auditar:local`, 105 vistas / 5 roles / 0 avisos. |
+| Fase 0 — línea base y arnés local | ✅ | `npm run auditar:local`, 117 vistas / 5 roles / 0 avisos (19/12/2026). |
 | Fase 1 — UI/UX bajo riesgo | ✅ | A-01/A-02, vacíos con CTA, frescura, stepper móvil, deshacer estado, borradores por cuenta. |
 | Fase 2 — rendimiento percibido / refresco | ✅ | Refresco por vista, arranque diferido, sin doble render, sync pausado al guardar, web lazy por pestaña, overlay solo destructivo/subidas, carga por bloques, presupuestos, preconnect/defer. |
 | Fase 3.2 — deep-links `#ruta?id=...` | ✅ | `3e1a895`. |
-| Fase 3.1 — plantillas push accionables + tags | ✅ | `backend local` versión 285. |
+| Fase 3.1 — plantillas push accionables + tags | ✅ | Backend versión 285. |
 | Fase 3.3 — 3 alertas push prioritarias | ✅ | Nuevos casos adopción/acogida, contrato firmado/devuelto, recordatorio evento 24 h. |
 | Fase 3.4 — log/resumen envíos + limpieza tokens | ✅ | Hoja `Log`, límite 4 min, limpieza 90 días. |
-| 15b — salud de avisos push en panel | ✅ | `#push` solo admin, versión 284/288 según lote. |
+| 15b — salud de avisos push en panel | ✅ | `#push` solo admin. |
 | Fase 3.5 — prueba push con 1 token | ✅ | Verificada con ZZ TEST. |
 | Fase 4.4 — aviso DNI duplicado | ✅ | Bloquea aprobación duplicada; probado en prod con ZZ TEST. |
 | Fase 4.6 — validaciones formularios | ✅ | Email/teléfono/fechas/duplicados; probado en prod con ZZ TEST. |
 | Fase 4.5 — quitar de todas las sesiones de evento | ✅ | Probado en prod con ZZ TEST. |
-| Fase 4.1 — desplegar `backend local` | ✅ | Verificado asistió→cancelado. Ahora está dentro de `backend local`. |
+| Fase 4.1 — desplegar módulo de voluntariado | ✅ | Verificado asistió→cancelado. Integrado en los 9 módulos. |
 | Fase 4.2 — campos faltantes Google Form voluntariado | ✅ | Descartada por decisión del usuario (16/12/2026). |
 | Fase 4.3 — reparación fichas antiguas | ✅ | Simulación en prod: 0 reparables; no aplicada. |
 | Fase 5 — verificación final en producción | ✅ | `auditar:ui` 44 comprobaciones en verde; pruebas ZZ TEST en verde. |
-| Revisión UI/UX general (18/12/2026) | ✅ | Revisión visual con datos de ejemplo en 1440/820/390 px y `auditar:local` (114 vistas, 0 avisos). Primera ronda: frescura de Avisos push en móvil, tarjetas 2×2 en tablet, plurales y botón «Cerrar» en la búsqueda (`v970`, commit `237d92a`). Segunda ronda: acogidas, adopciones, apadrinamientos, donaciones, almacén, reportes, Irun, herramientas y fichas de acogida/adopción; plurales, textos de tarjetas, enlaces táctiles de 24 px, KPIs de Irun en tablet y memoria anual. Tercera ronda: botón «Ver web municipal» junto a «Revisar ahora», «Referencias a revisar» antes de los listados, orden de Herramientas y menú móvil sin separadores redundantes. `CACHE_NAME` v971 desplegado en `main` (commit `c169dec`). |
-| Revisión formularios/modales (18/12/2026) | ✅ | Revisión visual 1440/820/390 de formularios y modales de acogidas, adopciones, apadrinamientos, donaciones y almacén: toast con modal abierto arriba, material de acogida táctil (44 px) y tildes. `CACHE_NAME` v972 en `main`. |
+| Revisión UI/UX general (18/12/2026) | ✅ | 114 vistas / 0 avisos; tres rondas de correcciones (v970–v972). |
+| Revisión formularios/modales (18/12/2026) | ✅ | 41 formularios/modales en 3 anchos, 123 comprobaciones. |
+| Copias de seguridad (18/12/2026) | ✅ | Un solo ZIP al descargar todo, eliminar con confirmación, carpeta por copia. `npm test` 2377/2377; `auditar:local` 117 vistas / 0 avisos; verificado en producción (v984, backend 329). |
 
-## 2. Plan de publicaciones — FASE A CERRADA (P6 en curso en `main`)
+## 2. Plan de publicaciones — FASE A CERRADA (P6 pendiente de cierre formal)
 
 | Fase | Estado | Nota |
 |---|---:|---|
 | P0 — contrato y decisiones | ✅ | Tipos/rutas/estados/SEO/compatibilidad cerrados. |
-| P1 — backend/API + migración `historia → recuerdo` | ✅ | Apps Script versión 290 desplegada. Migración no aplicada: no había historias reales; publicaciones no-animal de prueba eliminadas. |
-| P2 — gestor web (pestañas Recuerdos/Eventos/Finales felices) | ✅ | Implementado en local y desplegado. |
+| P1 — backend/API + migración `historia → recuerdo` | ✅ | Migración no aplicada: no había historias reales. |
+| P2 — gestor web (pestañas Recuerdos/Eventos/Finales felices) | ✅ | Implementado y desplegado. |
 | P3 — formulario Eventos simplificado | ✅ | Campos esenciales visibles; avanzado opcional. |
 | P4 — SEO automático | ✅ | Metas generadas; edición manual solo en avanzado. |
-| P5 — visor público y prerender | ✅ | Evento/recuerdo con ficha; final feliz solo galería (sin slug/sitemap/410 individual). |
-| P6 — entrega externa para `main` | 🟡 | `main` ya tiene desplegadas las categorías de Historias (`bf9acaf`); falta confirmación formal del checklist en `docs/ENTREGA_WEB_MAIN.md`. No tocar repo externo desde aquí. |
-| P7 — QA y cierre | ✅ | QA funcional ZZ TEST, revisión móvil/accesibilidad y `auditar:ui` en verde; desplegado en `59c48a4` con `CACHE_NAME` v946. |
-
-### Datos de la QA de publicaciones (16/12/2026)
-
-- Backend versión **290**.
-- ZZ TEST `20261216183422`: evento, recuerdo y final feliz creados/publicados/ocultados/retirados/restaurados/eliminados; sin restos ZZ TEST.
-- El canal público quedó con **93 fichas de animal** y **0 eventos/recuerdos**.
-- Evidencia local no versionada: `test-results/qa-publicaciones-zz-test-2026-12-16.log`.
+| P5 — visor público y prerender | ✅ | Evento/recuerdo con ficha; final feliz solo galería. |
+| P6 — entrega externa para `main` | 🟡 | `main` ya tiene las categorías de Historias (`bf9acaf`). 🔴 Falta la confirmación formal del checklist en `docs/ENTREGA_WEB_MAIN.md` y el desplegable del menú. No tocar repo externo desde aquí. |
+| P7 — QA y cierre | ✅ | QA funcional ZZ TEST, revisión móvil/accesibilidad y `auditar:ui` en verde. |
 
 ## 3. Backlog UI/UX / avisos
 
 | ID | Estado | Nota |
 |---|---:|---|
-| B1 — aviso push documento voluntariado pendiente de validar | ✅ | `backend local` versión 288; plantilla probada 3/3. |
-| B2 — aviso push deploy web fallido | ✅ | `backend local` versión 288; plantilla probada 3/3. No vigila fin de workflow GitHub. |
-| B5 — acción «Abrir» en notificación | 🟡 | Código desplegado (SW v969, desde v946). Falta prueba manual en Android/Chrome real. |
-| B3 — búsqueda global y atajos de teclado | 🟡 | Implementado y desplegado (`Ctrl/Cmd+K`, modal accesible, índice en memoria, deep links); revisado visualmente en escritorio/tablet/móvil el 18/12/2026 (botón «Cerrar» en la búsqueda). `CACHE_NAME` v971 desplegado, commit `c169dec`. |
-| B4 — cupo bajo/evento cerrado y aprobación/rechazo voluntariado | 🟡 | Lógica de eventos y validaciones desplegada; los avisos push de aprobación/rechazo de voluntariado, evento cerrado y cupo bajo/completo se retiraron el 18/12/2026 (avisaban al mismo equipo que hacía la acción). El resto de avisos push se restauró en `backend local`; pendiente subir y probar en real. |
+| B1 — aviso push documento voluntariado pendiente de validar | ✅ | Plantilla probada 3/3. |
+| B2 — aviso push deploy web fallido | ✅ | Plantilla probada 3/3. No vigila fin de workflow GitHub. |
+| B5 — acción «Abrir» en notificación | 🟡 | Código desplegado. 🔴 Falta prueba manual en Android/Chrome real. |
+| B3 — búsqueda global y atajos de teclado | ✅ | Implementado, desplegado y revisado visualmente (18/12/2026). |
+| B4 — cupo bajo/evento cerrado y aprobación/rechazo voluntariado | ✅ | Retirado el 18/12/2026 por decisión del equipo. Se conserva la lógica de eventos y validaciones. |
 
-## 4. Reglas operativas (no olvidar)
+## 4. Planes internos (`.internal-docs/`)
 
-- No subir secretos: `.env`, `src/js/config.js`, `backend local` y `backend local` locales no se versionan (salvo `backend local` y `backend local`, sin secretos).
-- Backend `backend local`: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Lo sube manualmente el responsable a Apps Script y crea versión nueva del Web App.
-- **Backup nocturno:** `backend local` (antes `backend local`) está en Apps Script con el trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
-- **Revisión adopciones Irun:** en `backend local` (antes `backend local`). Activador diario a las 08:00 instalado (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en `ScriptProperties` (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
+| Plan | Estado | Pendiente no bloqueante / motivo |
+|---|---|---|
+| `PLAN_UX_MODAL_PUBLICACIONES.md` | ✅ Completo | Nada. Secciones, estado por sección, vista previa aislada, cierre con cambios y modo «Todo». |
+| `PLAN_EVENTOS_VOLUNTARIADO.md` | ✅ Fases 1–4 | Inscripción con plazas por bloque (`sessions[].capacity` ligado a la inscripción) y capturas de la fase F. Motivo: no pedido; sesiones y asistencia ya funcionan. |
+| Sesiones + asistencia por QR (Fase E) | 🟡 | 🔴 Probar la cámara en un móvil real. Motivo: sin permiso de cámara en la automatización; se validó con entrada manual. |
+| `PLAN_HTML_PUBLICACIONES.md` | 🟡 Núcleo, validación y vista previa | E2E de guardado real y comprobación en ficha pública. Motivo: exige crear y limpiar una publicación de prueba en producción. No bloqueante. |
+| `PLAN_MEDIA_WEB.md` | 🟡 Gestor visual hecho | Metadatos de recorte (`source`, `sourceUrl`, `crop`), cola de subida, vídeos de 30 MB y miniaturas de vídeo. Motivo: mejoras no priorizadas. |
+| `PLAN_CONTRATO_ADOPCION_ONLINE.md` | 🟡 Desplegado; falta prueba real | 🔴 Firma con token válido. Motivo: requiere autorización para crear contrato y enviar correo real. Notificaciones push (fase D) opcionales no hechas. |
+| Contratos (adopción y acogida, `PENDIENTES.md` §5) | 🟡 | Prueba con impresora real, decisión de numeración de páginas, envío del contrato de acogida por correo (hoy se imprime y el backend lo rechaza con aviso) y repetir verificación tras cambios. Motivo: prueba física o decisión pendiente. |
+| Decisiones abiertas (`PENDIENTES.md` §6) | ⏳ | D7 autor/contacto, H-7 orden en UI, H-4 importar desde ficha/refresco manual, H-5 aviso de publicación desactualizada. Motivo: decisiones de producto de baja prioridad. |
+| `PLAN_MEJORAS_FUTURAS.md` | ⏳ No iniciado | Ideas (modo oscuro, etc.). Motivo: no es un plan aprobado; no implementar sin decidir fase. |
+
+## 5. Reglas operativas (no olvidar)
+
+- No subir secretos: `.env`, `src/js/config.js` y el backend local no se versionan (salvo lógica sin secretos como `SyncComun.gs` y `Mantenimiento.gs` si ya estaban versionados; revisar `.gitignore`).
+- Backend Apps Script: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Se sube manualmente y se crea versión nueva del Web App. Versión activa: **329**.
+- **Backup nocturno:** trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
+- **Revisión adopciones Irun:** activador diario a las 08:00 (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en propiedades (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
 - Frontend: `git push` a `main` despliega tras CI; si cambia JS/CSS, subir `CACHE_NAME`.
 - Datos de prueba: usar `ZZ TEST <TS>`, limpiar y no tocar datos reales.
 - No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.
 - Fase 4.3 (reparación fichas antiguas): ya simulada con 0 cambios; **nunca aplicar sin copia previa y ventana controlada**.
 
-## 5. Referencia clave (compacta)
+## 6. Referencia clave (compacta)
 
-- **Backend en 9 módulos (2026-12-18):** `backend local`, `backend local`, `backend local` (Auth + Roles + DataFilter), `backend local`, `backend local` (Voluntarios + VoluntarioActividades), `backend local`, `backend local`, `backend local` (CartelConfig + Cartel + AdopcionesIrun) y `backend local` (BackupDatos + ResetDatos + AutorizarCorreo). Retirados `backend local`, `backend local` y `backend local` (copia en `backups/legacy-gs/2026-12-18/`). Subidos a Apps Script el 18/12/2026; los triggers siguen valiendo porque los nombres de función no cambian.
-- **backend local restaurado (2026-12-18):** se reconstruyeron en local las funciones perdidas al pisar `backend local` en producción: log de envíos (`Log`), salud `#push` (`estadoAvisosPush`, solo admin), pruebas por plantilla con filtro por email, nuevos casos, contratos firmados/devueltos, documento de voluntariado, deploy web fallido, recordatorio de eventos 24 h, limpieza de tokens y textos sin nombres/DNI. Retirados los avisos B4 (voluntariado aprobado/rechazado, evento cerrado, cupo bajo/completo) y sus llamadas en `backend local`. `tests/push-backend.test.js` 53/53 en verde. Pendiente subir `backend local`, `backend local` y `backend local` a Apps Script y crear versión nueva.
-- **Publicaciones contrato (cerrado P0):** tipos `animal`, `animal_grupo`, `evento`, `recuerdo`, `final_feliz`, `voluntario_evento` (interno). `historia` legado = `recuerdo` (solo lectura, no crear nuevas). `recuerdo` mantiene ruta `/historias/<slug>` en el contrato; la web `main` usa fichas canónicas `/publicaciones/<slug>.html` y `/post/?slug=...`; `final_feliz` sin slug/ficha/sitemap/410. Estados: borrador/privado/publicado/oculto/retirado.
-- **Migración `historia → recuerdo`:** no aplicada (no había historias reales; publicaciones no-animal de prueba eliminadas). Canal: 93 animales, 0 eventos/recuerdos.
-- **QA publicaciones (16/12/2026):** ZZ TEST `20261216183422` (evento, recuerdo, final feliz) crear/publicar/ocultar/retirar/restaurar/eliminar, sin restos. Backend v290.
-- **Fase A (17/12/2026):** P7 móvil/accesibilidad + `auditar:ui` en verde; `CACHE_NAME` v946; desplegado en `59c48a4`.
-- **B3/B4 y cierre local (17/12/2026):** búsqueda global `Ctrl/Cmd+K`; avisos push de cupo bajo/completo (eventos próximos ≤14 días, ≤2 plazas), evento cerrado y aprobación/rechazo de voluntariado (retirados el 18/12/2026); `backend local` y exportaciones Excel completas. `CACHE_NAME` local v949; `npm test` 2256 tests (2247 pass, 0 fail, 9 skip); `auditar:local` 108 vistas / 5 roles / 0 avisos.
-- **Informe Ayuntamiento Irun y adopciones duplicadas (2026-12-18):** `backend local` cruza todos los estados del gestor (MAX Ref. 17961 ya no sale como «En la web y no en el gestor»); informe con imágenes de gestor y web; botón «Revisar ahora» y modal en Dashboard y Animales; `asignarCandidatura` y altas con id fijo evitan adopciones duplicadas. Sasha en producción quedó con una sola fila (`418471e9-7094-4bfb-9b4f-b8531f62c26e`), animal `be87a8c1-22b3-41a2-b6aa-f7ac52a06af4` en `en_adopcion`, candidatura `cand_mxs3du5gx5sr` en `elegido` y encuesta `pre-adopcion-gatos::resp_28` en `finalizada`. Commit `516a859`; `CACHE_NAME` y producción v969.
-- **Rediseño Web / Contenido (17/12/2026):** el resumen pasa a una barra única de métricas segmentada; «Grupos» es pestaña principal (Animales, Grupos, Eventos, Recuerdos, Finales felices); los filtros dejan de ser una tarjeta; cada fila de escritorio muestra una acción principal discreta y un menú `⋮` con opciones ligeras (portalizado para no recortarse). `CACHE_NAME` v952.
-- **Carnet, informe Irun y topbar (17/12/2026):** carnet de voluntariado con el verde de la agrupación (`#1FC95B`) y logo de Nebak a la izquierda del título; dashboard con botón «Informe Ayuntamiento Irun»; Animales con botón «Informe Ayuntamiento Irun» (revisar ahora o ver el informe); modal con imágenes de gestor y web; topbar sin «Panel / », con búsqueda, frescura y actualizar visibles en escritorio, tablet y móvil.
-- **Timeout del poll `sync` (17/12/2026):** cada `sync` tarda 2-6 s; `API.getSync` pasa a 15000 ms con un intento y `_syncAhora` registra un solo aviso por racha de fallos (se rearma al recuperar).
-- **Categoría pública «Prensa» (17/12/2026):** añadida a `CATEGORIAS_PUBLICAS` (`src/js/web.js`); el formulario de evento/recuerdo admite la categoría pública «Prensa»; la entrevista de Cadena SER se guardó con esa categoría. Desplegado en `d7fc001`.
-- **Entrega externa (P6, Fase B):** la web externa debe usar `type` explícito (`evento|recuerdo|final_feliz|animal|animal_grupo`), no inferir por título/categoría. `final_feliz` sin `slug/url/canonical` y no pedir `publicacion?slug=`. Endpoints: `eventos-publicos`, `recuerdos-publicos` (o `historias-publicas` compatible), `finales-felices-publicos`, `publicacion?slug=`, `redirects`, `sitemap`. Contrato completo en `docs/ENTREGA_WEB_MAIN.md`. **No tocar `C:\Users\JonEg\Documents\proyectos\main` desde este repo.**
-- **Despliegue:** frontend por push a `main` (CI). `backend local` manual a Apps Script + versión nueva Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
+- **Publicaciones contrato (cerrado P0):** tipos `animal`, `animal_grupo`, `evento`, `recuerdo`, `final_feliz`, `voluntario_evento` (interno). `historia` legado = `recuerdo` (solo lectura, no crear nuevas). Estados: borrador/privado/publicado/oculto/retirado.
+- **Entrega externa (P6, Fase B):** la web externa debe usar `type` explícito (`evento|recuerdo|final_feliz|animal|animal_grupo`), no inferir por título/categoría. `final_feliz` sin `slug/url/canonical` y no pedir `publicacion?slug=`. Contrato completo en `docs/ENTREGA_WEB_MAIN.md`. **No tocar `main` desde este repo.**
+- **Gate P0 y columnas:** `test-results/columnas.json` generado el 18/12/2026 con `ok: true` (`WebPublicaciones` y `Animales` completas). `P0-07` («Caso externo») sigue como PASS condicionado por decisión del equipo hasta que exista dominio propio de `main`.
+- **Copias de seguridad:** cada copia en su carpeta; descarga unida en un solo ZIP con carpetas y archivos; eliminar con confirmación y solo admin; endpoint `backup-eliminar` (versión 329).
+- **Despliegue:** frontend por push a `main` (CI). Backend manual a Apps Script + versión nueva del Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
 
-## 6. Detalle y evidencia
+## 7. Detalle y evidencia
 
 - [`docs/ENTREGA_WEB_MAIN.md`](ENTREGA_WEB_MAIN.md): handoff de la Fase B (contrato del canal y checklist de aceptación en `main`).
 - [`memory.md`](../memory.md): registro único de lo entregado y verificado.
-- `.internal-docs/` (no versionado): `PENDIENTES.md` (trabajo pendiente), `GESTOR_WEB_PLAN_Y_ENDPOINTS.md` (contrato del canal y del gestor) y `DEPLOY_GS.md` (runbook de despliegue y rollback).
+- `.internal-docs/` (no versionado): `PENDIENTES.md` (trabajo pendiente y detalle histórico), `PLAN_UNIFICADO.md` (estado por plan), planes individuales `PLAN_*.md`, `GESTOR_WEB_PLAN_Y_ENDPOINTS.md` (contrato del canal y del gestor) y `DEPLOY_GS.md` (runbook de despliegue y rollback).
 
-## 7. Nota de mantenimiento
+## 8. Nota de mantenimiento
 
 Cuando se complete un punto pendiente:
 1. Actualizar este archivo (estado y orden).
