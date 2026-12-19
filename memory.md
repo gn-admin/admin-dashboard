@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-19. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-19 — Subida a main, despliegue y verificación en producción (v992)
+
+- **Subido a `main`:** commits `21bc165` (Milanuncios, prensa y buscador con fechas), `5afb7c9` (la prueba de UI de Milanuncios ya no lee el backend local en CI) y `5d6075f` (contraste AA en pestañas y modal de «Generar datos» en tema oscuro). Workflows **Deploy a GitHub Pages** y **Auditoría local UI/UX** en verde.
+- **Pruebas locales:** `npm test` **2420 tests (2414 pasan, 6 omitidas, 0 fallan)**; pruebas versionadas (las que corren en CI) **410/410** antes de los últimos ajustes; `tests/diseno.test.js`, backups, push, Milanuncios y web en verde.
+- **Auditoría de UI en producción:** `npm run auditar:ui` contra `https://gn-admin.github.io/admin-dashboard/` **49 comprobaciones en verde** (roles admin/consulta y 13 rutas × escritorio/tablet/móvil, sin desbordes, textos/controles pequeños, fallos de contraste AA ni errores de consola). Para ello se corrigieron los colores oscuros de `.web-gen-datos-intro`/opciones y de la pestaña activa del gestor web; la auditoría ahora compone fondos translúcidos y omite bloques ocultos.
+- **Visor público en producción (Playwright, 1440 y 390):** Recuerdos muestra **Buscar/Categoría/Desde/Hasta** y no Especie/Agenda; el filtro 17–17/12/2026 deja 1 recuerdo; la ficha de prensa abre con `pub-detalle--prensa`; sin desbordes ni errores de consola. `sw.js` sirve **gn-encuestas-v992** y el CSS/JS nuevos.
+- **Gestor en producción:** login admin correcto y página `#milanuncios` con 5 KPIs, sin errores de consola. No se tocó el proyecto externo `main` ni datos reales.
+
 ## 2026-12-19 — Visor público: buscador de Historias simplificado con fechas
 
 - **Buscador:** la barra de filtros se recompone con flex (búsqueda ancha + campos + botones en la misma fila en escritorio; apilada y a ancho completo en móvil), sin que los botones caigan a una segunda fila.
