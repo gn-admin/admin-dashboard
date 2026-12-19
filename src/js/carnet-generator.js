@@ -118,7 +118,7 @@ const CarnetGenerator = {
     ctx.textAlign = 'left';
     ctx.fillText('GRUPO NEBAK', textoX, 30);
     ctx.font = '12px Inter, Arial, sans-serif';
-    ctx.fillText('Asociación de Animales', textoX, 50);
+    ctx.fillText('Protectora de Animales', textoX, 50);
 
     // Badge activo/inactivo
     const badge = activo ? 'ACTIVO' : 'INACTIVO';

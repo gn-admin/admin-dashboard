@@ -57,7 +57,7 @@ const ENCUESTAS_OBLIGATORIAS = {
     "¿Por dónde pasearás al perro?",
     "¿Cuándo quieres tener al animal?",
     "¿Qué piensas de la esterilización?",
-    "¿Estás dispuesto a educarle desde cero e informar a la asociación del carácter, conductas y progresos del mismo?",
+    "¿Estás dispuesto a educarle desde cero e informar a la protectora del carácter, conductas y progresos del mismo?",
     "Ane una inadaptación o problema de comportamiento en el animal que adoptes, ¿Qué harás?",
     "¿Te compromete a realizar o terminar este protocolo veterinario?"
   ]

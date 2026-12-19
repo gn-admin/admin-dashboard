@@ -93,7 +93,7 @@ const ENCUESTAS_SECCIONES = {
         "¿Cuánto tiempo pasaría el animal sólo en casa?",
         "¿Ha pensado qué hará con su perro por vacaciones?",
         "¿Por qué se decide por la vía de la adopción no opta por comprar al animal?",
-        "¿Ha visitado un centro de animales abandonados alguna vez? ¿Es socio/a de alguna asociación? ¿Cuál?"
+        "¿Ha visitado un refugio de animales abandonados alguna vez? ¿Es socio/a de algún refugio? ¿Cuál?"
       ]
     },
     {
@@ -270,7 +270,7 @@ const ENCUESTAS_SECCIONES = {
     {
       title: "Sobre comportamiento del animal",
       questions: [
-        "¿Estás dispuesto a educarle desde cero e informar a la asociación del carácter, conductas y progresos del mismo?",
+        "¿Estás dispuesto a educarle desde cero e informar a la protectora del carácter, conductas y progresos del mismo?",
         "Ane una inadaptación o problema de comportamiento en el animal que adoptes, ¿Qué harás?",
         "Hacemos pre-seguimiento de acogida ¿estás dispuesto a recibir las posibles visitas para el proceso de adopción?",
         "¿Cuáles son los problemas de comportamiento animal que conoces que puedan darse en un perro o gato?",
