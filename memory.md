@@ -455,7 +455,7 @@ El flujo gestor -> canal público -> visor funciona de punta a punta en `https:/
 ## 2026-12-11 — Baja y reactivación de animales
 
 - **Estado `baja`:** nueva salida de gestión reversible, distinta de `adoptado` y `fallecido`. Guarda `fecha_baja`, `motivo_baja`, `nota_baja`, `fecha_reactivacion` y `nota_reactivacion` como columnas aditivas; el historial no se sobrescribe al reactivar.
-- **Motivos:** cedido a otra protectora, autogestión del adoptante o acogedor, perdido, robado, devuelto al ayuntamiento, trasladado de sede, duplicado/error y otro.
+- **Motivos:** cedido a otra asociación, autogestión del adoptante o acogedor, perdido, robado, devuelto al ayuntamiento, trasladado de sede, duplicado/error y otro.
 - **Ficha:** acciones en el menú «Más» (`Dar de baja` / `Reactivar`), banner de baja y sección con motivo, fechas y notas. Reactivar pide estado inicial (disponible o en acogida) y nota.
 - **Casos:** al dar de baja se cierran como anulados los casos de adopción y acogida abiertos (con el motivo de la baja) y se cierran los apadrinamientos activos; no se borra historial. La familia de acogida libera plazas.
 - **Web:** si el animal tenía publicación, se retira al dar de baja; al reactivar se restaura como borrador (no se republica sola). El backend rechaza publicar un animal o grupo con un miembro de baja.
@@ -1804,7 +1804,7 @@ npx --no-install serve src -l 8099 --no-clipboard
 
 - **Origen del cambio:** la fila «Origen» (Ayuntamiento de Irun / Propios) estaba sin guardar en `src/js/web.js` y entró en el commit `aded6b0`; se desplegó con la v909.
 - **Revisión:** aparece dos veces y es coherente: en «Se rellena solo» (`/animales/<slug>` + Origen) y como tarjeta del «Perfil público», junto a especie, edad, sexo, raza y estado web. No altera los avisos de datos que faltan (solo miran las tres primeras).
-- **Texto:** «Propios» se cambió a «Propio de la protectora», que se entiende mejor. Commit `d7e6d96` (v910).
+- **Texto:** «Propios» se cambió a «Propio de la asociación», que se entiende mejor. Commit `d7e6d96` (v910).
 - **Comprobado en producción (`gn-encuestas-v910`)** con JUNIOR (Ayuntamiento) y Almo (propio): los dos textos salen bien en el modal, sin errores de consola y sin desbordes a 390 px (documento 390, caja 302, tarjeta 147). Capturas en `test-results/origen-perfil/`.
 
 ## 2026-12-15 — Test del origen del animal en el canal público

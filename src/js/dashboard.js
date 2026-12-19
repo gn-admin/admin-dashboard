@@ -4540,7 +4540,7 @@ const Dashboard = {
     this._renderAccesosDirectos(el, {
       eyebrow: 'Herramientas',
       title: 'Herramientas',
-      sub: 'Accede a las herramientas de gestión del refugio.',
+      sub: 'Accede a las herramientas de gestión de la asociación.',
       pill: 'herramientas',
       tools: [
         { page: 'recordatorios', title: 'Recordatorios', desc: 'Recordatorios compartidos del equipo: crear, editar y marcar como hechos.', icon: Icons.calendar || Icons.bell },
@@ -4565,7 +4565,7 @@ const Dashboard = {
         { page: 'apadrinamientos', title: 'Apadrinamientos', desc: 'Padrinos, pagos e histórico de apadrinamientos.', icon: Icons.paw },
         { page: 'socios', title: 'Socios', desc: 'Solicitudes, socios activos e histórico.', icon: Icons.users },
         { page: 'donaciones', title: 'Donaciones', desc: 'Registro y seguimiento de donaciones.', icon: Icons.trendingUp },
-        { page: 'almacen', title: 'Almacén', desc: 'Inventario y material del refugio.', icon: Icons.box },
+        { page: 'almacen', title: 'Almacén', desc: 'Inventario y material de la asociación.', icon: Icons.box },
         { page: 'reportes', title: 'Reportes y actividad', desc: 'Informes, recordatorios y registro de actividad.', icon: Icons.barChart }
       ],
       emptyTitle: 'Sin funciones disponibles',
@@ -12837,7 +12837,7 @@ const Dashboard = {
   /** Motivos de baja que se ofrecen en el formulario. */
   _motivosBajaAnimal() {
     return [
-      'Cedido a otra protectora/entidad',
+      'Cedido a otra asociación/entidad',
       'Autogestión del adoptante o acogedor',
       'Perdido',
       'Robado',

@@ -3697,7 +3697,7 @@ const Web = {
       ['Edad', origen.edad],
       ['Sexo', origen.sexo],
       ['Raza', origen.raza],
-      ['Origen', esAyto ? 'Ayuntamiento de Irun' : 'Propio de la protectora'],
+      ['Origen', esAyto ? 'Ayuntamiento de Irun' : 'Propio de la asociación'],
       ['Estado web', this._estadoPublicoLabel(origen.estado_publico_derivado)]
     ];
     const perfilFaltan = perfilDatos.slice(0, 3).filter(([, v]) => !String(v || '').trim()).map(([k]) => k);
@@ -3790,7 +3790,7 @@ const Web = {
         <p class="web-auto-titulo">Se rellena solo</p>
         <ul>
           <li><span>Dirección web</span><b>/${this._esc(carpetaPublica)}/${this._esc(slugInicial)}</b></li>
-          <li><span>Origen</span><b>${esAyto ? 'Ayuntamiento de Irun' : 'Propio de la protectora'}</b></li>
+          <li><span>Origen</span><b>${esAyto ? 'Ayuntamiento de Irun' : 'Propio de la asociación'}</b></li>
           <li><span>Descripción para Google</span><b>la descripción corta</b></li>
           <li><span>Imagen al compartir</span><b>la portada</b></li>
         </ul>
