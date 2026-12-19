@@ -1,8 +1,15 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-18. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-19. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-19 — Publicaciones: fecha editorial opcional en recuerdos y prensa
+
+- **Frontend:** el formulario de recuerdos (categorías Recuerdos y Prensa) tiene el campo opcional «Fecha de la publicación» (`#we-fecha-publicacion`). Viaja como `fecha_publicacion` solo en recuerdos; los eventos conservan su fecha de inicio. `CACHE_NAME` **v987** (commit `0ce0907`).
+- **Backend:** `webFechaEditorial` valida `AAAA-MM-DD`; el recuerdo guarda `fecha_publicacion` en una columna aditiva. `webConstruirPublicacion` usa esa fecha para `publishedAt` (mediodía UTC) y `dateFormatted`; `publicado_en`, `creado_en` y `actualizado_en` conservan las fechas internas reales. Las fechas imposibles se rechazan sin cambios. Apps Script versión **331** activa.
+- **Pruebas:** `tests/publicaciones-gestor.test.js` 8/8; pruebas locales nuevas en `tests/web-eventos.test.js` y `tests/web-backend.test.js`; `npm test` **2391/2397** (6 omitidas, 0 fallos); auditoría UI/UX del push en verde.
+- **Nota de prensa corregida:** «Grupo Nebak, en Hoy por Hoy Irun de Cadena SER» queda con `fecha_publicacion: 2026-10-29`; `publicado_en` y `creado_en` siguen en `2026-12-19T00:44:59.456Z`. Verificado en producción: `/historias/prensa/` muestra 3 de 3 con la nota ordenada por el 29/10/2026; la ficha muestra «29 de octubre de 2026» y `datePublished: 2026-10-29T12:00:00.000Z`; el formulario del panel muestra `2026-10-29`; sin errores de consola ni guardados durante la comprobación. Deploys de `main` y del panel en verde.
 
 ## 2026-12-19 — Publicaciones: «Generar datos» pregunta si usar la ficha o añadir una descripción extra
 

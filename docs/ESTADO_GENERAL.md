@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-19 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v986` · Último commit: `3110a58` · Backend Apps Script activo: versión **330**
+> Última actualización: 2026-12-19 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v987` · Último commit: `0ce0907` · Backend Apps Script activo: versión **331**
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -20,10 +20,11 @@
 | UI/UX (plan 2026-12-15) | ✅ Completado (Fases 0–5) | Nada. Backlog B3/B4 aparte. |
 | Publicaciones (P0–P7 / Fase A) | ✅ Cerrada y desplegada (2026-12-17) | Solo el cierre formal de P6 (Fase B). |
 | Publicaciones · «Generar datos» | ✅ Modal para elegir ficha o descripción extra (v986, backend 330) | Nada. |
+| Publicaciones · fecha editorial | ✅ Fecha propia opcional para recuerdos y prensa (v987, backend 331) | Nada. |
 | Web pública (`main`) — Historias | ✅ Desplegada en `main` (`bf9acaf`) | 🔴 Confirmación formal del checklist de Fase B y desplegable «Historias» en el menú (fuera de este repo). |
 | Avisos push B1/B2/B5 | ✅ B1/B2; 🟡 B5 | 🔴 Probar «Abrir» en notificación en un Android/Chrome real. |
 | Backlog UI/UX B3/B4 | ✅ B3 desplegado y revisado; B4 retirado | Nada de B3. B4 se retiró por decisión del equipo (avisaba a quien hacía la acción). |
-| Backend Apps Script | ✅ 9 módulos, versión **330** activa (2026-12-19) | Verificar triggers y pulsar «Revisar ahora» de Irun tras la subida. |
+| Backend Apps Script | ✅ 9 módulos, versión **331** activa (2026-12-19) | Verificar triggers y pulsar «Revisar ahora» de Irun tras la subida. |
 | Copias de seguridad | ✅ Un solo ZIP al descargar todo y eliminar con confirmación (v984, backend 329) | Nada. |
 | Backup nocturno y Excel completo | ✅ Trigger diario 00:00 instalado (2026-12-17) | Comprobar que el trigger sigue activo tras la versión 329. |
 | Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Pulsar «Revisar ahora» tras la versión 329. Solo genera informe; no toca animales. |
@@ -163,7 +164,7 @@ Pasos:
 ## 5. Reglas operativas (no olvidar)
 
 - No subir secretos: `.env`, `src/js/config.js` y el backend local no se versionan (salvo lógica sin secretos como `SyncComun.gs` y `Mantenimiento.gs` si ya estaban versionados; revisar `.gitignore`).
-- Backend Apps Script: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Se sube manualmente y se crea versión nueva del Web App. Versión activa: **329**.
+- Backend Apps Script: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Se sube manualmente y se crea versión nueva del Web App. Versión activa: **331**.
 - **Backup nocturno:** trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
 - **Revisión adopciones Irun:** activador diario a las 08:00 (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en propiedades (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
 - Frontend: `git push` a `main` despliega tras CI; si cambia JS/CSS, subir `CACHE_NAME`.
