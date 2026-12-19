@@ -641,7 +641,12 @@ const API = {
   async restaurarWebAnimal(animalId) { return this._post('web-animales', { animal_id: animalId, accion: 'restaurar' }); },
   async previewWebAnimal(id) { return this._get('web-animales-preview', { id }); },
   // Generación de la descripción pública de un animal con Groq (la clave vive en el backend).
-  async generarDescripcionWebAnimal(animalId) { return this._post('web-generar-descripcion', { animal_id: animalId }, { sinCarga: true, timeoutMs: 60000 }); },
+  async generarDescripcionWebAnimal(animalId, extra) {
+    const body = { animal_id: animalId };
+    const texto = String(extra == null ? '' : extra).replace(/\s+/g, ' ').trim();
+    if (texto) body.extra = texto;
+    return this._post('web-generar-descripcion', body, { sinCarga: true, timeoutMs: 60000 });
+  },
   async getWebGrupos(params = {}) { return this._get('web-grupos', params); },
   async getWebGrupo(id) { return this._get('web-grupos', { id }); },
   async saveWebGrupo(data) { return this._post('web-grupos', data); },

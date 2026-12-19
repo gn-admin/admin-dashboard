@@ -20121,6 +20121,53 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
   .web-gen-datos .btn { width: 100%; }
 }
 
+/* Modal de «Generar datos»: elegir entre solo la ficha o añadir descripción extra. */
+#web-gen-datos-modal { z-index: 1150; }
+.web-gen-datos-modal { max-width: 560px; }
+.web-gen-datos-intro {
+  margin: 0 0 12px; font-size: var(--text-sm, 0.875rem); line-height: 1.5;
+  color: var(--gray-700, #374151);
+}
+.web-gen-datos-opciones {
+  display: grid; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; min-width: 0;
+}
+.web-gen-datos-opcion {
+  display: flex; align-items: flex-start; gap: 10px; min-height: 44px;
+  margin: 0; padding: 11px 12px; cursor: pointer;
+  border: 1px solid var(--ui-border, #d1d5db); border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.web-gen-datos-opcion:has(input:checked) {
+  border-color: var(--primary, #1fbf5b);
+  background: var(--primary-softer, #f1fbf5);
+}
+.web-gen-datos-opcion input[type="radio"] {
+  flex: 0 0 auto; width: 18px; height: 18px; margin: 1px 0 0;
+  accent-color: var(--primary, #1fbf5b);
+}
+.web-gen-datos-opcion span { min-width: 0; }
+.web-gen-datos-opcion strong {
+  display: block; font-size: var(--text-sm, 0.875rem); font-weight: 700;
+  color: var(--gray-800, #1f2937);
+}
+.web-gen-datos-opcion small {
+  display: block; margin-top: 2px; font-size: var(--text-xs, 0.75rem); line-height: 1.45;
+  color: var(--gray-600, #4b5563);
+}
+.web-gen-datos-extra[hidden] { display: none; }
+.web-gen-datos-extra { margin: 0; }
+.web-gen-datos-error {
+  margin: 10px 0 0; font-size: var(--text-xs, 0.75rem); line-height: 1.45;
+  color: var(--danger-hover, #b91c1c);
+}
+.web-gen-datos-error[hidden] { display: none; }
+html[data-theme="dark"] .web-gen-datos-intro { color: var(--gray-300, #c4d2c9); }
+html[data-theme="dark"] .web-gen-datos-opcion { background: #111f17; border-color: var(--ui-border); }
+html[data-theme="dark"] .web-gen-datos-opcion:has(input:checked) { background: #162a1f; border-color: #7ce3a4; }
+html[data-theme="dark"] .web-gen-datos-opcion strong { color: var(--gray-100, #f3f4f6); }
+html[data-theme="dark"] .web-gen-datos-opcion small { color: var(--gray-300, #c4d2c9); }
+html[data-theme="dark"] .web-gen-datos-error { color: #fca5a5; }
+
 /* Apoyo del HTML de adopción generado dentro del editor visual: los estilos
    reales viajan inline en el HTML (ESTILO_ADOPCION en web.js); aquí se
    replica el aspecto para editar viéndolo. */

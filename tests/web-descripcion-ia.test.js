@@ -6,6 +6,8 @@
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const Web = require('../src/js/web.js');
 
 const PERMITIDAS = new Set(['p', 'ul', 'li', 'strong', 'h3', 'ol', 'a', 'blockquote']);
@@ -130,5 +132,38 @@ describe('Web · HTML de adopción generado con IA', () => {
     assert.match(html, /&lt;\/p&gt;&lt;\/blockquote&gt;&lt;div&gt;/);
     // El cierre real pertenece a la plantilla y queda al final.
     assert.match(html, /<\/p>\s*<\/blockquote>$/);
+  });
+});
+
+describe('Web · «Generar datos»: solo ficha o descripción extra', () => {
+  it('con «ficha» ignora el texto extra', () => {
+    assert.deepEqual(Web._opcionesGenerarDatosWeb('ficha', 'algo que no se usa'), { ok: true, modo: 'ficha', extra: '' });
+  });
+
+  it('normaliza la descripción extra y quita espacios sobrantes', () => {
+    assert.deepEqual(Web._opcionesGenerarDatosWeb('extra', '  Es   muy\nsociable  '), {
+      ok: true, modo: 'extra', extra: 'Es muy sociable'
+    });
+  });
+
+  it('pide texto si se elige la descripción extra vacía', () => {
+    const r = Web._opcionesGenerarDatosWeb('extra', '   ');
+    assert.equal(r.ok, false);
+    assert.match(r.error, /descripción extra/i);
+  });
+
+  it('limita la descripción extra a 600 caracteres', () => {
+    const r = Web._opcionesGenerarDatosWeb('extra', 'x'.repeat(750));
+    assert.equal(r.ok, true);
+    assert.equal(r.extra.length, 600);
+  });
+
+  it('el modal ofrece las dos opciones y el campo de descripción extra', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
+    assert.match(html, /id="web-gen-datos-modal"/);
+    assert.match(html, /id="web-gen-datos-modo-ficha"[^>]*checked/);
+    assert.match(html, /id="web-gen-datos-modo-extra"/);
+    assert.match(html, /id="web-gen-datos-extra"[^>]*maxlength="600"/);
+    assert.match(html, /id="web-gen-datos-aceptar"/);
   });
 });

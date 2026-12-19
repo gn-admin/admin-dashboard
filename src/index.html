@@ -621,6 +621,40 @@
         </div>
       </div>
     </div>
+    <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="web-gen-datos-title" aria-describedby="web-gen-datos-intro" id="web-gen-datos-modal" style="display:none">
+      <div class="modal-box web-gen-datos-modal">
+        <div class="modal-header">
+          <h3 id="web-gen-datos-title">Generar datos con IA</h3>
+          <button type="button" class="btn-icon modal-close" id="web-gen-datos-cerrar" title="Cerrar" aria-label="Cerrar generador de datos">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p id="web-gen-datos-intro" class="web-gen-datos-intro">Elige qué información quieres usar. En los dos casos se parte de la ficha del animal y del mismo prompt.</p>
+          <fieldset class="web-gen-datos-opciones">
+            <legend class="sr-only">Qué información usar para generar la descripción</legend>
+            <label class="web-gen-datos-opcion" for="web-gen-datos-modo-ficha">
+              <input type="radio" id="web-gen-datos-modo-ficha" name="web-gen-datos-modo" value="ficha" checked>
+              <span><strong>Aplicar solo lo que hay en la ficha</strong><small>Usa los datos de la ficha tal como están, sin añadir nada más.</small></span>
+            </label>
+            <label class="web-gen-datos-opcion" for="web-gen-datos-modo-extra">
+              <input type="radio" id="web-gen-datos-modo-extra" name="web-gen-datos-modo" value="extra">
+              <span><strong>Añadir una descripción extra</strong><small>Suma un texto corto al mismo prompt para orientar la redacción (por ejemplo, cómo es con la gente o qué necesita).</small></span>
+            </label>
+          </fieldset>
+          <div class="form-group web-gen-datos-extra" id="web-gen-datos-extra-grupo" hidden>
+            <label for="web-gen-datos-extra">Descripción extra</label>
+            <textarea id="web-gen-datos-extra" class="form-input" rows="3" maxlength="600" placeholder="Ej.: es muy sociable con niños y busca una familia con jardín."></textarea>
+            <p class="web-slug-hint">Se añade al mismo prompt de la ficha. Máximo 600 caracteres.</p>
+          </div>
+          <p id="web-gen-datos-error" class="web-gen-datos-error" role="alert" hidden></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-green btn-sm" id="web-gen-datos-cancelar">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="web-gen-datos-aceptar">Generar datos</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="modal-overlay pwa-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-title" id="pwa-modal" style="display:none">

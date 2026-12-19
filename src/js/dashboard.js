@@ -2073,6 +2073,7 @@ const Dashboard = {
     if (!top) return false;
     const map = {
       'confirm-modal': () => this.cancelConfirm(false),
+      'web-gen-datos-modal': () => { if (typeof Web !== 'undefined' && typeof Web._cerrarModalGenerarDatosWeb === 'function') Web._cerrarModalGenerarDatosWeb(null); },
       'contrato-modal': () => this.closeContratoForm(),
       'form-modal': () => this.solicitarCerrarFormModal(),
       'info-modal': () => this.closeInfoModal(),
@@ -24721,6 +24722,7 @@ if (typeof document !== 'undefined') {
     if (e.key !== 'Escape') return;
     const open = id => document.getElementById(id)?.style.display === 'flex';
     if (open('confirm-modal')) { Dashboard.cancelConfirm(false); return; }
+    if (open('web-gen-datos-modal')) { if (typeof Web !== 'undefined' && typeof Web._cerrarModalGenerarDatosWeb === 'function') Web._cerrarModalGenerarDatosWeb(null); return; }
     if (open('info-modal')) { Dashboard.closeInfoModal(); return; }
     if (open('pub-preview-modal')) { Dashboard.cerrarPreviewPublicacion(); return; }
     if (open('form-modal')) { Dashboard.solicitarCerrarFormModal(); return; }

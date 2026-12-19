@@ -2728,11 +2728,104 @@ const Web = {
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   },
 
+  /** Normaliza la elección del modal de «Generar datos». */
+  _opcionesGenerarDatosWeb(modo, extra) {
+    const m = modo === 'extra' ? 'extra' : 'ficha';
+    if (m === 'ficha') return { ok: true, modo: 'ficha', extra: '' };
+    const texto = String(extra == null ? '' : extra).replace(/\s+/g, ' ').trim().slice(0, 600);
+    if (!texto) {
+      return { ok: false, error: 'Escribe la descripción extra o elige «Aplicar solo lo que hay en la ficha».' };
+    }
+    return { ok: true, modo: 'extra', extra: texto };
+  },
+
+  /** Abre el modal de «Generar datos» y resuelve con { modo, extra } o null. */
+  _abrirModalGenerarDatosWeb() {
+    return new Promise(resolve => {
+      const modal = (typeof document !== 'undefined') ? document.getElementById('web-gen-datos-modal') : null;
+      if (!modal) { resolve({ modo: 'ficha', extra: '' }); return; }
+      const rFicha = document.getElementById('web-gen-datos-modo-ficha');
+      const rExtra = document.getElementById('web-gen-datos-modo-extra');
+      const grupo = document.getElementById('web-gen-datos-extra-grupo');
+      const input = document.getElementById('web-gen-datos-extra');
+      const error = document.getElementById('web-gen-datos-error');
+      const aceptar = document.getElementById('web-gen-datos-aceptar');
+      const cancelar = document.getElementById('web-gen-datos-cancelar');
+      const cerrar = document.getElementById('web-gen-datos-cerrar');
+      if (rFicha) rFicha.checked = true;
+      if (rExtra) rExtra.checked = false;
+      if (input) input.value = '';
+      if (error) { error.hidden = true; error.textContent = ''; }
+      if (grupo) grupo.hidden = true;
+      const modo = () => (rExtra && rExtra.checked ? 'extra' : 'ficha');
+      const sincronizar = (enfocar) => {
+        const m = modo();
+        if (grupo) grupo.hidden = m !== 'extra';
+        if (error) { error.hidden = true; error.textContent = ''; }
+        if (enfocar && m === 'extra' && input && typeof input.focus === 'function') {
+          try { input.focus(); } catch (e) { /* sin foco */ }
+        }
+      };
+      const cerrarModal = (valor) => this._cerrarModalGenerarDatosWeb(valor);
+      if (rFicha) rFicha.onchange = () => sincronizar(false);
+      if (rExtra) rExtra.onchange = () => sincronizar(true);
+      if (aceptar) aceptar.onclick = () => {
+        const op = this._opcionesGenerarDatosWeb(modo(), input ? input.value : '');
+        if (!op.ok) {
+          if (error) { error.textContent = op.error; error.hidden = false; }
+          if (input && typeof input.focus === 'function') { try { input.focus(); } catch (e) { /* sin foco */ } }
+          return;
+        }
+        cerrarModal({ modo: op.modo, extra: op.extra });
+      };
+      if (cancelar) cancelar.onclick = () => cerrarModal(null);
+      if (cerrar) cerrar.onclick = () => cerrarModal(null);
+      modal._resolve = resolve;
+      modal.onclick = (e) => { if (e.target === modal) cerrarModal(null); };
+      modal.style.zIndex = '1150';
+      modal.style.display = 'flex';
+      if (typeof Dashboard !== 'undefined') {
+        if (typeof Dashboard._modalPush === 'function') Dashboard._modalPush('web-gen-datos-modal');
+        if (typeof Dashboard._modalCaptureFocus === 'function') Dashboard._modalCaptureFocus('web-gen-datos-modal');
+        if (typeof Dashboard._modalScrollLock === 'function') Dashboard._modalScrollLock(true);
+      }
+      const foco = rFicha || aceptar;
+      if (foco && typeof foco.focus === 'function') {
+        try { foco.focus({ preventScroll: true }); } catch (e) { try { foco.focus(); } catch (e2) { /* sin foco */ } }
+      }
+    });
+  },
+
+  /** Cierra el modal de «Generar datos» y resuelve la promesa pendiente. */
+  _cerrarModalGenerarDatosWeb(valor) {
+    const modal = (typeof document !== 'undefined') ? document.getElementById('web-gen-datos-modal') : null;
+    if (!modal || modal.style.display === 'none') return;
+    modal.style.display = 'none';
+    if (typeof Dashboard !== 'undefined') {
+      if (typeof Dashboard._modalScrollLock === 'function') Dashboard._modalScrollLock(false);
+      if (typeof Dashboard._modalRemove === 'function') Dashboard._modalRemove('web-gen-datos-modal');
+      if (typeof Dashboard._modalRestoreFocus === 'function') Dashboard._modalRestoreFocus('web-gen-datos-modal');
+    }
+    modal.onclick = null;
+    ['web-gen-datos-modo-ficha', 'web-gen-datos-modo-extra'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.onchange = null;
+    });
+    ['web-gen-datos-aceptar', 'web-gen-datos-cancelar', 'web-gen-datos-cerrar'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.onclick = null;
+    });
+    const r = modal._resolve;
+    modal._resolve = null;
+    if (r) r(valor || null);
+  },
+
   /**
-   * Botón «Generar datos» de la publicación de animal: pide a Groq (vía
-   * backend) los textos a partir de la ficha y rellena la descripción corta,
-   * la meta description (a través de sincronizarDescripcionSeo) y la larga
-   * con estilos inline para que se pinte igual en la web externa.
+   * Botón «Generar datos» de la publicación de animal: abre el modal para
+   * elegir entre usar solo la ficha o añadir una descripción extra y pide a
+   * Groq (vía backend) los textos. Rellena la descripción corta, la meta
+   * description (a través de sincronizarDescripcionSeo) y la larga con
+   * estilos inline para que se pinte igual en la web externa.
    */
   async generarDatosAnimalWeb(animalId) {
     const boton = document.getElementById('web-generar-datos-btn');
@@ -2748,14 +2841,19 @@ const Web = {
       pintarEstado('No se encontró el animal de la publicación.', 'error');
       return;
     }
+    const eleccion = await this._abrirModalGenerarDatosWeb();
+    if (!eleccion) return;
+    const extra = eleccion.modo === 'extra' ? eleccion.extra : '';
     if (boton) {
       boton.disabled = true;
       boton.setAttribute('aria-busy', 'true');
       boton.textContent = 'Generando…';
     }
-    pintarEstado('Generando la descripción con los datos de la ficha…');
+    pintarEstado(extra
+      ? 'Generando la descripción con la ficha y la descripción extra…'
+      : 'Generando la descripción con los datos de la ficha…');
     try {
-      const res = await API.generarDescripcionWebAnimal(id);
+      const res = await API.generarDescripcionWebAnimal(id, extra);
       const d = (res && res.data) || {};
       const corta = String(d.corta || '').replace(/\s+/g, ' ').trim().slice(0, 160);
       const html = this._htmlDescripcionAdopcion(d);
@@ -2781,8 +2879,12 @@ const Web = {
         this._quitarCssGeneradoWeb();
         if (fuente) fuente.dispatchEvent(new Event('input', { bubbles: true }));
       }
-      pintarEstado('Textos generados. Revisa la descripción y guarda la publicación.', 'ok');
-      this._snack('Descripción generada. Revisa el texto y guarda la publicación.', 'success');
+      pintarEstado(extra
+        ? 'Textos generados con la ficha y la descripción extra. Revisa la descripción y guarda la publicación.'
+        : 'Textos generados. Revisa la descripción y guarda la publicación.', 'ok');
+      this._snack(extra
+        ? 'Descripción generada con la ficha y la descripción extra. Revisa el texto y guarda la publicación.'
+        : 'Descripción generada. Revisa el texto y guarda la publicación.', 'success');
     } catch (err) {
       const msg = this._errTexto(err) || 'No se pudo generar la descripción';
       pintarEstado(msg, 'error');
@@ -3584,7 +3686,7 @@ const Web = {
       <div class="web-gen-datos">
         <div class="web-gen-datos-copy">
           <p class="web-gen-datos-titulo">Generar con IA</p>
-          <p class="web-gen-datos-ayuda">Rellena la descripción corta, el meta description y la descripción larga con los datos de la ficha del animal.</p>
+          <p class="web-gen-datos-ayuda">Rellena las descripciones con los datos de la ficha del animal o añadiendo una descripción extra.</p>
         </div>
         <button type="button" class="btn btn-outline-green btn-sm" id="web-generar-datos-btn" data-action="generarDatosWebAnimal" data-arg0="${this._esc(d.origen_id || origen.id || '')}">Generar datos</button>
       </div>
