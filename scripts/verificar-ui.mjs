@@ -282,20 +282,38 @@ function medirContraste(tema) {
     });
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
   }
+  function mezclar(arriba, abajo) {
+    const a = arriba.a;
+    return {
+      r: Math.round(arriba.r * a + abajo.r * (1 - a)),
+      g: Math.round(arriba.g * a + abajo.g * (1 - a)),
+      b: Math.round(arriba.b * a + abajo.b * (1 - a)),
+      a: 1,
+      css: arriba.css
+    };
+  }
   function bgDe(el) {
+    const propias = [];
     let node = el;
     while (node && node !== document.documentElement) {
       const cs = getComputedStyle(node);
-      const p = parseColor(cs.backgroundColor);
-      // Los fondos con gradiente devuelven backgroundColor transparente: se
-      // omiten para no dar falsos positivos.
-      if (p && p.a > 0.05) { p.css = cs.backgroundColor; return p; }
       if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+      const p = parseColor(cs.backgroundColor);
+      if (p && p.a > 0.05) {
+        p.css = cs.backgroundColor;
+        if (p.a >= 0.99) {
+          let base = p;
+          for (let i = propias.length - 1; i >= 0; i--) base = mezclar(propias[i], base);
+          return base;
+        }
+        propias.push(p);
+      }
       node = node.parentElement;
     }
-    const p = parseColor(getComputedStyle(document.body).backgroundColor);
-    if (p) { p.css = getComputedStyle(document.body).backgroundColor; return p; }
-    return { r: 255, g: 255, b: 255, a: 1, css: '#fff' };
+    const body = parseColor(getComputedStyle(document.body).backgroundColor) || { r: 255, g: 255, b: 255, a: 1, css: '#fff' };
+    let base = body.a >= 0.99 ? body : { r: 255, g: 255, b: 255, a: 1, css: '#fff' };
+    for (let i = propias.length - 1; i >= 0; i--) base = mezclar(propias[i], base);
+    return base;
   }
   const root = document.getElementById('dashboard-view');
   if (!root) return [];
@@ -304,6 +322,8 @@ function medirContraste(tema) {
     let texto = '';
     for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { texto = n.textContent.trim(); break; }
     if (!texto) continue;
+    // Un modal o bloque oculto (display:none en un ancestro) no se ve.
+    if (!el.getClientRects().length) continue;
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     if (el.classList && el.classList.contains('sr-only')) continue;

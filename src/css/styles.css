@@ -20161,11 +20161,11 @@ html[data-theme="dark"] .web-gen-datos-estado.is-ok { color: #7ce3a4; }
   color: var(--danger-hover, #b91c1c);
 }
 .web-gen-datos-error[hidden] { display: none; }
-html[data-theme="dark"] .web-gen-datos-intro { color: var(--gray-300, #c4d2c9); }
+html[data-theme="dark"] .web-gen-datos-intro { color: #c4d2c9; }
 html[data-theme="dark"] .web-gen-datos-opcion { background: #111f17; border-color: var(--ui-border); }
 html[data-theme="dark"] .web-gen-datos-opcion:has(input:checked) { background: #162a1f; border-color: #7ce3a4; }
-html[data-theme="dark"] .web-gen-datos-opcion strong { color: var(--gray-100, #f3f4f6); }
-html[data-theme="dark"] .web-gen-datos-opcion small { color: var(--gray-300, #c4d2c9); }
+html[data-theme="dark"] .web-gen-datos-opcion strong { color: #f3f4f6; }
+html[data-theme="dark"] .web-gen-datos-opcion small { color: #c4d2c9; }
 html[data-theme="dark"] .web-gen-datos-error { color: #fca5a5; }
 
 /* Apoyo del HTML de adopción generado dentro del editor visual: los estilos
@@ -21058,6 +21058,11 @@ html[data-theme="dark"] .web-tab.active .web-tab-count { background: rgba(0, 0, 
 .web-tabla--final th:nth-child(5), .web-tabla--final td:nth-child(5) { width: 15%; }
 .web-tabla--final th:nth-child(6), .web-tabla--final td:nth-child(6) { width: 22%; }
 .web-tabla--evento .web-sub code { font-size: .72rem; color: #5b7266; }
+
+/* Contraste AA de las pestañas del gestor web en claro y oscuro. */
+.web-tab.active .web-tab-count { background: #0b5b35; color: #fff; }
+html[data-theme="dark"] .web-tab.active .web-tab-label { color: #fff !important; }
+html[data-theme="dark"] .web-tab.active .web-tab-count { background: #14301f; color: #fff; }
 
 /* Informe Milanuncios */
 .milan-page { display: grid; gap: 14px; }
