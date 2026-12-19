@@ -78,7 +78,7 @@ try {
     editado ? ok('editar animal') : mal('editar animal');
 
     // 4. Publicar en gestor web (formulario de publicación)
-    await pagina.evaluate(() => { location.hash = 'web'; });
+    await pagina.evaluate(() => { location.hash = 'web-publicaciones'; });
     await pagina.waitForTimeout(2500);
     // abrir selector de nueva publicación
     const btnPub = pagina.locator('[data-action="nuevaPublicacionWeb"]').first();

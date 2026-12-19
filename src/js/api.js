@@ -449,6 +449,8 @@ const API = {
   // Comprobación previa: indica si la cuenta del despliegue puede usar MailApp
   // y si el modo de pruebas está activo, sin enviar ningún correo.
   async emailStatus() { return this._get('email-status'); },
+  // Consultas de adopción de la web: correos sin leer de Gmail (admin y coordinación).
+  async getConsultasWeb() { return this._get('consultas-web'); },
   // PDF escaneado del contrato firmado: el backend lo guarda privado en Drive.
   async uploadContratoPdf(base64, nombre, mimeType) {
     // 10 MB de PDF ~ 14.000.000 caracteres en base64 (se valida tambien atras).

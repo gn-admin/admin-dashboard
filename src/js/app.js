@@ -5,7 +5,7 @@ const ALIAS_VOLUNTARIADO = {
 };
 
 // Subsecciones que comparten la pestaña «Más» en la navegación inferior.
-const GRUPOS_MAS = ['adopciones', 'acogidas', 'apadrinamientos', 'voluntarios', 'socios'];
+const GRUPOS_MAS = ['adopciones', 'acogidas', 'apadrinamientos', 'voluntarios', 'socios', 'web'];
 
 const App = {
   currentPage: null,
@@ -128,7 +128,7 @@ const App = {
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
     if (GRUPOS_MAS.some(g => p.startsWith(g))) return 'mas';
-    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'web', 'push', 'actividad', 'otras-funciones', 'herramientas', 'irun', 'milanuncios', 'backups'];
+    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'push', 'actividad', 'otras-funciones', 'herramientas', 'recordatorios', 'irun', 'milanuncios', 'backups'];
     return mas.includes(p) ? 'mas' : '';
   },
 
@@ -208,7 +208,7 @@ const App = {
         const s = String(p || '');
         if (s.startsWith('apadrinamientos') || s.startsWith('socios')) return 'otras-funciones';
         if (['blacklist', 'reportes', 'actividad', 'donaciones', 'almacen', 'otras-funciones'].includes(s)) return 'otras-funciones';
-        if (['herramientas', 'push', 'irun', 'milanuncios', 'backups'].includes(s)) return 'herramientas';
+        if (['herramientas', 'push', 'irun', 'milanuncios', 'backups', 'recordatorios'].includes(s)) return 'herramientas';
         return GRUPOS_MAS.find(g => s.startsWith(g)) || s;
       };
       const masPage = masParent(page);
@@ -261,7 +261,10 @@ const App = {
         irun: 'Informe Ayuntamiento Irun',
         milanuncios: 'Informe Milanuncios',
         backups: 'Copias de seguridad',
-        web: 'Web / Contenido público'
+        recordatorios: 'Recordatorios',
+        web: 'Web Contenido',
+        'web-publicaciones': 'Publicaciones',
+        'web-consultas': 'Consultas web'
       };
       const title = titles[page] || 'Dashboard';
       const pageTitle = document.getElementById('page-title');
@@ -410,7 +413,7 @@ const App = {
     // hacer scroll para llegar a Socios, Voluntariado o Reportes.
     if (!sembrado) {
       const pagina = String(location.hash || '').replace('#', '').split('?')[0];
-      const activo = grupos.find(g => [...g.querySelectorAll('.sidebar-link--child')].some(l => l.dataset.page === pagina));
+      const activo = grupos.find(g => g.dataset.group === pagina || [...g.querySelectorAll('.sidebar-link--child')].some(l => l.dataset.page === pagina));
       collapsed = grupos.map(g => g.dataset.group).filter(k => !activo || k !== activo.dataset.group);
       try {
         localStorage.setItem('gn_sidebar_groups', JSON.stringify(collapsed));

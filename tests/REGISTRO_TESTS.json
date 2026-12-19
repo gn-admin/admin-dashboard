@@ -1,0 +1,446 @@
+{
+  "_nota": "Registro de que test se ejecuta segun el archivo cambiado. Se usa con scripts/tests-de-cambios.mjs. Revisar si un test accede al archivo por otra via.",
+  "porArchivo": {
+    "scripts/auditoria-local-ui.mjs": {
+      "tests": [],
+      "manual": "Solo si hay credencial o backend local."
+    },
+    "scripts/contract-smoke.mjs": {
+      "tests": [
+        "contract-smoke.test.js"
+      ]
+    },
+    "scripts/diagnostico-columnas.gs": {
+      "tests": [
+        "diagnostico-pestanas.test.js"
+      ]
+    },
+    "scripts/e2e-criticos.mjs": {
+      "tests": [],
+      "manual": "Solo si hay credencial o backend local."
+    },
+    "scripts/gen-config.js": {
+      "tests": [],
+      "manual": "Solo si hay credencial o backend local."
+    },
+    "scripts/prerender-publico.js": {
+      "tests": [
+        "publicaciones-publico.test.js"
+      ]
+    },
+    "scripts/prueba-funcional.mjs": {
+      "tests": [],
+      "manual": "Solo si hay credencial o backend local."
+    },
+    "scripts/verificar-canal-origen.mjs": {
+      "tests": [],
+      "manual": "Solo si hay credencial o backend local."
+    },
+    "scripts/verificar-ui.mjs": {
+      "tests": [],
+      "manual": "Solo si hay credencial o backend local."
+    },
+    "src/assets/animales/.gitkeep": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/animales/README.md": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/contratos/emblema-nebak.jpg": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/contratos/firma-nebak.jpg": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/contratos/logo-nebak-horizontal.jpg": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/contratos/sello-nebak.jpg": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/icons/badge-96.png": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/icons/icon-180.png": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/icons/icon-192.png": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/icons/icon-512.png": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/icons/icon-maskable-192.png": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/icons/icon-maskable-512.png": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/assets/icons/logo-nebak.jpg": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/css/firma.css": {
+      "tests": [],
+      "manual": "Solo apariencia: revisar visualmente (auditar:local) y diseno.test.js si son tokens."
+    },
+    "src/css/publico.css": {
+      "tests": [
+        "publicaciones-publico.test.js"
+      ],
+      "visual": [
+        "auditar:local"
+      ],
+      "nota": "Estilo del visor: revisar visualmente."
+    },
+    "src/css/styles.css": {
+      "tests": [
+        "diseno.test.js"
+      ],
+      "visual": [
+        "auditar:local"
+      ],
+      "nota": "Tokens/contraste: diseno.test.js. Resto: revisión visual."
+    },
+    "src/firma.html": {
+      "tests": [
+        "firma-online.test.js",
+        "firma-redirect.test.js"
+      ]
+    },
+    "src/index.html": {
+      "tests": [
+        "backups-panel.test.js",
+        "fichas-vuelta-filtro.test.js",
+        "milanuncios-ui.test.js",
+        "otras-funciones.test.js",
+        "presupuestos-peticiones.test.js",
+        "push-panel.test.js",
+        "voluntarios-eventos-reabrir-click.test.js",
+        "voluntarios-eventos-ui.test.js",
+        "voluntarios-ficha-tabs.test.js",
+        "voluntarios-formacion.test.js",
+        "voluntarios-navegacion.test.js",
+        "web-descripcion-ia.test.js",
+        "recordatorios-pagina.test.js",
+        "web-contenido.test.js"
+      ]
+    },
+    "src/js/acogida-textos.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/api.js": {
+      "tests": [
+        "milanuncios-ui.test.js",
+        "sync-vistas.test.js",
+        "consultas-web.test.js"
+      ]
+    },
+    "src/js/app.js": {
+      "tests": [
+        "backups-panel.test.js",
+        "deep-links.test.js",
+        "milanuncios-ui.test.js",
+        "otras-funciones.test.js",
+        "presupuestos-peticiones.test.js",
+        "push-panel.test.js",
+        "voluntarios-navegacion.test.js",
+        "recordatorios-pagina.test.js",
+        "web-contenido.test.js"
+      ]
+    },
+    "src/js/auth.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/carnet-generator.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/contrato-modelo.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/contrato-paginar.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/contrato-pdf.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/contrato-textos.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/crop-utils.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/dashboard-actividad.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/dashboard-apadrinamientos.js": {
+      "tests": [
+        "sync-vistas.test.js"
+      ]
+    },
+    "src/js/dashboard-backups.js": {
+      "tests": [
+        "backups-panel.test.js"
+      ]
+    },
+    "src/js/dashboard-blacklist.js": {
+      "tests": [
+        "sync-vistas.test.js"
+      ]
+    },
+    "src/js/dashboard-finanzas.js": {
+      "tests": [
+        "sync-vistas.test.js"
+      ]
+    },
+    "src/js/dashboard-push.js": {
+      "tests": [
+        "push-panel.test.js"
+      ]
+    },
+    "src/js/dashboard-web.js": {
+      "tests": [
+        "web-media-cards.test.js"
+      ]
+    },
+    "src/js/dashboard.js": {
+      "tests": [
+        "web-contenido.test.js",
+        "sync-vistas.test.js",
+        "consultas-web.test.js",
+        "otras-funciones.test.js"
+      ],
+      "visual": [
+        "auditar:local"
+      ],
+      "nota": "Pantalla, acción o lógica nueva: preparar o ampliar el test del área y anotarlo en la nota. Si solo es texto: no."
+    },
+    "src/js/encuestas-obligatorias.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/encuestas-secciones.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/excel-export.js": {
+      "tests": [
+        "excel-export.test.js"
+      ]
+    },
+    "src/js/ficha-config.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/firma-redirect.js": {
+      "tests": [
+        "firma-redirect.test.js"
+      ]
+    },
+    "src/js/firma.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/forms-transport.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/icons.js": {
+      "tests": [
+        "web-contenido.test.js",
+        "otras-funciones.test.js"
+      ],
+      "visual": [
+        "auditar:local"
+      ],
+      "nota": "Si solo se añade un icono, basta con el test del área."
+    },
+    "src/js/pdf-export.js": {
+      "tests": [
+        "adopcion-resumen-pdf.test.js",
+        "encuesta-pdf.test.js"
+      ]
+    },
+    "src/js/publico-compartir.js": {
+      "tests": [],
+      "manual": "Compartir del visor: revisar en publico.html."
+    },
+    "src/js/publico-embed.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/publico-favoritos.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/publico.js": {
+      "tests": [
+        "publicaciones-publico.test.js",
+        "publico-ics.test.js"
+      ]
+    },
+    "src/js/push.js": {
+      "tests": [
+        "push-panel.test.js"
+      ]
+    },
+    "src/js/pwa.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/teaming.js": {
+      "tests": [],
+      "manual": "Sin test automatico: comprobar a mano en la pantalla o con pruebas locales."
+    },
+    "src/js/theme.js": {
+      "tests": [
+        "presupuestos-peticiones.test.js"
+      ]
+    },
+    "src/js/utils.js": {
+      "tests": [
+        "web-contenido.test.js"
+      ],
+      "visual": [
+        "auditar:local"
+      ],
+      "nota": "Lógica pura: ampliar el test de la utilidad tocada si se cambia."
+    },
+    "src/js/vendor/pdf-lib.min.js": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/js/web.js": {
+      "tests": [
+        "publicaciones-gestor.test.js",
+        "sync-vistas.test.js",
+        "voluntarios-eventos-ui.test.js",
+        "web-cargando.test.js",
+        "web-descripcion-ia.test.js",
+        "web-media-cards.test.js",
+        "web-seo-descripcion.test.js"
+      ]
+    },
+    "src/manifest.webmanifest": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/offline.html": {
+      "tests": [],
+      "manual": "Usar la entrada de porArchivo si existe."
+    },
+    "src/publico.html": {
+      "tests": [],
+      "manual": "Visor publico: revisar con publico.html y sus tests de publico."
+    },
+    "src/sw.js": {
+      "tests": [
+        "backups-panel.test.js",
+        "milanuncios-ui.test.js",
+        "push-panel.test.js",
+        "recordatorios-pagina.test.js"
+      ],
+      "nota": "Al cambiar CACHE_NAME: actualizar estas expectativas y ejecutar solo estos tests."
+    }
+  },
+  "porPrefijo": {
+    "src/css/": {
+      "tests": [
+        "diseno.test.js"
+      ],
+      "visual": [
+        "auditar:local"
+      ],
+      "nota": "Tokens/contraste: diseno.test.js. Resto: revisión visual."
+    },
+    "src/js/": {
+      "tests": [],
+      "nota": "Archivo nuevo de src/js/: se anade en porArchivo o se prepara test del area. Si solo es texto o estilo: no."
+    },
+    "src/": {
+      "tests": [],
+      "nota": "Usar la entrada de porArchivo si existe."
+    },
+    "scripts/": {
+      "tests": [],
+      "manual": "Solo si hay credencial o backend local; si no, anotar como manual."
+    },
+    "tests/": {
+      "tests": [],
+      "nota": "Un test tocado se ejecuta solo."
+    },
+    ".github/": {
+      "tests": [],
+      "nota": "Workflows: no necesita tests."
+    },
+    "docs/": {
+      "tests": [],
+      "nota": "Documentación: no necesita tests."
+    },
+    ".gitignore": {
+      "tests": [],
+      "nota": "No necesita tests."
+    }
+  },
+  "porPatron": [
+    {
+      "patron": "^src/js/[^/]+\\.js$",
+      "entrada": {
+        "tests": [],
+        "nota": "Archivo nuevo de src/js/: se anade en porArchivo o se prepara test del area."
+      }
+    },
+    {
+      "patron": "^src/",
+      "entrada": {
+        "tests": []
+      }
+    },
+    {
+      "patron": "^scripts/",
+      "entrada": {
+        "tests": [],
+        "manual": "Solo si hay credencial o backend local."
+      }
+    },
+    {
+      "patron": "^docs/",
+      "entrada": {
+        "tests": [],
+        "nota": "Documentacion."
+      }
+    },
+    {
+      "patron": "^\\.github/",
+      "entrada": {
+        "tests": [],
+        "nota": "Workflows."
+      }
+    }
+  ],
+  "visual": [
+    "auditar:local",
+    "auditar:ui"
+  ]
+}

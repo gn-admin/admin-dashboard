@@ -402,7 +402,7 @@ async function main() {
       erroresConsola.length ? mal('Acogidas · consola: ' + erroresConsola.slice(0, 2).join(' | ')) : ok('Acogidas · sin errores de consola');
     }
     if (ids.pub_evento) {
-      await pagina.evaluate(() => { location.hash = 'web'; });
+      await pagina.evaluate(() => { location.hash = 'web-publicaciones'; });
       await pagina.waitForTimeout(3000);
       const pestana = await pagina.locator('#web-tab-evento').first();
       if (await pestana.isVisible().catch(() => false)) await pestana.click();

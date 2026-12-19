@@ -1,7 +1,7 @@
 /**
  * GESTOR WEB · capa pública de contenido (admin)
  * ---------------------------------------------------------------------------
- * Sección "Web / Contenido público": cura qué se publica en la web
+ * Pantalla "Publicaciones" (Web Contenido): cura qué se publica en la web
  * (animales, grupos, eventos, recuerdos y finales felices), con estado,
  * completitud, media, CTA y metadatos SEO de la publicación. Consume los
  * endpoints `web-*`.
@@ -1397,7 +1397,7 @@ const Web = {
 
   async render(el) {
     if (!el) return;
-    if (typeof Dashboard !== 'undefined' && typeof Dashboard.puedeAccederPagina === 'function' && !Dashboard.puedeAccederPagina('web')) {
+    if (typeof Dashboard !== 'undefined' && typeof Dashboard.puedeAccederPagina === 'function' && !Dashboard.puedeAccederPagina('web-publicaciones')) {
       Dashboard._sinPermisoPage(el);
       Dashboard.injectIcons();
       return;
@@ -1609,7 +1609,7 @@ const Web = {
 
   /** Refresca las zonas con datos sin reconstruir la página (foco y scroll). */
   _renderPantalla() {
-    const el = document.getElementById('page-web');
+    const el = document.getElementById('page-web-publicaciones');
     if (!el) return false;
     const lista = el.querySelector('#web-lista');
     if (this.error || !lista) {
@@ -1735,7 +1735,7 @@ const Web = {
         <h3>${sinHoja ? 'Gestor web sin activar' : 'No se pudo cargar el gestor web'}</h3>
         <p>${this._esc(sinHoja ? 'Falta la hoja de publicaciones en el backend. Créala y configura SHEET_WEB_PUBLICACIONES_ID; después vuelve a entrar.' : this.error)}</p>
         ${sinHoja && this.error ? `<p class="web-sub">${this._esc(this.error)}</p>` : ''}
-        <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="loadPage" data-arg0="web">Reintentar</button>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="loadPage" data-arg0="web-publicaciones">Reintentar</button>
       </div>`;
     }
     const c = this._cargando
@@ -1763,8 +1763,8 @@ const Web = {
     return `<div class="page-list-container">
       <section class="web-page-head">
         <div class="web-page-copy">
-          <span class="web-page-eyebrow">Contenido público</span>
-          <h2 class="web-page-title">Contenido web</h2>
+          <span class="web-page-eyebrow">Web Contenido</span>
+          <h2 class="web-page-title">Publicaciones</h2>
           <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Gestiona lo que se publica en la web: fichas de animales, grupos, eventos, recuerdos, notas de prensa y finales felices.'}</p>
         </div>
         <div class="web-page-actions">
@@ -3029,7 +3029,7 @@ const Web = {
     this._cancelarBusqueda();
     this._actualizarUrl();
     const finish = () => {
-      const el = document.getElementById('page-web');
+      const el = document.getElementById('page-web-publicaciones');
       if (el) el.innerHTML = this._html();
       if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
       this._actualizarResultadoStatus();
@@ -3203,7 +3203,7 @@ const Web = {
     this._filtros.estado = '';
     this._filtros.incompletas = false;
     this._cancelarBusqueda();
-    const el = document.getElementById('page-web');
+    const el = document.getElementById('page-web-publicaciones');
     if (!el) return;
     el.innerHTML = this._html();
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
@@ -3360,7 +3360,7 @@ const Web = {
 
   /** Recarga los datos conservando scroll, filtros y foco (sin esqueleto). */
   async recargar() {
-    const el = document.getElementById('page-web');
+    const el = document.getElementById('page-web-publicaciones');
     if (!el) return;
     const lista = el.querySelector('#web-lista');
     if (lista) lista.setAttribute('aria-busy', 'true');
@@ -7154,7 +7154,7 @@ const Web = {
     }
   },
 
-  /** Aviso flotante con acción (fuera de #page-web: el panel usa transform). */
+  /** Aviso flotante con acción (fuera de #page-web-publicaciones: el panel usa transform). */
   _mostrarUndo(texto, accion) {
     this._cerrarUndo();
     let el = document.getElementById('web-undo');
@@ -7427,7 +7427,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       document.body.appendChild(lista);
     }
     lista.classList.add('action-menu-list--portal');
-    if (typeof menu.closest === 'function' && menu.closest('#page-web')) lista.classList.add('web-action-menu');
+    if (typeof menu.closest === 'function' && menu.closest('#page-web-publicaciones')) lista.classList.add('web-action-menu');
     const r = menu.getBoundingClientRect();
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = document.documentElement.clientHeight || window.innerHeight;

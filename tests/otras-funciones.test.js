@@ -33,7 +33,7 @@ describe('Otras funciones · menú y pantalla', () => {
     MOVIL.forEach(p => assert.match(bloqueOtras, new RegExp(`data-page="${p}"`), `falta ${p} en Otras funciones`));
 
     const bloqueHerr = html.slice(iHerr, html.indexOf('</nav>', iHerr));
-    ['herramientas', 'irun', 'milanuncios', 'backups', 'push'].forEach(p =>
+    ['herramientas', 'recordatorios', 'irun', 'milanuncios', 'backups', 'push'].forEach(p =>
       assert.match(bloqueHerr, new RegExp(`data-page="${p}"`), `falta ${p} en Herramientas`));
     MOVIL.forEach(p => assert.doesNotMatch(bloqueHerr, new RegExp(`data-page="${p}"`), `${p} no debe seguir en Herramientas`));
 
@@ -90,7 +90,7 @@ describe('Otras funciones · menú y pantalla', () => {
     const cont = { innerHTML: '' };
     dashboard('admin').renderHerramientas(cont);
     const html = cont.innerHTML;
-    ['irun', 'milanuncios', 'backups', 'push'].forEach(p => assert.match(html, new RegExp(`data-tool-page="${p}"`)));
+    ['recordatorios', 'irun', 'milanuncios', 'backups', 'push'].forEach(p => assert.match(html, new RegExp(`data-tool-page="${p}"`)));
     MOVIL.forEach(p => assert.doesNotMatch(html, new RegExp(`data-tool-page="${p}"`)));
   });
 });

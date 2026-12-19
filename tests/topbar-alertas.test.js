@@ -145,3 +145,39 @@ describe('campana del topbar · solicitudes pendientes', () => {
     assert.ok(d._alertasProgramadas >= 1, 'debe reprogramar la campana');
   });
 });
+
+describe('campana del topbar · recordatorios', () => {
+  it('solo lista los recordatorios abiertos, sin botones de Gestionar ni Nuevo', () => {
+    const d = makeDash({
+      _puedeGestionarRecordatorios: () => true,
+      recordatorios: [
+        { id: 'r1', titulo: 'Vacuna Luna', fecha: '2026-12-20', notas: 'Llevar cartilla', hecho: false, creado_por: 'Ana' },
+        { id: 'r2', titulo: 'Ya hecho', fecha: '2026-12-10', hecho: true }
+      ]
+    });
+    const html = d._notifPanelHtml([], d._alertasRecordatorios(), [], null);
+    assert.match(html, /Recordatorios/);
+    assert.match(html, /Vacuna Luna/);
+    assert.match(html, /Llevar cartilla/);
+    assert.match(html, /Creado por Ana/);
+    assert.doesNotMatch(html, /Ya hecho/, 'solo lista los abiertos');
+    assert.doesNotMatch(html, /data-action=/, 'la campana no gestiona recordatorios');
+    assert.doesNotMatch(html, /Gestionar/);
+    assert.doesNotMatch(html, /Nuevo/);
+    assert.doesNotMatch(html, /notif-footer/);
+  });
+
+  it('sin recordatorios abiertos no pinta la seccion vacia ni botones', () => {
+    const d = makeDash({
+      _puedeGestionarRecordatorios: () => true,
+      recordatorios: [{ id: 'r2', titulo: 'Ya hecho', fecha: '2026-12-10', hecho: true }]
+    });
+    assert.equal(d._alertasRecordatorios().length, 0, 'solo cuentan los abiertos');
+    const html = d._notifPanelHtml([], d._alertasRecordatorios(), [], null);
+    assert.doesNotMatch(html, /notif-section/);
+    assert.match(html, /Todo al día/);
+    assert.doesNotMatch(html, /data-action=/);
+    assert.doesNotMatch(html, /Gestionar/);
+    assert.doesNotMatch(html, /Nuevo/);
+  });
+});

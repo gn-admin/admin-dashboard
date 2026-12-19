@@ -30,7 +30,7 @@ const PAGINAS = [
   'voluntarios-solicitudes', 'voluntarios-formacion', 'voluntarios-activos',
   'voluntarios-eventos', 'voluntarios-historico', 'blacklist', 'donaciones',
   'almacen', 'actividad', 'reportes', 'encuestas',   'encuestas-perros', 'encuestas-gatos', 'encuestas-acogida', 'encuestas-descartadas',
-  'web'
+  'web', 'web-publicaciones'
 ];
 
 beforeEach(() => {
@@ -130,11 +130,16 @@ describe('_vistaRefresco: cobertura de pantallas', () => {
     assert.deepEqual(Dashboard._vistaRefresco('actividad').keys, ['actividad']);
   });
 
-  it('web escucha contenido y usa el refresco del gestor', () => {
-    const vista = Dashboard._vistaRefresco('web');
+  it('Web Contenido y Publicaciones escuchan contenido', () => {
+    const home = Dashboard._vistaRefresco('web');
+    assert.deepEqual(home.versions, ['contenido']);
+    assert.deepEqual(home.keys, []);
+    assert.equal(typeof home.render, 'function');
+    const vista = Dashboard._vistaRefresco('web-publicaciones');
     assert.deepEqual(vista.versions, ['contenido']);
     assert.deepEqual(vista.keys, []);
     assert.equal(typeof vista.render, 'function');
+    assert.equal(Dashboard._vistaRefresco('web-consultas'), null);
   });
 
   it('encuestas refresca respuestas, notas y candidaturas', () => {
@@ -734,7 +739,7 @@ describe('web: refresco automático sin pisar la edición', () => {
     };
     let llamado = false;
     try {
-      global.App = { currentPage: 'web' };
+      global.App = { currentPage: 'web-publicaciones' };
       global.Web = Web;
       Dashboard.puedeAccederPagina = () => true;
       global.document = {
@@ -769,14 +774,14 @@ describe('web: refresco automático sin pisar la edición', () => {
       puede: Dashboard.puedeAccederPagina
     };
     try {
-      global.App = { currentPage: 'web' };
+      global.App = { currentPage: 'web-publicaciones' };
       global.Web = Web;
       Dashboard.puedeAccederPagina = () => true;
       global.document = {
         visibilityState: 'visible',
         querySelector: () => null,
         querySelectorAll: () => [],
-        getElementById: (id) => (id === 'page-web' ? { id } : null)
+        getElementById: (id) => (id === 'page-web-publicaciones' ? { id } : null)
       };
       Dashboard._listaVisible = () => true;
       Web.refrescarDesdeSync = async () => false;

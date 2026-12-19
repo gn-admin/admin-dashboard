@@ -23,7 +23,7 @@ const MIN_TEXTO = 11; // Escala tipográfica del panel.
 const RUTAS = [
   'dashboard', 'encuestas', 'animales', 'acogidas', 'adopciones', 'socios',
   'voluntarios', 'blacklist', 'reportes', 'actividad', 'donaciones', 'almacen', 'web',
-  'otras-funciones'
+  'web-publicaciones', 'web-consultas', 'otras-funciones'
 ];
 const ANCHOS = [
   { nombre: 'escritorio', width: 1440, height: 900 },

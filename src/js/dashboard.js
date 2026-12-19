@@ -11,6 +11,8 @@ const DEEP_LINK_ADOPCIONES = ['adopciones-activas', 'adopciones-historicas', 'ad
 const DEEP_LINK_SOCIOS = ['socios', 'socios-solicitudes', 'socios-activos', 'socios-historico'];
 const DEEP_LINK_VOLUNTARIOS = ['voluntarios', 'voluntarios-formacion', 'voluntarios-activos', 'voluntarios-historico'];
 const UMBRAL_AVISO_CARTELES = 60;
+const CONSULTAS_WEB_REFRESCO_MS = 45000;
+const CONSULTAS_WEB_GMAIL_URL = 'https://mail.google.com/mail/?authuser=nebakadopciones@gmail.com';
 const IRUN_WEB_URL = 'https://www.irun.org/es/policia-local-y-convivencia/proteccion-animal/adopcion-animales';
 const MILANUNCIOS_WEB_URL = 'https://www.milanuncios.com/tiendas-profesionales/grupo-nebak-128461';
 
@@ -23,6 +25,12 @@ const Dashboard = {
   _encuestasSecciones: (typeof ENCUESTAS_SECCIONES !== 'undefined') ? ENCUESTAS_SECCIONES : {},
   animales: [], familias: [], adopciones: [], socios: [], voluntarios: [], actividad: [], publicaciones: [], apadrinamientos: [],
   gastos: [], recordatorios: [], donaciones: [], seguimientos: [], documentos: [], inventario: [], historialFasesAdopcion: [],
+  consultasWeb: [],
+  consultasWebError: '',
+  webDashResumen: null,
+  webDashCargando: false,
+  webDashError: '',
+  _webDashSeq: 0,
   // Apadrinamientos contra el backend real (endpoints apadrinamientos/*).
   APADRINAMIENTOS_REMOTE: true,
   _currentAnimalFilter: 'all', _currentFosterFilter: 'all', _currentAcogidaFilter: 'abiertas', _currentEspecieFilter: 'all', _currentSocioTipoFilter: 'all',
@@ -164,7 +172,7 @@ const Dashboard = {
       grupos: () => can('animales') && rol !== 'tesoreria' && rol !== 'consulta',
       documentos: () => any('animales', 'adopciones') && rol !== 'tesoreria' && rol !== 'consulta',
       apadrinamientos: () => can('apadrinamientos') || can('socios'),
-      recordatorios: () => can('animales') && rol !== 'consulta' && rol !== 'tesoreria' && rol !== 'voluntario',
+      recordatorios: () => can('recordatorios'),
       gastos: () => can('donaciones'),
       actividad: () => any('actividad', 'reportes')
     };
@@ -438,6 +446,7 @@ const Dashboard = {
       }
       // El sondeo de cambios ya tiene datos frescos: no hace falta que dispare
       // otra comprobación inmediata, solo mantener la ventana rápida.
+      if (typeof this._ensureConsultasWeb === 'function') this._ensureConsultasWeb();
       this._marcarActualizado();
       this._marcarSyncRapido();
       this.showSnackbar('Datos actualizados', 'success');
@@ -511,12 +520,15 @@ const Dashboard = {
       donaciones: () => this.renderDonaciones(el),
       almacen: () => this.renderAlmacen(el),
       push: () => this.renderPush(el),
-      web: () => (typeof Web !== 'undefined' ? Web.render(el) : Promise.resolve()),
+      web: () => this.renderWebDashboard(el),
+      'web-publicaciones': () => (typeof Web !== 'undefined' ? Web.render(el) : Promise.resolve()),
+      'web-consultas': () => this.renderConsultasWeb(el),
       'otras-funciones': () => this.renderOtrasFunciones(el),
       herramientas: () => this.renderHerramientas(el),
       irun: () => this.renderIrun(el),
       milanuncios: () => this.renderMilanuncios(el),
       backups: () => this.renderBackups(el),
+      recordatorios: () => this.renderRecordatorios(el),
     };
     el.innerHTML = this._pageSkeleton(page);
     el.setAttribute('aria-busy', 'true');
@@ -603,7 +615,9 @@ const Dashboard = {
       'adopciones-activas': 'Cargando adopciones activas',
       'adopciones-historicas': 'Cargando adopciones históricas',
       'adopciones-anuladas': 'Cargando adopciones anuladas',
-      web: 'Cargando publicaciones',
+      web: 'Cargando Web Contenido',
+      'web-publicaciones': 'Cargando publicaciones',
+      'web-consultas': 'Cargando consultas web',
       socios: 'Cargando socios',
       voluntarios: 'Cargando voluntariado',
       'voluntarios-solicitudes': 'Cargando solicitudes de voluntariado',
@@ -615,6 +629,32 @@ const Dashboard = {
       'otras-funciones': 'Cargando otras funciones'
     }[page] || 'Cargando contenido';
     if (page === 'web') {
+      return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
+        <div>
+          <div class="skeleton-line skeleton-line--title"></div>
+          <div class="skeleton-line skeleton-line--sub"></div>
+        </div>
+        <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin:16px 0 12px;gap:12px">
+          ${Array.from({ length: 4 }, () => `<div class="skeleton-card" style="min-height:104px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line skeleton-line--short"></div></div>`).join('')}
+        </div>
+        <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+          <div class="skeleton-card" style="min-height:180px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div>
+          <div class="skeleton-card" style="min-height:180px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div>
+        </div>
+      </div>`;
+    }
+    if (page === 'web-consultas') {
+      return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
+        <div>
+          <div class="skeleton-line skeleton-line--title"></div>
+          <div class="skeleton-line skeleton-line--sub"></div>
+        </div>
+        <div class="skeleton-grid" style="grid-template-columns:1fr;gap:12px;margin-top:16px">
+          ${Array.from({ length: 3 }, () => `<div class="skeleton-card" style="min-height:132px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line"></div></div>`).join('')}
+        </div>
+      </div>`;
+    }
+    if (page === 'web-publicaciones') {
       return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
         <div>
           <div class="skeleton-line skeleton-line--title"></div>
@@ -732,7 +772,7 @@ const Dashboard = {
     set('mas-icon-otras-funciones', Icons.grid || Icons.settings);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.fileText, milanuncios: Icons.fileText };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, 'web-publicaciones': Icons.newspaper || Icons.fileText || Icons.eye, 'web-consultas': Icons.mail || Icons.bell || Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.fileText, milanuncios: Icons.fileText, recordatorios: Icons.calendar || Icons.bell };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -773,8 +813,8 @@ const Dashboard = {
 
   _paginasPorRol: {
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web','otras-funciones','herramientas','irun','milanuncios'],
-    voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web','web-publicaciones','web-consultas','otras-funciones','herramientas','irun','milanuncios','recordatorios'],
+    voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web','web-publicaciones'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
@@ -818,10 +858,13 @@ const Dashboard = {
     if (rol === 'sin_acceso') return false;
     const allow = this._paginasPorRol[rol] || this._paginasPorRol.consulta || ['dashboard'];
     if (allow === '*') return true;
+    // Las consultas web son correos de la campaña: solo administración y
+    // coordinación pueden leerlas, aunque el resto sí acceda a Web Contenido.
+    if (p === 'web-consultas') return allow.indexOf('web') !== -1 && this._puedeVerConsultasWeb();
     if (allow.indexOf(p) !== -1) return true;
     // Los subitems heredan el permiso de su area: quien puede entrar en
     // Adopciones/Acogidas/Encuestas puede abrir sus listados filtrados.
-    const areas = ['encuestas', 'adopciones', 'acogidas', 'apadrinamientos', 'socios', 'voluntarios'];
+    const areas = ['encuestas', 'adopciones', 'acogidas', 'apadrinamientos', 'socios', 'voluntarios', 'web'];
     return areas.some(a => p.indexOf(a + '-') === 0 && allow.indexOf(a) !== -1);
   },
 
@@ -982,7 +1025,7 @@ const Dashboard = {
         blacklist: 'blacklist',
         donaciones: 'donaciones',
         almacen: 'almacen',
-        web: 'web',
+        web: 'web', 'web-publicaciones': 'web', 'web-consultas': 'web',
         reportes: 'reportes', actividad: 'actividad'
       };
       const currentMod = pageToMod[hash] || hash;
@@ -1207,6 +1250,14 @@ const Dashboard = {
     this._cambiosPendientes = {};
     this._listasPausaHasta = 0;
     this._encuestasPausaHasta = 0;
+    this.consultasWeb = [];
+    this.consultasWebError = '';
+    this._consultasWebCargando = null;
+    this._consultasWebUltimoIntento = 0;
+    this.webDashResumen = null;
+    this.webDashCargando = false;
+    this.webDashError = '';
+    this._webDashSeq = (this._webDashSeq || 0) + 1;
     this._syncMetricas = { refrescos: 0, ejecuciones: 0, ahorradas: 0 };
     this._bannerSync(false);
     this._currentAnimalFilter = 'all';
@@ -1376,7 +1427,7 @@ const Dashboard = {
       grupos: () => this.puedeAccederPagina('animales'),
       apadrinamientos: () => this.puedeAccederPagina('apadrinamientos') || this.puedeAccederPagina('socios'),
       gastos: () => this.puedeAccederPagina('donaciones') || this.puedeAccederPagina('reportes') || this.puedeAccederPagina('animales'),
-      recordatorios: () => this.puedeAccederPagina('animales'),
+      recordatorios: () => this.puedeAccederPagina('recordatorios'),
       donaciones: () => this.puedeAccederPagina('donaciones') || this.puedeAccederPagina('apadrinamientos'),
       seguimientos: () => this.puedeAccederPagina('adopciones') || this.puedeAccederPagina('acogidas') || this.puedeAccederPagina('acogidas-activas'),
       historialFasesAdopcion: () => this.puedeAccederPagina('adopciones'),
@@ -2146,7 +2197,8 @@ const Dashboard = {
     };
     (this.animales || []).forEach(a => {
       if (!a || !a.id) return;
-      add('Animales', a.nombre, [a.especie, a.raza, a.estado, a.microchip].filter(Boolean).join(' · '), 'animales', a.id, [a.nombre, a.especie, a.raza, a.estado, a.microchip, a.numero_registro, a.procedencia].filter(Boolean).join(' '));
+      const estado = this._animalEstadoLabel ? this._animalEstadoLabel(a.estado) : a.estado;
+      add('Animales', a.nombre, [a.especie, a.raza, estado, a.microchip].filter(Boolean).join(' · '), 'animales', a.id, [a.nombre, a.especie, a.raza, a.estado, estado, a.microchip, a.referencia, a.numero_registro, a.procedencia, a.grupo].filter(Boolean).join(' '));
     });
     (this.familias || []).forEach(f => {
       if (!f || !f.id) return;
@@ -2216,14 +2268,21 @@ const Dashboard = {
     if (!this._globalSearchLoading) {
       this._globalSearchLoading = true;
       const keys = ['animales', 'familias', 'adopciones', 'acogidas', 'voluntarios', 'socios'];
-      Promise.resolve(this._ensureListas(keys)).catch(() => {}).then(() => {
+      const tareas = [Promise.resolve(this._ensureListas(keys)).catch(() => {})];
+      // Las solicitudes también entran en el índice: se cargan aquí si el rol
+      // puede leerlas, para no depender de que el arranque haya terminado.
+      const puedeEncuestas = (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('encuestas'))
+        && (typeof this._puedeLeerEncuestas !== 'function' || this._puedeLeerEncuestas())
+        && typeof this._cargarEncuestas === 'function';
+      if (puedeEncuestas) tareas.push(Promise.resolve(this._cargarEncuestas()).catch(() => {}));
+      Promise.all(tareas).then(() => {
         this._globalSearchLoading = false;
         const m = document.getElementById('global-search-modal');
         if (m && !m.hidden) {
           this._globalSearchIndex = this._globalSearchBuildIndex();
           this._renderGlobalSearchResults();
         }
-      });
+      }).catch(() => { this._globalSearchLoading = false; });
     }
   },
 
@@ -2299,6 +2358,22 @@ const Dashboard = {
   openGlobalSearchResult(page, id) {
     if (!page || !id) return;
     this.closeGlobalSearch();
+    // Al abrir una baja desde el buscador, el listado queda en «Bajas» y sin
+    // filtros que la oculten: así al volver de la ficha sigue estando visible.
+    if (page === 'animales') {
+      const a = this._byId(this.animales, id);
+      if (a && a.estado === 'baja') {
+        this._currentAnimalFilter = 'baja';
+        this._currentEspecieFilter = 'all';
+        this._currentProcedenciaFilter = 'all';
+        this._currentPrioridadFilter = 'all';
+        this._currentAnimalSearch = '';
+      } else if (a && this._currentAnimalFilter === 'baja') {
+        // Si antes se abrió una baja, el listado quedó en «Bajas»: al abrir
+        // un animal normal se vuelve a «Todos sin bajas» para que se vea.
+        this._currentAnimalFilter = 'all';
+      }
+    }
     const hash = '#' + page + '?id=' + encodeURIComponent(id);
     if (typeof location !== 'undefined' && location.hash === hash) {
       try { this.loadPage(page, { id }); } catch (e) {}
@@ -4267,7 +4342,7 @@ const Dashboard = {
 
     const heroBtns = [];
     if (isCoord && showEncuestas) heroBtns.push(`<a class="dash-hero-btn" href="#encuestas">${Icons.clipboard} Solicitudes</a>`);
-    if (showWeb) heroBtns.push(`<a class="dash-hero-btn" href="#web">${Icons.eye} Publicaciones</a>`);
+    if (showWeb) heroBtns.push(`<a class="dash-hero-btn" href="#web-publicaciones">${Icons.eye} Publicaciones</a>`);
     if (showAnimales) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw} Ver animales</a>`);
     if (this._irunPuedeVer()) heroBtns.push(`<button type="button" class="dash-hero-btn dash-hero-btn--ghost" data-action="verInformeIrun">${Icons.fileText} Informe Ayuntamiento Irun</button>`);
     if (this._milanPuedeVer()) heroBtns.push(`<button type="button" class="dash-hero-btn dash-hero-btn--ghost" data-action="goHash" data-arg0="milanuncios">${Icons.fileText} Informe Milanuncios</button>`);
@@ -4320,7 +4395,7 @@ const Dashboard = {
     if (showAcogidas) quickLinks.push(`<a class="dash-quick-card" href="#acogidas"><span class="dash-quick-icon">${Icons.home}</span><span class="dash-quick-label">Acogidas</span></a>`);
     if (showAnimales && !quickLinks.some(q => q.includes('#animales'))) quickLinks.push(`<a class="dash-quick-card" href="#animales"><span class="dash-quick-icon">${Icons.paw || Icons.heart}</span><span class="dash-quick-label">Animales</span></a>`);
     if (showReportes && !quickLinks.some(q => q.includes('#reportes'))) quickLinks.push(`<a class="dash-quick-card" href="#reportes"><span class="dash-quick-icon">${Icons.barChart}</span><span class="dash-quick-label">Reportes</span></a>`);
-    if (showWeb) quickLinks.push(`<a class="dash-quick-card" href="#web"><span class="dash-quick-icon">${Icons.eye}</span><span class="dash-quick-label">Publicaciones</span></a>`);
+    if (showWeb) quickLinks.push(`<a class="dash-quick-card" href="#web-publicaciones"><span class="dash-quick-icon">${Icons.eye}</span><span class="dash-quick-label">Publicaciones</span></a>`);
 
     const showChart = showEncuestas;
     const showFunnel = showEncuestas || showAdopciones;
@@ -4468,6 +4543,7 @@ const Dashboard = {
       sub: 'Accede a las herramientas de gestión del refugio.',
       pill: 'herramientas',
       tools: [
+        { page: 'recordatorios', title: 'Recordatorios', desc: 'Recordatorios compartidos del equipo: crear, editar y marcar como hechos.', icon: Icons.calendar || Icons.bell },
         { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.fileText },
         { page: 'milanuncios', title: 'Informe Milanuncios', desc: 'Anuncios de Milanuncios y posibles bajas en el gestor.', icon: Icons.fileText },
         { page: 'backups', title: 'Copias de seguridad', desc: 'ZIP generados de toda la carpeta BBDD y su descarga.', icon: Icons.database || Icons.fileText },
@@ -4495,6 +4571,299 @@ const Dashboard = {
       emptyTitle: 'Sin funciones disponibles',
       emptyText: 'Tu rol no tiene acceso a estas funciones.'
     });
+  },
+
+  // ==================== WEB CONTENIDO · DASHBOARD Y CONSULTAS ====================
+
+  async renderWebDashboard(el, opts) {
+    if (!el) return false;
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('web')) {
+      this._sinPermisoPage(el);
+      if (typeof this.injectIcons === 'function') this.injectIcons();
+      return false;
+    }
+    const silencioso = !!(opts && opts.silencioso);
+    if (!silencioso) {
+      this.webDashCargando = true;
+      this.webDashError = '';
+      this._pintarWebDashboard(el);
+    }
+    const seq = ++this._webDashSeq;
+    // Las consultas se refrescan aparte (Gmail): si tardan o fallan, el resumen
+    // de publicaciones se pinta igualmente y la tarjeta se actualiza al llegar.
+    if (this._puedeVerConsultasWeb() && typeof this._ensureConsultasWeb === 'function') {
+      const p = this._ensureConsultasWeb();
+      if (p && typeof p.catch === 'function') p.catch(() => null);
+    }
+    let resumen = null;
+    let error = '';
+    if (typeof API !== 'undefined' && typeof API.getWebResumen === 'function') {
+      try {
+        const res = await API.getWebResumen();
+        resumen = (res && res.data) || null;
+        if (!resumen) error = 'El resumen de la web llegó vacío.';
+      } catch (err) {
+        error = (typeof this._errMsg === 'function' ? this._errMsg(err) : '') || 'No se pudo cargar el resumen.';
+      }
+    } else {
+      error = 'El gestor web no está disponible.';
+    }
+    if (seq !== this._webDashSeq) return false;
+    if (!resumen) {
+      this.webDashCargando = false;
+      if (silencioso) return false;
+      this.webDashError = error || 'No se pudo cargar el resumen.';
+      this._pintarWebDashboard(el);
+      return false;
+    }
+    this.webDashResumen = resumen;
+    this.webDashError = '';
+    this.webDashCargando = false;
+    this._pintarWebDashboard(el);
+    return true;
+  },
+
+  _refrescarWebDashboardVisible(el) {
+    return this.renderWebDashboard(el, { silencioso: true });
+  },
+
+  _pintarWebDashboard(el) {
+    if (!el) return;
+    el.innerHTML = this._webDashboardHtml();
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  _webDashboardHtml() {
+    const puedeConsultas = this._puedeVerConsultasWeb();
+    const resumen = this.webDashResumen;
+    const t = (resumen && resumen.totales) || {};
+    const cargando = !!this.webDashCargando && !resumen;
+    const error = String(this.webDashError || '').trim();
+    const num = v => cargando ? '…' : String(Number(v) || 0);
+    const icono = {
+      publicados: Icons.eye || '',
+      publicaciones: Icons.newspaper || Icons.fileText || Icons.eye || '',
+      alerta: Icons.alertTriangle || Icons.info || '',
+      retirados: Icons.ban || Icons.xCircle || Icons.eye || '',
+      correo: Icons.mail || Icons.bell || ''
+    };
+    const kpi = (label, valor, pie, iconoHtml, clase) => `<article class="webc-kpi${clase ? ' ' + clase : ''}">
+      <span class="webc-kpi-head"><span class="webc-kpi-icon" aria-hidden="true">${iconoHtml}</span><span class="webc-kpi-label">${this._esc(label)}</span></span>
+      <span class="webc-kpi-value">${valor}</span>
+      <span class="webc-kpi-foot">${this._esc(pie)}</span>
+    </article>`;
+    const pendientes = Number(t.incompletas) || 0;
+    const consultas = this._alertasConsultasWeb();
+    const consultasCargando = !!this._consultasWebCargando && !consultas.length;
+    const kpiConsultas = puedeConsultas ? `<a class="webc-kpi webc-kpi--mail webc-kpi--link" href="#web-consultas" data-web-kpi="web-consultas"${consultasCargando ? ' aria-busy="true"' : ''}>
+      <span class="webc-kpi-head"><span class="webc-kpi-icon" aria-hidden="true">${icono.correo}</span><span class="webc-kpi-label">Consultas sin leer</span></span>
+      <span class="webc-kpi-value">${consultasCargando ? '…' : consultas.length}</span>
+      <span class="webc-kpi-foot">Correos recibidos desde la web</span>
+    </a>` : '';
+    const acciones = [
+      `<a class="btn btn-primary btn-sm" href="#web-publicaciones">${icono.publicaciones} Publicaciones</a>`,
+      puedeConsultas ? `<a class="btn btn-outline-green btn-sm" href="#web-consultas">${icono.correo} Consultas web</a>` : ''
+    ].filter(Boolean).join('');
+    const head = this._screenHead({
+      eyebrow: 'Panel general',
+      title: 'Web Contenido',
+      sub: puedeConsultas
+        ? 'Resumen de las publicaciones de la web y de las consultas recibidas.'
+        : 'Resumen y acceso rápido al gestor de publicaciones de la web.',
+      acciones
+    });
+    const alerta = error && !resumen
+      ? `<div class="webc-alert" role="alert"><span class="webc-alert-icon" aria-hidden="true">${icono.alerta}</span><div class="webc-alert-body"><strong>No se pudo cargar el resumen</strong><p>${this._esc(error)}</p><button type="button" class="btn btn-outline-green btn-sm" data-action="loadPage" data-arg0="web">${Icons.refresh || ''} Reintentar</button></div></div>`
+      : '';
+    const nota = error && resumen ? `<p class="webc-nota" role="status">No se pudo actualizar el resumen: ${this._esc(error)}</p>` : '';
+    const kpis = `<section class="webc-kpis" aria-label="Resumen de publicaciones y consultas">
+      ${kpi('Publicados', num(t.publicados), 'Visibles en la web pública', icono.publicados, 'is-live')}
+      ${kpi('Borradores', num(t.borradores), 'En preparación', icono.publicaciones)}
+      ${kpi('Pendientes', num(t.incompletas), 'Faltan datos por completar', icono.alerta, pendientes ? 'is-warn' : '')}
+      ${kpi('Retirados', num(t.retirados), 'Fuera de la web', icono.retirados)}
+      ${kpiConsultas}
+    </section>`;
+    const accesos = [
+      `<a class="tools-card" href="#web-publicaciones" data-web-access="web-publicaciones">
+        <span class="tools-card-icon" aria-hidden="true">${icono.publicaciones}</span>
+        <span class="tools-card-main"><span class="tools-card-title">Publicaciones</span><span class="tools-card-desc">Fichas de animales, grupos, eventos, recuerdos, prensa y finales felices.</span></span>
+        <span class="tools-card-arrow" aria-hidden="true">${Icons.arrowRight || ''}</span>
+      </a>`,
+      puedeConsultas ? `<a class="tools-card" href="#web-consultas" data-web-access="web-consultas">
+        <span class="tools-card-icon" aria-hidden="true">${icono.correo}</span>
+        <span class="tools-card-main"><span class="tools-card-title">Consultas web</span><span class="tools-card-desc">Correos sin leer recibidos desde el formulario de la web.</span></span>
+        <span class="tools-card-arrow" aria-hidden="true">${Icons.arrowRight || ''}</span>
+      </a>` : ''
+    ].filter(Boolean).join('');
+    const bloqueAccesos = accesos ? `<section class="dash-panel webc-panel" aria-labelledby="webc-accesos-title">
+      <header class="dash-panel-head">
+        <div><h3 class="dash-panel-title" id="webc-accesos-title">Accesos directos</h3><p class="dash-panel-sub">Gestiona el contenido y las consultas de la web</p></div>
+      </header>
+      <div class="webc-accesos"><div class="tools-grid">${accesos}</div></div>
+    </section>` : '';
+    let panelConsultas = '';
+    if (puedeConsultas) {
+      const lista = consultas.slice(0, 3);
+      let cuerpo = '';
+      if (consultasCargando) {
+        cuerpo = '<div class="webc-empty" role="status">Cargando consultas web…</div>';
+      } else if (this.consultasWebError && !lista.length) {
+        cuerpo = '<div class="webc-empty">No se pudieron cargar las consultas web ahora mismo.</div>';
+      } else if (!lista.length) {
+        cuerpo = '<div class="webc-empty">No hay consultas sin leer.</div>';
+      } else {
+        cuerpo = lista.map(c => {
+          const nombre = String((c && c.nombre) || (c && c.asunto) || '').trim() || 'Consulta web';
+          const animal = String((c && c.animal) || '').trim();
+          const fecha = c && c.fecha ? this._fmtFecha(c.fecha) : '';
+          const sub = [animal ? 'Animal: ' + animal : '', fecha].filter(Boolean).join(' · ') || 'Consulta web';
+          return `<a class="webc-reciente" href="#web-consultas">
+            <span class="webc-reciente-icon" aria-hidden="true">${icono.correo}</span>
+            <span class="webc-reciente-main"><span class="webc-reciente-title">${this._esc(nombre)}</span><span class="webc-reciente-sub">${this._esc(sub)}</span></span>
+            <span class="webc-reciente-arrow" aria-hidden="true">${Icons.chevronRight || ''}</span>
+          </a>`;
+        }).join('');
+      }
+      panelConsultas = `<section class="dash-panel webc-panel" aria-labelledby="webc-consultas-title">
+        <header class="dash-panel-head">
+          <div><h3 class="dash-panel-title" id="webc-consultas-title">Consultas web recientes</h3><p class="dash-panel-sub">Correos sin leer recibidos desde la web</p></div>
+          <a class="dash-panel-link" href="#web-consultas">Ver todas ${Icons.chevronRight || ''}</a>
+        </header>
+        <div class="webc-recientes">${cuerpo}</div>
+      </section>`;
+    }
+    return `<div class="page-list-container webc-home">${head}${alerta}${nota}${kpis}${bloqueAccesos}${panelConsultas}</div>`;
+  },
+
+  async renderConsultasWeb(el) {
+    if (!el) return false;
+    const permitido = this._puedeVerConsultasWeb()
+      && (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web-consultas'));
+    if (!permitido) {
+      this._sinPermisoPage(el);
+      if (typeof this.injectIcons === 'function') this.injectIcons();
+      return false;
+    }
+    this._pintarConsultasWeb(el);
+    if (typeof this._ensureConsultasWeb === 'function') {
+      try { await this._ensureConsultasWeb(); } catch (e) {}
+    }
+    this._pintarConsultasWeb(el);
+    return true;
+  },
+
+  _pintarConsultasWeb(el) {
+    if (!el) return;
+    el.innerHTML = this._consultasWebHtml();
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  _consultasWebHtml() {
+    const lista = this._alertasConsultasWeb();
+    const cargando = !!this._consultasWebCargando && !lista.length;
+    const error = String(this.consultasWebError || '').trim();
+    const head = this._screenHead({
+      eyebrow: 'Web Contenido',
+      title: 'Consultas web',
+      sub: 'Correos sin leer recibidos desde el formulario de la web.',
+      pills: [this._screenPill(lista.length, 'sin leer', lista.length ? 'warn' : 'live')],
+      acciones: `<a class="btn btn-outline-green btn-sm" href="#web">${Icons.arrowLeft || ''} Web Contenido</a><button type="button" class="btn btn-primary btn-sm" data-action="recargarConsultasWeb"${cargando ? ' disabled aria-busy="true"' : ''}>${Icons.refresh || ''} ${cargando ? 'Actualizando…' : 'Actualizar'}</button>`
+    });
+    let cuerpo = '';
+    if (cargando) {
+      cuerpo = `<div class="webc-consultas-list" role="status" aria-label="Cargando consultas web">
+        ${Array.from({ length: 3 }, () => '<div class="webc-consulta webc-consulta--skel" aria-hidden="true"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div>').join('')}
+      </div>`;
+    } else if (error && !lista.length) {
+      cuerpo = `<div class="webc-alert" role="alert">
+        <span class="webc-alert-icon" aria-hidden="true">${Icons.alertTriangle || ''}</span>
+        <div class="webc-alert-body"><strong>No se pudieron cargar las consultas web</strong><p>${this._esc(error)}</p><button type="button" class="btn btn-outline-green btn-sm" data-action="recargarConsultasWeb">${Icons.refresh || ''} Reintentar</button></div>
+      </div>`;
+    } else if (!lista.length) {
+      cuerpo = `<div class="empty-state empty-state-illustrated webc-empty-consultas">
+        <div class="empty-state-icon">${Icons.mail || Icons.checkCircle || ''}</div>
+        <h3>Todo al día</h3>
+        <p>No hay consultas web sin leer. Cuando alguien escriba desde la web, aparecerá aquí.</p>
+      </div>`;
+    } else {
+      const avisoError = error ? `<div class="webc-alert" role="status">
+        <span class="webc-alert-icon" aria-hidden="true">${Icons.alertTriangle || ''}</span>
+        <div class="webc-alert-body"><strong>No se pudo actualizar la lista</strong><p>${this._esc(error)}</p></div>
+      </div>` : '';
+      cuerpo = `${avisoError}<div class="webc-consultas-list">${lista.map(c => this._consultaWebHtml(c)).join('')}</div>`;
+    }
+    return `<div class="page-list-container webc-consultas">${head}${cuerpo}</div>`;
+  },
+
+  _consultaWebHtml(c) {
+    const item = c && typeof c === 'object' ? c : {};
+    const nombre = String(item.nombre || item.asunto || '').trim() || 'Consulta web';
+    const animal = String(item.animal || '').trim();
+    const mensaje = String(item.mensaje || '').trim();
+    const fecha = item.fecha ? this._fmtFecha(item.fecha) : '';
+    const meta = [animal ? `Animal: ${animal}` : '', fecha].filter(Boolean).join(' · ');
+    const gmailUrl = this._gmailUrlConsulta(item);
+    const contacto = this._contactoConsultaHtml(item);
+    return `<article class="webc-consulta">
+      <header class="webc-consulta-head">
+        <div class="webc-consulta-id">
+          <span class="webc-consulta-icon" aria-hidden="true">${Icons.mail || Icons.bell || ''}</span>
+          <div class="webc-consulta-copy">
+            <h3 class="webc-consulta-nombre">${this._esc(nombre)}</h3>
+            ${meta ? `<p class="webc-consulta-meta">${this._esc(meta)}</p>` : ''}
+          </div>
+        </div>
+        <a class="btn btn-primary btn-sm webc-consulta-gmail" href="${this._esc(gmailUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir este correo en Gmail">${Icons.mail || ''} Abrir en Gmail <span aria-hidden="true">↗</span></a>
+      </header>
+      ${contacto ? `<div class="webc-consulta-contacto">${contacto}</div>` : ''}
+      <p class="webc-consulta-mensaje">${this._esc(mensaje || 'Sin mensaje.')}</p>
+    </article>`;
+  },
+
+  _contactoConsultaHtml(c) {
+    const item = c && typeof c === 'object' ? c : {};
+    const email = String(item.email || '').trim();
+    const tel = String(item.telefono || '').trim();
+    const extra = String(item.contacto || '').trim();
+    const partes = [];
+    if (email && this._emailValido(email)) {
+      partes.push(`<a class="webc-contacto-link" href="mailto:${this._esc(encodeURI(email))}" title="Enviar un correo">${Icons.mail || ''}<span>${this._esc(email)}</span></a>`);
+    } else if (email) {
+      partes.push(`<span class="webc-contacto-texto">${this._esc(email)}</span>`);
+    }
+    const digitos = tel.replace(/[^\d+]/g, '');
+    if (tel && digitos.replace(/\D/g, '').length >= 6) {
+      partes.push(`<a class="webc-contacto-link" href="tel:${this._esc(digitos)}" title="Llamar">${Icons.phone || ''}<span>${this._esc(tel)}</span></a>`);
+    } else if (tel) {
+      partes.push(`<span class="webc-contacto-texto">${this._esc(tel)}</span>`);
+    }
+    if (extra) partes.push(`<span class="webc-contacto-texto">${this._esc(extra)}</span>`);
+    return partes.join('');
+  },
+
+  async recargarConsultasWeb() {
+    if (!this._puedeVerConsultasWeb() || typeof this._ensureConsultasWeb !== 'function') return;
+    this.consultasWebError = '';
+    this._consultasWebUltimoIntento = 0;
+    const p = this._ensureConsultasWeb(true);
+    const cont = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('page-web-consultas') : null;
+    if (cont) this._pintarConsultasWeb(cont);
+    try { await p; } catch (e) {}
+    if (cont) this._pintarConsultasWeb(cont);
+    if (typeof this._refrescarPantallasConsultasWeb === 'function') this._refrescarPantallasConsultasWeb();
+  },
+
+  _refrescarPantallasConsultasWeb() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    if (typeof this._pintarWebDashboard === 'function') {
+      const home = document.getElementById('page-web');
+      if (home && home.innerHTML) this._pintarWebDashboard(home);
+    }
+    if (typeof this._pintarConsultasWeb === 'function') {
+      const cont = document.getElementById('page-web-consultas');
+      if (cont && cont.innerHTML) this._pintarConsultasWeb(cont);
+    }
   },
 
   async renderIrun(el) {
@@ -6015,7 +6384,7 @@ const Dashboard = {
         `<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Animales</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#encuestas">${Icons.clipboard} Encuestas</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#adopciones">${Icons.checkCircle} Adopciones</a>`,
-        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#web">${Icons.eye} Publicaciones</a>`,
+        `<a class="dash-hero-btn dash-hero-btn--ghost" href="#web-publicaciones">${Icons.eye} Publicaciones</a>`,
         `<a class="dash-hero-btn dash-hero-btn--ghost" href="#acogidas">${Icons.home} Acogidas</a>`
       ],
       kpis: [
@@ -6037,7 +6406,7 @@ const Dashboard = {
             { href: 'encuestas', label: 'Encuestas', icon: Icons.clipboard },
             { href: 'animales', label: 'Animales', icon: Icons.paw || Icons.heart },
             { href: 'adopciones', label: 'Adopciones', icon: Icons.checkCircle },
-            { href: 'web', label: 'Publicaciones', icon: Icons.eye },
+            { href: 'web-publicaciones', label: 'Publicaciones', icon: Icons.eye },
             { href: 'acogidas', label: 'Acogidas', icon: Icons.home }
           ]) })
         )
@@ -6649,10 +7018,74 @@ const Dashboard = {
   },
 
   _puedeGestionarRecordatorios() {
-    const rol = typeof this._rolActual === 'function' ? this._rolActual() : 'consulta';
-    if (rol !== 'admin' && rol !== 'coordinador' && rol !== 'voluntario') return false;
-    if (typeof this._puedeCargarListaKey === 'function' && !this._puedeCargarListaKey('recordatorios')) return false;
-    return true;
+    return typeof this.puedeAccederPagina === 'function' ? !!this.puedeAccederPagina('recordatorios') : false;
+  },
+
+  _puedeVerConsultasWeb() {
+    let rol = '';
+    try { rol = typeof this._rolActual === 'function' ? this._rolActual() : ''; } catch { rol = ''; }
+    return rol === 'admin' || rol === 'coordinador';
+  },
+
+  _alertasConsultasWeb() {
+    if (!this._puedeVerConsultasWeb()) return [];
+    return (Array.isArray(this.consultasWeb) ? this.consultasWeb : []).filter(c => c && typeof c === 'object');
+  },
+
+  // Enlace al correo en Gmail (cuenta de la campaña). Prefiere la URL del
+  // backend si apunta a la cuenta correcta y, si no, la construye con el id.
+  _gmailUrlConsulta(c) {
+    const base = CONSULTAS_WEB_GMAIL_URL + '#all/';
+    const directa = String((c && c.gmail_url) || '').trim();
+    if (directa.indexOf(base) === 0) {
+      const idDirecto = directa.slice(base.length);
+      if (idDirecto && !/[#"'<>\s]/.test(idDirecto)) return directa;
+    }
+    const id = String((c && c.id) || '').trim();
+    if (id) return base + encodeURIComponent(id);
+    return CONSULTAS_WEB_GMAIL_URL + '#all';
+  },
+
+  // Pide las consultas web sin bloquear el arranque. El poll de sync llama aquí
+  // cada pocos segundos; el enfriamiento evita repetir peticiones y la caché del
+  // backend (30 s) evita leer Gmail más de lo necesario.
+  _ensureConsultasWeb(force) {
+    if (!this._puedeVerConsultasWeb()) return null;
+    if (this._consultasWebCargando) return this._consultasWebCargando;
+    const ahora = Date.now();
+    if (!force && this._consultasWebUltimoIntento && (ahora - this._consultasWebUltimoIntento) < CONSULTAS_WEB_REFRESCO_MS) return null;
+    if (typeof API === 'undefined' || typeof API.getConsultasWeb !== 'function') return null;
+    this._consultasWebUltimoIntento = ahora;
+    let peticion;
+    try { peticion = Promise.resolve(API.getConsultasWeb()); }
+    catch (err) { peticion = Promise.reject(err); }
+    const p = peticion
+      .then(res => {
+        // Si entretanto cambió la cuenta o se reinició el estado, se descarta.
+        if (this._consultasWebCargando !== p) return null;
+        const data = res && res.data ? res.data : res;
+        const lista = Array.isArray(data && data.consultas) ? data.consultas : (Array.isArray(data) ? data : null);
+        if (!lista) throw new Error('Respuesta sin consultas web');
+        this.consultasWeb = lista;
+        this.consultasWebError = '';
+        return lista;
+      })
+      .catch(err => {
+        if (this._consultasWebCargando !== p) return [];
+        console.warn('Consultas web:', err && err.message ? err.message : err);
+        this.consultasWebError = (err && err.message) ? err.message : 'No se pudieron cargar las consultas web.';
+        return Array.isArray(this.consultasWeb) ? this.consultasWeb : [];
+      })
+      .then(lista => {
+        if (this._consultasWebCargando === p) {
+          this._consultasWebCargando = null;
+          if (typeof this._scheduleTopbarAlerts === 'function') this._scheduleTopbarAlerts();
+          if (typeof this._refrescarPantallasConsultasWeb === 'function') this._refrescarPantallasConsultasWeb();
+        }
+        return lista;
+      });
+    this._consultasWebCargando = p;
+    return p;
   },
 
   _puedeBorrarRecordatorios() {
@@ -6832,19 +7265,21 @@ const Dashboard = {
     const panel = document.getElementById('notif-panel');
     if (!wrap || !btn || !panel) return;
     const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
-    const visible = this._puedeVerEncuestasAlertas() || this._puedeGestionarRecordatorios() || puede('socios') || puede('voluntarios');
+    const visible = this._puedeVerEncuestasAlertas() || this._puedeGestionarRecordatorios() || this._puedeVerConsultasWeb() || puede('socios') || puede('voluntarios');
     wrap.hidden = !visible;
     if (!visible) { this.closeNotifPanel(); return; }
+    if (this._puedeVerConsultasWeb()) this._ensureConsultasWeb();
     const encuestas = this._alertasEncuestasHoy();
     const sociosAlertas = this._alertasSociosHoy();
     const recordatorios = this._alertasRecordatorios();
     const voluntariado = this._alertasVoluntariado();
+    const consultasWeb = this._alertasConsultasWeb();
     if (puede('voluntarios') && !Array.isArray(this._voluntarioEventosLista)) this._ensureVoluntarioEventosAlertas();
     const totalEncuestas = encuestas.reduce((n, s) => n + s.count, 0);
     const totalSociosPend = sociosAlertas.reduce((n, s) => n + (s.pending || 0), 0);
     const totalUrgentes = this._recordatoriosUrgentes().length;
     const totalVol = voluntariado ? voluntariado.pendientes.length + voluntariado.cupoBajo.length : 0;
-    const total = totalEncuestas + totalSociosPend + totalUrgentes + totalVol;
+    const total = totalEncuestas + totalSociosPend + totalUrgentes + totalVol + consultasWeb.length;
     const badge = document.getElementById('notif-badge');
     if (badge) {
       badge.hidden = total <= 0;
@@ -6854,17 +7289,44 @@ const Dashboard = {
     btn.setAttribute('aria-label', etiqueta);
     btn.title = etiqueta;
     panel.setAttribute('aria-label', etiqueta);
-    panel.innerHTML = this._notifPanelHtml(encuestas, recordatorios, sociosAlertas, voluntariado);
+    panel.innerHTML = this._notifPanelHtml(encuestas, recordatorios, sociosAlertas, voluntariado, consultasWeb);
     this.injectIcons();
   },
 
-  _notifPanelHtml(encuestas, recordatorios, sociosAlertas, voluntariado) {
+  _notifPanelHtml(encuestas, recordatorios, sociosAlertas, voluntariado, consultasWeb) {
     const enc = encuestas || [];
     const recs = recordatorios || [];
     const socios = sociosAlertas || [];
+    const consultas = consultasWeb || [];
     const totalEnc = enc.reduce((n, s) => n + s.count, 0);
     const totalSociosPend = socios.reduce((n, s) => n + (s.pending || 0), 0);
     const bloques = [];
+    if (consultas.length) {
+      bloques.push(`<section class="notif-section">
+        <div class="notif-section-head"><span>Consultas web</span><span class="notif-pill">${consultas.length}</span></div>
+        ${consultas.map(c => {
+          const nombre = String((c && c.nombre) || '').trim() || String((c && c.asunto) || '').trim() || 'Consulta web';
+          const animal = String((c && c.animal) || '').trim();
+          const contacto = [c && c.email, c && c.telefono]
+            .map(v => String(v || '').trim())
+            .filter(Boolean)
+            .map(v => this._esc(v))
+            .join(' · ');
+          const mensaje = String((c && c.mensaje) || '').trim();
+          const gmailUrl = this._gmailUrlConsulta(c);
+          return `<div class="notif-reminder notif-reminder--static notif-consulta">
+            <span class="notif-icon">${Icons.mail || Icons.bell || ''}</span>
+            <div class="notif-main">
+              <span class="notif-title">${this._esc(nombre)}</span>
+              ${animal ? `<span class="notif-consulta-animal">Animal: ${this._esc(animal)}</span>` : ''}
+              ${contacto ? `<span class="notif-consulta-contacto">${contacto}</span>` : ''}
+              ${mensaje ? `<span class="notif-note">${this._esc(mensaje)}</span>` : ''}
+              <a class="notif-consulta-gmail" href="${this._esc(gmailUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir este correo en Gmail">Abrir en Gmail <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>`;
+        }).join('')}
+      </section>`);
+    }
     if (enc.length) {
       bloques.push(`<section class="notif-section">
         <div class="notif-section-head"><span>Encuestas nuevas hoy</span><span class="notif-pill">${totalEnc}</span></div>
@@ -6920,29 +7382,24 @@ const Dashboard = {
         ${volItems.join('')}
       </section>`);
     }
-    if (this._puedeGestionarRecordatorios()) {
-      const visibles = recs.slice(0, 4);
+    if (this._puedeGestionarRecordatorios() && recs.length) {
       bloques.push(`<section class="notif-section">
         <div class="notif-section-head"><span>Recordatorios</span><span class="notif-pill">${recs.length}</span></div>
-        ${visibles.length ? visibles.map(r => {
+        ${recs.map(r => {
           const e = this._estadoRecordatorio(r);
-          return `<div class="notif-reminder">
-            <button type="button" class="notif-check" data-action="toggleRecordatorio" data-arg0="${this._esc(r.id)}" title="Marcar como hecho" aria-label="Marcar ${this._esc(r.titulo || 'recordatorio')} como hecho">${Icons.check}</button>
-            <button type="button" class="notif-main notif-main--button" data-action="showRecordatorioForm" data-arg0="${this._esc(r.id)}">
+          return `<div class="notif-reminder notif-reminder--static">
+            <span class="notif-icon">${Icons.calendar || Icons.bell}</span>
+            <div class="notif-main">
               <span class="notif-title">${this._esc(r.titulo || 'Recordatorio')}</span>
-                             <span class="notif-sub">${this._esc(e.label)} · ${this._esc(this._autorRecordatorio(r))}</span>
-               ${r.notas ? `<span class="notif-note">${this._esc(r.notas)}</span>` : ''}
-            </button>
+              <span class="notif-sub">${this._esc(e.label)} · ${this._esc(this._autorRecordatorio(r))}</span>
+              ${r.notas ? `<span class="notif-note">${this._esc(r.notas)}</span>` : ''}
+            </div>
           </div>`;
-        }).join('') : `<div class="notif-mini-empty">Sin recordatorios abiertos.</div>`}
-        <div class="notif-footer">
-          <button type="button" class="notif-footer-btn" data-action="openRecordatoriosManager">${Icons.calendar} Gestionar</button>
-          <button type="button" class="notif-footer-btn notif-footer-btn--primary" data-action="showRecordatorioForm">${Icons.plus} Nuevo</button>
-        </div>
+        }).join('')}
       </section>`);
     }
     if (!bloques.length) {
-      return `<div class="notif-empty">${Icons.checkCircle}<b>Todo al día</b><span>No hay solicitudes nuevas ni recordatorios pendientes.</span></div>`;
+      return `<div class="notif-empty">${Icons.checkCircle}<b>Todo al día</b><span>No hay solicitudes nuevas, consultas web ni recordatorios pendientes.</span></div>`;
     }
     return bloques.join('');
   },
@@ -6994,19 +7451,29 @@ const Dashboard = {
     if (page) location.hash = page;
   },
 
-  openRecordatoriosManager() {
-    if (!this._puedeGestionarRecordatorios()) {
-      this.showSnackbar('Tu rol no tiene acceso a los recordatorios', 'warning');
+  async renderRecordatorios(el) {
+    if (!el) return;
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('recordatorios')) {
+      this._sinPermisoPage(el);
+      if (typeof this.injectIcons === 'function') this.injectIcons();
       return;
     }
-    this.closeNotifPanel();
-    this.showInfoModal('Recordatorios', this._recordatoriosModalHtml());
-    const body = document.getElementById('info-body');
-    if (body) body.dataset.manager = 'recordatorios';
-    this.injectIcons();
+    if (typeof this._ensureListas === 'function') {
+      try { await this._ensureListas(['recordatorios']); } catch (e) { /* se muestra lo que haya en memoria */ }
+    }
+    const head = this._screenHead({
+      eyebrow: 'Herramientas',
+      title: 'Recordatorios',
+      sub: 'Recordatorios compartidos por el equipo: fechas, notas y estado.',
+      acciones: `<button type="button" class="btn btn-primary btn-sm" data-action="showRecordatorioForm">${Icons.plus} Nuevo</button>`
+    });
+    el.innerHTML = `<div class="page-list-container recordatorios-page">${head}
+      <div id="recordatorios-contenido" class="rec-page" aria-live="polite">${this._recordatoriosPaginaHtml()}</div>
+    </div>`;
+    if (typeof this.injectIcons === 'function') this.injectIcons();
   },
 
-  _recordatoriosModalHtml() {
+  _recordatoriosPaginaHtml() {
     const abiertos = (this.recordatorios || [])
       .filter(r => r && !r.hecho)
       .slice()
@@ -7015,7 +7482,7 @@ const Dashboard = {
       .filter(r => r && r.hecho)
       .slice()
       .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || String(b.creado || '').localeCompare(String(a.creado || '')));
-    const puedeBorrar = this._puedeBorrarRecordatorios();
+    const puedeBorrar = typeof this._puedeBorrarRecordatorios === 'function' ? this._puedeBorrarRecordatorios() : false;
     const fila = (r, hecho) => {
       const e = hecho ? { label: 'Hecho' } : this._estadoRecordatorio(r);
       const dia = this._fechaDia(r.fecha);
@@ -7029,12 +7496,9 @@ const Dashboard = {
       </div>`;
     };
     return `<div class="rec-manager">
-      <div class="rec-manager-head">
-        <div class="rec-manager-count"><b>${abiertos.length}</b> ${abiertos.length === 1 ? 'abierto' : 'abiertos'}${hechos.length ? ` · ${hechos.length} ${hechos.length === 1 ? 'hecho' : 'hechos'}` : ''}</div>
-        <button type="button" class="btn btn-primary btn-sm" data-action="showRecordatorioForm">${Icons.plus} Nuevo</button>
-      </div>
+      <div class="rec-manager-count"><b>${abiertos.length}</b> ${abiertos.length === 1 ? 'abierto' : 'abiertos'}${hechos.length ? ` · ${hechos.length} ${hechos.length === 1 ? 'hecho' : 'hechos'}` : ''}</div>
       <div class="rec-list">${abiertos.length ? abiertos.map(r => fila(r, false)).join('') : `<div class="rec-empty">${Icons.checkCircle}<span>No hay recordatorios abiertos.</span></div>`}</div>
-      ${hechos.length ? `<div class="rec-section-title">Hechos recientes</div><div class="rec-list">${hechos.slice(0, 10).map(r => fila(r, true)).join('')}</div>` : ''}
+      ${hechos.length ? `<div class="rec-section-title">Hechos</div><div class="rec-list">${hechos.map(r => fila(r, true)).join('')}</div>` : ''}
       <p class="rec-note">${Icons.info} Los recordatorios son compartidos por el equipo y aparecen en la campana del panel.</p>
     </div>`;
   },
@@ -7046,11 +7510,11 @@ const Dashboard = {
     if (home && home.classList.contains('active')) {
       try { this.renderDashboardHome(home); } catch (e) { /* la vista se repinta en el siguiente acceso */ }
     }
-    const modal = document.getElementById('info-modal');
-    const body = document.getElementById('info-body');
-    if (modal && body && modal.style.display === 'flex' && body.dataset.manager === 'recordatorios') {
-      body.innerHTML = this._recordatoriosModalHtml();
-      this.injectIcons();
+    const page = document.getElementById('page-recordatorios');
+    const cont = page && typeof page.querySelector === 'function' ? page.querySelector('#recordatorios-contenido') : null;
+    if (cont) {
+      cont.innerHTML = this._recordatoriosPaginaHtml();
+      if (typeof this.injectIcons === 'function') this.injectIcons();
       try { this.aplicarPermisosUI(); } catch (e) { /* permisos ya aplicados */ }
     }
   },
@@ -11057,8 +11521,9 @@ const Dashboard = {
     let especie = this._currentEspecieFilter;
     const prioridad = this._currentPrioridadFilter;
     const procedencia = this._currentProcedenciaFilter;
+    const todos = this.animales || [];
     // Base del listado: las bajas solo cuentan en su propio filtro.
-    const base = (this.animales || []).filter(a => a && a.estado !== 'baja');
+    const base = todos.filter(a => a && a.estado !== 'baja');
     // Filtro de especie dinamico: Perro/Gato primero y luego cualquier otra
     // especie que haya en el inventario (conejo, pajaro, tortuga...).
     const conocidas = this._especiesDomesticas();
@@ -11073,18 +11538,21 @@ const Dashboard = {
     // «En acogida» incluye el estado y los casos activos (disponible + acogida),
     // igual que el contador del dashboard que enlaza a este filtro.
     const enAcogidaIds = new Set(this._animalesEnAcogida().map(a => String(a.id)));
-    let filtered = this._filtroAnimalesListado(this.animales, filter, enAcogidaIds);
-    if (especie!=='all') { const espNorm = this._normCampo(especie); filtered = filtered.filter(a=>this._normCampo(a.especie)===espNorm); }
-    if (prioridad==='solo') filtered = filtered.filter(a=>this._esPrioritario(a));
-    if (procedencia === 'ayuntamiento') filtered = filtered.filter(a => this._esAyuntamiento(a));
-    else if (procedencia === 'propios') filtered = filtered.filter(a => !this._esAyuntamiento(a));
-    const counts = {all:base.length, disponible:base.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:base.filter(a=>a.estado==='en_adopcion').length, adoptado:base.filter(a=>a.estado==='adoptado').length, fallecido:base.filter(a=>a.estado==='fallecido').length, baja:this.animales.filter(a=>a.estado==='baja').length};
-    const nUrgentes=this.animales.filter(a=>this._esPrioritario(a)).length;
-    // Los urgentes se adelantan dentro de cada bloque (no muta el original).
-    filtered = this._ordenaUrgentes(filtered);
+    // Mismos filtros para el listado y para las bajas que encuentra el buscador.
+    let filtered = this._ordenaUrgentes(this._aplicarFiltrosAnimales(
+      this._filtroAnimalesListado(todos, filter, enAcogidaIds), especie, prioridad, procedencia));
+    // Las bajas no salen en «Todos sin bajas», pero el buscador debe encontrarlas.
+    // Se pintan en una sección oculta que solo aparece cuando hay búsqueda.
+    const bajasBusqueda = filter === 'all'
+      ? this._ordenaUrgentes(this._aplicarFiltrosAnimales(
+        this._filtroAnimalesListado(todos, 'baja'), especie, prioridad, procedencia))
+      : [];
+    const counts = {all:base.length, disponible:base.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:base.filter(a=>a.estado==='en_adopcion').length, adoptado:base.filter(a=>a.estado==='adoptado').length, fallecido:base.filter(a=>a.estado==='fallecido').length, baja:todos.filter(a=>a.estado==='baja').length};
+    const nUrgentes=todos.filter(a=>this._esPrioritario(a)).length;
     const { bloques, sueltos } = this._bloquesDeGrupo(filtered);
-    const tarjeta = (a, enBloque) => `
-          <div class="animal-card">
+    const textoBuscable = a => this._normCampo([a.nombre, a.raza, a.edad, a.sexo, a.especie, a.microchip, a.referencia, a.grupo, this._animalEstadoLabel(a.estado)].join(' '));
+    const tarjeta = (a, enBloque, esBaja) => `
+          <div class="animal-card"${esBaja ? ' data-baja="1"' : ''} data-buscar="${this._esc(textoBuscable(a))}">
             <button type="button" class="animal-card-hit" data-action="viewAnimal" data-arg0="${a.id}" aria-label="Abrir ficha de ${this._esc(a.nombre || 'animal')}"></button>
             ${this._fotoSrc(a) ? `<div class="animal-card-img"><img loading="lazy" src="${this._esc(this._fotoSrc(a, 'w200'))}" alt="${this._esc(a.nombre)}" style="width:100%;height:100%;object-fit:cover"></div>` : `<div class="animal-card-img" style="display:flex;align-items:center;justify-content:center;background:${a.especie==='Perro'?'var(--primary-lighter)':'var(--info-light)'};color:${a.especie==='Perro'?'var(--primary-hover)':'var(--info)'}">${a.especie==='Perro'?Icons.dog:(a.especie==='Gato'?Icons.cat:Icons.paw)}</div>`}
             <div class="animal-card-body">
@@ -11104,8 +11572,17 @@ const Dashboard = {
           <div class="animal-group-body"><div class="animal-grid">${b.items.map(a => tarjeta(a, true)).join('')}</div></div>
         </section>`).join('');
     const sueltosHtml = sueltos.length ? `<div class="animal-grid">${sueltos.map(a => tarjeta(a, false)).join('')}</div>` : '';
-    const vacio = filtered.length ? '' : (this.animales.length
-      ? `<div class="empty-state empty-state-illustrated animal-filter-empty"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin animales para este filtro</h3><p>${prioridad==='solo' ? 'Ningún animal de este filtro es urgente.' : 'Prueba otro estado, especie o procedencia.'}</p></div>`
+    const bajasHtml = bajasBusqueda.length ? `
+        <section class="animal-group-block animal-bajas-bloque" hidden>
+          <div class="animal-group-head"><div class="animal-group-info"><b>En estado Baja</b><small>Coincide con la búsqueda; no aparece en «Todos sin bajas».</small></div></div>
+          <div class="animal-group-body"><div class="animal-grid">${bajasBusqueda.map(a => tarjeta(a, false, true)).join('')}</div></div>
+        </section>` : '';
+    const soloBajas = !base.length && counts.baja > 0;
+    const motivoVacio = soloBajas
+      ? 'Solo hay animales dados de baja. Cambia el filtro de Estado a «Bajas» para verlos.'
+      : (prioridad==='solo' ? 'Ningún animal de este filtro es urgente.' : 'Prueba otro estado, especie o procedencia.');
+    const vacio = filtered.length ? '' : (todos.length
+      ? `<div class="empty-state empty-state-illustrated animal-filter-empty"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin animales para este filtro</h3><p>${motivoVacio}</p></div>`
       : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Aún no hay animales</h3><p>Registra el primer animal o usa el alta de camada.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showNuevoAnimal">${Icons.plus} Nuevo animal</button></div>`);
     el.innerHTML = `
       <div class="page-list-container">
@@ -11115,10 +11592,10 @@ const Dashboard = {
           sub: 'Fichas, estados, grupos y acogidas. Los urgentes se muestran primero.',
           acciones: this._botonExcelCompleto('exportAnimalesExcel', 'Descargar todos los animales en Excel') + (this._irunPuedeVer() ? this._botonInformeIrun() : ''),
         })}
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} animales</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar animales a Excel" data-action="exportAnimalesExcel">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${filtered.length} ${filtered.length === 1 ? 'animal' : 'animales'}</span><div class="list-header-actions"><button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar animales a Excel" data-action="exportAnimalesExcel">${Icons.download}</button><button type="button" class="btn btn-outline-green btn-sm" aria-label="Generar los carteles de los animales disponibles del Ayuntamiento" title="${nCarteles ? 'Elige el encuadre y genera los ' + nCarteles + ' carteles de los animales disponibles del Ayuntamiento de Irun' : 'No hay animales disponibles del Ayuntamiento de Irun'}" data-action="abrirCartelesAyuntamiento" ${nCarteles ? '' : 'disabled'}>${Icons.fileText}<span class="btn-text">Carteles (${nCarteles})</span></button><button type="button" class="btn btn-primary btn-sm" data-action="showNuevoAnimal">${Icons.plus} Nuevo</button></div></div><p class="form-hint" id="carteles-estado" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar animal por nombre, raza, especie o microchip" placeholder="Buscar por nombre, raza, especie o microchip..." value="${this._esc(this._currentAnimalSearch||'')}" data-input="onAnimalesSearchInput"></div><details class="animal-filter-details"${this._animalFiltrosAbiertos() ? ' open' : ''}><summary class="animal-filter-summary">Filtros</summary><div class="filter-row">
           <select aria-label="Filtrar animales por estado" data-change="onAnimalEstadoFilterChange" data-cpass="el">
-            <option value="all" ${filter==='all'?'selected':''}>Estado: Todos (${counts.all})</option>
+            <option value="all" ${filter==='all'?'selected':''}>Estado: Todos sin bajas (${counts.all})</option>
             <option value="disponible" ${filter==='disponible'?'selected':''}>Disponibles (${counts.disponible})</option>
             <option value="en_acogida" ${filter==='en_acogida'?'selected':''}>En acogida (${counts.en_acogida})</option>
             <option value="en_adopcion" ${filter==='en_adopcion'?'selected':''}>Reservados (${counts.en_adopcion})</option>
@@ -11144,6 +11621,7 @@ const Dashboard = {
         <div data-form-container></div>
         ${bloquesHtml}
         ${sueltosHtml}
+        ${bajasHtml}
         ${vacio}
       </div>
       <div class="page-detail-container"></div>`;
@@ -11199,14 +11677,21 @@ const Dashboard = {
     if (!cont) return;
     let visibles = 0;
     cont.querySelectorAll('.animal-card').forEach(card => {
-      const ok = !q || this._normCampo(card.textContent || '').includes(q);
+      const esBaja = card.getAttribute && card.getAttribute('data-baja') === '1';
+      const texto = (card.getAttribute && card.getAttribute('data-buscar')) || this._normCampo(card.textContent || '');
+      const ok = q ? String(texto).includes(q) : !esBaja;
       card.style.display = ok ? '' : 'none';
       if (ok) visibles++;
     });
-    cont.querySelectorAll('.animal-group-block').forEach(b => {
+    cont.querySelectorAll('.animal-group-block:not(.animal-bajas-bloque)').forEach(b => {
       const any = [...b.querySelectorAll('.animal-card')].some(c => c.style.display !== 'none');
       b.style.display = any ? '' : 'none';
     });
+    const seccionBajas = cont.querySelector('.animal-bajas-bloque');
+    if (seccionBajas) {
+      const anyBaja = [...seccionBajas.querySelectorAll('.animal-card')].some(c => c.style.display !== 'none');
+      seccionBajas.hidden = !q || !anyBaja;
+    }
     const vacioBase = cont.querySelector('.animal-filter-empty');
     if (vacioBase) vacioBase.style.display = q ? 'none' : '';
     const count = cont.querySelector('.response-count');
@@ -11215,7 +11700,14 @@ const Dashboard = {
     if (!q) { if (empty) empty.remove(); return; }
     if (!visibles) {
       if (!empty) { empty = document.createElement('div'); empty.className = 'animal-search-empty'; cont.appendChild(empty); }
-      empty.innerHTML = `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin resultados</h3><p>Ningún animal coincide con la búsqueda.</p></div>`;
+      const estado = this._currentAnimalFilter;
+      const hayMasFiltros = this._currentEspecieFilter !== 'all' || this._currentProcedenciaFilter !== 'all' || this._currentPrioridadFilter !== 'all';
+      const aviso = estado && estado !== 'all'
+        ? 'Ningún animal coincide con la búsqueda en este estado. Prueba con otro estado.'
+        : (hayMasFiltros
+          ? 'Ningún animal coincide con la búsqueda y los filtros activos. Prueba con otros filtros.'
+          : 'Ningún animal coincide con la búsqueda.');
+      empty.innerHTML = `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin resultados</h3><p>${aviso}</p></div>`;
     } else if (empty) empty.remove();
   },
 
@@ -12322,13 +12814,24 @@ const Dashboard = {
     return s;
   },
 
-  // Listado base de animales: «Todos» deja fuera las bajas. El chip «Bajas»
-  // las muestra. «En acogida» usa los ids efectivos (estado + casos activos).
+  // Listado base de animales: «Todos sin bajas» deja fuera las bajas. El chip
+  // «Bajas» las muestra. «En acogida» usa los ids efectivos (estado + casos activos).
   _filtroAnimalesListado(animales, filter, enAcogidaIds) {
     const lista = animales || [];
     if (filter === 'all') return lista.filter(a => a && a.estado !== 'baja');
     if (filter === 'en_acogida') return lista.filter(a => a && enAcogidaIds && enAcogidaIds.has(String(a.id)));
     return lista.filter(a => a && a.estado === filter);
+  },
+
+  // Filtros de especie, prioridad y procedencia que se combinan con el estado
+  // y con la búsqueda. Se aplican igual al listado y a las bajas buscadas.
+  _aplicarFiltrosAnimales(lista, especie, prioridad, procedencia) {
+    let out = lista || [];
+    if (especie !== 'all') { const espNorm = this._normCampo(especie); out = out.filter(a => this._normCampo(a.especie) === espNorm); }
+    if (prioridad === 'solo') out = out.filter(a => this._esPrioritario(a));
+    if (procedencia === 'ayuntamiento') out = out.filter(a => this._esAyuntamiento(a));
+    else if (procedencia === 'propios') out = out.filter(a => !this._esAyuntamiento(a));
+    return out;
   },
 
   /** Motivos de baja que se ofrecen en el formulario. */
@@ -12606,7 +13109,7 @@ const Dashboard = {
     this.showFormModal('Animal creado', `
       <div class="publicacion-pregunta">
         <p><b>${this._esc(nombre)}</b> ya está guardado en la ficha interna.</p>
-        <p class="form-hint">¿Quieres crear también su publicación web ahora? Si eliges «Solo guardar», podrás publicarlo después desde Web / Contenido.</p>
+        <p class="form-hint">¿Quieres crear también su publicación web ahora? Si eliges «Solo guardar», podrás publicarlo después desde Web Contenido › Publicaciones.</p>
         <div class="form-actions">
           <button type="button" class="btn btn-outline-green" data-action="_soloGuardarAnimalCreado" data-arg0="${this._esc(id)}">Solo guardar</button>
           <button type="button" class="btn btn-primary" data-action="_crearPublicacionAnimalCreado" data-arg0="${this._esc(id)}">Crear publicación</button>
@@ -12624,7 +13127,7 @@ const Dashboard = {
     if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
     if (typeof Web === 'undefined' || !Web || typeof Web.abrirAnimal !== 'function') {
       this.closeFormModal();
-      this.showSnackbar('Animal creado. Abre Web / Contenido para publicarlo.', 'info');
+      this.showSnackbar('Animal creado. Abre Web Contenido › Publicaciones para publicarlo.', 'info');
       return;
     }
     this.showSnackbar('Animal creado', 'success');
@@ -13418,6 +13921,9 @@ const Dashboard = {
           this._sembrarDominiosVistos(res.versions);
         }
       }
+      // Las consultas web viven en Gmail, no en hojas: se refrescan en cada
+      // poll (con enfriamiento propio) para avisar sin esperar a un cambio de datos.
+      if (typeof this._ensureConsultasWeb === 'function') this._ensureConsultasWeb();
     } catch (err) {
       // Backend antiguo (404) o red caída: no machacar cada 20 s.
       fallo = true;
@@ -13539,7 +14045,11 @@ const Dashboard = {
     if (p === 'donaciones') return { keys: ['donaciones'], versions: ['donaciones'], render: el => this.renderDonaciones(el) };
     if (p === 'almacen') return { keys: ['inventario'], versions: ['inventario'], render: el => this.renderAlmacen(el) };
     if (p === 'actividad') return { keys: ['actividad'], versions: ['actividad'], render: el => this.renderActividad(el) };
-    if (p === 'web') return {
+    if (p === 'recordatorios') return {
+      keys: ['recordatorios'], versions: ['recordatorios'],
+      render: el => this.renderRecordatorios(el)
+    };
+    if (p === 'web-publicaciones') return {
       // El gestor web no usa listas: publica, edita y oculta por `web-*`, que
       // mueve `contenido`. El refresco conserva pestaña, filtros y selección y
       // se niega a pintar si hay un editor, el selector o una acción en curso.
@@ -13547,6 +14057,12 @@ const Dashboard = {
       render: () => (typeof Web !== 'undefined' && typeof Web.refrescarDesdeSync === 'function')
         ? Web.refrescarDesdeSync()
         : Promise.resolve(false)
+    };
+    if (p === 'web') return {
+      // El dashboard de Web Contenido resume las publicaciones con
+      // `web-resumen`; solo cambia cuando lo hace el dominio `contenido`.
+      keys: [], versions: ['contenido'],
+      render: el => this._refrescarWebDashboardVisible(el)
     };
     if (p === 'reportes') return {
       keys: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas', 'actividad'],

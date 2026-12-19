@@ -30,3 +30,7 @@ jobs:
 
       - name: Auditoría local UI/UX
         run: npm run auditar:local
+
+      # Solo se ejecuta si hay cambios sin commit o en el PR (lo indica el script).
+      - name: Tests de los archivos cambiados
+        run: node scripts/tests-de-cambios.mjs

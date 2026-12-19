@@ -94,6 +94,8 @@ scripts/*
 # Comprobaciones de UI en navegador: las usa el workflow auditoria-ui.yml.
 !scripts/verificar-ui.mjs
 !scripts/e2e-criticos.mjs
+# Seleccion de tests segun los archivos cambiados (lo usa auditoria-local.yml).
+!scripts/tests-de-cambios.mjs
 !scripts/prueba-funcional.mjs
 !scripts/verificar-canal-origen.mjs
 # Arnés local de UI/UX: sin backend ni credenciales, se ejecuta en CI.
@@ -144,6 +146,8 @@ scripts/*
 !tests/adopcion-resumen-pdf.test.js
 # Animales: filtros y búsqueda sin tildes.
 !tests/animales-filtros.test.js
+# Búsqueda global: índice, permisos y apertura de bajas.
+!tests/busqueda-global.test.js
 # Dashboard: composición de solicitudes recientes y accesos rápidos.
 !tests/dashboard-home-ui.test.js
 # Contrato de adopción: opciones de la ficha y modos del modal.
@@ -163,10 +167,19 @@ scripts/*
 !tests/backups-panel.test.js
 # Campana del topbar: alertas pendientes y estados aprobados.
 !tests/topbar-alertas.test.js
+# Consultas web: aviso en la campana y extracción de contacto/animal del correo.
+!tests/consultas-web.test.js
 # Informe Milanuncios: backend (API de tienda) y UI.
 !tests/milanuncios.test.js
 !tests/milanuncios-ui.test.js
 # Otras funciones: sección, acceso móvil y tarjetas directas.
 !tests/otras-funciones.test.js
+# Recordatorios: pantalla en Herramientas y campana sin botones de gestión.
+!tests/recordatorios-pagina.test.js
 # Web: contadores de pestañas durante la carga inicial.
 !tests/web-cargando.test.js
+# Web Contenido: menú principal, dashboard, Publicaciones y Consultas web.
+!tests/web-contenido.test.js
+# Reglas y registro de que test se ejecuta segun el archivo cambiado.
+!tests/REGLAS_TESTS.md
+!tests/REGISTRO_TESTS.json

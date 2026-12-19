@@ -1,0 +1,37 @@
+# Tests: cuándo sí y cuándo no
+
+No se ejecuta `npm test` completo en cada push. Un push solo ejecuta los tests que tocan los archivos cambiados. Si el cambio es solo de texto, documentación o `CACHE_NAME`, no se prepara test nuevo y se anota «hecho» en `docs/cambios/`.
+
+## Regla rápida
+
+| Cambio | ¿Test? | Qué hacer |
+| --- | --- | --- |
+| Lógica pura (slug, validaciones, cálculos, parseos) | Sí | Test unitario nuevo o ampliado del área |
+| Pantalla o acción nueva que se puede romper | Sí | Test que cubra el flujo real |
+| Texto, comentarios, documentación | No | Anotar en `docs/cambios/` y no ejecutar nada |
+| Solo `CACHE_NAME` en `src/sw.js` | No | Actualizar los tests de caché existentes y ejecutar solo esos |
+| CSS visual | Solo si cambia un patrón medible | `npm run auditar:local` o revisión visual; `diseno.test.js` si se tocan tokens |
+| Backend Apps Script | Manual | Se despliega y prueba a mano con sus tests locales (no versionados) |
+| Script que necesita credenciales o backend | Manual | Anotarlo como trabajo manual y no correrlo en automático |
+
+## Paso a paso en cada cambio
+
+1. Copiar `docs/cambios/_PLANTILLA.md` a `docs/cambios/AAAA-MM-DD-nombre.md` y rellenarlo.
+2. Marcar **¿Necesita tests?** con Sí, No o Manual.
+3. Si es Sí: crear o ampliar el test y añadirlo en `tests/REGISTRO_TESTS.json` (si es un archivo nuevo de `src/` o `scripts/`).
+4. Ejecutar solo los tests que indica el registro con `node scripts/tests-de-cambios.mjs` (o `--estricto` para exigir la nota).
+5. Si es No: el test ya existe o no aplica; el script no ejecuta nada y lo indica.
+
+## Registro de cambios ya comprobados
+
+- **2026-12-19 · Reglas de tests.** Este documento, `tests/REGISTRO_TESTS.json`, `scripts/tests-de-cambios.mjs` y la nota de cambio. No necesita test automático: `node scripts/tests-de-cambios.mjs` devuelve que no aplica ningún test y `--estricto` pasa con la nota en `docs/cambios/`. No se volvió a ejecutar `npm test` completo.
+
+- **2026-12-19 · Web Contenido con dashboard, Publicaciones y Consultas web.** Tests: `web-contenido.test.js` (14), `sync-vistas.test.js`, `consultas-web.test.js`, `otras-funciones.test.js`, `voluntarios-navegacion.test.js`, `animales-refresh-fase1.test.js`, `backups-panel.test.js`, `milanuncios-ui.test.js`, `push-panel.test.js`, `recordatorios-pagina.test.js`, `web-media-cards.test.js`. Último completo: **476/476**. Revisión visual local 1440 y 390. No hecho: backend real y login Google.
+- **2026-12-19 · Otras funciones, Otras mejoras y auditorías.** `npm test` **476/476** tras los cambios; pruebas dirigidas de cada área en verde.
+- **2026-12-19 · Milanuncios, buscador, prensa, ficha configurable, backups y push.** Documentado en `memory.md`; `npm test` y `auditar:local` en verde cuando se hizo cada entrega.
+
+## Qué se ejecuta en cada push
+
+- Los workflow de GitHub Actions ya no lanzan la suite completa: cada push ejecuta solo los tests del registro de los archivos cambiados.
+- El deploy a GitHub Pages sigue ejecutando `npm test` completo porque es el último control antes de publicar. No es en cada push local.
+- Para la suite completa cuando haga falta: `npm test`.

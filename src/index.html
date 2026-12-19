@@ -273,10 +273,27 @@
           </div>
         </div>
 
-        <a class="sidebar-link" data-page="web" data-tooltip="Web / Contenido" href="#web">
-          <span class="sidebar-link-icon"></span>
-          <span class="sidebar-link-text">Web / Contenido</span>
-        </a>
+        <div class="sidebar-group" data-group="web">
+          <div class="sidebar-group-head">
+            <a class="sidebar-link sidebar-link--parent" data-page="web" data-tooltip="Web Contenido" href="#web">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Web Contenido</span>
+            </a>
+            <button type="button" class="sidebar-group-toggle" data-group-toggle="web" aria-expanded="true" aria-controls="sidebar-group-web" aria-label="Mostrar u ocultar Web Contenido">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <div class="sidebar-group-items" id="sidebar-group-web">
+            <a class="sidebar-link sidebar-link--child" data-page="web-publicaciones" data-tooltip="Publicaciones" href="#web-publicaciones">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Publicaciones</span>
+            </a>
+            <a class="sidebar-link sidebar-link--child" data-page="web-consultas" data-tooltip="Consultas web" href="#web-consultas">
+              <span class="sidebar-link-icon"></span>
+              <span class="sidebar-link-text">Consultas web</span>
+            </a>
+          </div>
+        </div>
 
         <div class="sidebar-section" data-section="otras-funciones">
           <button type="button" class="sidebar-section-title sidebar-section-toggle" data-section-toggle="otras-funciones" aria-expanded="true"><span>Otras funciones</span><svg class="section-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
@@ -356,6 +373,10 @@
           <a class="sidebar-link sidebar-link--tools" data-page="herramientas" data-tooltip="Herramientas" href="#herramientas">
             <span class="sidebar-link-icon"></span>
             <span class="sidebar-link-text">Herramientas</span>
+          </a>
+          <a class="sidebar-link" data-page="recordatorios" data-tooltip="Recordatorios" href="#recordatorios">
+            <span class="sidebar-link-icon"></span>
+            <span class="sidebar-link-text">Recordatorios</span>
           </a>
           <a class="sidebar-link" data-page="irun" data-tooltip="Informe Ayuntamiento Irun" href="#irun">
             <span class="sidebar-link-icon"></span>
@@ -496,10 +517,13 @@
         <div id="page-push" class="page"></div>
         <div id="page-otras-funciones" class="page"></div>
         <div id="page-herramientas" class="page"></div>
+        <div id="page-recordatorios" class="page"></div>
         <div id="page-irun" class="page"></div>
         <div id="page-milanuncios" class="page"></div>
         <div id="page-backups" class="page"></div>
         <div id="page-web" class="page"></div>
+        <div id="page-web-publicaciones" class="page"></div>
+        <div id="page-web-consultas" class="page"></div>
       </main>
     </div>
 
@@ -545,7 +569,7 @@
       </a>
       <div class="mas-menu-sep">Contenido</div>
       <a class="mas-menu-item" role="menuitem" data-page="web" href="#web">
-        <span class="mas-menu-icon" id="mas-icon-web"></span>Web / Contenido
+        <span class="mas-menu-icon" id="mas-icon-web"></span>Web Contenido
       </a>
     </div>
 

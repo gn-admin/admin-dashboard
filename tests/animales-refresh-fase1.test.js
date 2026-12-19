@@ -416,6 +416,7 @@ describe('_vistaRefresco: solo la página visible', () => {
     assert.ok(Dashboard._vistaRefresco('encuestas').versions.includes('encuestas'));
     assert.equal(Dashboard._vistaRefresco('redes'), null);
     assert.deepEqual(Dashboard._vistaRefresco('web').versions, ['contenido']);
+    assert.deepEqual(Dashboard._vistaRefresco('web-publicaciones').versions, ['contenido']);
     assert.equal(Dashboard._vistaRefresco('ruta-inventada'), null);
   });
 });
