@@ -2767,6 +2767,7 @@ const Web = {
         }
       };
       const cerrarModal = (valor) => this._cerrarModalGenerarDatosWeb(valor);
+      if (input) input.oninput = () => { if (error) { error.hidden = true; error.textContent = ''; } };
       if (rFicha) rFicha.onchange = () => sincronizar(false);
       if (rExtra) rExtra.onchange = () => sincronizar(true);
       if (aceptar) aceptar.onclick = () => {
@@ -2784,6 +2785,19 @@ const Web = {
       modal.onclick = (e) => { if (e.target === modal) cerrarModal(null); };
       modal.style.zIndex = '1150';
       modal.style.display = 'flex';
+      if (this._genDatosEsc && typeof document !== 'undefined' && document.removeEventListener) {
+        document.removeEventListener('keydown', this._genDatosEsc, true);
+      }
+      this._genDatosEsc = (ev) => {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+        this._cerrarModalGenerarDatosWeb(null);
+      };
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('keydown', this._genDatosEsc, true);
+      }
       if (typeof Dashboard !== 'undefined') {
         if (typeof Dashboard._modalPush === 'function') Dashboard._modalPush('web-gen-datos-modal');
         if (typeof Dashboard._modalCaptureFocus === 'function') Dashboard._modalCaptureFocus('web-gen-datos-modal');
@@ -2801,12 +2815,18 @@ const Web = {
     const modal = (typeof document !== 'undefined') ? document.getElementById('web-gen-datos-modal') : null;
     if (!modal || modal.style.display === 'none') return;
     modal.style.display = 'none';
+    if (this._genDatosEsc && typeof document !== 'undefined' && document.removeEventListener) {
+      document.removeEventListener('keydown', this._genDatosEsc, true);
+    }
+    this._genDatosEsc = null;
     if (typeof Dashboard !== 'undefined') {
       if (typeof Dashboard._modalScrollLock === 'function') Dashboard._modalScrollLock(false);
       if (typeof Dashboard._modalRemove === 'function') Dashboard._modalRemove('web-gen-datos-modal');
       if (typeof Dashboard._modalRestoreFocus === 'function') Dashboard._modalRestoreFocus('web-gen-datos-modal');
     }
     modal.onclick = null;
+    const extraInput = document.getElementById('web-gen-datos-extra');
+    if (extraInput) extraInput.oninput = null;
     ['web-gen-datos-modo-ficha', 'web-gen-datos-modo-extra'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.onchange = null;
