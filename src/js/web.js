@@ -6148,7 +6148,7 @@ const Web = {
         </div>
       </div>
       <p class="web-form-nivel"><span>Básico</span> ${esEvento ? 'Lo esencial del evento' : 'Lo esencial del recuerdo'}</p>
-      <p class="web-intro">${esEvento ? 'Título, fecha, descripción corta y larga, portada y etiquetas.' : 'Título, descripción, portada y etiquetas. Como en las fichas de animales, pero sin ficha asociada: se rellena a mano.'}</p>
+      <p class="web-intro">${esEvento ? 'Título, fecha, descripción corta y larga, portada y etiquetas.' : 'Título, fecha opcional, descripción, portada y etiquetas. Como en las fichas de animales, pero sin ficha asociada: se rellena a mano.'}</p>
       <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarSeoEditorialWeb"></div>
       <div class="form-group"><label for="we-categoria">Categoría pública *</label>
         <select id="we-categoria" class="form-input">
@@ -6156,6 +6156,7 @@ const Web = {
         </select>
         <p class="web-slug-hint">${esEvento ? 'Los eventos aparecen en la categoría Eventos.' : 'Recuerdos para historias y recuerdos; Prensa para entrevistas y apariciones en medios.'}</p>
       </div>
+      ${!esEvento ? `<div class="form-group"><label for="we-fecha-publicacion">Fecha de la publicación</label><input type="date" id="we-fecha-publicacion" class="form-input" value="${this._esc(String(datos.fecha_publicacion || '').slice(0, 10))}"><p class="web-slug-hint">Opcional. Es la fecha visible en la web (por ejemplo, el día de la entrevista o del recuerdo). La fecha interna de creación se conserva.</p></div>` : ''}
       ${esEvento ? `<div class="form-row">
         <div class="form-group"><label for="we-start">Fecha de inicio *</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" data-input="actualizarSeoEditorialWeb" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
         <div class="form-group"><label for="we-end">Fecha de fin</label><input type="date" id="we-end" class="form-input" data-evento-campo="endDate" value="${this._esc((ev.endDate || '').slice(0, 10))}"></div>
@@ -6481,6 +6482,7 @@ const Web = {
       estado_publicacion: txt('we-estado') || 'borrador',
       slug,
       titulo,
+      ...(esEvento ? {} : { fecha_publicacion: txt('we-fecha-publicacion') }),
       extracto,
       contenido_html: contenido,
       indexable: checked('we-indexable'),

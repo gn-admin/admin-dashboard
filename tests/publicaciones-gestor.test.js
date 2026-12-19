@@ -55,6 +55,7 @@ describe('Gestor web · lectura de formularios', () => {
       'we-auto-title': { value: '1' },
       'we-auto-desc': { value: '1' },
       'we-titulo': { value: 'Un recuerdo' },
+      'we-fecha-publicacion': { value: '2026-10-29' },
       'we-contenido': { value: contenido },
       'we-cover': { value: 'https://x/r.jpg' },
       'we-cover-alt': { value: 'Un recuerdo' },
@@ -72,6 +73,7 @@ describe('Gestor web · lectura de formularios', () => {
       const d = Web._leerFormEvento();
       assert.equal(d.tipo, 'recuerdo');
       assert.equal(d.slug, 'un-recuerdo');
+      assert.equal(d.fecha_publicacion, '2026-10-29');
       assert.equal(d.extracto, '');
       assert.equal(d.event, undefined);
       assert.equal(d.seo.autoSlug, true);
@@ -79,6 +81,38 @@ describe('Gestor web · lectura de formularios', () => {
       assert.deepEqual(d.tags, ['memoria', 'gatos']);
     } finally {
       restoreDocument(prev);
+    }
+  });
+
+  it('el formulario de recuerdo muestra la fecha editorial opcional y el de evento no', () => {
+    const prevDoc = global.document;
+    const prevDash = global.Dashboard;
+    const prevIcons = global.Icons;
+    const prevs = {
+      pintar: Web._pintarMediaFormulario,
+      initB: Web._initBorradorFormulario,
+      initR: Web._initResumenEvento
+    };
+    let html = '';
+    global.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+    global.Dashboard = { showFormModal: (_titulo, cuerpo) => { html = cuerpo; } };
+    global.Icons = new Proxy({}, { get: () => '' });
+    Web._pintarMediaFormulario = () => {};
+    Web._initBorradorFormulario = () => {};
+    Web._initResumenEvento = () => {};
+    try {
+      Web._mostrarFormEvento({ tipo: 'recuerdo', titulo: 'Nota', fecha_publicacion: '2026-10-29' }, []);
+      assert.match(html, /id="we-fecha-publicacion"/);
+      assert.match(html, /value="2026-10-29"/);
+      Web._mostrarFormEvento({ tipo: 'evento', titulo: 'Evento', evento: { startDate: '2026-10-29' } }, []);
+      assert.doesNotMatch(html, /id="we-fecha-publicacion"/);
+    } finally {
+      global.document = prevDoc;
+      if (prevDash === undefined) delete global.Dashboard; else global.Dashboard = prevDash;
+      if (prevIcons === undefined) delete global.Icons; else global.Icons = prevIcons;
+      Web._pintarMediaFormulario = prevs.pintar;
+      Web._initBorradorFormulario = prevs.initB;
+      Web._initResumenEvento = prevs.initR;
     }
   });
 
@@ -117,6 +151,7 @@ describe('Gestor web · lectura de formularios', () => {
       'we-auto-title': { value: '1' },
       'we-auto-desc': { value: '1' },
       'we-titulo': { value: 'Jornada de adopción' },
+      'we-fecha-publicacion': { value: '2026-10-29' },
       'we-extracto': { value: 'Puertas abiertas en el refugio.' },
       'we-contenido': { value: '<p>Ven a conocer a nuestros animales.</p>' },
       'we-allday': { checked: true },
@@ -132,6 +167,7 @@ describe('Gestor web · lectura de formularios', () => {
       assert.equal(d.event.kind, 'mercadillo');
       assert.equal(d.event.startDate, '2026-06-10');
       assert.equal(d.slug, 'jornada-de-adopcion-2026-06-10');
+      assert.equal(d.fecha_publicacion, undefined);
     } finally {
       restoreDocument(prev);
     }
