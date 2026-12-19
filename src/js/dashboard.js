@@ -512,6 +512,7 @@ const Dashboard = {
       almacen: () => this.renderAlmacen(el),
       push: () => this.renderPush(el),
       web: () => (typeof Web !== 'undefined' ? Web.render(el) : Promise.resolve()),
+      'otras-funciones': () => this.renderOtrasFunciones(el),
       herramientas: () => this.renderHerramientas(el),
       irun: () => this.renderIrun(el),
       milanuncios: () => this.renderMilanuncios(el),
@@ -610,7 +611,8 @@ const Dashboard = {
       'voluntarios-activos': 'Cargando voluntariado activo',
       'voluntarios-eventos': 'Cargando eventos de voluntariado',
       'voluntarios-historico': 'Cargando histórico de voluntariado',
-      reportes: 'Cargando reportes'
+      reportes: 'Cargando reportes',
+      'otras-funciones': 'Cargando otras funciones'
     }[page] || 'Cargando contenido';
     if (page === 'web') {
       return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
@@ -727,9 +729,10 @@ const Dashboard = {
     set('mas-icon-web', Icons.eye);
     set('mas-icon-blacklist', Icons.ban);
     set('mas-icon-herramientas', Icons.settings);
+    set('mas-icon-otras-funciones', Icons.grid || Icons.settings);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, herramientas: Icons.settings, irun: Icons.fileText, milanuncios: Icons.fileText };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.fileText, milanuncios: Icons.fileText };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -770,12 +773,12 @@ const Dashboard = {
 
   _paginasPorRol: {
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web','herramientas','irun','milanuncios'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','actividad','web','otras-funciones','herramientas','irun','milanuncios'],
     voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
-    tesoreria: ['dashboard','animales','donaciones','apadrinamientos','almacen','actividad','herramientas'],
+    tesoreria: ['dashboard','animales','donaciones','apadrinamientos','almacen','actividad','otras-funciones','herramientas'],
     consulta: ['dashboard','animales'],
     sin_acceso: []
   },
@@ -4440,34 +4443,58 @@ const Dashboard = {
       </div>`;
   },
 
-  renderHerramientas(el) {
+  _renderAccesosDirectos(el, cfg) {
     if (!el) return;
-    const tools = [
-      { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.fileText },
-      { page: 'milanuncios', title: 'Informe Milanuncios', desc: 'Anuncios de Milanuncios y posibles bajas en el gestor.', icon: Icons.fileText },
-      { page: 'blacklist', title: 'Lista Negra', desc: 'Personas y solicitudes en lista negra.', icon: Icons.ban },
-      { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity },
-      { page: 'apadrinamientos', title: 'Apadrinamientos', desc: 'Padrinos, pagos e histórico de apadrinamientos.', icon: Icons.paw },
-      { page: 'socios', title: 'Socios', desc: 'Solicitudes, socios activos e histórico.', icon: Icons.users },
-      { page: 'reportes', title: 'Reportes y actividad', desc: 'Informes, recordatorios y registro de actividad.', icon: Icons.barChart },
-      { page: 'backups', title: 'Copias de seguridad', desc: 'ZIP generados de toda la carpeta BBDD y su descarga.', icon: Icons.database || Icons.fileText },
-      { page: 'donaciones', title: 'Donaciones', desc: 'Registro y seguimiento de donaciones.', icon: Icons.trendingUp },
-      { page: 'almacen', title: 'Almacén', desc: 'Inventario y material del refugio.', icon: Icons.box }
-    ];
-    const visibles = tools.filter(t => this.puedeAccederPagina(t.page));
+    const visibles = cfg.tools.filter(t => this.puedeAccederPagina(t.page));
     const cards = visibles.map(t => `<a class="tools-card" href="#${this._esc(t.page)}" data-tool-page="${this._esc(t.page)}">
       <span class="tools-card-icon">${t.icon || Icons.settings}</span>
       <span class="tools-card-main"><span class="tools-card-title">${this._esc(t.title)}</span><span class="tools-card-desc">${this._esc(t.desc)}</span></span>
       <span class="tools-card-arrow" aria-hidden="true">${Icons.arrowRight}</span>
     </a>`).join('');
     const head = this._screenHead({
+      eyebrow: cfg.eyebrow,
+      title: cfg.title,
+      sub: cfg.sub,
+      pills: [this._screenPill(visibles.length, cfg.pill)]
+    });
+    el.innerHTML = `<div class="page-list-container tools-page">${head}${visibles.length ? `<div class="tools-grid">${cards}</div>` : this._emptyState(cfg.emptyTitle, cfg.emptyText)}</div>`;
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  renderHerramientas(el) {
+    this._renderAccesosDirectos(el, {
       eyebrow: 'Herramientas',
       title: 'Herramientas',
       sub: 'Accede a las herramientas de gestión del refugio.',
-      pills: [this._screenPill(visibles.length, 'herramientas')]
+      pill: 'herramientas',
+      tools: [
+        { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.fileText },
+        { page: 'milanuncios', title: 'Informe Milanuncios', desc: 'Anuncios de Milanuncios y posibles bajas en el gestor.', icon: Icons.fileText },
+        { page: 'backups', title: 'Copias de seguridad', desc: 'ZIP generados de toda la carpeta BBDD y su descarga.', icon: Icons.database || Icons.fileText },
+        { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity }
+      ],
+      emptyTitle: 'Sin herramientas disponibles',
+      emptyText: 'Tu rol no tiene acceso a ninguna herramienta.'
     });
-    el.innerHTML = `<div class="page-list-container tools-page">${head}${visibles.length ? `<div class="tools-grid">${cards}</div>` : this._emptyState('Sin herramientas disponibles', 'Tu rol no tiene acceso a ninguna herramienta.')}</div>`;
-    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  renderOtrasFunciones(el) {
+    this._renderAccesosDirectos(el, {
+      eyebrow: 'Otras funciones',
+      title: 'Otras funciones',
+      sub: 'Acceso directo a socios, donaciones, almacén y más.',
+      pill: 'otras funciones',
+      tools: [
+        { page: 'blacklist', title: 'Lista Negra', desc: 'Personas y solicitudes en lista negra.', icon: Icons.ban },
+        { page: 'apadrinamientos', title: 'Apadrinamientos', desc: 'Padrinos, pagos e histórico de apadrinamientos.', icon: Icons.paw },
+        { page: 'socios', title: 'Socios', desc: 'Solicitudes, socios activos e histórico.', icon: Icons.users },
+        { page: 'donaciones', title: 'Donaciones', desc: 'Registro y seguimiento de donaciones.', icon: Icons.trendingUp },
+        { page: 'almacen', title: 'Almacén', desc: 'Inventario y material del refugio.', icon: Icons.box },
+        { page: 'reportes', title: 'Reportes y actividad', desc: 'Informes, recordatorios y registro de actividad.', icon: Icons.barChart }
+      ],
+      emptyTitle: 'Sin funciones disponibles',
+      emptyText: 'Tu rol no tiene acceso a estas funciones.'
+    });
   },
 
   async renderIrun(el) {
@@ -7977,7 +8004,7 @@ const Dashboard = {
       <div class="guide-note">${Icons.info} <span>Sin red no pasa nada: los cambios se encolan (insignia "N pendientes" arriba) y se envian solos al volver la conexion. El boton <b>Guardar</b> se bloquea con "Guardando..." para no duplicar.</span></div>
       <div class="guide-cols">
         <div class="guide-card"><div class="guide-card-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</div><h4>Ruta de acogida</h4><p>La encuesta de <b>pre-acogida</b> aprobada crea la familia acogedora con su capacidad (<b>max. de animales configurable</b>; 1 si no se indica). Se asigna animal y familia, y el caso se sigue en <b>Acogidas activas</b>: Entrega → En casa → Finalizada. El <b>contrato de acogida</b> es opcional.</p><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial" data-arg0="acogida">Ver guia de acogida</button></div>
-        <div class="guide-card"><div class="guide-card-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.heart}</div><h4>Ruta de adopcion</h4><p>La encuesta <b>pre-adopcion</b> (perros/gatos) aprobada permite asignar un animal disponible y abrir el caso en <b>Adopciones</b>. El caso avanza por <b>7 fases</b> (Encuesta recibida → Revision → Visita domiciliaria → Contrato → Entrega → Prueba → Seguimiento): el contrato exige <b>foto y nombre del animal</b>, firma y terminos aceptados, y cada fase bloquea el avance hasta cumplir su requisito.</p><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial" data-arg0="adopcion">Ver guia de adopcion</button></div>
+        <div class="guide-card"><div class="guide-card-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.heart}</div><h4>Ruta de adopción</h4><p>La encuesta <b>pre-adopción</b> (perros/gatos) aprobada permite asignar un animal disponible y abrir el caso en <b>Adopciones</b>. El caso avanza por <b>7 fases</b> (Encuesta recibida → Revisión → Visita domiciliaria → Contrato → Entrega → Prueba → Seguimiento): el contrato exige <b>foto y nombre del animal</b>, firma y términos aceptados, y cada fase bloquea el avance hasta cumplir su requisito.</p><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial" data-arg0="adopcion">Ver guía de adopción</button></div>
       </div>`;
   },
 
@@ -7985,7 +8012,7 @@ const Dashboard = {
     return `
       <div class="guide-diagram">${this._flowDiagram([
         ['Encuesta recibida', 'solicitud pre-adopcion'],
-        ['Revision', 'contacto y valoracion'],
+        ['Revisión', 'contacto y valoración'],
         ['Visita domiciliaria', 'entorno y convivencia'],
         ['Contrato', 'foto + firma + terminos'],
         ['Entrega', 'fecha + checklist'],
@@ -8128,7 +8155,7 @@ const Dashboard = {
       <h4 class="guide-subtitle">Estados del animal</h4>
       <div class="guide-estados">${[['Disponible','Listo para asignar a adopcion, acogida o apadrinamiento.'],['En acogida','Vive con una familia acogedora.'],['En adopcion','Reservado: asignado a un caso de adopcion.'],['Adoptado','Contrato firmado; fuera de disponibles.'],['Fallecido','Baja: conserva el historial pero no se asigna.']].map(e=>`<div class="guide-estado"><span class="estado-badge">${e[0]}</span><p>${e[1]}</p></div>`).join('')}</div>
       <h4 class="guide-subtitle">Fases de la adopcion</h4>
-      <div class="guide-estados">${[['Encuesta recibida','Solicitud recibida: revisa contacto y animal.'],['Revision','Cuestionario, contacto y valoracion.'],['Visita domiciliaria','Comprueba el entorno donde vivira.'],['Contrato','Obligatorio: foto, firma y terminos.'],['Entrega','Fecha de entrega + checklist.'],['Prueba','Adaptacion de 15-30 dias.'],['Seguimiento','Hitos a 1, 3, 6 y 12 meses.']].map(e=>`<div class="guide-estado"><span class="estado-badge">${e[0]}</span><p>${e[1]}</p></div>`).join('')}</div>
+      <div class="guide-estados">${[['Encuesta recibida','Solicitud recibida: revisa contacto y animal.'],['Revisión','Cuestionario, contacto y valoración.'],['Visita domiciliaria','Comprueba el entorno donde vivirá.'],['Contrato','Obligatorio: foto, firma y términos.'],['Entrega','Fecha de entrega + checklist.'],['Prueba','Adaptación de 15-30 días.'],['Seguimiento','Hitos a 1, 3, 6 y 12 meses.']].map(e=>`<div class="guide-estado"><span class="estado-badge">${e[0]}</span><p>${e[1]}</p></div>`).join('')}</div>
       <div class="guide-note">${Icons.info} <span><b>Prueba</b> es el periodo corto de adaptacion (15-30 dias); <b>Seguimiento</b> es el acompanamiento a largo plazo. Cada fase bloquea el avance hasta cumplir su requisito.</span></div>`;
   },
 
@@ -10817,7 +10844,7 @@ const Dashboard = {
     const sueltosHtml = sueltos.length ? `<div class="animal-grid">${sueltos.map(a => tarjeta(a, false)).join('')}</div>` : '';
     const vacio = filtered.length ? '' : (this.animales.length
       ? `<div class="empty-state empty-state-illustrated animal-filter-empty"><div class="empty-state-icon">${Icons.dog}</div><h3>Sin animales para este filtro</h3><p>${prioridad==='solo' ? 'Ningún animal de este filtro es urgente.' : 'Prueba otro estado, especie o procedencia.'}</p></div>`
-      : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Aun no hay animales</h3><p>Registra el primer animal o usa el alta de camada.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showNuevoAnimal">${Icons.plus} Nuevo animal</button></div>`);
+      : `<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">${Icons.dog}</div><h3>Aún no hay animales</h3><p>Registra el primer animal o usa el alta de camada.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showNuevoAnimal">${Icons.plus} Nuevo animal</button></div>`);
     el.innerHTML = `
       <div class="page-list-container">
         ${this._screenHead({
@@ -15074,7 +15101,7 @@ const Dashboard = {
             </div>
             <div class="response-date">${f.animales_actuales}/${f.max_capacity}</div>
           </div>
-        </div>`).join('') : (this.familias.length ? `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Sin familias para este filtro</h3><p>Prueba a mostrar todas o libres.</p></div>` : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Aun no hay familias</h3><p>Registra una nueva familia acogedora.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showFamiliaForm">${Icons.plus} Nueva familia</button></div>`)}</div>
+        </div>`).join('') : (this.familias.length ? `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Sin familias para este filtro</h3><p>Prueba a mostrar todas o libres.</p></div>` : `<div class="empty-state empty-state-illustrated" style="grid-column:1/-1"><div class="empty-state-icon">${Icons.home}</div><h3>Aún no hay familias</h3><p>Registra una nueva familia acogedora.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showFamiliaForm">${Icons.plus} Nueva familia</button></div>`)}</div>
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(el.querySelector('.response-list'));
@@ -16460,7 +16487,7 @@ const Dashboard = {
     const devueltos = historicos.filter(p => p.desenlace === 'devuelto').length;
     const fases = this._fasesAdopcion();
     const colores = ['#9aa0a6', '#3498db', '#8b5cf6', '#f39c12', '#0ea5e9', '#1FC95B', '#0A431E'];
-    const stages = fases.map((f, i) => [f, activos.filter(p => p.fase === f).length, colores[i] || '#9aa0a6']);
+    const stages = fases.map((f, i) => [this._faseLabel(f), activos.filter(p => p.fase === f).length, colores[i] || '#9aa0a6']);
     const serie = this._seriePorFecha(all, p => p.fecha, this._encuestasDesdeFecha());
     const totalSerie = serie.reduce((n, b) => n + b.count, 0);
     const mes = this._cuentaMes(all, p => p.fecha);
@@ -16468,8 +16495,8 @@ const Dashboard = {
     const recientes = activos.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''))).slice(0, 4);
     const recientesHtml = recientes.map(p => `<div class="dash-action" role="button" tabindex="0" data-action="openAdopcionFicha" data-arg0="${this._esc(p.id)}">
       <span class="dash-action-icon">${Icons.heart}</span>
-      <span class="dash-action-main"><span class="dash-action-title">${this._esc(p.animal || 'Proceso')}</span><span class="dash-action-sub">${this._esc(p.adoptante || 'Sin adoptante')} · ${this._esc(p.fase || '')}</span></span>
-      <span class="dash-action-meta"><span class="estado-badge ${p.fase === 'Contrato' ? 'en_proceso' : 'pendiente'}">${this._esc(p.fase || '—')}</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
+      <span class="dash-action-main"><span class="dash-action-title">${this._esc(p.animal || 'Proceso')}</span><span class="dash-action-sub">${this._esc(p.adoptante || 'Sin adoptante')} · ${this._esc(this._faseLabel(p.fase))}</span></span>
+      <span class="dash-action-meta"><span class="estado-badge ${p.fase === 'Contrato' ? 'en_proceso' : 'pendiente'}">${this._esc(this._faseLabel(p.fase) || '—')}</span></span><span class="dash-action-chevron">${Icons.chevronRight}</span>
     </div>`).join('');
     const accesos = `
       <a class="hub-card" href="#adopciones-activas"><div class="hub-card-icon">${Icons.activity}</div><div class="hub-card-body"><div class="hub-card-title">Activos</div><div class="hub-card-meta">${activos.length} ${activos.length === 1 ? 'proceso en curso' : 'procesos en curso'}</div></div><span class="hub-card-chevron">${Icons.chevronRight}</span></a>
@@ -16626,7 +16653,7 @@ const Dashboard = {
       <div class="response-card-header">
         <div class="response-avatar proceso-avatar">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="response-info">
-          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(p.fase)}</span>${ct && this._faseIdx(p.fase) > this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
+          <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(this._faseLabel(p.fase))}</span>${ct && this._faseIdx(p.fase) > this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
           <div class="response-email">${this._esc(p.adoptante)}</div>
           <div class="proceso-progress" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
         </div>
@@ -17133,7 +17160,7 @@ const Dashboard = {
     const avanceBtn = (clase, mostrarBloqueo) => {
       if (!puedeAvanzar || cerrado) return '';
       if (bloqueo) return mostrarBloqueo ? `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" disabled aria-disabled="true" title="${this._esc(bloqueo)}">${Icons.lock} Avanzar fase</button>` : '';
-      return `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" title="Pasar a la siguiente fase" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Avanzar a ${this._esc(fases[currentIdx + 1])}</button>`;
+      return `<button type="button" class="btn ${clase || 'btn-outline-green'} btn-sm" title="Pasar a la siguiente fase" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Avanzar a ${this._esc(this._faseLabel(fases[currentIdx + 1]))}</button>`;
     };
     const cerrarBtn = (!cerrado && currentIdx === fases.length - 1 && contrato)
       ? accion('showCerrarAdopcionForm', `${Icons.checkCircle} Cerrar adopción`)
@@ -17150,7 +17177,7 @@ const Dashboard = {
     const hero = this._fichaHeroHtml({
       title: p.animal || 'Caso de adopción',
       media: foto ? `<img src="${this._esc(foto)}" alt="${this._esc(p.animal || 'Animal')}">` : Icons.heart,
-      badges: `<span class="estado-badge ${heroCls}">${this._esc(p.fase || 'Sin fase')}</span>${contratoBadge}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && finalizada ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}`,
+      badges: `<span class="estado-badge ${heroCls}">${this._esc(this._faseLabel(p.fase) || 'Sin fase')}</span>${contratoBadge}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && finalizada ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}`,
       subtitle: `${this._esc(p.adoptante || 'Adoptante')} · ${this._esc(this._fmtFecha(p.fecha))}`,
       contact: contacto.join(''),
       chips,
@@ -17204,8 +17231,8 @@ const Dashboard = {
     // Las fases viven fuera de las pestañas: se ven siempre, arriba.
     const progreso = `<div class="adopcion-progreso">
       <section class="ficha-card">
-        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Fase ${currentIdx + 1} de ${fases.length}</h3><p>${this._esc(p.fase || 'Sin fase')} · ${prog.pct}%</p></div></header>
-        ${this._faseStepperHtml(fases, p.fase)}
+        <header class="ficha-card-head"><span class="ficha-card-icon" aria-hidden="true">${Icons.activity}</span><div class="ficha-card-head-text"><h3>Fase ${currentIdx + 1} de ${fases.length}</h3><p>${this._esc(this._faseLabel(p.fase) || 'Sin fase')} · ${prog.pct}%</p></div></header>
+        ${this._faseStepperHtml(fases.map(f => this._faseLabel(f)), this._faseLabel(p.fase))}
         <p class="ficha-card-note">${this._esc(this._faseInfo(p.fase).desc)}</p>
       </section>
     </div>`;
@@ -17226,7 +17253,7 @@ const Dashboard = {
       <dl class="ficha-data">
         ${this._fichaDatoHtml('Inicio', this._esc(this._fmtFecha(p.fecha)))}
         ${this._fichaDatoHtml('Entrega', p.fecha_entrega ? this._esc(this._fmtFecha(p.fecha_entrega)) : '')}
-        ${this._fichaDatoHtml('Fase', this._esc(p.fase || ''))}
+        ${this._fichaDatoHtml('Fase', this._esc(this._faseLabel(p.fase)))}
         ${this._fichaDatoHtml('Desenlace', p.desenlace ? this._esc(p.desenlace) : 'En curso')}
         ${this._fichaDatoHtml('Cierre', p.fecha_cierre ? this._esc(this._fmtFecha(p.fecha_cierre)) : '')}
         ${this._fichaDatoHtml('Devolución', p.fecha_devolucion ? this._esc(this._fmtFecha(p.fecha_devolucion)) : '')}
@@ -17287,10 +17314,10 @@ const Dashboard = {
     const pct = Math.round((currentIdx / Math.max(1, fases.length - 1)) * 100);
     return `<div class="detail-section fase-stepper-card">
       <div class="fase-stepper-head">
-        <div class="fase-stepper-title"><b>Fase ${currentIdx + 1} de ${fases.length}</b><span>${this._esc(p.fase)}</span></div>
+        <div class="fase-stepper-title"><b>Fase ${currentIdx + 1} de ${fases.length}</b><span>${this._esc(this._faseLabel(p.fase))}</span></div>
         <div class="fase-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       </div>
-      ${this._faseStepperHtml(fases, p.fase)}
+      ${this._faseStepperHtml(fases.map(f => this._faseLabel(f)), this._faseLabel(p.fase))}
       <div class="detail-section-note">${this._esc(this._faseInfo(p.fase).desc)}</div>
     </div>`;
   },
@@ -17328,7 +17355,7 @@ const Dashboard = {
       if (p.motivo_cierre && (p.desenlace === 'finalizada' || p.fecha_cierre)) motivos.push('Cierre: ' + this._esc(p.motivo_cierre));
       if (p.desenlace === 'devuelto' && p.motivo_devolucion) motivos.push('Devolución: ' + this._esc(p.motivo_devolucion));
       const motivo = motivos.length ? ' · ' + motivos.join(' · ') : '';
-      filas.push(`<div class="detail-field"><div class="detail-question">Adopción · ${this._esc(p.adoptante || '—')}</div><div class="detail-answer">${this._esc(this._fmtFecha(p.fecha))} · ${this._esc(p.fase || '—')}${cierre}${motivo} <button type="button" class="btn btn-outline-green btn-sm" data-action="openAdopcionFicha" data-arg0="${this._esc(p.id)}">${Icons.eye} Ver caso</button></div></div>`);
+      filas.push(`<div class="detail-field"><div class="detail-question">Adopción · ${this._esc(p.adoptante || '—')}</div><div class="detail-answer">${this._esc(this._fmtFecha(p.fecha))} · ${this._esc(this._faseLabel(p.fase) || '—')}${cierre}${motivo} <button type="button" class="btn btn-outline-green btn-sm" data-action="openAdopcionFicha" data-arg0="${this._esc(p.id)}">${Icons.eye} Ver caso</button></div></div>`);
     });
     acgs.forEach(c => {
       const fin = c.fin ? ' → ' + this._esc(this._fmtFecha(c.fin)) : '';
@@ -17365,13 +17392,13 @@ const Dashboard = {
       body = `
         <div class="alert-item info" style="margin:0 0 12px">${Icons.info} <span>Aún no hay historial por fases registrado para este caso. A partir de ahora, cada avance, retroceso, anulación, cierre o nota de fase guardará <b>quién</b>, <b>cuándo</b> y la <b>nota</b> (o “Sin nota”).</span></div>
         ${conocidos.join('') || `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-500)">Sin eventos registrados.</div></div>`}
-        <div class="detail-field" style="margin-top:8px"><div class="detail-question">Fase actual</div><div class="detail-answer">${badge(actual || '—', badgeCierreCls)} · ${textoCierre}${!cerrada ? ' · <span style="color:var(--gray-500)">Cierre pendiente al cambiar de fase</span>' : ''}</div></div>`;
+        <div class="detail-field" style="margin-top:8px"><div class="detail-question">Fase actual</div><div class="detail-answer">${badge(this._faseLabel(actual) || '—', badgeCierreCls)} · ${textoCierre}${!cerrada ? ' · <span style="color:var(--gray-500)">Cierre pendiente al cambiar de fase</span>' : ''}</div></div>`;
     } else {
       const items = eventos.map(ev => {
         const accion = ev.accion || 'evento';
         const esNota = accion === 'nota';
-        const fase = ev.fase || ev.fase_origen || '—';
-        const destino = ev.fase_destino ? ` → ${esc(ev.fase_destino)}` : '';
+        const fase = this._faseLabel(ev.fase || ev.fase_origen || '—');
+        const destino = ev.fase_destino ? ` → ${esc(this._faseLabel(ev.fase_destino))}` : '';
         const titulo = esNota ? `Nota de fase: ${esc(fase)}` : `${esc(this._historialEventoLabel(ev))}: ${esc(fase)}${destino}`;
         const cls = accion === 'anulacion' || accion === 'devolucion' ? 'descartada' : (accion === 'retroceso' ? 'pendiente' : ((accion === 'avance' || accion === 'cierre') ? 'aprobada' : 'en_proceso'));
         const notaTxt = (ev.nota && String(ev.nota).trim()) ? esc(ev.nota) : '<span style="color:var(--gray-500)">Sin nota</span>';
@@ -18419,7 +18446,7 @@ const Dashboard = {
       'Prueba': { desc: 'Periodo de adaptación (15-30 días). Comprueba alimentación, descanso, convivencia y salud. Registra la prueba antes de pasar a Seguimiento.', tono: 'info' },
       'Seguimiento': { desc: 'Seguimiento post-adopción a largo plazo (1, 3, 6 y 12 meses). Registra llamadas, visitas o emails en cada hito.', tono: 'success' }
     };
-    return Object.assign({ fase, label: fase }, map[fase] || { desc: '', tono: 'info' });
+    return Object.assign({ fase, label: this._faseLabel(fase) }, map[fase] || { desc: '', tono: 'info' });
   },
 
   // Requisito que hay que cumplir ANTES de avanzar desde la fase actual.
@@ -23879,7 +23906,7 @@ const Dashboard = {
                 <video id="qr-video" class="qr-video" playsinline muted autoplay></video>
                 <div class="qr-frame" aria-hidden="true"></div>
               </div>
-              <p id="qr-status" class="qr-status" role="status" aria-live="polite">Solicitando permiso de camara...</p>
+              <p id="qr-status" class="qr-status" role="status" aria-live="polite">Solicitando permiso de cámara...</p>
             </div>
             <div class="qr-side-panel">
               ${sesiones.length ? `<div class="qr-sesion">
@@ -23887,12 +23914,12 @@ const Dashboard = {
                 <select id="qr-sesion">${sesiones.map(s => `<option value="${this._esc(s.id)}"${s.id === this._qrSesionId ? ' selected' : ''}>${this._esc(Web.etiquetaSesion(s, 'corta'))}</option>`).join('')}</select>
               </div>` : ''}
               <form class="qr-manual" data-submit="qrResolverManual">
-                <label for="qr-manual">Introduce el codigo del carnet</label>
+                <label for="qr-manual">Introduce el código del carnet</label>
                 <div class="qr-manual-row">
                   <input type="text" id="qr-manual" class="qr-manual-input" placeholder="GN-SOCIO-2026-..." autocomplete="off" spellcheck="false" />
                   <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
                 </div>
-                <p class="qr-hint">Tambien puedes escribir el ID que aparece bajo el QR.</p>
+                <p class="qr-hint">También puedes escribir el ID que aparece bajo el QR.</p>
               </form>
               <div id="qr-resultado" class="qr-resultado" aria-live="polite"></div>
             </div>
@@ -23958,13 +23985,13 @@ const Dashboard = {
     const video = document.getElementById('qr-video');
     if (!video) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this._qrEstado('Este navegador no permite usar la camara. Escribe el codigo del carnet.', 'warning');
+      this._qrEstado('Este navegador no permite usar la cámara. Escribe el código del carnet.', 'warning');
       return;
     }
     try {
       this._qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
     } catch (err) {
-      this._qrEstado('No se pudo acceder a la camara. Revisa los permisos o escribe el codigo del carnet.', 'warning');
+      this._qrEstado('No se pudo acceder a la cámara. Revisa los permisos o escribe el código del carnet.', 'warning');
       return;
     }
     if (!document.getElementById('qr-modal')) { this._qrDetenerCamara(); return; }
@@ -23986,7 +24013,7 @@ const Dashboard = {
     }
     const ok = await this._qrCargarJsQR();
     if (!ok) {
-      this._qrEstado('El escaner no esta disponible en este navegador. Escribe el codigo del carnet.', 'warning');
+      this._qrEstado('El escáner no está disponible en este navegador. Escribe el código del carnet.', 'warning');
       return;
     }
     this._qrTimer = setInterval(() => this._qrEscanearFrame(), 320);
@@ -24124,7 +24151,7 @@ const Dashboard = {
     const activo = !!res.activo;
     const dni = String((p && (p.dni_nie || p.dni || p.nif)) || '').trim();
     const nombre = String((p && p.nombre) || '').trim() || 'Sin nombre';
-    this._qrEstado(activo ? 'Carnet valido y activo.' : 'Carnet valido, pero no esta activo.', activo ? 'ok' : 'warning');
+    this._qrEstado(activo ? 'Carnet válido y activo.' : 'Carnet válido, pero no está activo.', activo ? 'ok' : 'warning');
     const ficha = res.tipo === 'socio'
       ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="qrAbrirFicha" data-arg0="socio" data-arg1="${this._esc(p.id)}">${Icons.eye} Ver ficha</button>`
       : `<button type="button" class="btn btn-outline-green btn-sm" data-action="qrAbrirFicha" data-arg0="voluntario" data-arg1="${this._esc(p.id)}">${Icons.eye} Ver ficha</button>`;
@@ -24137,7 +24164,7 @@ const Dashboard = {
         <div class="qr-result-tipo">${tipoLabel}</div>
         <div class="qr-result-nombre">${this._esc(nombre)}</div>
         <div class="qr-result-dato"><span class="qr-result-dato-label">DNI/NIE</span><span class="qr-result-dato-value">${dni ? this._esc(dni) : 'No disponible'}</span></div>
-        <div class="qr-result-estado"><span class="estado-badge ${activo ? 'aprobada' : 'descartada'}">${this._esc(estadoLabel)}</span><span class="qr-result-activo">${activo ? 'Activo' : 'No activo'}</span></div>
+        <div class="qr-result-estado"><span class="estado-badge ${activo ? 'aprobada' : 'descartada'}">${this._esc(estadoLabel)}</span></div>
         <code class="qr-result-id">${this._esc(p.carnet_id || p.id || '')}</code>
       </div>
     </div>
@@ -24149,8 +24176,8 @@ const Dashboard = {
     const input = document.getElementById('qr-manual');
     const valor = input ? input.value : '';
     const codigo = this._qrNormalizarCodigo(valor);
-    if (!codigo) { this._qrEstado('Escribe un codigo de carnet.', 'warning'); return; }
-    if (!this._qrCodigoValido(codigo)) { this._qrEstado('El codigo no parece un carnet.', 'warning'); return; }
+    if (!codigo) { this._qrEstado('Escribe un código de carnet.', 'warning'); return; }
+    if (!this._qrCodigoValido(codigo)) { this._qrEstado('El código no parece un carnet.', 'warning'); return; }
     this._qrOnDetected(codigo, { manual: true });
   },
 

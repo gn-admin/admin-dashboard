@@ -1746,8 +1746,9 @@ const Web = {
     // Grupos y eventos se piden al abrir su pestaña: hasta entonces el
     // contador muestra puntos suspensivos, no un 0 que parezca vacío.
     const secundarioPendiente = !soloAnimales && this._pendienteSecundario;
-    const cuentaSec = (n) => secundarioPendiente ? '…' : n;
-    const srSec = (n) => secundarioPendiente ? ', sin cargar' : `, ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`;
+    const contadoresPendientes = this._cargando || secundarioPendiente;
+    const cuentaSec = (n) => contadoresPendientes ? '…' : n;
+    const srSec = (n) => contadoresPendientes ? ', sin cargar' : `, ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`;
     const accionPrincipal = soloAnimales || this.tab === 'animal'
       ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionWeb">${Icons.plus} Publicar animal</button>`
       : (this.tab === 'evento'
@@ -1757,7 +1758,7 @@ const Web = {
           : (this.tab === 'prensa'
             ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionPrensaWeb">${Icons.plus} Nueva nota de prensa</button>`
             : `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionFinalFelizWeb">${Icons.plus} Nuevo final feliz</button>`)));
-    const totalAnimales = Number(c.animal.total) + (secundarioPendiente ? 0 : Number(c.grupo.total || 0));
+    const totalAnimales = contadoresPendientes ? 0 : Number(c.animal.total || 0) + Number(c.grupo.total || 0);
     const tabBtn = (key, label, icon, total, sr) => `<button type="button" role="tab" id="web-tab-${key}" aria-controls="web-panel" class="web-tab ${this.tab === key ? 'active' : ''}" aria-selected="${this.tab === key}" data-action="cambiarTabWeb" data-arg0="${key}"><span class="web-tab-icon" aria-hidden="true">${icon || ''}</span><span class="web-tab-label">${this._esc(label)}</span><span class="web-tab-count" aria-hidden="true">${total}</span><span class="sr-only">${sr}</span></button>`;
     return `<div class="page-list-container">
       <section class="web-page-head">
@@ -1786,7 +1787,7 @@ const Web = {
       </div>
       ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
-        ${tabBtn('animal', 'Animales', Icons.paw, secundarioPendiente ? '…' : totalAnimales, secundarioPendiente ? ', sin cargar' : `, ${totalAnimales} ${totalAnimales === 1 ? 'publicación' : 'publicaciones'}`)}
+        ${tabBtn('animal', 'Animales', Icons.paw, contadoresPendientes ? '…' : totalAnimales, contadoresPendientes ? ', sin cargar' : `, ${totalAnimales} ${totalAnimales === 1 ? 'publicación' : 'publicaciones'}`)}
         ${soloAnimales ? '' : [
           tabBtn('evento', 'Eventos', Icons.calendar, cuentaSec(c.evento.total), srSec(c.evento.total)),
           tabBtn('recuerdo', 'Recuerdos', Icons.fileText || Icons.calendar, cuentaSec(c.recuerdo.total), srSec(c.recuerdo.total)),
@@ -3043,6 +3044,7 @@ const Web = {
   },
 
   _actualizarContadoresTabs() {
+    if (this._cargando) return;
     const c = this._contadoresTab();
     const pendiente = !this._soloAnimalesWeb() && !!this._pendienteSecundario;
     const mapa = { animal: Number(c.animal.total) + (pendiente ? 0 : Number(c.grupo.total || 0)), evento: c.evento.total, recuerdo: c.recuerdo.total, prensa: c.prensa.total, final_feliz: c.final_feliz.total };

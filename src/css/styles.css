@@ -958,7 +958,9 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
 .sidebar-link.sidebar-link--tools { display: none; }
 .sidebar.collapsed .sidebar-link--tools { display: flex; }
 .sidebar.collapsed .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools),
-.sidebar.collapsed .sidebar-section[data-section="herramientas"] > .sidebar-group { display: none; }
+.sidebar.collapsed .sidebar-section[data-section="otras-funciones"] > .sidebar-link:not(.sidebar-link--tools),
+.sidebar.collapsed .sidebar-section[data-section="herramientas"] > .sidebar-group,
+.sidebar.collapsed .sidebar-section[data-section="otras-funciones"] > .sidebar-group { display: none; }
 
 .sidebar.collapsed .section-chevron {
   display: none;
@@ -10636,6 +10638,15 @@ body.modal-open { overflow: hidden; }
 .empty-state-illustrated .btn {
   margin-top: 8px;
 }
+/* El icono grande es solo el de la ilustración: los de los botones conservan
+   su tamaño normal (antes el «+» de «Nueva familia» salía a 80 px). */
+.empty-state-illustrated .btn svg {
+  width: 16px;
+  height: 16px;
+  margin-bottom: 0;
+  opacity: 1;
+  flex-shrink: 0;
+}
 
 /* Skeleton shimmer para listas */
 .skeleton-shimmer {
@@ -15366,10 +15377,14 @@ html[data-theme="dark"] .modal-footer { background: var(--surface-soft); }
   .sidebar.sidebar--peek .sidebar-section-title span { display: inline; }
   .sidebar.sidebar--peek .sidebar-section.collapsed > .sidebar-link { display: none; }
   .sidebar.sidebar--peek .sidebar-link--tools { display: none; }
-  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools) { display: flex; }
-  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"] > .sidebar-group { display: block; }
+  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools),
+  .sidebar.sidebar--peek .sidebar-section[data-section="otras-funciones"] > .sidebar-link:not(.sidebar-link--tools) { display: flex; }
+  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"] > .sidebar-group,
+  .sidebar.sidebar--peek .sidebar-section[data-section="otras-funciones"] > .sidebar-group { display: block; }
   .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"].collapsed > .sidebar-link,
-  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"].collapsed > .sidebar-group { display: none; }
+  .sidebar.sidebar--peek .sidebar-section[data-section="herramientas"].collapsed > .sidebar-group,
+  .sidebar.sidebar--peek .sidebar-section[data-section="otras-funciones"].collapsed > .sidebar-link,
+  .sidebar.sidebar--peek .sidebar-section[data-section="otras-funciones"].collapsed > .sidebar-group { display: none; }
   .sidebar.sidebar--peek .section-chevron { display: flex; }
   .sidebar.sidebar--peek .sidebar-link {
     width: auto;
@@ -15433,7 +15448,9 @@ html[data-theme="dark"] .modal-footer { background: var(--surface-soft); }
   .sidebar:not(.open):not(.sidebar--peek) .sidebar-group-items { display: none; }
   .sidebar:not(.open):not(.sidebar--peek) .sidebar-link--tools { display: flex; }
   .sidebar:not(.open):not(.sidebar--peek) .sidebar-section[data-section="herramientas"] > .sidebar-link:not(.sidebar-link--tools),
-  .sidebar:not(.open):not(.sidebar--peek) .sidebar-section[data-section="herramientas"] > .sidebar-group { display: none; }
+  .sidebar:not(.open):not(.sidebar--peek) .sidebar-section[data-section="otras-funciones"] > .sidebar-link:not(.sidebar-link--tools),
+  .sidebar:not(.open):not(.sidebar--peek) .sidebar-section[data-section="herramientas"] > .sidebar-group,
+  .sidebar:not(.open):not(.sidebar--peek) .sidebar-section[data-section="otras-funciones"] > .sidebar-group { display: none; }
   .sidebar:not(.open):not(.sidebar--peek) .sidebar-group-head .sidebar-link {
     width: 34px;
     min-height: 34px;
