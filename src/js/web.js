@@ -55,6 +55,24 @@ const Web = {
     return t === 'historia' ? 'recuerdo' : t;
   },
 
+  /** Pestaña visible → tipo editorial almacenado. Prensa es un recuerdo con categoría Prensa. */
+  _tipoDeTab(tab) {
+    return tab === 'prensa' ? 'recuerdo' : (tab === 'evento' || tab === 'recuerdo' || tab === 'final_feliz' ? tab : 'animal');
+  },
+
+  _esPrensa(e) {
+    return this._normalizarTexto((e && e.categoria) || '') === 'prensa';
+  },
+
+  /** Normaliza el tipo de animal de un final feliz a Perro, Gato u Otro. */
+  _normalizarTipoAnimal(valor) {
+    const v = this._normalizarTexto(valor || '').trim();
+    if (!v) return '';
+    if (v.indexOf('perr') === 0) return 'Perro';
+    if (v.indexOf('gat') === 0) return 'Gato';
+    return 'Otro';
+  },
+
   _soloAnimalesWeb() {
     return typeof Dashboard !== 'undefined' && typeof Dashboard._rolActual === 'function' &&
       Dashboard._rolActual() === 'voluntario';
@@ -1721,7 +1739,7 @@ const Web = {
       </div>`;
     }
     const c = this._cargando
-      ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' }, recuerdo: { total: '…' }, final_feliz: { total: '…' } }
+      ? { animal: { total: '…' }, grupo: { total: '…' }, evento: { total: '…' }, recuerdo: { total: '…' }, prensa: { total: '…' }, final_feliz: { total: '…' } }
       : this._contadoresTab();
     const filtrosActivos = this._filtrosActivosHtml();
     const soloAnimales = this._soloAnimalesWeb();
@@ -1736,14 +1754,17 @@ const Web = {
         ? `<button type="button" class="btn btn-primary btn-sm" data-action="abrirEventoWeb">${Icons.plus} Nuevo evento</button>`
         : (this.tab === 'recuerdo'
           ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionRecuerdoWeb">${Icons.plus} Nuevo recuerdo</button>`
-          : `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionFinalFelizWeb">${Icons.plus} Nuevo final feliz</button>`));
+          : (this.tab === 'prensa'
+            ? `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionPrensaWeb">${Icons.plus} Nueva nota de prensa</button>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-action="nuevaPublicacionFinalFelizWeb">${Icons.plus} Nuevo final feliz</button>`)));
     const totalAnimales = Number(c.animal.total) + (secundarioPendiente ? 0 : Number(c.grupo.total || 0));
+    const tabBtn = (key, label, icon, total, sr) => `<button type="button" role="tab" id="web-tab-${key}" aria-controls="web-panel" class="web-tab ${this.tab === key ? 'active' : ''}" aria-selected="${this.tab === key}" data-action="cambiarTabWeb" data-arg0="${key}"><span class="web-tab-icon" aria-hidden="true">${icon || ''}</span><span class="web-tab-label">${this._esc(label)}</span><span class="web-tab-count" aria-hidden="true">${total}</span><span class="sr-only">${sr}</span></button>`;
     return `<div class="page-list-container">
       <section class="web-page-head">
         <div class="web-page-copy">
           <span class="web-page-eyebrow">Contenido público</span>
           <h2 class="web-page-title">Contenido web</h2>
-          <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Gestiona lo que se publica en la web: fichas de animales, grupos, eventos, recuerdos y finales felices.'}</p>
+          <p class="web-page-sub">${soloAnimales ? 'Gestiona las fichas de animal que ve la web. Lo que no publicas no sale del canal.' : 'Gestiona lo que se publica en la web: fichas de animales, grupos, eventos, recuerdos, notas de prensa y finales felices.'}</p>
         </div>
         <div class="web-page-actions">
           ${accionPrincipal}
@@ -1765,10 +1786,13 @@ const Web = {
       </div>
       ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
-        <button type="button" role="tab" id="web-tab-animal" aria-controls="web-panel" class="web-tab ${this.tab === 'animal' ? 'active' : ''}" aria-selected="${this.tab === 'animal'}" data-action="cambiarTabWeb" data-arg0="animal"><span class="web-tab-icon" aria-hidden="true">${Icons.paw}</span><span class="web-tab-label">Animales</span><span class="web-tab-count" aria-hidden="true">${secundarioPendiente ? '…' : totalAnimales}</span><span class="sr-only">${secundarioPendiente ? ', sin cargar' : `, ${totalAnimales} ${totalAnimales === 1 ? 'publicación' : 'publicaciones'}`}</span></button>
-        ${soloAnimales ? '' : `<button type="button" role="tab" id="web-tab-evento" aria-controls="web-panel" class="web-tab ${this.tab === 'evento' ? 'active' : ''}" aria-selected="${this.tab === 'evento'}" data-action="cambiarTabWeb" data-arg0="evento"><span class="web-tab-icon" aria-hidden="true">${Icons.calendar}</span><span class="web-tab-label">Eventos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.evento.total)}</span><span class="sr-only">${srSec(c.evento.total)}</span></button>
-        <button type="button" role="tab" id="web-tab-recuerdo" aria-controls="web-panel" class="web-tab ${this.tab === 'recuerdo' ? 'active' : ''}" aria-selected="${this.tab === 'recuerdo'}" data-action="cambiarTabWeb" data-arg0="recuerdo"><span class="web-tab-icon" aria-hidden="true">${Icons.fileText || Icons.calendar}</span><span class="web-tab-label">Recuerdos</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.recuerdo.total)}</span><span class="sr-only">${srSec(c.recuerdo.total)}</span></button>
-        <button type="button" role="tab" id="web-tab-final_feliz" aria-controls="web-panel" class="web-tab ${this.tab === 'final_feliz' ? 'active' : ''}" aria-selected="${this.tab === 'final_feliz'}" data-action="cambiarTabWeb" data-arg0="final_feliz"><span class="web-tab-icon" aria-hidden="true">${Icons.heart || Icons.checkCircle || Icons.paw}</span><span class="web-tab-label">Finales felices</span><span class="web-tab-count" aria-hidden="true">${cuentaSec(c.final_feliz.total)}</span><span class="sr-only">${srSec(c.final_feliz.total)}</span></button>`}
+        ${tabBtn('animal', 'Animales', Icons.paw, secundarioPendiente ? '…' : totalAnimales, secundarioPendiente ? ', sin cargar' : `, ${totalAnimales} ${totalAnimales === 1 ? 'publicación' : 'publicaciones'}`)}
+        ${soloAnimales ? '' : [
+          tabBtn('evento', 'Eventos', Icons.calendar, cuentaSec(c.evento.total), srSec(c.evento.total)),
+          tabBtn('recuerdo', 'Recuerdos', Icons.fileText || Icons.calendar, cuentaSec(c.recuerdo.total), srSec(c.recuerdo.total)),
+          tabBtn('prensa', 'Prensa', Icons.newspaper || Icons.fileText || Icons.calendar, cuentaSec(c.prensa.total), srSec(c.prensa.total)),
+          tabBtn('final_feliz', 'Finales felices', Icons.heart || Icons.checkCircle || Icons.paw, cuentaSec(c.final_feliz.total), srSec(c.final_feliz.total))
+        ].join('')}
       </div>
       <div class="web-panel" id="web-panel" role="tabpanel" aria-labelledby="web-tab-${this.tab}">
       <div class="web-filter-panel">
@@ -1885,6 +1909,14 @@ const Web = {
     return (this.eventos || []).filter(e => e && this._tipoEditorial(e.tipo) === t);
   },
 
+  /** Lista visible de una pestaña: Recuerdos y Prensa se reparten por categoría. */
+  _listaTab(tab) {
+    if (tab === 'prensa') return this._listaEditorial('recuerdo').filter(e => this._esPrensa(e));
+    if (tab === 'recuerdo') return this._listaEditorial('recuerdo').filter(e => !this._esPrensa(e));
+    if (tab === 'evento' || tab === 'final_feliz') return this._listaEditorial(tab);
+    return [];
+  },
+
   _contadoresTab() {
     const cuenta = lista => {
       const out = { total: 0, publicado: 0, borrador: 0, privado: 0, oculto: 0, retirado: 0 };
@@ -1896,11 +1928,13 @@ const Web = {
       });
       return out;
     };
+    const recuerdos = this._listaEditorial('recuerdo');
     return {
       animal: cuenta(this.publicacionesAnimales(this.animales)),
       grupo: cuenta(this.grupos || []),
       evento: cuenta(this._listaEditorial('evento')),
-      recuerdo: cuenta(this._listaEditorial('recuerdo')),
+      recuerdo: cuenta(recuerdos.filter(e => !this._esPrensa(e))),
+      prensa: cuenta(recuerdos.filter(e => this._esPrensa(e))),
       final_feliz: cuenta(this._listaEditorial('final_feliz'))
     };
   },
@@ -1923,7 +1957,7 @@ const Web = {
 
   _textoResultado(n) {
     const total = Number(n) || 0;
-    const donde = this.tab === 'grupo' ? 'Grupos' : (this.tab === 'evento' ? 'Eventos' : (this.tab === 'recuerdo' ? 'Recuerdos' : (this.tab === 'final_feliz' ? 'Finales felices' : 'Animales')));
+    const donde = { grupo: 'Grupos', evento: 'Eventos', recuerdo: 'Recuerdos', prensa: 'Prensa', final_feliz: 'Finales felices' }[this.tab] || 'Animales';
     return total + (total === 1 ? ' publicación' : ' publicaciones') + ' en ' + donde;
   },
 
@@ -1992,7 +2026,7 @@ const Web = {
 
   /** Error propio de la pestaña que falló, con reintento sin recargar el gestor. */
   _errorTabla() {
-    const que = this.tab === 'grupo' ? 'los grupos' : (this.tab === 'recuerdo' ? 'los recuerdos' : (this.tab === 'final_feliz' ? 'los finales felices' : 'los eventos'));
+    const que = this.tab === 'grupo' ? 'los grupos' : (this.tab === 'prensa' ? 'las notas de prensa' : (this.tab === 'recuerdo' ? 'los recuerdos' : (this.tab === 'final_feliz' ? 'los finales felices' : 'los eventos')));
     return `<div class="empty-state empty-state-illustrated" role="alert">
       <div class="empty-state-icon">${Icons.alertTriangle}</div>
       <h3>No se pudieron cargar ${que}</h3>
@@ -2003,7 +2037,7 @@ const Web = {
 
   /** Grupos y eventos se piden al abrir su pestaña: hasta que llegan, esqueleto. */
   _cargandoTablaSecundario() {
-    const que = this.tab === 'grupo' ? 'los grupos' : (this.tab === 'recuerdo' ? 'los recuerdos' : (this.tab === 'final_feliz' ? 'los finales felices' : 'los eventos'));
+    const que = this.tab === 'grupo' ? 'los grupos' : (this.tab === 'prensa' ? 'las notas de prensa' : (this.tab === 'recuerdo' ? 'los recuerdos' : (this.tab === 'final_feliz' ? 'los finales felices' : 'los eventos')));
     return `<div class="card web-table-card" aria-busy="true">
       <div class="web-lista-cargando" role="status" aria-label="Cargando ${que}">
         ${Array.from({ length: 4 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}
@@ -2212,24 +2246,27 @@ const Web = {
       return this._tablaCard(tituloLista, 'Cada ficha o grupo puede estar visible u oculta en la web. Los grupos agrupan varios animales en una sola publicación.', filas.length + filasGrupo.length, tablaAnimales + tablaGrupos + this._pieAnimales(), claves);
     }
     const esFinal = this.tab === 'final_feliz';
+    const esPrensa = this.tab === 'prensa';
     const esRecuerdo = this.tab === 'recuerdo';
-    const filas = this._ordenar(this._listaEditorial(this.tab).filter(e => {
+    const filas = this._ordenar(this._listaTab(this.tab).filter(e => {
       if (this._filtros.estado && e.estado_publicacion !== this._filtros.estado) return false;
       if (this._filtros.incompletas && (e.estado_publicacion === 'retirado' || !((e.completitud && e.completitud.faltan) || []).length)) return false;
-      return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || ''));
+      return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || '') + ' ' + (e.especie || ''));
     }));
-    const etiqueta = esFinal ? 'finales felices' : (esRecuerdo ? 'recuerdos' : 'eventos');
+    const etiqueta = esFinal ? 'finales felices' : (esPrensa ? 'notas de prensa' : (esRecuerdo ? 'recuerdos' : 'eventos'));
     if (!filas.length) {
       if (this._hayFiltros()) return this._sinResultados(etiqueta);
       if (esFinal) return this._vacio('No hay finales felices', 'Crea el primero con el botón "Nuevo final feliz".', 'nuevaPublicacionFinalFelizWeb', 'Nuevo final feliz');
+      if (esPrensa) return this._vacio('No hay notas de prensa', 'Crea la primera con el botón "Nueva nota de prensa".', 'nuevaPublicacionPrensaWeb', 'Nueva nota de prensa');
       if (esRecuerdo) return this._vacio('No hay recuerdos', 'Crea el primero con el botón "Nuevo recuerdo".', 'nuevaPublicacionRecuerdoWeb', 'Nuevo recuerdo');
       return this._vacio('No hay eventos', 'Crea el primero con el botón "Nuevo evento".', 'abrirEventoWeb', 'Nuevo evento');
     }
-    const claves = filas.filter(e => e.estado_publicacion !== 'retirado').map(e => (e.tipo || this.tab) + ':' + e.id);
-    const titulo = esFinal ? 'Finales felices' : (esRecuerdo ? 'Recuerdos' : 'Eventos');
-    const sub = esFinal ? 'Galería de animales que encontraron su hogar.' : (esRecuerdo ? 'Historias y recuerdos de la asociación.' : 'Agenda pública de la asociación.');
-    const colTipo = esFinal ? '' : '<th scope="col">Tipo</th>';
-    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla web-tabla--evento${esFinal ? ' web-tabla--final' : ''}"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
+    const claves = filas.filter(e => e.estado_publicacion !== 'retirado').map(e => (this._tipoEditorial(e.tipo) || this.tab) + ':' + e.id);
+    const titulo = esFinal ? 'Finales felices' : (esPrensa ? 'Prensa' : (esRecuerdo ? 'Recuerdos' : 'Eventos'));
+    const sub = esFinal ? 'Galería de animales que encontraron su hogar, con su tipo de animal.' : (esPrensa ? 'Entrevistas, reportajes y apariciones en medios de comunicación.' : (esRecuerdo ? 'Historias y recuerdos de la asociación.' : 'Agenda pública de la asociación.'));
+    const colTipo = `<th scope="col">${esFinal ? 'Tipo de animal' : 'Tipo'}</th>`;
+    const claseTabla = 'web-tabla--evento' + (esFinal ? ' web-tabla--final' : '') + (esPrensa ? ' web-tabla--prensa' : '');
+    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla ${claseTabla}"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
   },
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
@@ -2316,15 +2353,20 @@ const Web = {
     const id = String(e.id || '');
     const tipo = this._tipoEditorial(e.tipo) || 'evento';
     const esFinal = tipo === 'final_feliz';
+    const esPrensa = this._esPrensa(e);
     const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="${this._esc(tipo)}" data-carg1="${this._esc(id)}" ${this._estaSel(tipo, id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(e.titulo || 'publicación')}">`;
-    const icono = esFinal ? (Icons.heart || Icons.checkCircle || Icons.paw) : (tipo === 'recuerdo' ? (Icons.fileText || Icons.calendar) : Icons.calendar);
-    const sufijoTipo = esFinal ? '' : `<td data-label="Tipo"><span class="chip-neutral">${tipo === 'recuerdo' ? 'Recuerdo' : 'Evento'}</span></td>`;
+    const icono = esFinal ? (Icons.heart || Icons.checkCircle || Icons.paw) : (esPrensa ? (Icons.newspaper || Icons.fileText || Icons.calendar) : (tipo === 'recuerdo' ? (Icons.fileText || Icons.calendar) : Icons.calendar));
+    const etiquetaTipo = esFinal ? (e.especie || 'Sin indicar') : (tipo === 'recuerdo' ? (esPrensa ? 'Prensa' : 'Recuerdo') : 'Evento');
+    const sufijoTipo = `<td data-label="${esFinal ? 'Tipo de animal' : 'Tipo'}"><span class="chip-neutral">${this._esc(etiquetaTipo)}</span></td>`;
+    const subTitulo = esFinal
+      ? (e.origen_tipo === 'animal' ? 'Animal adoptado' : 'Subido a mano')
+      : `${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}`;
     const iconoPortada = esFinal && e.media && e.media.coverImage && e.media.coverImage.src
       ? `<img src="${this._esc(this.normalizarMediaUrl(e.media.coverImage.src, 'portada') || e.media.coverImage.src)}" alt="" loading="lazy" style="width:38px;height:38px;object-fit:cover;border-radius:8px;flex:none">`
       : `<span class="web-item-icon" aria-hidden="true">${icono}</span>`;
     return `<tr>
       <td data-label="${esFinal ? 'Nombre' : 'Título'}">
-        <div class="web-celda-nombre">${sel}${iconoPortada}<div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}</div></div></div>
+        <div class="web-celda-nombre">${sel}${iconoPortada}<div class="web-celda-texto"><b>${this._esc(e.titulo || '—')}</b><div class="web-sub">${subTitulo}</div></div></div>
       </td>
       ${sufijoTipo}
       <td data-label="Actualizado"><span class="web-sub" title="Última actualización">${this._esc(this._fechaCorta(e.actualizado_en))}</span></td>
@@ -2405,7 +2447,7 @@ const Web = {
       titulo: 'Título', slug: 'Slug', categoria: 'Categoría', estado_publico: 'Estado',
       estado_publicacion: 'Estado de publicación', contenido: 'Descripción', contenido_html: 'Descripción',
       imagen: 'Imagen', coverImage: 'Portada', seo: 'SEO', 'seo.metaDescription': 'Meta descripción',
-      publicacion: 'Sin configurar', miembros: 'Miembros'
+      publicacion: 'Sin configurar', miembros: 'Miembros', especie: 'Tipo de animal'
     };
     return labels[clave] || clave;
   },
@@ -2434,6 +2476,7 @@ const Web = {
       seo: p + '-seo-title',
       'seo.metaDescription': p + '-seo-desc',
       extracto: p + '-extracto',
+      especie: p === 'we' ? 'we-ff-especie' : '',
       miembros: ''
     };
     return mapa[clave] || '';
@@ -2947,7 +2990,7 @@ const Web = {
   _restaurarEstadoUrl() {
     const p = this._urlWebParams();
     const tab = p.get('web_tab');
-    if (tab === 'animal' || tab === 'grupo' || tab === 'evento' || tab === 'recuerdo' || tab === 'final_feliz') this.tab = tab === 'grupo' ? 'animal' : tab;
+    if (tab === 'animal' || tab === 'grupo' || tab === 'evento' || tab === 'recuerdo' || tab === 'prensa' || tab === 'final_feliz') this.tab = tab === 'grupo' ? 'animal' : tab;
     const q = p.get('web_q');
     if (q !== null) this._filtros.q = q;
     const estado = p.get('web_estado');
@@ -2977,7 +3020,7 @@ const Web = {
 
   cambiarTab(tab) {
     if (tab === 'grupo') tab = 'animal';
-    const permitido = ['evento', 'recuerdo', 'final_feliz'].indexOf(tab) !== -1;
+    const permitido = ['evento', 'recuerdo', 'prensa', 'final_feliz'].indexOf(tab) !== -1;
     this.tab = (!this._soloAnimalesWeb() && permitido) ? tab : 'animal';
     this._filtros.estado = '';
     this._filtros.incompletas = false;
@@ -3002,7 +3045,7 @@ const Web = {
   _actualizarContadoresTabs() {
     const c = this._contadoresTab();
     const pendiente = !this._soloAnimalesWeb() && !!this._pendienteSecundario;
-    const mapa = { animal: Number(c.animal.total) + (pendiente ? 0 : Number(c.grupo.total || 0)), evento: c.evento.total, recuerdo: c.recuerdo.total, final_feliz: c.final_feliz.total };
+    const mapa = { animal: Number(c.animal.total) + (pendiente ? 0 : Number(c.grupo.total || 0)), evento: c.evento.total, recuerdo: c.recuerdo.total, prensa: c.prensa.total, final_feliz: c.final_feliz.total };
     Object.keys(mapa).forEach((k) => {
       const btn = document.getElementById('web-tab-' + k);
       if (!btn) return;
@@ -4851,6 +4894,10 @@ const Web = {
     this._mostrarFormEvento({ tipo: 'recuerdo', categoria: 'Recuerdos' });
   },
 
+  async nuevaPublicacionPrensa() {
+    this._mostrarFormEvento({ tipo: 'recuerdo', categoria: 'Prensa' });
+  },
+
   async nuevaPublicacionFinalFeliz() {
     this._mostrarFormFinalFeliz({ tipo: 'final_feliz' });
   },
@@ -6100,6 +6147,7 @@ const Web = {
     const datos = d || {};
     const tipo = this._tipoEditorial(datos.tipo) === 'recuerdo' ? 'recuerdo' : 'evento';
     const esEvento = tipo === 'evento';
+    const esPrensa = !esEvento && String(datos.categoria || '').trim().toLowerCase() === 'prensa';
     const media = datos.media || {};
     const seo = datos.seo || {};
     const ev = datos.evento || datos.event || {};
@@ -6147,14 +6195,14 @@ const Web = {
           <p class="web-slug-hint">Elige si se publica antes de rellenar el resto. Borrador: solo lo ves tú. Publicado: aparece en la web.</p>
         </div>
       </div>
-      <p class="web-form-nivel"><span>Básico</span> ${esEvento ? 'Lo esencial del evento' : 'Lo esencial del recuerdo'}</p>
-      <p class="web-intro">${esEvento ? 'Título, fecha, descripción corta y larga, portada y etiquetas.' : 'Título, fecha opcional, descripción, portada y etiquetas. Como en las fichas de animales, pero sin ficha asociada: se rellena a mano.'}</p>
+      <p class="web-form-nivel"><span>Básico</span> ${esEvento ? 'Lo esencial del evento' : (esPrensa ? 'Lo esencial de la nota de prensa' : 'Lo esencial del recuerdo')}</p>
+      <p class="web-intro">${esEvento ? 'Título, fecha, descripción corta y larga, portada y etiquetas.' : (esPrensa ? 'Título, fecha editorial opcional, descripción, portada y etiquetas. La nota se publicará en la sección de Prensa.' : 'Título, fecha opcional, descripción, portada y etiquetas. Como en las fichas de animales, pero sin ficha asociada: se rellena a mano.')}</p>
       <div class="form-group"><label for="we-titulo">Título *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarSeoEditorialWeb"></div>
       <div class="form-group"><label for="we-categoria">Categoría pública *</label>
         <select id="we-categoria" class="form-input">
           ${this.categoriasPorTipo(tipo, datos.categoria || (esEvento ? 'Eventos' : 'Recuerdos')).map(c => `<option value="${this._esc(c)}" ${((datos.categoria || (esEvento ? 'Eventos' : 'Recuerdos')) === c) ? 'selected' : ''}>${this._esc(c)}</option>`).join('')}
         </select>
-        <p class="web-slug-hint">${esEvento ? 'Los eventos aparecen en la categoría Eventos.' : 'Recuerdos para historias y recuerdos; Prensa para entrevistas y apariciones en medios.'}</p>
+        <p class="web-slug-hint">${esEvento ? 'Los eventos aparecen en la categoría Eventos.' : 'Recuerdos para historias y recuerdos; Prensa para entrevistas y apariciones en medios. Al cambiar la categoría, la publicación aparece en la pestaña correspondiente.'}</p>
       </div>
       ${!esEvento ? `<div class="form-group"><label for="we-fecha-publicacion">Fecha de la publicación</label><input type="date" id="we-fecha-publicacion" class="form-input" value="${this._esc(String(datos.fecha_publicacion || '').slice(0, 10))}"><p class="web-slug-hint">Opcional. Es la fecha visible en la web (por ejemplo, el día de la entrevista o del recuerdo). La fecha interna de creación se conserva.</p></div>` : ''}
       ${esEvento ? `<div class="form-row">
@@ -6240,7 +6288,8 @@ const Web = {
       </details>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-primary" title="Guardar (Ctrl+S)">Guardar publicación</button></div>
     </form>`;
-    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal((esEvento ? 'Evento web' : 'Recuerdo web') + (datos.id ? '' : ' · nuevo'), html);
+    const nombreFormulario = esEvento ? 'Evento web' : (esPrensa ? 'Nota de prensa' : 'Recuerdo web');
+    if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal(nombreFormulario + (datos.id ? '' : (esPrensa ? ' · nueva' : ' · nuevo')), html);
     this._pintarMediaFormulario('we');
     this._initBorradorFormulario();
     this._initResumenEvento(document.querySelector('form[data-submit="saveWebEvento"]'));
@@ -6254,6 +6303,7 @@ const Web = {
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
     const altAuto = String(datos.titulo || '').trim();
     const origen = datos.origen_tipo === 'animal' ? 'animal' : 'manual';
+    const especieFF = this._normalizarTipoAnimal(datos.especie || '');
     const faltanFf = this._faltantesFormulario(faltan, datos, { portadaObligatoria: true, portada: cover.src, sinContenido: true });
     const html = `<form data-submit="saveWebFinalFeliz" data-sarg0="${this._esc(datos.id || '')}">
       <input type="hidden" id="we-version" value="${this._esc(datos.version || '')}">
@@ -6272,6 +6322,13 @@ const Web = {
         <div id="we-ff-animales" class="web-picker-lista" aria-live="polite"><p class="web-nota">Cargando animales adoptados…</p></div>
       </div>
       <div class="form-group"><label for="we-titulo">Nombre *</label><input type="text" id="we-titulo" class="form-input" value="${this._esc(datos.titulo || '')}" data-input="actualizarPreviewFinalFeliz" placeholder="Nombre del animal"></div>
+      <div class="form-group"><label for="we-ff-especie">Tipo de animal *</label>
+        <select id="we-ff-especie" class="form-input" data-change="actualizarPreviewFinalFeliz" data-cpass="value" ${origen === 'animal' ? 'disabled' : ''}>
+          <option value="">Selecciona una opción</option>
+          ${['Perro', 'Gato', 'Otro'].map(o => `<option value="${o}" ${especieFF === o ? 'selected' : ''}>${o}</option>`).join('')}
+        </select>
+        <p class="web-slug-hint" id="we-ff-especie-hint">${origen === 'animal' ? 'Se toma de la ficha del animal adoptado.' : 'Se muestra en la web junto al nombre. Obligatorio para publicar.'}</p>
+      </div>
       ${this._portadaBasicaHtml('we', cover, datos.id, 'Obligatoria. Foto cuadrada del final feliz.', '', '', { altAuto, requerida: true, preview: true })}
       <div class="web-ff-preview"><p class="web-nota">Vista previa cuadrada</p><img id="we-ff-preview" src="${this._esc(cover.src ? (this.normalizarMediaUrl(cover.src, 'portada') || cover.src) : '')}" alt="${this._esc(altAuto || 'Vista previa')}"${cover.src ? '' : ' hidden'}></div>
       <p class="web-nota">SEO básico: el nombre y el texto alternativo de la portada. Los finales felices no tienen página propia ni meta tags.</p>
@@ -6304,7 +6361,7 @@ const Web = {
     const q = this._normalizarTexto((document.getElementById('we-ff-buscar') || {}).value || '').trim();
     const lista = (this._animalesFinalFeliz || []).filter(a => !q || this._normalizarTexto((a.nombre || '') + ' ' + (a.especie || '')).includes(q));
     if (!lista.length) { cont.innerHTML = '<p class="web-nota">No hay animales adoptados que coincidan.</p>'; return; }
-    cont.innerHTML = lista.map(a => `<button type="button" class="web-picker-item web-ff-animal" data-action="elegirAnimalFinalFeliz" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}" data-arg2="${this._esc(a.foto || '')}">
+    cont.innerHTML = lista.map(a => `<button type="button" class="web-picker-item web-ff-animal" data-action="elegirAnimalFinalFeliz" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}" data-arg2="${this._esc(a.foto || '')}" data-arg3="${this._esc(a.especie || '')}">
       ${a.foto ? `<img src="${this._esc(this.normalizarMediaUrl(a.foto, 'portada') || a.foto)}" alt="">` : ''}
       <span><b>${this._esc(a.nombre || '—')}</b><br><small>${this._esc(a.especie || '')}</small></span></button>`).join('');
   },
@@ -6317,6 +6374,10 @@ const Web = {
     if (tipo) tipo.value = origen;
     const bloque = document.getElementById('we-ff-animal-bloque');
     if (bloque) bloque.hidden = origen !== 'animal';
+    const especie = document.getElementById('we-ff-especie');
+    if (especie) especie.disabled = origen === 'animal';
+    const hint = document.getElementById('we-ff-especie-hint');
+    if (hint) hint.textContent = origen === 'animal' ? 'Se toma de la ficha del animal adoptado.' : 'Se muestra en la web junto al nombre. Obligatorio para publicar.';
     if (origen !== 'animal') {
       const id = document.getElementById('we-origen-id');
       if (id) id.value = '';
@@ -6327,11 +6388,13 @@ const Web = {
     }
   },
 
-  elegirAnimalFinalFeliz(animalId, nombre, foto) {
+  elegirAnimalFinalFeliz(animalId, nombre, foto, especie) {
     const id = document.getElementById('we-origen-id');
     if (id) id.value = String(animalId || '');
     const tipo = document.getElementById('we-origen-tipo');
     if (tipo) tipo.value = 'animal';
+    const selEspecie = document.getElementById('we-ff-especie');
+    if (selEspecie && especie) selEspecie.value = this._normalizarTipoAnimal(especie);
     const titulo = document.getElementById('we-titulo');
     if (titulo && nombre) titulo.value = nombre;
     const cover = document.querySelector('#we-cover');
@@ -6377,6 +6440,7 @@ const Web = {
       titulo: txt('we-titulo'),
       origen_tipo: origenTipo,
       origen_id: origenTipo === 'animal' ? txt('we-origen-id') : '',
+      especie: txt('we-ff-especie'),
       media: media
     };
   },
@@ -6396,6 +6460,7 @@ const Web = {
     const datos = this._leerFormFinalFeliz(estado);
     if (estado === 'publicado') {
       if (!datos.titulo) { this._snack('Falta el nombre del animal', 'warning'); fin(); return; }
+      if (datos.origen_tipo !== 'animal' && !datos.especie) { this._snack('Falta el tipo de animal', 'warning'); fin(); return; }
       if (!datos.media.coverImage.src) { this._snack('Añade una foto para publicar el final feliz', 'warning'); fin(); return; }
     }
     try {

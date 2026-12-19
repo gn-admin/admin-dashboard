@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-19. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-19 — Gestor web: pestañas Animales/Eventos/Recuerdos/Prensa/Finales felices y tipo de animal
+
+- **Pestañas:** el gestor Web/Contenido separa **Recuerdos** y **Prensa** en pestañas propias (Prensa agrupa los recuerdos con categoría `Prensa`) y mantiene **Animales**, **Eventos** y **Finales felices**. Cada pestaña tiene su botón de alta, contador, estado vacío y búsqueda; el formulario de Prensa abre con la categoría `Prensa` preseleccionada y avisa de que cambiarla mueve la publicación a la otra pestaña.
+- **Finales felices:** nuevo campo obligatorio «Tipo de animal» (`especie`: Perro, Gato u Otro). Si el origen es un animal adoptado se hereda de su ficha y el selector queda bloqueado; en el listado se muestra la columna «Tipo de animal». El payload público `final_feliz` incluye `animalType`.
+- **Backend:** `webEspecieFinalFeliz` normaliza el tipo; `webValidarPublicacion` exige `especie` en finales felices; `webListarEventos` devuelve `especie`; `webProyeccionCard` conserva `animalType`. Apps Script versión **332** activa.
+- **UI/UX:** pestañas en formato segmentado con iconos, contador y desplazamiento horizontal en móvil; tablas editoriales con anchos estables para la nueva columna; `Icons.newspaper`. `CACHE_NAME` **v988**.
+- **Pruebas:** `tests/publicaciones-tipos.test.js` actualizado (validación y payload con `especie`/`animalType`); `npm test` **2391/2397** (6 omitidas, 0 fallos).
+
 ## 2026-12-19 — Publicaciones: fecha editorial opcional en recuerdos y prensa
 
 - **Frontend:** el formulario de recuerdos (categorías Recuerdos y Prensa) tiene el campo opcional «Fecha de la publicación» (`#we-fecha-publicacion`). Viaja como `fecha_publicacion` solo en recuerdos; los eventos conservan su fecha de inicio. `CACHE_NAME` **v987** (commit `0ce0907`).
