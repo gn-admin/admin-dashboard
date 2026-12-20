@@ -15,7 +15,7 @@ const Push = {
   _autoStarted: false,
   _estado: 'off', // off | on | denied | config | unsupported
   _clave: 'gn_push_enabled',
-  _roles: ['admin', 'coordinador', 'voluntario', 'tesoreria'],
+  _roles: ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria'],
 
   init() {
     if (this._inited) return;

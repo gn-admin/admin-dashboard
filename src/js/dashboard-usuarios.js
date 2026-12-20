@@ -7,6 +7,8 @@
     if (destino) Object.assign(destino, mod);
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const ROLES_BASE = ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta'];
+  const MODULOS_SOLO_ADMIN = ['usuarios', 'backups', 'papelera', 'auditoria'];
   return {
   // ==================== USUARIOS Y ROLES (solo admin) ====================
   // Lista los usuarios efectivos (lista base de Acceso.gs + cambios guardados
@@ -19,8 +21,9 @@
 
   _usuariosRolesCatalogo() {
     const lista = Array.isArray(this._usuariosRolesDisponibles) ? this._usuariosRolesDisponibles : [];
-    const valores = lista.length ? lista : ['admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta'];
+    const valores = lista.length ? lista.slice() : ROLES_BASE.slice();
     const etiquetas = {
+      superadmin: 'Superadmin',
       admin: 'Administración',
       coordinador: 'Coordinación',
       voluntario: 'Voluntariado',
@@ -28,6 +31,12 @@
       consulta: 'Consulta',
       sin_acceso: 'Sin acceso'
     };
+    const defs = Array.isArray(this._rolesPermisosRoles) ? this._rolesPermisosRoles : [];
+    defs.forEach(d => {
+      if (!d || !d.id) return;
+      etiquetas[d.id] = d.nombre || d.id;
+      if (valores.indexOf(d.id) === -1 && ROLES_BASE.indexOf(d.id) === -1) valores.push(d.id);
+    });
     return valores.map(valor => ({ valor: valor, etiqueta: etiquetas[valor] || valor }));
   },
 
@@ -90,6 +99,9 @@
     });
     el.innerHTML = `<div class="page-list-container backups-page">${head}
       <div id="usuarios-lista" class="backups-lista" aria-live="polite"><div class="card"><div class="card-body">Cargando usuarios…</div></div></div>
+      <div class="card"><div class="card-header" style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px"><div><h2>Roles y permisos</h2><p class="form-hint">Define qué pantallas ve cada rol y qué acciones puede hacer (ver, crear, editar, eliminar). Los roles nuevos aparecen en el selector de rol de los usuarios.</p></div><button type="button" class="btn btn-outline-green btn-sm" data-action="showRolPermisosForm">${this._usuariosIco('plus')} Nuevo rol</button></div>
+        <div id="roles-permisos-lista" class="card-body" aria-live="polite"><div class="form-hint">Cargando roles…</div></div>
+      </div>
     </div>`;
     if (typeof this.injectIcons === 'function') this.injectIcons();
     await this._cargarUsuarios(el);
@@ -98,16 +110,21 @@
   async _cargarUsuarios(el) {
     const cont = el && typeof el.querySelector === 'function' ? el.querySelector('#usuarios-lista') : null;
     if (!cont) return;
+    const rolesCont = el && typeof el.querySelector === 'function' ? el.querySelector('#roles-permisos-lista') : null;
     this._usuariosCargando = true;
     try {
-      const res = await API.getUsuariosRoles();
+      const pedirRoles = typeof API.getRolesPermisos === 'function' ? Promise.resolve().then(() => API.getRolesPermisos()).catch(() => null) : Promise.resolve(null);
+      const [res, resRoles] = await Promise.all([API.getUsuariosRoles(), pedirRoles]);
       const data = (res && res.data) || {};
       this._usuariosRoles = Array.isArray(data.usuarios) ? data.usuarios : [];
       if (Array.isArray(data.roles)) this._usuariosRolesDisponibles = data.roles;
+      if (resRoles) this._rolesPermisosAplicarRespuesta(resRoles);
       cont.innerHTML = this._usuariosListaHtml();
+      if (rolesCont) rolesCont.innerHTML = this._rolesPermisosListaHtml();
     } catch (err) {
       const msg = (err && err.message) || 'No se pudieron cargar los usuarios';
       cont.innerHTML = this._emptyState('No se pudieron cargar los usuarios', msg, 'Reintentar', 'recargarUsuarios');
+      if (rolesCont) rolesCont.innerHTML = this._rolesPermisosListaHtml();
     } finally {
       this._usuariosCargando = false;
       if (typeof this.injectIcons === 'function') this.injectIcons();
@@ -185,13 +202,13 @@
       const res = await API.guardarUsuarioRol({ email, rol, nombre, activo });
       this._usuariosAplicarRespuesta(res);
       if (typeof this.closeFormModal === 'function') this.closeFormModal();
-      this._usuariosRepintarLista();
       this.showSnackbar('Usuario guardado', 'success');
     } catch (err) {
       if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo guardar el usuario');
       else this.showSnackbar((err && err.message) || 'No se pudo guardar el usuario', 'error');
     } finally {
       this._usuariosGuardando = false;
+      this._usuariosRepintarLista();
     }
   },
 
@@ -219,6 +236,186 @@
     } finally {
       this._usuariosGuardando = false;
       this._usuariosRepintarLista();
+    }
+  },
+
+  // ==================== ROLES Y PERMISOS (solo admin) ====================
+  _rolesPermisosAplicarRespuesta(res) {
+    const data = (res && res.data) || {};
+    if (Array.isArray(data.modulos)) this._rolesPermisosModulos = data.modulos;
+    if (Array.isArray(data.acciones)) this._rolesPermisosAcciones = data.acciones;
+    if (Array.isArray(data.roles)) this._rolesPermisosRoles = data.roles;
+    if (data.rev !== undefined) this._rolesPermisosRev = data.rev;
+  },
+
+  _rolesPermisosListaHtml() {
+    const roles = Array.isArray(this._rolesPermisosRoles) ? this._rolesPermisosRoles : [];
+    if (!roles.length) return '<p class="form-hint">No se pudieron cargar los roles o aún no hay definiciones.</p>';
+    const ocupado = !!this._rolesPermisosGuardando;
+    const filas = roles.map(r => {
+      const id = String(r.id || '');
+      const mods = r.modulos || {};
+      const pantallas = Object.keys(mods).filter(m => mods[m] && mods[m].ver).length;
+      const acciones = Object.keys(mods).filter(m => mods[m] && (mods[m].crear || mods[m].editar || mods[m].eliminar)).length;
+      const etiqueta = r.protegido ? ' <span class="estado-badge en_proceso">Protegido</span>' : (r.guardado ? ' <span class="estado-badge activo">Personalizado</span>' : ' <span class="estado-badge">Por defecto</span>');
+      const editar = r.protegido ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRolPermisosForm" data-arg0="${this._esc(id)}"${ocupado ? ' disabled' : ''}>${this._usuariosIco('pencil')} Editar</button>`;
+      const eliminar = (!r.protegido && r.guardado && ROLES_BASE.indexOf(id) === -1)
+        ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarRolPermisos" data-arg0="${this._esc(id)}"${ocupado ? ' disabled' : ''}>Eliminar</button>` : '';
+      return `<tr>
+        <td data-label="Rol"><b>${this._esc(r.nombre || id)}</b>${etiqueta}<span class="backups-meta"> · ${this._esc(id)}</span></td>
+        <td data-label="Base">${this._esc(this._usuariosRolTexto(r.base || id))}</td>
+        <td data-label="Permisos">${pantallas} pantalla${pantallas === 1 ? '' : 's'} · ${acciones} con escritura</td>
+        <td data-label="Acciones" class="table-actions backups-acciones">${editar}${eliminar}</td>
+      </tr>`;
+    }).join('');
+    return `<table class="data-table backups-tabla">
+      <thead><tr><th scope="col">Rol</th><th scope="col">Base del inicio</th><th scope="col">Permisos</th><th scope="col">Acciones</th></tr></thead>
+      <tbody>${filas}</tbody>
+    </table>`;
+  },
+
+  _rolesPermisosAccionesLista() {
+    return Array.isArray(this._rolesPermisosAcciones) && this._rolesPermisosAcciones.length
+      ? this._rolesPermisosAcciones
+      : ['ver', 'crear', 'editar', 'eliminar'];
+  },
+
+  _rolesPermisosRepintarLista() {
+    const el = this._usuariosPaginaEl();
+    const cont = el && typeof el.querySelector === 'function' ? el.querySelector('#roles-permisos-lista') : null;
+    if (!cont) return;
+    cont.innerHTML = this._rolesPermisosListaHtml();
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  _rolesPermisosVacio() {
+    const mods = Array.isArray(this._rolesPermisosModulos) ? this._rolesPermisosModulos : [];
+    const out = {};
+    mods.forEach(m => { out[m.id] = { ver: false, crear: false, editar: false, eliminar: false }; });
+    return out;
+  },
+
+  showRolPermisosForm(id) {
+    const roles = Array.isArray(this._rolesPermisosRoles) ? this._rolesPermisosRoles : [];
+    const rolId = String(id || '').trim().toLowerCase();
+    const actual = rolId ? (roles.find(r => r && r.id === rolId) || null) : null;
+    if (rolId && !actual) { this.showSnackbar('Rol no encontrado', 'warning'); return; }
+    if (actual && actual.protegido) { this.showSnackbar((actual.nombre || 'Este rol') + ' siempre tiene todos los permisos', 'info'); return; }
+    const modulos = Array.isArray(this._rolesPermisosModulos) ? this._rolesPermisosModulos : [];
+    const acciones = this._rolesPermisosAccionesLista();
+    const base = actual ? String(actual.base || actual.id || 'consulta') : 'consulta';
+    const mods = actual && actual.modulos ? actual.modulos : (this._rolesPermisosVacio());
+    const bases = ROLES_BASE.filter(b => b !== 'superadmin');
+    const optsBase = bases.map(b => `<option value="${b}" ${b === base ? 'selected' : ''}>${this._esc(this._usuariosRolTexto(b))}</option>`).join('');
+    const etiquetasAccion = { ver: 'Ver', crear: 'Crear', editar: 'Editar', eliminar: 'Eliminar' };
+    const filas = modulos.map(m => {
+      const mm = (mods && mods[m.id]) || {};
+      const esSoloAdmin = MODULOS_SOLO_ADMIN.indexOf(m.id) !== -1;
+      const celdas = acciones.map(a => {
+        const checked = mm[a] ? 'checked' : '';
+        const deshabilitado = esSoloAdmin ? ' disabled' : '';
+        return `<td><label class="check-inline"><input type="checkbox" id="rp-${this._esc(m.id)}-${this._esc(a)}" ${checked}${deshabilitado}> ${this._esc(etiquetasAccion[a] || a)}</label></td>`;
+      }).join('');
+      return `<tr><td><b>${this._esc(m.nombre || m.id)}</b>${esSoloAdmin ? ' <span class="form-hint">Solo administración</span>' : ''}</td>${celdas}</tr>`;
+    }).join('');
+    const esBase = actual && ROLES_BASE.indexOf(actual.id) !== -1;
+    const html = `<form data-submit="saveRolPermisos" data-omitir-conflicto="1" novalidate>
+      <input type="hidden" id="rp-id" value="${this._esc(actual ? actual.id : '')}">
+      <input type="hidden" id="rp-rev" value="${this._esc(this._rolesPermisosRev === undefined ? '' : this._rolesPermisosRev)}">
+      <div class="form-group"><label for="rp-nombre">Nombre del rol <span aria-hidden="true">*</span></label><input type="text" id="rp-nombre" value="${this._esc(actual ? actual.nombre || actual.id : '')}" maxlength="60" required aria-required="true" placeholder="Ej.: Educador/a"></div>
+      <div class="form-group"><label for="rp-base">Inicio que usa de modelo</label>${esBase ? `<input type="hidden" id="rp-base" value="${this._esc(base)}"><p class="form-hint">${this._esc(this._usuariosRolTexto(base))}. Solo cambia el diseño del inicio; los permisos mandan sobre las pantallas y botones.</p>` : `<select id="rp-base">${optsBase}</select><p class="form-hint">Solo cambia el diseño del inicio; las pantallas y acciones permitidas son las de la tabla.</p>`}</div>
+      <div class="form-group"><label>Pantallas y acciones</label>
+        <div class="card"><div class="card-body-flush"><table class="data-table backups-tabla">
+          <thead><tr><th scope="col">Pantalla / módulo</th>${acciones.map(a => `<th scope="col">${this._esc(etiquetasAccion[a] || a)}</th>`).join('')}</tr></thead>
+          <tbody>${filas}</tbody>
+        </table></div></div>
+        <p class="form-hint">Sin «Ver» no se puede abrir la pantalla ni hacer acciones en ella. «Eliminar» controla los borrados; «Crear» y «Editar» permiten guardar formularios. Los cambios sobre el rol propio se notan al recargar la página.</p>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar permisos</button>
+      </div>
+    </form>`;
+    this.showFormModal(actual ? 'Editar rol: ' + (actual.nombre || actual.id) : 'Nuevo rol', html);
+  },
+
+  async saveRolPermisos(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (this._rolesPermisosGuardando) return;
+    const idEl = this._el('rp-id');
+    const nombreEl = this._el('rp-nombre');
+    const baseEl = this._el('rp-base');
+    const revEl = this._el('rp-rev');
+    const nombre = String((nombreEl && nombreEl.value) || '').trim();
+    if (!nombre) { this.showSnackbar('Escribe un nombre para el rol', 'warning'); return; }
+    let id = String((idEl && idEl.value) || '').trim().toLowerCase();
+    if (!id) {
+      id = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28).replace(/-+$/g, '');
+    }
+    if (!/^[a-z][a-z0-9-]{1,30}$/.test(id)) { this.showSnackbar('El nombre del rol debe empezar por letra y tener al menos 2 caracteres', 'warning'); return; }
+    const base = String((baseEl && baseEl.value) || 'consulta').trim() || 'consulta';
+    const modulos = Array.isArray(this._rolesPermisosModulos) ? this._rolesPermisosModulos : [];
+    const acciones = this._rolesPermisosAccionesLista();
+    const matriz = {};
+    let algunaVer = false;
+    modulos.forEach(m => {
+      const fila = {};
+      acciones.forEach(a => {
+        const cb = this._el('rp-' + m.id + '-' + a);
+        fila[a] = !!(cb && cb.checked);
+      });
+      if (!fila.ver) { fila.crear = false; fila.editar = false; fila.eliminar = false; }
+      else algunaVer = true;
+      matriz[m.id] = fila;
+    });
+    if (!algunaVer) { this.showSnackbar('Marca al menos una pantalla con «Ver»', 'warning'); return; }
+    if (typeof API === 'undefined' || typeof API.guardarRolPermisos !== 'function') { this.showSnackbar('API de roles no disponible', 'error'); return; }
+    this._rolesPermisosGuardando = true;
+    try {
+      const payload = { id, nombre, base, modulos: matriz, rev: (revEl && revEl.value !== '') ? revEl.value : this._rolesPermisosRev };
+      const res = await API.guardarRolPermisos(payload);
+      this._rolesPermisosAplicarRespuesta(res);
+      if (typeof this.closeFormModal === 'function') this.closeFormModal();
+      this.showSnackbar('Rol guardado', 'success');
+    } catch (err) {
+      if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudieron guardar los permisos');
+      else this.showSnackbar((err && err.message) || 'No se pudieron guardar los permisos', 'error');
+    } finally {
+      this._rolesPermisosGuardando = false;
+      this._rolesPermisosRepintarLista();
+      this._usuariosRepintarLista();
+    }
+  },
+
+  async eliminarRolPermisos(id) {
+    const rid = String(id || '').trim().toLowerCase();
+    if (!rid) return;
+    const actual = (Array.isArray(this._rolesPermisosRoles) ? this._rolesPermisosRoles : []).find(r => r && r.id === rid) || null;
+    if (!actual) { this.showSnackbar('Rol no encontrado', 'warning'); return; }
+    if (actual.protegido || ROLES_BASE.indexOf(rid) !== -1) {
+      this.showSnackbar('Los roles base no se pueden eliminar', 'warning');
+      return;
+    }
+    let ok = false;
+    const mensaje = '¿Eliminar el rol «' + (actual.nombre || rid) + '»? Solo es posible si ningún usuario lo tiene asignado.';
+    if (typeof this._confirm === 'function') ok = await this._confirm(mensaje, 'Eliminar rol', 'Eliminar');
+    else if (typeof window !== 'undefined' && typeof window.confirm === 'function') ok = window.confirm(mensaje);
+    if (!ok) return;
+    if (typeof API === 'undefined' || typeof API.eliminarRolPermisos !== 'function') { this.showSnackbar('API de roles no disponible', 'error'); return; }
+    this._rolesPermisosGuardando = true;
+    this._rolesPermisosRepintarLista();
+    try {
+      const res = await API.eliminarRolPermisos(rid, this._rolesPermisosRev);
+      this._rolesPermisosAplicarRespuesta(res);
+      if (Array.isArray(this._usuariosRolesDisponibles)) this._usuariosRolesDisponibles = this._usuariosRolesDisponibles.filter(r => r !== rid);
+      this._usuariosRepintarLista();
+      this.showSnackbar('Rol eliminado', 'success');
+    } catch (err) {
+      if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo eliminar el rol');
+      else this.showSnackbar((err && err.message) || 'No se pudo eliminar el rol', 'error');
+    } finally {
+      this._rolesPermisosGuardando = false;
+      this._rolesPermisosRepintarLista();
     }
   }
   };

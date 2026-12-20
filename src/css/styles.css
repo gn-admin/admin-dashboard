@@ -6619,6 +6619,13 @@ html[data-theme="dark"] .firma-pad-lienzo {
 }
 
 /* ===== GRUPOS DE ANIMALES ===== */
+.animal-bajas-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.animal-bajas-bloque[hidden] { display: none; }
 .animal-group-block {
   background: var(--white);
   border: 1px solid var(--gray-200);
@@ -15729,6 +15736,8 @@ html[data-theme="dark"] .hub-panel-grid .hub-card-date b { color: #fbbf24; }
 .notif-empty b { color: var(--ui-ink, var(--gray-900)); font-size: 13px; }
 
 /* Recordatorios: campana y pantalla */
+.recordatorios-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rec-page { min-width: 0; }
 .rec-manager { display: flex; flex-direction: column; gap: 10px; }
 
 .rec-manager-count {
@@ -21314,6 +21323,7 @@ html[data-theme="dark"] .web-tab.active .web-tab-count { background: #14301f; co
 /* ==================== WEB CONTENIDO · DASHBOARD Y CONSULTAS ==================== */
 .webc-home,
 .webc-consultas { display: grid; gap: 16px; min-width: 0; }
+.webc-panel { display: flex; flex-direction: column; gap: 0; min-width: 0; overflow: hidden; }
 .webc-kpis {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr));
   gap: 12px; min-width: 0;

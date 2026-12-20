@@ -28,6 +28,7 @@ const ANCHOS = [
   { nombre: 'movil', width: 390, height: 844 }
 ];
 const ROLES = [
+  { rol: 'superadmin', uid: 'local-super', email: 'superadmin@local.test', name: 'Superadmin Local' },
   { rol: 'admin', uid: 'local-admin', email: 'admin@local.test', name: 'Admin Local' },
   { rol: 'coordinador', uid: 'local-coord', email: 'coordinador@local.test', name: 'Coordinación Local' },
   { rol: 'voluntario', uid: 'local-vol', email: 'voluntario@local.test', name: 'Voluntariado Local' },
@@ -156,16 +157,16 @@ function respuestaApi(endpoint, params, role) {
     case 'backups':
       return { status: 'success', data: [] };
     case 'usuarios-roles':
-      if (role !== 'admin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
+      if (role !== 'admin' && role !== 'superadmin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
       return {
         status: 'success',
         data: {
           usuarios: ROLES.map(r => ({ email: r.email, nombre: r.name, rol: r.rol, activo: true, origen: 'base', base: null })),
-          roles: ['admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']
+          roles: ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']
         }
       };
     case 'auditoria':
-      if (role !== 'admin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
+      if (role !== 'admin' && role !== 'superadmin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
       return {
         status: 'success',
         data: [
@@ -355,9 +356,10 @@ async function probarRoles(browser, base) {
       if (JSON.stringify(datos.visibles) !== JSON.stringify(datos.esperadas)) {
         problemas.push(`menú visible [${datos.visibles.join(',')}] != esperado [${datos.esperadas.join(',')}]`);
       }
-      if (u.rol === 'admin' && !datos.puedePush) problemas.push('admin no puede abrir #push');
-      if (u.rol !== 'admin' && datos.puedePush) problemas.push('rol no admin puede abrir #push');
-      if (u.rol !== 'admin') {
+      const esAdmin = u.rol === 'admin' || u.rol === 'superadmin';
+      if (esAdmin && !datos.puedePush) problemas.push(`${u.rol} no puede abrir #push`);
+      if (!esAdmin && datos.puedePush) problemas.push('rol no admin puede abrir #push');
+      if (!esAdmin) {
         await pagina.evaluate(() => { location.hash = 'push'; });
         await pagina.waitForTimeout(500);
         const h = await pagina.evaluate(() => location.hash);

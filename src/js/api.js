@@ -338,6 +338,10 @@ const API = {
   async getUsuariosRoles() { return this._get('usuarios-roles', {}, { timeoutMs: 30000, intentos: 1 }); },
   async guardarUsuarioRol(data) { return this._post('usuario-rol-guardar', data || {}); },
   async eliminarUsuarioRol(email) { return this._post('usuario-rol-eliminar', { email: String(email || '') }); },
+  // Roles configurables (solo admin): definición de pantallas y acciones CRUD.
+  async getRolesPermisos() { return this._get('roles-permisos', {}, { timeoutMs: 30000, intentos: 1 }); },
+  async guardarRolPermisos(data) { return this._post('rol-permisos-guardar', data || {}); },
+  async eliminarRolPermisos(id, rev) { return this._post('rol-permisos-eliminar', { id: String(id || ''), rev: rev }); },
   // Visor de auditoría (solo admin): últimas entradas de la hoja Auditoria.
   async getAuditoria(limit, page) { return this._get('auditoria', Object.assign({ limit: String(limit || 200) }, page ? { page: String(page) } : {}), { timeoutMs: 30000, intentos: 1 }); },
   // Papelera de reciclaje (solo admin): lista de eliminados y restauración.

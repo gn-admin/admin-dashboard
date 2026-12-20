@@ -173,11 +173,11 @@ const Dashboard = {
       acogidas: () => any('acogidas', 'acogidas-activas'),
       candidaturas: () => can('adopciones'),
       adopciones: () => can('adopciones'),
-      contratos: () => can('adopciones') && rol !== 'voluntario',
+      contratos: () => can('adopciones') && (!!this._permisosModulos() || rol !== 'voluntario'),
       seguimientos: () => any('adopciones', 'acogidas', 'acogidas-activas'),
       historialFasesAdopcion: () => can('adopciones'),
-      grupos: () => can('animales') && rol !== 'tesoreria' && rol !== 'consulta',
-      documentos: () => any('animales', 'adopciones') && rol !== 'tesoreria' && rol !== 'consulta',
+      grupos: () => can('animales') && (!!this._permisosModulos() || (rol !== 'tesoreria' && rol !== 'consulta')),
+      documentos: () => any('animales', 'adopciones') && (!!this._permisosModulos() || (rol !== 'tesoreria' && rol !== 'consulta')),
       apadrinamientos: () => can('apadrinamientos') || can('socios'),
       recordatorios: () => can('recordatorios'),
       gastos: () => can('donaciones'),
@@ -350,8 +350,9 @@ const Dashboard = {
     const soloPerfil = () => API.getUserProfile();
     if (typeof API === 'undefined' || typeof API.getInicio !== 'function' || !this._arranqueAgrupadoDisponible()) return soloPerfil();
     const keys = ['animales', 'familias'];
-    const extras = [];
-    if (typeof this._puedeLeerEstadosNotas !== 'function' || this._puedeLeerEstadosNotas()) extras.push('estados', 'notas');
+    // El backend autoriza extra a extra y devuelve `denegadas`; el rol aún no
+    // está resuelto en este punto, así que se piden siempre los dos mapas.
+    const extras = ['estados', 'notas'];
     // `encuestas-datos` es el payload más caro (todas las respuestas). No viaja
     // con el perfil: el home pinta con listas/estados y las encuestas llegan en
     // paralelo (`_cargarRestoDelHome`), sin retrasar el primer contenido 10-15 s.
@@ -368,7 +369,7 @@ const Dashboard = {
         if (mas['encuestas-datos'] && this._aplicarEncuestasDatos(mas['encuestas-datos'])) frescas.push('encuestas');
         this._frescasDelArranque = new Set(frescas);
         this._marcarArranque(true);
-        return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email };
+        return { uid: res.uid, email: res.email, role: res.role, name: res.name || res.email, permisos: res.permisos, base: res.base, roleLabel: res.roleLabel };
       } catch (err) {
         // Un timeout no condena la sesión: el backend puede ir lento y el
         // arranque agrupado sigue valiendo la pena en la próxima carga. Solo se
@@ -799,11 +800,44 @@ const Dashboard = {
     try { if (typeof this.aplicarPermisosUI === 'function') this.aplicarPermisosUI(); } catch (e) {}
   },
 
+  // Permisos de la matriz configurable que llegan en el perfil. Si el rol aún
+  // no tiene matriz guardada, no llega `permisos` y se usa la lógica clásica.
+  _permisosModulos() {
+    const p = this.userProfile && this.userProfile.permisos;
+    return p && p.modulos && typeof p.modulos === 'object' ? p.modulos : null;
+  },
+
+  _esModuloSoloAdmin(modulo) {
+    return ['auditoria', 'backups', 'papelera', 'usuarios'].indexOf(String(modulo || '')) !== -1;
+  },
+
+  _moduloDePagina(page) {
+    const p = String(page || '');
+    const directos = {
+      dashboard: 'dashboard', encuestas: 'encuestas', animales: 'animales', acogidas: 'acogidas',
+      adopciones: 'adopciones', apadrinamientos: 'apadrinamientos', socios: 'socios', voluntarios: 'voluntarios',
+      blacklist: 'blacklist', donaciones: 'donaciones', almacen: 'almacen', reportes: 'reportes',
+      web: 'web', recordatorios: 'recordatorios', irun: 'irun', milanuncios: 'milanuncios',
+      auditoria: 'auditoria', backups: 'backups', papelera: 'papelera', usuarios: 'usuarios'
+    };
+    if (directos[p]) return directos[p];
+    if (p === 'web-publicaciones' || p === 'web-consultas') return 'web';
+    if (p === 'grupos') return 'animales';
+    if (p === 'otras-funciones') return '__otras';
+    if (p === 'herramientas') return '__herramientas';
+    const areas = ['encuestas', 'adopciones', 'acogidas', 'apadrinamientos', 'socios', 'voluntarios'];
+    for (let i = 0; i < areas.length; i++) if (p.indexOf(areas[i] + '-') === 0) return areas[i];
+    return null;
+  },
+
   _roleLabel(role) {
     const raw = String(role || '').trim();
+    const perfil = this.userProfile || null;
+    if (perfil && perfil.roleLabel && String(perfil.role || '').toLowerCase() === raw.toLowerCase()) return String(perfil.roleLabel);
     const key = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_');
     if (!key) return 'Consulta';
     return {
+      superadmin: 'Superadmin',
       admin: 'Administrador',
       coordinador: 'Coordinador/a',
       voluntario: 'Voluntario/a',
@@ -819,7 +853,13 @@ const Dashboard = {
     return r || 'consulta';
   },
 
+  _esAdminRol(rol) {
+    const r = String(rol === undefined || rol === null ? this._rolActual() : rol).toLowerCase().trim();
+    return r === 'admin' || r === 'superadmin';
+  },
+
   _paginasPorRol: {
+    superadmin: '*',
     admin: '*',
     coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','web','web-publicaciones','web-consultas','otras-funciones','herramientas','irun','milanuncios','recordatorios'],
     voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web','web-publicaciones'],
@@ -836,6 +876,10 @@ const Dashboard = {
   },
 
   _rolSoloLectura() {
+    const mods = this._permisosModulos();
+    if (mods) {
+      return !Object.keys(mods).some(m => mods[m] && (mods[m].crear || mods[m].editar || mods[m].eliminar));
+    }
     return this._rolActual() === 'voluntario';
   },
 
@@ -847,7 +891,13 @@ const Dashboard = {
   // Pedirlos igualmente era una ejecución de Apps Script perdida en cada
   // arranque y en cada refresco; se corta aquí, que es el único punto de carga.
   _puedeLeerEstadosNotas() {
-    const rol = this._rolActual();
+    const mods = this._permisosModulos();
+    if (mods) return !!(mods.encuestas && mods.encuestas.ver);
+    // Antes de resolver el perfil se usa el rol cacheado (si lo hay) para no
+    // pedir en balde estados/notas; el backend sigue siendo quien autoriza.
+    const rol = (this.userProfile && this.userProfile.role)
+      ? this._rolActual()
+      : (this._rolCacheado || this._rolActual());
     // Consulta (C01) no lee estados ni notas: el backend lo deniega.
     return rol !== 'sin_acceso' && rol !== 'tesoreria' && rol !== 'consulta';
   },
@@ -856,6 +906,8 @@ const Dashboard = {
   // niega a tesorería aunque esos dos endpoints sueltos sí los pueda leer. Si
   // algún día lo pide otra pantalla, se corta aquí en vez de pagar un 403.
   _puedeLeerEncuestas() {
+    const mods = this._permisosModulos();
+    if (mods) return !!(mods.encuestas && mods.encuestas.ver);
     const rol = this._rolActual();
     return rol !== 'sin_acceso' && rol !== 'tesoreria';
   },
@@ -865,6 +917,18 @@ const Dashboard = {
     if (p === 'redes') return false;
     const rol = this._rolActual();
     if (rol === 'sin_acceso') return false;
+    // Papelera, Copias de seguridad, Auditoría y Usuarios y roles: solo admin,
+    // aunque una matriz guardada o cacheada traiga la casilla marcada.
+    if (!this._esAdminRol(rol) && this._esModuloSoloAdmin(p)) return false;
+    const mods = this._permisosModulos();
+    if (mods) {
+      const mod = this._moduloDePagina(p);
+      if (mod === '__otras') return ['socios','apadrinamientos','blacklist','donaciones','almacen','reportes'].some(m => mods[m] && mods[m].ver);
+      if (mod === '__herramientas') return ['recordatorios','irun','milanuncios','auditoria','backups','papelera','usuarios'].some(m => (this._esAdminRol(rol) || !this._esModuloSoloAdmin(m)) && mods[m] && mods[m].ver);
+      if (!mod) return false;
+      if (p === 'web-consultas') return !!(mods.web && mods.web.ver) && this._puedeVerConsultasWeb();
+      return !!(mods[mod] && mods[mod].ver);
+    }
     const allow = this._paginasPorRol[rol] || this._paginasPorRol.consulta || ['dashboard'];
     if (allow === '*') return true;
     // Las consultas web son correos de la campaña: solo administración y
@@ -883,16 +947,38 @@ const Dashboard = {
     if (this._rolEsSinAcceso()) return 'dashboard';
     const orden = ['dashboard','encuestas','animales','adopciones','acogidas-activas','acogidas','reportes','donaciones','almacen','socios','blacklist'];
     for (let i = 0; i < orden.length; i++) if (this.puedeAccederPagina(orden[i])) return orden[i];
+    const mods = typeof this._permisosModulos === 'function' ? this._permisosModulos() : null;
+    if (mods) {
+      for (const m of Object.keys(mods)) if (mods[m] && mods[m].ver) return m;
+    }
     return 'dashboard';
   },
 
   puedeEditar(modulo) {
+    const mods = this._permisosModulos();
+    if (mods) {
+      if (!this._esAdminRol() && this._esModuloSoloAdmin(modulo)) return false;
+      const m = mods[modulo];
+      return !!(m && (m.crear || m.editar || m.eliminar));
+    }
     const rol = this._rolActual();
-    if (rol === 'admin') return true;
+    if (this._esAdminRol(rol)) return true;
     if (rol === 'consulta') return false;
     if (rol === 'coordinador') return ['encuestas','animales','acogidas','apadrinamientos','adopciones','socios','voluntarios','blacklist','reportes','web'].indexOf(modulo) !== -1;
     if (rol === 'voluntario') return ['encuestas','animales','adopciones','web'].indexOf(modulo) !== -1;
     if (rol === 'tesoreria') return ['donaciones','apadrinamientos','almacen'].indexOf(modulo) !== -1;
+    return false;
+  },
+
+  puedeEliminar(modulo) {
+    const mods = this._permisosModulos();
+    if (mods) {
+      if (!this._esAdminRol() && this._esModuloSoloAdmin(modulo)) return false;
+      return !!(mods[modulo] && mods[modulo].eliminar);
+    }
+    const rol = this._rolActual();
+    if (this._esAdminRol(rol)) return true;
+    if (rol === 'coordinador') return ['animales','acogidas','adopciones','apadrinamientos'].indexOf(modulo) !== -1;
     return false;
   },
 
@@ -1100,10 +1186,10 @@ const Dashboard = {
 
       // Borrados de registros: el backend los reserva a estos roles.
       const borradoPorRol = {
-        deleteAnimal: ['admin', 'coordinador'], deleteFamilia: ['admin', 'coordinador'],
-        deleteAdopcion: ['admin', 'coordinador'], deleteAcogida: ['admin', 'coordinador'],
-        deleteSeguimiento: ['admin', 'coordinador'],
-        deleteRecordatorio: ['admin', 'coordinador'], deleteSocio: ['admin'], deleteVoluntario: ['admin']
+        deleteAnimal: ['superadmin', 'admin', 'coordinador'], deleteFamilia: ['superadmin', 'admin', 'coordinador'],
+        deleteAdopcion: ['superadmin', 'admin', 'coordinador'], deleteAcogida: ['superadmin', 'admin', 'coordinador'],
+        deleteSeguimiento: ['superadmin', 'admin', 'coordinador'],
+        deleteRecordatorio: ['superadmin', 'admin', 'coordinador'], deleteSocio: ['superadmin', 'admin'], deleteVoluntario: ['superadmin', 'admin']
       };
       // Contratos y publicaciones web que no son ficha de animal: solo coordinación.
       const soloCoordinacion = {
@@ -1116,13 +1202,19 @@ const Dashboard = {
         regenerarWeb: 1, archivarWeb: 1, restaurarWebEvento: 1,
         abrirEventoVoluntariado: 1, duplicarEventoVoluntariado: 1, saveEventoVoluntariado: 1
       };
-      const esCoordAdmin = rol === 'admin' || rol === 'coordinador';
+      const esCoordAdmin = this._esAdminRol(rol) || rol === 'coordinador';
+      const modsDyn = this._permisosModulos ? this._permisosModulos() : null;
       document.querySelectorAll('[data-action]').forEach(el => {
         const a = el.getAttribute('data-action') || '';
         if (!a) return;
-        if (borradoPorRol[a] && borradoPorRol[a].indexOf(rol) === -1) { hideEl(el); return; }
-        if (soloCoordinacion[a] && !esCoordAdmin) { hideEl(el); return; }
-        const mod = actionToMod[a] || null;
+        const modAccion = actionToMod[a] || null;
+        if (borradoPorRol[a]) {
+          if (modsDyn) {
+            if (!modAccion || !this.puedeEliminar(modAccion)) { hideEl(el); return; }
+          } else if (borradoPorRol[a].indexOf(rol) === -1) { hideEl(el); return; }
+        }
+        if (soloCoordinacion[a] && !esCoordAdmin && !modsDyn) { hideEl(el); return; }
+        const mod = modAccion;
         if (mod) {
           if (!puedeEditMod(mod)) hideEl(el);
           return;
@@ -1148,7 +1240,7 @@ const Dashboard = {
       });
 
       // Consulta: solo lectura estricta en UI (nunca afectar a la pantalla de login)
-      if (rol === 'consulta') {
+      if (rol === 'consulta' && !modsDyn) {
         const inLogin = (el) => !!(el && el.closest && el.closest('#login-view'));
         document.querySelectorAll('[data-action]').forEach(el => {
           if (inLogin(el)) return;
@@ -4284,12 +4376,13 @@ const Dashboard = {
     const puedeEdit = (m) => (typeof this.puedeEditar === 'function' ? this.puedeEditar(m) : true);
     const rol = (typeof this._rolActual === 'function') ? this._rolActual() : 'consulta';
     if (rol === 'sin_acceso') { this._sinPermisoPage(el); return; }
-    if (rol === 'coordinador') { this._paintCoordinadorHome(el); return; }
-    if (rol === 'voluntario') { this._paintVoluntarioHome(el); return; }
-    if (rol === 'tesoreria') { this._paintTesoreriaHome(el); return; }
-    if (rol === 'consulta') { this._paintConsultaHome(el); return; }
-    const isAdmin = rol === 'admin';
-    const isCoord = rol === 'coordinador';
+    const baseRol = (this.userProfile && this.userProfile.base) || rol;
+    if (baseRol === 'coordinador') { this._paintCoordinadorHome(el); return; }
+    if (baseRol === 'voluntario') { this._paintVoluntarioHome(el); return; }
+    if (baseRol === 'tesoreria') { this._paintTesoreriaHome(el); return; }
+    if (baseRol === 'consulta') { this._paintConsultaHome(el); return; }
+    const isAdmin = this._esAdminRol(rol);
+    const isCoord = baseRol === 'coordinador';
     const showEncuestas = puede('encuestas') || puede('encuestas-perros') || puede('encuestas-gatos') || puede('encuestas-acogida');
     const showAdopciones = puede('adopciones');
     const showAnimales = puede('animales');
@@ -5162,7 +5255,7 @@ const Dashboard = {
   // ==================== AYUNTAMIENTO DE IRUN ====================
   _irunPuedeVer() {
     const rol = typeof this._rolActual === 'function' ? this._rolActual() : '';
-    return rol === 'admin' || rol === 'coordinador';
+    return rol === 'admin' || rol === 'superadmin' || rol === 'coordinador';
   },
 
   _irunPuedeEditarAnimales() {
@@ -5586,7 +5679,7 @@ const Dashboard = {
 
   _milanPuedeVer() {
     const rol = typeof this._rolActual === 'function' ? this._rolActual() : '';
-    return rol === 'admin' || rol === 'coordinador';
+    return rol === 'admin' || rol === 'superadmin' || rol === 'coordinador';
   },
 
   _milanPuedeEditarAnimales() {
@@ -6470,9 +6563,12 @@ const Dashboard = {
     const listoAnimales = this._dashListo('animales');
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
+    const matriz = this.userProfile && this.userProfile.permisos && this.userProfile.permisos.modulos;
+    const tieneEscritura = !!matriz && Object.values(matriz).some(m => m && (m.crear || m.editar || m.eliminar));
+    const etiquetaRol = (typeof this._roleLabel === 'function') ? this._roleLabel(this._rolActual()) : 'Consulta';
     el.innerHTML = this._homeShell({
-      rol: 'consulta', eyebrow: 'Consulta', nombre,
-      sub: `${fecha} · Catálogo en solo lectura. Puedes consultar fichas, no editarlas.`,
+      rol: 'consulta', eyebrow: etiquetaRol, nombre,
+      sub: tieneEscritura ? `${fecha} · Catálogo con los permisos de tu rol.` : `${fecha} · Catálogo en solo lectura. Puedes consultar fichas, no editarlas.`,
       actions: [`<a class="dash-hero-btn" href="#animales">${Icons.paw || Icons.heart} Ver animales</a>`],
       kpis: [
         this._homeKpi('animales', Icons.paw || Icons.heart, 'green', activos.length, 'Fichas de animales', 'Catálogo completo', listoAnimales),
@@ -6484,7 +6580,14 @@ const Dashboard = {
       ],
       panels: [
         this._homePanel({ title: 'Fichas disponibles', sub: 'Animales que buscan hogar', body: this._homeConsultaGrid(6), full: true }),
-        this._homePanel({ title: 'Acceso de consulta', sub: 'Solo lectura', body: `<p class="home-note">Tu cuenta puede consultar el catálogo y las fichas de los animales, pero no crear, editar ni eliminar registros. Si necesitas colaborar, pide a administración que amplíe tu rol.</p>`, full: true })
+        this._homePanel({
+          title: tieneEscritura ? 'Permisos de tu rol' : 'Acceso de consulta',
+          sub: tieneEscritura ? 'Consulta y edición' : 'Solo lectura',
+          body: tieneEscritura
+            ? `<p class="home-note">Tu rol permite consultar el catálogo y, según su configuración, crear o editar registros. Si necesitas más permisos, pide a administración que los ajuste.</p>`
+            : `<p class="home-note">Tu cuenta puede consultar el catálogo y las fichas de los animales, pero no crear, editar ni eliminar registros. Si necesitas colaborar, pide a administración que amplíe tu rol.</p>`,
+          full: true
+        })
       ]
     });
   },
@@ -7034,9 +7137,11 @@ const Dashboard = {
   },
 
   _puedeVerConsultasWeb() {
+    const mods = typeof this._permisosModulos === 'function' ? this._permisosModulos() : null;
+    if (mods) return !!(mods.web && mods.web.ver);
     let rol = '';
     try { rol = typeof this._rolActual === 'function' ? this._rolActual() : ''; } catch { rol = ''; }
-    return rol === 'admin' || rol === 'coordinador';
+    return rol === 'admin' || rol === 'superadmin' || rol === 'coordinador';
   },
 
   _alertasConsultasWeb() {
@@ -7102,7 +7207,7 @@ const Dashboard = {
 
   _puedeBorrarRecordatorios() {
     const rol = typeof this._rolActual === 'function' ? this._rolActual() : 'consulta';
-    return rol === 'admin' || rol === 'coordinador';
+    return rol === 'admin' || rol === 'superadmin' || rol === 'coordinador';
   },
 
   // Fecha local en AAAA-MM-DD. Acepta ISO, Date, dd/mm/aaaa y dd-mm-aaaa.
@@ -7838,7 +7943,7 @@ const Dashboard = {
   _bulkBarHtml(surveyId) {
     // Misma puerta que el botón de la ficha: la lista negra solo la escribe un
     // admin (el backend la marca adminOnly).
-    const puedeBlacklist = typeof this._rolActual === 'function' && this._rolActual() === 'admin';
+    const puedeBlacklist = typeof this._rolActual === 'function' && this._esAdminRol();
     return `<div class="bulk-bar is-empty" id="bulk-bar-${surveyId}"${this._modoSeleccionActivo(surveyId) ? '' : ' hidden'}>
       <span class="bulk-hint">Ninguna seleccionada</span>
       <span class="bulk-count" aria-live="polite">0 seleccionadas</span>
@@ -8667,7 +8772,7 @@ const Dashboard = {
 
   _tutorialGuiasPermitidas() {
     const rol = this._rolActual();
-    if (rol === 'admin' || rol === 'coordinador') return null; // todas
+    if (this._esAdminRol(rol) || rol === 'coordinador') return null; // todas
     if (rol === 'voluntario') return ['general', 'animales', 'estados'];
     if (rol === 'tesoreria') return ['general', 'animales', 'apadrinamiento', 'gestion', 'estados'];
     if (rol === 'consulta') return ['general', 'animales', 'estados'];
@@ -9646,7 +9751,7 @@ const Dashboard = {
         this.loadEstados(),
         this.loadNotas(),
         this._loadListBestEffort('animales', () => API.getAnimales()),
-        this._rolActual() === 'admin' ? this._loadListBestEffort('blacklist', () => API.getBlacklist()) : Promise.resolve()
+        this._esAdminRol() ? this._loadListBestEffort('blacklist', () => API.getBlacklist()) : Promise.resolve()
       ]);
     } catch (err) {
       if (!sigueAbierto()) return;
@@ -21989,7 +22094,7 @@ const Dashboard = {
     if (puedeEditar && est === 'SOLICITUD') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="rechazarSocio" data-arg0="${s.id}">${Icons.xCircle} Rechazar solicitud</button>`);
     if (puedeEditar && est === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="bajaSocio" data-arg0="${s.id}">${Icons.ban} Dar de baja</button>`);
     if (est !== 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showCarnet" data-arg0="${s.id}">${Icons.download} Ver carnet</button>`);
-    if (this._rolActual() === 'admin') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteSocio" data-arg0="${s.id}">${Icons.trash} Eliminar socio</button>`);
+    if (this._esAdminRol()) secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteSocio" data-arg0="${s.id}">${Icons.trash} Eliminar socio</button>`);
     const acciones = this._accionesFichaHtml(principales, secundarias);
     let siguiente;
     if (est === 'SOLICITUD') {

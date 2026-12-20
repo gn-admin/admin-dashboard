@@ -12,6 +12,7 @@
   _pushRolLabel(rol) {
     const r = String(rol || '').toLowerCase().trim();
     const m = {
+      superadmin: 'Superadmin',
       admin: 'Administración',
       coordinador: 'Coordinación',
       voluntario: 'Voluntariado',

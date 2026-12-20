@@ -269,10 +269,10 @@ function fakeAuditoria(extra = {}) {
 
 describe('Plan A · Visor de auditoría (UI)', () => {
   it('solo administración puede abrir la página auditoria', () => {
-    for (const rol of ['admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta', 'sin_acceso']) {
+    for (const rol of ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta', 'sin_acceso']) {
       const ctx = Object.create(Dashboard);
       ctx._rolActual = () => rol;
-      assert.equal(ctx.puedeAccederPagina('auditoria'), rol === 'admin', 'rol ' + rol);
+      assert.equal(ctx.puedeAccederPagina('auditoria'), rol === 'admin' || rol === 'superadmin', 'rol ' + rol);
     }
   });
 
@@ -292,7 +292,7 @@ describe('Plan A · Visor de auditoría (UI)', () => {
     assert.match(app, /auditoria: 'Visor de auditoría'/);
     assert.match(app, /'herramientas', 'usuarios', 'auditoria'/);
     assert.match(sw, /'\.\/js\/dashboard-auditoria\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1015';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1023';/);
     assert.match(api, /async getAuditoria\(limit, page\)/);
   });
 

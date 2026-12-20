@@ -41,14 +41,14 @@ al abrir la pantalla por primera vez, ordenado por email:
 
 ## 1. Antes de empezar
 
-- **Backend:** v366 (2026-12-20). Comprobado: `GET ?endpoint=health` → `200`
+- **Backend:** v368 (2026-12-20). Comprobado: `GET ?endpoint=health` → `200`
   `{"status":"success","ok":true,"service":"gn-encuestas"}`.
 - **Frontend:** el front apunta al despliegue activo (`API_URL` en `.env` y
   `apiUrl` en `src/js/config.js`). Arranca con `npm run dev` y abre
-  `http://localhost:8080` (usa el backend de producción v366 sin publicar nada).
+  `http://localhost:8080` (usa el backend de producción v368 sin publicar nada).
 - **Panel publicado (actualizado 2026-12-20):** `https://gn-admin.github.io/admin-dashboard/`
-  sirve el frontend nuevo (`CACHE_NAME` `gn-encuestas-v1015`) y su `apiUrl`
-  apunta al despliegue activo, que está en **v366**. Se puede probar contra el
+  sirve el frontend nuevo (`CACHE_NAME` `gn-encuestas-v1016`) y su `apiUrl`
+  apunta al despliegue activo, que está en **v368**. Se puede probar contra el
   panel publicado.
 - **Sesión admin real:** una cuenta con rol `admin` (p. ej.
   `gn.test.admin@example.test`). Hoy no hay credenciales en `.env`
@@ -56,6 +56,26 @@ al abrir la pantalla por primera vez, ordenado por email:
   prueba no se ha podido ejecutar con sesión real.
 - **No hacer en producción:** dejar el sistema sin ningún admin activo (revocar
   o cambiar de rol a los 3 admins) ni modificar las cuentas reales del equipo.
+
+## 1 bis. Roles configurables (backend v368)
+
+1. Abrir **Usuarios y roles**: debajo de la lista de usuarios debe aparecer la
+   tabla **Roles y permisos** con los 5 roles base. Administración aparece como
+   **Protegido** (sin Editar ni Eliminar) y el resto como **Por defecto**.
+2. Pulsar **Editar** en Consulta, marcar solo Inicio y Animales (Ver) y guardar:
+   el rol pasa a **Personalizado** y un usuario con rol Consulta solo ve esas
+   pantallas al recargar.
+3. Pulsar **Nuevo rol**, escribir un nombre (p. ej. «Educador»), elegir rol base
+   Consulta y marcar Animales (Ver, Crear, Editar). Guardar: el rol aparece en
+   la tabla y en el selector de rol de los usuarios.
+4. Asignar el rol nuevo a un usuario de prueba y entrar con él: solo ve las
+   pantallas marcadas y no ve botones de borrar. Intentar abrir una pantalla no
+   marcada (por hash) debe mostrar el aviso de sin permiso.
+5. Intentar **Eliminar** un rol asignado a un usuario: debe rechazarse con el
+   aviso de que está en uso. Quitarlo del usuario y eliminarlo: desaparece.
+6. Volver a editar un rol base modificado y dejarlo como estaba (o eliminar el
+   rol de prueba). Los cambios se guardan en `ROLES_PERMISOS_UI` de
+   ScriptProperties, no en hojas.
 
 ## 2. Prueba por interfaz (pasos y resultado esperado)
 
@@ -269,7 +289,7 @@ Resultados esperados de error:
 
 ## 5. Estado de esta ejecución (actualizado 2026-12-20)
 
-- Backend v366 activo y nuevo: `health` OK. Con rol `tesoreria` de prueba,
+- Backend v368 activo y nuevo: `health` OK. Con rol `tesoreria` de prueba,
   `usuarios-roles` y `auditoria` responden 403; `backup-probar-restauracion`
   está desactivado (404, comentado el 2026-12-20) y responde
   «No autorizado para consultar este recurso» y los POST de roles «No autorizado

@@ -86,7 +86,7 @@ _blacklistFormHTML(data, id) {
 // (backend: adminOnly), asi que no se pinta para el resto de roles.
 _btnListaNegraSolicitud(surveyId, responseId, yaEnLista) {
   const listaCargada = this._loaded.blacklist || !!(this._cached && this._cached.blacklist);
-  if (this._rolActual() !== 'admin' || yaEnLista || !listaCargada) return '';
+  if (!this._esAdminRol() || yaEnLista || !listaCargada) return '';
   return `<button type="button" class="btn btn-danger btn-sm" data-action="showBlacklistFromSolicitud" data-arg0="${this._esc(surveyId)}" data-arg1="${this._esc(String(responseId))}" aria-label="Añadir a la lista negra" title="Añadir a la lista negra">${Icons.ban} Lista negra</button>`;
 },
 
@@ -104,7 +104,7 @@ _blacklistSolicitudFormHTML(surveyId, responseId) {
 },
 
 showBlacklistFromSolicitud(surveyId, responseId) {
-  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  if (!this._esAdminRol()) { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
   const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
   if (!r) { this.showSnackbar('Solicitud no encontrada. Recarga la lista.', 'warning'); return; }
   const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
@@ -113,7 +113,7 @@ showBlacklistFromSolicitud(surveyId, responseId) {
 
 async saveBlacklistFromSolicitud(e, surveyId, responseId) {
   e.preventDefault();
-  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  if (!this._esAdminRol()) { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
   const finGuardar = this._guardando(e.target);
   if (!finGuardar) return;
   const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
@@ -163,7 +163,7 @@ async saveBlacklistFromSolicitud(e, surveyId, responseId) {
 // la lista negra con un mismo motivo. No hay endpoint de lote: una ejecución
 // por persona, y las que no se pueden registrar se cuentan como omitidas.
 bulkListaNegra(btn, surveyId) {
-  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  if (!this._esAdminRol()) { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
   const ids = typeof this._idsSeleccionados === 'function' ? this._idsSeleccionados(surveyId) : [];
   if (!ids.length) { this.showSnackbar('Selecciona al menos una solicitud', 'warning'); return; }
   const titulo = 'Anadir a lista negra · ' + ids.length + (ids.length === 1 ? ' solicitud' : ' solicitudes');
@@ -214,7 +214,7 @@ _bulkBlacklistItems(surveyId, ids, motivo, notas) {
 
 async saveBulkBlacklist(e, surveyId) {
   e.preventDefault();
-  if (this._rolActual() !== 'admin') { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
+  if (!this._esAdminRol()) { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
   const finGuardar = this._guardando(e.target);
   if (!finGuardar) return;
   const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };

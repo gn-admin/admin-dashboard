@@ -180,7 +180,7 @@ const backendConfig = `var CONFIG = {
   VOLUNTARIADO_TOKEN_DIAS: ${env('VOLUNTARIADO_TOKEN_DIAS', '15')},
   VOLUNTARIADO_CURSO_PDF_URL: '${env('VOLUNTARIADO_CURSO_PDF_URL', '')}',
   VOLUNTARIADO_COMPROMISO_PDF_URL: '${env('VOLUNTARIADO_COMPROMISO_PDF_URL', '')}',
-  ROLES: { ADMIN: 'admin', USER: 'usuario', COORDINADOR: 'coordinador', VOLUNTARIO: 'voluntario', TESORERIA: 'tesoreria', CONSULTA: 'consulta' },
+  ROLES: { SUPERADMIN: 'superadmin', ADMIN: 'admin', USER: 'usuario', COORDINADOR: 'coordinador', VOLUNTARIO: 'voluntario', TESORERIA: 'tesoreria', CONSULTA: 'consulta' },
   MAX_UPLOAD_BYTES: ${env('MAX_UPLOAD_BYTES', String(5 * 1024 * 1024))},
   BACKUP_EMAIL: '${env('BACKUP_EMAIL', 'PON_AQUI_EL_EMAIL_DESTINO@example.com')}',
   BACKUP_DRIVE_FOLDER_ID: '${env('BACKUP_DRIVE_FOLDER_ID')}',

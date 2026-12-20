@@ -53,11 +53,11 @@ function fakeUsuarios(extra = {}) {
 
 describe('Fase 5.1 · Usuarios y roles (UI)', () => {
   it('solo administración puede abrir la página usuarios', () => {
-    const roles = ['admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta', 'sin_acceso'];
+    const roles = ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta', 'sin_acceso'];
     for (const rol of roles) {
       const ctx = Object.create(Dashboard);
       ctx._rolActual = () => rol;
-      assert.equal(ctx.puedeAccederPagina('usuarios'), rol === 'admin', 'rol ' + rol);
+      assert.equal(ctx.puedeAccederPagina('usuarios'), rol === 'admin' || rol === 'superadmin', 'rol ' + rol);
     }
   });
 
@@ -104,7 +104,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(capturado.html, /data-submit="saveUsuarioRol"/);
     assert.match(capturado.html, /id="ur-email" value="" required/);
     assert.match(capturado.html, /<option value="consulta" selected>Consulta<\/option>/);
-    assert.equal((capturado.html.match(/<option /g) || []).length, 5);
+    assert.equal((capturado.html.match(/<option /g) || []).length, 6);
 
     ctx.showUsuarioRolForm('coord@test.local');
     assert.equal(capturado.titulo, 'Editar usuario');
@@ -220,7 +220,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1015';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1023';/);
   });
 });
 
@@ -284,7 +284,7 @@ describe('Fase 5.1 · Usuarios y roles (Acceso.gs)', { skip: fs.existsSync(RUTA_
   it('rechaza email inválido y rol desconocido', () => {
     const { ctx } = montarAcceso();
     assert.equal(ctx.usuarioRolGuardar({ email: 'no-es-email', rol: 'consulta' }, {}).status, 'error');
-    const r = ctx.usuarioRolGuardar({ email: 'coord.base@test.local', rol: 'superadmin' }, {});
+    const r = ctx.usuarioRolGuardar({ email: 'coord.base@test.local', rol: 'inexistente' }, {});
     assert.equal(r.status, 'error');
     assert.match(r.error, /Rol no válido/);
   });
@@ -316,7 +316,7 @@ describe('Fase 5.1 · Usuarios y roles (Acceso.gs)', { skip: fs.existsSync(RUTA_
     ctx.usuarioRolGuardar({ email: 'coord.base@test.local', rol: 'tesoreria', activo: true, nombre: 'Coord Base' }, { email: 'admin.base@test.local' });
     const res = ctx.usuariosRolesListar();
     assert.equal(res.status, 'success');
-    assert.deepEqual(Array.from(res.data.roles), ['admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']);
+    assert.deepEqual(Array.from(res.data.roles), ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']);
     const porEmail = Object.fromEntries(res.data.usuarios.map(u => [u.email, u]));
     assert.equal(porEmail['admin.base@test.local'].origen, 'base');
     assert.equal(porEmail['admin.config@test.local'].origen, 'config');
@@ -469,7 +469,7 @@ describe('Fase 5 · Endpoints y permisos (Code.gs + SyncComun.gs)', { skip: OMIT
     assert.ok(emails.includes('admin.base@test.local'));
     assert.ok(emails.includes('coord.base@test.local'));
     assert.ok(!emails.some(e => e.indexOf('@correo.com') !== -1), 'sin emails reales en fixtures');
-    assert.deepEqual(ok.data.roles, ['admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']);
+    assert.deepEqual(ok.data.roles, ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']);
     for (const rol of ['coordinador', 'voluntario', 'tesoreria', 'consulta', 'sin_acceso']) {
       const r = cuerpoRes(ctx.handleGet('usuarios-roles', { role: rol, email: rol + '@test.local' }, { parameter: {} }));
       assert.equal(r.status, 'error', rol);
