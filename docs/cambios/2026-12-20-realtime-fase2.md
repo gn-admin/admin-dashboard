@@ -2,7 +2,7 @@
 
 ## Estado
 
-Implementado en local, pendiente de desplegar. Continúa la Fase 1 ya desplegada (backend v369, RTDB en Bélgica, reglas publicadas y trigger de reintentos cada 5 min).
+**Desplegado y verificado en producción el 2026-12-20** (commit `5351a1d`, `CACHE_NAME` `gn-encuestas-v1024`, backend v369). Continúa la Fase 1 ya desplegada (RTDB en Bélgica, reglas publicadas y trigger de reintentos cada 5 min).
 
 ## Qué hace
 
@@ -34,7 +34,13 @@ Implementado en local, pendiente de desplegar. Continúa la Fase 1 ya desplegada
 - Tests de caché actualizados a `gn-encuestas-v1024` (7 archivos).
 - Dirigidos: 324/324 en local (realtime fase 1 y 2, sync, refresco, diseño, configuración y caché). `npm run auditar:local`: 138 vistas / 6 roles / 0 avisos, sin peticiones externas reales (la auditoría usa una config sin `databaseURL`, así que RTDB queda apagado ahí).
 
+## Verificado en producción (2026-12-20)
+
+- Workflows **Deploy a GitHub Pages** y **Auditoría local UI/UX** en verde para `5351a1d`.
+- `https://gn-admin.github.io/admin-dashboard/` sirve `gn-encuestas-v1024`, `CONFIG.firebase.databaseURL` con la URL de RTDB y `CONFIG.realtime.habilitado: true`.
+- Con login real de administración (Playwright, solo lectura): `Realtime.estado()` = `activo`, `_conectado` = `true`, `_ref` abierto sobre `events/{uid}`, SDK de Database cargado tras el login y **0 errores de consola**.
+- No se escribió ningún dato real ni de prueba durante la comprobación.
+
 ## Pendiente
 
-- Desplegar el frontend (push a `main` → Deploy a GitHub Pages) y comprobar en producción que la suscripción se abre tras el login.
 - Fase 3 (reducir el sondeo con RTDB activo) y Fase 4 (monitorización y apagado de emergencia) del plan.
