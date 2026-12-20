@@ -328,6 +328,10 @@ const API = {
   async subscribePush(data) { return this._post('push-subscribe', data, { sinCarga: true }); },
   async unsubscribePush(data) { return this._post('push-unsubscribe', data, { sinCarga: true }); },
   async getPushEstado(limite) { return this._get('push-estado', limite ? { limite } : {}); },
+  // Configuración de tiempo real (RTDB): cualquier usuario puede leer el flag;
+  // solo el superadmin puede guardarlo.
+  async getRealtimeConfig() { return this._get('realtime-config', {}, { sinCarga: true, intentos: 1 }); },
+  async guardarRealtimeConfig(habilitado) { return this._post('realtime-config-guardar', { habilitado: !!habilitado }, { sinCarga: true }); },
 
   // Copias de seguridad (solo admin). La generación avanza por pasos y la
   // descarga pide fragmentos al backend con token; nunca enlaza a Drive.

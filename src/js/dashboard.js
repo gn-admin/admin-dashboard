@@ -155,6 +155,20 @@ const Dashboard = {
     this._initSync();
     this._iniciarFrescura();
     // Tiempo real (RTDB): el SDK de Database se carga aquí, ya con sesión.
+    // El flag global (superadmin) puede desactivarlo sin redeploy: se consulta
+    // antes de iniciar y se aplica sobre CONFIG.realtime.habilitado.
+    try {
+      if (typeof API !== 'undefined' && typeof API.getRealtimeConfig === 'function') {
+        const r = await API.getRealtimeConfig();
+        if (r && r.data && typeof r.data.habilitado !== 'undefined') {
+          this._realtimeHabilitado = !!r.data.habilitado;
+          if (typeof CONFIG !== 'undefined' && CONFIG) {
+            CONFIG.realtime = CONFIG.realtime || {};
+            CONFIG.realtime.habilitado = !!r.data.habilitado;
+          }
+        }
+      }
+    } catch (e) { /* se conserva el flag del despliegue */ }
     if (typeof Realtime !== 'undefined' && Realtime && typeof Realtime.iniciar === 'function') {
       try { Realtime.iniciar(this._userUid || ''); } catch (e) { /* el poll sigue */ }
     }
@@ -4741,6 +4755,34 @@ const Dashboard = {
     return this.renderWebDashboard(el, { silencioso: true });
   },
 
+  async toggleRealtimeConfig() {
+    const actual = (typeof CONFIG !== 'undefined' && CONFIG && CONFIG.realtime) ? !!CONFIG.realtime.habilitado : true;
+    const nuevo = !actual;
+    try {
+      const r = await API.guardarRealtimeConfig(nuevo);
+      const hab = (r && r.data && typeof r.data.habilitado !== 'undefined') ? !!r.data.habilitado : nuevo;
+      if (typeof CONFIG !== 'undefined' && CONFIG) { CONFIG.realtime = CONFIG.realtime || {}; CONFIG.realtime.habilitado = hab; }
+      this._realtimeHabilitado = hab;
+      if (hab) {
+        if (typeof Realtime !== 'undefined' && Realtime && typeof Realtime.iniciar === 'function') {
+          try { Realtime.iniciar(this._userUid || ''); } catch (e) { /* el poll sigue */ }
+        }
+      } else {
+        if (typeof Realtime !== 'undefined' && Realtime && typeof Realtime.detener === 'function') {
+          try { Realtime.detener(); } catch (e) { /* sin SDK */ }
+        }
+      }
+      this._snack(hab ? 'Tiempo real activado' : 'Tiempo real desactivado');
+      const el = document.getElementById('page-web');
+      if (el && el.classList.contains('active') && typeof this.renderWebDashboard === 'function') {
+        this.renderWebDashboard(el, { silencioso: true });
+      }
+    } catch (e) {
+      console.error('toggleRealtimeConfig:', e);
+      this._snackErr(e, 'No se pudo cambiar la configuración de tiempo real');
+    }
+  },
+
   _pintarWebDashboard(el) {
     if (!el) return;
     el.innerHTML = this._webDashboardHtml();
@@ -4815,6 +4857,17 @@ const Dashboard = {
       </header>
       <div class="webc-accesos"><div class="tools-grid">${accesos}</div></div>
     </section>` : '';
+    const esSuperadmin = this._rolActual() === 'superadmin';
+    const rtActivo = (typeof CONFIG !== 'undefined' && CONFIG && CONFIG.realtime) ? !!CONFIG.realtime.habilitado : true;
+    const bloqueRealtime = esSuperadmin ? `<section class="dash-panel webc-panel" aria-labelledby="webc-realtime-title">
+      <header class="dash-panel-head">
+        <div><h3 class="dash-panel-title" id="webc-realtime-title">Tiempo real (RTDB)</h3><p class="dash-panel-sub">Activa o desactiva la suscripción en tiempo real para todo el equipo. Si se desactiva, el panel vuelve al sondeo clásico.</p></div>
+      </header>
+      <div class="webc-accesos">
+        <p class="webc-nota">Estado actual: <strong>${rtActivo ? 'Activado' : 'Desactivado'}</strong>.</p>
+        <button type="button" class="btn btn-primary btn-sm" data-action="toggleRealtimeConfig">${rtActivo ? 'Desactivar tiempo real' : 'Activar tiempo real'}</button>
+      </div>
+    </section>` : '';
     let panelConsultas = '';
     if (puedeConsultas) {
       const lista = consultas.slice(0, 3);
@@ -4846,7 +4899,7 @@ const Dashboard = {
         <div class="webc-recientes">${cuerpo}</div>
       </section>`;
     }
-    return `<div class="page-list-container webc-home">${head}${alerta}${nota}${kpis}${bloqueAccesos}${panelConsultas}</div>`;
+         return `<div class="page-list-container webc-home">${head}${alerta}${nota}${kpis}${bloqueAccesos}${bloqueRealtime}${panelConsultas}</div>`;
   },
 
   async renderConsultasWeb(el) {
