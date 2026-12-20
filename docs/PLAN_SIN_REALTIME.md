@@ -54,7 +54,7 @@
 
 ## Fase 6 — Plan B (coste alto, futuro)
 
-> Ver `docs/PLAN_CON_REALTIME.md`. Solo tras completar las fases anteriores.
+> Ver la Parte II de `docs/PLAN_MEJORAS_APP.md`. Solo tras completar las fases anteriores.
 
 ## Revisión de las fases 1–4 (2026-12-20)
 
@@ -65,7 +65,7 @@ Revisión con código, greps y tests locales; sin desplegar ni tocar datos reale
 - **Fase 3:** `_conBloqueo_` (LockService, espera 30 s) envuelve `appendToSheet` y `updateSheetRow`; la escritura por lotes con `setValues` está en `updateSheetRow`; columna `version` automática y conflicto `409` presentes. Paginación opt-in en `animales` y `encuestas-datos`. Papelera y pantalla `#papelera` hechas (tests de `papelera.test.js` en verde). `updateSheetRow` llama a `registrarAuditoria('cambio', ...)` y el usuario de la petición se fija en `handlePost` (`_usuarioApi_`). Los dos pendientes que quedaban (archivo automático de casos cerrados y visor de auditoría en la UI) se hicieron el 2026-12-20 (ver Fases 3 y 4).
 - **Fase 4:** la partición por usuario está en `src/js/auth.js` (`_clearUserData`, `gn_data_uid`, limpieza de `gn_pending_ops` al cerrar sesión o cambiar de uid), no en `dashboard.js` como decía el plan. Invalidación por versiones en `_syncVersions`/`_cambiosPendientes`; `_refrescarListaVisible` no pisa un formulario/modal abierto; búsqueda global con índice (`_globalSearchBuildIndex`) y `src/js/excel-export.js` presentes. El visor de auditoría (solo admin) se hizo el 2026-12-20 (ver Fase 4).
 
-> Nota: los cambios de la Fase 5 (`Acceso.gs`, `Code.gs`, `SyncComun.gs`, `WebPublicaciones.gs`, `Mantenimiento.gs`) están subidos al proyecto de Apps Script, versión **v360**, en el **despliegue nuevo** (`AKfycbyew_…`, URL `/exec`); el **despliegue activo** del panel sigue en **v357**. Para pasar a producción hay que cambiar `API_URL` (`.env` y `src/js/config.js`) al despliegue nuevo (o actualizar el activo a v360) y publicar el frontend. Con v357, los endpoints nuevos (`usuarios-roles`, `usuario-rol-guardar`, `usuario-rol-eliminar`, `etiquetar-animal`, `backup-probar-restauracion`) responderían 404 (`Endpoint no encontrado`) y la pantalla mostraría el aviso con «Reintentar». La versión **v361** añade `auditoria` y el archivado de casos cerrados (tampoco está aún en el despliegue activo v357).
+> Nota (actualizada 2026-12-20): la Fase 5 y el cierre del Plan A están en **producción**. El proyecto de Apps Script está en **v361** y el **despliegue activo** (`AKfycbw4_…`, el que usa el panel publicado) se actualizó de v357 a v361; el despliegue nuevo (`AKfycbyew_…`) también está en v361. El frontend se publicó con el commit `f4e0782` (`CACHE_NAME` **gn-encuestas-v1007**). Comprobado en producción: `health` 200, endpoints admin (`usuarios-roles`, `auditoria`, `backup-probar-restauracion`) devuelven 403 con rol no admin y las pantallas nuevas están servidas. Queda pendiente la prueba manual completa con sesión admin real (faltan credenciales de prueba; ver `docs/PRUEBA_MANUAL_USUARIOS_ROLES.md`). Análisis posterior y plan de mejoras: `docs/PLAN_MEJORAS_APP.md`.
 
 ## Criterio de salida del Plan A
 

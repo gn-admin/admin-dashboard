@@ -3,6 +3,8 @@
 > **Documento único para continuar desde cualquier ordenador.**
 > Última actualización: 2026-12-19 · Rama: `main` · Caché local y desplegada: `gn-encuestas-v987` · Último commit: `0ce0907` · Backend Apps Script activo: versión **331**
 >
+> **Nota (2026-12-20): pendiente de actualizar.** Estado real hoy: commit `f4e0782` publicado, `CACHE_NAME` `gn-encuestas-v1007`, Apps Script **v361** en el despliegue activo y en el nuevo. El plan único (Parte I no tiempo real y Parte II tiempo real) está en [`PLAN_MEJORAS_APP.md`](PLAN_MEJORAS_APP.md).
+>
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
 ## Cómo leer este documento

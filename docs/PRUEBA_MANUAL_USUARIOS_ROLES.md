@@ -47,10 +47,10 @@ al abrir la pantalla por primera vez, ordenado por email:
   (`API_URL` en `.env` y `apiUrl` en `src/js/config.js`). Arranca con
   `npm run dev` y abre `http://localhost:8080` (usa el backend de producción
   v361 sin publicar nada).
-- **Panel publicado:** `https://gn-admin.github.io/admin-dashboard/` sigue
-  sirviendo el front antiguo (apuntando a v357) hasta que se actualice el
-  secreto `API_URL` y se publique. No probar contra el panel publicado hasta
-  avisar y publicar.
+- **Panel publicado (actualizado 2026-12-20):** `https://gn-admin.github.io/admin-dashboard/`
+  ya sirve el frontend nuevo (`CACHE_NAME` `gn-encuestas-v1007`) y su `apiUrl`
+  apunta al despliegue activo, que está en **v361**. Se puede probar contra el
+  panel publicado.
 - **Sesión admin real:** una cuenta con rol `admin` (p. ej.
   `gn.test.admin@example.test`). Hoy no hay credenciales en `.env`
   (`GN_TUT_EMAIL_ADMIN` / `GN_TUT_PASS` no están definidas), así que esta
@@ -268,14 +268,17 @@ Resultados esperados de error:
   hechos desde el panel y deja la lista base de `Acceso.gs`. No lo hagas si hay
   cambios reales que quieras conservar.
 
-## 5. Estado de esta ejecución
+## 5. Estado de esta ejecución (actualizado 2026-12-20)
 
-- Backend v361: `health` OK; `usuarios-roles`, `usuario-rol-guardar` y
-  `usuario-rol-eliminar` responden `401` sin token y con token falso (llegan al
-  router; sin credenciales no se puede comprobar más).
-- Front local: `API_URL` y `src/js/config.js` apuntan ya a v361.
-- Prueba con sesión admin real: **no ejecutada**; faltan
+- Backend v361 activo y nuevo: `health` OK. Con rol `tesoreria` de prueba,
+  `usuarios-roles`, `auditoria` y `backup-probar-restauracion` responden
+  «No autorizado para consultar este recurso» y los POST de roles «No autorizado
+  para esta acción»; sin token o con token falso responden `401`.
+- Frontend publicado: **publicado** el 2026-12-20 (commit `f4e0782`,
+  `CACHE_NAME` `gn-encuestas-v1007`). Comprobado en el panel publicado: login
+  con cuenta de prueba `tesoreria`, menú admin oculto, servicios nuevos servidos,
+  KPIs de Apadrinamientos clicables y caché `gn-encuestas-v1007`.
+- Prueba manual con sesión admin real: **pendiente**; hacen falta
   `GN_TUT_EMAIL_ADMIN` y `GN_TUT_PASS` en `.env` (cuenta admin de prueba, p. ej.
-  `gn.test.admin@example.test`). Añádelas y se puede repetir esta guía de punta
-  a punta.
-- Frontend publicado: **sin cambios**; no se publica hasta que se pida.
+  `gn.test.admin@example.test`). Las credenciales de prueba se guardan fuera del
+  repositorio. Añádelas y se puede repetir esta guía de punta a punta.
