@@ -1007,8 +1007,8 @@ const Web = {
     // El formulario sigue abierto: enlázalo al id nuevo para el guardado final.
     if (accion === 'saveWebEvento' || accion === 'saveWebFinalFeliz') form.setAttribute('data-sarg0', id);
     // El borrador ya cambió la versión: el guardado final debe usar la nueva.
-    const nuevaVersion = res && res.data && res.data.version;
-    if (nuevaVersion) {
+    const nuevaVersion = res && res.data ? res.data.version : undefined;
+    if (nuevaVersion !== undefined && nuevaVersion !== null && nuevaVersion !== '') {
       const oculto = form.querySelector('input[type="hidden"][id$="-version"]');
       if (oculto) oculto.value = nuevaVersion;
     }
@@ -1200,6 +1200,9 @@ const Web = {
       // Los campos "pegar URL" de las tarjetas de media son transitorios: se
       // vacían al añadir el archivo y no forman parte de lo que se guarda.
       if (/-url-add$/.test(el.id)) return;
+      // La versión de concurrencia la pone el servidor; no debe persistir en
+      // borradores locales ni restaurarse, porque provocaría VERSION_CONFLICT.
+      if (el.type === 'hidden' && /-version$/.test(el.id)) return;
       out[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : String(el.value || '');
     });
     return out;
@@ -1316,6 +1319,9 @@ const Web = {
     Object.keys(b.datos).forEach((id) => {
       const el = document.getElementById(id);
       if (!el || !form.contains(el)) return;
+      // La versión de control de concurrencia debe venir siempre del servidor,
+      // nunca de un borrador local antiguo (provocaría VERSION_CONFLICT al guardar).
+      if (el.type === 'hidden' && /-version$/.test(id)) return;
       if (el.type === 'checkbox' || el.type === 'radio') el.checked = b.datos[id] === '1';
       else el.value = b.datos[id];
     });
@@ -3806,7 +3812,7 @@ const Web = {
     const carpetaPublica = { animal: 'animales', evento: 'eventos', historia: 'historias' }[d.tipo || 'animal'] || 'animales';
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
-      <input type="hidden" id="web-version" value="${this._esc(d.version || '')}">
+      <input type="hidden" id="web-version" value="${this._esc(d.version == null ? '' : d.version)}">
       ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['web-galeria-seccion', 'Imágenes'], ['web-videos-seccion', 'Vídeos'], ['web-seo-seccion', 'SEO'], ['web-mas-seccion', 'Avanzado']])}
       ${this._pendientesHtml(faltanForm, 'web')}
       <div class="pub-visibilidad" data-pub-fuera="1">
@@ -5054,7 +5060,7 @@ const Web = {
     const sesiones = this.sesionesEventoConId(pub || {});
     const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
     const html = `<form data-submit="saveEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
-      <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version || '')}">
+      <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version != null ? pub.version : '')}">
       <p class="web-form-nivel"><span>Evento interno</span> ${pub ? 'Editar convocatoria' : 'Nueva convocatoria'}</p>
       <div class="web-evento-pasos" data-evento-pasos>
         <span class="web-evento-paso is-active" data-paso-indicador="1">1. Cuándo</span>
@@ -5232,7 +5238,7 @@ const Web = {
     // antiguos); aquí solo se envían los campos que edita este formulario.
     const datos = {
       id: base.id || undefined,
-      version: base.version || '',
+      version: base.version == null ? '' : base.version,
       tipo: 'voluntario_evento',
       titulo,
       event: evento,
@@ -6291,7 +6297,7 @@ const Web = {
     this._webSlugBase = datos.slug || '';
     this._webOrigen = null;
     const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(datos.id || '')}" data-ya-publicada="${yaPublicada ? '1' : '0'}">
-      <input type="hidden" id="we-version" value="${this._esc(datos.version || '')}">
+      <input type="hidden" id="we-version" value="${this._esc(datos.version == null ? '' : datos.version)}">
       <input type="hidden" id="we-tipo" value="${tipo}">
       <input type="hidden" id="we-auto-slug" value="${autoSlug ? '1' : '0'}">
       <input type="hidden" id="we-auto-title" value="${autoTitle ? '1' : '0'}">
@@ -6423,7 +6429,7 @@ const Web = {
     const especieFF = this._normalizarTipoAnimal(datos.especie || '');
     const faltanFf = this._faltantesFormulario(faltan, datos, { portadaObligatoria: true, portada: cover.src, sinContenido: true });
     const html = `<form data-submit="saveWebFinalFeliz" data-sarg0="${this._esc(datos.id || '')}">
-      <input type="hidden" id="we-version" value="${this._esc(datos.version || '')}">
+      <input type="hidden" id="we-version" value="${this._esc(datos.version == null ? '' : datos.version)}">
       <input type="hidden" id="we-origen-tipo" value="${origen}">
       <input type="hidden" id="we-origen-id" value="${this._esc(datos.origen_id || '')}">
       <p class="web-form-nivel"><span>Básico</span> Nombre y foto del animal que encontró su hogar</p>
@@ -6849,7 +6855,7 @@ const Web = {
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
     const html = `<form data-submit="guardarGrupoWeb" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
-      <input type="hidden" id="wg-version" value="${this._esc(d.version || '')}">
+      <input type="hidden" id="wg-version" value="${this._esc(d.version == null ? '' : d.version)}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       ${this._webFormNavHtml([['wg-estado', 'Estado'], ['wg-titulo', 'Título'], ['wg-contenido', 'Descripción'], ['wg-cover', 'Portada'], ['wg-galeria', 'Galería'], ['wg-seo-title', 'SEO']])}
       <p class="web-nota">Ficha pública del grupo <b>${this._esc(origen.nombre || d.titulo || '')}</b> · ${Number(origen.miembros_count) || miembros.length} miembro${(Number(origen.miembros_count) || miembros.length) === 1 ? '' : 's'}. Los datos de cada animal salen de su ficha interna y aquí solo se edita la presentación conjunta.</p>

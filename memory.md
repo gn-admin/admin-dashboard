@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-20. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-20 - Fix web: VERSION_CONFLICT por versión guardada en borrador local (local, pendiente de desplegar)
+
+- **Causa:** el gestor web guardaba/restauraba el campo oculto de versión de concurrencia (`*-version`) dentro del borrador local del formulario y, al cargar/enviar, trataba la versión con `|| ''` (confunde `0` con ausencia). Un borrador antiguo podía reinyectar una versión caducada y provocar `VERSION_CONFLICT` al guardar.
+- **Fix (`src/js/web.js`):** la versión se lee/escribe con comprobación explícita de `null`/`undefined`/vacío; `_leerBorradorFormulario` y `_restaurarBorrador` excluyen los hidden `*-version`; `saveEventoVoluntariado` envía la versión base con la misma comprobación. El borrador local sigue conservando el resto de campos.
+- **Caché:** `src/sw.js` `gn-encuestas-v1027` → `gn-encuestas-v1028`; actualizados 9 tests de caché y el nombre del caso en `tests/realtime-fase2.test.js`.
+- **Pruebas:** `node --check src/js/web.js` OK. Nota: `docs/cambios/2026-12-20-web-version-conflicto-borrador.md`.
+- **Pendiente:** reproducir en navegador con un borrador local antiguo y desplegar.
+
 ## 2026-12-20 — Parte II · Fases 3 y 4: reducción del sondeo, monitorización RTDB y apagado de emergencia (local, pendiente de desplegar)
 
 - **Fase 3 (poll):** con RTDB activa y conectada, `Dashboard._intervaloSync` pasa a 60 s con actividad reciente y 120 s en reposo, con modal abierto o ventana sin foco; sin RTDB o desconectada se conserva 5/10/30/60 s. `_marcarSyncRapido` es no-op con RTDB conectada (sin ventana de 5 s tras guardados o eventos) y `refreshData` («Actualizar») sigue forzando red. `Realtime._conexion` llama a `Dashboard._reprogramarSyncRealtime()`, que reajusta el temporizador pendiente sin adelantar el primer `sync` base.
