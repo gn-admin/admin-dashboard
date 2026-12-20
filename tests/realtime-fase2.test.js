@@ -426,9 +426,9 @@ describe('Parte II Fase 2 · integración estática y seguridad', () => {
     assert.match(src, /_realtimeAplicar\(eventos\)/);
   });
 
-  it('el service worker precachea realtime.js con la caché v1024', () => {
+  it('el service worker precachea realtime.js con la caché v1026', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1024';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1026';/);
     assert.match(sw, /'\.\/js\/realtime\.js'/);
   });
 

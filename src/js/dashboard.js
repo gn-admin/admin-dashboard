@@ -1174,7 +1174,7 @@ const Dashboard = {
         showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
-        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', nuevaPublicacionRecuerdoWeb: 'web', nuevaPublicacionPrensaWeb: 'web', nuevaPublicacionFinalFelizWeb: 'web', abrirFinalFelizWeb: 'web', saveWebFinalFeliz: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', restablecerSeoWeb: 'web', generarDatosWebAnimal: 'web',
+        abrirAnimalWeb: 'web', abrirEventoWeb: 'web', nuevaPublicacionRecuerdoWeb: 'web', nuevaPublicacionPrensaWeb: 'web', nuevaPublicacionFinalFelizWeb: 'web', abrirFinalFelizWeb: 'web', saveWebFinalFeliz: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', restablecerSeoWeb: 'web', generarDatosWebAnimal: 'web', generarDescripcionRecuerdoWeb: 'web',
         subirPortadaWeb: 'web', recortarGaleriaWeb: 'web', ocultarImportarFotosWeb: 'web', usarFotosAnimalWeb: 'web',
         cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
@@ -3111,7 +3111,7 @@ const Dashboard = {
         <div class="galeria-dropzone-copy">
           <strong>Galería vacía</strong>
           <span>${puedeGaleria ? 'Sube fotos o vídeos para verlos en la ficha y en la web.' : 'Todavía no hay fotos ni vídeos.'}</span>
-          ${puedeGaleria ? '<small>JPG, PNG, WebP o GIF · MP4 o WebM · máx. 5 MB</small>' : ''}
+          ${puedeGaleria ? '<small>JPG, PNG, WebP o GIF · MP4 o WebM · máx. 10 MB</small>' : ''}
         </div>
         ${puedeGaleria ? botonSubir('Añadir archivos') : ''}
       </div>`;

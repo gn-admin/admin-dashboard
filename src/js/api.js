@@ -115,6 +115,7 @@ const API = {
     if (ep === 'documento-archivo') return 'Descargando el cartel…';
     if (ep === 'web-deploy') return 'Lanzando el despliegue…';
     if (ep === 'web-generar-descripcion') return 'Generando la descripción…';
+    if (ep === 'web-generar-descripcion-recuerdo') return 'Generando la descripción…';
     if (ep === 'backup-generar') return 'Generando backup…';
     if (ep === 'backup-eliminar') return 'Eliminando la copia de seguridad…';
     // Leer el estado del deploy es una consulta, no una publicación: sin este
@@ -610,7 +611,7 @@ const API = {
   },
   // Media de una publicación web: una carpeta de Drive por ficha.
   async subirMediaWeb(publicacionId, tipo, base64, nombre, mimeType) {
-    const limite = tipo === 'video' ? 15 * 1024 * 1024 : (tipo === 'documento' ? 10 * 1024 * 1024 : 5 * 1024 * 1024);
+    const limite = tipo === 'video' ? 15 * 1024 * 1024 : (tipo === 'documento' ? 10 * 1024 * 1024 : 10 * 1024 * 1024);
     if (base64 && base64.length > limite * 1.4) {
       throw new Error('El archivo supera el máximo permitido (' + Math.round(limite / 1024 / 1024) + ' MB)');
     }
@@ -669,6 +670,11 @@ const API = {
     const texto = String(extra == null ? '' : extra).replace(/\s+/g, ' ').trim();
     if (texto) body.extra = texto;
     return this._post('web-generar-descripcion', body, { sinCarga: true, timeoutMs: 60000 });
+  },
+  // Generación de la descripción pública de un recuerdo/nota de prensa con Groq (la clave vive en el backend). El contexto es obligatorio.
+  async generarDescripcionRecuerdoWeb(titulo, contexto) {
+    const body = { titulo: String(titulo || '').trim(), contexto: String(contexto || '').trim() };
+    return this._post('web-generar-descripcion-recuerdo', body, { sinCarga: true, timeoutMs: 60000 });
   },
   // Etiquetas sugeridas para la ficha de un animal (Groq en el backend).
   async etiquetarAnimal(animal) { return this._post('etiquetar-animal', { animal: animal || {} }, { sinCarga: true, timeoutMs: 60000 }); },

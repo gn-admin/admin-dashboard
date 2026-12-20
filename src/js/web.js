@@ -2962,6 +2962,79 @@ const Web = {
     }
   },
 
+  /**
+   * Botón «Generar descripción» de una publicación de recuerdo/nota de prensa:
+   * pide un texto de contexto, llama a Groq (vía backend) y rellena la
+   * descripción corta y la larga. El contexto es obligatorio.
+   */
+  async generarDescripcionRecuerdoWeb() {
+    const boton = document.getElementById('web-generar-recuerdo-btn');
+    const estado = document.getElementById('web-generar-recuerdo-estado');
+    const pintarEstado = (texto, tipo) => {
+      if (!estado) return;
+      estado.textContent = texto || '';
+      estado.classList.toggle('is-error', tipo === 'error');
+      estado.classList.toggle('is-ok', tipo === 'ok');
+    };
+    const titulo = String((document.getElementById('we-titulo') || {}).value || '').trim();
+    if (!titulo) {
+      pintarEstado('Escribe primero el título de la publicación.', 'error');
+      return;
+    }
+    const contexto = window.prompt('Escribe un texto con el contexto del recuerdo (qué pasó, quién participó, fecha, lugar…). Es obligatorio para generar la descripción:', '');
+    if (contexto === null) return;
+    const ctx = String(contexto || '').replace(/\s+/g, ' ').trim();
+    if (!ctx) {
+      pintarEstado('Necesito un texto de contexto para generar la descripción.', 'error');
+      return;
+    }
+    if (boton) {
+      boton.disabled = true;
+      boton.setAttribute('aria-busy', 'true');
+      boton.textContent = 'Generando…';
+    }
+    pintarEstado('Generando la descripción con el contexto aportado…');
+    try {
+      const res = await API.generarDescripcionRecuerdoWeb(titulo, ctx);
+      const d = (res && res.data) || {};
+      const corta = String(d.corta || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      const html = String(d.html || '').trim();
+      if (!corta && !html) throw new Error('La respuesta no trajo texto para la descripción.');
+      if (corta) {
+        const ex = document.getElementById('we-extracto');
+        if (ex) {
+          ex.value = corta;
+          ex.dispatchEvent(new Event('input', { bubbles: true }));
+          this.sincronizarDescripcionSeo(ex);
+        }
+      }
+      if (html) {
+        const editor = (typeof Dashboard !== 'undefined' && typeof Dashboard._htmlEditor === 'function')
+          ? Dashboard._htmlEditor('we-contenido') : null;
+        const fuente = editor ? editor.querySelector('.html-editor-source') : null;
+        const visual = editor ? editor.querySelector('.html-editor-surface') : null;
+        if (fuente) fuente.value = html;
+        if (visual) {
+          visual.innerHTML = html;
+          visual.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (fuente) fuente.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      pintarEstado('Descripción generada. Revisa el texto y guarda la publicación.', 'ok');
+      this._snack('Descripción generada. Revisa el texto y guarda la publicación.', 'success');
+    } catch (err) {
+      const msg = this._errTexto(err) || 'No se pudo generar la descripción';
+      pintarEstado(msg, 'error');
+      this._snackErr(err, msg);
+    } finally {
+      if (boton) {
+        boton.disabled = false;
+        boton.removeAttribute('aria-busy');
+        boton.textContent = 'Generar descripción';
+      }
+    }
+  },
+
   /** Marca o desmarca una foto de un miembro en la galería del grupo. */
   alternarFotoGrupoWeb(el) {
     if (!el) return;
@@ -4250,7 +4323,7 @@ const Web = {
     }
     try {
       let subidos = 0;
-      const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 10 : 5);
+      const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 10 : 10);
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         if (conProgreso) Dashboard.loadingProgreso(i, files.length, i
@@ -4261,7 +4334,12 @@ const Web = {
           continue;
         }
         const base64 = await this._leerArchivoBase64(file);
-        const res = await API.subirMediaWeb(pubId, tipo, base64, file.name, file.type || 'application/octet-stream');
+        const mimeType = file.type || (/\.(jpe?g)$/i.test(file.name) ? 'image/jpeg'
+          : /\.png$/i.test(file.name) ? 'image/png'
+          : /\.webp$/i.test(file.name) ? 'image/webp'
+          : /\.gif$/i.test(file.name) ? 'image/gif'
+          : 'application/octet-stream');
+        const res = await API.subirMediaWeb(pubId, tipo, base64, file.name, mimeType);
         const d = (res && res.data) || {};
         if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
         this._anadirMedia(campo, tipo, d, file.name, prefijo);
@@ -6248,6 +6326,14 @@ const Web = {
         </div>
       </div>
       <div class="form-group"><label for="we-extracto">Descripción corta *</label><textarea id="we-extracto" class="form-input" rows="2" maxlength="160" data-input="actualizarSeoEditorialWeb" placeholder="Una o dos frases: qué es y a quién va dirigido.">${this._esc(datos.extracto || '')}</textarea><p class="web-slug-hint">Sale en las tarjetas y en la meta description. Máximo 160 caracteres.</p></div>` : ''}
+      ${!esEvento ? `<div class="web-gen-datos">
+        <div class="web-gen-datos-copy">
+          <p class="web-gen-datos-titulo">Generar con IA</p>
+          <p class="web-gen-datos-ayuda">Pide a la IA una descripción a partir de un texto de contexto que escribas tú.</p>
+        </div>
+        <button type="button" class="btn btn-outline-green btn-sm" id="web-generar-recuerdo-btn" data-action="generarDescripcionRecuerdoWeb">Generar descripción</button>
+      </div>
+      <p id="web-generar-recuerdo-estado" class="web-gen-datos-estado" role="status" aria-live="polite"></p>` : ''}
       ${this._editorHtml('we-contenido', 'Descripción *', datos.contenido_html, esEvento ? '<p>Cuenta el evento...</p>' : '<p>Cuenta el recuerdo...</p>', datos.css_publicacion)}
       ${this._portadaBasicaHtml('we', cover, datos.id, esEvento ? 'Obligatoria en eventos.' : 'Opcional pero recomendada en recuerdos.', '', '', { altAuto, requerida: esEvento })}
       ${esEvento ? `<div class="form-group"><label for="we-loc-name">Lugar principal</label><input type="text" id="we-loc-name" class="form-input" value="${this._esc(loc.name || '')}" placeholder="Ej: Parque de San Juan, Irun"></div>` : ''}
