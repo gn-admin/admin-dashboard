@@ -12,9 +12,23 @@ const App = {
   _hashPendiente: null,
   _navToken: 0,
 
+  _cargarScript(src) {
+    this._scripts = this._scripts || {};
+    if (this._scripts[src]) return this._scripts[src];
+    const p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { delete this._scripts[src]; reject(new Error('No se pudo cargar ' + src)); };
+      document.head.appendChild(s);
+    });
+    this._scripts[src] = p;
+    return p;
+  },
+
   init() {
     if (typeof Pwa !== 'undefined') Pwa.init();
-    else this.registerServiceWorker();
     this.initSidebarCollapse();
     this.initSidebarSections();
     this.initSidebarGroups();
@@ -42,31 +56,6 @@ const App = {
         this.showLogin();
       }
     }, 25000);
-  },
-
-  registerServiceWorker() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').then(reg => {
-        // Forzar verificacion de actualizacion del SW
-        reg.update().catch(() => {});
-        // Si hay un SW esperando, activarlo inmediatamente
-        if (reg.waiting) {
-          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        }
-        reg.addEventListener('updatefound', () => {
-          const newWorker = reg.installing;
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              // Nuevo SW instalado, recargar para obtener la version nueva
-              newWorker.postMessage({ type: 'SKIP_WAITING' });
-              window.location.reload();
-            }
-          });
-        });
-        // Verificar actualizaciones cada 60 segundos
-        setInterval(() => { reg.update().catch(() => {}); }, 60000);
-      }).catch(() => {});
-    }
   },
 
   initSidebarCollapse() {
@@ -147,6 +136,10 @@ const App = {
     // Curso y compromiso comparten ahora una sola pantalla de formación.
     const alias = ALIAS_VOLUNTARIADO[page];
     if (alias) { location.hash = alias; return; }
+    // Carga diferida: web.js solo se descarga al abrir #web.
+    if (page === 'web' || page.startsWith('web-')) {
+      try { await this._cargarScript('js/web.js'); } catch (e) {}
+    }
     // Cada navegación invalida las esperas anteriores: si el usuario pulsa otra
     // sección mientras se resuelve el perfil, manda la última pulsación.
     const token = ++this._navToken;

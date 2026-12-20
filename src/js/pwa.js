@@ -197,7 +197,14 @@ const Pwa = {
 
   _intentarRecarga() {
     if (this._recargando) return true;
-    if (!this._puedeRecargar()) return false;
+    if (!this._puedeRecargar()) {
+      if (!this._avisoRecargaPendiente) {
+        this._avisoRecargaPendiente = true;
+        this._toast('Hay trabajo sin guardar. Se actualizara cuando termines.', 'warning');
+      }
+      return false;
+    }
+    this._avisoRecargaPendiente = false;
     this._recargando = true;
     if (this._recargaTimer) { clearInterval(this._recargaTimer); this._recargaTimer = null; }
     this._toast('Actualizando a la version nueva...', 'info');
@@ -208,7 +215,16 @@ const Pwa = {
   /** Con un formulario abierto o el foco en un campo no se recarga. */
   _puedeRecargar() {
     try {
-      if (document.visibilityState === 'hidden') return true;
+      // Formularios sucios o guardando: no recargar.
+      if (document.querySelector('[data-dirty="true"], [data-guardando]')) return false;
+      // Cola offline con operaciones pendientes.
+      try {
+        const raw = localStorage.getItem('gn_pending_ops');
+        if (raw) {
+          const ops = JSON.parse(raw);
+          if (Array.isArray(ops) && ops.length) return false;
+        }
+      } catch (e) {}
       const abierto = Array.from(document.querySelectorAll('.modal-overlay')).some(el => {
         const estilo = window.getComputedStyle(el);
         return estilo.display !== 'none' && estilo.visibility !== 'hidden';
@@ -217,6 +233,8 @@ const Pwa = {
       const activo = document.activeElement;
       if (activo && /^(INPUT|TEXTAREA|SELECT)$/.test(String(activo.tagName || ''))) return false;
       if (activo && activo.isContentEditable) return false;
+      // En pestaña visible con foco en un campo editable, esperar.
+      if (document.visibilityState === 'visible' && activo && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA')) return false;
       return true;
     } catch (e) { return false; }
   },

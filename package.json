@@ -23,7 +23,7 @@
     "smoke:contract": "node scripts/contract-smoke.mjs",
     "diagnostico:apadrinamientos": "node scripts/diagnostico-apadrinamientos.mjs",
     "migrar:apadrinamientos": "node scripts/migrar-apadrinamientos.mjs",
-    "lint": "echo 'No hay linter configurado aún'"
+    "lint": "node scripts/lint.mjs"
   },
   "keywords": [
     "encuestas",
@@ -34,6 +34,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "playwright": "^1.65.1",
     "serve": "^14.2.0"
   }

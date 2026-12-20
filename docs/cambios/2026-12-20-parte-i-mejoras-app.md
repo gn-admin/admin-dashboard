@@ -1,0 +1,9 @@
+# 2026-12-20 — Parte I: calidad, seguridad, rendimiento y accesibilidad
+
+- **Qué cambia:** lista blanca de lectura para `consulta` (C01), aviso y bloqueo de recarga con trabajo pendiente (C02), cola offline con errores permanentes y TTL (C03), `LockService` + `rev` en roles (C04), carga bajo demanda de `web.js` y módulos PDF (C05), propiedades y hashes SHA-256 en backup y su verificación (C06), foco del filtro de auditoría (C07), saneado de `detail` (C08), paginación en auditoría (C10), TTL en `localStorage` (C12), axe-core en auditoría local (C14), lint de sintaxis (C15) y docs actualizadas (C16).
+- **Archivos:** `apps-script/SyncComun.gs`, `Code.gs`, `Acceso.gs`, `Mantenimiento.gs`; `src/index.html`, `src/sw.js`, `src/js/app.js`, `dashboard.js`, `dashboard-auditoria.js`, `api.js`, `pwa.js`; `scripts/auditoria-local-ui.mjs`, `scripts/lint.mjs`; `package.json`; `docs/ESTADO_GENERAL.md`, `docs/PLAN_SIN_REALTIME.md`, `docs/PRUEBA_MANUAL_USUARIOS_ROLES.md`; tests de caché y de PDF.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** tests de caché actualizados a v1011; `diseno.test.js` y `plan-a-cierre.test.js` adaptados a la carga diferida y nueva firma; `contrato-pdf-subido.test.js` y `adopcion-resumen-pdf.test.js` con `await` en funciones PDF ahora asíncronas.
+- **Comprobado:** `npm run lint` OK; suite completa 2528 pass / 13 fail (los 13 preexistentes); `npm run auditar:local` 141 vistas / 5 roles / 0 avisos tras corregir CSP (`connect-src` de fuentes) y dos contrastes axe (`--ui-muted`, `.bar-chart-label`) y dar foco al gráfico desplazable.
+- **No comprobado:** prueba manual de generación y guardado de PDF en navegador real; prueba de restauración de backup en sandbox; prueba de concurrencia 409 con dos admins reales.
+- **Caché:** `gn-encuestas-v1010` → `gn-encuestas-v1011`.

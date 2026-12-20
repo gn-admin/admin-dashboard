@@ -286,7 +286,7 @@ describe('descarga del contrato', () => {
     Dashboard._contratoAcogidaDe = () => ({ id: 'ctr_acg', pdf_file_id: 'FILE_ACG', familia: 'Familia Pérez', fecha: '2026-11-01' });
     let usado = null;
     Dashboard._descargarPdfContrato = async (c, nombre) => { usado = { c, nombre }; };
-    Dashboard.descargarContratoAcogida('acg_1');
+    await Dashboard.descargarContratoAcogida('acg_1');
     assert.equal(usado.c.id, 'ctr_acg');
     assert.equal(usado.nombre, 'Luna - Familia Pérez - 2026-11-01.pdf');
   }));

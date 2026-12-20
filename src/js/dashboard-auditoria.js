@@ -100,6 +100,7 @@
         <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">Detalle</th></tr></thead>
         <tbody>${filas}</tbody>
       </table>
+      ${this._auditoriaHayMas ? `<div class="auditoria-mas"><button type="button" class="btn btn-outline-green btn-sm" data-action="_auditoriaCargarMas">Cargar más</button></div>` : ''}
     </div></div>`;
   },
 
@@ -123,14 +124,20 @@
     await this._cargarAuditoria(el);
   },
 
-  async _cargarAuditoria(el) {
+  async _cargarAuditoria(el, pagina) {
     const cont = el && typeof el.querySelector === 'function' ? el.querySelector('#auditoria-lista') : null;
     if (!cont) return;
+    const page = pagina || 1;
+    const pageSize = 50;
     this._auditoriaCargando = true;
     try {
-      const res = await API.getAuditoria();
+      const res = await API.getAuditoria(pageSize, page);
       const data = res && res.data;
-      this._auditoriaItems = Array.isArray(data) ? data : (Array.isArray(data && data.data) ? data.data : []);
+      const nuevos = Array.isArray(data) ? data : (Array.isArray(data && data.data) ? data.data : []);
+      if (page === 1) this._auditoriaItems = nuevos;
+      else this._auditoriaItems = (Array.isArray(this._auditoriaItems) ? this._auditoriaItems : []).concat(nuevos);
+      this._auditoriaPage = page;
+      this._auditoriaHayMas = nuevos.length >= pageSize;
       cont.innerHTML = this._auditoriaListaHtml();
     } catch (err) {
       const msg = (err && err.message) || 'No se pudo cargar la auditoría';
@@ -139,6 +146,12 @@
       this._auditoriaCargando = false;
       if (typeof this.injectIcons === 'function') this.injectIcons();
     }
+  },
+
+  async _auditoriaCargarMas() {
+    if (this._auditoriaCargando || !this._auditoriaHayMas) return;
+    const el = this._auditoriaPaginaEl();
+    await this._cargarAuditoria(el, (this._auditoriaPage || 1) + 1);
   },
 
   async recargarAuditoria() {
@@ -154,7 +167,18 @@
     const el = this._auditoriaPaginaEl();
     const cont = el && typeof el.querySelector === 'function' ? el.querySelector('#auditoria-lista') : null;
     if (!cont) return;
+    // Conservar foco y posición del cursor del filtro al repintar (C07).
+    const inputAntes = cont.querySelector('#auditoria-buscar');
+    const teniaFoco = (typeof document !== 'undefined' && document.activeElement === inputAntes);
+    const cursor = (inputAntes && typeof inputAntes.selectionStart === 'number') ? inputAntes.selectionStart : null;
     cont.innerHTML = this._auditoriaListaHtml();
+    const inputDespues = cont.querySelector('#auditoria-buscar');
+    if (inputDespues && teniaFoco) {
+      try { inputDespues.focus(); } catch (e) {}
+      if (cursor !== null && typeof inputDespues.setSelectionRange === 'function') {
+        try { inputDespues.setSelectionRange(cursor, cursor); } catch (e) {}
+      }
+    }
     if (typeof this.injectIcons === 'function') this.injectIcons();
   },
 

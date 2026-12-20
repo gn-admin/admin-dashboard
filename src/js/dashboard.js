@@ -17,6 +17,13 @@ const IRUN_WEB_URL = 'https://www.irun.org/es/policia-local-y-convivencia/protec
 const MILANUNCIOS_WEB_URL = 'https://www.milanuncios.com/tiendas-profesionales/grupo-nebak-128461';
 
 const Dashboard = {
+  async _asegurarModsPdf() {
+    if (typeof App === 'undefined' || typeof App._cargarScript !== 'function') return;
+    await Promise.all([
+      App._cargarScript('js/contrato-pdf.js').catch(() => {}),
+      App._cargarScript('js/pdf-export.js').catch(() => {})
+    ]);
+  },
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
   // Campos obligatorios de cada formulario (se carga desde
   // encuestas-obligatorias.js en el navegador y con require en las pruebas).
@@ -843,7 +850,8 @@ const Dashboard = {
   // arranque y en cada refresco; se corta aquí, que es el único punto de carga.
   _puedeLeerEstadosNotas() {
     const rol = this._rolActual();
-    return rol !== 'sin_acceso' && rol !== 'tesoreria';
+    // Consulta (C01) no lee estados ni notas: el backend lo deniega.
+    return rol !== 'sin_acceso' && rol !== 'tesoreria' && rol !== 'consulta';
   },
 
   // `encuestas-datos` sustituye a `surveys` + `responses`, y el backend se lo
@@ -10044,16 +10052,39 @@ const Dashboard = {
   // Cola de operaciones pendientes (offline): se reintenta al volver la red.
   // El backend hace upsert por id, asi reintentar nunca duplica filas.
   _queueOps() {
-    try { return JSON.parse(localStorage.getItem('gn_pending_ops') || '[]'); } catch { return []; }
+    try {
+      const limite = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const q = JSON.parse(localStorage.getItem('gn_pending_ops') || '[]');
+      return (Array.isArray(q) ? q : []).filter(o => !o.ts || o.ts < 1e12 || o.ts >= limite);
+    } catch { return []; }
   },
 
   _enqueueOp(op) {
     if (!op || !op.m || !this._canPersistUserData()) return;
     const uid = (typeof Auth !== 'undefined' && Auth.currentUser?.uid) || this._userUid || '';
     const q = this._queueOps();
-    q.push({ m: op.m, a: op.a || [], ts: Date.now(), uid });
-    try { localStorage.setItem('gn_pending_ops', JSON.stringify(q.slice(-200))); } catch {}
+    // TTL: descartar operaciones mas antiguas de 7 dias.
+          const limite = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const vigentes = q.filter(o => !o.ts || o.ts < 1e12 || o.ts >= limite);
+    vigentes.push({ m: op.m, a: op.a || [], ts: Date.now(), uid });
+    try { localStorage.setItem('gn_pending_ops', JSON.stringify(vigentes.slice(-200))); } catch {}
     this._renderPendingBadge();
+  },
+
+  _failedOps() {
+    try { return JSON.parse(localStorage.getItem('gn_pending_failed') || '[]'); } catch { return []; }
+  },
+
+  _saveFailedOps(list) {
+    try { localStorage.setItem('gn_pending_failed', JSON.stringify((list || []).slice(-200))); } catch {}
+  },
+
+  _isTransientError(err) {
+    const msg = String((err && err.message) || err || '').toLowerCase();
+    const status = Number(err && (err.status || err.code));
+    if (status >= 400 && status < 500) return false;
+    if (/409|conflict|validacion|validación|permiso|forbidden|unauthorized|401|403/.test(msg)) return false;
+    return true;
   },
 
   async flushPendingOps() {
@@ -10075,10 +10106,20 @@ const Dashboard = {
           if (typeof fn !== 'function') continue;
           await fn.apply(API, op.a || []);
           done++;
-        } catch (err) { rest.push(op); }
+        } catch (err) {
+          if (this._isTransientError(err)) {
+            rest.push(op);
+          } else {
+            const failed = this._failedOps();
+            failed.push(Object.assign({}, op, { error: String((err && err.message) || err), failedAt: Date.now() }));
+            this._saveFailedOps(failed);
+          }
+        }
       }
       try { localStorage.setItem('gn_pending_ops', JSON.stringify(rest)); } catch {}
       this._renderPendingBadge();
+      const fallidos = this._failedOps().length;
+      if (fallidos) this.showSnackbar(fallidos + ' operaciones pendientes con error (ver bandeja)', 'warning');
       if (done) this.showSnackbar('Sincronizadas ' + done + ' operaciones pendientes', 'success');
       return done;
     } finally {
@@ -10087,12 +10128,30 @@ const Dashboard = {
   },
 
   _renderPendingBadge() {
-    let n = 0;
-    try { n = this._queueOps().length; } catch {}
+    let n = 0, f = 0;
+    try { n = this._queueOps().length; f = this._failedOps().length; } catch {}
+    const total = n + f;
     document.querySelectorAll('.pending-sync-badge').forEach(el => {
-      el.style.display = n ? '' : 'none';
-      el.textContent = n ? n + ' pendientes' : '';
+      el.style.display = total ? '' : 'none';
+      el.textContent = total ? (n + ' pendientes' + (f ? ' · ' + f + ' con error' : '')) : '';
     });
+  },
+
+  async reintentarOpsFallidas() {
+    const failed = this._failedOps();
+    if (!failed.length) return 0;
+    this._saveFailedOps([]);
+    for (const op of failed) {
+      this._enqueueOp({ m: op.m, a: op.a });
+    }
+    this._renderPendingBadge();
+    return await this.flushPendingOps();
+  },
+
+  descartarOpsFallidas() {
+    this._saveFailedOps([]);
+    this._renderPendingBadge();
+    this.showSnackbar('Operaciones descartadas', 'info');
   },
 
   _regLog(tipo, detalle, entidad, entidadId) {
@@ -10299,12 +10358,14 @@ const Dashboard = {
     }
   },
 
-  exportSurvey(surveyId) {
+  async exportSurvey(surveyId) {
+    await this._asegurarModsPdf();
     const survey = this.surveys.find(s => s.id === surveyId);
     const rows = (this.responses[surveyId] || []).filter(r => { const e = this.getEstado(r.id, surveyId); return e !== 'descartada' && e !== 'finalizada'; });
     PdfExport.exportAllResponses(rows, survey);
   },
-  exportSingle(surveyId, id) {
+  async exportSingle(surveyId, id) {
+    await this._asegurarModsPdf();
     const row = (this.responses[surveyId] || []).find(r => r.id === id);
     const survey = this.surveys.find(s => s.id === surveyId);
     if (row) PdfExport.exportSingleResponse(row, survey, this._notasTexto(surveyId + '::' + id));
@@ -17218,6 +17279,7 @@ const Dashboard = {
   },
 
   async showContratoAcogida(id) {
+    await this._asegurarModsPdf();
     const inicial = this._byId(this.acogidas, id);
     if (!inicial) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
     const sol = this._parseSolicitud(inicial.solicitud_id);
@@ -17276,7 +17338,8 @@ const Dashboard = {
       <div class="acuerdo-preview"><div class="contrato-doc">${body}</div></div>`);
   },
 
-  descargarContratoAcogida(id) {
+  async descargarContratoAcogida(id) {
+    await this._asegurarModsPdf();
     const c = this._byId(this.acogidas, id);
     if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
     // Igual que en adopción: si el contrato tiene un PDF firmado, se descarga
@@ -20497,7 +20560,8 @@ const Dashboard = {
     };
   },
 
-  _actualizarContratoPreview() {
+  async _actualizarContratoPreview() {
+    await this._asegurarModsPdf();
     const p = this._contratoPreviewP;
     const frame = document.getElementById('contrato-doc-frame');
     if (!p || !frame) return;
@@ -20970,6 +21034,7 @@ const Dashboard = {
   },
 
   async descargarContratoBorrador(adopcionId) {
+    await this._asegurarModsPdf();
     await this._ensureListas(['animales', 'adopciones']);
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
@@ -21104,6 +21169,7 @@ const Dashboard = {
   },
 
   async descargarContrato(adopcionId) {
+    await this._asegurarModsPdf();
     await this._ensureListas(['contratos', 'animales']);
     const c = this._contratoDeAdopcion(adopcionId);
     if (!c) { this.showSnackbar('No hay contrato firmado', 'warning'); return; }
@@ -21161,6 +21227,7 @@ const Dashboard = {
   },
 
   async descargarTerminosAdopcion(adopcionId) {
+    await this._asegurarModsPdf();
     await this._ensureListas(['contratos']);
     const p = this._byId(this.adopciones, adopcionId);
     const c = this._contratoDeAdopcion(adopcionId) || {};
@@ -21220,7 +21287,8 @@ const Dashboard = {
     };
   },
 
-  descargarResumenAdopcion(id) {
+  async descargarResumenAdopcion(id) {
+    await this._asegurarModsPdf();
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
     if (p.desenlace !== 'finalizada') {

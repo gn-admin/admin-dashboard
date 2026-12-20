@@ -41,7 +41,7 @@ al abrir la pantalla por primera vez, ordenado por email:
 
 ## 1. Antes de empezar
 
-- **Backend:** v361. Comprobado: `GET ?endpoint=health` → `200`
+- **Backend:** v362. Comprobado: `GET ?endpoint=health` → `200`
   `{"status":"success","ok":true,"service":"gn-encuestas"}`.
 - **Frontend:** el front tiene que apuntar a v361. En local ya está cambiado
   (`API_URL` en `.env` y `apiUrl` en `src/js/config.js`). Arranca con

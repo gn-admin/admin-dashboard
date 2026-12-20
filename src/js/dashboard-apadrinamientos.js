@@ -357,7 +357,7 @@
         <div class="dash-grid">
           <section class="dash-panel dash-panel--wide">
             <header class="dash-panel-head"><div><h3 class="dash-panel-title">Cobros de apadrinamiento</h3><p class="dash-panel-sub">Dinero ingresado por mes · últimos 12 meses</p></div><span class="dash-panel-total">${this._esc(this._eur(totalSerie))}<small>12 meses</small></span></header>
-            <div class="apadrinamiento-chart-wrap">${this._apdChart(serie)}</div>
+            <div class="apadrinamiento-chart-wrap" tabindex="0" role="region" aria-label="Gráfico de cobros de apadrinamiento">${this._apdChart(serie)}</div>
           </section>
           <section class="dash-panel">
             <header class="dash-panel-head"><div><h3 class="dash-panel-title">Cuotas de este mes</h3><p class="dash-panel-sub">${this._esc(this._apdMesLabel(mes))} · pendientes de cobro</p></div><a class="dash-panel-link" href="#apadrinamientos-pagos">Ver pagos ${Icons.chevronRight}</a></header>

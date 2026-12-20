@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v1007';
+const CACHE_NAME = 'gn-encuestas-v1011';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -33,14 +33,11 @@ const STATIC_ASSETS = [
   './js/dashboard-papelera.js',
   './js/dashboard-usuarios.js',
   './js/dashboard-auditoria.js',
-  './js/web.js',
   './js/ficha-config.js',
   './js/publico-embed.js',
   './js/publico-compartir.js',
   './js/publico.js',
   './js/carnet-generator.js',
-  './js/pdf-export.js',
-  './js/contrato-pdf.js',
   './js/contrato-paginar.js',
   './js/vendor/pdf-lib.min.js',
   './js/app.js',

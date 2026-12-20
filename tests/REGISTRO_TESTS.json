@@ -1,6 +1,14 @@
 {
   "_nota": "Registro de que test se ejecuta segun el archivo cambiado. Se usa con scripts/tests-de-cambios.mjs. Revisar si un test accede al archivo por otra via.",
   "porArchivo": {
+    "package.json": {
+      "tests": [],
+      "manual": "Dependencias o scripts: revisar a mano (lint, tests)."
+    },
+    "package-lock.json": {
+      "tests": [],
+      "nota": "Lockfile de dependencias."
+    },
     "scripts/auditoria-local-ui.mjs": {
       "tests": [],
       "visual": [

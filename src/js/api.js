@@ -338,7 +338,7 @@ const API = {
   async guardarUsuarioRol(data) { return this._post('usuario-rol-guardar', data || {}); },
   async eliminarUsuarioRol(email) { return this._post('usuario-rol-eliminar', { email: String(email || '') }); },
   // Visor de auditoría (solo admin): últimas entradas de la hoja Auditoria.
-  async getAuditoria(limit) { return this._get('auditoria', limit ? { limit: String(limit) } : {}, { timeoutMs: 30000, intentos: 1 }); },
+  async getAuditoria(limit, page) { return this._get('auditoria', Object.assign({ limit: String(limit || 200) }, page ? { page: String(page) } : {}), { timeoutMs: 30000, intentos: 1 }); },
   // Papelera de reciclaje (solo admin): lista de eliminados y restauración.
   async getPapelera() { return this._get('papelera', {}, { timeoutMs: 30000 }); },
   async restaurarPapelera(hoja, id) { return this._post('restaurar', { hoja: String(hoja || ''), id: String(id || '') }); },

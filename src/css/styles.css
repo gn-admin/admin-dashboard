@@ -7027,7 +7027,7 @@ html[data-theme="dark"] .firma-pad-lienzo {
 
 .bar-chart-label {
   font-size: var(--text-xs);
-  color: var(--gray-400);
+  color: var(--gray-500);
   margin-top: 4px;
   text-align: center;
   white-space: nowrap;
@@ -12911,7 +12911,7 @@ html[data-theme="dark"] .html-editor-estado[data-estado="error"] { color: #fca5a
   --ui-border: #e4eae6;
   --ui-border-soft: #edf2ef;
   --ui-ink: #101828;
-  --ui-muted: #667085;
+  --ui-muted: #5a6678;
   --ui-radius: 18px;
   --ui-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 28px -24px rgba(16, 24, 40, 0.35);
   --ui-shadow-hover: 0 18px 40px -26px rgba(16, 24, 40, 0.32);
@@ -14108,7 +14108,7 @@ html[data-theme="dark"] .modal-box:not(.modal-box--full)::before { background: #
   --ui-border: #e6e9ee;
   --ui-border-soft: #eef1f4;
   --ui-ink: #0f172a;
-  --ui-muted: #667085;
+  --ui-muted: #5a6678;
   --ui-radius: 14px;
   --ui-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
   --ui-shadow-hover: 0 12px 28px -22px rgba(16, 24, 40, 0.42);
@@ -14680,7 +14680,7 @@ body::before { display: none; }
 .screen-sub {
   margin-top: 5px;
   font-size: 12.5px;
-  color: var(--ui-muted);
+  color: var(--gray-600);
 }
 .screen-summary {
   gap: 8px;

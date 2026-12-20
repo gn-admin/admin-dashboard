@@ -12,6 +12,7 @@
  * No usa `PROD_URL` ni datos reales: todo se queda en el origen local propio.
  */
 import { chromium } from 'playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -382,6 +383,15 @@ async function auditarRutas(browser, base, rutas) {
         errores.length = 0;
         externas.length = 0;
         await esperarRuta(pagina, ruta);
+        let axeIds = [];
+        try {
+          const axe = await new AxeBuilder({ page: pagina })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+            .analyze();
+          axeIds = (axe.violations || [])
+            .filter((v) => v.impact === 'critical' || v.impact === 'serious')
+            .map((v) => v.id + (v.nodes && v.nodes[0] && v.nodes[0].target ? ' ' + v.nodes[0].target.join(' ') : ''));
+        } catch (eAxe) { /* axe no disponible */ }
         const m = await pagina.evaluate(medir, { minToque: MIN_TOQUE, minTexto: MIN_TEXTO }).catch(() => null);
         const detalle = [];
         if (!m) detalle.push('sin contenido');
@@ -390,6 +400,7 @@ async function auditarRutas(browser, base, rutas) {
         if (m && m.controles.length) detalle.push('controles <' + MIN_TOQUE + 'px: ' + m.controles.slice(0, 3).map((x) => x.s + ' ' + x.w + '×' + x.h).join(', '));
         if (errores.length) detalle.push('consola: ' + errores.slice(0, 2).join(' | '));
         if (externas.length) detalle.push('peticiones externas: ' + externas.slice(0, 2).join(' | '));
+        if (axeIds.length) detalle.push('axe: ' + axeIds.slice(0, 3).join(', '));
         detalle.length ? fallo(`${ancho.nombre} ${ruta} · ${detalle.join('; ')}`) : ok(`${ancho.nombre} ${ruta}`);
       }
     } finally {

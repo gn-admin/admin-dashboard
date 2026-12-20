@@ -101,7 +101,7 @@ describe('Resumen PDF de adopción finalizada', () => {
     assert.match(d.html, /Descargar Resumen/);
   });
 
-  it('solo descarga el resumen si el caso está finalizado', () => {
+  it('solo descarga el resumen si el caso está finalizado', async () => {
     const d = Object.create(Dashboard);
     d.adopciones = [{ id: 'a1', desenlace: 'devuelto' }];
     const avisos = [];
@@ -109,7 +109,7 @@ describe('Resumen PDF de adopción finalizada', () => {
     const prev = global.PdfExport;
     let llamado = 0;
     global.PdfExport = { exportResumenAdopcion: () => { llamado++; } };
-    d.descargarResumenAdopcion('a1');
+    await d.descargarResumenAdopcion('a1');
     assert.equal(llamado, 0);
     assert.match(avisos[0], /finalizada/);
     global.PdfExport = prev;
