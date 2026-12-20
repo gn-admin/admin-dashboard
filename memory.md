@@ -4,6 +4,15 @@
 > Última actualización: 2026-12-19. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-20 — Parte II · Fase 1: bus de eventos en Firebase Realtime Database (DESPLEGADO en producción)
+
+- **Medición previa (Fase 0):** panel de Apps Script 63.227 ejecuciones en 7 días (~9.030/día), 0,19 % errores; `sync` en producción mediana ≈1,9 s (12 muestras); un panel abierto en reposo hace 2 `doGet`/min. Cuota de propiedades (~54 % estimado) cerca del umbral del plan; decisión: RTDB con fan-out por uid.
+- **Backend (local, no versionado):** nuevo `apps-script/Realtime.gs` con esquema `/events/{uid}/{dominio}` (`id`, `v`, `ts`, `accion`, `actor_uid`, sin PII), fan-out por uid activo según `_canReadEndpoint`, registro `email -> uid` con caché de 6 h en `_authConRol_` (`Acceso.gs`), cola `RTDB_OUTBOX` (máx. 100, dedupe, caduca 1 h, 5 intentos), trigger `reintentarEventosRealtime` cada 5 min (instalar/desinstalar) y enganche en `handlePost` con aviso sin romper el guardado. Si faltan `RTDB_URL`/`RTDB_SECRET`, queda apagado.
+- **Reglas:** `docs/RTDB_REGLAS.json` (nadie lee salvo su `auth.uid`, nadie escribe desde cliente).
+- **Pruebas:** `tests/realtime-fase1.test.js` (16 pruebas con `UrlFetchApp` simulado y reglas); `npm run lint` OK; pruebas relacionadas 104/104.
+- **Despliegue (2026-12-20, desde el navegador en la consola de Firebase y Apps Script):** RTDB creada en Bélgica (`europe-west1`, plan Spark): `https://grupo-nebak-default-rtdb.europe-west1.firebasedatabase.app`; reglas de `docs/RTDB_REGLAS.json` publicadas; propiedades `RTDB_URL` y `RTDB_SECRET` creadas en Propiedades del script (sin secreto en el repo); backend subido con la API de Apps Script y publicado como **v369** activo (13 módulos, incluido `Realtime.gs`); trigger `reintentarEventosRealtime` cada 5 minutos instalado y visible en Activadores (13 en total). El bootstrap temporal `ZZBootstrap` se ejecutó y se retiró del proyecto remoto.
+- **Verificado:** `GET /events/test.json` sin credenciales → 401 y con secreto → 200 (`null`); `health` de producción OK; `smoke-backend-roles.mjs` completo en verde contra v369 (login, perfil, roles, usuarios, inicio); el login dejó registrado el uid de administración para el fan-out. No se tocaron datos reales ni se hizo ninguna escritura de prueba en Sheets. Pendiente: Fase 2 (suscripción del frontend).
+
 ## 2026-12-19 — Subida a main, despliegue y verificación en producción (v992)
 
 - **Subido a `main`:** commits `21bc165` (Milanuncios, prensa y buscador con fechas), `5afb7c9` (la prueba de UI de Milanuncios ya no lee el backend local en CI) y `5d6075f` (contraste AA en pestañas y modal de «Generar datos» en tema oscuro). Workflows **Deploy a GitHub Pages** y **Auditoría local UI/UX** en verde.

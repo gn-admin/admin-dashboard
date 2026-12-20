@@ -189,5 +189,6 @@ scripts/*
 # KPIs clicables en los hubs.
 !tests/kpis-hubs-clickables.test.js
 # Reglas y registro de que test se ejecuta segun el archivo cambiado.
+!tests/realtime-fase1.test.js
 !tests/REGLAS_TESTS.md
 !tests/REGISTRO_TESTS.json
