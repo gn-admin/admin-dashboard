@@ -66,7 +66,14 @@ const CONFIG = {
     projectId: '${env('FIREBASE_PROJECT_ID')}',
     storageBucket: '${env('FIREBASE_STORAGE_BUCKET')}',
     messagingSenderId: '${env('FIREBASE_MESSAGING_SENDER_ID')}',
-    appId: '${env('FIREBASE_APP_ID')}'
+    appId: '${env('FIREBASE_APP_ID')}',
+    // URL de Realtime Database (pública; el secreto solo vive en el backend).
+    databaseURL: '${env('FIREBASE_DATABASE_URL')}'
+  },
+
+  // Tiempo real (Parte II): interruptor para apagar RTDB sin desplegar código.
+  realtime: {
+    habilitado: ${env('REALTIME_ENABLED', 'true') !== 'false'}
   },
 
   app: {

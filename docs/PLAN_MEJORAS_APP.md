@@ -145,14 +145,14 @@ Lo que ya existe y lo que pesa hoy:
 
 ## Fase 2 — Suscripción en el frontend (coste medio)
 
-- [ ] Cargar el SDK de Firebase Database **solo tras login** y con carga diferida (no en `index.html` ni en el precache del SW si no se usa; ver Parte I, C05).
-- [ ] Suscribirse a `/events` (o al nodo permitido por el rol) al iniciar sesión; cancelar la suscripción al cerrar sesión y al cambiar de usuario (`Auth._syncUserStorage`/logout).
-- [ ] Al recibir un evento, ignorar eventos del propio usuario (`_marcarGuardadoPropio`/`actor_uid`) y reutilizar la invalidación del Plan A (`_refrescarListaVisible`/`_cambiosPendientes`) para refrescar solo el dominio afectado si la pantalla visible lo muestra. Los eventos de otros dominios solo marcan la caché como sucia; no recargan todo.
-- [ ] No pisar formularios abiertos: si hay un modal o formulario sucio, encolar el refresco hasta que se cierre (misma regla que `_refrescarListaVisible`).
-- [ ] **Offline y reconexión:** si RTDB se desconecta, mostrar un estado discreto «sin conexión / actualizando por sondeo» y mantener el poll como red de seguridad. Al reconectar, pedir un snapshot o fiarse del `sync` periódico; evitar tormenta de refrescos con debounce por dominio.
-- [ ] **Multi-pestaña:** una sola suscripción por pestaña; reutilizar el evento `storage` ya existente para invalidar las demás. Al ocultar la pestaña no hace falta cerrar la conexión, pero sí pausar repintados.
-- [ ] **Feature flag:** `CONFIG.realtime` (o ajuste local/remoto) para activar/desactivar RTDB sin desplegar; si falla el SDK o la conexión, seguir funcionando exactamente como hoy (poll).
-- [ ] Pruebas: con el emulador de Firebase o un doble del SDK, probar evento propio ignorado, evento ajeno refresca solo su dominio, modal abierto no pisa datos, logout cancela la suscripción, caída de RTDB no rompe la app.
+- [x] Cargar el SDK de Firebase Database **solo tras login** y con carga diferida (no en `index.html` ni en el precache del SW si no se usa; ver Parte I, C05).
+- [x] Suscribirse a `/events` (o al nodo permitido por el rol) al iniciar sesión; cancelar la suscripción al cerrar sesión y al cambiar de usuario (`Auth._syncUserStorage`/logout).
+- [x] Al recibir un evento, ignorar eventos del propio usuario (`_marcarGuardadoPropio`/`actor_uid`) y reutilizar la invalidación del Plan A (`_refrescarListaVisible`/`_cambiosPendientes`) para refrescar solo el dominio afectado si la pantalla visible lo muestra. Los eventos de otros dominios solo marcan la caché como sucia; no recargan todo.
+- [x] No pisar formularios abiertos: si hay un modal o formulario sucio, encolar el refresco hasta que se cierre (misma regla que `_refrescarListaVisible`).
+- [x] **Offline y reconexión:** si RTDB se desconecta, mostrar un estado discreto «sin conexión / actualizando por sondeo» y mantener el poll como red de seguridad. Al reconectar, pedir un snapshot o fiarse del `sync` periódico; evitar tormenta de refrescos con debounce por dominio.
+- [x] **Multi-pestaña:** una sola suscripción por pestaña; reutilizar el evento `storage` ya existente para invalidar las demás. Al ocultar la pestaña no hace falta cerrar la conexión, pero sí pausar repintados.
+- [x] **Feature flag:** `CONFIG.realtime` (o ajuste local/remoto) para activar/desactivar RTDB sin desplegar; si falla el SDK o la conexión, seguir funcionando exactamente como hoy (poll).
+- [x] Pruebas: con el emulador de Firebase o un doble del SDK, probar evento propio ignorado, evento ajeno refresca solo su dominio, modal abierto no pisa datos, logout cancela la suscripción, caída de RTDB no rompe la app.
 
 ## Fase 3 — Reducción del poll (coste bajo-medio)
 

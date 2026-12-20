@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-19. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-20 — Parte II · Fase 2: suscripción del frontend a RTDB (local, sin desplegar)
+
+- **Frontend:** nuevo `src/js/realtime.js`. Tras el login carga de forma diferida `firebase-database-compat.js` (no está en `index.html`), escucha `/events/{uid}`, siembra la primera lectura, ignora avisos propios (`actor_uid` y `_versionPropia`), agrupa por dominio (debounce 400 ms) y llama a `Dashboard._realtimeAplicar`.
+- **Refresco:** `_realtimeAplicar` reutiliza `_refrescarListaVisible` solo con los dominios visibles; con pestaña oculta guarda pendientes y los aplica al volver; con dominios de otra pantalla marca `_loaded[k] = false` sin repintar; con modal/formulario abierto no confirma la versión y el sondeo reintenta. Al aplicar confirma `_syncVersions` y limpia pendientes. `Realtime.detener()` en `resetUserState` corta la suscripción al salir o cambiar de cuenta.
+- **Offline y flag:** `.info/connected` muestra el aviso discreto `.realtime-offline-banner` («Sin conexión en tiempo real. Actualizando por sondeo.») solo si se cae tras conectar; el sondeo sigue igual. Interruptor `CONFIG.realtime.habilitado` (`REALTIME_ENABLED`, por defecto `true`) y `CONFIG.firebase.databaseURL` (`FIREBASE_DATABASE_URL`, URL pública; secreto solo en backend). Si falta o falla el SDK, no suscribe y la app sigue como antes.
+- **Config y caché:** `scripts/gen-config.js` genera `databaseURL` y `realtime`; `deploy.yml` inyecta `FIREBASE_DATABASE_URL` (con la URL pública de producción como respaldo) y `REALTIME_ENABLED`; CSP `connect-src` admite `https://*.firebasedatabase.app` y `wss://*.firebasedatabase.app`; `src/sw.js` sube a `gn-encuestas-v1024` y precachea `js/realtime.js`; CSS del aviso en `styles.css`.
+- **Pruebas:** `tests/realtime-fase2.test.js` (27); 7 tests de caché a v1024; dirigidos 324/324 en local; lint OK; `auditar:local` 138 vistas / 6 roles / 0 avisos (sin peticiones externas). Sin desplegar ni tocar datos reales. Pendiente: Fase 3 (reducir sondeo) y Fase 4 (monitorización).
+
 ## 2026-12-20 — Parte II · Fase 1: bus de eventos en Firebase Realtime Database (DESPLEGADO en producción)
 
 - **Medición previa (Fase 0):** panel de Apps Script 63.227 ejecuciones en 7 días (~9.030/día), 0,19 % errores; `sync` en producción mediana ≈1,9 s (12 muestras); un panel abierto en reposo hace 2 `doGet`/min. Cuota de propiedades (~54 % estimado) cerca del umbral del plan; decisión: RTDB con fan-out por uid.

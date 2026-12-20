@@ -154,6 +154,10 @@ const Dashboard = {
     // `sync` solo compara una versión y recarga la lista de la página visible.
     this._initSync();
     this._iniciarFrescura();
+    // Tiempo real (RTDB): el SDK de Database se carga aquí, ya con sesión.
+    if (typeof Realtime !== 'undefined' && Realtime && typeof Realtime.iniciar === 'function') {
+      try { Realtime.iniciar(this._userUid || ''); } catch (e) { /* el poll sigue */ }
+    }
   },
 
   _puedeCargarListaKey(key) {
@@ -1345,6 +1349,11 @@ const Dashboard = {
     this._busyOps = new Set();
     this._modalLocks = 0;
     this._refreshing = false;
+    // Tiempo real (RTDB): al salir o cambiar de cuenta se corta la suscripción.
+    if (typeof Realtime !== 'undefined' && Realtime && typeof Realtime.detener === 'function') {
+      try { Realtime.detener(); } catch (e) { /* sin SDK */ }
+    }
+    this._realtimePendientes = {};
     // El sync se rearma al entrar; se siembra de nuevo para la cuenta actual.
     this._syncVersion = null;
     this._syncVersions = null;
@@ -14035,8 +14044,11 @@ const Dashboard = {
         window.addEventListener(evt, actividad, { passive: true });
       });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') this._syncAhora();
-        else this._pararSync();
+        if (document.visibilityState === 'visible') {
+          // Avisos de RTDB llegados con la pestaña oculta: se aplican al volver.
+          this._flushRealtimePendientes();
+          this._syncAhora();
+        } else this._pararSync();
       });
       window.addEventListener('focus', () => this._syncAhora());
       window.addEventListener('online', () => this._syncAhora());
@@ -14169,6 +14181,78 @@ const Dashboard = {
       this._syncInFlight = false;
       this._programarSync(fallo ? 60000 : undefined);
     }
+  },
+
+  // ==================== TIEMPO REAL (RTDB, FASE 2) ====================
+  // Recibe avisos de `Realtime` ({dominio, v}). Reglas:
+  // - Pestaña oculta: se guardan y no se repinta (se aplican al volver).
+  // - Dominio que no muestra la pantalla visible: solo marca la caché como
+  //   sucia (la lista se recargará al entrar); no repinta nada.
+  // - Dominio visible: reutiliza `_refrescarListaVisible` (respeta formularios
+  //   y modales abiertos; si no puede, el aviso queda pendiente para el poll).
+  // - Avisos del propio usuario: se confirman sin repintar.
+  async _realtimeAplicar(eventos) {
+    const lista = Array.isArray(eventos) ? eventos.filter(e => e && e.dominio) : [];
+    if (!lista.length) return true;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      const pend = this._realtimePendientes || (this._realtimePendientes = {});
+      lista.forEach(e => {
+        if (e.v !== undefined && e.v !== null) pend[e.dominio] = String(e.v);
+      });
+      return true;
+    }
+    const page = (typeof App !== 'undefined' && App.currentPage) || '';
+    const vista = this._vistaRefresco(page);
+    if (!vista) return true;
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina(page)) return true;
+    const dominiosVista = vista.versions || [];
+    const relevantes = lista.filter(e => dominiosVista.indexOf(e.dominio) !== -1);
+    const otros = lista.filter(e => dominiosVista.indexOf(e.dominio) === -1);
+    if (otros.length) this._marcarCacheSuciaRealtime(otros);
+    if (!relevantes.length) return true;
+    const ajenos = relevantes.filter(e => !this._versionPropia(e.dominio, e.v));
+    if (!ajenos.length) {
+      // Solo avisos de este usuario: se confirman para que el poll no repita.
+      this._confirmarVersionesRealtime(relevantes);
+      return true;
+    }
+    const dominios = ajenos.map(e => e.dominio);
+    const ok = await this._refrescarListaVisible(dominios);
+    if (ok) {
+      this._confirmarVersionesRealtime(ajenos);
+      this._cambiosPendientes = {};
+      this._bannerSync(false);
+      this._olvidarVersionesPropias(dominios);
+      this._marcarSyncRapido();
+    }
+    return ok;
+  },
+
+  _confirmarVersionesRealtime(eventos) {
+    const versiones = this._syncVersions || (this._syncVersions = {});
+    (eventos || []).forEach(e => {
+      if (e && e.dominio && e.v !== undefined && e.v !== null) versiones[e.dominio] = String(e.v);
+    });
+    this._sembrarDominiosVistos(versiones);
+  },
+
+  // Dominios que no muestra la pantalla visible: la lista en memoria se marca
+  // como no cargada para que se vuelva a pedir al entrar en su pantalla.
+  _marcarCacheSuciaRealtime(eventos) {
+    const dominios = (eventos || []).map(e => e && e.dominio).filter(Boolean);
+    if (!dominios.length) return;
+    const mapa = this._DOMINIO_DE_LISTA || {};
+    Object.keys(mapa).forEach(k => {
+      if (dominios.indexOf(mapa[k]) !== -1 && this._loaded && this._loaded[k]) this._loaded[k] = false;
+    });
+  },
+
+  async _flushRealtimePendientes() {
+    const pend = this._realtimePendientes;
+    if (!pend || !Object.keys(pend).length) return;
+    this._realtimePendientes = {};
+    const eventos = Object.keys(pend).map(d => ({ dominio: d, v: pend[d] }));
+    await this._realtimeAplicar(eventos);
   },
 
   // Lista en memoria -> dominio de `sync`. Es la base para saber si los datos

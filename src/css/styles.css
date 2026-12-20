@@ -2947,6 +2947,9 @@ body.modal-open .toast-error {
    ambos puedan verse a la vez sin taparse. */
 .sync-version-warning { bottom: calc(148px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-toast); }
 .sync-version-warning .sync-live-dot { background: var(--warning); }
+/* Sin conexión en tiempo real (RTDB): encima de los otros avisos; el sondeo sigue. */
+.realtime-offline-banner { bottom: calc(212px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-toast); }
+.realtime-offline-banner .sync-live-dot { background: var(--warning); }
 .sync-live-text { min-width: 0; }
 .sync-live-dot {
   flex: none;
