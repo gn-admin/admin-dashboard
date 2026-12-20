@@ -20,4 +20,5 @@
 - `npm test` → 2563 tests: 2557 pass, 6 skip, 0 fail.
 - `npm run auditar:local` con los 6 roles (superadmin, admin, coordinador, voluntario, tesoreria, consulta): 46 rutas × 3 anchos = 138 vistas, 0 avisos, sin errores de consola, desbordes ni peticiones externas.
 - Backend desplegado en Apps Script: versión **368** activa con el mismo deployment ID; `health`, `user-profile`, `roles-permisos`, `usuarios-roles` e `inicio` verificados en producción.
-- Frontend: se publica con el push de cierre a `main` (CI de GitHub Pages); el run y la caché servida se anotan en `memory.md`.
+- Frontend desplegado: commit `7a71735` en `main`; runs `50656251731` (Deploy a GitHub Pages) y `50656251739` (Auditoría local UI/UX) en success. GitHub Pages sirve `gn-encuestas-v1023`.
+- Verificación en producción: `npm run auditar:ui` contra `https://gn-admin.github.io/admin-dashboard/` → 61 comprobaciones OK, 0 fallos (roles admin/consulta y 16 rutas × escritorio/tablet/móvil con contraste claro/oscuro).
