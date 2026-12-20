@@ -182,6 +182,12 @@ scripts/*
 !tests/web-cargando.test.js
 # Web Contenido: menú principal, dashboard, Publicaciones y Consultas web.
 !tests/web-contenido.test.js
+# Fase 5 del Plan A: usuarios/roles UI, hash de fotos, etiquetas Groq, cola offline y dry-run de backup.
+!tests/fase5-plan-a.test.js
+# Cierre del Plan A: visor de auditoría y archivo de casos cerrados.
+!tests/plan-a-cierre.test.js
+# KPIs clicables en los hubs.
+!tests/kpis-hubs-clickables.test.js
 # Reglas y registro de que test se ejecuta segun el archivo cambiado.
 !tests/REGLAS_TESTS.md
 !tests/REGISTRO_TESTS.json

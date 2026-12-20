@@ -24,6 +24,10 @@ No se ejecuta `npm test` completo en cada push. Un push solo ejecuta los tests q
 
 ## Registro de cambios ya comprobados
 
+- **2026-12-20 · KPIs clicables en los hubs (Acogidas, Adopciones, Apadrinamientos) y limpieza de estilos de tarjetas.** Test nuevo `kpis-hubs-clickables.test.js` (3 pruebas). Actualizados los 7 tests de caché a `gn-encuestas-v1007`. Nota en `docs/cambios/2026-12-20-kpis-clickables-hubs.md`.
+
+- **2026-12-20 · Fase 5 del Plan A (usuarios/roles UI, hash de fotos, etiquetas Groq, cola offline y dry-run de backup).** Tests: `fase5-plan-a.test.js` (51 pruebas: interfaz, backend local con `vm`, stubs y fixtures, despacho real de los endpoints de usuarios con admin/no admin, 500 explicado si falta Acceso.gs, 404 con backend antiguo, sin datos reales ni llamadas externas); tests de caché actualizados a `gn-encuestas-v1005` (`backups-panel`, `milanuncios-ui`, `papelera`, `push-panel`, `recordatorios-pagina`). Dirigidos: **94/94**; `npm test`: **536/536** (0 omitidas con backend local); `tests-de-cambios --estricto`: **231/231**. Backend v360 en despliegue nuevo (activo v357) y pantallas sin probar en navegador.
+
 - **2026-12-20 · Papelera de reciclaje (`#papelera`).** Pantalla solo admin (listado de eliminados y restauración con confirmación). Test nuevo `papelera.test.js` (7 de interfaz y 3 de backend local que se omiten sin `apps-script/`); tests de caché actualizados a `gn-encuestas-v1003`. Dirigidos: **44/44**; `npm test`: **486/486**. Backend desplegado (v357) comprobado con `health` y `papelera` con token falso (401). No hecho: prueba con sesión admin real ni ejecución en Actions.
 
 - **2026-12-19 · Reglas de tests.** Este documento, `tests/REGISTRO_TESTS.json`, `scripts/tests-de-cambios.mjs` y la nota de cambio. No necesita test automático: `node scripts/tests-de-cambios.mjs` devuelve que no aplica ningún test y `--estricto` pasa con la nota en `docs/cambios/`. No se volvió a ejecutar `npm test` completo.

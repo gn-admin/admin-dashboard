@@ -128,7 +128,7 @@ const App = {
     if (p === 'dashboard' || p === 'animales') return p;
     if (p.indexOf('encuestas') === 0) return 'encuestas';
     if (GRUPOS_MAS.some(g => p.startsWith(g))) return 'mas';
-    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'push', 'actividad', 'otras-funciones', 'herramientas', 'recordatorios', 'irun', 'milanuncios', 'backups', 'papelera'];
+    const mas = ['blacklist', 'reportes', 'redes', 'donaciones', 'almacen', 'push', 'actividad', 'otras-funciones', 'herramientas', 'recordatorios', 'irun', 'milanuncios', 'backups', 'papelera', 'usuarios', 'auditoria'];
     return mas.includes(p) ? 'mas' : '';
   },
 
@@ -208,7 +208,7 @@ const App = {
         const s = String(p || '');
         if (s.startsWith('apadrinamientos') || s.startsWith('socios')) return 'otras-funciones';
         if (['blacklist', 'reportes', 'actividad', 'donaciones', 'almacen', 'otras-funciones'].includes(s)) return 'otras-funciones';
-        if (['herramientas', 'push', 'irun', 'milanuncios', 'backups', 'papelera', 'recordatorios'].includes(s)) return 'herramientas';
+        if (['herramientas', 'usuarios', 'auditoria', 'push', 'irun', 'milanuncios', 'backups', 'papelera', 'recordatorios'].includes(s)) return 'herramientas';
         return GRUPOS_MAS.find(g => s.startsWith(g)) || s;
       };
       const masPage = masParent(page);
@@ -262,6 +262,8 @@ const App = {
         milanuncios: 'Informe Milanuncios',
         backups: 'Copias de seguridad',
         papelera: 'Papelera de reciclaje',
+        usuarios: 'Usuarios y roles',
+        auditoria: 'Visor de auditoría',
         recordatorios: 'Recordatorios',
         web: 'Web Contenido',
         'web-publicaciones': 'Publicaciones',

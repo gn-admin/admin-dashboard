@@ -329,30 +329,30 @@
           ]
         })}
         <div class="dash-kpis">
-          <div class="dash-kpi dash-kpi--static">
+          <a class="dash-kpi" href="#apadrinamientos-historico">
             <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.paw}</span><span class="dash-delta flat">${finalizados.length} ${finalizados.length === 1 ? 'cerrado' : 'cerrados'}</span></span>
             <span class="dash-kpi-value">${activos.length}</span>
             <span class="dash-kpi-label">Apadrinamientos activos</span>
             <span class="dash-kpi-foot">${this._esc(this._eur(aporteMensual))} al mes comprometidos</span>
-          </div>
-          <div class="dash-kpi dash-kpi--static">
+          </a>
+          <a class="dash-kpi" href="#apadrinamientos-pagos">
             <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.trendingUp}</span><span class="dash-delta ${cobMes.cur >= cobMes.prev ? 'up' : 'down'}">vs anterior</span></span>
             <span class="dash-kpi-value">${this._esc(this._eur(cobMes.cur))}</span>
             <span class="dash-kpi-label">Cobrado este mes</span>
             <span class="dash-kpi-foot">${pagos.length} ${pagos.length === 1 ? 'pago' : 'pagos'} · ${this._esc(this._eur(cobMes.prev))} el mes anterior</span>
-          </div>
-          <div class="dash-kpi dash-kpi--static">
+          </a>
+          <a class="dash-kpi" href="#apadrinamientos-pagos">
             <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.clock}</span><span class="dash-delta ${vencidas.length ? 'down' : 'flat'}">${vencidas.length} vencidas</span></span>
             <span class="dash-kpi-value">${this._esc(this._eur(pendienteMes))}</span>
             <span class="dash-kpi-label">Pendiente este mes</span>
             <span class="dash-kpi-foot">${pendientesMes.length} de ${cuotasMes.length} ${cuotasMes.length === 1 ? 'cuota' : 'cuotas'}</span>
-          </div>
-          <div class="dash-kpi dash-kpi--static">
+          </a>
+          <a class="dash-kpi" href="#apadrinamientos-historico">
             <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.heart}</span><span class="dash-delta flat">histórico</span></span>
             <span class="dash-kpi-value">${historico.length}</span>
             <span class="dash-kpi-label">Animales apadrinados</span>
             <span class="dash-kpi-foot">${this._esc(this._eur(totalSerie))} cobrados en 12 meses</span>
-          </div>
+          </a>
         </div>
         <div class="dash-grid">
           <section class="dash-panel dash-panel--wide">

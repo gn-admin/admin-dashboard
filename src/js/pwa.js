@@ -118,12 +118,12 @@ const Pwa = {
         ];
     body.innerHTML = `
       <div class="pwa-guide">
-        <p class="pwa-guide-lead">Instala Grupo Nebak para abrirla a pantalla completa, con su icono y acceso directo, sin pasar por el navegador.</p>
+        <p class="pwa-guide-lead">Instala la app para abrirla a pantalla completa, con su icono en la pantalla de inicio y sin barra del navegador.</p>
         <div class="pwa-guide-brand">
           <img src="assets/icons/icon-192.png" alt="" class="pwa-guide-logo">
           <div>
             <div class="pwa-guide-name">Grupo Nebak</div>
-            <div class="pwa-guide-meta">Grupo Nebak</div>
+            <div class="pwa-guide-meta">Panel de administración</div>
           </div>
         </div>
         ${this.deferred ? '<button type="button" class="btn btn-primary btn-full" id="pwa-guide-install">Instalar ahora</button>' : ''}

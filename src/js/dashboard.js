@@ -529,6 +529,8 @@ const Dashboard = {
       milanuncios: () => this.renderMilanuncios(el),
       backups: () => this.renderBackups(el),
       papelera: () => this.renderPapelera(el),
+      usuarios: () => this.renderUsuarios(el),
+      auditoria: () => this.renderAuditoria(el),
       recordatorios: () => this.renderRecordatorios(el),
     };
     el.innerHTML = this._pageSkeleton(page);
@@ -862,8 +864,8 @@ const Dashboard = {
     // Las consultas web son correos de la campaña: solo administración y
     // coordinación pueden leerlas, aunque el resto sí acceda a Web Contenido.
     if (p === 'web-consultas') return allow.indexOf('web') !== -1 && this._puedeVerConsultasWeb();
-    // Papelera de reciclaje y Copias de seguridad: fuera de las listas de rol,
-    // así que solo administración (allow === '*') puede abrirlas.
+    // Papelera, Copias de seguridad y Usuarios y roles: fuera de las listas de
+    // rol, así que solo administración (allow === '*') puede abrirlas.
     if (allow.indexOf(p) !== -1) return true;
     // Los subitems heredan el permiso de su area: quien puede entrar en
     // Adopciones/Acogidas/Encuestas puede abrir sus listados filtrados.
@@ -4483,12 +4485,12 @@ const Dashboard = {
             </div>
           </header>
           <div class="dash-money">
-            ${showSocios ? `<a class="dash-money-row" href="#socios" style="text-decoration:none;color:inherit"><span class="dash-money-label">Socios activos</span><span class="dash-money-value">${this._dashVal(listoSocios, sociosActivos)}</span></a>
-            <a class="dash-money-row" href="#socios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes de socio</span><span class="dash-money-value ${sociosSolicitudes ? 'dash-money-value--neg' : ''}">${this._dashVal(listoSocios, sociosSolicitudes)}</span></a>
+            ${showSocios ? `<a class="dash-money-row" href="#socios"><span class="dash-money-label">Socios activos</span><span class="dash-money-value">${this._dashVal(listoSocios, sociosActivos)}</span></a>
+            <a class="dash-money-row" href="#socios-solicitudes"><span class="dash-money-label">Solicitudes de socio</span><span class="dash-money-value ${sociosSolicitudes ? 'dash-money-value--neg' : ''}">${this._dashVal(listoSocios, sociosSolicitudes)}</span></a>
             <div class="dash-money-row"><span class="dash-money-label">Cuotas pendientes</span><span class="dash-money-value ${cuotasPend ? 'dash-money-value--neg' : 'dash-money-value--pos'}">${this._dashVal(listoSocios, cuotasPend)}</span></div>` : ''}
-            ${showVoluntarios ? `<a class="dash-money-row" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><span class="dash-money-label">Solicitudes voluntariado</span><span class="dash-money-value ${volsSolicitudesPend ? 'dash-money-value--neg' : ''}">${encuestasCargando ? '—' : volsSolicitudesPend}</span></a>
-            <a class="dash-money-row" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios en formación</span><span class="dash-money-value">${this._dashVal(listoVoluntarios, volsFormacion)}</span></a>
-            <a class="dash-money-row" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><span class="dash-money-label">Voluntarios activos</span><span class="dash-money-value dash-money-value--pos">${this._dashVal(listoVoluntarios, volsActivos)}</span></a>` : ''}
+            ${showVoluntarios ? `<a class="dash-money-row" href="#voluntarios-solicitudes"><span class="dash-money-label">Solicitudes voluntariado</span><span class="dash-money-value ${volsSolicitudesPend ? 'dash-money-value--neg' : ''}">${encuestasCargando ? '—' : volsSolicitudesPend}</span></a>
+            <a class="dash-money-row" href="#voluntarios-formacion"><span class="dash-money-label">Voluntarios en formación</span><span class="dash-money-value">${this._dashVal(listoVoluntarios, volsFormacion)}</span></a>
+            <a class="dash-money-row" href="#voluntarios-activos"><span class="dash-money-label">Voluntarios activos</span><span class="dash-money-value dash-money-value--pos">${this._dashVal(listoVoluntarios, volsActivos)}</span></a>` : ''}
           </div>
         </section>` : ''}
 
@@ -4551,6 +4553,8 @@ const Dashboard = {
         { page: 'milanuncios', title: 'Informe Milanuncios', desc: 'Anuncios de Milanuncios y posibles bajas en el gestor.', icon: Icons.fileText },
         { page: 'backups', title: 'Copias de seguridad', desc: 'ZIP generados de toda la carpeta BBDD y su descarga.', icon: Icons.database || Icons.fileText },
         { page: 'papelera', title: 'Papelera de reciclaje', desc: 'Registros eliminados que aún se pueden restaurar.', icon: Icons.trash || Icons.refresh },
+        { page: 'usuarios', title: 'Usuarios y roles', desc: 'Altas, roles y accesos del equipo.', icon: Icons.users || Icons.user },
+        { page: 'auditoria', title: 'Visor de auditoría', desc: 'Últimas acciones registradas en el panel.', icon: Icons.fileText || Icons.activity },
         { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity }
       ],
       emptyTitle: 'Sin herramientas disponibles',
@@ -10053,25 +10057,33 @@ const Dashboard = {
   },
 
   async flushPendingOps() {
+    // Evita que dos llamadas a la vez (init, online, visibilitychange) reenvíen
+    // la misma operación dos veces.
+    if (this._flushingOps) return 0;
     const q = this._queueOps();
     if (!q.length) return 0;
-    const rest = [];
-    let done = 0;
     const uid = (typeof Auth !== 'undefined' && Auth.currentUser?.uid) || this._userUid || '';
     if (!uid) return 0;
-    for (const op of q) {
-      if (op.uid && op.uid !== uid) { rest.push(op); continue; }
-      try {
-        const fn = API[op.m];
-        if (typeof fn !== 'function') continue;
-        await fn.apply(API, op.a || []);
-        done++;
-      } catch (err) { rest.push(op); }
+    this._flushingOps = true;
+    const rest = [];
+    let done = 0;
+    try {
+      for (const op of q) {
+        if (op.uid && op.uid !== uid) { rest.push(op); continue; }
+        try {
+          const fn = API[op.m];
+          if (typeof fn !== 'function') continue;
+          await fn.apply(API, op.a || []);
+          done++;
+        } catch (err) { rest.push(op); }
+      }
+      try { localStorage.setItem('gn_pending_ops', JSON.stringify(rest)); } catch {}
+      this._renderPendingBadge();
+      if (done) this.showSnackbar('Sincronizadas ' + done + ' operaciones pendientes', 'success');
+      return done;
+    } finally {
+      this._flushingOps = false;
     }
-    try { localStorage.setItem('gn_pending_ops', JSON.stringify(rest)); } catch {}
-    this._renderPendingBadge();
-    if (done) this.showSnackbar('Sincronizadas ' + done + ' operaciones pendientes', 'success');
-    return done;
   },
 
   _renderPendingBadge() {
@@ -12598,6 +12610,7 @@ const Dashboard = {
       </fieldset>
       <fieldset class="form-section"><legend>Notas</legend>
       <div class="form-group"><div class="form-label-row"><label for="an-descripcion">Descripción <span class="form-hint-inline">(opcional)</span></label><button type="button" class="btn btn-outline-green btn-sm" data-action="sugerirDescripcionAnimal">Sugerir descripción</button></div><textarea id="an-descripcion" rows="3" placeholder="Cuenta cómo es, su carácter y qué familia busca.">${this._esc(data?.descripcion||'')}</textarea><p class="form-hint">Opcional. Si la dejas vacía, la publicación web propondrá una descripción con los datos de la ficha.</p></div>
+      <div class="form-group"><div class="form-label-row"><label for="an-etiquetas">Etiquetas <span class="form-hint-inline">(opcional)</span></label><button type="button" class="btn btn-outline-green btn-sm" data-action="sugerirEtiquetasAnimal" id="an-etiquetas-btn">Sugerir etiquetas con IA</button></div><input type="text" id="an-etiquetas" value="${this._esc(data?.etiquetas||'')}" placeholder="Ej: sociable, activo, con niños"><p class="form-hint">Separadas por comas. Sirven para filtrar y buscar; la IA propone etiquetas a partir de la ficha, revísalas antes de guardar.</p></div>
       </fieldset>
       </div>
       <div class="form-actions">
@@ -12691,6 +12704,54 @@ const Dashboard = {
     }
     ta.value = texto;
     ta.focus();
+  },
+
+  // Propone etiquetas breves para la ficha con Groq (backend). Solo rellena el
+  // campo: el usuario las revisa y se guardan al enviar el formulario.
+  async sugerirEtiquetasAnimal() {
+    if (this._etiquetasSugiriendo) return;
+    const val = (id) => (this._el(id)?.value || '').trim();
+    const marcado = (id) => !!(this._el(id) && this._el(id).checked);
+    const especie = val('an-especie') === '__otro__' ? val('an-especie-otra') : val('an-especie');
+    const grupoSel = val('an-grupo');
+    const animal = {
+      nombre: val('an-nombre'),
+      especie,
+      raza: val('an-raza'),
+      sexo: val('an-sexo'),
+      edad: val('an-edad'),
+      peso: val('an-peso'),
+      tamano: val('an-tamano'),
+      capa: val('an-capa'),
+      color: val('an-color'),
+      marcas: val('an-marcas'),
+      estado: val('an-estado'),
+      grupo: grupoSel === '__nuevo__' ? val('an-grupo-nuevo') : grupoSel,
+      microchip: val('an-microchip'),
+      descripcion: val('an-descripcion'),
+      urgente: marcado('an-urgente'),
+      apadrinable: marcado('an-apadrinable')
+    };
+    if (!animal.nombre && !animal.especie && !animal.descripcion) {
+      this.showSnackbar('Rellena al menos nombre, especie o descripción para sugerir etiquetas', 'warning');
+      return;
+    }
+    const btn = this._el('an-etiquetas-btn');
+    this._etiquetasSugiriendo = true;
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    try {
+      const res = await API.etiquetarAnimal(animal);
+      const etiquetas = (res && res.data && Array.isArray(res.data.etiquetas)) ? res.data.etiquetas : [];
+      if (!etiquetas.length) throw new Error('La IA no devolvió etiquetas');
+      const input = this._el('an-etiquetas');
+      if (input) input.value = etiquetas.join(', ');
+      this.showSnackbar('Etiquetas sugeridas. Revísalas antes de guardar.', 'success');
+    } catch (err) {
+      this.showSnackbar('No se pudieron sugerir las etiquetas: ' + this._errMsg(err), 'warning');
+    } finally {
+      this._etiquetasSugiriendo = false;
+      if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    }
   },
 
   _wizardForm() {
@@ -12930,6 +12991,7 @@ const Dashboard = {
       estado: document.getElementById('an-estado').value,
       microchip: document.getElementById('an-microchip').value.trim(),
       descripcion: document.getElementById('an-descripcion').value.trim(),
+      etiquetas: (this._el('an-etiquetas')?.value || '').trim(),
       grupo_id: grupo_id,
       grupo: gv ? gv : '',
       grupo_obligatorio: document.getElementById('an-grupo-obl').checked,
@@ -12977,6 +13039,11 @@ const Dashboard = {
         data.foto_drive_id = original.data.fileId;
         data.foto_url = data.foto_original_url;
         data.foto = thumbnail(original.data.fileId);
+        // Hash de la foto para detectar duplicados en otros animales.
+        if (original.data.hash) {
+          data.foto_hash = original.data.hash;
+          data.foto_original_hash = original.data.hash;
+        }
 
         const casilla = this._el('an-foto-cuadrada');
         if (!casilla || casilla.checked) {
@@ -12992,6 +13059,7 @@ const Dashboard = {
                 data.foto_drive_id = up.data.fileId;
                 data.foto_url = up.data.webViewLink || up.data.webContentLink || '';
                 data.foto = thumbnail(up.data.fileId);
+                if (up.data.hash) data.foto_hash = up.data.hash;
               } else {
                 this.showSnackbar('La foto original se guardó, pero el recorte cuadrado no se pudo subir.', 'warning');
               }
@@ -15787,30 +15855,30 @@ const Dashboard = {
         acciones: this._botonExcelCompleto('exportAcogidasCompletoExcel', 'Descargar todas las acogidas y familias en Excel'),
       })}
       <div class="dash-kpis">
-        <div class="dash-kpi dash-kpi--static">
+        <a class="dash-kpi" href="#acogidas-familias">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.users}</span><span class="dash-delta flat">${libres.length} libres</span></span>
           <span class="dash-kpi-value">${familias.length}</span>
           <span class="dash-kpi-label">Familias de acogida</span>
           <span class="dash-kpi-foot">${familias.length - libres.length} sin plaza libre</span>
-        </div>
-        <div class="dash-kpi dash-kpi--static">
+        </a>
+        <a class="dash-kpi" href="#acogidas-activas">
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.home}</span><span class="dash-delta flat">en curso</span></span>
           <span class="dash-kpi-value">${abiertas.length}</span>
           <span class="dash-kpi-label">Casos abiertos</span>
           <span class="dash-kpi-foot">${activas.length} ${activas.length === 1 ? 'activo' : 'activos'} · ${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}</span>
-        </div>
-        <div class="dash-kpi dash-kpi--static">
+        </a>
+        <a class="dash-kpi" href="#acogidas-activas">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.heart}</span><span class="dash-delta flat">en casa</span></span>
           <span class="dash-kpi-value">${this._animalesEnAcogida().length}</span>
           <span class="dash-kpi-label">Animales en acogida</span>
           <span class="dash-kpi-foot">${totalSerie} ${totalSerie === 1 ? 'acogida iniciada' : 'acogidas iniciadas'} en 12 meses</span>
-        </div>
-        <div class="dash-kpi dash-kpi--static">
+        </a>
+        <a class="dash-kpi" href="#acogidas-historicas">
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.clock}</span><span class="dash-delta flat">histórico</span></span>
           <span class="dash-kpi-value">${finalizadas.length}</span>
           <span class="dash-kpi-label">Acogidas finalizadas</span>
           <span class="dash-kpi-foot">${anuladas.length} ${anuladas.length === 1 ? 'anulada' : 'anuladas'}</span>
-        </div>
+        </a>
       </div>
       <div class="dash-grid">
         <section class="dash-panel dash-panel--wide">
@@ -17297,30 +17365,30 @@ const Dashboard = {
         acciones: this._botonExcelCompleto('exportAdopcionesCompletoExcel', 'Descargar todos los procesos de adopción en Excel'),
       })}
       <div class="dash-kpis">
-        <div class="dash-kpi dash-kpi--static">
+        <a class="dash-kpi" href="#adopciones-activas">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.activity}</span><span class="dash-delta flat">en curso</span></span>
           <span class="dash-kpi-value">${activos.length}</span>
           <span class="dash-kpi-label">Procesos activos</span>
           <span class="dash-kpi-foot">${activos.filter(p => p.fase === 'Prueba').length} en prueba · ${activos.filter(p => p.fase === 'Seguimiento').length} en seguimiento</span>
-        </div>
+        </a>
         <div class="dash-kpi dash-kpi--static">
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.trendingUp}</span><span class="dash-delta ${this._deltaInfo(mes.cur, mes.prev).cls}">${this._deltaInfo(mes.cur, mes.prev).text}</span></span>
           <span class="dash-kpi-value">${mes.cur}</span>
           <span class="dash-kpi-label">Altas este mes</span>
           <span class="dash-kpi-foot">${mes.prev} el mes pasado</span>
         </div>
-        <div class="dash-kpi dash-kpi--static">
+        <a class="dash-kpi" href="#adopciones-historicas">
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.checkCircle}</span><span class="dash-delta flat">histórico</span></span>
           <span class="dash-kpi-value">${historicos.length}</span>
           <span class="dash-kpi-label">Procesos históricos</span>
           <span class="dash-kpi-foot">${finalizados} ${finalizados === 1 ? 'finalizado' : 'finalizados'} · ${devueltos} ${devueltos === 1 ? 'devuelto' : 'devueltos'}</span>
-        </div>
-        <div class="dash-kpi dash-kpi--static">
+        </a>
+        <a class="dash-kpi" href="#adopciones-anuladas">
           <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.ban}</span><span class="dash-delta flat">cerrados</span></span>
           <span class="dash-kpi-value">${anulados.length}</span>
           <span class="dash-kpi-label">Procesos anulados</span>
           <span class="dash-kpi-foot">${totalSerie} ${totalSerie === 1 ? 'proceso' : 'procesos'} en el período</span>
-        </div>
+        </a>
       </div>
       <div class="dash-grid">
         <section class="dash-panel dash-panel--wide">
@@ -21618,15 +21686,15 @@ const Dashboard = {
             sub: 'Gestiona solicitudes, altas, bajas e información de socios desde un único flujo.',
           })}
           <div class="stats-grid screen-stats" style="margin-bottom:20px">
-            <a class="stat-card screen-stat screen-stat--amber" href="#socios-solicitudes" style="text-decoration:none;color:inherit">
+            <a class="stat-card screen-stat screen-stat--amber" href="#socios-solicitudes">
               <div class="stat-card-icon orange">${Icons.fileText}</div>
               <div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudes}</div><div class="stat-card-change">Pendientes de revisión</div></div>
             </a>
-            <a class="stat-card screen-stat screen-stat--blue" href="#socios-activos" style="text-decoration:none;color:inherit">
+            <a class="stat-card screen-stat screen-stat--blue" href="#socios-activos">
               <div class="stat-card-icon blue">${Icons.checkCircle}</div>
               <div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Socios dados de alta</div></div>
             </a>
-            <a class="stat-card screen-stat screen-stat--gray" href="#socios-historico" style="text-decoration:none;color:inherit">
+            <a class="stat-card screen-stat screen-stat--gray" href="#socios-historico">
               <div class="stat-card-icon">${Icons.clock}</div>
               <div class="stat-card-info"><div class="stat-card-label">Histórico</div><div class="stat-card-value">${historico}</div><div class="stat-card-change">${rechazados} ${rechazados === 1 ? 'rechazado' : 'rechazados'} · ${bajas} ${bajas === 1 ? 'baja' : 'bajas'}</div></div>
             </a>
@@ -22259,10 +22327,10 @@ const Dashboard = {
             acciones: this._botonExcelCompleto('exportVoluntariosCompletoExcel', 'Descargar todo el voluntariado en Excel'),
           })}
           <div class="stats-grid screen-stats screen-stats--4" style="margin-bottom:20px">
-            <a class="stat-card screen-stat" href="#voluntarios-solicitudes" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>
-            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-formacion" style="text-decoration:none;color:inherit"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Formación</div><div class="stat-card-value">${formacionPend}</div><div class="stat-card-change">${formacionPorValidar} por validar</div></div></a>
-            <a class="stat-card screen-stat" href="#voluntarios-activos" style="text-decoration:none;color:inherit"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
-            <a class="stat-card screen-stat" href="#voluntarios-eventos" style="text-decoration:none;color:inherit"><div class="stat-card-icon blue">${Icons.calendar || Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Eventos</div><div class="stat-card-value">${eventosAbiertos}</div><div class="stat-card-change">${textoEventosPend || textoEventosProx}</div></div></a>
+            <a class="stat-card screen-stat" href="#voluntarios-solicitudes"><div class="stat-card-icon orange">${Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Solicitudes</div><div class="stat-card-value">${solicitudesPendientes}</div><div class="stat-card-change">${this._esc(desgloseSolicitudes)}</div></div></a>
+            <a class="stat-card screen-stat screen-stat--amber" href="#voluntarios-formacion"><div class="stat-card-icon orange">${Icons.activity}</div><div class="stat-card-info"><div class="stat-card-label">Formación</div><div class="stat-card-value">${formacionPend}</div><div class="stat-card-change">${formacionPorValidar} por validar</div></div></a>
+            <a class="stat-card screen-stat" href="#voluntarios-activos"><div class="stat-card-icon green">${Icons.users}</div><div class="stat-card-info"><div class="stat-card-label">Activos</div><div class="stat-card-value">${activos}</div><div class="stat-card-change">Alta completada</div></div></a>
+            <a class="stat-card screen-stat" href="#voluntarios-eventos"><div class="stat-card-icon blue">${Icons.calendar || Icons.fileText}</div><div class="stat-card-info"><div class="stat-card-label">Eventos</div><div class="stat-card-value">${eventosAbiertos}</div><div class="stat-card-change">${textoEventosPend || textoEventosProx}</div></div></a>
           </div>
 
           <div class="personas-hub">
@@ -26030,6 +26098,8 @@ if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./dashboard-push.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-backups.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-papelera.js')); } catch (e) { /* browser-only load */ }
+  try { Object.assign(Dashboard, require('./dashboard-usuarios.js')); } catch (e) { /* browser-only load */ }
+  try { Object.assign(Dashboard, require('./dashboard-auditoria.js')); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasObligatorias = require('./encuestas-obligatorias.js'); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasSecciones = require('./encuestas-secciones.js'); } catch (e) { /* browser-only load */ }
   module.exports = Dashboard;

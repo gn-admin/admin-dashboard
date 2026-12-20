@@ -150,6 +150,28 @@ function respuestaApi(endpoint, params, role) {
           }]
         }
       };
+    case 'papelera':
+      return { status: 'success', data: [{ hoja: 'animales', tipo: 'Animal', id: 'zz-test-1', etiqueta: 'ZZ TEST Local', eliminado_en: '2026-12-16 09:00:00', eliminado_por: usuario.email }] };
+    case 'backups':
+      return { status: 'success', data: [] };
+    case 'usuarios-roles':
+      if (role !== 'admin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
+      return {
+        status: 'success',
+        data: {
+          usuarios: ROLES.map(r => ({ email: r.email, nombre: r.name, rol: r.rol, activo: true, origen: 'base', base: null })),
+          roles: ['admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']
+        }
+      };
+    case 'auditoria':
+      if (role !== 'admin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
+      return {
+        status: 'success',
+        data: [
+          { id: 'zz-aud-1', fecha: '2026-12-16T09:00:00.000Z', usuario: 'admin@local.test', uid: 'local-admin', accion: 'cambio', entidad: 'Animales', registro_id: 'zz-test-1', detalle: '{"campos":{"nombre":{"antes":"ZZ TEST A","despues":"ZZ TEST B"}}}' },
+          { id: 'zz-aud-2', fecha: '2026-12-15T18:30:00.000Z', usuario: 'coordinador@local.test', uid: 'local-coord', accion: 'delete', entidad: 'delete-animal', registro_id: 'zz-test-2', detalle: '' }
+        ]
+      };
     default:
       return lista();
   }

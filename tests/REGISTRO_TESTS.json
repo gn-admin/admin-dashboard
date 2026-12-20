@@ -3,6 +3,9 @@
   "porArchivo": {
     "scripts/auditoria-local-ui.mjs": {
       "tests": [],
+      "visual": [
+        "auditar:local"
+      ],
       "manual": "Solo si hay credencial o backend local."
     },
     "scripts/contract-smoke.mjs": {
@@ -136,7 +139,9 @@
         "web-descripcion-ia.test.js",
         "recordatorios-pagina.test.js",
         "web-contenido.test.js",
-        "papelera.test.js"
+        "papelera.test.js",
+        "fase5-plan-a.test.js",
+        "plan-a-cierre.test.js"
       ]
     },
     "src/js/acogida-textos.js": {
@@ -148,7 +153,9 @@
         "milanuncios-ui.test.js",
         "sync-vistas.test.js",
         "consultas-web.test.js",
-        "papelera.test.js"
+        "papelera.test.js",
+        "fase5-plan-a.test.js",
+        "plan-a-cierre.test.js"
       ]
     },
     "src/js/app.js": {
@@ -162,7 +169,9 @@
         "voluntarios-navegacion.test.js",
         "recordatorios-pagina.test.js",
         "web-contenido.test.js",
-        "papelera.test.js"
+        "papelera.test.js",
+        "fase5-plan-a.test.js",
+        "plan-a-cierre.test.js"
       ]
     },
     "src/js/auth.js": {
@@ -199,12 +208,14 @@
     },
     "src/js/dashboard-apadrinamientos.js": {
       "tests": [
+        "kpis-hubs-clickables.test.js",
         "sync-vistas.test.js"
       ]
     },
     "src/js/dashboard-backups.js": {
       "tests": [
-        "backups-panel.test.js"
+        "backups-panel.test.js",
+        "fase5-plan-a.test.js"
       ]
     },
     "src/js/dashboard-blacklist.js": {
@@ -227,6 +238,11 @@
         "push-panel.test.js"
       ]
     },
+    "src/js/dashboard-usuarios.js": {
+      "tests": [
+        "fase5-plan-a.test.js"
+      ]
+    },
     "src/js/dashboard-web.js": {
       "tests": [
         "web-media-cards.test.js"
@@ -234,11 +250,13 @@
     },
     "src/js/dashboard.js": {
       "tests": [
+        "kpis-hubs-clickables.test.js",
         "web-contenido.test.js",
         "sync-vistas.test.js",
         "consultas-web.test.js",
         "otras-funciones.test.js",
-        "papelera.test.js"
+        "papelera.test.js",
+        "fase5-plan-a.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -369,9 +387,25 @@
         "milanuncios-ui.test.js",
         "push-panel.test.js",
         "recordatorios-pagina.test.js",
-        "papelera.test.js"
+        "papelera.test.js",
+        "fase5-plan-a.test.js"
       ],
       "nota": "Al cambiar CACHE_NAME: actualizar estas expectativas y ejecutar solo estos tests."
+    },
+    "src/js/dashboard-auditoria.js": {
+      "tests": [
+        "plan-a-cierre.test.js"
+      ]
+    },
+    "tests/fase5-plan-a.test.js": {
+      "tests": [
+        "fase5-plan-a.test.js"
+      ]
+    },
+    "tests/plan-a-cierre.test.js": {
+      "tests": [
+        "plan-a-cierre.test.js"
+      ]
     }
   },
   "porPrefijo": {
@@ -411,6 +445,10 @@
     ".gitignore": {
       "tests": [],
       "nota": "No necesita tests."
+    },
+    "memory.md": {
+      "tests": [],
+      "nota": "Documentación: no necesita tests."
     }
   },
   "porPatron": [

@@ -78,7 +78,9 @@
       const partes = Array.isArray(it && it.partes) ? it.partes : [];
       const descargando = !!this._backupDescargando && String(this._backupDescargando) === id;
       const eliminando = !!this._backupEliminando && String(this._backupEliminando) === id;
-      const ocupado = !!(this._backupDescargando || this._backupEliminando);
+      const probando = !!this._backupProbando && String(this._backupProbando) === id;
+      const bloqueo = !!(this._backupDescargando || this._backupEliminando);
+      const ocupado = bloqueo || !!this._backupProbando;
       const prog = descargando && this._backupDescargaProgreso ? this._backupDescargaProgreso : null;
       const pct = prog ? Math.max(0, Math.min(100, Number(prog.porcentaje) || 0)) : 0;
       const etiquetaDescarga = descargando
@@ -99,10 +101,10 @@
       const metaHtml = meta.length ? `<span class="backups-meta">${this._esc(meta.join(' · '))}</span>` : '';
       const partesHtml = this._backupsPartesHtml(it, id);
       return `<tr>
-        <td data-label="Archivo"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${partesHtml}</div></td>
+        <td data-label="Archivo"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${this._backupSimulacionHtml(id)}${partesHtml}</div></td>
         <td data-label="Generado" style="white-space:nowrap">${this._esc(this._backupFechaTexto(it))}</td>
         <td data-label="Tamaño" style="white-space:nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
-        <td data-label="Acciones" class="table-actions backups-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${icoDescarga} ${this._esc(etiquetaDescarga)}</button><button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}${eliminando ? ' aria-busy="true"' : ''}>${icoBasura} ${eliminando ? 'Eliminando…' : 'Eliminar'}</button></td>
+        <td data-label="Acciones" class="table-actions backups-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${icoDescarga} ${this._esc(etiquetaDescarga)}</button><button type="button" class="btn btn-outline-green btn-sm" data-action="probarRestauracionBackup" data-arg0="${this._esc(id)}"${bloqueo || probando || !id ? ' disabled' : ''}${probando ? ' aria-busy="true"' : ''}>${this._backupIco('checkCircle')} ${probando ? 'Probando…' : 'Probar restauración'}</button><button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}${eliminando ? ' aria-busy="true"' : ''}>${icoBasura} ${eliminando ? 'Eliminando…' : 'Eliminar'}</button></td>
       </tr>`;
     }).join('');
     return `<div class="card"><div class="card-body-flush">
@@ -543,6 +545,49 @@
     } finally {
       this._backupDescargando = '';
       this._backupDescargaProgreso = null;
+      this._backupRepintarLista();
+    }
+  },
+
+  _backupSimulacionHtml(id) {
+    const r = this._backupSimulacion && this._backupSimulacion[String(id)];
+    if (!r) return '';
+    const ok = !!r.ok;
+    const textos = [];
+    (Array.isArray(r.errores) ? r.errores : []).forEach(t => textos.push(String(t)));
+    (Array.isArray(r.avisos) ? r.avisos : []).forEach(t => textos.push(String(t)));
+    const resumen = ok
+      ? 'Simulación de restauración correcta: la copia está completa y sus partes están en Drive.'
+      : 'La simulación de restauración encontró problemas.';
+    const detalle = textos.length
+      ? `<ul class="backups-simulacion-lista">${textos.slice(0, 6).map(t => `<li>${this._esc(t)}</li>`).join('')}</ul>`
+      : '';
+    return `<div class="backups-simulacion ${ok ? 'is-ok' : 'is-error'}" role="status"><b>${this._esc(resumen)}</b>${detalle}</div>`;
+  },
+
+  async probarRestauracionBackup(id) {
+    const bid = String(id || '').trim();
+    if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
+    if (this._backupProbando) return;
+    if (!this._backupSimulacion || typeof this._backupSimulacion !== 'object') this._backupSimulacion = {};
+    this._backupProbando = bid;
+    this._backupRepintarLista();
+    try {
+      const res = await API.probarRestauracionBackup(bid);
+      const data = (res && res.data) || {};
+      this._backupSimulacion[bid] = {
+        ok: !!data.ok,
+        errores: Array.isArray(data.errores) ? data.errores : [],
+        avisos: Array.isArray(data.avisos) ? data.avisos : [],
+        comprobaciones: Array.isArray(data.comprobaciones) ? data.comprobaciones : []
+      };
+      if (data.ok) this.showSnackbar('Simulación de restauración: copia válida', 'success');
+      else this.showSnackbar('Simulación de restauración: se encontraron problemas', 'warning');
+    } catch (err) {
+      if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo probar la restauración');
+      else this.showSnackbar((err && err.message) || 'No se pudo probar la restauración', 'error');
+    } finally {
+      this._backupProbando = '';
       this._backupRepintarLista();
     }
   },

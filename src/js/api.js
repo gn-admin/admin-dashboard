@@ -331,6 +331,14 @@ const API = {
   // Copias de seguridad (solo admin). La generación avanza por pasos y la
   // descarga pide fragmentos al backend con token; nunca enlaza a Drive.
   async getBackups() { return this._get('backups', {}, { timeoutMs: 30000 }); },
+  // Prueba de restauración de una copia (solo admin): dry-run, no restaura nada.
+  async probarRestauracionBackup(id) { return this._get('backup-probar-restauracion', { id: String(id || '') }, { timeoutMs: 60000, intentos: 1 }); },
+  // Usuarios y roles (solo admin): lista efectiva y cambios guardados desde el panel.
+  async getUsuariosRoles() { return this._get('usuarios-roles', {}, { timeoutMs: 30000, intentos: 1 }); },
+  async guardarUsuarioRol(data) { return this._post('usuario-rol-guardar', data || {}); },
+  async eliminarUsuarioRol(email) { return this._post('usuario-rol-eliminar', { email: String(email || '') }); },
+  // Visor de auditoría (solo admin): últimas entradas de la hoja Auditoria.
+  async getAuditoria(limit) { return this._get('auditoria', limit ? { limit: String(limit) } : {}, { timeoutMs: 30000, intentos: 1 }); },
   // Papelera de reciclaje (solo admin): lista de eliminados y restauración.
   async getPapelera() { return this._get('papelera', {}, { timeoutMs: 30000 }); },
   async restaurarPapelera(hoja, id) { return this._post('restaurar', { hoja: String(hoja || ''), id: String(id || '') }); },
@@ -657,6 +665,8 @@ const API = {
     if (texto) body.extra = texto;
     return this._post('web-generar-descripcion', body, { sinCarga: true, timeoutMs: 60000 });
   },
+  // Etiquetas sugeridas para la ficha de un animal (Groq en el backend).
+  async etiquetarAnimal(animal) { return this._post('etiquetar-animal', { animal: animal || {} }, { sinCarga: true, timeoutMs: 60000 }); },
   async getWebGrupos(params = {}) { return this._get('web-grupos', params); },
   async getWebGrupo(id) { return this._get('web-grupos', { id }); },
   async saveWebGrupo(data) { return this._post('web-grupos', data); },

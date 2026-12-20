@@ -1312,6 +1312,11 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
   border-color: rgba(31, 201, 91, 0.18);
 }
 
+a.stat-card {
+  text-decoration: none;
+  color: inherit;
+}
+
 .stat-card-icon {
   width: 46px;
   height: 46px;
@@ -9159,6 +9164,7 @@ body {
 .animal-card:focus-visible,
 .bl-card:focus-visible,
 .hub-card:focus-visible,
+a.stat-card:focus-visible,
 .dash-kpi:focus-visible {
   outline: 2px solid var(--primary-hover);
   outline-offset: 2px;
@@ -20337,6 +20343,12 @@ html[data-theme="dark"] .web-gen-datos-error { color: #fca5a5; }
 
 /* Copias de seguridad */
 .backups-page .screen-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Visor de auditoría: filtros con área táctil de 44 px (WCAG 2.5.8). */
+.auditoria-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.auditoria-filtros input,
+.auditoria-filtros select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; }
+.auditoria-filtros input { flex: 1 1 220px; min-width: 0; }
+.auditoria-filtros select { flex: 0 1 200px; min-width: 0; }
 .backups-progreso { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface-muted); color: var(--gray-600); font-size: .84rem; line-height: 1.4; }
 .backups-progreso[hidden] { display: none; }
 .backups-progreso-barra { height: 6px; border-radius: 999px; background: var(--border-color); overflow: hidden; }
