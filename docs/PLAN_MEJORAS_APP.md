@@ -111,6 +111,8 @@ Cada fase se puede entregar por separado. Orden recomendado: primero lo que prot
 
 # Parte II — Sincronización en tiempo real (solo después de la Parte I)
 
+> **Estado (2026-12-20):** Fases 1 y 2 desplegadas y verificadas en producción (backend v369, frontend v1024). Fase 0 parcial: falta la medición real de cuota Apps Script/día. Fases 3 y 4 pendientes. Ver `docs/cambios/2026-12-20-realtime-fase1.md` y `docs/cambios/2026-12-20-realtime-fase2.md`.
+
 ## 5. Hallazgos de la revisión (2026-12-20)
 
 Lo que ya existe y lo que pesa hoy:
@@ -129,19 +131,19 @@ Lo que ya existe y lo que pesa hoy:
 - [x] Confirmar que el Plan A está completo (2026-12-20: v361 activo, frontend v1007 publicado).
 - [ ] **Medir** ejecuciones de Apps Script/día y latencia del `sync` con los usuarios reales (activar cuenta o revisar el panel de Apps Script) antes de invertir en RTDB. Definir umbral: si las ejecuciones diarias superan el 50-60 % de la cuota o el coste del `sync` se nota en tiempos de guardado, pasar a RTDB; si no, aplicar B0.
 - [ ] Confirmar usuarios simultáneos (< 100 en Spark) y quién puede leer cada dominio.
-- [ ] Diseñar esquema de eventos: solo eventos, no datos. Nodo `/events/{dominio}/{id}` con `{v, ts, accion, actor_uid}` y, si hace falta, `/events_por_rol/{rol}/{dominio}/...`. Definir retención (TTL) y limpieza de eventos antiguos.
-- [ ] Diseñar reglas de seguridad: solo usuarios autenticados leen lo que su rol permite; **solo el backend escribe**. Documentar que las reglas no leen Sheets y cómo se resuelve (custom claims o fan-out por rol).
-- [ ] Decidir el plan de facturación y el límite de conexiones; documentar el paso a Blaze si se supera Spark.
-- [ ] Si se elige B0 (sin RTDB): anotar la decisión y cerrar el plan; el resto de fases no aplica.
+- [x] Esquema de eventos implementado: `/events/{uid}` con `{id, v, ts, accion, actor_uid}` (fan-out por usuario), sin datos personales; la primera lectura solo siembra la versión.
+- [x] Reglas de seguridad publicadas: solo el usuario autenticado lee `events/{su uid}`; solo el backend escribe (secreto en Propiedades del script).
+- [x] Plan de facturación: Spark en Bélgica (`europe-west1`); paso a Blaze documentado en la Fase 4.
+- [x] No se eligió B0: se implementó RTDB (Fases 1 y 2).
 
 ## Fase 1 — Bus de eventos en el backend (coste medio)
 
-- [ ] Añadir URL y secreto/credencial de RTDB a `apps-script/Config.gs` (sin versionar secretos; usar Propiedades del script).
-- [ ] Tras cada escritura exitosa en `handlePost` (solo los dominios de `DATA_DOMINIOS_POR_ENDPOINT`), publicar un evento con `dominio`, `id`, `version`, `accion`, `actor_uid` y `timestamp`. Reutilizar el `sync_versions` que ya devuelve cada POST.
-- [ ] **Idempotencia y orden:** id de evento único por escritura; incluir la versión del dominio para que el cliente descarte eventos viejos. No publicar eventos de operaciones fallidas.
-- [ ] **Outbox/reintentos:** si RTDB falla, guardar el evento en una cola de `ScriptProperties` (o en una hoja `EventosPendientes` si crece) y reintentar con un trigger corto (p. ej. cada minuto) y límite de intentos. El fallo de RTDB **no** debe hacer fallar el guardado en Sheets; devolver `aviso` como ya se hace con `VERSION_SYNC_AVISO`.
-- [ ] **Minimizar datos:** no incluir PII en el evento. Si un dominio es sensible (blacklist, contratos, socios, donaciones…), decidir si se publica solo `{dominio: 'blacklist', accion: 'cambio'}` o un nodo por rol.
-- [ ] Pruebas locales: módulo de publicación con un cliente falso (sin llamar a Firebase real), cola de reintentos, evento tras POST correcto y no tras error, y que no se publiquen secretos.
+- [x] URL y secreto de RTDB en Propiedades del script (`RTDB_URL`, `RTDB_SECRET`); `apps-script/Config.gs` los consume sin versionarlos.
+- [x] Tras cada escritura exitosa en `handlePost` (dominios de `DATA_DOMINIOS_POR_ENDPOINT`), se publica un evento con `dominio`, `id`, `version`, `accion`, `actor_uid` y `timestamp` (reutiliza `sync_versions`).
+- [x] Idempotencia y orden: id único por escritura; la versión del dominio permite descartar eventos viejos; no se publican eventos de operaciones fallidas.
+- [x] Outbox/reintentos: si RTDB falla, la cola se guarda y reintenta con el trigger `reintentarEventosRealtime` cada 5 min; el fallo de RTDB no falla el guardado en Sheets.
+- [x] Minimización de datos: los eventos no llevan PII; solo `dominio`, `id`, `accion`, `version`, `timestamp`, `actor_uid`.
+- [x] Pruebas locales: `tests/realtime-fase1.test.js` (16/16) con cliente falso, cola de reintentos, evento tras POST correcto y no tras error, sin secretos.
 
 ## Fase 2 — Suscripción en el frontend (coste medio)
 
