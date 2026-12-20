@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gn-encuestas-v1026';
+const CACHE_NAME = 'gn-encuestas-v1027';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
@@ -197,6 +197,24 @@ self.addEventListener('fetch', event => {
   // pero `firebase.auth` no -> error "firebase.auth is not a function".
   if (url.hostname.endsWith('gstatic.com') || url.pathname.includes('/firebasejs/')) {
     event.respondWith(fetch(event.request));
+    return;
+  }
+
+  // `config.js` se genera en cada despliegue (p. ej. `REALTIME_ENABLED=false`
+  // para apagar RTDB): red primero para que el cambio llegue en la siguiente
+  // carga, con la copia cacheada como respaldo sin conexión.
+  if (url.pathname.endsWith('/js/config.js')) {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then(m => m || Response.error()))
+    );
     return;
   }
 

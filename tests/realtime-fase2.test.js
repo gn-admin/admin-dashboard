@@ -42,6 +42,8 @@ function resetRealtime() {
   Realtime._uid = '';
   Realtime._ref = null;
   Realtime._refConexion = null;
+  Realtime._refPresencia = null;
+  Realtime._onDisconnect = null;
   Realtime._vistos = {};
   Realtime._pendientes = {};
   Realtime._primeraSnapshot = true;
@@ -426,9 +428,9 @@ describe('Parte II Fase 2 · integración estática y seguridad', () => {
     assert.match(src, /_realtimeAplicar\(eventos\)/);
   });
 
-  it('el service worker precachea realtime.js con la caché v1026', () => {
+  it('el service worker precachea realtime.js con la caché v1027', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1026';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1027';/);
     assert.match(sw, /'\.\/js\/realtime\.js'/);
   });
 

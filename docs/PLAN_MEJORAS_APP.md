@@ -111,7 +111,7 @@ Cada fase se puede entregar por separado. Orden recomendado: primero lo que prot
 
 # Parte II — Sincronización en tiempo real (solo después de la Parte I)
 
-> **Estado (2026-12-20):** Fases 1 y 2 desplegadas y verificadas en producción (backend v369, frontend v1024). Fase 0 parcial: falta la medición real de cuota Apps Script/día. Fases 3 y 4 pendientes. Ver `docs/cambios/2026-12-20-realtime-fase1.md` y `docs/cambios/2026-12-20-realtime-fase2.md`.
+> **Estado (2026-12-20):** Fases 1 y 2 desplegadas y verificadas en producción (backend v369, frontend v1024). Fases 3 y 4 implementadas y probadas en local (frontend `gn-encuestas-v1027`; `Salud.gs` y reglas `presence` pendientes de desplegar/publicar), con dos pendientes operativos: medir ejecuciones/día tras 7 días en producción y revisar la cola `RTDB_OUTBOX` tras esa semana. Fase 0 parcial: falta confirmar en producción el pico de conexiones simultáneas. Ver `docs/cambios/2026-12-20-realtime-fase1.md`, `docs/cambios/2026-12-20-realtime-fase2.md`, `docs/cambios/2026-12-20-realtime-fase3-4.md` y `docs/RTDB_OPERACION.md`.
 
 ## 5. Hallazgos de la revisión (2026-12-20)
 
@@ -130,7 +130,7 @@ Lo que ya existe y lo que pesa hoy:
 
 - [x] Confirmar que el Plan A está completo (2026-12-20: v361 activo, frontend v1007 publicado).
 - [x] **Medido** (2026-12-20, panel de Apps Script + 12 muestras en producción): **63.227 ejecuciones en 7 días ≈ 9.030/día** (0,19 % de error); `sync` con mediana **≈ 1,75 s** (12 muestras, rango 1,45-2,31 s) en v1024; un panel abierto en reposo hace 2 `doGet`/min; cuota de propiedades estimada ~54 %, cerca del umbral del plan. Umbral definido: superar el 50-60 % de la cuota diaria o notar el `sync` en los tiempos de guardado. Resultado: se justifica RTDB con fan-out por uid (Fases 1 y 2), no B0.
-- [ ] Confirmar usuarios simultáneos (< 100 en Spark) y quién puede leer cada dominio.
+- [ ] Confirmar usuarios simultáneos (< 100 en Spark) y quién puede leer cada dominio. Lectura por dominio resuelta con fan-out por uid (`_realtimeUidsPorDominio_`) y monitorización de presencia en Fase 4; falta la medición real de conexiones simultáneas tras desplegar.
 - [x] Esquema de eventos implementado: `/events/{uid}` con `{id, v, ts, accion, actor_uid}` (fan-out por usuario), sin datos personales; la primera lectura solo siembra la versión.
 - [x] Reglas de seguridad publicadas: solo el usuario autenticado lee `events/{su uid}`; solo el backend escribe (secreto en Propiedades del script).
 - [x] Plan de facturación: Spark en Bélgica (`europe-west1`); paso a Blaze documentado en la Fase 4.
@@ -158,15 +158,15 @@ Lo que ya existe y lo que pesa hoy:
 
 ## Fase 3 — Reducción del poll (coste bajo-medio)
 
-- [ ] Con RTDB activo, subir el poll de `sync` a **60-120 s** (solo red de seguridad) y mantener la comprobación inmediata al volver el foco, la pestaña o la conexión. Medir la reducción real de ejecuciones/día antes/después.
-- [ ] Eliminar el refresco manual de listas cuando RTDB ya notificó el cambio (mantener el botón «Actualizar» para forzar red).
-- [ ] Si no se implanta RTDB (B0): subir el poll con actividad a 20-30 s (en vez de 5/10 s), dejar 60 s en reposo y medir cuota y percepción de los usuarios. No tocar la ventana de 30 s sin datos.
+- [x] Con RTDB activa y conectada, el poll de `sync` baja a **60 s** con actividad reciente y **120 s** en reposo, con modal abierto o ventana sin foco (sin RTDB o desconectada se conserva 5/10/30/60 s y la comprobación inmediata al volver el foco, la pestaña o la conexión). Pendiente operativo: medir la reducción real de ejecuciones/día tras 7 días en producción (procedimiento en `docs/RTDB_OPERACION.md`).
+- [x] Eliminado el refresco rápido de 5 s cuando RTDB está conectada (`_marcarSyncRapido` es no-op y `_reprogramarSyncRealtime` reajusta el temporizador pendiente); se mantiene el botón «Actualizar» (`refreshData`) para forzar red.
+- [ ] No aplica: se implantó RTDB (B0 descartado).
 
 ## Fase 4 — Monitorización y salida (coste bajo)
 
-- [ ] Revisar conexiones simultáneas y cuotas de RTDB/Spark; alerta si se acerca al límite (correo al admin como `Salud.gs`).
-- [ ] Documentar el paso a Blaze si se supera el límite y el procedimiento de apagado de emergencia (desactivar flag → vuelve el poll actual).
-- [ ] Revisar eventos pendientes/reintentos y tamaño de la cola tras una semana.
+- [x] `Salud.gs` incorpora `auditarRealtime()` (solo lectura: conexiones por `presence`, cuentas potenciales, almacenamiento de `/events` y cola `RTDB_OUTBOX`), `alertasRealtimeDiaria()` (correo a administración solo con alertas) y el trigger diario en `instalarTriggersSalud()`/`estadoTriggersSalud()`; umbrales por defecto al 80 % de Spark (`ALERTA_RTDB_CONEXIONES`, `ALERTA_RTDB_BYTES`, `ALERTA_RTDB_COLA`). Pendiente operativo: desplegar `Salud.gs`, publicar las reglas `presence` e instalar el trigger.
+- [x] Paso a Blaze y apagado de emergencia documentados en `docs/RTDB_OPERACION.md`: flag `REALTIME_ENABLED=false`/`CONFIG.realtime.habilitado` con `config.js` servido red primero en `src/sw.js`, retirada de `RTDB_URL`/`RTDB_SECRET` y cola, y vuelta a activar.
+- [ ] Revisar eventos pendientes/reintentos y tamaño de la cola `RTDB_OUTBOX` tras una semana en producción (pendiente operativo; procedimiento en `docs/RTDB_OPERACION.md`).
 
 ## Criterio de salida de la Parte II
 

@@ -1,8 +1,16 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-19. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-20. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-20 — Parte II · Fases 3 y 4: reducción del sondeo, monitorización RTDB y apagado de emergencia (local, pendiente de desplegar)
+
+- **Fase 3 (poll):** con RTDB activa y conectada, `Dashboard._intervaloSync` pasa a 60 s con actividad reciente y 120 s en reposo, con modal abierto o ventana sin foco; sin RTDB o desconectada se conserva 5/10/30/60 s. `_marcarSyncRapido` es no-op con RTDB conectada (sin ventana de 5 s tras guardados o eventos) y `refreshData` («Actualizar») sigue forzando red. `Realtime._conexion` llama a `Dashboard._reprogramarSyncRealtime()`, que reajusta el temporizador pendiente sin adelantar el primer `sync` base.
+- **Fase 4 (presencia):** cada pestaña escribe `presence/{uid}/{conexion}` con `{ ts }` y `onDisconnect().remove()` al conectar; `detener()` cancela y borra la marca. Sin PII; las reglas nuevas de `docs/RTDB_REGLAS.json` permiten al usuario escribir solo su nodo y la lectura queda solo para el backend.
+- **Fase 4 (monitorización):** `apps-script/Salud.gs` añade `auditarRealtime()` (lectura REST de `presence` y `events`, cola `RTDB_OUTBOX`, cuentas potenciales y errores parciales) y `alertasRealtimeDiaria()` (correo a administración solo con alertas); umbrales por defecto al 80 % de Spark (`ALERTA_RTDB_CONEXIONES`, `ALERTA_RTDB_BYTES`, `ALERTA_RTDB_COLA`) configurables en `CONFIG` o Propiedades del script; `instalarTriggersSalud()`/`estadoTriggersSalud()` incluyen el trigger diario.
+- **Apagado de emergencia:** `REALTIME_ENABLED=false`/`CONFIG.realtime.habilitado=false` devuelve el poll anterior; `src/sw.js` sube a **gn-encuestas-v1027** y sirve `js/config.js` red primero (caché como respaldo offline) para aplicar el flag sin subir caché. Procedimiento completo, cuotas Spark, paso a Blaze y revisión de cola en `docs/RTDB_OPERACION.md`.
+- **Pruebas:** nuevos `tests/realtime-fase3.test.js` y `tests/realtime-fase4.test.js`; `tests/realtime-fase2.test.js` limpia presencia; 8 tests de caché a v1027; dirigidos 277/277, `tests-de-cambios --estricto` 15 tests (260/260), lint OK, `auditoria-local-ui` 138 vistas / 6 roles / 0 avisos; `npm test` 2629 tests (2623 pass, 6 skip, 0 fail). Sin commit ni despliegue; pendientes operativos: subir `Salud.gs`, publicar reglas `presence`, instalar trigger diario, desplegar frontend, medir ejecuciones/día y revisar la cola tras 7 días.
 
 ## 2026-12-20 — Parte II · Fase 2: suscripción del frontend a RTDB (DESPLEGADA y verificada en producción)
 

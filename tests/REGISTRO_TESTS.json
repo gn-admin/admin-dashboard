@@ -166,6 +166,14 @@
         "plan-a-cierre.test.js"
       ]
     },
+    "src/js/realtime.js": {
+      "tests": [
+        "realtime-fase2.test.js",
+        "realtime-fase3.test.js",
+        "realtime-fase4.test.js"
+      ],
+      "nota": "Bus RTDB, presencia y reduccion del sondeo: pruebas con SDK y backend simulados."
+    },
     "src/js/app.js": {
       "tests": [
         "backups-panel.test.js",
@@ -264,7 +272,9 @@
         "consultas-web.test.js",
         "otras-funciones.test.js",
         "papelera.test.js",
-        "fase5-plan-a.test.js"
+        "fase5-plan-a.test.js",
+        "realtime-fase2.test.js",
+        "realtime-fase3.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -396,7 +406,9 @@
         "push-panel.test.js",
         "recordatorios-pagina.test.js",
         "papelera.test.js",
-        "fase5-plan-a.test.js"
+        "fase5-plan-a.test.js",
+        "realtime-fase2.test.js",
+        "realtime-fase3.test.js"
       ],
       "nota": "Al cambiar CACHE_NAME: actualizar estas expectativas y ejecutar solo estos tests."
     },

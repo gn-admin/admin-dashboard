@@ -191,5 +191,7 @@ scripts/*
 # Reglas y registro de que test se ejecuta segun el archivo cambiado.
 !tests/realtime-fase1.test.js
 !tests/realtime-fase2.test.js
+!tests/realtime-fase3.test.js
+!tests/realtime-fase4.test.js
 !tests/REGLAS_TESTS.md
 !tests/REGISTRO_TESTS.json

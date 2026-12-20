@@ -456,10 +456,11 @@ const Dashboard = {
       } else {
         await this.loadPage(page);
       }
-      // El sondeo de cambios ya tiene datos frescos: no hace falta que dispare
-      // otra comprobación inmediata, solo mantener la ventana rápida.
       if (typeof this._ensureConsultasWeb === 'function') this._ensureConsultasWeb();
       this._marcarActualizado();
+      // El sondeo de cambios ya tiene datos frescos: no hace falta que dispare
+      // otra comprobación inmediata; con RTDB conectada tampoco abre ventana
+      // rápida (los avisos llegan por suscripción). El botón sigue forzando red.
       this._marcarSyncRapido();
       this.showSnackbar('Datos actualizados', 'success');
     } catch (err) {
@@ -14024,13 +14025,14 @@ const Dashboard = {
   },
 
   // ==================== SYNC ENTRE USUARIOS ====================
-  // GAS no permite push: se hace un poll barato de `sync` (solo lee una
-  // propiedad, no abre hojas) cada 10 s con actividad, 5 s durante 30 s tras
-  // un cambio y 30/60 s en reposo; con un modal abierto o sin foco, 60 s (al
-  // volver el foco o la pestaña se comprueba al instante). Con 5 usuarios y sin
-  // coincidencia habitual, este ritmo da cambios casi en tiempo real sin
-  // acercarse al límite de ejecuciones de Apps Script. Al cambiar la versión
-  // se recarga únicamente la lista de la página visible; animales conserva su delta.
+  // GAS no permite push: el poll de `sync` es la red de seguridad. Con RTDB
+  // conectada (Parte II, Fase 3) los avisos llegan por suscripción y el poll
+  // baja a 60 s con actividad y 120 s en reposo/sin foco o modal; sin RTDB (o
+  // si se apaga/desconecta) se mantiene el ritmo anterior: 10 s con actividad,
+  // 5 s durante 30 s tras un cambio, 30/60 s en reposo y 60 s sin foco/modal
+  // (al volver el foco o la pestaña se comprueba al instante). Al cambiar la
+  // versión se recarga únicamente la lista de la página visible; animales
+  // conserva su delta.
   _initSync() {
     if (!this._syncIniciado) {
       this._syncIniciado = true;
@@ -14064,8 +14066,35 @@ const Dashboard = {
     if (this._syncTimer) { clearTimeout(this._syncTimer); this._syncTimer = null; }
   },
 
+  // Al conectar o caer RTDB se reajusta el próximo sondeo al ritmo que toque
+  // (solo si ya había un temporizador pendiente; no arranca uno nuevo). Antes
+  // del primer `sync` no se toca: hace falta una lectura base de versiones.
+  _reprogramarSyncRealtime() {
+    if (!this._syncIniciado || this._syncInFlight) return;
+    if (this._syncVersion === null || this._syncVersion === undefined) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (this._syncTimer) this._programarSync();
+  },
+
+  // RTDB activa Y conectada (no solo 'activo' antes del primer `.info/connected`).
+  _realtimeConectado() {
+    if (typeof Realtime === 'undefined' || !Realtime) return false;
+    if (typeof Realtime.conectado === 'function') {
+      try { return Realtime.conectado() === true; } catch (e) { return false; }
+    }
+    return false;
+  },
+
   _intervaloSync(now) {
     const t = (typeof now === 'number') ? now : Date.now();
+    // Con RTDB conectada el poll es solo red de seguridad (60-120 s).
+    if (this._realtimeConectado()) {
+      if (this._modalVisible()) return 120000;
+      if (typeof document !== 'undefined' && typeof document.hasFocus === 'function' && !document.hasFocus()) return 120000;
+      const idleRt = Math.max(0, t - (this._ultimaActividad || t));
+      return idleRt < 600000 ? 60000 : 120000;
+    }
     // Un modal abierto o una ventana sin foco no aceleran el poll aunque
     // acabe de llegar un cambio: el usuario no está mirando la lista.
     if (this._modalVisible()) return 60000;
@@ -14079,6 +14108,10 @@ const Dashboard = {
   },
 
   _marcarSyncRapido() {
+    // Con RTDB conectada el cambio ya llegó por suscripción: no se abre la
+    // ventana rápida de 5 s (cada poll es una ejecución de Apps Script). El
+    // botón «Actualizar» (`refreshData`) sigue forzando red de la vista.
+    if (this._realtimeConectado()) return;
     this._syncRapidoHasta = Date.now() + 30000;
   },
 

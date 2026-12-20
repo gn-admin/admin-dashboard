@@ -12,12 +12,16 @@
  * - Si RTDB falla o se desconecta, la app sigue funcionando igual: el sondeo
  *   (`sync`) queda como red de seguridad. Apagar `CONFIG.realtime` lo desactiva
  *   sin desplegar nada más.
+ * - Presencia (`presence/{uid}/{conexion}`, Fase 4): marca por pestaña con
+ *   `onDisconnect().remove()` para contar conexiones simultáneas en backend.
  */
 const Realtime = {
   _sdkCargando: null,
   _uid: '',
   _ref: null,
   _refConexion: null,
+  _refPresencia: null,
+  _onDisconnect: null,
   _vistos: {},
   _pendientes: {},
   _primeraSnapshot: true,
@@ -47,6 +51,13 @@ const Realtime = {
     return this._estado === 'activo';
   },
 
+  // Conectada de verdad (`.info/connected` = true). El Dashboard solo baja el
+  // sondeo a red de seguridad cuando RTDB está entregando avisos; si se cae,
+  // vuelve el ritmo normal mientras se muestra el aviso de sondeo.
+  conectado() {
+    return this._estado === 'activo' && this._conectado === true;
+  },
+
   // Se llama tras el login (Dashboard.init). Si no hay configuración o flag,
   // no carga ningún SDK y devuelve false.
   iniciar(uid) {
@@ -72,6 +83,7 @@ const Realtime = {
         const fb = (typeof window !== 'undefined' && window.firebase) ||
           (typeof firebase !== 'undefined' ? firebase : null);
         const db = fb.database();
+        this._prepararPresencia(db);
         this._ref = db.ref('events/' + id);
         this._ref.on('value', snap => this._recibirSnapshot(snap && snap.val()));
         this._refConexion = db.ref('.info/connected');
@@ -96,10 +108,24 @@ const Realtime = {
       clearTimeout(this._timer);
       this._timer = null;
     }
+    try {
+      if (this._onDisconnect && typeof this._onDisconnect.cancel === 'function') {
+        const p = this._onDisconnect.cancel();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (e) { /* sin SDK */ }
+    try {
+      if (this._refPresencia && typeof this._refPresencia.remove === 'function') {
+        const p = this._refPresencia.remove();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (e) { /* sin SDK */ }
     try { if (this._ref) this._ref.off(); } catch (e) { /* sin SDK */ }
     try { if (this._refConexion) this._refConexion.off(); } catch (e) { /* sin SDK */ }
     this._ref = null;
     this._refConexion = null;
+    this._refPresencia = null;
+    this._onDisconnect = null;
     this._uid = '';
     this._vistos = {};
     this._pendientes = {};
@@ -209,14 +235,60 @@ const Realtime = {
     return eventos;
   },
 
+  // ==================== PRESENCIA (conteo de conexiones, FASE 4) ====================
+  // Cada pestaña conectada escribe una marca ligera `/presence/{uid}/{id}` sin
+  // datos personales y registra `onDisconnect().remove()`. El backend diario
+  // lee el nodo con el secreto para contar conexiones simultáneas (Spark: 100)
+  // y avisar antes de acercarse al límite. Si las reglas aún no permiten
+  // escribir (o falla RTDB), se ignora en silencio y el resto sigue igual.
+  _prepararPresencia(db) {
+    this._refPresencia = null;
+    this._onDisconnect = null;
+    try {
+      const uid = this._uid;
+      if (!uid || !db || typeof db.ref !== 'function') return;
+      const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      const ref = db.ref('presence/' + uid + '/' + id);
+      this._refPresencia = ref;
+      if (typeof ref.onDisconnect === 'function') {
+        const od = ref.onDisconnect();
+        if (od && typeof od.remove === 'function') {
+          this._onDisconnect = od;
+          const p = od.remove();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      }
+    } catch (e) {
+      this._refPresencia = null;
+      this._onDisconnect = null;
+    }
+  },
+
+  _marcarPresencia() {
+    if (!this._conectado) return;
+    const ref = this._refPresencia;
+    if (!ref || typeof ref.set !== 'function') return;
+    try {
+      const p = ref.set({ ts: Date.now() });
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) {}
+  },
+
   _conexion(ok) {
     this._conectado = !!ok;
     if (ok) {
       this._conectadoAlgunaVez = true;
       this._mostrarOffline(false);
+      this._marcarPresencia();
     } else if (this._conectadoAlgunaVez) {
       this._mostrarOffline(true);
     }
+    try {
+      if (typeof Dashboard !== 'undefined' && Dashboard &&
+          typeof Dashboard._reprogramarSyncRealtime === 'function') {
+        Dashboard._reprogramarSyncRealtime();
+      }
+    } catch (e) { /* el poll sigue igual */ }
   },
 
   // Estado discreto «sin conexión / actualizando por sondeo» (solo si llegó a
