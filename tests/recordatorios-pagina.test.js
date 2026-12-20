@@ -33,12 +33,12 @@ describe('Recordatorios · pantalla en Herramientas', () => {
     const app = leer('src/js/app.js');
     assert.match(app, /recordatorios:\s*'Recordatorios'/);
     assert.match(app, /'herramientas', 'recordatorios'/);
-    assert.match(app, /'backups', 'recordatorios'\]\.includes/);
+    assert.match(app, /'backups', 'papelera', 'recordatorios'\]\.includes/);
 
     const dash = leer('src/js/dashboard.js');
     assert.match(dash, /recordatorios:\s*\(\)\s*=>\s*this\.renderRecordatorios\(el\)/);
     assert.match(dash, /page:\s*'recordatorios'[^}]*Recordatorios/);
-    assert.match(leer('src/sw.js'), /const CACHE_NAME = 'gn-encuestas-v1000';/);
+    assert.match(leer('src/sw.js'), /const CACHE_NAME = 'gn-encuestas-v1003';/);
   });
 
   it('solo da acceso y gestión a admin y coordinación', () => {

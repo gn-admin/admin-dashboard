@@ -528,6 +528,7 @@ const Dashboard = {
       irun: () => this.renderIrun(el),
       milanuncios: () => this.renderMilanuncios(el),
       backups: () => this.renderBackups(el),
+      papelera: () => this.renderPapelera(el),
       recordatorios: () => this.renderRecordatorios(el),
     };
     el.innerHTML = this._pageSkeleton(page);
@@ -861,6 +862,8 @@ const Dashboard = {
     // Las consultas web son correos de la campaña: solo administración y
     // coordinación pueden leerlas, aunque el resto sí acceda a Web Contenido.
     if (p === 'web-consultas') return allow.indexOf('web') !== -1 && this._puedeVerConsultasWeb();
+    // Papelera de reciclaje y Copias de seguridad: fuera de las listas de rol,
+    // así que solo administración (allow === '*') puede abrirlas.
     if (allow.indexOf(p) !== -1) return true;
     // Los subitems heredan el permiso de su area: quien puede entrar en
     // Adopciones/Acogidas/Encuestas puede abrir sus listados filtrados.
@@ -4547,6 +4550,7 @@ const Dashboard = {
         { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.fileText },
         { page: 'milanuncios', title: 'Informe Milanuncios', desc: 'Anuncios de Milanuncios y posibles bajas en el gestor.', icon: Icons.fileText },
         { page: 'backups', title: 'Copias de seguridad', desc: 'ZIP generados de toda la carpeta BBDD y su descarga.', icon: Icons.database || Icons.fileText },
+        { page: 'papelera', title: 'Papelera de reciclaje', desc: 'Registros eliminados que aún se pueden restaurar.', icon: Icons.trash || Icons.refresh },
         { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity }
       ],
       emptyTitle: 'Sin herramientas disponibles',
@@ -26025,6 +26029,7 @@ if (typeof module !== 'undefined' && module.exports) {
   try { Object.assign(Dashboard, require('./dashboard-web.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-push.js')); } catch (e) { /* browser-only load */ }
   try { Object.assign(Dashboard, require('./dashboard-backups.js')); } catch (e) { /* browser-only load */ }
+  try { Object.assign(Dashboard, require('./dashboard-papelera.js')); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasObligatorias = require('./encuestas-obligatorias.js'); } catch (e) { /* browser-only load */ }
   try { Dashboard._encuestasSecciones = require('./encuestas-secciones.js'); } catch (e) { /* browser-only load */ }
   module.exports = Dashboard;

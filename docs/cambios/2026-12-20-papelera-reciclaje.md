@@ -1,0 +1,9 @@
+# 2026-12-20 — Papelera de reciclaje (#papelera)
+
+- **Qué cambia:** nueva pantalla `#papelera` solo para administración: lista los registros eliminados de las hojas admitidas (tipo, registro, fecha y autor del borrado) y permite restaurarlos con confirmación. Se añade la entrada en Herramientas y en el menú, la ruta, los métodos de API `getPapelera` y `restaurarPapelera`, y la carga de `dashboard-papelera.js` en caché. El arreglo de acceso que motivó la incidencia (`ALLOW_ORIGIN_EMPTY: true` y retirada del `Roles.gs` duplicado) vive solo en Apps Script y ya está desplegado (versión 357); este commit publica la pantalla en el panel.
+- **Archivos:** `src/index.html`, `src/js/api.js`, `src/js/app.js`, `src/js/dashboard.js`, `src/js/dashboard-papelera.js`, `src/sw.js`, `.gitignore`, `tests/papelera.test.js`, `tests/backups-panel.test.js`, `tests/milanuncios-ui.test.js`, `tests/push-panel.test.js`, `tests/recordatorios-pagina.test.js`, `tests/REGISTRO_TESTS.json`, `tests/REGLAS_TESTS.md`, `docs/cambios/2026-12-20-papelera-reciclaje.md`.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** `tests/papelera.test.js` (ruta y caché, permiso solo admin, listado, restauración, errores y 3 pruebas de backend local que se omiten en CI si falta `apps-script/`). Actualizados por `CACHE_NAME`: `tests/backups-panel.test.js`, `tests/milanuncios-ui.test.js`, `tests/push-panel.test.js`, `tests/recordatorios-pagina.test.js`. Alta en `tests/REGISTRO_TESTS.json` (`src/js/dashboard-papelera.js` y el resto de archivos tocados).
+- **Comprobado:** tests dirigidos (`papelera.test.js` y los 4 de caché): 44/44; `npm test`: 486/486. Backend desplegado (v357): `health` responde OK, `papelera` con token falso da 401 y `origin` no permitido da 403.
+- **No comprobado:** prueba manual de la pantalla con sesión de administración real contra el backend desplegado; ejecución del workflow de GitHub Actions tras el push.
+- **Caché:** `gn-encuestas-v1000` → `gn-encuestas-v1003`.

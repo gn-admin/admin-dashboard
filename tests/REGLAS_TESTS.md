@@ -24,6 +24,8 @@ No se ejecuta `npm test` completo en cada push. Un push solo ejecuta los tests q
 
 ## Registro de cambios ya comprobados
 
+- **2026-12-20 · Papelera de reciclaje (`#papelera`).** Pantalla solo admin (listado de eliminados y restauración con confirmación). Test nuevo `papelera.test.js` (7 de interfaz y 3 de backend local que se omiten sin `apps-script/`); tests de caché actualizados a `gn-encuestas-v1003`. Dirigidos: **44/44**; `npm test`: **486/486**. Backend desplegado (v357) comprobado con `health` y `papelera` con token falso (401). No hecho: prueba con sesión admin real ni ejecución en Actions.
+
 - **2026-12-19 · Reglas de tests.** Este documento, `tests/REGISTRO_TESTS.json`, `scripts/tests-de-cambios.mjs` y la nota de cambio. No necesita test automático: `node scripts/tests-de-cambios.mjs` devuelve que no aplica ningún test y `--estricto` pasa con la nota en `docs/cambios/`. No se volvió a ejecutar `npm test` completo.
 
 - **2026-12-19 · Web Contenido con dashboard, Publicaciones y Consultas web.** Tests: `web-contenido.test.js` (14), `sync-vistas.test.js`, `consultas-web.test.js`, `otras-funciones.test.js`, `voluntarios-navegacion.test.js`, `animales-refresh-fase1.test.js`, `backups-panel.test.js`, `milanuncios-ui.test.js`, `push-panel.test.js`, `recordatorios-pagina.test.js`, `web-media-cards.test.js`. Último completo: **476/476**. Revisión visual local 1440 y 390. No hecho: backend real y login Google.

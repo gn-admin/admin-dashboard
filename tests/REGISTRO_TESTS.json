@@ -135,7 +135,8 @@
         "voluntarios-navegacion.test.js",
         "web-descripcion-ia.test.js",
         "recordatorios-pagina.test.js",
-        "web-contenido.test.js"
+        "web-contenido.test.js",
+        "papelera.test.js"
       ]
     },
     "src/js/acogida-textos.js": {
@@ -146,7 +147,8 @@
       "tests": [
         "milanuncios-ui.test.js",
         "sync-vistas.test.js",
-        "consultas-web.test.js"
+        "consultas-web.test.js",
+        "papelera.test.js"
       ]
     },
     "src/js/app.js": {
@@ -159,7 +161,8 @@
         "push-panel.test.js",
         "voluntarios-navegacion.test.js",
         "recordatorios-pagina.test.js",
-        "web-contenido.test.js"
+        "web-contenido.test.js",
+        "papelera.test.js"
       ]
     },
     "src/js/auth.js": {
@@ -214,6 +217,11 @@
         "sync-vistas.test.js"
       ]
     },
+    "src/js/dashboard-papelera.js": {
+      "tests": [
+        "papelera.test.js"
+      ]
+    },
     "src/js/dashboard-push.js": {
       "tests": [
         "push-panel.test.js"
@@ -229,7 +237,8 @@
         "web-contenido.test.js",
         "sync-vistas.test.js",
         "consultas-web.test.js",
-        "otras-funciones.test.js"
+        "otras-funciones.test.js",
+        "papelera.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -359,7 +368,8 @@
         "backups-panel.test.js",
         "milanuncios-ui.test.js",
         "push-panel.test.js",
-        "recordatorios-pagina.test.js"
+        "recordatorios-pagina.test.js",
+        "papelera.test.js"
       ],
       "nota": "Al cambiar CACHE_NAME: actualizar estas expectativas y ejecutar solo estos tests."
     }

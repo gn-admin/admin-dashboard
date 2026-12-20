@@ -176,6 +176,8 @@ scripts/*
 !tests/otras-funciones.test.js
 # Recordatorios: pantalla en Herramientas y campana sin botones de gestión.
 !tests/recordatorios-pagina.test.js
+# Papelera de reciclaje: listado de eliminados, restauración y permiso solo admin.
+!tests/papelera.test.js
 # Web: contadores de pestañas durante la carga inicial.
 !tests/web-cargando.test.js
 # Web Contenido: menú principal, dashboard, Publicaciones y Consultas web.

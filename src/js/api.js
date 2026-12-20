@@ -331,6 +331,9 @@ const API = {
   // Copias de seguridad (solo admin). La generación avanza por pasos y la
   // descarga pide fragmentos al backend con token; nunca enlaza a Drive.
   async getBackups() { return this._get('backups', {}, { timeoutMs: 30000 }); },
+  // Papelera de reciclaje (solo admin): lista de eliminados y restauración.
+  async getPapelera() { return this._get('papelera', {}, { timeoutMs: 30000 }); },
+  async restaurarPapelera(hoja, id) { return this._post('restaurar', { hoja: String(hoja || ''), id: String(id || '') }); },
   async generarBackup() { return this._post('backup-generar', {}, { sinCarga: true, timeoutMs: 300000 }); },
   async pasoBackup(id) { return this._post('backup-paso', { id: String(id || '') }, { sinCarga: true, timeoutMs: 300000 }); },
   async eliminarBackup(id) { return this._post('backup-eliminar', { id: String(id || '') }, { sinCarga: true, timeoutMs: 120000 }); },
