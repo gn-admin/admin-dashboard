@@ -105,7 +105,7 @@ describe('2.7 · presupuestos de peticiones en el arranque', () => {
     assert.deepEqual(llamadas, [], 'el arranque ya trajo animales y familias');
   });
 
-  it('el refresco de Reportes agrupa sus 8 listas en una sola ejecución', async () => {
+  it('el refresco de Reportes agrupa sus 7 listas en una sola ejecución', async () => {
     const lotes = [];
     await conStubs({
       API: {
@@ -120,11 +120,11 @@ describe('2.7 · presupuestos de peticiones en el arranque', () => {
       _loadList: { valor: async () => [] }
     }, async () => {
       const vista = Dashboard._vistaRefresco('reportes');
-      assert.equal(vista.keys.length, 8);
+      assert.equal(vista.keys.length, 7);
       await Dashboard._recargarListasVista(vista.keys);
     });
     assert.equal(lotes.length, 1);
-    assert.equal(lotes[0].length, 8);
+    assert.equal(lotes[0].length, 7);
   });
 
   it('`voluntario-eventos` no se pide fuera del home o Voluntariado', async () => {
@@ -163,7 +163,7 @@ describe('2.7 · presupuestos de peticiones en el arranque', () => {
     assert.equal(typeof Dashboard._vistaRefresco('voluntarios-solicitudes').preparar, 'function');
     assert.equal(Dashboard._vistaRefresco('voluntarios-activos').preparar, undefined);
     assert.equal(Dashboard._vistaRefresco('voluntarios-eventos').preparar, undefined);
-    for (const page of ['socios', 'animales', 'donaciones', 'almacen', 'actividad', 'reportes']) {
+    for (const page of ['socios', 'animales', 'donaciones', 'almacen', 'reportes']) {
       const v = Dashboard._vistaRefresco(page);
       assert.ok(!(v.versions || []).includes('voluntario-eventos'));
     }
@@ -199,8 +199,9 @@ describe('2.4 · carga por bloques en pantallas pesadas', () => {
     });
   });
 
-  it('Actividad y Almacén usan el mismo patrón de cabecera y bloque', async () => {
-    for (const [fn, esperado] of [[Dashboard.renderActividad, 'Actividad'], [Dashboard.renderAlmacen, 'Almacén']]) {
+  it('Almacén usa el mismo patrón de cabecera y bloque', async () => {
+    assert.equal(typeof Dashboard.renderActividad, 'undefined');
+    for (const [fn, esperado] of [[Dashboard.renderAlmacen, 'Almacén']]) {
       const el = { innerHTML: '' };
       await conStubs({
         puedeAccederPagina: { valor: () => true },

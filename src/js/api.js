@@ -332,7 +332,8 @@ const API = {
   // descarga pide fragmentos al backend con token; nunca enlaza a Drive.
   async getBackups() { return this._get('backups', {}, { timeoutMs: 30000 }); },
   // Prueba de restauración de una copia (solo admin): dry-run, no restaura nada.
-  async probarRestauracionBackup(id) { return this._get('backup-probar-restauracion', { id: String(id || '') }, { timeoutMs: 60000, intentos: 1 }); },
+  // Restauración de backup desactivada temporalmente (botón y lógica comentados).
+  // async probarRestauracionBackup(id) { return this._get('backup-probar-restauracion', { id: String(id || '') }, { timeoutMs: 60000, intentos: 1 }); },
   // Usuarios y roles (solo admin): lista efectiva y cambios guardados desde el panel.
   async getUsuariosRoles() { return this._get('usuarios-roles', {}, { timeoutMs: 30000, intentos: 1 }); },
   async guardarUsuarioRol(data) { return this._post('usuario-rol-guardar', data || {}); },

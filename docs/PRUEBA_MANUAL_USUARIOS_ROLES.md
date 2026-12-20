@@ -41,15 +41,14 @@ al abrir la pantalla por primera vez, ordenado por email:
 
 ## 1. Antes de empezar
 
-- **Backend:** v362. Comprobado: `GET ?endpoint=health` → `200`
+- **Backend:** v366 (2026-12-20). Comprobado: `GET ?endpoint=health` → `200`
   `{"status":"success","ok":true,"service":"gn-encuestas"}`.
-- **Frontend:** el front tiene que apuntar a v361. En local ya está cambiado
-  (`API_URL` en `.env` y `apiUrl` en `src/js/config.js`). Arranca con
-  `npm run dev` y abre `http://localhost:8080` (usa el backend de producción
-  v361 sin publicar nada).
+- **Frontend:** el front apunta al despliegue activo (`API_URL` en `.env` y
+  `apiUrl` en `src/js/config.js`). Arranca con `npm run dev` y abre
+  `http://localhost:8080` (usa el backend de producción v366 sin publicar nada).
 - **Panel publicado (actualizado 2026-12-20):** `https://gn-admin.github.io/admin-dashboard/`
-  ya sirve el frontend nuevo (`CACHE_NAME` `gn-encuestas-v1007`) y su `apiUrl`
-  apunta al despliegue activo, que está en **v361**. Se puede probar contra el
+  sirve el frontend nuevo (`CACHE_NAME` `gn-encuestas-v1015`) y su `apiUrl`
+  apunta al despliegue activo, que está en **v366**. Se puede probar contra el
   panel publicado.
 - **Sesión admin real:** una cuenta con rol `admin` (p. ej.
   `gn.test.admin@example.test`). Hoy no hay credenciales en `.env`
@@ -270,8 +269,9 @@ Resultados esperados de error:
 
 ## 5. Estado de esta ejecución (actualizado 2026-12-20)
 
-- Backend v361 activo y nuevo: `health` OK. Con rol `tesoreria` de prueba,
-  `usuarios-roles`, `auditoria` y `backup-probar-restauracion` responden
+- Backend v366 activo y nuevo: `health` OK. Con rol `tesoreria` de prueba,
+  `usuarios-roles` y `auditoria` responden 403; `backup-probar-restauracion`
+  está desactivado (404, comentado el 2026-12-20) y responde
   «No autorizado para consultar este recurso» y los POST de roles «No autorizado
   para esta acción»; sin token o con token falso responden `401`.
 - Frontend publicado: **publicado** el 2026-12-20 (commit `f4e0782`,

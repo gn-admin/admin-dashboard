@@ -1,12 +1,14 @@
 # Runbook: recuperación desde backup
 
+> **Nota (2026-12-20):** la función automática de prueba/restauración de backup está desactivada y comentada (botón, endpoint `backup-probar-restauracion` y lógica en `Mantenimiento.gs`). Motivo: al restaurar desde Drive se crean archivos/hojas con **IDs nuevos**, y `Config.gs` y las filas de las hojas guardan IDs fijos de hojas y archivos; sin un remapeo de IDs se pierden las referencias. La recuperación actual es manual, siguiendo este runbook.
+
 Procedimiento para restaurar los datos del panel desde una copia de seguridad. La copia vive en la carpeta de Drive configurada en `BACKUP_DRIVE_FOLDER_ID` (no se versiona su ID). El panel la lista y descarga en **Herramientas → Copias de seguridad** (solo administración).
 
 ## 1. Antes de tocar nada
 
 1. Entra con una cuenta **admin** y abre **Copias de seguridad**.
 2. Comprueba la fecha de la última copia y que el manifiesto figure como **completo**.
-3. Pulsa **Probar restauración** (endpoint `backup-probar-restauracion`, solo lectura). Comprueba que devuelve `ok: true`, que existen todas las partes y, en copias con `sha256` en el manifiesto, que el hash de cada parte coincide.
+3. Verifica a mano las partes de la copia: que existan en Drive, que su tamaño coincida con el manifiesto y, en copias con `sha256`, que el hash coincida. La antigua prueba automática de restauración (`backup-probar-restauracion` y su botón) está **desactivada y comentada** (ver nota arriba).
 4. Descarga la copia y el `propiedades.json` del manifiesto (ZIP por partes si es grande) o descárgala directamente desde la carpeta de Drive. No hace falta abrir el panel para descargar: la carpeta guarda un ZIP por copia.
 5. Si el problema es un borrado reciente, revisa primero la **papelera de Drive** y la **papelera de la hoja** (Archivo → Historial de versiones en Google Sheets): puede ser más rápido y más fino que restaurar todo.
 
@@ -63,16 +65,17 @@ Objetivo: demostrar que una copia sirve para reconstruir hojas, propiedades y ro
 - **Entorno:** una hoja de cálculo de prueba (copia creada con «Hacer una copia» en Drive, nunca el libro real) y un despliegue de Apps Script de pruebas o el editor con `CONFIG` apuntando a los IDs de la copia.
 - **Pasos:**
   1. Elige una copia con manifiesto completo y partes con `sha256`.
-  2. Ejecuta `Probar restauración` sobre esa copia y guarda el resultado.
+  2. Cuando se reactive la prueba automática, ejecútala sobre esa copia y guarda el resultado. Hoy la comprobación es manual (ver paso 3 de la sección 1).
   3. Descarga las partes, únelas, verifica los hashes y extrae.
   4. Importa 2-3 hojas representativas en la hoja de prueba y compara número de filas y cabeceras con el manifiesto.
   5. Restaura `ROLES_USUARIOS_UI` desde `propiedades.json` en el entorno de pruebas y comprueba con un usuario de prueba que mantiene su rol.
   6. Anota fecha, copia usada, resultado y incidencias en `docs/ESTADO_GENERAL.md` o en la nota de cambio.
-- **Registro 2026-12-20 (producción, solo lectura):** copia `backup-bbdd-2026-12-19_16-43-55.zip`, `ok: true`, 4 partes, 389 entradas, cobertura OK. Aviso informativo: la copia se generó con 2 avisos y declara 3 de 23 hojas. No se comprobaron hashes porque esa copia es anterior a C06. La prueba de restauración real en sandbox queda pendiente.
+- **Estado:** prueba real en sandbox pospuesta. La prueba automática y el botón están comentados hasta definir el remapeo de IDs de Drive/hojas.
+- **Registro 2026-12-20 (producción, solo lectura, antes de desactivarla):** copia `backup-bbdd-2026-12-19_16-43-55.zip`, `ok: true`, 4 partes, 389 entradas, cobertura OK. Aviso informativo: la copia se generó con 2 avisos y declara 3 de 23 hojas. No se comprobaron hashes porque esa copia es anterior a C06. La prueba de restauración real en sandbox queda pendiente.
 
 ## 8. Prevención
 
 - El backup nocturno se instala con `instalarTriggerBackupNocturno()` en el editor de Apps Script.
 - La auditoría de integridad semanal se instala con `instalarTriggersSalud()` (módulo `Salud.gs`) y avisa a administración de registros huérfanos.
 - La alerta de cuota de correo también la instala `instalarTriggersSalud()`.
-- La retención de `Auditoria` (mueve filas de más de 365 días a `Auditoria_Historico`) se activa con `instalarTriggerRetencionAuditoria()` o se lanza a mano con `auditoriaAplicarRetencion()`. Los filtros por acción, fecha y texto están disponibles en el endpoint `auditoria`.
+- La retención de `Auditoria` (mueve filas de más de 365 días a `Auditoria_Historico`) tiene el trigger semanal instalado (lunes 03:00, función `auditoriaAplicarRetencion`; instalado el 2026-12-20). Se reinstala con `instalarTriggerRetencionAuditoria()` o se lanza a mano con `auditoriaAplicarRetencion()`. Los filtros por acción, fecha y texto están disponibles en el endpoint `auditoria`.

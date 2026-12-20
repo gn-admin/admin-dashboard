@@ -4921,6 +4921,32 @@ const Web = {
   // muestran en este formulario.
   async abrirEventoVoluntariado(id) {
     if (!id) { this._mostrarFormEventoVoluntariado(null); return; }
+    // Si el evento ya está en memoria (listado o ficha abierta), el formulario
+    // abre al instante. La versión y los datos frescos se piden en segundo
+    // plano para no mostrar espera ni provocar conflictos de versión.
+    let cache = null;
+    if (typeof Dashboard !== 'undefined' && typeof Dashboard._voluntarioEventoPorId === 'function') {
+      cache = Dashboard._voluntarioEventoPorId(id);
+    }
+    if (cache && (cache.evento || cache.event) && cache.titulo !== undefined &&
+        cache.version !== undefined && cache.version !== null && cache.version !== '') {
+      this._mostrarFormEventoVoluntariado(cache);
+      API.getVoluntarioEvento(id).then((res) => {
+        const d = res && res.data;
+        if (!d) return;
+        const form = document.querySelector('form[data-submit="saveEventoVoluntariado"]');
+        if (!form) return;
+        this._eventoVoluntariadoBase = Object.assign({}, this._eventoVoluntariadoBase || {}, d);
+        const ver = document.getElementById('wev-version');
+        if (ver && d.version !== undefined) ver.value = d.version;
+        if (typeof Dashboard !== 'undefined' && Dashboard._voluntarioEventoActual &&
+            typeof Dashboard._voluntarioEventoId === 'function' &&
+            Dashboard._voluntarioEventoId(Dashboard._voluntarioEventoActual) === String(id)) {
+          Dashboard._voluntarioEventoActual = Object.assign({}, Dashboard._voluntarioEventoActual, d);
+        }
+      }).catch(() => {});
+      return;
+    }
     this._modalCargando('Evento de voluntariado', 'Cargando el evento…');
     try {
       const res = await API.getVoluntarioEvento(id);
@@ -5145,11 +5171,14 @@ const Web = {
       const aviso = this.avisoDeploy(res, base.id ? 'Evento actualizado' : 'Evento creado');
       this._snack(aviso.texto, aviso.tipo);
       if (typeof Dashboard !== 'undefined') {
-        Dashboard._voluntarioEventosLista = null;
+        Dashboard._voluntarioEventosListaObsoleta = true;
         const hash = String((typeof location !== 'undefined' && location.hash) || '');
         if (hash.indexOf('#voluntarios') === 0) {
-          if (base.id && typeof Dashboard.viewVoluntarioEvento === 'function') await Dashboard.viewVoluntarioEvento(base.id);
-          else if (typeof Dashboard.renderVoluntarios === 'function') Dashboard.renderVoluntarios(Dashboard._voluntariosEl(), Dashboard._voluntariosGrupo || '');
+          const enFicha = base.id && typeof Dashboard._voluntarioEventoDetailEl === 'function' &&
+            !!Dashboard._voluntarioEventoDetailEl(Dashboard._voluntarioEventoPagina, base.id);
+          if (enFicha && typeof Dashboard._trasCambioEvento === 'function') await Dashboard._trasCambioEvento(base.id);
+          else if (typeof Dashboard.renderVoluntarios === 'function') await Dashboard.renderVoluntarios(Dashboard._voluntariosEl(), Dashboard._voluntariosGrupo || '');
+          else if (base.id && typeof Dashboard.viewVoluntarioEvento === 'function') await Dashboard.viewVoluntarioEvento(base.id);
         }
       }
     } catch (err) {

@@ -220,7 +220,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1012';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1015';/);
   });
 });
 
@@ -452,9 +452,11 @@ describe('Fase 5 · Endpoints y permisos (Code.gs + SyncComun.gs)', { skip: OMIT
       assert.equal(ctx.DATA_ENDPOINTS_EXCLUIDOS[ep], 1, ep);
     }
     const code = leer('apps-script/Code.gs');
-    for (const ep of ['usuarios-roles', 'backup-probar-restauracion', 'etiquetar-animal', 'usuario-rol-guardar', 'usuario-rol-eliminar']) {
+    for (const ep of ['usuarios-roles', 'etiquetar-animal', 'usuario-rol-guardar', 'usuario-rol-eliminar']) {
       assert.match(code, new RegExp("case '" + ep + "'"), ep);
     }
+    // Restauración de backup desactivada: la ruta está comentada.
+    assert.match(code, /\/\/\s*case 'backup-probar-restauracion':/);
     assert.match(code, /code: _uf\.code \|\| ''/);
   });
 
@@ -1022,7 +1024,7 @@ function montarMantenimiento() {
   return ctx;
 }
 
-describe('Fase 5.5 · Backup restore dry-run (Mantenimiento.gs)', { skip: fs.existsSync(RUTA_MANT) ? false : 'Sin apps-script/Mantenimiento.gs' }, () => {
+describe('Fase 5.5 · Backup restore dry-run (Mantenimiento.gs)', { skip: 'Restauración de backup desactivada temporalmente (botón y lógica comentados)' }, () => {
   it('un manifiesto completo con todas sus partes es apto para restaurar', () => {
     const ctx = montarMantenimiento();
     const v = ctx.backupValidarRestauracion_(manifiestoFalso(), partesInfoFalso());

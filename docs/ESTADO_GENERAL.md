@@ -1,9 +1,15 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-20 · Rama: `main` (cambios locales sin commitear) · Caché local: `gn-encuestas-v1012` · Backend Apps Script activo: versión **365**
+> Última actualización: 2026-12-20 · Rama: `main` · Caché local: `gn-encuestas-v1015` · Backend Apps Script activo: versión **366**
 >
-> **Actualizado 2026-12-20 (Parte I).** Estado real hoy: `CACHE_NAME` `gn-encuestas-v1012`, Apps Script **v365** en el despliegue activo. Implementado: C01, C02, C03, C04, C05 (web.js y módulos PDF bajo demanda; ~506 KB fuera del arranque), C06 (propiedades + hashes + verificación; falta prueba real en sandbox), C07 (cliente y servidor: filtros por acción/fecha/texto y retención con `auditoriaAplicarRetencion`), C08, C09 (caché de identidad 60 s solo en lecturas GET; el rol se resuelve siempre), C10 (backend + UI paginación), C11 (riesgo documentado: se mantiene `?token=` con `no-referrer`, CSP con `style-src 'unsafe-inline'` y SDK fijado a 10.12.0; `Authorization` queda opt-in), C12, C13 (registro mínimo de errores de cliente sin datos personales), C14 (axe-core), C15 (lint), C16 (docs), C17 (pruebas de foco/filtros y auditoría local móvil, 141 vistas / 0 avisos), C18 (SW unificado y estilos en línea migrados en las pantallas tocadas). Plan único en [`PLAN_MEJORAS_APP.md`](PLAN_MEJORAS_APP.md).
+> **Actualizado 2026-12-20 (Parte I).** Estado real hoy: `CACHE_NAME` `gn-encuestas-v1015`, Apps Script **v366** en el despliegue activo. Implementado: C01, C02, C03, C04, C05 (web.js y módulos PDF bajo demanda; ~506 KB fuera del arranque), C06 (propiedades + hashes + verificación; falta prueba real en sandbox), C07 (cliente y servidor: filtros por acción/fecha/texto y retención con `auditoriaAplicarRetencion`; trigger semanal instalado el 2026-12-20, lunes 03:00), C08, C09 (caché de identidad 60 s solo en lecturas GET; el rol se resuelve siempre), C10 (backend + UI paginación), C11 (riesgo documentado: se mantiene `?token=` con `no-referrer`, CSP con `style-src 'unsafe-inline'` y SDK fijado a 10.12.0; `Authorization` queda opt-in), C12, C13 (registro mínimo de errores de cliente sin datos personales), C14 (axe-core), C15 (lint), C16 (docs), C17 (pruebas de foco/filtros y auditoría local móvil, 138 vistas / 0 avisos), C18 (SW unificado y estilos en línea migrados en las pantallas tocadas). Plan único en [`PLAN_MEJORAS_APP.md`](PLAN_MEJORAS_APP.md).
+>
+> **Actualizado 2026-12-20 (Eventos de voluntariado fluidos).** La ficha del evento se actualiza en el sitio: asistencia y cancelación se aplican de forma optimista, se conservan pestaña, scroll y foco, y no se recargan listas ni aparece «Cargando evento…». El listado pinta desde caché y se refresca en segundo plano; el editor abre con la copia en memoria. Ver la nota de cambio [`docs/cambios/2026-12-20-eventos-voluntariado-fluidos.md`](cambios/2026-12-20-eventos-voluntariado-fluidos.md).
+>
+> **Actualizado 2026-12-20 (Restauración de backup desactivada).** El botón «Probar restauración», su lógica en el frontend y el endpoint/lógica del backend quedan comentados: restaurar desde Drive cambia los IDs de hojas y archivos que referencian `Config.gs` y las filas. Ver [`docs/cambios/2026-12-20-restauracion-backup-desactivada.md`](cambios/2026-12-20-restauracion-backup-desactivada.md).
+>
+> **Actualizado 2026-12-20 (Reportes sin actividad).** «Reportes y actividad» pasa a llamarse «Reportes». Se quitan el bloque «Registro de actividad», la tarjeta «Mantenimiento» (descartar solicitudes de 2025) y la pantalla oculta `#actividad`. El registro de actividad queda solo en el Visor de auditoría; el inicio mantiene «Actividad reciente» para administración y enlaza a auditoría. Caché `gn-encuestas-v1015`.
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -26,8 +32,8 @@
 | Web pública (`main`) — Historias | ✅ Desplegada en `main` (`bf9acaf`) | 🔴 Confirmación formal del checklist de Fase B y desplegable «Historias» en el menú (fuera de este repo). |
 | Avisos push B1/B2/B5 | ✅ B1/B2; 🟡 B5 | 🔴 Probar «Abrir» en notificación en un Android/Chrome real. |
 | Backlog UI/UX B3/B4 | ✅ B3 desplegado y revisado; B4 retirado | Nada de B3. B4 se retiró por decisión del equipo (avisaba a quien hacía la acción). |
-| Backend Apps Script | ✅ 9 módulos, versión **364** activa (2026-12-20) | Verificar triggers y pulsar «Revisar ahora» de Irun tras la subida. |
-| Plan de mejoras · Parte I | 🟡 13 de 18 hechos (C01–C08, C10, C12, C14–C16) | C09, C11, C13, C17, C18 pendientes; pruebas manuales antes de subir. |
+| Backend Apps Script | ✅ 9 módulos, versión **366** activa (2026-12-20) | Trigger semanal de retención instalado y visible en Activadores; resto de triggers revisados. |
+| Plan de mejoras · Parte I | ✅ C01–C18 implementados y desplegados (backend v366, caché v1015) | Solo quedan verificaciones operativas: prueba real de restauración en sandbox (pospuesta por decisión del equipo y restauración comentada) y credenciales de prueba fuera del repo. |
 | Copias de seguridad | ✅ Un solo ZIP al descargar todo y eliminar con confirmación (v984, backend 329) | Nada. |
 | Backup nocturno y Excel completo | ✅ Trigger diario 00:00 instalado (2026-12-17) | Comprobar que el trigger sigue activo tras la versión 329. |
 | Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Pulsar «Revisar ahora» tras la versión 329. Solo genera informe; no toca animales. |
@@ -167,7 +173,7 @@ Pasos:
 ## 5. Reglas operativas (no olvidar)
 
 - No subir secretos: `.env`, `src/js/config.js` y el backend local no se versionan (salvo lógica sin secretos como `SyncComun.gs` y `Mantenimiento.gs` si ya estaban versionados; revisar `.gitignore`).
-- Backend Apps Script: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Se sube manualmente y se crea versión nueva del Web App. Versión activa: **365**.
+- Backend Apps Script: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Se sube manualmente y se crea versión nueva del Web App. Versión activa: **366**.
 - **Backup nocturno:** trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
 - **Revisión adopciones Irun:** activador diario a las 08:00 (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en propiedades (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
 - Frontend: `git push` a `main` despliega tras CI; si cambia JS/CSS, subir `CACHE_NAME`.

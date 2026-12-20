@@ -29,7 +29,7 @@ const PAGINAS = [
   'socios-solicitudes', 'socios-activos', 'socios-historico', 'voluntarios',
   'voluntarios-solicitudes', 'voluntarios-formacion', 'voluntarios-activos',
   'voluntarios-eventos', 'voluntarios-historico', 'blacklist', 'donaciones',
-  'almacen', 'actividad', 'reportes', 'encuestas',   'encuestas-perros', 'encuestas-gatos', 'encuestas-acogida', 'encuestas-descartadas',
+  'almacen', 'reportes', 'encuestas',   'encuestas-perros', 'encuestas-gatos', 'encuestas-acogida', 'encuestas-descartadas',
   'web', 'web-publicaciones'
 ];
 
@@ -127,7 +127,6 @@ describe('_vistaRefresco: cobertura de pantallas', () => {
     assert.deepEqual(Dashboard._vistaRefresco('donaciones').keys, ['donaciones']);
     assert.deepEqual(Dashboard._vistaRefresco('almacen').keys, ['inventario']);
     assert.deepEqual(Dashboard._vistaRefresco('blacklist').keys, ['blacklist']);
-    assert.deepEqual(Dashboard._vistaRefresco('actividad').keys, ['actividad']);
   });
 
   it('Web Contenido y Publicaciones escuchan contenido', () => {
