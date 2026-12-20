@@ -4942,6 +4942,12 @@ const Web = {
         ? 'Publicación guardada; se ignoraron ' + ignorados + ' enlace(s) de carpeta de Drive'
         : (propagar ? 'Publicación guardada y ficha interna actualizada' : 'Publicación guardada'));
       this._snack(aviso.texto, aviso.tipo || (ignorados ? 'warning' : undefined));
+      // Actualizar web-version con la nueva versión del servidor
+      const nuevaVersion = res && res.data ? res.data.version : undefined;
+      if (nuevaVersion !== undefined && nuevaVersion !== null && nuevaVersion !== '') {
+        const oculto = form ? form.querySelector('input[type="hidden"][id$="-version"]') : null;
+        if (oculto) oculto.value = nuevaVersion;
+      }
       await this.recargar();
     } catch (err) {
       fin();
@@ -5254,6 +5260,12 @@ const Web = {
       this._avisarGuardado();
       const aviso = this.avisoDeploy(res, base.id ? 'Evento actualizado' : 'Evento creado');
       this._snack(aviso.texto, aviso.tipo);
+      // Actualizar wev-version con la nueva versión del servidor
+      const nuevaVersion = res && res.data ? res.data.version : undefined;
+      if (nuevaVersion !== undefined && nuevaVersion !== null && nuevaVersion !== '') {
+        const oculto = document.getElementById('wev-version');
+        if (oculto) oculto.value = nuevaVersion;
+      }
       if (typeof Dashboard !== 'undefined') {
         Dashboard._voluntarioEventosListaObsoleta = true;
         const hash = String((typeof location !== 'undefined' && location.hash) || '');
@@ -6594,6 +6606,16 @@ const Web = {
       this._avisarGuardado();
       const aviso = this.avisoDeploy(res, estado === 'publicado' ? 'Final feliz publicado' : 'Borrador guardado');
       this._snack(aviso.texto, aviso.tipo);
+      // Actualizar we-version y data-sarg0 con la nueva versión e id del servidor
+      const nuevaVersion = res && res.data ? res.data.version : undefined;
+      if (nuevaVersion !== undefined && nuevaVersion !== null && nuevaVersion !== '') {
+        const oculto = form ? form.querySelector('input[type="hidden"][id$="-version"]') : null;
+        if (oculto) oculto.value = nuevaVersion;
+      }
+      const nuevoId = res && res.data ? res.data.id : undefined;
+      if (nuevoId !== undefined && nuevoId !== null && nuevoId !== '') {
+        form.setAttribute('data-sarg0', String(nuevoId));
+      }
       await this.recargar();
     } catch (err) {
       fin();
@@ -6771,6 +6793,16 @@ const Web = {
         }
       }
       await this.recargar();
+      // Actualizar we-version y data-sarg0 con la nueva versión e id del servidor
+      const nuevaVersion = res && res.data ? res.data.version : undefined;
+      if (nuevaVersion !== undefined && nuevaVersion !== null && nuevaVersion !== '') {
+        const oculto = form.querySelector('input[type="hidden"][id$="-version"]');
+        if (oculto) oculto.value = nuevaVersion;
+      }
+      const nuevoId = res && res.data ? res.data.id : undefined;
+      if (nuevoId !== undefined && nuevoId !== null && nuevoId !== '') {
+        form.setAttribute('data-sarg0', String(nuevoId));
+      }
     } catch (err) {
       fin();
       if (await this._resolverConflictoVersion(err, () => this.abrirEvento(id))) return;
