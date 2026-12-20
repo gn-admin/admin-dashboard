@@ -10067,7 +10067,7 @@ const Dashboard = {
           const limite = Date.now() - 7 * 24 * 60 * 60 * 1000;
       const vigentes = q.filter(o => !o.ts || o.ts < 1e12 || o.ts >= limite);
     vigentes.push({ m: op.m, a: op.a || [], ts: Date.now(), uid });
-    try { localStorage.setItem('gn_pending_ops', JSON.stringify(vigentes.slice(-200))); } catch {}
+    try { localStorage.setItem('gn_pending_ops', JSON.stringify(vigentes.slice(-200))); } catch (e) { if (typeof App !== 'undefined' && App._registrarErrorCliente) App._registrarErrorCliente('cola-offline', e); }
     this._renderPendingBadge();
   },
 
@@ -10076,7 +10076,7 @@ const Dashboard = {
   },
 
   _saveFailedOps(list) {
-    try { localStorage.setItem('gn_pending_failed', JSON.stringify((list || []).slice(-200))); } catch {}
+    try { localStorage.setItem('gn_pending_failed', JSON.stringify((list || []).slice(-200))); } catch (e) { if (typeof App !== 'undefined' && App._registrarErrorCliente) App._registrarErrorCliente('cola-offline', e); }
   },
 
   _isTransientError(err) {

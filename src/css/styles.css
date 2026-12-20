@@ -21445,3 +21445,7 @@ html[data-theme="dark"] .webc-consulta-mensaje { background: #0f1a13; border-lef
 @media (max-width: 330px) {
   .webc-kpis { grid-template-columns: 1fr; }
 }
+/* C18: utilidades para sustituir estilos en línea en las pantallas tocadas. */
+.check-inline { display: flex; align-items: center; gap: 6px; }
+.nowrap { white-space: nowrap; }
+.backups-reintentar { margin-top: 12px; }

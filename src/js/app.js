@@ -12,6 +12,31 @@ const App = {
   _hashPendiente: null,
   _navToken: 0,
 
+  // C13: registro mínimo de errores de cliente (sin datos personales). Guarda
+  // solo tipo, hora y mensaje corto; los últimos 30 en localStorage.
+  _registrarErrorCliente(tipo, err) {
+    try {
+      const msg = String((err && err.message) || err || '').replace(/\s+/g, ' ').slice(0, 200);
+      if (!msg) return;
+      let lista = [];
+      try { lista = JSON.parse(localStorage.getItem('gn_client_errors') || '[]'); } catch (e) { lista = []; }
+      if (!Array.isArray(lista)) lista = [];
+      lista.push({ ts: Date.now(), tipo: String(tipo || 'error'), msg });
+      localStorage.setItem('gn_client_errors', JSON.stringify(lista.slice(-30)));
+    } catch (e) { /* sin almacenamiento: no bloquear */ }
+  },
+
+  erroresCliente() {
+    try {
+      const lista = JSON.parse(localStorage.getItem('gn_client_errors') || '[]');
+      return Array.isArray(lista) ? lista : [];
+    } catch (e) { return []; }
+  },
+
+  limpiarErroresCliente() {
+    try { localStorage.removeItem('gn_client_errors'); } catch (e) {}
+  },
+
   _cargarScript(src) {
     this._scripts = this._scripts || {};
     if (this._scripts[src]) return this._scripts[src];
@@ -29,6 +54,8 @@ const App = {
 
   init() {
     if (typeof Pwa !== 'undefined') Pwa.init();
+    window.addEventListener('error', (ev) => this._registrarErrorCliente('error', ev && (ev.message || ev.error)));
+    window.addEventListener('unhandledrejection', (ev) => this._registrarErrorCliente('promesa', ev && ev.reason));
     this.initSidebarCollapse();
     this.initSidebarSections();
     this.initSidebarGroups();

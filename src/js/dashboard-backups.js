@@ -102,8 +102,8 @@
       const partesHtml = this._backupsPartesHtml(it, id);
       return `<tr>
         <td data-label="Archivo"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${this._backupSimulacionHtml(id)}${partesHtml}</div></td>
-        <td data-label="Generado" style="white-space:nowrap">${this._esc(this._backupFechaTexto(it))}</td>
-        <td data-label="Tamaño" style="white-space:nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
+        <td data-label="Generado" class="nowrap">${this._esc(this._backupFechaTexto(it))}</td>
+        <td data-label="Tamaño" class="nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
         <td data-label="Acciones" class="table-actions backups-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${icoDescarga} ${this._esc(etiquetaDescarga)}</button><button type="button" class="btn btn-outline-green btn-sm" data-action="probarRestauracionBackup" data-arg0="${this._esc(id)}"${bloqueo || probando || !id ? ' disabled' : ''}${probando ? ' aria-busy="true"' : ''}>${this._backupIco('checkCircle')} ${probando ? 'Probando…' : 'Probar restauración'}</button><button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}${eliminando ? ' aria-busy="true"' : ''}>${icoBasura} ${eliminando ? 'Eliminando…' : 'Eliminar'}</button></td>
       </tr>`;
     }).join('');
@@ -689,7 +689,7 @@
         <div class="empty-state-icon">${this._backupIco('alertTriangle')}</div>
         <h3>No se pudieron cargar las copias de seguridad</h3>
         <p>${this._esc(this._backupsError)}</p>
-        <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="loadPage" data-arg0="backups">Reintentar</button>
+        <button type="button" class="btn btn-primary btn-sm backups-reintentar" data-action="loadPage" data-arg0="backups">Reintentar</button>
       </div>`;
       if (typeof this.injectIcons === 'function') this.injectIcons();
     }

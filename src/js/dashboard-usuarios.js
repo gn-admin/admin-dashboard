@@ -151,7 +151,7 @@
       <div class="form-group"><label for="ur-email">Email <span aria-hidden="true">*</span></label><input type="email" id="ur-email" value="${this._esc(actual ? actual.email : '')}" ${esNuevo ? 'required aria-required="true"' : 'readonly aria-readonly="true"'} autocomplete="off" placeholder="nombre@correo.com"><p class="form-hint">Debe coincidir con el email de la cuenta en Firebase Auth.</p></div>
       <div class="form-group"><label for="ur-nombre">Nombre</label><input type="text" id="ur-nombre" value="${this._esc(actual ? actual.nombre || '' : '')}" maxlength="80" placeholder="Opcional"></div>
       <div class="form-group"><label for="ur-rol">Rol <span aria-hidden="true">*</span></label><select id="ur-rol" required aria-required="true">${opts}</select><p class="form-hint">Los permisos se aplican en el servidor en cada petición.</p></div>
-      <div class="form-group"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="ur-activo" ${(!actual || actual.activo !== false) ? 'checked' : ''}> Acceso activo</label><p class="form-hint">Desmárcalo para revocar el acceso sin borrar el usuario.</p></div>
+      <div class="form-group"><label class="check-inline"><input type="checkbox" id="ur-activo" ${(!actual || actual.activo !== false) ? 'checked' : ''}> Acceso activo</label><p class="form-hint">Desmárcalo para revocar el acceso sin borrar el usuario.</p></div>
       <div class="form-actions">
         <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
         <button type="submit" class="btn btn-primary">Guardar</button>

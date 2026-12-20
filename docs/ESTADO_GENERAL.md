@@ -1,9 +1,9 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-20 · Rama: `main` (cambios locales sin commitear) · Caché local: `gn-encuestas-v1011` · Backend Apps Script activo: versión **364**
+> Última actualización: 2026-12-20 · Rama: `main` (cambios locales sin commitear) · Caché local: `gn-encuestas-v1012` · Backend Apps Script activo: versión **365**
 >
-> **Actualizado 2026-12-20 (Parte I).** Estado real hoy: `CACHE_NAME` `gn-encuestas-v1011`, Apps Script **v364** en el despliegue activo. Implementado: C01, C02, C03, C04, C05 (web.js y módulos PDF bajo demanda; ~506 KB fuera del arranque), C06 (propiedades + hashes + verificación), C07 (cliente), C08, C10 (backend + UI paginación), C12, C14 (axe-core), C15 (lint), C16 (docs). Pendientes: C09, C11, C13, C17, C18. Plan único en [`PLAN_MEJORAS_APP.md`](PLAN_MEJORAS_APP.md).
+> **Actualizado 2026-12-20 (Parte I).** Estado real hoy: `CACHE_NAME` `gn-encuestas-v1012`, Apps Script **v365** en el despliegue activo. Implementado: C01, C02, C03, C04, C05 (web.js y módulos PDF bajo demanda; ~506 KB fuera del arranque), C06 (propiedades + hashes + verificación; falta prueba real en sandbox), C07 (cliente y servidor: filtros por acción/fecha/texto y retención con `auditoriaAplicarRetencion`), C08, C09 (caché de identidad 60 s solo en lecturas GET; el rol se resuelve siempre), C10 (backend + UI paginación), C11 (riesgo documentado: se mantiene `?token=` con `no-referrer`, CSP con `style-src 'unsafe-inline'` y SDK fijado a 10.12.0; `Authorization` queda opt-in), C12, C13 (registro mínimo de errores de cliente sin datos personales), C14 (axe-core), C15 (lint), C16 (docs), C17 (pruebas de foco/filtros y auditoría local móvil, 141 vistas / 0 avisos), C18 (SW unificado y estilos en línea migrados en las pantallas tocadas). Plan único en [`PLAN_MEJORAS_APP.md`](PLAN_MEJORAS_APP.md).
 >
 > Este documento unifica los planes de `docs/`. El detalle y la evidencia viven en `memory.md` y en `.internal-docs/` (no versionado).
 
@@ -167,7 +167,7 @@ Pasos:
 ## 5. Reglas operativas (no olvidar)
 
 - No subir secretos: `.env`, `src/js/config.js` y el backend local no se versionan (salvo lógica sin secretos como `SyncComun.gs` y `Mantenimiento.gs` si ya estaban versionados; revisar `.gitignore`).
-- Backend Apps Script: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Se sube manualmente y se crea versión nueva del Web App. Versión activa: **364**.
+- Backend Apps Script: 9 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`). Se sube manualmente y se crea versión nueva del Web App. Versión activa: **365**.
 - **Backup nocturno:** trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
 - **Revisión adopciones Irun:** activador diario a las 08:00 (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en propiedades (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
 - Frontend: `git push` a `main` despliega tras CI; si cambia JS/CSS, subir `CACHE_NAME`.

@@ -292,7 +292,7 @@ describe('Plan A · Visor de auditoría (UI)', () => {
     assert.match(app, /auditoria: 'Visor de auditoría'/);
     assert.match(app, /'herramientas', 'usuarios', 'auditoria'/);
     assert.match(sw, /'\.\/js\/dashboard-auditoria\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1011';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1012';/);
     assert.match(api, /async getAuditoria\(limit, page\)/);
   });
 
@@ -309,6 +309,8 @@ describe('Plan A · Visor de auditoría (UI)', () => {
       { id: '2', fecha: '2026-02-01T10:00:00.000Z', usuario: 'coord@test.local', uid: 'u2', accion: 'delete', entidad: 'delete-animal', registro_id: 'a2', detalle: '' }
     ];
     const html = ctx._auditoriaListaHtml();
+    assert.match(html, /data-label="Fecha"/);
+    assert.match(html, /data-label="Acción"/);
     assert.match(html, /admin@test\.local/);
     assert.match(html, /cambio/);
     assert.match(html, /Animales/);
@@ -328,6 +330,30 @@ describe('Plan A · Visor de auditoría (UI)', () => {
     // Sin coincidencias: estado vacío de filtro (después del bloque de filtros).
     ctx._auditoriaFiltro = 'no-existe-nada';
     assert.match(ctx._auditoriaListaHtml(), /VACIO:Sin resultados/);
+  });
+
+  it('al filtrar conserva el foco y el cursor en el buscador', () => {
+    const acciones = {};
+    const inputAntes = { selectionStart: 3, focus() { acciones.foco = true; }, setSelectionRange(a) { acciones.sel = a; } };
+    const inputDespues = { focus() { acciones.foco = true; }, setSelectionRange(a) { acciones.sel = a; } };
+    let repintados = 0;
+    const cont = {
+      querySelector: (sel) => (sel === '#auditoria-buscar' ? (repintados ? inputDespues : inputAntes) : null),
+      set innerHTML(v) { repintados++; }
+    };
+    const prevDoc = globalThis.document;
+    try {
+      globalThis.document = { activeElement: inputAntes };
+      const ctx = fakeAuditoria({
+        _auditoriaPaginaEl: () => ({ querySelector: (s) => (s === '#auditoria-lista' ? cont : null) }),
+        _auditoriaItems: [],
+        _auditoriaFiltro: 'abc'
+      });
+      ctx._auditoriaRepintarLista();
+      assert.equal(repintados, 1, 'repinta la lista');
+      assert.equal(acciones.foco, true, 'devuelve el foco al buscador');
+      assert.equal(acciones.sel, 3, 'conserva la posición del cursor');
+    } finally { globalThis.document = prevDoc; }
   });
 
   it('lista vacía muestra el estado vacío', () => {
@@ -380,6 +406,31 @@ describe('Plan A · Backend auditoría y archivo de casos', { skip: OMITIR_BACKE
     assert.equal(ctx.auditoriaListar('1').length, 1);
     assert.equal(ctx.auditoriaListar('1')[0].id, 'aud-2');
     assert.equal(ctx.auditoriaListar('abc').length, 2, 'límite no numérico -> por defecto');
+  });
+
+  it('auditoriaListar filtra por acción, rango de fechas y texto', () => {
+    const { ctx } = montarIntegracion();
+    assert.equal(ctx.auditoriaListar('', '', { accion: 'CAMBIO' }).map(x => x.id).join(','), 'aud-2');
+    assert.equal(ctx.auditoriaListar('', '', { accion: 'delete' }).map(x => x.id).join(','), 'aud-1');
+    assert.equal(ctx.auditoriaListar('', '', { desde: '2026-02-01' }).map(x => x.id).join(','), 'aud-2');
+    assert.equal(ctx.auditoriaListar('', '', { hasta: '2026-01-31' }).map(x => x.id).join(','), 'aud-1');
+    assert.equal(ctx.auditoriaListar('', '', { q: 'zz test-1' }).map(x => x.id).join(','), 'aud-2');
+    assert.equal(ctx.auditoriaListar('', '', { desconocido: 'x' }).map(x => x.id).join(','), 'aud-2,aud-1');
+  });
+
+  it('auditoriaArchivarAntiguas_ mueve las filas antiguas a Auditoria_Historico', () => {
+    const { ctx, libro } = montarIntegracion();
+    const historico = libro.hoja('Auditoria_Historico', ['id', 'fecha', 'usuario', 'uid', 'accion', 'entidad', 'registro_id', 'detalle'], []);
+    const abrirOriginal = ctx.SpreadsheetApp.openById;
+    ctx.SpreadsheetApp.openById = (id) => ({
+      getSheetByName: (n) => (n === 'Auditoria_Historico' ? historico : abrirOriginal(id).getSheetByName(n)),
+      insertSheet: () => historico
+    });
+    const res = ctx.auditoriaArchivarAntiguas_(30);
+    assert.equal(res.movidas, 2);
+    assert.equal(ctx.readSheet(ctx.CONFIG.sheets.auditoria).length, 0, 'la hoja original queda vacía');
+    assert.equal(historico.getDataRange().getValues().length, 3, 'cabecera + 2 filas');
+    assert.equal(ctx.auditoriaArchivarAntiguas_(30).movidas, 0, 'idempotente');
   });
 
   it('_casoArchivar_ marca archivado y archivado_en solo al cerrar', () => {

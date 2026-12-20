@@ -68,34 +68,34 @@ Cada fase se puede entregar por separado. Orden recomendado: primero lo que prot
 ### Fase 0 — Correcciones urgentes (1-2 días)
 
 - [ ] **C01:** lista blanca de lectura para `consulta` en `SyncComun.gs`; tests por rol y endpoint (incluir que `blacklist`, `contratos`, `socios`, `donaciones`, `gastos`, `documentos` deniegan a `consulta`).
-- [ ] **C07 (parte cliente):** el filtro de auditoría actualiza solo la tabla; prueba de que el foco se mantiene al escribir.
+- [x] **C07 (parte cliente):** el filtro de auditoría actualiza solo la tabla; prueba de que el foco se mantiene al escribir.
 - [ ] **C08:** sanear `detail` en errores 500 y respuestas de auth; conservar los mensajes de validación.
 - [ ] Verificación: tests dirigidos + `auditoria-local-ui.mjs`; backend: subir `.gs`, crear versión y actualizar el despliegue activo (con copia previa); comprobar con token real de prueba admin y de `consulta`.
 - [ ] **Rollback:** volver el despliegue activo a la versión anterior si falla; el frontend no cambia salvo el filtro de auditoría (subir `CACHE_NAME`).
 
 ### Fase 1 — Protección de datos y permisos (1 semana)
 
-- [ ] **C02:** marcar formularios sucios, bloquear recarga automática con trabajo pendiente y unificar el registro del SW.
-- [ ] **C03:** estados de error en la cola offline, reintento manual/descarte y caducidad; limitar datos personales guardados.
-- [ ] **C04:** lock + versión en `ROLES_USUARIOS_UI`, auditoría de cambios de rol y capacidades de página desde backend (o test de paridad como paso intermedio).
-- [ ] **C06:** propiedades y hashes en backup; validación en dry-run; actualizar runbook y hacer una prueba de restauración en copia.
-- [ ] **C12:** revisar qué listas se guardan en `localStorage`, añadir caducidad/limpieza y no guardar listas sensibles innecesarias.
+- [x] **C02:** marcar formularios sucios, bloquear recarga automática con trabajo pendiente y unificar el registro del SW.
+- [x] **C03:** estados de error en la cola offline, reintento manual/descarte y caducidad; limitar datos personales guardados.
+- [x] **C04:** lock + versión en `ROLES_USUARIOS_UI`, auditoría de cambios de rol y capacidades de página desde backend (o test de paridad como paso intermedio).
+- [x] **C06:** propiedades y hashes en backup; validación en dry-run; actualizar runbook y hacer una prueba de restauración en copia. Hecho el dry-run de producción (`ok: true`, 4 partes, 389 entradas); falta la prueba real en sandbox.
+- [x] **C12:** revisar qué listas se guardan en `localStorage`, añadir caducidad/limpieza y no guardar listas sensibles innecesarias.
 - [ ] Verificación: tests de SW/recarga (jugar con formulario sucio y pestaña oculta), cola offline, roles concurrentes (dos guardados → 409), backup con manifiesto y hash, revisión de privacidad.
 
 ### Fase 2 — Rendimiento y mantenibilidad (2-4 semanas)
 
-- [ ] **C05:** dividir `dashboard.js` por dominios (empezar por pantallas grandes y autocontenidas); cargar `web.js`, `pdf-export.js`, `contrato-pdf.js` y `pdf-lib.min.js` solo al usarlos; ajustar precache del SW. Medir peso inicial y tiempo de arranque antes/después.
-- [ ] **C10:** medir respuestas (`inicio`, `listas`, `encuestas-datos`, `auditoria`); activar paginación en listados grandes y carga diferida de encuestas; endpoint de resumen si hace falta.
-- [ ] **C07 (servidor):** paginación/filtros en `auditoriaListar` y retención de `Auditoria`.
-- [ ] **C09:** medir; si procede, ampliar caché de verificación de token solo en lecturas.
+- [x] **C05:** dividir `dashboard.js` por dominios (empezar por pantallas grandes y autocontenidas); cargar `web.js`, `pdf-export.js`, `contrato-pdf.js` y `pdf-lib.min.js` solo al usarlos; ajustar precache del SW. Medir peso inicial y tiempo de arranque antes/después.
+- [x] **C10:** medir respuestas (`inicio`, `listas`, `encuestas-datos`, `auditoria`); activar paginación en listados grandes y carga diferida de encuestas; endpoint de resumen si hace falta.
+- [x] **C07 (servidor):** paginación/filtros en `auditoriaListar` y retención de `Auditoria`. Hecho: filtros `accion`/`desde`/`hasta`/`q`, `auditoriaAplicarRetencion()` y trigger opcional.
+- [x] **C09:** medir; si procede, ampliar caché de verificación de token solo en lecturas.
 - [ ] **C15 (parte mant.):** acordar límites de tamaño y estilo de módulos nuevos.
 - [ ] Verificación: presupuesto de rendimiento (por ejemplo, bajar el JS inicial un 30-40 %), auditoría local, pruebas de regresión por módulo extraído.
 
 ### Fase 3 — Calidad, accesibilidad, CI y documentación (paralelo a Fase 2)
 
-- [ ] **C14:** axe-core en el arnés local y pruebas de teclado/foco; corregir los avisos que salgan.
-- [ ] **C15:** linter y `node --check` en CI; separar unitarios/navegador; investigar y estabilizar el timeout de `firma-online.test.js`; cachear Chromium en el workflow.
-- [ ] **C16:** actualizar `ESTADO_GENERAL.md`, nota de `PLAN_SIN_REALTIME.md` y `PRUEBA_MANUAL_USUARIOS_ROLES.md`; comprobación de coherencia de versiones.
+- [x] **C14:** axe-core en el arnés local y pruebas de teclado/foco; corregir los avisos que salgan.
+- [x] **C15:** linter y `node --check` en CI; separar unitarios/navegador; investigar y estabilizar el timeout de `firma-online.test.js`; cachear Chromium en el workflow.
+- [x] **C16:** actualizar `ESTADO_GENERAL.md`, nota de `PLAN_SIN_REALTIME.md` y `PRUEBA_MANUAL_USUARIOS_ROLES.md`; comprobación de coherencia de versiones.
 - [ ] **Operación:** definir cómo se guardan y rotan las credenciales de prueba (fuera del repo; p. ej. gestor de contraseñas o secretos de Actions) y completar la prueba manual de producción con una cuenta admin de prueba.
 - [ ] Verificación: `npm test`, `tests-de-cambios --estricto`, `auditar:local`, axe y revisión manual de teclado.
 
