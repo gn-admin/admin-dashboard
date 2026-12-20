@@ -15,7 +15,7 @@
 
 ## 2026-12-20 — Parte II · Fase 1: bus de eventos en Firebase Realtime Database (DESPLEGADO en producción)
 
-- **Medición previa (Fase 0):** panel de Apps Script 63.227 ejecuciones en 7 días (~9.030/día), 0,19 % errores; `sync` en producción mediana ≈1,9 s (12 muestras); un panel abierto en reposo hace 2 `doGet`/min. Cuota de propiedades (~54 % estimado) cerca del umbral del plan; decisión: RTDB con fan-out por uid.
+- **Medición previa (Fase 0):** panel de Apps Script 63.227 ejecuciones en 7 días (~9.030/día), 0,19 % errores; `sync` en producción mediana ≈1,75 s (12 muestras, 2026-12-20); un panel abierto en reposo hace 2 `doGet`/min. Cuota de propiedades (~54 % estimado) cerca del umbral del plan; decisión: RTDB con fan-out por uid.
 - **Backend (local, no versionado):** nuevo `apps-script/Realtime.gs` con esquema `/events/{uid}/{dominio}` (`id`, `v`, `ts`, `accion`, `actor_uid`, sin PII), fan-out por uid activo según `_canReadEndpoint`, registro `email -> uid` con caché de 6 h en `_authConRol_` (`Acceso.gs`), cola `RTDB_OUTBOX` (máx. 100, dedupe, caduca 1 h, 5 intentos), trigger `reintentarEventosRealtime` cada 5 min (instalar/desinstalar) y enganche en `handlePost` con aviso sin romper el guardado. Si faltan `RTDB_URL`/`RTDB_SECRET`, queda apagado.
 - **Reglas:** `docs/RTDB_REGLAS.json` (nadie lee salvo su `auth.uid`, nadie escribe desde cliente).
 - **Pruebas:** `tests/realtime-fase1.test.js` (16 pruebas con `UrlFetchApp` simulado y reglas); `npm run lint` OK; pruebas relacionadas 104/104.

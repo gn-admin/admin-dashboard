@@ -129,7 +129,7 @@ Lo que ya existe y lo que pesa hoy:
 ## Fase 0 — Decisión y preparación (coste bajo)
 
 - [x] Confirmar que el Plan A está completo (2026-12-20: v361 activo, frontend v1007 publicado).
-- [ ] **Medir** ejecuciones de Apps Script/día y latencia del `sync` con los usuarios reales (activar cuenta o revisar el panel de Apps Script) antes de invertir en RTDB. Definir umbral: si las ejecuciones diarias superan el 50-60 % de la cuota o el coste del `sync` se nota en tiempos de guardado, pasar a RTDB; si no, aplicar B0.
+- [x] **Medido** (2026-12-20, panel de Apps Script + 12 muestras en producción): **63.227 ejecuciones en 7 días ≈ 9.030/día** (0,19 % de error); `sync` con mediana **≈ 1,75 s** (12 muestras, rango 1,45-2,31 s) en v1024; un panel abierto en reposo hace 2 `doGet`/min; cuota de propiedades estimada ~54 %, cerca del umbral del plan. Umbral definido: superar el 50-60 % de la cuota diaria o notar el `sync` en los tiempos de guardado. Resultado: se justifica RTDB con fan-out por uid (Fases 1 y 2), no B0.
 - [ ] Confirmar usuarios simultáneos (< 100 en Spark) y quién puede leer cada dominio.
 - [x] Esquema de eventos implementado: `/events/{uid}` con `{id, v, ts, accion, actor_uid}` (fan-out por usuario), sin datos personales; la primera lectura solo siembra la versión.
 - [x] Reglas de seguridad publicadas: solo el usuario autenticado lee `events/{su uid}`; solo el backend escribe (secreto en Propiedades del script).
