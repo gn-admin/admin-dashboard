@@ -673,7 +673,7 @@
     });
     el.innerHTML = `<div class="page-list-container backups-page">${head}
       <div id="backups-progreso" class="backups-progreso" role="status" aria-live="polite" hidden></div>
-      <div id="backups-lista" class="backups-lista" aria-live="polite"><div class="card"><div class="card-body">Cargando copias de seguridad…</div></div></div>
+      <div id="backups-lista" class="backups-lista" aria-live="polite"><div class="card" role="status" aria-label="Cargando copias de seguridad"><div class="card-body"><span class="sr-only">Cargando copias de seguridad…</span><div aria-hidden="true"><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div></div></div></div>
     </div>`;
     if (typeof this.injectIcons === 'function') this.injectIcons();
     this._backupPintarProgreso();

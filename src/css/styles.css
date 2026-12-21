@@ -3639,6 +3639,22 @@ select.form-input {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes modalFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes modalSlideOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(12px); }
+}
+/* Salida suave: el JS añade `.is-closing` y oculta al terminar (160 ms). */
+.modal-overlay.is-closing {
+  animation: modalFadeOut 0.16s ease-in forwards;
+  pointer-events: none;
+}
+.modal-overlay.is-closing .modal-box {
+  animation: modalSlideOut 0.16s ease-in forwards;
+}
 
 .modal-overlay {
   position: fixed;
@@ -21728,6 +21744,30 @@ html[data-theme="dark"] .webc-consulta-mensaje { background: #0f1a13; border-lef
 }
 @media print {
   .indicador-recarga { display: none !important; }
+}
+/* Cargando con esqueleto en informes y copias (misma forma que el contenido). */
+.irun-loading--skel, .milan-loading--skel { display: grid; gap: 12px; width: 100%; padding: 4px 0; }
+
+/* Listas largas: el navegador reserva la altura de las filas y aplaza su
+diseño hasta que entran en pantalla. */
+.web-tabla tbody tr,
+.personas-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
+.animal-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
+}
+@media print {
+  .web-tabla tbody tr, .personas-table tbody tr, .animal-card { content-visibility: visible !important; }
+}
+
+/* Movimiento reducido: además de acortar transiciones, quita animaciones
+   infinitas (spinners y esqueletos) y las de entrada de página. */
+@media (prefers-reduced-motion: reduce) {
+  .btn-spinner, .spinner, .irun-spinner, .milan-spinner, .indicador-recarga-spinner { animation: none !important; }
+  .modal-overlay, .modal-box, .page.active, .view.active { animation: none !important; }
 }
 /* C18: utilidades para sustituir estilos en línea en las pantallas tocadas. */
 .check-inline { display: flex; align-items: center; gap: 6px; }

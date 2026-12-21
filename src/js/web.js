@@ -3163,10 +3163,13 @@ const Web = {
     this._filtros.q = String(q || '');
     this._actualizarUrl();
     this._cancelarBusqueda();
+    // Respuesta inmediata con lo ya cargado; la consulta al servidor (animales)
+    // espera un retardo corto para no lanzar una petición por tecla.
+    this._aplicarFiltros({ servidor: false });
     this._buscarTimer = setTimeout(() => {
       this._buscarTimer = null;
       this._aplicarFiltros();
-    }, 180);
+    }, 250);
   },
 
   /**
@@ -3174,7 +3177,7 @@ const Web = {
    * para que la búsqueda y el total cubran todo el listado, no la página
    * cargada. Grupos y eventos se filtran en cliente porque llegan completos.
    */
-  _aplicarFiltros() {
+  _aplicarFiltros(opts) {
     this._cancelarBusqueda();
     const sel = document.getElementById('web-estado');
     if (sel) sel.value = this._filtros.estado;
@@ -3186,7 +3189,7 @@ const Web = {
     this._actualizarResultadoStatus();
     this._pintarBarraSel();
     this._actualizarUrl();
-    if (this.tab === 'animal' && this._filtroServidor) return this._refrescarServidor();
+    if (this.tab === 'animal' && this._filtroServidor && (!opts || opts.servidor !== false)) return this._refrescarServidor();
   },
 
   /** Pide la página 1 con los filtros actuales y repinta con la respuesta. */
@@ -5447,7 +5450,7 @@ const Web = {
     const portadaVisible = this.normalizarMediaUrl(d.portada, 'portada') || d.portada;
     const portada = this._urlPortadaSegura(portadaVisible);
     const partes = [];
-    if (portada) partes.push(`<img src="${this._esc(portada)}" alt="${this._esc(alt)}" style="display:block;width:100%;max-height:340px;object-fit:cover;border-radius:12px;margin:0 0 18px">`);
+    if (portada) partes.push(`<img src="${this._esc(portada)}" alt="${this._esc(alt)}" decoding="async" style="display:block;width:100%;max-height:340px;object-fit:cover;border-radius:12px;margin:0 0 18px">`);
     if (titulo) partes.push(`<h1 style="margin:0 0 10px;font-size:1.8rem;line-height:1.25;letter-spacing:-.01em">${this._esc(titulo)}</h1>`);
     if (extracto) partes.push(`<p style="margin:0 0 18px;color:#4b5563;font-size:1.05rem">${this._esc(extracto).replace(/\n/g, '<br>')}</p>`);
     return partes.length ? `<header style="margin:0 0 20px">${partes.join('')}</header>` : '';

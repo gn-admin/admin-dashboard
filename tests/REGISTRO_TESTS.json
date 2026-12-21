@@ -118,7 +118,8 @@
     },
     "src/css/styles.css": {
       "tests": [
-        "diseno.test.js"
+        "diseno.test.js",
+        "mejoras-panel-rendimiento.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -230,6 +231,7 @@
     },
     "src/js/dashboard-backups.js": {
       "tests": [
+        "mejoras-panel-rendimiento.test.js",
         "backups-panel.test.js",
         "fase5-plan-a.test.js"
       ]
@@ -275,7 +277,8 @@
         "fase5-plan-a.test.js",
         "realtime-fase2.test.js",
         "realtime-fase3.test.js",
-        "indicador-recarga.test.js"
+        "indicador-recarga.test.js",
+        "mejoras-panel-rendimiento.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -387,7 +390,8 @@
         "web-descripcion-ia.test.js",
         "web-media-cards.test.js",
         "web-seo-descripcion.test.js",
-        "indicador-recarga.test.js"
+        "indicador-recarga.test.js",
+        "mejoras-panel-rendimiento.test.js"
       ]
     },
     "src/manifest.webmanifest": {

@@ -559,7 +559,11 @@ const Dashboard = {
       auditoria: () => this.renderAuditoria(el),
       recordatorios: () => this.renderRecordatorios(el),
     };
-    el.innerHTML = this._pageSkeleton(page);
+    // Las pantallas que pintan su propia cabecera y sus esqueletos por bloque
+    // no se tapan con el esqueleto genérico: cabecera, pestañas y filtros
+    // siguen visibles mientras carga solo la zona de datos.
+    const esqueletoPropio = page === 'web' || page === 'web-publicaciones' || page === 'web-consultas' || page === 'irun' || page === 'milanuncios' || page === 'backups';
+    if (!esqueletoPropio) el.innerHTML = this._pageSkeleton(page);
     el.setAttribute('aria-busy', 'true');
     try {
       const renderFn = pages[page] || (async () => {});
@@ -3388,7 +3392,7 @@ const Dashboard = {
   _galeriaPreviewHtml(st) {
     const videos = st.entrada.filter(f => this._galeriaTipoDe(f) === 'video');
     const cards = st.imagenes.map((f, i) => `<figure class="galeria-preview-card">
-      <img src="${this._esc(st.urls[i])}" alt="${this._esc(f.name || 'Imagen')}" loading="lazy">
+      <img src="${this._esc(st.urls[i])}" alt="${this._esc(f.name || 'Imagen')}" loading="lazy" decoding="async">
       <figcaption><span title="${this._esc(f.name || '')}">${this._esc(f.name || 'Imagen')}</span><small>${this._galeriaPeso(f)}</small></figcaption>
     </figure>`).join('');
     const avisoVideos = videos.length
@@ -5077,7 +5081,7 @@ const Dashboard = {
     } else if (cargando) {
       body = `<div class="card irun-page-card"><div class="card-body">${this._irunCargandoHtml('Cargando informe de Irun…')}</div></div>`;
     } else if (this._irunError && !this.irunInforme) {
-      body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._irunError)}</div></div></div>`;
+      body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty" role="alert"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._irunError)}<div style="margin-top:10px"><button type="button" class="btn btn-outline-green btn-sm" data-action="loadPage" data-arg0="irun">${Icons.refresh || ''} Reintentar</button></div></div></div></div>`;
     } else if (!this.irunInforme) {
       body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty"><p>Todavía no hay informe de Irun. Pulsa «Revisar ahora» para generarlo.</p><button type="button" class="btn btn-primary btn-sm" data-action="revisarIrunPagina">${Icons.refresh} Revisar ahora</button></div></div></div>`;
     } else {
@@ -5583,7 +5587,12 @@ const Dashboard = {
   },
 
   _irunCargandoHtml(texto) {
-    return `<div class="irun-loading" role="status" aria-live="polite"><span class="irun-spinner" aria-hidden="true"></span><span>${this._esc(texto || 'Cargando informe de Irun…')}</span></div>`;
+    const tarjeta = () => '<div class="skeleton-card skeleton-kpi"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div></div>';
+    return `<div class="irun-loading irun-loading--skel" role="status" aria-live="polite">
+      <span class="sr-only">${this._esc(texto || 'Cargando informe de Irun…')}</span>
+      <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px" aria-hidden="true">${tarjeta()}${tarjeta()}${tarjeta()}${tarjeta()}</div>
+      <div class="skeleton-card" style="margin-top:12px" aria-hidden="true"><div class="skeleton-panel-body"><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--short"></div></div></div>
+    </div>`;
   },
 
   async _cargarIrunInforme(force) {
@@ -5711,7 +5720,7 @@ const Dashboard = {
     } else if (cargando) {
       body = `<div class="card milan-page-card"><div class="card-body">${this._milanCargandoHtml('Cargando informe de Milanuncios…')}</div></div>`;
     } else if (this._milanError && !this.milanunciosInforme) {
-      body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._milanError)}</div></div></div>`;
+      body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty" role="alert"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._milanError)}<div style="margin-top:10px"><button type="button" class="btn btn-outline-green btn-sm" data-action="loadPage" data-arg0="milanuncios">${Icons.refresh || ''} Reintentar</button></div></div></div></div>`;
     } else if (!this.milanunciosInforme) {
       body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><p>Todavía no hay informe de Milanuncios. Pulsa «Revisar ahora» para generarlo.</p><button type="button" class="btn btn-primary btn-sm" data-action="revisarMilanunciosPagina">${Icons.refresh} Revisar ahora</button></div></div></div>`;
     } else {
@@ -6327,7 +6336,12 @@ const Dashboard = {
   },
 
   _milanCargandoHtml(texto) {
-    return `<div class="milan-loading" role="status" aria-live="polite"><span class="milan-spinner" aria-hidden="true"></span><span>${this._esc(texto || 'Cargando informe de Milanuncios…')}</span></div>`;
+    const tarjeta = () => '<div class="skeleton-card skeleton-kpi"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div></div>';
+    return `<div class="milan-loading milan-loading--skel" role="status" aria-live="polite">
+      <span class="sr-only">${this._esc(texto || 'Cargando informe de Milanuncios…')}</span>
+      <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px" aria-hidden="true">${tarjeta()}${tarjeta()}${tarjeta()}${tarjeta()}</div>
+      <div class="skeleton-card" style="margin-top:12px" aria-hidden="true"><div class="skeleton-panel-body"><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--short"></div></div></div>
+    </div>`;
   },
 
   async _cargarMilanunciosInforme(force) {
@@ -9148,6 +9162,35 @@ const Dashboard = {
     this._modalRestoreFocus('profile-modal');
   },
 
+  // Salida suave de modales: añade `.is-closing` (fundido y deslizamiento en
+  // CSS) y oculta al terminar. Con movimiento reducido o sin DOM se oculta ya.
+  _prepararModalParaAbrir(modal) {
+    if (!modal) return;
+    if (modal._cierreTimer) { clearTimeout(modal._cierreTimer); modal._cierreTimer = null; }
+    if (modal.classList) modal.classList.remove('is-closing');
+  },
+
+  _cerrarModalConSalida(modal) {
+    if (!modal) return;
+    const animar = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && typeof setTimeout === 'function'
+      && !!modal.classList
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animar) {
+      modal.style.display = 'none';
+      if (modal.classList) modal.classList.remove('is-closing');
+      return;
+    }
+    modal.classList.add('is-closing');
+    clearTimeout(modal._cierreTimer);
+    modal._cierreTimer = setTimeout(() => {
+      modal._cierreTimer = null;
+      modal.classList.remove('is-closing');
+      modal.style.display = 'none';
+    }, 160);
+  },
+
   showInfoModal(title, html) {
     const modal = document.getElementById('info-modal');
     const titleEl = document.getElementById('info-title');
@@ -9159,6 +9202,7 @@ const Dashboard = {
     const opening = modal.style.display !== 'flex';
     if (opening) this._modalCaptureFocus('info-modal');
     if (opening) this._modalScrollLock(true);
+    this._prepararModalParaAbrir(modal);
     modal.style.display = 'flex';
     this._modalPush('info-modal');
     modal.onclick = (e) => { if (e.target === modal) this.closeInfoModal(); };
@@ -9170,7 +9214,7 @@ const Dashboard = {
   closeInfoModal() {
     const modal = document.getElementById('info-modal');
     if (!modal || modal.style.display === 'none') return;
-    modal.style.display = 'none';
+    this._cerrarModalConSalida(modal);
     modal.onclick = null;
     const body = document.getElementById('info-body');
     if (body) body.removeAttribute('data-manager');
@@ -9432,6 +9476,7 @@ const Dashboard = {
     const opening = modal.style.display !== 'flex';
     if (opening) this._modalCaptureFocus('form-modal');
     if (opening) this._modalScrollLock(true);
+    this._prepararModalParaAbrir(modal);
     modal.style.display = 'flex';
     this._modalPush('form-modal');
     this.injectIcons();
@@ -9449,7 +9494,7 @@ const Dashboard = {
     this._portadaAnimalLimpiar();
     const modal = document.getElementById('form-modal');
     if (!modal || modal.style.display === 'none') return;
-    modal.style.display = 'none';
+    this._cerrarModalConSalida(modal);
     const body = document.getElementById('form-body');
     if (body) body.classList.remove('modal-body--form');
     this._modalTrapRelease(document.getElementById('form-modal'));
@@ -12689,7 +12734,7 @@ const Dashboard = {
       const gato = a && a.especie === 'Gato';
       return `<div class="foto-hero-wrap"><div class="foto-hero foto-hero--vacia" style="background:${perro ? 'var(--primary-lighter)' : 'var(--info-light)'};color:${perro ? 'var(--primary-hover)' : 'var(--info)'}">${gato ? Icons.cat : (perro ? Icons.dog : Icons.paw)}</div>${editar}</div>`;
     }
-    return `<div class="foto-hero-wrap"><button type="button" class="foto-hero" title="Ver foto completa" aria-label="Ver foto de ${this._esc(nombre)}" data-action="verFotoAnimal" data-arg0="${this._esc(a.id)}"><img src="${this._esc(src)}" alt="${this._esc(altFoto)}"></button>${editar}</div>`;
+    return `<div class="foto-hero-wrap"><button type="button" class="foto-hero" title="Ver foto completa" aria-label="Ver foto de ${this._esc(nombre)}" data-action="verFotoAnimal" data-arg0="${this._esc(a.id)}"><img src="${this._esc(src)}" alt="${this._esc(altFoto)}" fetchpriority="high" decoding="async"></button>${editar}</div>`;
   },
 
   // Especies domesticas del selector de la ficha de animal. "Otro..." sigue
@@ -26468,14 +26513,25 @@ const Dashboard = {
 
   _guardando(form) {
     if (form && form.dataset && form.dataset.guardando === '1') return null;
-    const btn = form ? form.querySelector('button[type="submit"]') : null;
-    const prev = btn ? btn.innerHTML : '';
-    if (btn) { btn.disabled = true; btn.innerHTML = 'Guardando...'; }
+    const btns = (form && typeof form.querySelectorAll === 'function')
+      ? Array.from(form.querySelectorAll('button[type="submit"]'))
+      : (form && form.querySelector('button[type="submit"]') ? [form.querySelector('button[type="submit"]')] : []);
+    const previos = btns.map(b => b.innerHTML);
+    btns.forEach((b) => {
+      b.disabled = true;
+      if (typeof b.setAttribute === 'function') b.setAttribute('aria-busy', 'true');
+      b.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span><span>Guardando…</span>';
+    });
     if (form && form.dataset) form.dataset.guardando = '1';
     let done = false;
     const liberar = () => {
       if (done) return; done = true;
-      if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = prev; }
+      btns.forEach((b, i) => {
+        if (!b || !b.isConnected) return;
+        b.disabled = false;
+        if (typeof b.removeAttribute === 'function') b.removeAttribute('aria-busy');
+        b.innerHTML = previos[i];
+      });
       if (form && form.dataset) delete form.dataset.guardando;
       if (form) delete form._finGuardar;
     };
