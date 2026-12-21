@@ -10,5 +10,6 @@
 - **¿Necesita tests?:** Sí.
 - **Tests preparados:** `tests/mejoras-ui-ux-diciembre.test.js` (10 pruebas: singular/plural en Web, Dashboard y Lista negra; detalle de auditoría con escape, texto plano, objeto simple y sin detalle; contraste `.dash-action-sub` y acción discreta de Donaciones). Actualizados los 9 tests de caché a `gn-encuestas-v1037`.
 - **Comprobado:** `node --test tests/mejoras-ui-ux-diciembre.test.js` 10/10; `tests-de-cambios --estricto` 336/336; `npm run lint` OK; `git diff --check` limpio; `npm run auditar:local` 138 vistas · 6 roles · 0 avisos (284 s); axe con Playwright en tablet (820 px) y tema claro sobre `#encuestas`: 0 violaciones graves/críticas (antes fallaba `color-contrast .dash-action-sub`); capturas revisadas en escritorio y móvil de auditoría, donaciones, publicaciones y encuestas, sin errores de consola.
+- **Producción:** commit `fa7a0b9` en `main` (2026-12-21); GitHub Pages sirve `gn-encuestas-v1037` con el CSS y los JS nuevos (`aud-detalle`, `aud-cambio`, `_plural`, «Añadir»); `health` del backend 200.
 - **No comprobado:** lector de pantalla real; datos reales de producción; estado hover del botón de eliminar no capturado en imagen.
 - **Caché:** `gn-encuestas-v1036` → `gn-encuestas-v1037`.
