@@ -120,7 +120,8 @@
       "tests": [
         "diseno.test.js",
         "mejoras-panel-rendimiento.test.js",
-        "mejoras-ui-ux-diciembre.test.js"
+        "mejoras-ui-ux-diciembre.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -227,14 +228,16 @@
     "src/js/dashboard-apadrinamientos.js": {
       "tests": [
         "kpis-hubs-clickables.test.js",
-        "sync-vistas.test.js"
+        "sync-vistas.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ]
     },
     "src/js/dashboard-backups.js": {
       "tests": [
         "mejoras-panel-rendimiento.test.js",
         "backups-panel.test.js",
-        "fase5-plan-a.test.js"
+        "fase5-plan-a.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ]
     },
     "src/js/dashboard-blacklist.js": {
@@ -246,12 +249,14 @@
     "src/js/dashboard-finanzas.js": {
       "tests": [
         "sync-vistas.test.js",
-        "mejoras-ui-ux-diciembre.test.js"
+        "mejoras-ui-ux-diciembre.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ]
     },
     "src/js/dashboard-papelera.js": {
       "tests": [
-        "papelera.test.js"
+        "papelera.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ]
     },
     "src/js/dashboard-push.js": {
@@ -261,7 +266,8 @@
     },
     "src/js/dashboard-usuarios.js": {
       "tests": [
-        "fase5-plan-a.test.js"
+        "fase5-plan-a.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ]
     },
     "src/js/dashboard-web.js": {
@@ -282,7 +288,8 @@
         "realtime-fase3.test.js",
         "indicador-recarga.test.js",
         "mejoras-panel-rendimiento.test.js",
-        "mejoras-ui-ux-diciembre.test.js"
+        "mejoras-ui-ux-diciembre.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -396,7 +403,8 @@
         "web-seo-descripcion.test.js",
         "indicador-recarga.test.js",
         "mejoras-panel-rendimiento.test.js",
-        "mejoras-ui-ux-diciembre.test.js"
+        "mejoras-ui-ux-diciembre.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ]
     },
     "src/manifest.webmanifest": {
@@ -427,7 +435,8 @@
     "src/js/dashboard-auditoria.js": {
       "tests": [
         "plan-a-cierre.test.js",
-        "mejoras-ui-ux-diciembre.test.js"
+        "mejoras-ui-ux-diciembre.test.js",
+        "mejoras-tablas-confirm-docs.test.js"
       ]
     },
     "tests/fase5-plan-a.test.js": {

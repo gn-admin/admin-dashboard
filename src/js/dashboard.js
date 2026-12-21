@@ -63,6 +63,7 @@ const Dashboard = {
     this._initActionDelegation();
     this._initGlobalSearch();
     this._senalScrollMenu();
+    this._initScrollTablas();
     // El estado del correo (modo pruebas) no hace falta para pintar: se
     // consulta en segundo plano para no competir con `inicio` en el arranque.
     const tAvisoCorreo = setTimeout(() => this._renderAvisoPruebasCorreo(), 4000);
@@ -118,6 +119,7 @@ const Dashboard = {
       }
     };
     this._profilePromise = _fetchProfile();
+    this._initScrollTablas();
     // El perfil tarda ~1,5-2 s y hasta ahora todo lo demás lo esperaba en
     // serie. Las lecturas del home no dependen de él, así que se adelantan en
     // paralelo; el backend sigue autorizando cada llamada.
@@ -2274,6 +2276,53 @@ const Dashboard = {
     return false;
   },
 
+  // Aviso de scroll horizontal en tablas. El contenedor que desplaza es
+  // `.card-body-flush` (o un contenedor con `overflow` x); mientras quede
+  // contenido a la derecha se enciende el degradado de `.has-scroll` y la
+  // primera columna queda fija. Los oyentes viven en `document` en fase de
+  // captura: las tablas se repintan sin volver a engancharlos.
+  _initScrollTablas() {
+    if (this._scrollTablasInit || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    this._scrollTablasInit = true;
+    let raf = 0;
+    const revisar = () => {
+      raf = 0;
+      const conts = document.querySelectorAll ? document.querySelectorAll('.card-body-flush') : [];
+      Array.prototype.forEach.call(conts, (cont) => {
+        if (!cont.classList || !cont.setAttribute) return;
+        const tabla = cont.querySelector ? cont.querySelector('.data-table') : null;
+        const ancho = Number(cont.scrollWidth) || 0;
+        const visible = Number(cont.clientWidth) || 0;
+        const sobra = tabla ? ancho - visible : 0;
+        const desplazado = Number(cont.scrollLeft) || 0;
+        const hayMas = sobra > 2;
+        cont.classList.toggle('has-scroll', hayMas && desplazado + visible < ancho - 2);
+        cont.classList.toggle('has-scroll-izq', hayMas && desplazado > 2);
+        if (hayMas && tabla) cont.setAttribute('data-scroll-fija', '1');
+        else cont.removeAttribute('data-scroll-fija');
+      });
+    };
+    const programar = () => {
+      if (raf) return;
+      const pedir = (typeof requestAnimationFrame === 'function') ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+      raf = pedir(revisar);
+    };
+    document.addEventListener('scroll', (e) => {
+      const t = e && e.target;
+      if (t && t.classList && (t.classList.contains('card-body-flush') || t.classList.contains('data-table-wrapper'))) programar();
+    }, true);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', programar);
+    }
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+      try {
+        const obs = new MutationObserver(programar);
+        obs.observe(document.documentElement, { childList: true, subtree: true });
+      } catch (e) { /* sin observador: igual se revisa al desplazar y redimensionar */ }
+    }
+    programar();
+  },
+
   // ==================== BÚSQUEDA GLOBAL (Ctrl/Cmd+K) ====================
   _initGlobalSearch() {
     if (this._globalSearchInit || typeof document === 'undefined') return;
@@ -2844,11 +2893,10 @@ const Dashboard = {
     return new Promise(resolve => {
       const modal = (typeof document !== 'undefined' && document) ? document.getElementById('confirm-modal') : null;
       if (!modal || !modal.style) {
-        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-          resolve(window.confirm(String(content).replace(/<[^>]+>/g, ' ')));
-        } else {
-          resolve(true);
-        }
+        // Sin el modal de confirmación en el DOM (tests, HTML incompleto) no se
+        // abre un diálogo nativo del navegador: se devuelve el valor de
+        // cancelación (falso salvo que se pida otro con `cancelValue`).
+        resolve(o.cancelValue !== undefined ? o.cancelValue : false);
         return;
       }
       const titleEl = document.getElementById('confirm-title');
@@ -22225,7 +22273,16 @@ const Dashboard = {
     const f = etiquetas.some(([v]) => v === pedido) ? pedido : 'all';
     this._currentSocioFilter = f;
     let visibles = f === 'all' ? base : base.filter(s => estadoDe(s) === f);
-    visibles = visibles.slice().sort((a,b)=>String(b.fecha_solicitud||b.fecha_registro||b.fecha_creacion||'').localeCompare(String(a.fecha_solicitud||a.fecha_registro||a.fecha_creacion||'')));
+    const sociosCampos = ['nombre', 'telefono', 'estado', 'fecha'];
+    const ordenSocios = this._tablaOrdenValida('socios', sociosCampos, 'fecha', 'desc');
+    const socioTipo = ordenSocios.campo === 'fecha' ? 'fecha' : 'texto';
+    const socioValor = (s) => {
+      if (ordenSocios.campo === 'nombre') return s.nombre || s.email || '';
+      if (ordenSocios.campo === 'telefono') return s.telefono || '';
+      if (ordenSocios.campo === 'estado') return this._socioEstadoInfo(estadoDe(s)).label || estadoDe(s);
+      return s.fecha_solicitud || s.fecha_registro || s.fecha_alta || s.fecha_creacion || '';
+    };
+    visibles = this._ordenarFilas(visibles, socioValor, ordenSocios.dir, socioTipo);
     const puedeEditar = typeof this.puedeEditar !== 'function' || this.puedeEditar('socios');
     const nuevaLbl = grupoPedido === 'solicitudes' ? 'Nueva solicitud' : 'Nuevo socio';
     const sinResultados = base.length > 0 && visibles.length === 0;
@@ -22259,12 +22316,12 @@ const Dashboard = {
           </select></div>
         </div>
         <div data-form-container></div>
-        <div class="card"><div class="card-body-flush"><table class="data-table personas-table">
-          <thead><tr><th scope="col">Socio</th><th scope="col">Teléfono</th><th scope="col">Estado</th><th scope="col">Fecha</th></tr></thead>
+        <div class="card">${this._tablaOrdenMovil('socios', [{ campo: 'nombre', etiqueta: 'Socio' }, { campo: 'telefono', etiqueta: 'Teléfono' }, { campo: 'estado', etiqueta: 'Estado' }, { campo: 'fecha', etiqueta: 'Fecha' }])}<div class="card-body-flush"><div class="data-table-wrapper"><table class="data-table personas-table">
+          <thead><tr>${this._tablaTh('socios', 'nombre', 'Socio', 'texto')}${this._tablaTh('socios', 'telefono', 'Teléfono', 'texto')}${this._tablaTh('socios', 'estado', 'Estado', 'texto')}${this._tablaTh('socios', 'fecha', 'Fecha', 'fecha')}</tr></thead>
           <tbody>${filas}${!base.length ? `<tr><td colspan="4"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin socios en esta sección</h3><p>Todavía no hay registros que mostrar aquí.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showSocioForm" data-arg0="" data-arg1="${this._esc(grupoPedido)}">${Icons.plus} ${nuevaLbl}</button>` : ''}</div></td></tr>` : ''}
             <tr data-role="socios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="4"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetSociosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
-        </table></div></div>
+        </table></div></div></div>
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
@@ -26223,7 +26280,8 @@ const Dashboard = {
   },
 
   // Cabecera ordenable: el botón va dentro del `th` y el estado vive en
-  // `aria-sort` (ascending / descending / none).
+  // `aria-sort` (ascending / descending / none). La cabecera entera es el
+  // botón (un clic en cualquier punto de la celda ordena).
   _tablaTh(tabla, campo, etiqueta, tipo) {
     const st = this._tablaOrden(tabla);
     const activo = st.campo === campo;
@@ -26234,6 +26292,12 @@ const Dashboard = {
       + `<button type="button" class="th-orden-btn" data-action="ordenarTabla" data-arg0="${this._esc(tabla)}" data-arg1="${this._esc(campo)}" data-arg2="${this._esc(etiqueta)}"`
       + ` data-tipo="${this._esc(tipo || 'texto')}" aria-label="${this._esc('Ordenar por ' + etiqueta + ' (' + siguiente + ')')}"`
       + ` title="Ordenar por ${this._esc(etiqueta)}"><span>${this._esc(etiqueta)}</span><span class="th-orden-icono" aria-hidden="true">${icono}</span></button></th>`;
+  },
+
+  // Envuelve una tabla en `.data-table-wrapper` para que el aviso de scroll
+  // (`has-scroll`) quede anclado al contenedor que desplaza.
+  _tablaWrapper(contenido) {
+    return `<div class="data-table-wrapper">${contenido}</div>`;
   },
 
   // En móvil la cabecera de la tabla se oculta (se apila como tarjetas), así
@@ -26306,6 +26370,32 @@ const Dashboard = {
   async _repintarTabla(tabla) {
     if (tabla === 'donaciones') { await this.renderDonaciones(document.getElementById('page-donaciones')); return; }
     if (tabla === 'almacen') { await this.renderAlmacen(document.getElementById('page-almacen')); return; }
+    if (tabla === 'socios') { await this.renderSocios(this._sociosEl(), undefined); return; }
+    if (tabla === 'auditoria') {
+      const cont = document.getElementById('auditoria-lista');
+      if (cont) { cont.innerHTML = this._auditoriaListaHtml(); if (typeof this.injectIcons === 'function') this.injectIcons(); }
+      return;
+    }
+  },
+
+  // Estado de orden para una tabla con columnas fijas: el campo por defecto
+  // solo vale si sigue siendo una columna de la tabla.
+  _tablaOrdenValida(tabla, campos, campoDefecto, dirDefecto) {
+    const st = this._tablaOrden(tabla, campoDefecto, dirDefecto);
+    if (campos && campos.length && campos.indexOf(st.campo) === -1) {
+      return { campo: campoDefecto || campos[0], dir: dirDefecto || 'asc' };
+    }
+    return st;
+  },
+
+  // Guarda el orden de una tabla de pantalla completa (no repinta: el
+  // renderizador que la pinta se encarga). Devuelve el estado nuevo.
+  _tablaOrdenarEn(tabla, campo, campos, dirDefecto) {
+    const st = this._tablaOrdenValida(tabla, campos, (campos && campos[0]) || '', dirDefecto || 'asc');
+    const dir = (st.campo === campo) ? (st.dir === 'asc' ? 'desc' : 'asc') : 'asc';
+    this._ordenTablas = this._ordenTablas || {};
+    this._ordenTablas[tabla] = { campo, dir };
+    return { campo, dir };
   },
 
   // ==================== REPORTES ====================

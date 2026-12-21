@@ -10908,24 +10908,86 @@ body.modal-open { overflow: hidden; }
   }
 }
 
-/* Gradiente de scroll en tablas */
+/* Gradiente de scroll en tablas. El aviso (`has-scroll`) y la columna fija
+   (`data-scroll-fija`) los pone `_initScrollTablas` en el contenedor que
+   desplaza (`.card-body-flush`). El degradado va `position: absolute` en el
+   borde visible y no tapa el scroll táctil (`pointer-events: none`).
+   `has-scroll-izq` añade el mismo aviso a la izquierda cuando ya hay
+   contenido oculto ahí. */
 .data-table-wrapper {
   position: relative;
+  min-width: 0;
 }
-.data-table-wrapper::after {
+.card-body-flush {
+  position: relative;
+}
+.card-body-flush.has-scroll::after {
   content: '';
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 24px;
+  width: 26px;
   background: linear-gradient(to right, transparent, var(--surface, #fff));
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.data-table-wrapper.has-scroll::after {
   opacity: 1;
+  z-index: 4;
+}
+.card-body-flush.has-scroll-izq::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 22px;
+  background: linear-gradient(to left, transparent, var(--surface, #fff));
+  pointer-events: none;
+  opacity: 1;
+  z-index: 4;
+}
+/* Contenedor que no desplaza (p. ej. tablas vacías o apiladas en móvil):
+   no debe enseñar el degradado aunque conserve la clase. */
+@media (max-width: 767px) {
+  .card-body-flush.has-scroll::after,
+  .card-body-flush.has-scroll-izq::before { display: none; }
+}
+@media print {
+  .card-body-flush.has-scroll::after,
+  .card-body-flush.has-scroll-izq::before { display: none; }
+}
+
+/* Columna fija: la primera celda de una tabla con scroll horizontal se queda
+   a la izquierda mientras la tabla se desplaza. Solo en escritorio/tablet
+   (en móvil las tablas se apilan como tarjetas) y solo cuando la tabla no
+   cabe: `.has-scroll` / `.has-scroll-izq` lo marcan en JS. */
+@media (min-width: 768px) {
+  .card-body-flush[data-scroll-fija] .data-table tr > th:first-child,
+  .card-body-flush[data-scroll-fija] .data-table tr > td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+  }
+  .card-body-flush[data-scroll-fija] .data-table tr > th:first-child {
+    z-index: 3;
+    background: var(--surface-muted, #f4f7f5);
+  }
+  .card-body-flush[data-scroll-fija] .data-table tr > td:first-child {
+    background: var(--white, #fff);
+  }
+  .card-body-flush[data-scroll-fija] .data-table tr:hover > td:first-child {
+    background: rgba(31, 201, 91, 0.03);
+  }
+  .card-body-flush[data-scroll-fija].has-scroll-izq .data-table tr > th:first-child,
+  .card-body-flush[data-scroll-fija].has-scroll-izq .data-table tr > td:first-child {
+    box-shadow: 6px 0 10px -8px rgba(0, 0, 0, 0.18);
+  }
+}
+@media print {
+  .card-body-flush[data-scroll-fija] .data-table tr > th:first-child,
+  .card-body-flush[data-scroll-fija] .data-table tr > td:first-child {
+    position: static;
+    box-shadow: none;
+  }
 }
 
 /* Hover con elevación en tarjetas (desktop) */

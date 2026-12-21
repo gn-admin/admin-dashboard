@@ -48,7 +48,7 @@ al abrir la pantalla por primera vez, ordenado por email:
   `apiUrl` en `src/js/config.js`). Arranca con `npm run dev` y abre
   `http://localhost:8080` (usa el backend de producción v369 sin publicar nada).
 - **Panel publicado (actualizado 2026-12-21):** `https://gn-admin.github.io/admin-dashboard/`
-  sirve el frontend actual (`CACHE_NAME` `gn-encuestas-v1037`) y su `apiUrl`
+  sirve el frontend actual (`CACHE_NAME` `gn-encuestas-v1038`) y su `apiUrl`
   apunta al despliegue activo, que está en **v369** (canal de publicaciones
   en v373). Se puede probar contra el panel publicado.
 - **Sesión admin real:** una cuenta con rol `admin` (p. ej.
@@ -290,7 +290,7 @@ Resultados esperados de error:
 
 ## 5. Estado de esta ejecución (actualizado 2026-12-21)
 
-- **Actualización 2026-12-21:** backend activo **v369** (13 módulos) y panel publicado con `CACHE_NAME` **gn-encuestas-v1037**; `health` OK. La prueba manual con sesión admin real sigue **pendiente** (faltan `GN_TUT_EMAIL_ADMIN` y `GN_TUT_PASS` en `.env`). El resto de esta sección es la ejecución del 2026-12-20.
+- **Actualización 2026-12-21:** backend activo **v369** (13 módulos) y panel publicado con `CACHE_NAME` **gn-encuestas-v1038**; `health` OK. La prueba manual con sesión admin real sigue **pendiente** (faltan `GN_TUT_EMAIL_ADMIN` y `GN_TUT_PASS` en `.env`). El resto de esta sección es la ejecución del 2026-12-20.
 - Backend v368 activo y nuevo: `health` OK. Con rol `tesoreria` de prueba,
   `usuarios-roles` y `auditoria` responden 403; `backup-probar-restauracion`
   está desactivado (404, comentado el 2026-12-20) y responde

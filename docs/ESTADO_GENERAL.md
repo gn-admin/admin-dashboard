@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-21 · Rama: `main` · Caché local: `gn-encuestas-v1037` · Backend Apps Script activo: versión **369** (producción; cambios de Fase 4 en `Salud.gs` pendientes de subir)
+> Última actualización: 2026-12-21 · Rama: `main` · Caché local: `gn-encuestas-v1038` · Backend Apps Script activo: versión **369** (producción; cambios de Fase 4 en `Salud.gs` pendientes de subir)
 >
 > **Actualizado 2026-12-21 (Pulido UI/UX, v1037).** Contadores en singular/plural real (Web Publicaciones, dashboard, históricos, Lista negra, Excel, grupos e Irun); visor de auditoría con detalle legible «Campo: antes → después» (escape de HTML, «Ver N campos más» y textos largos a 3 líneas); `.dash-action-sub` con `var(--text-muted)` (contraste AA); eliminar donación pasa a acción de fila discreta (`btn-row-action`) con `aria-label` por donante; «Anadir» → «Añadir» en Lista negra. `CACHE_NAME` **gn-encuestas-v1037**; axe en tablet/encuestas en claro sin violaciones graves; `auditar:local` 138 vistas / 6 roles / 0 avisos. Nota: [`docs/cambios/2026-12-21-ui-ux-pulido.md`](cambios/2026-12-21-ui-ux-pulido.md).
 >
@@ -51,8 +51,8 @@
 | Plan de mejoras · Parte I | ✅ Cerrada: C01–C18 implementados y desplegados (backend v368, caché v1023) | Solo quedan verificaciones operativas: prueba real de restauración en sandbox (pospuesta por decisión del equipo y restauración comentada) y credenciales de prueba fuera del repo. |
 | Plan de mejoras · Parte II (tiempo real) | ✅ Fases 1–4 desplegadas: backend v369, frontend v1024 → v1028/v1029 (caché actual v1037) | Fase 1: RTDB, reglas, fan-out por uid y trigger cada 5 min. Fase 2: suscripción del frontend verificada en producción. Fases 3 y 4: poll 60/120 s con RTDB conectada, presencia, monitorización con alerta por correo, apagado de emergencia y runbook. Pendientes operativos: desplegar `Salud.gs` y frontend, publicar reglas `presence`, instalar trigger diario, medir ejecuciones/día y revisar la cola tras 7 días. Ver [`docs/cambios/2026-12-20-realtime-fase1.md`](cambios/2026-12-20-realtime-fase1.md), [`docs/cambios/2026-12-20-realtime-fase2.md`](cambios/2026-12-20-realtime-fase2.md), [`docs/cambios/2026-12-20-realtime-fase3-4.md`](cambios/2026-12-20-realtime-fase3-4.md) y [`docs/RTDB_OPERACION.md`](RTDB_OPERACION.md). |
 | Copias de seguridad | ✅ Un solo ZIP al descargar todo y eliminar con confirmación (v984, backend 329) | Nada. |
-| Backup nocturno y Excel completo | ✅ Trigger diario 00:00 instalado (2026-12-17) | Comprobar que el trigger sigue activo tras la versión 329. |
-| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Pulsar «Revisar ahora» tras la versión 329. Solo genera informe; no toca animales. |
+| Backup nocturno y Excel completo | ✅ Trigger diario 00:00 instalado (2026-12-17) | Comprobar que el trigger sigue activo tras la última versión desplegada (backend **v369**). |
+| Revisión adopciones Ayuntamiento de Irun | ✅ Desplegada (`516a859`, `v969`) | Pulsar «Revisar ahora» tras la última versión desplegada (backend **v369**). Solo genera informe; no toca animales. |
 | Planes internos (`.internal-docs/PLAN_*.md`) | 🟡 Núcleos desplegados | Solo verificaciones y mejoras no bloqueantes (ver tabla inferior). |
 
 ## Imprescindibles (lo que sí hay que cerrar)
@@ -66,7 +66,7 @@ Ningún plan de código bloquea el uso actual del panel. Lo imprescindible es ce
 
 Verificaciones operativas recomendadas (no bloquean el código):
 
-- Comprobar los activadores de Apps Script y pulsar «Revisar ahora» de Irun tras subir la versión 329. La API de Apps Script no lista los activadores y «Revisar ahora» regenera el informe guardado.
+- Comprobar los activadores de Apps Script y pulsar «Revisar ahora» de Irun tras subir la última versión (backend **v369**). La API de Apps Script no lista los activadores y «Revisar ahora» regenera el informe guardado.
 - Gate P0 de contrato: el informe de columnas ya existe (`P0-14` resuelto). `P0-07` («Caso externo») queda como PASS condicionado por decisión del equipo hasta que exista el dominio propio de `main`.
 
 ## No imprescindibles (mejoras o decisiones abiertas)
@@ -119,11 +119,11 @@ Pasos:
 
 ### Fase D — Backlog de producto
 
-**Estado:** ✅ B3 desplegado y revisado; B4 retirado; backend restaurado y subido (versión 329)
+**Estado:** ✅ B3 desplegado y revisado; B4 retirado; backend activo en **v369** (2026-12-21)
 
 - **B3** (búsqueda global y atajos): busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. Revisado en escritorio/tablet/móvil (18/12/2026).
 - **B4** (avisos push): los cuatro avisos de cupo, evento cerrado y aprobación/rechazo de voluntariado se retiraron el 18/12/2026 porque avisaban al mismo equipo que hacía la acción. Se conserva la lógica de eventos, cupo y validaciones.
-- **Backend:** hoy hay 13 módulos en Apps Script (lista de §5). Versión activa: **369** (2026-12-20); el canal de publicaciones está en **v373** (fix de conflicto de versión al editar recuerdos). Queda verificar triggers y «Revisar ahora» de Irun.
+- **Backend:** hoy hay 13 módulos en Apps Script (lista de §5). Versión activa: **v369** (2026-12-20) en la implementación del panel y **v373** en el despliegue del canal de publicaciones. Queda verificar triggers y «Revisar ahora» de Irun.
 
 ## 1. Plan UI/UX 2026-12-15 — COMPLETADO
 
@@ -203,7 +203,7 @@ Pasos:
 - **Publicaciones contrato (cerrado P0):** tipos `animal`, `animal_grupo`, `evento`, `recuerdo`, `final_feliz`, `voluntario_evento` (interno). `historia` legado = `recuerdo` (solo lectura, no crear nuevas). Estados: borrador/privado/publicado/oculto/retirado.
 - **Entrega externa (P6, Fase B):** la web externa debe usar `type` explícito (`evento|recuerdo|final_feliz|animal|animal_grupo`), no inferir por título/categoría. `final_feliz` sin `slug/url/canonical` y no pedir `publicacion?slug=`. Contrato completo en `docs/ENTREGA_WEB_MAIN.md`. **No tocar `main` desde este repo.**
 - **Gate P0 y columnas:** `test-results/columnas.json` generado el 18/12/2026 con `ok: true` (`WebPublicaciones` y `Animales` completas). `P0-07` («Caso externo») sigue como PASS condicionado por decisión del equipo hasta que exista dominio propio de `main`.
-- **Copias de seguridad:** cada copia en su carpeta; descarga unida en un solo ZIP con carpetas y archivos; eliminar con confirmación y solo admin; endpoint `backup-eliminar` (versión 329).
+- **Copias de seguridad:** cada copia en su carpeta; descarga unida en un solo ZIP con carpetas y archivos; eliminar con confirmación y solo admin; endpoint `backup-eliminar` (introducido en la versión 329).
 - **Despliegue:** frontend por push a `main` (CI). Backend manual a Apps Script + versión nueva del Web App. Datos de prueba siempre `ZZ TEST <TS>` y limpiar.
 
 ## 7. Detalle y evidencia

@@ -4426,7 +4426,10 @@ const Web = {
     const fileId = el && el.getAttribute('data-file-id');
     const prefijo = (el && el.getAttribute('data-prefijo')) || 'web';
     if (!fileId) return;
-    if (typeof window !== 'undefined' && window.confirm && !window.confirm('¿Borrar este archivo de Drive? No se puede deshacer.')) return;
+    if (typeof Dashboard !== 'undefined' && typeof Dashboard._confirm === 'function') {
+      const ok = await Dashboard._confirm('¿Borrar este archivo de Drive? No se puede deshacer.', 'Borrar archivo', 'Borrar');
+      if (!ok) return;
+    }
     try {
       await API.eliminarMediaWeb(fileId);
       ['-cover', '-galeria', '-videos', '-docs'].forEach(sufijo => {

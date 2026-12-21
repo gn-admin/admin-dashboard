@@ -60,10 +60,10 @@
     }).join('');
     // La tabla va dentro de `.card`: el CSS responsive la apila en móvil.
     return `<div class="card"><div class="card-body-flush">
-      <table class="data-table backups-tabla">
+      <div class="data-table-wrapper"><table class="data-table backups-tabla">
         <thead><tr><th scope="col">Tipo</th><th scope="col">Registro</th><th scope="col">Eliminado</th><th scope="col">Acciones</th></tr></thead>
         <tbody>${filas}</tbody>
-      </table>
+      </table></div>
     </div></div>`;
   },
 
@@ -132,7 +132,6 @@
       : '¿Restaurar este registro? Volverá a aparecer en los listados.';
     let ok = false;
     if (typeof this._confirm === 'function') ok = await this._confirm(mensaje, 'Restaurar registro', 'Restaurar');
-    else if (typeof window !== 'undefined' && typeof window.confirm === 'function') ok = window.confirm(mensaje);
     if (!ok) return;
     this._papeleraRestaurando = true;
     this._papeleraRepintarLista();

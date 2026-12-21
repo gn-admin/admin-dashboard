@@ -1,7 +1,8 @@
 # Plan único — Mejoras de la app (calidad, seguridad, rendimiento, UX y tiempo real)
 
 > **Fecha:** 2026-12-20
-> **Estado base:** commit `f4e0782` en `main` y publicado; Apps Script **v361** en el despliegue activo (`AKfycbw4_…`) y en el nuevo (`AKfycbyew_…`); `CACHE_NAME = gn-encuestas-v1007`; 60 archivos de test y 556 pruebas en verde; auditoría local UI/UX: 141 vistas, 5 roles, 0 avisos.
+> **Estado base (2026-12-20):** commit `f4e0782` en `main` y publicado; Apps Script **v361** en el despliegue activo (`AKfycbw4_…`) y en el nuevo (`AKfycbyew_…`); `CACHE_NAME = gn-encuestas-v1007`; 60 archivos de test y 556 pruebas en verde; auditoría local UI/UX: 141 vistas, 5 roles, 0 avisos.
+> **Estado vigente (2026-12-21):** la Parte I está cerrada y la Parte II (tiempo real) está desplegada; backend activo **v369**, frontend publicado **`CACHE_NAME = gn-encuestas-v1038`**. Ver `docs/ESTADO_GENERAL.md`.
 > **Alcance:** un solo plan para todo lo pendiente. La ejecución se hace en este orden: primero todo lo que **no** es tiempo real (Parte I); cuando esté cerrado y verificado, la sincronización en tiempo real (Parte II). Todo lo de `sync`, poll, cuotas de Apps Script y Firebase Realtime Database vive en la Parte II.
 > **Reglas:** repositorio público (sin secretos, emails reales ni IDs de hojas); pruebas con datos `ZZ TEST` o fixtures; al tocar `src/js` o `src/css`, subir `CACHE_NAME` y actualizar los tests de caché y la auditoría local.
 
@@ -111,7 +112,7 @@ Cada fase se puede entregar por separado. Orden recomendado: primero lo que prot
 
 # Parte II — Sincronización en tiempo real (solo después de la Parte I)
 
-> **Estado (2026-12-21):** Fases 1–4 desplegadas y verificadas en producción (backend v369, frontend v1024 → v1028/v1029; caché actual `gn-encuestas-v1037`). Fases 3 y 4: poll 60/120 s con RTDB conectada, presencia por pestaña, monitorización con alerta por correo y apagado de emergencia; reglas `presence` en `docs/RTDB_REGLAS.json` y `realtime.habilitado: true` en producción. Pendientes operativos: subir `Salud.gs` e instalar el trigger diario `alertasRealtimeDiaria`, medir ejecuciones/día tras 7 días en producción y revisar la cola `RTDB_OUTBOX` tras esa semana. Fase 0 parcial: falta confirmar en producción el pico de conexiones simultáneas. Ver `docs/cambios/2026-12-20-realtime-fase1.md`, `docs/cambios/2026-12-20-realtime-fase2.md`, `docs/cambios/2026-12-20-realtime-fase3-4.md` y `docs/RTDB_OPERACION.md`.
+> **Estado (2026-12-21):** Fases 1–4 desplegadas y verificadas en producción (backend v369, frontend v1024 → v1028/v1029; caché actual `gn-encuestas-v1038`). Fases 3 y 4: poll 60/120 s con RTDB conectada, presencia por pestaña, monitorización con alerta por correo y apagado de emergencia; reglas `presence` en `docs/RTDB_REGLAS.json` y `realtime.habilitado: true` en producción. Pendientes operativos: subir `Salud.gs` e instalar el trigger diario `alertasRealtimeDiaria`, medir ejecuciones/día tras 7 días en producción y revisar la cola `RTDB_OUTBOX` tras esa semana. Fase 0 parcial: falta confirmar en producción el pico de conexiones simultáneas. Ver `docs/cambios/2026-12-20-realtime-fase1.md`, `docs/cambios/2026-12-20-realtime-fase2.md`, `docs/cambios/2026-12-20-realtime-fase3-4.md` y `docs/RTDB_OPERACION.md`.
 
 ## 5. Hallazgos de la revisión (2026-12-20)
 

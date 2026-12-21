@@ -24,6 +24,8 @@ No se ejecuta `npm test` completo en cada push. Un push solo ejecuta los tests q
 
 ## Registro de cambios ya comprobados
 
+- **2026-12-21 · Mejoras rápidas: ordenación en Socios y Auditoría, aviso de scroll horizontal con columna fija, sin `window.confirm` y docs al día.** Test nuevo `mejoras-tablas-confirm-docs.test.js` (8 pruebas); 9 tests de caché a `gn-encuestas-v1038`. `npm test` 681/681; `tests-de-cambios --estricto` 344/344; `verificar-scroll-tablas.mjs` en escritorio/tablet/móvil OK. Nota en `docs/cambios/2026-12-21-mejoras-tablas-scroll-confirm-docs.md`.
+
 - **2026-12-21 · Pulido UI/UX: contadores en singular/plural, detalle legible en auditoría, contraste y acción discreta en Donaciones.** Test nuevo `mejoras-ui-ux-diciembre.test.js` (10 pruebas); 9 tests de caché a `gn-encuestas-v1037`. `tests-de-cambios --estricto`: **336/336**; `auditar:local`: 138 vistas, 6 roles, 0 avisos. Nota en `docs/cambios/2026-12-21-ui-ux-pulido.md`.
 
 - **2026-12-20 · KPIs clicables en los hubs (Acogidas, Adopciones, Apadrinamientos) y limpieza de estilos de tarjetas.** Test nuevo `kpis-hubs-clickables.test.js` (3 pruebas). Actualizados los 7 tests de caché a `gn-encuestas-v1007`. Nota en `docs/cambios/2026-12-20-kpis-clickables-hubs.md`.

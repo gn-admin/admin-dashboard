@@ -2,7 +2,7 @@
 
 > **Fase B / P6.** Documento de handoff para el equipo que mantiene la web pública.
 > **Regla:** desde este repositorio **no se modifica** `C:\Users\JonEg\Documents\proyectos\main`. Este documento describe lo que `main` debe consumir y cómo comprobarlo.
-> **Fecha:** 2026-12-19. **Canal:** backend de Apps Script ya desplegado (versión **329** activa; QA de publicaciones del 16/12/2026 y backend consolidado en 9 módulos).
+> **Fecha:** 2026-12-19 (actualizado 2026-12-21). **Canal:** backend de Apps Script ya desplegado (hoy **v373** en el despliegue del canal de publicaciones; **v369** en el panel; QA de publicaciones del 16/12/2026 y backend consolidado en 13 módulos).
 > **Estado en `main` (2026-12-18):** `bf9acaf` (`feat: Historias por categorías y nueva categoría Prensa`). Producción sirve `/historias/` (Eventos, Recuerdos, Finales felices, Otras historias y Prensa), subpáginas `/historias/<categoría>/` y fichas canónicas `/publicaciones/<slug>.html` y `/post/?slug=...`. El menú superior solo tiene «Historias» (sin desplegable).
 > **Cierre pendiente (imprescindible, fuera de este repo):** que el responsable de `main` confirme el checklist de §5, añada el desplegable «Historias» y registre la evidencia.
 

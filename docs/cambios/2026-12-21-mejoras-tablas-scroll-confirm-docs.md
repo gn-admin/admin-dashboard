@@ -1,0 +1,13 @@
+# 2026-12-21 — Ordenación, aviso de scroll con columna fija, sin confirm nativo y docs al día (v1038)
+
+- **Qué cambia:**
+  - **Ordenación de tablas (#1 y #10):** además de Donaciones y Almacén, ordenan Socios y el Visor de auditoría (cabecera con botón, `aria-sort`, barra móvil y anuncio en región viva). `_tablaOrdenValida` evita estados huérfanos (si la columna ya no existe vuelve al orden por defecto). `_repintarTabla` repinta Socios y Auditoría en su sitio.
+  - **Aviso de scroll horizontal y columna fija (#7):** `_initScrollTablas` marca `.has-scroll` (degradado derecho), `.has-scroll-izq` (izquierdo al desplazar) y `data-scroll-fija` en el contenedor `.card-body-flush` que desplaza. La primera columna queda `position: sticky` en escritorio/tablet solo cuando la tabla no cabe. Las tablas de listado van dentro de `.data-table-wrapper`.
+  - **Sin `window.confirm` (#3):** `borrarMediaWeb` usa `Dashboard._confirm`; se quitan los respaldos nativos de Papelera, Backups y Usuarios; `_confirmModal` sin modal devuelve `false` (o `cancelValue`) y no abre diálogo del navegador.
+  - **Docs obsoletas (#13):** versiones viejas (`versión 329`, «falta añadir secret», v357/v361 como activos) actualizadas a backend v369 / canal v373 / caché v1038 en `ESTADO_GENERAL.md`, `PLAN_SIN_REALTIME.md`, `PLAN_MEJORAS_APP.md`, `PRUEBA_MANUAL_USUARIOS_ROLES.md` y `ENTREGA_WEB_MAIN.md`.
+- **Archivos:** `src/js/dashboard.js`, `src/js/dashboard-finanzas.js`, `src/js/dashboard-auditoria.js`, `src/js/dashboard-apadrinamientos.js`, `src/js/dashboard-usuarios.js`, `src/js/dashboard-backups.js`, `src/js/dashboard-papelera.js`, `src/js/web.js`, `src/css/styles.css`, `src/sw.js`, los 9 tests de caché, `tests/papelera.test.js`, `tests/mejoras-tablas-confirm-docs.test.js`, docs citadas, `tests/REGLAS_TESTS.md`, `memory.md` y esta nota.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** `tests/mejoras-tablas-confirm-docs.test.js` (8 pruebas: orden en Socios y Auditoría, repintado en su sitio, `aria-sort` y wrappers, CSS/JS del aviso de scroll y columna fija, sin `window.confirm`, `_confirmModal` sin modal y `borrarMediaWeb` cancelado). Los 9 tests de caché pasan a `gn-encuestas-v1038`; `papelera.test.js` espera el `.data-table-wrapper`.
+- **Comprobado:** `npm run lint` OK; `node --test tests/mejoras-tablas-confirm-docs.test.js` 8/8; `node scripts/tests-de-cambios.mjs --estricto` (ver resultado en `memory.md`).
+- **No comprobado:** comportamiento visual en navegador real (degradado y columna fija en escritorio/tablet/móvil) y lector de pantalla real; datos reales.
+- **Caché:** `gn-encuestas-v1037` → `gn-encuestas-v1038`.

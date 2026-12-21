@@ -149,9 +149,25 @@
     if (!items.length) {
       return filtroHtml + this._emptyState('Sin registros de auditoría', 'Las acciones sensibles del panel aparecerán aquí.');
     }
-    const lista = this._auditoriaFiltradas();
+    let lista = this._auditoriaFiltradas();
     if (!lista.length) {
       return filtroHtml + this._emptyState('Sin resultados', 'Ninguna entrada coincide con el filtro.');
+    }
+    if (typeof this._tablaOrdenValida === 'function') {
+      const campos = ['fecha', 'usuario', 'accion', 'entidad', 'detalle'];
+      const orden = this._tablaOrdenValida('auditoria', campos, 'fecha', 'desc');
+      const valor = (it) => {
+        if (!it) return '';
+        if (orden.campo === 'detalle') return this._auditoriaDetalleTexto(it.detalle);
+        if (orden.campo === 'usuario') return it.usuario || it.uid || '';
+        return it[orden.campo] || '';
+      };
+      const tipo = (orden.campo === 'fecha') ? 'fecha' : 'texto';
+      if (orden.campo === 'fecha' && orden.dir === 'desc') {
+        // La hoja ya llega de más reciente a más antigua: no reordenar.
+      } else {
+        lista = this._ordenarFilas(lista, valor, orden.dir, tipo);
+      }
     }
     const filas = lista.map((it) => {
       const fecha = this._auditoriaFecha(it && it.fecha);
@@ -167,11 +183,11 @@
         <td data-label="Detalle">${this._auditoriaDetalleHtml(it && it.detalle)}</td>
       </tr>`;
     }).join('');
-    return filtroHtml + `<div class="card"><div class="card-body-flush">
-      <table class="data-table backups-tabla">
-        <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">Detalle</th></tr></thead>
+    return filtroHtml + `<div class="card">${this._tablaOrdenMovil('auditoria', [{ campo: 'fecha', etiqueta: 'Fecha' }, { campo: 'usuario', etiqueta: 'Usuario' }, { campo: 'accion', etiqueta: 'Acción' }, { campo: 'entidad', etiqueta: 'Entidad' }])}<div class="card-body-flush">
+      <div class="data-table-wrapper"><table class="data-table backups-tabla">
+        <thead><tr>${this._tablaTh('auditoria', 'fecha', 'Fecha', 'fecha')}${this._tablaTh('auditoria', 'usuario', 'Usuario', 'texto')}${this._tablaTh('auditoria', 'accion', 'Acción', 'texto')}${this._tablaTh('auditoria', 'entidad', 'Entidad', 'texto')}<th scope="col">Detalle</th></tr></thead>
         <tbody>${filas}</tbody>
-      </table>
+      </table></div>
       ${this._auditoriaHayMas ? `<div class="auditoria-mas"><button type="button" class="btn btn-outline-green btn-sm" data-action="_auditoriaCargarMas">Cargar más</button></div>` : ''}
     </div></div>`;
   },
