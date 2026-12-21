@@ -12,6 +12,6 @@
 - **Archivos:** `src/js/dashboard.js`, `src/js/dashboard-backups.js`, `src/js/web.js`, `src/css/styles.css`, `src/sw.js`, tests de caché, `tests/mejoras-panel-rendimiento.test.js`, `.gitignore`, `tests/REGISTRO_TESTS.json`.
 - **¿Necesita tests?:** Sí.
 - **Tests preparados:** `tests/mejoras-panel-rendimiento.test.js` (7 pruebas: botones, modales, búsqueda, esqueletos/errores, imágenes, listas y movimiento reducido). Actualizados los 9 tests de caché a `gn-encuestas-v1035`.
-- **Comprobado:** `tests-de-cambios --estricto`, lint y verificación Playwright en local y producción.
+- **Comprobado:** `tests-de-cambios --estricto` (374/374, exit 0) y `npm run lint` OK. `test-results/verificar-mejoras-ui.mjs` en local (`127.0.0.1:8080`) y en producción: búsqueda web pinta en ~12-19 ms con lo cargado, `content-visibility: auto` real en filas web y tarjetas de animales, modal añade `is-closing` y se oculta a los 160 ms, Irun/Milanuncios con esqueleto por bloque y Reintentar, botones de envío bloqueados con spinner y restaurados, spinner sin animación con movimiento reducido y 0 errores de consola. `verificar-indicador-recarga.mjs` sigue en verde en ambos. Producción sirve `gn-encuestas-v1035`.
 - **No comprobado:** lector de pantalla real y revisión visual con capturas.
 - **Caché:** `gn-encuestas-v1034` → `gn-encuestas-v1035`.
