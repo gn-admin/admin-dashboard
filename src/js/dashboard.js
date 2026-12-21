@@ -589,6 +589,7 @@ const Dashboard = {
     }
     this.injectIcons();
     this._marcarActualizado();
+    if (typeof this._programarScrollTablas === 'function') this._programarScrollTablas();
   },
 
   // Ruta visible sin query: los deep-links usan `#ruta?id=...`.
@@ -2284,43 +2285,43 @@ const Dashboard = {
   _initScrollTablas() {
     if (this._scrollTablasInit || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     this._scrollTablasInit = true;
-    let raf = 0;
-    const revisar = () => {
-      raf = 0;
-      const conts = document.querySelectorAll ? document.querySelectorAll('.card-body-flush') : [];
-      Array.prototype.forEach.call(conts, (cont) => {
-        if (!cont.classList || !cont.setAttribute) return;
-        const tabla = cont.querySelector ? cont.querySelector('.data-table') : null;
-        const ancho = Number(cont.scrollWidth) || 0;
-        const visible = Number(cont.clientWidth) || 0;
-        const sobra = tabla ? ancho - visible : 0;
-        const desplazado = Number(cont.scrollLeft) || 0;
-        const hayMas = sobra > 2;
-        cont.classList.toggle('has-scroll', hayMas && desplazado + visible < ancho - 2);
-        cont.classList.toggle('has-scroll-izq', hayMas && desplazado > 2);
-        if (hayMas && tabla) cont.setAttribute('data-scroll-fija', '1');
-        else cont.removeAttribute('data-scroll-fija');
-      });
-    };
-    const programar = () => {
-      if (raf) return;
-      const pedir = (typeof requestAnimationFrame === 'function') ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
-      raf = pedir(revisar);
-    };
     document.addEventListener('scroll', (e) => {
       const t = e && e.target;
-      if (t && t.classList && (t.classList.contains('card-body-flush') || t.classList.contains('data-table-wrapper'))) programar();
+      if (t && t.classList && t.classList.contains('card-body-flush')) this._programarScrollTablas();
     }, true);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('resize', programar);
+      window.addEventListener('resize', () => this._programarScrollTablas());
     }
-    if (typeof MutationObserver === 'function' && document.documentElement) {
-      try {
-        const obs = new MutationObserver(programar);
-        obs.observe(document.documentElement, { childList: true, subtree: true });
-      } catch (e) { /* sin observador: igual se revisa al desplazar y redimensionar */ }
-    }
-    programar();
+    this._revisarScrollTablas();
+  },
+
+  // Revisa los contenedores `.card-body-flush`: enciende `has-scroll` y
+  // `has-scroll-izq` y marca `data-scroll-fija` solo si la tabla no cabe.
+  // `loadPage` la llama tras pintar cada pantalla; el scroll y el
+  // redimensionado la programan.
+  _revisarScrollTablas() {
+    this._scrollTablasRaf = 0;
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const conts = document.querySelectorAll('.card-body-flush');
+    Array.prototype.forEach.call(conts, (cont) => {
+      if (!cont.classList || !cont.setAttribute) return;
+      const tabla = cont.querySelector ? cont.querySelector('.data-table') : null;
+      const ancho = Number(cont.scrollWidth) || 0;
+      const visible = Number(cont.clientWidth) || 0;
+      const sobra = tabla ? ancho - visible : 0;
+      const desplazado = Number(cont.scrollLeft) || 0;
+      const hayMas = sobra > 2;
+      cont.classList.toggle('has-scroll', hayMas && desplazado + visible < ancho - 2);
+      cont.classList.toggle('has-scroll-izq', hayMas && desplazado > 2);
+      if (hayMas && tabla) cont.setAttribute('data-scroll-fija', '1');
+      else cont.removeAttribute('data-scroll-fija');
+    });
+  },
+
+  _programarScrollTablas() {
+    if (this._scrollTablasRaf) return;
+    const pedir = (typeof requestAnimationFrame === 'function') ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+    this._scrollTablasRaf = pedir(() => this._revisarScrollTablas());
   },
 
   // ==================== BÚSQUEDA GLOBAL (Ctrl/Cmd+K) ====================
@@ -22316,12 +22317,12 @@ const Dashboard = {
           </select></div>
         </div>
         <div data-form-container></div>
-        <div class="card">${this._tablaOrdenMovil('socios', [{ campo: 'nombre', etiqueta: 'Socio' }, { campo: 'telefono', etiqueta: 'Teléfono' }, { campo: 'estado', etiqueta: 'Estado' }, { campo: 'fecha', etiqueta: 'Fecha' }])}<div class="card-body-flush"><div class="data-table-wrapper"><table class="data-table personas-table">
+        <div class="card">${this._tablaOrdenMovil('socios', [{ campo: 'nombre', etiqueta: 'Socio' }, { campo: 'telefono', etiqueta: 'Teléfono' }, { campo: 'estado', etiqueta: 'Estado' }, { campo: 'fecha', etiqueta: 'Fecha' }])}<div class="card-body-flush"><table class="data-table personas-table">
           <thead><tr>${this._tablaTh('socios', 'nombre', 'Socio', 'texto')}${this._tablaTh('socios', 'telefono', 'Teléfono', 'texto')}${this._tablaTh('socios', 'estado', 'Estado', 'texto')}${this._tablaTh('socios', 'fecha', 'Fecha', 'fecha')}</tr></thead>
           <tbody>${filas}${!base.length ? `<tr><td colspan="4"><div class="personas-empty"><span class="personas-empty-icon" aria-hidden="true">${Icons.users}</span><h3>Sin socios en esta sección</h3><p>Todavía no hay registros que mostrar aquí.</p>${puedeEditar ? `<button type="button" class="btn btn-primary btn-sm" data-action="showSocioForm" data-arg0="" data-arg1="${this._esc(grupoPedido)}">${Icons.plus} ${nuevaLbl}</button>` : ''}</div></td></tr>` : ''}
             <tr data-role="socios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="4"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetSociosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
-        </table></div></div></div>
+        </table></div></div>
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
@@ -26292,12 +26293,6 @@ const Dashboard = {
       + `<button type="button" class="th-orden-btn" data-action="ordenarTabla" data-arg0="${this._esc(tabla)}" data-arg1="${this._esc(campo)}" data-arg2="${this._esc(etiqueta)}"`
       + ` data-tipo="${this._esc(tipo || 'texto')}" aria-label="${this._esc('Ordenar por ' + etiqueta + ' (' + siguiente + ')')}"`
       + ` title="Ordenar por ${this._esc(etiqueta)}"><span>${this._esc(etiqueta)}</span><span class="th-orden-icono" aria-hidden="true">${icono}</span></button></th>`;
-  },
-
-  // Envuelve una tabla en `.data-table-wrapper` para que el aviso de scroll
-  // (`has-scroll`) quede anclado al contenedor que desplaza.
-  _tablaWrapper(contenido) {
-    return `<div class="data-table-wrapper">${contenido}</div>`;
   },
 
   // En móvil la cabecera de la tabla se oculta (se apila como tarjetas), así

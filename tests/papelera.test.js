@@ -122,7 +122,7 @@ describe('papelera · pantalla de Papelera de reciclaje', () => {
     assert.match(leer('src/js/dashboard.js'), /papelera:\s*\(\)\s*=>\s*this\.renderPapelera\(el\)/);
     assert.match(leer('src/js/dashboard.js'), /page:\s*'papelera'[\s\S]*?Papelera de reciclaje/);
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1038';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1039';/);
     assert.match(sw, /'\.\/js\/dashboard-papelera\.js'/);
     assert.match(leer('src/js/api.js'), /getPapelera\(\)/);
     assert.match(leer('src/js/api.js'), /restaurarPapelera\(hoja, id\)/);
@@ -177,7 +177,7 @@ describe('papelera · pantalla de Papelera de reciclaje', () => {
       assert.match(cont.innerHTML, /data-action="restaurarPapelera" data-arg0="socios" data-arg1="s1"/);
       assert.match(cont.innerHTML, /admin@example\.test/);
       // Tabla dentro de `.card`: el CSS responsive apila las filas en móvil.
-      assert.match(cont.innerHTML, /<div class="card"><div class="card-body-flush">\s*<div class="data-table-wrapper"><table class="data-table/);
+      assert.match(cont.innerHTML, /<div class="card"><div class="card-body-flush">\s*<table class="data-table/);
       assert.equal(d._papeleraFecha('2026-12-19 10:00:00').includes('10:00'), true);
       assert.equal(d._papeleraFecha(''), '—');
     } finally {

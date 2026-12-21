@@ -184,10 +184,10 @@
       </tr>`;
     }).join('');
     return filtroHtml + `<div class="card">${this._tablaOrdenMovil('auditoria', [{ campo: 'fecha', etiqueta: 'Fecha' }, { campo: 'usuario', etiqueta: 'Usuario' }, { campo: 'accion', etiqueta: 'Acción' }, { campo: 'entidad', etiqueta: 'Entidad' }])}<div class="card-body-flush">
-      <div class="data-table-wrapper"><table class="data-table backups-tabla">
+      <table class="data-table backups-tabla">
         <thead><tr>${this._tablaTh('auditoria', 'fecha', 'Fecha', 'fecha')}${this._tablaTh('auditoria', 'usuario', 'Usuario', 'texto')}${this._tablaTh('auditoria', 'accion', 'Acción', 'texto')}${this._tablaTh('auditoria', 'entidad', 'Entidad', 'texto')}<th scope="col">Detalle</th></tr></thead>
         <tbody>${filas}</tbody>
-      </table></div>
+      </table>
       ${this._auditoriaHayMas ? `<div class="auditoria-mas"><button type="button" class="btn btn-outline-green btn-sm" data-action="_auditoriaCargarMas">Cargar más</button></div>` : ''}
     </div></div>`;
   },

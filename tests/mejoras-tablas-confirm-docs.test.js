@@ -86,7 +86,7 @@ describe('Ordenación de tablas', () => {
     assert.ok(auditoria === 0);
   });
 
-  it('las cabeceras ordenables van dentro de .data-table-wrapper y con aria-sort', () => {
+  it('las cabeceras ordenables van dentro de .card-body-flush con aria-sort y sin envoltorio', () => {
     const d = Object.create(Dashboard);
     d._esc = escHtml;
     d._ordenTablas = { donaciones: { campo: 'fecha', dir: 'desc' } };
@@ -94,7 +94,8 @@ describe('Ordenación de tablas', () => {
     assert.match(th, /aria-sort="descending"/);
     assert.match(th, /class="th-orden-btn"/);
     const fin = leer('src/js/dashboard-finanzas.js');
-    assert.match(fin, /data-table-wrapper"><table class="data-table"/);
+    assert.match(fin, /<div class="card-body-flush"><table class="data-table"/);
+    assert.doesNotMatch(leer('src/js/dashboard.js'), /data-table-wrapper|_tablaWrapper/);
     const aud = leer('src/js/dashboard-auditoria.js');
     assert.match(aud, /_tablaTh\('auditoria', 'fecha', 'Fecha', 'fecha'\)/);
     const dash = leer('src/js/dashboard.js');
@@ -114,8 +115,12 @@ describe('Aviso de scroll horizontal y columna fija', () => {
     assert.match(dash, /classList\.toggle\('has-scroll-izq',/);
     assert.match(dash, /setAttribute\('data-scroll-fija', '1'\)/);
     assert.match(dash, /this\._initScrollTablas\(\);/);
-    // No hay dependencia de un MutationObserver obligatorio: sin él sigue revisando al desplazar.
-    assert.match(dash, /typeof MutationObserver === 'function'/);
+    // Sin MutationObserver: revisa al pintar (`loadPage`), al desplazar y al redimensionar.
+    assert.doesNotMatch(dash, /MutationObserver/);
+    assert.match(dash, /_revisarScrollTablas\(\) \{/);
+    assert.match(dash, /_programarScrollTablas\(\) \{/);
+    assert.match(dash, /this\._programarScrollTablas\(\);/);
+    assert.doesNotMatch(leer('src/css/styles.css'), /\.data-table-wrapper/);
   });
 });
 

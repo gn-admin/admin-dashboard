@@ -110,7 +110,7 @@
       </tr>`;
     }).join('');
     return `<div class="card"><div class="card-body-flush">
-      <div class="data-table-wrapper"><table class="data-table backups-tabla">
+      <table class="data-table backups-tabla">
         <thead><tr>
           <th scope="col">Archivo</th>
           <th scope="col">Generado</th>
@@ -118,7 +118,7 @@
           <th scope="col"><span class="sr-only">Acciones</span></th>
         </tr></thead>
         <tbody>${filas}</tbody>
-      </table></div>
+      </table>
     </div></div>`;
   },
 

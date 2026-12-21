@@ -436,7 +436,7 @@
           </select>
         </div>
         <p class="apadrinamiento-nota">Los pagos se reflejan también en Donaciones para que sumen en el balance. Se pueden deshacer desde esta pantalla. Un apadrinamiento activo sigue generando cuotas aunque el animal deje de ser apadrinable; finalízalo desde su ficha para detenerlas.</p>
-        <div class="card"><div class="card-body-flush"><div class="data-table-wrapper"><table class="data-table apadrinamiento-tabla"><thead><tr><th scope="col">Animal / padrino</th><th scope="col">Cuota</th><th scope="col">Importe</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas || `<tr><td colspan="5" class="table-empty">${filter === 'pendientes' ? 'No hay cuotas pendientes.' : 'No hay cuotas para este filtro.'}</td></tr>`}</tbody></table></div></div></div>
+        <div class="card"><div class="card-body-flush"><table class="data-table apadrinamiento-tabla"><thead><tr><th scope="col">Animal / padrino</th><th scope="col">Cuota</th><th scope="col">Importe</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas || `<tr><td colspan="5" class="table-empty">${filter === 'pendientes' ? 'No hay cuotas pendientes.' : 'No hay cuotas para este filtro.'}</td></tr>`}</tbody></table></div></div>
       </div>`;
     },
 
@@ -495,7 +495,7 @@
           </select>
         </div>
         <p class="apadrinamiento-nota">El histórico se basa en los apadrinamientos registrados: quitar el check de apadrinable no borra ni finaliza los existentes, y sus cobros se conservan. Al marcar un animal como adoptado, fallecido o eliminarlo, sus apadrinamientos activos se cierran automáticamente.</p>
-        <div class="card"><div class="card-body-flush"><div class="data-table-wrapper"><table class="data-table apadrinamiento-tabla"><thead><tr><th scope="col">Animal</th><th scope="col">Padrinos</th><th scope="col">Periodo</th><th scope="col">Aporte</th><th scope="col">Cobrado</th><th scope="col">Estado</th></tr></thead><tbody>${filas || `<tr><td colspan="6" class="table-empty">Todavía no hay animales apadrinados.</td></tr>`}</tbody></table></div></div></div>
+        <div class="card"><div class="card-body-flush"><table class="data-table apadrinamiento-tabla"><thead><tr><th scope="col">Animal</th><th scope="col">Padrinos</th><th scope="col">Periodo</th><th scope="col">Aporte</th><th scope="col">Cobrado</th><th scope="col">Estado</th></tr></thead><tbody>${filas || `<tr><td colspan="6" class="table-empty">Todavía no hay animales apadrinados.</td></tr>`}</tbody></table></div></div>
       </div>`;
     },
 

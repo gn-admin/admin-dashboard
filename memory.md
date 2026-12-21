@@ -4,6 +4,11 @@
 > Última actualización: 2026-12-21. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-21 — Aviso de scroll de tablas sin MutationObserver ni envoltorio (v1039)
+
+- **Qué:** `_initScrollTablas` ya no crea un `MutationObserver` sobre todo el documento. El cálculo vive en `_revisarScrollTablas()` y `_programarScrollTablas()` lo agrupa por fotograma; se llama al arrancar, al desplazar, al redimensionar y desde `loadPage` tras pintar cada pantalla. Se quita el envoltorio `.data-table-wrapper` (`_tablaWrapper` y el div en Donaciones, Almacén, Socios, Auditoría, Apadrinamientos, Papelera, Backups y Usuarios) y su regla CSS: el contenedor que desplaza y lleva el aviso es `.card-body-flush`. `CACHE_NAME` **v1039**, 9 tests de caché; `mejoras-tablas-confirm-docs.test.js` y `papelera.test.js` actualizados. Nota: `docs/cambios/2026-12-21-scroll-tablas-sin-mutationobserver.md`.
+- **Comprobado:** `tests-de-cambios --estricto` 291/291, `npm run lint` OK, `git diff --check` limpio; `test-results/verificar-scroll-tablas.mjs` con Playwright local (1440/820/390 px): aviso y degradado visibles, primera columna `sticky` en escritorio y tablet, `has-scroll-izq` al final, degradado oculto en móvil, 0 errores de consola y 0 desbordamiento. No visto con sesión real ni lector de pantalla.
+
 ## 2026-12-21 — Consultas web: incluir «[Web] Contacto general»
 
 - **Qué:** la búsqueda de Gmail de `apps-script/ConsultasWeb.gs` pasa a `is:unread {subject:"[Web] Consulta de adopción" subject:"[Web] Contacto general"}` y `_cwAsuntoEsConsulta_` acepta también el asunto `[Web] Contacto general…` (formulario y modal «Contacto general» de la web, que comparten la plantilla HTML de EmailJS). El lector de campos ya extrae Nombre, Email, Teléfono, Animal / caso y mensaje de esa plantilla; solo faltaba la búsqueda. No cambia el panel, la caché sigue v1038. Nota: `docs/cambios/2026-12-21-consultas-web-contacto-general.md`.

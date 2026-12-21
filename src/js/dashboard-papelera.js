@@ -60,10 +60,10 @@
     }).join('');
     // La tabla va dentro de `.card`: el CSS responsive la apila en móvil.
     return `<div class="card"><div class="card-body-flush">
-      <div class="data-table-wrapper"><table class="data-table backups-tabla">
+      <table class="data-table backups-tabla">
         <thead><tr><th scope="col">Tipo</th><th scope="col">Registro</th><th scope="col">Eliminado</th><th scope="col">Acciones</th></tr></thead>
         <tbody>${filas}</tbody>
-      </table></div>
+      </table>
     </div></div>`;
   },
 

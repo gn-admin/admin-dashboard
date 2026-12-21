@@ -10914,10 +10914,6 @@ body.modal-open { overflow: hidden; }
    borde visible y no tapa el scroll táctil (`pointer-events: none`).
    `has-scroll-izq` añade el mismo aviso a la izquierda cuando ya hay
    contenido oculto ahí. */
-.data-table-wrapper {
-  position: relative;
-  min-width: 0;
-}
 .card-body-flush {
   position: relative;
 }

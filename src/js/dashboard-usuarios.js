@@ -77,10 +77,10 @@
       </tr>`;
     }).join('');
     return `<div class="card"><div class="card-body-flush">
-      <div class="data-table-wrapper"><table class="data-table backups-tabla">
+      <table class="data-table backups-tabla">
         <thead><tr><th scope="col">Usuario</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
         <tbody>${filas}</tbody>
-      </table></div>
+      </table>
     </div></div>`;
   },
 
@@ -267,10 +267,10 @@
         <td data-label="Acciones" class="table-actions backups-acciones">${editar}${eliminar}</td>
       </tr>`;
     }).join('');
-    return `<div class="data-table-wrapper"><table class="data-table backups-tabla">
+    return `<table class="data-table backups-tabla">
       <thead><tr><th scope="col">Rol</th><th scope="col">Base del inicio</th><th scope="col">Permisos</th><th scope="col">Acciones</th></tr></thead>
       <tbody>${filas}</tbody>
-    </table></div>`;
+    </table>`;
   },
 
   _rolesPermisosAccionesLista() {
@@ -324,10 +324,10 @@
       <div class="form-group"><label for="rp-nombre">Nombre del rol <span aria-hidden="true">*</span></label><input type="text" id="rp-nombre" value="${this._esc(actual ? actual.nombre || actual.id : '')}" maxlength="60" required aria-required="true" placeholder="Ej.: Educador/a"></div>
       <div class="form-group"><label for="rp-base">Inicio que usa de modelo</label>${esBase ? `<input type="hidden" id="rp-base" value="${this._esc(base)}"><p class="form-hint">${this._esc(this._usuariosRolTexto(base))}. Solo cambia el diseño del inicio; los permisos mandan sobre las pantallas y botones.</p>` : `<select id="rp-base">${optsBase}</select><p class="form-hint">Solo cambia el diseño del inicio; las pantallas y acciones permitidas son las de la tabla.</p>`}</div>
       <div class="form-group"><label>Pantallas y acciones</label>
-        <div class="card"><div class="card-body-flush"><div class="data-table-wrapper"><table class="data-table backups-tabla">
+        <div class="card"><div class="card-body-flush"><table class="data-table backups-tabla">
           <thead><tr><th scope="col">Pantalla / módulo</th>${acciones.map(a => `<th scope="col">${this._esc(etiquetasAccion[a] || a)}</th>`).join('')}</tr></thead>
           <tbody>${filas}</tbody>
-        </table></div></div></div>
+        </table></div></div>
         <p class="form-hint">Sin «Ver» no se puede abrir la pantalla ni hacer acciones en ella. «Eliminar» controla los borrados; «Crear» y «Editar» permiten guardar formularios. Los cambios sobre el rol propio se notan al recargar la página.</p>
       </div>
       <div class="form-actions">
