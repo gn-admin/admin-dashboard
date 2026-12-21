@@ -3304,6 +3304,13 @@ body.modal-open .toast-error {
   to { transform: translateX(100%); }
 }
 
+/* Barrido para piezas que son a la vez fondo y forma (menú, pestañas,
+   avatar): mueve el degradado, nunca la caja. */
+@keyframes skeletonSweep {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-line::after,
   .skeleton-chip::after,
@@ -11032,12 +11039,14 @@ body.modal-open { overflow: hidden; }
 #dashboard-view.nav-pending #bottom-nav-skeleton { display: flex !important; }
 
 .nav-skeleton-sidebar { padding: 8px 10px; }
+/* El brillo de fondo se mueve con `background-position` (no con `transform`:
+   así la pieza no se desplaza fuera de su menú ni de su tarjeta). */
 .nav-skeleton-sidebar .nav-skel-item,
 .nav-skeleton-sidebar .nav-skel-section {
   border-radius: 8px;
   background: linear-gradient(90deg, rgba(0,0,0,0.06) 25%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.06) 75%);
   background-size: 200% 100%;
-  animation: skeletonShimmer 1.35s ease-in-out infinite;
+  animation: skeletonSweep 1.35s ease-in-out infinite;
 }
 .nav-skeleton-sidebar .nav-skel-item { height: 36px; margin: 6px 0; }
 .nav-skeleton-sidebar .nav-skel-section { height: 10px; width: 55%; margin: 16px 0 8px 4px; opacity: 0.7; }
@@ -11053,7 +11062,7 @@ body.modal-open { overflow: hidden; }
   width: 44px; height: 32px; border-radius: 8px;
   background: linear-gradient(90deg, rgba(0,0,0,0.06) 25%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.06) 75%);
   background-size: 200% 100%;
-  animation: skeletonShimmer 1.35s ease-in-out infinite;
+  animation: skeletonSweep 1.35s ease-in-out infinite;
 }
 .sidebar.collapsed .nav-skeleton-sidebar .nav-skel-section { display: none; }
 .sidebar.collapsed .nav-skeleton-sidebar .nav-skel-item { height: 36px; margin: 8px 2px; }
@@ -11061,7 +11070,10 @@ body.modal-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .nav-skeleton-sidebar .nav-skel-item,
   .nav-skeleton-sidebar .nav-skel-section,
-  .nav-skeleton-bottom .nav-skel-tab { animation: none; }
+  .nav-skeleton-bottom .nav-skel-tab,
+  .vol-skel-avatar,
+  .vol-skel-icon,
+  .vol-skel-dot { animation: none; }
 }
 
 /* ==================== GESTOR WEB (contenido publico) ==================== */
@@ -18623,7 +18635,7 @@ html[data-theme="dark"] .ficha-cargando-card { background: var(--surface); }
 .vol-skel-dot {
   background: linear-gradient(90deg, var(--gray-200) 25%, var(--gray-100) 45%, var(--gray-200) 65%);
   background-size: 220% 100%;
-  animation: skeletonShimmer 1.35s ease-in-out infinite;
+  animation: skeletonSweep 1.35s ease-in-out infinite;
 }
 .vol-skel-avatar { border-color: var(--surface); box-shadow: none; }
 .vol-skel-icon { box-shadow: none; }

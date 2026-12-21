@@ -4,6 +4,12 @@
 > Última actualización: 2026-12-21. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-21 — Skeletons: animación sin desplazamiento (v1033)
+
+- **Causa:** los skeletons del menú lateral (`.nav-skel-item`, `.nav-skel-section`), la barra inferior (`.nav-skel-tab`) y la ficha de voluntariado (`.vol-skel-avatar`, `.vol-skel-icon`, `.vol-skel-dot`) usaban `skeletonShimmer`, que mueve la caja con `transform: translateX(...)`; al ser elementos de fondo y forma, salían hacia la derecha de su contenedor.
+- **Fix:** nuevo `@keyframes skeletonSweep` con `background-position` (sin `transform`) para esos casos; el contenido (`.skeleton-line`, `.skeleton-chip`, etc.) mantiene `skeletonShimmer` en `::after` con `overflow: hidden`. `prefers-reduced-motion` cubre también los de voluntariado. `CACHE_NAME` **v1033** y 9 tests de caché actualizados. Nota: `docs/cambios/2026-12-21-skeleton-animacion-sin-desplazamiento.md`.
+- **Comprobado:** en local (Playwright) todos los skeletons tienen `dx=0`/`dy=0` durante la animación y el menú no desborda; dirigidos 231/231, lint OK.
+
 ## 2026-12-21 — Backend: fix conflicto de versión al editar publicaciones (v373, producción)
 
 - **Causa:** el `WebPublicaciones.gs` desplegado (v372) era antiguo: `webGuardarFilaPublicacion` ponía `registro.version = webUuid()` antes de `updateSheetRow`, así que toda edición con `id` fallaba con «El registro ha cambiado desde que lo abriste. Recarga antes de guardar.» Al crear un recuerdo con portada, el gestor crea primero un borrador y el guardado final ya es edición: por eso fallaba el alta con imagen.
