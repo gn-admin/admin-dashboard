@@ -4,6 +4,12 @@
 > Última actualización: 2026-12-21. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-21 — Backend: fix conflicto de versión al editar publicaciones (v373, producción)
+
+- **Causa:** el `WebPublicaciones.gs` desplegado (v372) era antiguo: `webGuardarFilaPublicacion` ponía `registro.version = webUuid()` antes de `updateSheetRow`, así que toda edición con `id` fallaba con «El registro ha cambiado desde que lo abriste. Recarga antes de guardar.» Al crear un recuerdo con portada, el gestor crea primero un borrador y el guardado final ya es edición: por eso fallaba el alta con imagen.
+- **Fix:** subido el `apps-script/WebPublicaciones.gs` local (que ya tenía la corrección con `webVersionNueva`/`_escribirVersionFilaPublicacion_` y `webGenerarDescripcionRecuerdo`) y publicado como versión **373** en la misma implementación. Registro en `test-results/deploy.txt`; nota `docs/cambios/2026-12-21-fix-conflicto-version-recuerdos-backend.md`.
+- **Comprobado:** local `tests/web-backend.test.js` 190/190. En producción: reproducido el error antes del despliegue; después, API (alta borrador + edición con `id`+`version`) y flujo real de UI con admin (Nuevo recuerdo → guardar → reabrir → editar → guardar) en verde, tanto en producción como en el frontend local (`127.0.0.1:8080`). Publicaciones de prueba borradas; sin restos.
+
 ## 2026-12-21 — Backend: realtime-config desplegado en producción (v372)
 
 - **Despliegue:** Apps Script actualizado con `Code.gs` + `SyncComun.gs` (rutas `realtime-config` y `realtime-config-guardar`, `_realtimeHabilitadoBackend_`, `_realtimeGuardarHabilitado_`); `Realtime.gs` sin cambios. Implementación activa pasa de la versión **371** a la **372**, con la misma URL y `ANYONE_ANONYMOUS` / `USER_DEPLOYING`. Registro en `test-results/deploy.txt`.
