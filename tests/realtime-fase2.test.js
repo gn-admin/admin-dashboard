@@ -403,6 +403,86 @@ describe('Dashboard._realtimeAplicar: refresco por dominio', () => {
   });
 });
 
+describe('Interruptor de tiempo real del superadmin', () => {
+  it('el botón lleva aria-pressed según el estado', () => {
+    guardarGlobales(['CONFIG', 'Icons']);
+    const prevPuede = Dashboard._puedeVerConsultasWeb;
+    const prevRol = Dashboard._rolActual;
+    try {
+      global.Icons = { eye: '', newspaper: '', fileText: '', alertTriangle: '', info: '', ban: '', xCircle: '', mail: '', bell: '', arrowRight: '', refresh: '' };
+      Dashboard._puedeVerConsultasWeb = () => false;
+      Dashboard._rolActual = () => 'superadmin';
+      global.CONFIG = configBase({ realtime: { habilitado: true } });
+      const on = Dashboard._webDashboardHtml();
+      assert.match(on, /data-action="toggleRealtimeConfig"[^>]*aria-pressed="true"/);
+      global.CONFIG = configBase({ realtime: { habilitado: false } });
+      const off = Dashboard._webDashboardHtml();
+      assert.match(off, /data-action="toggleRealtimeConfig"[^>]*aria-pressed="false"/);
+      assert.match(off, /Activar tiempo real/);
+    } finally {
+      Dashboard._puedeVerConsultasWeb = prevPuede;
+      Dashboard._rolActual = prevRol;
+    }
+  });
+
+  it('al desactivar pide confirmación modal y respeta la cancelación', async () => {
+    guardarGlobales(['CONFIG', 'API', 'Realtime', 'document']);
+    const prev = { _confirm: Dashboard._confirm, _snack: Dashboard._snack, _snackErr: Dashboard._snackErr };
+    try {
+      global.document = { getElementById: () => null };
+      global.CONFIG = configBase({ realtime: { habilitado: true } });
+      let llamadas = 0;
+      let detenido = 0;
+      let preguntas = 0;
+      global.API = { guardarRealtimeConfig: async () => { llamadas++; return { data: { habilitado: false } }; } };
+      global.Realtime = { detener: () => { detenido++; }, iniciar: () => {} };
+      Dashboard._snack = () => {};
+      Dashboard._snackErr = () => {};
+      Dashboard._confirm = async () => { preguntas++; return false; };
+      await Dashboard.toggleRealtimeConfig();
+      assert.equal(preguntas, 1);
+      assert.equal(llamadas, 0);
+      assert.equal(detenido, 0);
+      assert.equal(global.CONFIG.realtime.habilitado, true);
+
+      Dashboard._confirm = async () => { preguntas++; return true; };
+      await Dashboard.toggleRealtimeConfig();
+      assert.equal(preguntas, 2);
+      assert.equal(llamadas, 1);
+      assert.equal(detenido, 1);
+      assert.equal(global.CONFIG.realtime.habilitado, false);
+    } finally {
+      Dashboard._confirm = prev._confirm;
+      Dashboard._snack = prev._snack;
+      Dashboard._snackErr = prev._snackErr;
+    }
+  });
+
+  it('al activar no pide confirmación y reinicia Realtime', async () => {
+    guardarGlobales(['CONFIG', 'API', 'Realtime', 'document']);
+    const prev = { _confirm: Dashboard._confirm, _snack: Dashboard._snack, _snackErr: Dashboard._snackErr };
+    try {
+      global.document = { getElementById: () => null };
+      global.CONFIG = configBase({ realtime: { habilitado: false } });
+      let iniciado = 0;
+      let preguntas = 0;
+      global.API = { guardarRealtimeConfig: async () => ({ data: { habilitado: true } }) };
+      global.Realtime = { detener: () => {}, iniciar: () => { iniciado++; } };
+      Dashboard._snack = () => {};
+      Dashboard._snackErr = () => {};
+      Dashboard._confirm = async () => { preguntas++; return false; };
+      await Dashboard.toggleRealtimeConfig();
+      assert.equal(preguntas, 0);
+      assert.equal(iniciado, 1);
+      assert.equal(global.CONFIG.realtime.habilitado, true);
+    } finally {
+      Dashboard._confirm = prev._confirm;
+      Dashboard._snack = prev._snack;
+      Dashboard._snackErr = prev._snackErr;
+    }
+  });
+});
+
 describe('Parte II Fase 2 · integración estática y seguridad', () => {
   it('index.html carga realtime.js y permite RTDB en la CSP, sin el SDK de Database', () => {
     const html = leer('src/index.html');
@@ -428,9 +508,9 @@ describe('Parte II Fase 2 · integración estática y seguridad', () => {
     assert.match(src, /_realtimeAplicar\(eventos\)/);
   });
 
-  it('el service worker precachea realtime.js con la caché v1029', () => {
+  it('el service worker precachea realtime.js con la caché v1030', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1029';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1030';/);
     assert.match(sw, /'\.\/js\/realtime\.js'/);
   });
 

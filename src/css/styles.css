@@ -20326,6 +20326,8 @@ html[data-theme="dark"] .web-gen-datos-error { color: #fca5a5; }
 /* Ayuntamiento de Irun · informe de diferencias */
 .irun-note { margin: 0; font-size: .82rem; line-height: 1.5; color: var(--gray-500); }
 .irun-empty { padding: 14px 0; font-size: .88rem; line-height: 1.5; color: var(--gray-500); }
+.irun-empty p { margin: 0; }
+.irun-empty .btn { margin-top: 10px; }
 .irun-report { display: grid; gap: 14px; }
 .irun-loading { display: flex; align-items: center; gap: 10px; padding: 14px 0; color: var(--gray-600); font-size: .9rem; }
 .irun-spinner { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid var(--gray-300, #d1d5db); border-top-color: var(--primary); border-radius: 50%; animation: irun-spin .8s linear infinite; }
@@ -21072,6 +21074,8 @@ html[data-theme="dark"] .web-tab.active .web-tab-count { background: #14301f; co
 .milan-page { display: grid; gap: 14px; }
 .milan-note { margin: 0; font-size: .82rem; line-height: 1.5; color: var(--gray-500); }
 .milan-empty { padding: 14px 0; font-size: .88rem; line-height: 1.5; color: var(--gray-500); }
+.milan-empty p { margin: 0; }
+.milan-empty .btn { margin-top: 10px; }
 .milan-report { display: grid; gap: 14px; }
 .milan-loading { display: flex; align-items: center; gap: 10px; padding: 14px 0; color: var(--gray-600); font-size: .9rem; }
 .milan-spinner { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid var(--gray-300, #d1d5db); border-top-color: var(--primary); border-radius: 50%; animation: milan-spin .8s linear infinite; }

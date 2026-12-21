@@ -2395,6 +2395,9 @@ const Web = {
             ${publicado && e.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(e.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(e.slug)}" data-arg1="${this._esc(e.titulo || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
             <button type="button" class="btn btn-danger btn-sm" data-action="archivarWeb" data-arg0="${this._esc(id)}" aria-label="${esFinal ? 'Quitar' : 'Retirar'} ${this._esc(e.titulo || 'publicación')}" title="${esFinal ? 'Lo quita de la galería sin lápida 410' : 'Retirar (410): el enlace pasa a lápida y el slug queda reservado'}">${Icons.trash} ${esFinal ? 'Quitar' : 'Retirar'}</button>
+            ${!publicado
+              ? `<button type="button" class="btn btn-danger btn-sm" data-action="eliminarWebEvento" data-arg0="${this._esc(id)}" data-arg1="${this._esc(e.titulo || '')}" title="Eliminar publicación web (solo borradores u ocultas; no se puede deshacer)">${Icons.trash} Eliminar borrador</button>`
+              : ''}
           </div>
         </details>`}
       </td>
@@ -7395,6 +7398,25 @@ const Web = {
       this._snackErr(err, 'No se pudo restaurar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     }
   },
+  async eliminarWebEvento(id, titulo) {
+    const nombreTxt = titulo || 'esta publicación';
+    if (typeof Dashboard !== 'undefined' && Dashboard._confirm) {
+      const ok = await Dashboard._confirm(
+        `¿Eliminar la publicación web «${nombreTxt}»? Se borrará solo en Publicaciones web y su enlace dejará de existir; esta acción no se puede deshacer.`,
+        'Eliminar publicación',
+        'Eliminar borrador'
+      );
+      if (!ok) return;
+    }
+    try {
+      await API.eliminarWebEvento(id);
+      this._snack('Publicación web eliminada');
+      await this.recargar();
+    } catch (err) {
+      this._snackErr(err, 'No se pudo eliminar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    }
+  },
+
   async eliminarWebAnimal(animalId, nombre) {
     const nombreTxt = nombre || 'este animal';
     if (typeof Dashboard !== 'undefined' && Dashboard._confirm) {

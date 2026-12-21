@@ -125,6 +125,30 @@ describe('Dashboard._intervaloSync con RTDB conectada', () => {
     Dashboard._modalVisible = () => true;
     assert.equal(Dashboard._intervaloSync(1000 + 1), 60000);
   }));
+
+  it('si la RTDB se cae después de conectar, el sondeo vuelve al ritmo clásico', () => conEntorno(() => {
+    global.Realtime = Realtime;
+    const estado = Realtime._estado;
+    const conectado = Realtime._conectado;
+    try {
+      Realtime._estado = 'activo';
+      Realtime._conectado = true;
+      Dashboard._modalVisible = () => false;
+      Dashboard._ultimaActividad = 1000;
+      Dashboard._syncRapidoHasta = 1000 + 30000;
+      assert.equal(Dashboard._intervaloSync(1000 + 1), 60000);
+      Realtime._conectado = false;
+      assert.equal(Realtime.conectado(), false);
+      assert.equal(Dashboard._intervaloSync(1000 + 1), 5000);
+      assert.equal(Dashboard._intervaloSync(1000 + 30000), 10000);
+      Dashboard._syncRapidoHasta = 0;
+      assert.equal(Dashboard._intervaloSync(1000 + 120000), 30000);
+      assert.equal(Dashboard._intervaloSync(1000 + 600000), 60000);
+    } finally {
+      Realtime._estado = estado;
+      Realtime._conectado = conectado;
+    }
+  }));
 });
 
 describe('Dashboard._marcarSyncRapido: no-op con RTDB conectada', () => {
@@ -261,7 +285,7 @@ describe('Dashboard.refreshData con RTDB conectada', () => {
 describe('Parte II Fase 3 · integración estática', () => {
   it('el service worker sirve config.js red primero para aplicar el interruptor sin cambiar caché', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1029';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1030';/);
     assert.match(sw, /url\.pathname\.endsWith\('\/js\/config\.js'\)/);
     assert.match(sw, /caches\.match\(event\.request\)\.then\(m => m \|\| Response\.error\(\)\)/);
   });

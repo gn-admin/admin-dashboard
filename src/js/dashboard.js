@@ -1191,7 +1191,7 @@ const Dashboard = {
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
         abrirAnimalWeb: 'web', abrirEventoWeb: 'web', nuevaPublicacionRecuerdoWeb: 'web', nuevaPublicacionPrensaWeb: 'web', nuevaPublicacionFinalFelizWeb: 'web', abrirFinalFelizWeb: 'web', saveWebFinalFeliz: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', restablecerSeoWeb: 'web', generarDatosWebAnimal: 'web', generarDescripcionRecuerdoWeb: 'web',
         subirPortadaWeb: 'web', recortarGaleriaWeb: 'web', ocultarImportarFotosWeb: 'web', usarFotosAnimalWeb: 'web',
-        cambiarEstadoWeb: 'web', archivarWeb: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
+        cambiarEstadoWeb: 'web', archivarWeb: 'web', eliminarWebEvento: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
         showInventarioForm: 'almacen', saveInventario: 'almacen', deleteInventario: 'almacen',
         showRecordatorioForm: 'reportes', saveRecordatorio: 'reportes', deleteRecordatorio: 'reportes'
@@ -1218,7 +1218,7 @@ const Dashboard = {
         abrirEventoWeb: 1, nuevaPublicacionRecuerdoWeb: 1, nuevaPublicacionPrensaWeb: 1, nuevaPublicacionFinalFelizWeb: 1, abrirFinalFelizWeb: 1, saveWebFinalFeliz: 1, duplicarEventoWeb: 1, saveWebEvento: 1, restablecerSeoWeb: 1, nuevaPublicacionGrupoWeb: 1,
         abrirGrupoWeb: 1, editarWebGrupo: 1, guardarGrupoWeb: 1, previewWebGrupo: 1, publicarWebGrupo: 1,
         ocultarWebGrupo: 1, retirarWebGrupo: 1, restaurarWebGrupo: 1, eliminarWebGrupo: 1,
-        regenerarWeb: 1, archivarWeb: 1, restaurarWebEvento: 1,
+        regenerarWeb: 1, archivarWeb: 1, eliminarWebEvento: 1, restaurarWebEvento: 1,
         abrirEventoVoluntariado: 1, duplicarEventoVoluntariado: 1, saveEventoVoluntariado: 1
       };
       const esCoordAdmin = this._esAdminRol(rol) || rol === 'coordinador';
@@ -4758,6 +4758,14 @@ const Dashboard = {
   async toggleRealtimeConfig() {
     const actual = (typeof CONFIG !== 'undefined' && CONFIG && CONFIG.realtime) ? !!CONFIG.realtime.habilitado : true;
     const nuevo = !actual;
+    if (!nuevo && typeof this._confirm === 'function') {
+      const ok = await this._confirm(
+        '¿Desactivar el tiempo real? Se detendrán los avisos instantáneos para todo el equipo y el panel volverá al sondeo clásico (más lento) hasta que se vuelva a activar.',
+        'Desactivar tiempo real',
+        'Desactivar'
+      );
+      if (!ok) return;
+    }
     try {
       const r = await API.guardarRealtimeConfig(nuevo);
       const hab = (r && r.data && typeof r.data.habilitado !== 'undefined') ? !!r.data.habilitado : nuevo;
@@ -4865,7 +4873,7 @@ const Dashboard = {
       </header>
       <div class="webc-accesos">
         <p class="webc-nota">Estado actual: <strong>${rtActivo ? 'Activado' : 'Desactivado'}</strong>.</p>
-        <button type="button" class="btn btn-primary btn-sm" data-action="toggleRealtimeConfig">${rtActivo ? 'Desactivar tiempo real' : 'Activar tiempo real'}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="toggleRealtimeConfig" aria-pressed="${rtActivo ? 'true' : 'false'}">${rtActivo ? 'Desactivar tiempo real' : 'Activar tiempo real'}</button>
       </div>
     </section>` : '';
     let panelConsultas = '';
@@ -5068,7 +5076,7 @@ const Dashboard = {
     } else if (this._irunError && !this.irunInforme) {
       body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._irunError)}</div></div></div>`;
     } else if (!this.irunInforme) {
-      body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty">Todavía no hay informe de Irun. Pulsa «Revisar ahora» para generarlo.</div></div></div>`;
+      body = `<div class="card irun-page-card"><div class="card-body"><div class="irun-empty"><p>Todavía no hay informe de Irun. Pulsa «Revisar ahora» para generarlo.</p><button type="button" class="btn btn-primary btn-sm" data-action="revisarIrunPagina">${Icons.refresh} Revisar ahora</button></div></div></div>`;
     } else {
       body = this._irunPaginaHtml(this.irunInforme);
     }
@@ -5702,7 +5710,7 @@ const Dashboard = {
     } else if (this._milanError && !this.milanunciosInforme) {
       body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._milanError)}</div></div></div>`;
     } else if (!this.milanunciosInforme) {
-      body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty">Todavía no hay informe de Milanuncios. Pulsa «Revisar ahora» para generarlo.</div></div></div>`;
+      body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><p>Todavía no hay informe de Milanuncios. Pulsa «Revisar ahora» para generarlo.</p><button type="button" class="btn btn-primary btn-sm" data-action="revisarMilanunciosPagina">${Icons.refresh} Revisar ahora</button></div></div></div>`;
     } else {
       body = this._milanPaginaHtml(this.milanunciosInforme);
     }
@@ -14350,7 +14358,8 @@ const Dashboard = {
     donaciones: 'donaciones', gastos: 'gastos', apadrinamientos: 'apadrinamientos',
     inventario: 'inventario', blacklist: 'blacklist', recordatorios: 'recordatorios',
     actividad: 'actividad', documentos: 'documentos', grupos: 'grupos',
-    historialFasesAdopcion: 'historial'
+    historialFasesAdopcion: 'historial', estados: 'encuestas', surveys: 'encuestas',
+    notas: 'notas', contenido: 'contenido'
   },
 
   // Acción de guardado -> dominios que pueden quedar pisados si otra persona
@@ -14465,6 +14474,18 @@ const Dashboard = {
       // `web-resumen`; solo cambia cuando lo hace el dominio `contenido`.
       keys: [], versions: ['contenido'],
       render: el => this._refrescarWebDashboardVisible(el)
+    };
+    if (p === 'milanuncios') return {
+      // El informe vive en ScriptProperties (sin dominio propio); al cambiar
+      // los animales se vuelve a pintar con la lista ya recargada.
+      keys: ['animales'], versions: ['animales'],
+      render: el => this.renderMilanuncios(el)
+    };
+    if (p === 'irun') return {
+      // Igual que Milanuncios: el informe no tiene dominio de sync, pero la
+      // pantalla depende de la lista de animales para cruzar los datos.
+      keys: ['animales'], versions: ['animales'],
+      render: el => this.renderIrun(el)
     };
     if (p === 'reportes') return {
       keys: ['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas'],

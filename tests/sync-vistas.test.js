@@ -30,7 +30,7 @@ const PAGINAS = [
   'voluntarios-solicitudes', 'voluntarios-formacion', 'voluntarios-activos',
   'voluntarios-eventos', 'voluntarios-historico', 'blacklist', 'donaciones',
   'almacen', 'reportes', 'encuestas',   'encuestas-perros', 'encuestas-gatos', 'encuestas-acogida', 'encuestas-descartadas',
-  'web', 'web-publicaciones'
+  'web', 'web-publicaciones', 'milanuncios', 'irun'
 ];
 
 beforeEach(() => {
@@ -103,6 +103,28 @@ describe('_vistaRefresco: cobertura de pantallas', () => {
   it('las pantallas sin datos compartidos no se refrescan', () => {
     assert.equal(Dashboard._vistaRefresco('redes'), null);
     assert.equal(Dashboard._vistaRefresco('ruta-inventada'), null);
+  });
+
+  it('Milanuncios e Irun se refrescan al cambiar los animales', () => {
+    ['milanuncios', 'irun'].forEach(page => {
+      const vista = Dashboard._vistaRefresco(page);
+      assert.deepEqual(vista.keys, ['animales']);
+      assert.deepEqual(vista.versions, ['animales']);
+      assert.equal(typeof vista.render, 'function');
+    });
+  });
+
+  it('el mapa de listas cubre todos los dominios de DATA_DOMINIOS', () => {
+    const dominios = new Set(Object.values(Dashboard._DOMINIO_DE_LISTA));
+    DOMINIOS.forEach(d => assert.ok(dominios.has(d), 'dominio sin lista en _DOMINIO_DE_LISTA: ' + d));
+  });
+
+  it('_marcarCacheSuciaRealtime marca estados, surveys y notas al cambiar sus dominios', () => {
+    Dashboard._loaded = { estados: true, surveys: true, notas: true };
+    Dashboard._marcarCacheSuciaRealtime([{ dominio: 'encuestas' }, { dominio: 'notas' }]);
+    assert.equal(Dashboard._loaded.estados, false);
+    assert.equal(Dashboard._loaded.surveys, false);
+    assert.equal(Dashboard._loaded.notas, false);
   });
 
   it('adopciones y acogidas incluyen sus dependencias, notas e historial', () => {

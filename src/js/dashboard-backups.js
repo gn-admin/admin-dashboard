@@ -70,6 +70,7 @@
         <div class="empty-state-icon">${this._backupIco('database') || this._backupIco('fileText')}</div>
         <h3>Sin copias de seguridad</h3>
         <p>Todavía no hay ninguna copia en la carpeta. Pulsa «Generar backup» para crear la primera.</p>
+        <button type="button" class="btn btn-primary btn-sm" data-action="generarBackup"${this._backupGenerando ? ' disabled aria-busy="true"' : ''}>Generar backup</button>
       </div>`;
     }
     const filas = items.map(it => {
