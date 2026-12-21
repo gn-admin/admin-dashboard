@@ -1,7 +1,8 @@
 /**
  * Consultas web: aviso en la campana para admin/coordinación a partir de los
- * correos sin leer con asunto «[Web] Consulta de adopción: …». Se extraen
- * contacto y animal del HTML del correo y se escapa todo en el panel.
+ * correos sin leer con asunto «[Web] Consulta de adopción: …» o
+ * «[Web] Contacto general …». Se extraen contacto y animal del HTML del correo
+ * y se escapa todo en el panel.
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -257,6 +258,21 @@ describe('Consultas web · campana', () => {
   });
 });
 
+// Plantilla real del formulario de contacto general de la web (EmailJS):
+// tabla con Nombre, Email, Teléfono, Dirección, Asunto y Animal / caso, y el
+// mensaje en un div con white-space:pre-line.
+function htmlContactoGeneral({ nombre, email, telefono = '', direccion = '', asunto = '', mensaje }) {
+  const fila = (etiqueta, valor) => (valor ? '<tr><td style="width:160px;">' + etiqueta + '</td><td style="font-weight:bold;">' + valor + '</td></tr>' : '');
+  return '<div style="margin:0;padding:24px;background:#f3fbf6;font-family:Arial,Helvetica,sans-serif;color:#102018;">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;">'
+    + '<tr><td style="background:#0f5f31;padding:20px 24px;"><p>Grupo Nebak · Web</p><h1>Contacto general</h1></td></tr>'
+    + '<tr><td style="padding:24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+    + fila('Nombre', nombre) + fila('Email', email) + fila('Teléfono', telefono) + fila('Dirección', direccion) + fila('Asunto', asunto)
+    + '</table>'
+    + (mensaje ? '<div style="margin-top:18px;padding:16px;background:#f3fbf6;border-left:4px solid #1fbf5b;white-space:pre-line;">' + mensaje + '</div>' : '')
+    + '</td></tr></table></div>';
+}
+
 // ==================== Backend local (apps-script, no versionado) ====================
 // La plantilla de abajo replica la estructura real del correo con datos ficticios.
 function htmlConsulta({ nombre, email, telefono, animal, slug, mensaje }) {
@@ -414,6 +430,8 @@ describe('Consultas web · backend Apps Script', () => {
     assert.equal(c.tipo, undefined);
     assert.match(busquedas[0].q, /is:unread/);
     assert.match(busquedas[0].q, /Consulta de adopción/);
+    assert.match(busquedas[0].q, /Contacto general/);
+    assert.match(busquedas[0].q, /\{subject:"[^"]+" subject:"[^"]+"\}/);
     assert.equal(busquedas[0].max, 20);
     assert.equal(getUltimoPut().seg, 30);
 
@@ -445,6 +463,37 @@ describe('Consultas web · backend Apps Script', () => {
     assert.equal(res.status, 'error');
     assert.match(res.error, /consultas web/i);
     assert.equal(getUltimoPut(), null);
+  });
+
+  it('incluye los correos de contacto general con la plantilla real de la web', { skip: OMITIR }, () => {
+    const html = htmlContactoGeneral({
+      nombre: 'Ana Prueba',
+      email: 'ana@example.test',
+      telefono: '600111222',
+      direccion: 'Calle Falsa 1',
+      asunto: 'Consulta general',
+      mensaje: 'Hola,\nquiero informacion\nGracias'
+    });
+    const mensajes = [
+      mensajeMock({ id: 'c1', asunto: '[Web] Contacto general · Ana Prueba', html }),
+      mensajeMock({ id: 'c2', asunto: '[Web] Contacto general · Luis', html: htmlContactoGeneral({ nombre: 'Luis', email: 'luis@example.test', mensaje: 'Solo mensaje' }), unread: false }),
+      mensajeMock({ id: 'c3', asunto: '[Web] Voluntariado · Eva', html }),
+      mensajeMock({ id: 'c4', asunto: 'Contacto general', html })
+    ];
+    const { ctx, busquedas } = montarBackend({ mensajes });
+    const res = ctx.consultasWebListar();
+    assert.equal(res.status, 'success');
+    assert.equal(res.data.total, 1);
+    const c = res.data.consultas[0];
+    assert.equal(c.id, 'c1');
+    assert.equal(c.asunto, '[Web] Contacto general · Ana Prueba');
+    assert.equal(c.nombre, 'Ana Prueba');
+    assert.equal(c.email, 'ana@example.test');
+    assert.equal(c.telefono, '600111222');
+    assert.equal(c.animal, '');
+    assert.equal(c.mensaje, 'Hola,\nquiero informacion\nGracias');
+    assert.equal(c.gmail_url, 'https://mail.google.com/mail/?authuser=nebakadopciones@gmail.com#all/c1');
+    assert.match(busquedas[0].q, /Contacto general/);
   });
 
   it('el aviso push va a administración y coordinación sin marcar correos como leídos', { skip: OMITIR_PUSH }, () => {
