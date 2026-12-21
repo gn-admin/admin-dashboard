@@ -8,6 +8,7 @@
 
 - **Qué:** al volver a una pantalla con contenido, el esqueleto conserva cabecera, pestañas, filtros, barras y contadores y solo sustituye la zona de datos (`_esqueletoEnZonaDatos` / `_ponerEsqueletoCarga` en `src/js/dashboard.js`); bloques con forma de tabla, tarjetas de animales o KPIs/paneles de hub, altura reservada `.esqueleto-bloque` (min-height 320px) y tokens claro/oscuro. `_cabeceraConBloques` también conserva el chrome existente. Pantallas con esqueleto propio (`web`, `web-publicaciones`, `web-consultas`, `irun`, `milanuncios`, `backups`) sin cambios. `CACHE_NAME` **v1036**, 9 tests de caché y 3 pruebas nuevas en `tests/mejoras-panel-rendimiento.test.js` (10 en total). Nota: `docs/cambios/2026-12-21-esqueletos-por-zona.md`.
 - **Comprobado:** `tests-de-cambios --estricto` y lint OK; `test-results/verificar-esqueletos-bloque.mjs` en local (`socios-activos`, `animales`, `voluntarios-activos`, `socios`, `web-publicaciones`): solo esqueleto en datos, mismos nodos de cabecera/filtros, dx=0/dy=0, sin overflow, animación y color distinto en claro/oscuro, 0 errores de consola.
+- **Producción:** commit `8698090` en `main`; GitHub Pages sirve `gn-encuestas-v1036` y `verificar-esqueletos-bloque.mjs` en producción repite todo OK (0 fallos, 0 errores de consola).
 
 ## 2026-12-21 — Mejoras UI/UX y rendimiento (puntos 2-10, v1035)
 
