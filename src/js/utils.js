@@ -126,3 +126,116 @@ const Utils = {
     return 'neutral';
   }
 };
+
+// Aviso discreto de recarga en segundo plano (panel y gestor web).
+// - Solo aparece si la recarga sigue en curso a los 1,5 s (ESPERA_MS).
+// - Si ya apareció, se queda al menos 0,6 s (MIN_VISIBLE_MS) para no parpadear.
+// - Varias recargas a la vez comparten un solo aviso: se oculta cuando acaban todas.
+// El elemento vive en `index.html` como región viva (`role="status"`), oculto
+// con opacidad para que los lectores de pantalla anuncien el texto al mostrarse.
+const IndicadorRecarga = {
+  ESPERA_MS: 1500,
+  MIN_VISIBLE_MS: 600,
+  _pendientes: 0,
+  _timer: null,
+  _ocultarTimer: null,
+  _limpiarTimer: null,
+  _visibleDesde: 0,
+
+  _el() {
+    if (typeof document === 'undefined') return null;
+    if (typeof document.getElementById === 'function') {
+      const existente = document.getElementById('indicador-recarga');
+      if (existente) return existente;
+    }
+    if (typeof document.createElement !== 'function' || !document.body) return null;
+    const el = document.createElement('div');
+    el.id = 'indicador-recarga';
+    el.className = 'indicador-recarga';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<span class="indicador-recarga-spinner" aria-hidden="true"></span><span class="indicador-recarga-texto"></span>';
+    document.body.appendChild(el);
+    return el;
+  },
+
+  _texto(el) {
+    return (el && typeof el.querySelector === 'function') ? el.querySelector('.indicador-recarga-texto') : null;
+  },
+
+  /** Empieza a contar una recarga. Devuelve la función que la termina (idempotente). */
+  iniciar() {
+    let hecho = false;
+    if (this._ocultarTimer) { clearTimeout(this._ocultarTimer); this._ocultarTimer = null; }
+    if (this._limpiarTimer) { clearTimeout(this._limpiarTimer); this._limpiarTimer = null; }
+    this._pendientes += 1;
+    if (this._pendientes === 1) {
+      const self = this;
+      this._timer = setTimeout(() => { self._timer = null; self._mostrar(); }, this.ESPERA_MS);
+    }
+    return () => {
+      if (hecho) return;
+      hecho = true;
+      this._pendientes = Math.max(0, this._pendientes - 1);
+      if (this._pendientes) return;
+      if (this._timer) { clearTimeout(this._timer); this._timer = null; }
+      this._ocultar();
+    };
+  },
+
+  _mostrar() {
+    if (!this._pendientes) return;
+    const el = this._el();
+    if (!el) return;
+    if (typeof el.classList === 'object' && el.classList && typeof el.classList.contains === 'function' && el.classList.contains('is-visible')) return;
+    if (this._limpiarTimer) { clearTimeout(this._limpiarTimer); this._limpiarTimer = null; }
+    const txt = this._texto(el);
+    if (txt) txt.textContent = 'Actualizando…';
+    if (el.classList && typeof el.classList.add === 'function') el.classList.add('is-visible');
+    this._visibleDesde = Date.now();
+  },
+
+  _ocultar() {
+    const el = this._el();
+    if (!el) return;
+    const visible = el.classList && typeof el.classList.contains === 'function' && el.classList.contains('is-visible');
+    if (!visible) return;
+    const restante = Math.max(0, this.MIN_VISIBLE_MS - (Date.now() - this._visibleDesde));
+    const ocultarYa = () => {
+      this._ocultarTimer = null;
+      if (this._pendientes) return;
+      const actual = this._el();
+      if (!actual) return;
+      if (actual.classList && typeof actual.classList.remove === 'function') actual.classList.remove('is-visible');
+      // El texto se vacía cuando termina el fundido para poder anunciarlo de nuevo.
+      this._limpiarTimer = setTimeout(() => {
+        this._limpiarTimer = null;
+        if (this._pendientes) return;
+        const txt = this._texto(this._el());
+        if (txt) txt.textContent = '';
+      }, 220);
+    };
+    if (restante <= 0) { ocultarYa(); return; }
+    const self = this;
+    this._ocultarTimer = setTimeout(ocultarYa, restante);
+  },
+
+  /** Envuelve una función o promesa: cuenta como recarga hasta que termina. */
+  rastrear(fn) {
+    const fin = this.iniciar();
+    try {
+      const r = fn();
+      if (r && typeof r.then === 'function') {
+        return r.then(
+          (v) => { fin(); return v; },
+          (e) => { fin(); throw e; }
+        );
+      }
+      fin();
+      return r;
+    } catch (e) {
+      fin();
+      throw e;
+    }
+  }
+};

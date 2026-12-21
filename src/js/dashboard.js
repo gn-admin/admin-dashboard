@@ -4747,8 +4747,15 @@ const Dashboard = {
     return true;
   },
 
+  _conIndicadorRecarga(fn) {
+    if (typeof IndicadorRecarga !== 'undefined' && IndicadorRecarga && typeof IndicadorRecarga.rastrear === 'function') {
+      return IndicadorRecarga.rastrear(fn);
+    }
+    return fn();
+  },
+
   _refrescarWebDashboardVisible(el) {
-    return this.renderWebDashboard(el, { silencioso: true });
+    return this._conIndicadorRecarga(() => this.renderWebDashboard(el, { silencioso: true }));
   },
 
   async toggleRealtimeConfig() {
@@ -4779,7 +4786,7 @@ const Dashboard = {
       this._snack(hab ? 'Tiempo real activado' : 'Tiempo real desactivado');
       const el = document.getElementById('page-web');
       if (el && el.classList.contains('active') && typeof this.renderWebDashboard === 'function') {
-        this.renderWebDashboard(el, { silencioso: true });
+        this._refrescarWebDashboardVisible(el);
       }
     } catch (e) {
       console.error('toggleRealtimeConfig:', e);
@@ -14831,7 +14838,13 @@ const Dashboard = {
     this._paintHome(el);
   },
 
+  // Recarga en segundo plano de la pantalla visible (poll o tiempo real).
+  // El aviso solo sale si tarda más de 1,5 s; ver `IndicadorRecarga`.
   async _refrescarListaVisible(cambios) {
+    return this._conIndicadorRecarga(() => this._refrescarListaVisibleBase(cambios));
+  },
+
+  async _refrescarListaVisibleBase(cambios) {
     const page = (typeof App !== 'undefined' && App.currentPage) || '';
     const vista = this._vistaRefresco(page);
     // Sin vista sincronizable no hay nada que refrescar; se da por atendido
@@ -23825,6 +23838,8 @@ const Dashboard = {
   _refrescarListaEventosEnSegundoPlano() {
     if (this._voluntarioEventosBg) return;
     this._voluntarioEventosBg = true;
+    let finIndicador = (typeof IndicadorRecarga !== 'undefined' && IndicadorRecarga && typeof IndicadorRecarga.iniciar === 'function') ? IndicadorRecarga.iniciar() : null;
+    const cerrarIndicador = () => { if (finIndicador) { finIndicador(); finIndicador = null; } };
     const soltar = () => { this._voluntarioEventosBg = false; };
     this._cargarVoluntarioEventos(true).then(() => {
       soltar();
@@ -23842,7 +23857,7 @@ const Dashboard = {
       const q = input ? String(input.value || '') : '';
       const grupos = typeof this._voluntariosGrupos === 'function' ? this._voluntariosGrupos() : {};
       const grupoDef = grupos[this._voluntariosGrupo || 'eventos'] || null;
-      Promise.resolve(this._renderVoluntarioEventos(page, grupoDef, { saltarRefresco: true }))
+      return Promise.resolve(this._renderVoluntarioEventos(page, grupoDef, { saltarRefresco: true }))
         .then(() => {
           const nuevoInput = page.querySelector('.search-box input');
           if (nuevoInput && q) {
@@ -23856,7 +23871,7 @@ const Dashboard = {
           if (typeof this.injectIcons === 'function') this.injectIcons();
         })
         .catch(() => {});
-    }).catch(soltar);
+    }).catch(soltar).then(cerrarIndicador, cerrarIndicador);
   },
 
   // Elimina una convocatoria interna. El modal explica las consecuencias;

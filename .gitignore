@@ -186,6 +186,8 @@ scripts/*
 !tests/fase5-plan-a.test.js
 # Cierre del Plan A: visor de auditoría y archivo de casos cerrados.
 !tests/plan-a-cierre.test.js
+# Indicador discreto de recarga en segundo plano (panel y gestor web).
+!tests/indicador-recarga.test.js
 # KPIs clicables en los hubs.
 !tests/kpis-hubs-clickables.test.js
 # Reglas y registro de que test se ejecuta segun el archivo cambiado.

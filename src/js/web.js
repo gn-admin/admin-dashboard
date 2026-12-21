@@ -1443,7 +1443,9 @@ const Web = {
     this._initCanal();
     el.innerHTML = this._html();
     if (typeof Dashboard !== 'undefined' && Dashboard.injectIcons) Dashboard.injectIcons();
-    await this.cargarEsencial();
+    // Con caché en pantalla la carga es una revalidación en segundo plano: si
+    // tarda más de 1,5 s se avisa con el indicador discreto.
+    await (cache ? this._conIndicadorRecarga(() => this.cargarEsencial()) : this.cargarEsencial());
     this._cargando = false;
     const soloWeb = this._soloAnimalesWeb();
     // Grupos y eventos se cargan siempre en la gestión completa: los grupos
@@ -1458,7 +1460,7 @@ const Web = {
         this._pendienteSecundario = false;
         this._errorSecundario = '';
       } else {
-        this.cargarSecundario().then((ok) => {
+        this._conIndicadorRecarga(() => this.cargarSecundario()).then((ok) => {
           if (ok) { this._cacheGuardar(); this._renderPantalla(); }
         }).catch(() => {});
       }
@@ -3455,16 +3457,28 @@ const Web = {
     return this.abrirAnimal(animalId);
   },
 
+  _conIndicadorRecarga(fn) {
+    if (typeof IndicadorRecarga !== 'undefined' && IndicadorRecarga && typeof IndicadorRecarga.rastrear === 'function') {
+      return IndicadorRecarga.rastrear(fn);
+    }
+    return fn();
+  },
+
   /** Recarga los datos conservando scroll, filtros y foco (sin esqueleto). */
   async recargar() {
-    const el = document.getElementById('page-web-publicaciones');
-    if (!el) return;
-    const lista = el.querySelector('#web-lista');
-    if (lista) lista.setAttribute('aria-busy', 'true');
-    await this.cargar();
-    this._renderPantalla();
-    this._cacheGuardar();
-    if (lista) lista.removeAttribute('aria-busy');
+    return this._conIndicadorRecarga(async () => {
+      const el = document.getElementById('page-web-publicaciones');
+      if (!el) return;
+      const lista = el.querySelector('#web-lista');
+      if (lista) lista.setAttribute('aria-busy', 'true');
+      try {
+        await this.cargar();
+        this._renderPantalla();
+        this._cacheGuardar();
+      } finally {
+        if (lista) lista.removeAttribute('aria-busy');
+      }
+    });
   },
 
   /**
@@ -3475,13 +3489,15 @@ const Web = {
    */
   async refrescarDesdeSync() {
     if (this._refrescoSyncBloqueado()) return false;
-    const seleccion = (this._seleccion || []).slice();
-    const tab = this.tab;
-    const ok = await this.cargar();
-    this.tab = tab;
-    this._seleccion = this._seleccionViva(seleccion);
-    if (!ok) return false;
-    return this._renderPantalla();
+    return this._conIndicadorRecarga(async () => {
+      const seleccion = (this._seleccion || []).slice();
+      const tab = this.tab;
+      const ok = await this.cargar();
+      this.tab = tab;
+      this._seleccion = this._seleccionViva(seleccion);
+      if (!ok) return false;
+      return this._renderPantalla();
+    });
   },
 
   /** Un editor abierto, el selector o una escritura en curso mandan sobre el poll. */
