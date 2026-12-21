@@ -61,6 +61,79 @@
     try { return JSON.stringify(detalle); } catch (e) { return String(detalle); }
   },
 
+  _auditoriaCampoLabel(campo) {
+    const mapa = {
+      nombre: 'Nombre', apellidos: 'Apellidos', email: 'Email', telefono: 'Teléfono', estado: 'Estado',
+      fecha: 'Fecha', importe: 'Importe', microchip: 'Microchip', raza: 'Raza', especie: 'Especie',
+      sexo: 'Sexo', notas: 'Notas', activo: 'Activo', rol: 'Rol', slug: 'Slug'
+    };
+    const k = String(campo || '');
+    return mapa[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+  },
+
+  _auditoriaValorHtml(valor) {
+    if (valor === null || valor === undefined || valor === '') return '<span class="aud-vacio">—</span>';
+    const bruto = typeof valor === 'boolean' ? (valor ? 'Sí' : 'No') : this._auditoriaDetalleTexto(valor);
+    const max = 90;
+    const visible = bruto.length > max ? bruto.slice(0, max).trimEnd() + '…' : bruto;
+    return `<span class="aud-valor" title="${this._esc(bruto)}">${this._esc(visible)}</span>`;
+  },
+
+  // Convierte el detalle JSON de la auditoría en filas legibles (campo: antes → después)
+  // sin perder el valor completo en el title. Si no es JSON, se escapa el texto.
+  _auditoriaDetalleHtml(detalle) {
+    const bruto = this._auditoriaDetalleTexto(detalle);
+    if (!bruto) return '<span class="aud-vacio">—</span>';
+    let obj = null;
+    if (detalle && typeof detalle === 'object') obj = detalle;
+    else if (typeof detalle === 'string') {
+      try {
+        const p = JSON.parse(detalle);
+        if (p && typeof p === 'object' && !Array.isArray(p)) obj = p;
+      } catch (e) {}
+    }
+    if (!obj) {
+      const max = 140;
+      const visible = bruto.length > max ? bruto.slice(0, max).trimEnd() + '…' : bruto;
+      return `<span class="aud-detalle-texto" title="${this._esc(bruto)}">${this._esc(visible)}</span>`;
+    }
+    const campos = obj.campos && typeof obj.campos === 'object' && !Array.isArray(obj.campos) ? obj.campos : null;
+    if (campos) {
+      const claves = Object.keys(campos).filter(k => campos[k] !== undefined);
+      if (!claves.length) return '<span class="aud-vacio">Sin cambios registrados</span>';
+      const filas = claves.map(k => {
+        const v = campos[k];
+        const etiqueta = this._esc(this._auditoriaCampoLabel(k));
+        if (v && typeof v === 'object' && ('antes' in v || 'despues' in v)) {
+          return `<span class="aud-cambio"><span class="aud-campo">${etiqueta}:</span>${this._auditoriaValorHtml(v.antes)}<span class="aud-flecha" aria-hidden="true">→</span>${this._auditoriaValorHtml(v.despues)}</span>`;
+        }
+        return `<span class="aud-cambio"><span class="aud-campo">${etiqueta}:</span>${this._auditoriaValorHtml(v)}</span>`;
+      });
+      const visibles = filas.slice(0, 3);
+      const resto = filas.slice(3);
+      const mas = resto.length
+        ? `<details class="aud-mas"><summary>+${resto.length} ${this._plural(resto.length, 'campo', 'campos')}</summary><div class="aud-mas-lista">${resto.join('')}</div></details>`
+        : '';
+      return `<div class="aud-detalle">${visibles.join('')}${mas}</div>`;
+    }
+    const pares = Object.keys(obj).filter(k => {
+      const v = obj[k];
+      return v !== undefined && v !== null && typeof v !== 'object';
+    });
+    if (pares.length) {
+      const visibles = pares.slice(0, 4);
+      const resto = pares.slice(4);
+      const filas = visibles.map(k => `<span class="aud-cambio"><span class="aud-campo">${this._esc(this._auditoriaCampoLabel(k))}:</span>${this._auditoriaValorHtml(obj[k])}</span>`);
+      const mas = resto.length
+        ? `<details class="aud-mas"><summary>+${resto.length} ${this._plural(resto.length, 'campo', 'campos')}</summary><div class="aud-mas-lista">${resto.map(k => `<span class="aud-cambio"><span class="aud-campo">${this._esc(this._auditoriaCampoLabel(k))}:</span>${this._auditoriaValorHtml(obj[k])}</span>`).join('')}</div></details>`
+        : '';
+      return `<div class="aud-detalle">${filas.join('')}${mas}</div>`;
+    }
+    const max = 140;
+    const visible = bruto.length > max ? bruto.slice(0, max).trimEnd() + '…' : bruto;
+    return `<span class="aud-detalle-texto" title="${this._esc(bruto)}">${this._esc(visible)}</span>`;
+  },
+
   _auditoriaListaHtml() {
     const items = Array.isArray(this._auditoriaItems) ? this._auditoriaItems : [];
     const acciones = this._auditoriaAcciones();
@@ -86,13 +159,12 @@
       const accion = String((it && it.accion) || '');
       const entidad = String((it && it.entidad) || '');
       const registro = String((it && it.registro_id) || '');
-      const detalle = this._auditoriaDetalleTexto(it && it.detalle);
       return `<tr>
         <td data-label="Fecha">${this._esc(fecha)}</td>
         <td data-label="Usuario">${this._esc(usuario)}</td>
         <td data-label="Acción"><span class="badge">${this._esc(accion || '—')}</span></td>
         <td data-label="Entidad">${this._esc(entidad || '—')}${registro ? `<span class="backups-meta"> · ${this._esc(registro)}</span>` : ''}</td>
-        <td data-label="Detalle">${this._esc(detalle || '—')}</td>
+        <td data-label="Detalle">${this._auditoriaDetalleHtml(it && it.detalle)}</td>
       </tr>`;
     }).join('');
     return filtroHtml + `<div class="card"><div class="card-body-flush">

@@ -50,6 +50,8 @@ var CropUtils = (typeof module !== 'undefined' && module.exports)
   : (typeof globalThis !== 'undefined' ? globalThis.CropUtils : null);
 
 const Web = {
+  _plural(n, singular, plural) { return Number(n) === 1 ? singular : plural; },
+
   _tipoEditorial(tipo) {
     const t = String(tipo || '').trim();
     return t === 'historia' ? 'recuerdo' : t;
@@ -1682,11 +1684,11 @@ const Web = {
       return `<button type="button" class="web-summary-pill ${extra || ''} ${activa ? 'is-active' : ''}" data-action="filtrarResumenWeb" data-arg0="${clave}" aria-pressed="${activa}">
         <span class="web-summary-n">${n}</span><span class="web-summary-label">${this._esc(texto)}</span></button>`;
     };
-    return `${pill('publicado', num(t.publicados), 'visibles', 'is-live')}
-          ${pill('borrador', num(t.borradores), 'borradores')}
-          ${privadas ? pill('privado', privadas, 'privadas') : ''}
-          ${pill('incompletas', num(pendientes), pendientes === 1 ? 'pendiente' : 'pendientes', pendientes ? 'is-warn' : '')}
-          ${retiradas ? pill('retirado', retiradas, 'retiradas') : ''}`;
+    return `${pill('publicado', num(t.publicados), this._plural(t.publicados, 'visible', 'visibles'), 'is-live')}
+          ${pill('borrador', num(t.borradores), this._plural(t.borradores, 'borrador', 'borradores'))}
+          ${privadas ? pill('privado', privadas, this._plural(privadas, 'privada', 'privadas')) : ''}
+          ${pill('incompletas', num(pendientes), this._plural(pendientes, 'pendiente', 'pendientes'), pendientes ? 'is-warn' : '')}
+          ${retiradas ? pill('retirado', retiradas, this._plural(retiradas, 'retirada', 'retiradas')) : ''}`;
   },
 
   /** Item de prueba/QA (títulos, slugs o ids tipo «ZZ TEST ...» o «E2E ...»). */
@@ -1971,8 +1973,8 @@ const Web = {
     const edad = this._haceCuanto(this.resumen && this.resumen.generado_en);
     partes.push(edad ? 'Actualizado ' + edad : 'Sin actualizar');
     const secundarios = [];
-    if (Number(t.privados)) secundarios.push(Number(t.privados) + ' privadas');
-    if (Number(t.ocultos)) secundarios.push(Number(t.ocultos) + ' ocultas');
+    if (Number(t.privados)) secundarios.push(Number(t.privados) + ' ' + this._plural(t.privados, 'privada', 'privadas'));
+    if (Number(t.ocultos)) secundarios.push(Number(t.ocultos) + ' ' + this._plural(t.ocultos, 'oculta', 'ocultas'));
     if (Number(t.sin_publicar)) secundarios.push(Number(t.sin_publicar) + ' sin configurar');
     if (Number(t.sin_seo)) secundarios.push(Number(t.sin_seo) + ' sin SEO');
     partes.push.apply(partes, secundarios);

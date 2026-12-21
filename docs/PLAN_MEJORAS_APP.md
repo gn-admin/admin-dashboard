@@ -111,7 +111,7 @@ Cada fase se puede entregar por separado. Orden recomendado: primero lo que prot
 
 # Parte II — Sincronización en tiempo real (solo después de la Parte I)
 
-> **Estado (2026-12-20):** Fases 1 y 2 desplegadas y verificadas en producción (backend v369, frontend v1024). Fases 3 y 4 implementadas y probadas en local (frontend `gn-encuestas-v1028`; `Salud.gs` y reglas `presence` pendientes de desplegar/publicar), con dos pendientes operativos: medir ejecuciones/día tras 7 días en producción y revisar la cola `RTDB_OUTBOX` tras esa semana. Fase 0 parcial: falta confirmar en producción el pico de conexiones simultáneas. Ver `docs/cambios/2026-12-20-realtime-fase1.md`, `docs/cambios/2026-12-20-realtime-fase2.md`, `docs/cambios/2026-12-20-realtime-fase3-4.md` y `docs/RTDB_OPERACION.md`.
+> **Estado (2026-12-21):** Fases 1–4 desplegadas y verificadas en producción (backend v369, frontend v1024 → v1028/v1029; caché actual `gn-encuestas-v1037`). Fases 3 y 4: poll 60/120 s con RTDB conectada, presencia por pestaña, monitorización con alerta por correo y apagado de emergencia; reglas `presence` en `docs/RTDB_REGLAS.json` y `realtime.habilitado: true` en producción. Pendientes operativos: subir `Salud.gs` e instalar el trigger diario `alertasRealtimeDiaria`, medir ejecuciones/día tras 7 días en producción y revisar la cola `RTDB_OUTBOX` tras esa semana. Fase 0 parcial: falta confirmar en producción el pico de conexiones simultáneas. Ver `docs/cambios/2026-12-20-realtime-fase1.md`, `docs/cambios/2026-12-20-realtime-fase2.md`, `docs/cambios/2026-12-20-realtime-fase3-4.md` y `docs/RTDB_OPERACION.md`.
 
 ## 5. Hallazgos de la revisión (2026-12-20)
 

@@ -119,7 +119,8 @@
     "src/css/styles.css": {
       "tests": [
         "diseno.test.js",
-        "mejoras-panel-rendimiento.test.js"
+        "mejoras-panel-rendimiento.test.js",
+        "mejoras-ui-ux-diciembre.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -238,12 +239,14 @@
     },
     "src/js/dashboard-blacklist.js": {
       "tests": [
-        "sync-vistas.test.js"
+        "sync-vistas.test.js",
+        "mejoras-ui-ux-diciembre.test.js"
       ]
     },
     "src/js/dashboard-finanzas.js": {
       "tests": [
-        "sync-vistas.test.js"
+        "sync-vistas.test.js",
+        "mejoras-ui-ux-diciembre.test.js"
       ]
     },
     "src/js/dashboard-papelera.js": {
@@ -278,7 +281,8 @@
         "realtime-fase2.test.js",
         "realtime-fase3.test.js",
         "indicador-recarga.test.js",
-        "mejoras-panel-rendimiento.test.js"
+        "mejoras-panel-rendimiento.test.js",
+        "mejoras-ui-ux-diciembre.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -391,7 +395,8 @@
         "web-media-cards.test.js",
         "web-seo-descripcion.test.js",
         "indicador-recarga.test.js",
-        "mejoras-panel-rendimiento.test.js"
+        "mejoras-panel-rendimiento.test.js",
+        "mejoras-ui-ux-diciembre.test.js"
       ]
     },
     "src/manifest.webmanifest": {
@@ -421,7 +426,8 @@
     },
     "src/js/dashboard-auditoria.js": {
       "tests": [
-        "plan-a-cierre.test.js"
+        "plan-a-cierre.test.js",
+        "mejoras-ui-ux-diciembre.test.js"
       ]
     },
     "tests/fase5-plan-a.test.js": {
@@ -472,6 +478,14 @@
     ".gitignore": {
       "tests": [],
       "nota": "No necesita tests."
+    },
+    "AGENTS.md": {
+      "tests": [],
+      "nota": "Documentación: no necesita tests."
+    },
+    "README.md": {
+      "tests": [],
+      "nota": "Documentación: no necesita tests."
     },
     "memory.md": {
       "tests": [],

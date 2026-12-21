@@ -24,6 +24,8 @@ No se ejecuta `npm test` completo en cada push. Un push solo ejecuta los tests q
 
 ## Registro de cambios ya comprobados
 
+- **2026-12-21 · Pulido UI/UX: contadores en singular/plural, detalle legible en auditoría, contraste y acción discreta en Donaciones.** Test nuevo `mejoras-ui-ux-diciembre.test.js` (10 pruebas); 9 tests de caché a `gn-encuestas-v1037`. `tests-de-cambios --estricto`: **336/336**; `auditar:local`: 138 vistas, 6 roles, 0 avisos. Nota en `docs/cambios/2026-12-21-ui-ux-pulido.md`.
+
 - **2026-12-20 · KPIs clicables en los hubs (Acogidas, Adopciones, Apadrinamientos) y limpieza de estilos de tarjetas.** Test nuevo `kpis-hubs-clickables.test.js` (3 pruebas). Actualizados los 7 tests de caché a `gn-encuestas-v1007`. Nota en `docs/cambios/2026-12-20-kpis-clickables-hubs.md`.
 
 - **2026-12-20 · Fase 5 del Plan A (usuarios/roles UI, hash de fotos, etiquetas Groq, cola offline y dry-run de backup).** Tests: `fase5-plan-a.test.js` (51 pruebas: interfaz, backend local con `vm`, stubs y fixtures, despacho real de los endpoints de usuarios con admin/no admin, 500 explicado si falta Acceso.gs, 404 con backend antiguo, sin datos reales ni llamadas externas); tests de caché actualizados a `gn-encuestas-v1005` (`backups-panel`, `milanuncios-ui`, `papelera`, `push-panel`, `recordatorios-pagina`). Dirigidos: **94/94**; `npm test`: **536/536** (0 omitidas con backend local); `tests-de-cambios --estricto`: **231/231**. Backend v360 en despliegue nuevo (activo v357) y pantallas sin probar en navegador.

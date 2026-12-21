@@ -14,6 +14,9 @@ async renderBlacklist(el) {
     this._sinPermisoPage(el); this.injectIcons(); return;
   }
   await this._loadList('blacklist', () => API.getBlacklist());
+  const totalPersonas = (this.blacklist || []).length;
+  const manuales = (this.blacklist || []).filter(b => b && b.origen === 'manual').length;
+  const textoPersonas = this._plural(totalPersonas, 'persona', 'personas');
   el.innerHTML = `
     <div class="page-list-container">
       ${this._screenHead({
@@ -21,11 +24,11 @@ async renderBlacklist(el) {
         title: 'Lista negra',
         sub: 'Personas que no deben recibir animales. Se comprueba al revisar solicitudes.',
         pills: [
-          this._screenPill((this.blacklist || []).length, 'registros'),
-          this._screenPill((this.blacklist || []).filter(b => b && b.origen === 'manual').length, 'manuales')
+          this._screenPill(totalPersonas, this._plural(totalPersonas, 'registro', 'registros')),
+          this._screenPill(manuales, this._plural(manuales, 'manual', 'manuales'))
         ]
       })}
-      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${(this.blacklist || []).length} personas</span><div class="search-box bl-search"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar en lista negra" placeholder="Buscar..." data-input="onBlacklistSearchInput"></div><button type="button" class="btn btn-primary btn-sm" data-action="showAddBlacklist">${Icons.plus} Anadir</button></div>
+      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${totalPersonas} ${textoPersonas}</span><div class="search-box bl-search"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar en lista negra" placeholder="Buscar..." data-input="onBlacklistSearchInput"></div><button type="button" class="btn btn-primary btn-sm" data-action="showAddBlacklist">${Icons.plus} Añadir</button></div>
       <div id="blacklist-list-container">${this._renderBlacklistCards()}</div><div id="blacklist-form-container"></div>
     </div>`;
   this._animaListado(document.getElementById('blacklist-list-container'));
@@ -79,7 +82,7 @@ _blacklistMotivos() {
 
 _blacklistFormHTML(data, id) {
   const isEdit = id !== undefined;
-  return `<div class="form-card" style="margin-top:16px"><h3>${isEdit?'Editar':'Anadir a lista negra'}</h3><form data-submit="saveBlacklistItem" data-sarg0="${isEdit ? this._esc(String(id)) : ''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}><div class="form-row"><div class="form-group"><label for="bl-nombre">Nombre *</label><input type="text" id="bl-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="bl-apellidos">Apellidos *</label><input type="text" id="bl-apellidos" value="${this._esc(data?.apellidos||'')}" required></div></div><div class="form-row"><div class="form-group"><label for="bl-email">Email</label><input type="email" id="bl-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="bl-telefono">Telefono</label><input type="text" id="bl-telefono" value="${this._esc(data?.telefono||'')}"></div></div><div class="form-group"><label for="bl-motivo">Motivo *</label><select id="bl-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option ${data?.motivo===m?'selected':''}>${m}</option>`).join('')}</select></div><div class="form-group"><label for="bl-notas">Notas</label><textarea id="bl-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div><div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="clearBlacklistForm">Cancelar</button><button type="submit" class="btn btn-danger">${isEdit?'Actualizar':'Anadir'}</button></div></form></div>`;
+  return `<div class="form-card" style="margin-top:16px"><h3>${isEdit?'Editar':'Añadir a lista negra'}</h3><form data-submit="saveBlacklistItem" data-sarg0="${isEdit ? this._esc(String(id)) : ''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}><div class="form-row"><div class="form-group"><label for="bl-nombre">Nombre *</label><input type="text" id="bl-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="bl-apellidos">Apellidos *</label><input type="text" id="bl-apellidos" value="${this._esc(data?.apellidos||'')}" required></div></div><div class="form-row"><div class="form-group"><label for="bl-email">Email</label><input type="email" id="bl-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="bl-telefono">Telefono</label><input type="text" id="bl-telefono" value="${this._esc(data?.telefono||'')}"></div></div><div class="form-group"><label for="bl-motivo">Motivo *</label><select id="bl-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option ${data?.motivo===m?'selected':''}>${m}</option>`).join('')}</select></div><div class="form-group"><label for="bl-notas">Notas</label><textarea id="bl-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div><div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="clearBlacklistForm">Cancelar</button><button type="submit" class="btn btn-danger">${isEdit?'Actualizar':'Anadir'}</button></div></form></div>`;
 },
 
 // Boton de la ficha de una solicitud. La lista negra solo la escribe un admin
@@ -166,7 +169,7 @@ bulkListaNegra(btn, surveyId) {
   if (!this._esAdminRol()) { this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning'); return; }
   const ids = typeof this._idsSeleccionados === 'function' ? this._idsSeleccionados(surveyId) : [];
   if (!ids.length) { this.showSnackbar('Selecciona al menos una solicitud', 'warning'); return; }
-  const titulo = 'Anadir a lista negra · ' + ids.length + (ids.length === 1 ? ' solicitud' : ' solicitudes');
+  const titulo = 'Añadir a lista negra · ' + ids.length + (ids.length === 1 ? ' solicitud' : ' solicitudes');
   this.showFormModal(titulo, this._bulkBlacklistFormHTML(surveyId, ids));
 },
 

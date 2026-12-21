@@ -1,7 +1,8 @@
-# Prueba manual — Usuarios y roles (despliegue v361)
+# Prueba manual — Usuarios y roles (despliegue v361 → v369)
 
 Prueba de la pantalla **Herramientas → Usuarios y roles** contra el despliegue
-**v361** del backend (`AKfycbyew_…/exec`). Cubre: alta, cambio de rol, revocar
+**v361** (prueba original) y, desde el 2026-12-21, contra el despliegue activo
+**v369** (mismos endpoints; ver «Estado de esta ejecución» al final). Cubre: alta, cambio de rol, revocar
 acceso y quitar cambio, con el resultado que se espera en cada paso.
 
 La prueba se apoya en la **lista base de usuarios** definida en
@@ -41,15 +42,15 @@ al abrir la pantalla por primera vez, ordenado por email:
 
 ## 1. Antes de empezar
 
-- **Backend:** v368 (2026-12-20). Comprobado: `GET ?endpoint=health` → `200`
+- **Backend:** v369 (2026-12-21; v368 en la prueba del 2026-12-20). Comprobado: `GET ?endpoint=health` → `200`
   `{"status":"success","ok":true,"service":"gn-encuestas"}`.
 - **Frontend:** el front apunta al despliegue activo (`API_URL` en `.env` y
   `apiUrl` en `src/js/config.js`). Arranca con `npm run dev` y abre
-  `http://localhost:8080` (usa el backend de producción v368 sin publicar nada).
-- **Panel publicado (actualizado 2026-12-20):** `https://gn-admin.github.io/admin-dashboard/`
-  sirve el frontend nuevo (`CACHE_NAME` `gn-encuestas-v1016`) y su `apiUrl`
-  apunta al despliegue activo, que está en **v368**. Se puede probar contra el
-  panel publicado.
+  `http://localhost:8080` (usa el backend de producción v369 sin publicar nada).
+- **Panel publicado (actualizado 2026-12-21):** `https://gn-admin.github.io/admin-dashboard/`
+  sirve el frontend actual (`CACHE_NAME` `gn-encuestas-v1037`) y su `apiUrl`
+  apunta al despliegue activo, que está en **v369** (canal de publicaciones
+  en v373). Se puede probar contra el panel publicado.
 - **Sesión admin real:** una cuenta con rol `admin` (p. ej.
   `gn.test.admin@example.test`). Hoy no hay credenciales en `.env`
   (`GN_TUT_EMAIL_ADMIN` / `GN_TUT_PASS` no están definidas), así que esta
@@ -57,7 +58,7 @@ al abrir la pantalla por primera vez, ordenado por email:
 - **No hacer en producción:** dejar el sistema sin ningún admin activo (revocar
   o cambiar de rol a los 3 admins) ni modificar las cuentas reales del equipo.
 
-## 1 bis. Roles configurables (backend v368)
+## 1 bis. Roles configurables (backend v368 → v369)
 
 1. Abrir **Usuarios y roles**: debajo de la lista de usuarios debe aparecer la
    tabla **Roles y permisos** con los 5 roles base. Administración aparece como
@@ -246,7 +247,7 @@ queda restaurado.
   sistema quedaría sin ningún administrador activo»), sale snackbar rojo con el
   mensaje del servidor y el formulario sigue abierto.
 
-## 3. Comprobación por API (opcional, contra v361)
+## 3. Comprobación por API (opcional, contra v361 → v369)
 
 Con un token real de admin (no pegar el token en logs compartidos):
 
@@ -287,8 +288,9 @@ Resultados esperados de error:
   hechos desde el panel y deja la lista base de `Acceso.gs`. No lo hagas si hay
   cambios reales que quieras conservar.
 
-## 5. Estado de esta ejecución (actualizado 2026-12-20)
+## 5. Estado de esta ejecución (actualizado 2026-12-21)
 
+- **Actualización 2026-12-21:** backend activo **v369** (13 módulos) y panel publicado con `CACHE_NAME` **gn-encuestas-v1037**; `health` OK. La prueba manual con sesión admin real sigue **pendiente** (faltan `GN_TUT_EMAIL_ADMIN` y `GN_TUT_PASS` en `.env`). El resto de esta sección es la ejecución del 2026-12-20.
 - Backend v368 activo y nuevo: `health` OK. Con rol `tesoreria` de prueba,
   `usuarios-roles` y `auditoria` responden 403; `backup-probar-restauracion`
   está desactivado (404, comentado el 2026-12-20) y responde

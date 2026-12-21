@@ -190,6 +190,8 @@ scripts/*
 !tests/indicador-recarga.test.js
 # Mejoras de UI/UX y rendimiento del panel y del gestor web.
 !tests/mejoras-panel-rendimiento.test.js
+# Pulido UI/UX: contadores, auditoría legible, contraste y acciones de tabla.
+!tests/mejoras-ui-ux-diciembre.test.js
 # KPIs clicables en los hubs.
 !tests/kpis-hubs-clickables.test.js
 # Reglas y registro de que test se ejecuta segun el archivo cambiado.

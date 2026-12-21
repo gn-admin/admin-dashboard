@@ -17,6 +17,9 @@ const IRUN_WEB_URL = 'https://www.irun.org/es/policia-local-y-convivencia/protec
 const MILANUNCIOS_WEB_URL = 'https://www.milanuncios.com/tiendas-profesionales/grupo-nebak-128461';
 
 const Dashboard = {
+  // "1 solicitud" / "2 solicitudes": los contadores del panel no deben mezclar singular y plural.
+  _plural(n, singular, plural) { return Number(n) === 1 ? singular : plural; },
+
   async _asegurarModsPdf() {
     if (typeof App === 'undefined' || typeof App._cargarScript !== 'function') return;
     await Promise.all([
@@ -4553,7 +4556,7 @@ const Dashboard = {
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.heart}</span><span class="dash-delta flat">en casa</span></span>
           <span class="dash-kpi-value">${this._dashVal(listoAnimales, enAcogida)}</span>
           <span class="dash-kpi-label">Animales en acogida</span>
-          <span class="dash-kpi-foot">${showAcogidas ? `${this._dashVal(listoFamilias, familiasLibres)} familias libres` : 'Seguimiento'}</span>
+          <span class="dash-kpi-foot">${showAcogidas ? `${this._dashVal(listoFamilias, familiasLibres)} ${this._plural(familiasLibres, 'familia libre', 'familias libres')}` : 'Seguimiento'}</span>
         </button>`);
     }
     if (showAdopciones) {
@@ -5337,7 +5340,7 @@ const Dashboard = {
       ${hayCruce ? kpi('En el gestor y fuera de la web', fueraWeb.length, 'Disponibles que ya no están en la web', '') : ''}
     </div>`;
     const meta = `<div class="irun-page-meta">
-      <p class="irun-note"><strong>Informe del ${this._esc(fecha)}</strong> · Web municipal: ${this._esc(String(total))} animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' disponibles del Ayuntamiento' : ''}</p>
+      <p class="irun-note"><strong>Informe del ${this._esc(fecha)}</strong> · Web municipal: ${this._esc(String(total))} ${this._plural(total, 'animal', 'animales')}${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' disponibles del Ayuntamiento' : ''}</p>
     </div>`;
     const paneles = hayCruce ? `<div class="irun-panels">
       ${panel('Referencias a revisar', avisos.length, this._irunAvisosHtml(avisos), avisos.length ? 'warn' : '', { wide: true, sub: 'Fichas del gestor sin referencia o con varias referencias. Solo requieren revisión manual.' })}
@@ -6577,7 +6580,7 @@ const Dashboard = {
       ],
       kpis: [
         this._homeKpi('encuestas', Icons.clipboard, 'green', pendientes, 'Solicitudes pendientes', !encuestasCargando ? `${enProceso} en proceso` : '—', !encuestasCargando),
-        this._homeKpi('acogidas-activas', Icons.home, 'blue', enAcogida.length, 'Animales en acogida', `${this._dashVal(listoFamilias, familiasLibres)} familias libres`, listoAnimales),
+        this._homeKpi('acogidas-activas', Icons.home, 'blue', enAcogida.length, 'Animales en acogida', `${this._dashVal(listoFamilias, familiasLibres)} ${this._plural(familiasLibres, 'familia libre', 'familias libres')}`, listoAnimales),
         this._homeKpi('adopciones', Icons.checkCircle, 'green', adopMes.cur, 'Adopciones este mes', listoAdopciones ? `${adopMes.prev} el mes pasado` : '—', listoAdopciones)
       ],
       panels: [
@@ -6650,7 +6653,7 @@ const Dashboard = {
         this._homeKpi('adopciones', Icons.checkCircle, 'blue', adopcionesAbiertas, 'Adopciones abiertas', 'Casos en curso', listoAdopciones),
         // Misma fuente que el embudo: casos cerrados como finalizada.
         this._homeKpi('adopciones', Icons.checkCircle, 'green', this._adopcionesFinalizadas().length, 'Adoptados', 'Casos cerrados', listoAdopciones),
-        this._homeKpi('acogidas-activas', Icons.home, 'green', acogidasActivas, 'Acogidas activas', `${this._dashVal(listoAnimales, enAcogida.length)} animales en acogida`, listoAcogidas)
+        this._homeKpi('acogidas-activas', Icons.home, 'green', acogidasActivas, 'Acogidas activas', `${this._dashVal(listoAnimales, enAcogida.length)} ${this._plural(enAcogida.length, 'animal en acogida', 'animales en acogida')}`, listoAcogidas)
       ],
       panels: [
         this._homePanel({ title: 'Mis alertas', sub: 'Resumen de lo que requiere revisión', body: alertasHtml, wide: true }),
@@ -7975,7 +7978,7 @@ const Dashboard = {
         <span class="survey-load-main">
           <span class="survey-load-title">${this._esc(s.short)}</span>
           <span class="survey-load-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
-          <span class="survey-load-meta">${s.pendientes.length} pendientes · ${viejas} con +7 días</span>
+          <span class="survey-load-meta">${s.pendientes.length} ${this._plural(s.pendientes.length, 'pendiente', 'pendientes')} · ${viejas} con +7 días</span>
         </span>
         <span class="survey-load-count">${s.activas.length}<small>activas</small></span>
       </a>`;
@@ -8020,7 +8023,7 @@ const Dashboard = {
           <span class="dash-kpi-top"><span class="dash-kpi-icon orange">${Icons.clock}</span><span class="dash-delta ${totalPend ? 'down' : 'up'}">${totalPend ? 'por revisar' : 'al día'}</span></span>
           <span class="dash-kpi-value">${totalPend}</span>
           <span class="dash-kpi-label">Pendientes</span>
-          <span class="dash-kpi-foot">${stats.filter(s => s.pendientes.length).length} encuestas con cola</span>
+          <span class="dash-kpi-foot">${stats.filter(s => s.pendientes.length).length} ${this._plural(stats.filter(s => s.pendientes.length).length, 'encuesta con cola', 'encuestas con cola')}</span>
         </div>
         <div class="dash-kpi dash-kpi--static">
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.activity}</span><span class="dash-delta flat">en revisión</span></span>
@@ -8235,7 +8238,7 @@ const Dashboard = {
           ]
         })}
         <div class="filters-bar screen-toolbar"><div class="search-box"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar nombre o email" placeholder="Buscar nombre o email..." data-input="onEncuestaSearchInput" data-survey="${surveyId}"></div><div class="filter-row"><select aria-label="Filtrar por estado" data-change="onEncuestaFilterChange" data-cpass="el" data-survey="${surveyId}"><option value="">Todos</option><option value="pendiente">Pendientes</option><option value="en_proceso">En proceso</option><option value="aprobada">Aprobadas</option></select></div></div>
-        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} solicitudes</span><div class="list-header-actions">${this.puedeEditar('encuestas') ? `<button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button>` : ''}<button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar solicitudes a Excel" data-action="exportEncuestasExcel" data-arg0="${surveyId}">${Icons.download}</button><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar PDF</button></div></div>
+        <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${responses.length} ${this._plural(responses.length, 'solicitud', 'solicitudes')}</span><div class="list-header-actions">${this.puedeEditar('encuestas') ? `<button type="button" class="btn btn-sm btn-outline-green seleccion-toggle${this._modoSeleccionActivo(surveyId) ? ' is-active' : ''}" data-action="toggleModoSeleccion" data-pass="el" data-arg0="${surveyId}" aria-pressed="${this._modoSeleccionActivo(surveyId) ? 'true' : 'false'}">${Icons.check} ${this._modoSeleccionActivo(surveyId) ? 'Cancelar' : 'Cambiar estado'}</button>` : ''}<button type="button" class="btn-icon" title="Exportar a Excel" aria-label="Exportar solicitudes a Excel" data-action="exportEncuestasExcel" data-arg0="${surveyId}">${Icons.download}</button><button type="button" class="btn btn-primary btn-sm" data-action="exportSurvey" data-arg0="${surveyId}">${Icons.download} Exportar PDF</button></div></div>
         ${this._bulkBarHtml(surveyId)}
         <div class="response-list${this._modoSeleccionActivo(surveyId) ? ' is-selecting' : ''}" id="response-list-${surveyId}">${this._renderResponseList(responses,surveyId)}</div>
       </div>
@@ -8397,7 +8400,8 @@ const Dashboard = {
 
   _textoCuentaHistoricos(n) {
     const total = (this._historicos || []).length;
-    return n === total ? total + ' históricos' : n + ' de ' + total + ' históricos';
+    const sufijo = total === 1 ? ' histórico' : ' históricos';
+    return n === total ? total + sufijo : n + ' de ' + total + sufijo;
   },
 
   _historicosBulkHtml() {
@@ -12306,7 +12310,7 @@ const Dashboard = {
       orden: ['id', 'encuesta', 'estado', 'fecha_creacion', 'nombre', 'apellidos', 'email', 'notas'],
       etiquetas: this._etiquetasExcel()
     });
-    this._descargarExcel('historicos_encuestas', [hoja], 'Excel descargado (' + rows.length + ' registros)');
+    this._descargarExcel('historicos_encuestas', [hoja], 'Excel descargado (' + rows.length + (rows.length === 1 ? ' registro)' : ' registros)'));
   },
 
   exportAdopcionesCompletoExcel() {
@@ -12618,7 +12622,7 @@ const Dashboard = {
     const nombre = g.nombre || ms[0].grupo || '';
     const fotoActual = this._grupoFoto(gid) || '';
     this.showFormModal('Editar grupo', `<form data-submit="saveGrupo" data-sarg0="${gid}">
-      <div class="form-row"><div class="form-group"><label for="gr-nombre">Nombre del grupo *</label><input type="text" id="gr-nombre" value="${this._esc(nombre)}" required><p style="font-size:var(--text-xs);color:var(--gray-500)">Cambiarlo renombra los ${ms.length} animales del grupo.</p></div><div class="form-group"><label for="gr-foto">Foto del grupo (opcional)</label><input type="file" id="gr-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="gr-foto-preview"><div id="gr-foto-preview">${fotoActual ? `<img src="${this._esc(fotoActual)}" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary)">` : ''}</div></div></div>
+      <div class="form-row"><div class="form-group"><label for="gr-nombre">Nombre del grupo *</label><input type="text" id="gr-nombre" value="${this._esc(nombre)}" required><p style="font-size:var(--text-xs);color:var(--gray-500)">Cambiarlo renombra ${this._plural(ms.length, 'el animal', 'los ' + ms.length + ' animales')} del grupo.</p></div><div class="form-group"><label for="gr-foto">Foto del grupo (opcional)</label><input type="file" id="gr-foto" accept="image/*" data-change="_previewFoto" data-cpass="el" data-carg0="gr-foto-preview"><div id="gr-foto-preview">${fotoActual ? `<img src="${this._esc(fotoActual)}" style="max-width:140px;max-height:140px;border-radius:8px;border:2px solid var(--primary)">` : ''}</div></div></div>
       <div class="form-group"><label for="gr-descripcion">Descripcion</label><textarea id="gr-descripcion" rows="2" placeholder="De donde viene la camada, caracteristicas...">${this._esc(g.descripcion || '')}</textarea></div>
       <div class="form-group"><label for="gr-notas">Notas</label><textarea id="gr-notas" rows="3" placeholder="Seguimiento, tratamientos, acuerdos...">${this._esc(g.notas || '')}</textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>

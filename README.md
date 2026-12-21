@@ -66,7 +66,11 @@ El workflow ejecuta `npm test` y `npm run prerender` antes de publicar: si algun
 
 ## Documentación operativa
 
-- [`PUSH_SETUP.md`](PUSH_SETUP.md) — notificaciones push (FCM), recordatorios diarios y avisos de encuestas nuevas.
+- [`docs/ESTADO_GENERAL.md`](docs/ESTADO_GENERAL.md) — estado general y plan vivo (versión de caché, backend y pendientes).
+- [`docs/PLAN_MEJORAS_APP.md`](docs/PLAN_MEJORAS_APP.md) — plan único de mejoras (calidad, seguridad, rendimiento, UX y tiempo real).
+- [`docs/RTDB_OPERACION.md`](docs/RTDB_OPERACION.md) — operación de Firebase Realtime Database y apagado de emergencia.
+- `docs/cambios/` — nota de cada cambio comprobado.
+- [`tests/REGLAS_TESTS.md`](tests/REGLAS_TESTS.md) — cuándo hace falta test y cuál se ejecuta en cada push.
 - Despliegue y rollback del backend local: ver `.internal-docs/DEPLOY_GS.md` (interno, no versionado).
-- [`PENDIENTES.md`](PENDIENTES.md) — trabajo pendiente y estado operativo.
+- Trabajo pendiente y estado operativo: `.internal-docs/PENDIENTES.md` (interno, no versionado).
 - [`memory.md`](memory.md) — registro de entregas verificadas.

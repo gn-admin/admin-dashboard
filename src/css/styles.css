@@ -8701,7 +8701,7 @@ html[data-theme="dark"] .dash-delta.down { color: #fca5a5; }
 
 .dash-action-sub {
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -21782,3 +21782,23 @@ diseño hasta que entran en pantalla. */
 .check-inline { display: flex; align-items: center; gap: 6px; }
 .nowrap { white-space: nowrap; }
 .backups-reintentar { margin-top: 12px; }
+
+/* Auditoría: detalle legible (campo: antes → después) en vez de JSON crudo. */
+.aud-detalle { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 560px; }
+.aud-cambio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; line-height: 1.4; }
+.aud-campo { flex: none; font-weight: 600; color: var(--text-muted); }
+.aud-valor { min-width: 0; overflow-wrap: anywhere; color: var(--text-color); }
+.aud-vacio { color: var(--text-muted); }
+.aud-flecha { flex: none; color: var(--text-muted); }
+.aud-detalle-texto { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--text-color); line-height: 1.4; }
+.aud-mas { margin-top: 2px; }
+.aud-mas > summary { display: inline-flex; align-items: center; min-height: 28px; cursor: pointer; color: var(--text-color); font-size: var(--text-xs); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.aud-mas-lista { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+@media (max-width: 640px) {
+  .aud-detalle { max-width: none; }
+  .aud-mas > summary { min-height: 40px; }
+}
+
+/* Acción de fila discreta: el borrado pide confirmación y solo se tiñe de rojo al pasar por encima. */
+.btn-row-action { background: transparent; border-color: transparent; color: var(--text-muted); box-shadow: none; }
+.btn-row-action:hover:not(:disabled) { background: var(--danger-light); border-color: var(--danger-hover); color: var(--danger-text); }
