@@ -657,80 +657,76 @@ const Dashboard = {
       reportes: 'Cargando reportes',
       'otras-funciones': 'Cargando otras funciones'
     }[page] || 'Cargando contenido';
-    if (page === 'web') {
+    const linea = (clase, ancho) => `<div class="skeleton-line${clase ? ' ' + clase : ''}"${ancho ? ` style="width:${ancho}"` : ''}></div>`;
+    const chip = (clase) => `<span class="skeleton-chip${clase ? ' ' + clase : ''}"></span>`;
+    const cabecera = (conBoton) => `<div class="skeleton-head">
+      <div class="skeleton-head-row">
+        <div class="skeleton-head-copy">${linea('skeleton-line--title')}${linea('skeleton-line--sub')}</div>
+        ${conBoton ? chip('skeleton-chip--btn') : ''}
+      </div>
+    </div>`;
+    const filaTabla = (conMiniatura) => `<div class="skeleton-table-row">
+      <span class="${conMiniatura ? 'skeleton-thumb' : 'skeleton-avatar'}"></span>
+      <div class="skeleton-lines">${linea()}${linea('skeleton-line--short')}</div>
+      <span class="skeleton-pill"></span>
+      ${conMiniatura ? '' : '<span class="skeleton-action"></span>'}
+    </div>`;
+    const tabla = (filas, conMiniatura) => `<div class="card skeleton-table-card">
+      <div class="skeleton-table-row skeleton-table-head">${linea()}</div>
+      ${Array.from({ length: filas }, () => filaTabla(conMiniatura)).join('')}
+    </div>`;
+    const panel = (conGrafico) => `<div class="skeleton-card">
+      ${linea('skeleton-line--title', '42%')}
+      ${conGrafico
+        ? `<div class="dash-skel-chart">${[42, 68, 54, 86, 61, 76, 49].map(h => `<span class="dash-skel-bar" style="height:${h}%"></span>`).join('')}</div>`
+        : `<div class="skeleton-panel-body">${linea()}${linea('skeleton-line--medium')}${linea('skeleton-line--short')}</div>`}
+    </div>`;
+    const kpis = (n) => `<div class="skeleton-kpis">${Array.from({ length: n || 4 }, () => `<div class="skeleton-card skeleton-kpi">${linea('skeleton-line--short')}${linea('skeleton-line--medium')}</div>`).join('')}</div>`;
+    if (page === 'web' || page === 'web-publicaciones') {
+      const esPublicaciones = page === 'web-publicaciones';
       return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
-        <div>
-          <div class="skeleton-line skeleton-line--title"></div>
-          <div class="skeleton-line skeleton-line--sub"></div>
-        </div>
-        <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin:16px 0 12px;gap:12px">
-          ${Array.from({ length: 4 }, () => `<div class="skeleton-card" style="min-height:104px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line skeleton-line--short"></div></div>`).join('')}
-        </div>
-        <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-          <div class="skeleton-card" style="min-height:180px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div>
-          <div class="skeleton-card" style="min-height:180px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div>
+        <div aria-hidden="true">${cabecera(true)}
+          <div class="skeleton-tabs">${Array.from({ length: esPublicaciones ? 4 : 5 }, () => chip()).join('')}</div>
+          <div class="skeleton-toolbar">${chip()}${chip('skeleton-chip--wide')}</div>
+          ${esPublicaciones ? tabla(5, true) : `${kpis(4)}<div class="skeleton-panels">${panel(false)}${panel(true)}</div>`}
         </div>
       </div>`;
     }
     if (page === 'web-consultas') {
       return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
-        <div>
-          <div class="skeleton-line skeleton-line--title"></div>
-          <div class="skeleton-line skeleton-line--sub"></div>
-        </div>
-        <div class="skeleton-grid" style="grid-template-columns:1fr;gap:12px;margin-top:16px">
-          ${Array.from({ length: 3 }, () => `<div class="skeleton-card" style="min-height:132px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line"></div></div>`).join('')}
-        </div>
-      </div>`;
-    }
-    if (page === 'web-publicaciones') {
-      return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
-        <div>
-          <div class="skeleton-line skeleton-line--title"></div>
-          <div class="skeleton-line skeleton-line--sub"></div>
-        </div>
-        <div class="skeleton-toolbar" style="margin:12px 0 4px"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip skeleton-chip--wide"></span></div>
-        <div class="skeleton-toolbar" style="margin:8px 0 16px"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip"></span></div>
-        <div class="skeleton-grid">${Array.from({ length: 3 }, () => `<div class="skeleton-card"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div></div>`).join('')}</div>
+        <div aria-hidden="true">${cabecera(false)}${tabla(3, false)}</div>
       </div>`;
     }
     if (page === 'dashboard') {
       return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
-        <div>
-          <div class="skeleton-line skeleton-line--title"></div>
-          <div class="skeleton-line skeleton-line--sub"></div>
-          <div class="skeleton-toolbar" style="margin:12px 0 4px"><span class="skeleton-chip"></span><span class="skeleton-chip"></span></div>
+        <div aria-hidden="true">${cabecera(true)}
+          <div class="skeleton-toolbar">${chip()}${chip()}</div>
         </div>
-        <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin:16px 0;gap:12px">
-          ${Array.from({ length: 4 }, () => `<div class="skeleton-card" style="min-height:92px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div></div>`).join('')}
-        </div>
-        <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-          <div class="skeleton-card" style="min-height:220px"><div class="skeleton-line skeleton-line--title" style="width:40%"></div><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--medium"></div><div class="skeleton-line"></div></div>
-          <div class="skeleton-card" style="min-height:220px"><div class="skeleton-line skeleton-line--title" style="width:50%"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line"></div></div>
-        </div>
+        <div aria-hidden="true">${kpis(4)}<div class="skeleton-panels">${panel(true)}${panel(false)}</div></div>
       </div>`;
     }
     // Las pantallas con tabla (animales, socios, almacén, etc.) pintan un
     // esqueleto de filas para que no haya salto de diseño al cargar.
-    const filas = 6;
     return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
-      <div class="skeleton-line skeleton-line--title"></div>
-      <div class="skeleton-line skeleton-line--sub"></div>
-      <div class="skeleton-toolbar"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip skeleton-chip--wide"></span></div>
-      <div class="card" style="margin-top:12px"><div class="card-body-flush">
-        ${Array.from({ length: filas }, () => '<div class="skeleton-line" style="margin:10px 14px"></div>').join('')}
-      </div></div>
+      <div aria-hidden="true">${cabecera(true)}
+        <div class="skeleton-toolbar">${chip()}${chip()}${chip('skeleton-chip--wide')}</div>
+        ${tabla(6, false)}
+      </div>
     </div>`;
   },
 
   _modalSkeleton() {
+    const linea = (clase) => `<div class="skeleton-line${clase ? ' ' + clase : ''}"></div>`;
     return `<div class="modal-loading" role="status" aria-label="Cargando detalle">
-      <div class="skeleton-line skeleton-line--title"></div>
-      <div class="skeleton-line"></div>
-      <div class="skeleton-line skeleton-line--medium"></div>
-      <div class="skeleton-line skeleton-line--short"></div>
-      <div class="skeleton-line"></div>
-      <div class="skeleton-line skeleton-line--medium"></div>
+      <div class="skeleton-head">
+        <div class="skeleton-head-copy">${linea('skeleton-line--title')}${linea('skeleton-line--sub')}</div>
+      </div>
+      <div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px" aria-hidden="true">
+        ${Array.from({ length: 4 }, () => `<div class="skeleton-card skeleton-kpi">${linea('skeleton-line--short')}${linea('skeleton-line--medium')}</div>`).join('')}
+      </div>
+      <div class="skeleton-card" style="margin-top:12px" aria-hidden="true">
+        <div class="skeleton-panel-body">${linea()}${linea('skeleton-line--medium')}${linea()}${linea('skeleton-line--short')}</div>
+      </div>
     </div>`;
   },
 
@@ -6463,7 +6459,7 @@ const Dashboard = {
     return `<div class="home-consulta-grid">${items.map(a => {
       const foto = this._fotoSrc(a, 'w200');
       return `<a class="home-consulta-animal" href="#animales">
-        ${foto ? `<img class="home-consulta-foto" src="${this._esc(foto)}" alt="${this._esc(a.nombre || 'Animal')}" loading="lazy">` : `<span class="home-consulta-foto">${this._esc(String(a.nombre || '?').charAt(0).toUpperCase())}</span>`}
+        ${foto ? `<img class="home-consulta-foto" src="${this._esc(foto)}" alt="${this._esc(a.nombre || 'Animal')}" loading="lazy" decoding="async">` : `<span class="home-consulta-foto">${this._esc(String(a.nombre || '?').charAt(0).toUpperCase())}</span>`}
         <span class="home-consulta-datos"><span class="home-consulta-nombre">${this._esc(a.nombre || 'Animal')}</span><span class="home-consulta-meta">${this._esc(a.especie || '')}${a.raza ? ' · ' + this._esc(a.raza) : ''}</span></span>
       </a>`;
     }).join('')}</div>`;
@@ -10838,7 +10834,7 @@ const Dashboard = {
   _renderRedesHistorial() {
     const items = (this.publicaciones || []).slice().reverse();
     if (!items.length) return '<div style="text-align:center;padding:16px;color:var(--gray-400)">Sin publicaciones todavia</div>';
-    return `<table class="data-table"><thead><tr><th scope="col"><span class="sr-only">Imagen</span></th><th scope="col">Fecha</th><th scope="col">Animal</th><th scope="col">Tipo</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.map(p => `<tr><td data-label="Imagen">${p.media ? `<img loading="lazy" src="${this._esc(p.media)}" alt="Imagen de ${this._esc(p.animal || 'publicación')}" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : '<span style="color:var(--gray-300)">—</span>'}</td><td data-label="Fecha">${this._fmtFecha(p.fecha)}</td><td data-label="Animal">${this._esc(p.animal || '')}</td><td data-label="Tipo">${p.tipo === 'acogida' ? 'Acogida' : 'Adopción'}</td><td data-label="Estado"><span class="estado-badge en_proceso">${this._esc(p.estado)}</span></td><td data-label="Acciones" class="table-actions" style="white-space:nowrap"><a class="btn btn-outline-green btn-sm" href="${this._esc(p.permalink)}" target="_blank" rel="noopener noreferrer">Ver</a> <button type="button" class="btn btn-danger btn-sm" data-action="borrarPublicacion" data-arg0="${this._esc(p.id)}" aria-label="Eliminar publicación" title="Eliminar">${Icons.trash}</button></td></tr>`).join('')}</tbody></table>`;
+    return `<table class="data-table"><thead><tr><th scope="col"><span class="sr-only">Imagen</span></th><th scope="col">Fecha</th><th scope="col">Animal</th><th scope="col">Tipo</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${items.map(p => `<tr><td data-label="Imagen">${p.media ? `<img loading="lazy" decoding="async" src="${this._esc(p.media)}" alt="Imagen de ${this._esc(p.animal || 'publicación')}" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : '<span style="color:var(--gray-300)">—</span>'}</td><td data-label="Fecha">${this._fmtFecha(p.fecha)}</td><td data-label="Animal">${this._esc(p.animal || '')}</td><td data-label="Tipo">${p.tipo === 'acogida' ? 'Acogida' : 'Adopción'}</td><td data-label="Estado"><span class="estado-badge en_proceso">${this._esc(p.estado)}</span></td><td data-label="Acciones" class="table-actions" style="white-space:nowrap"><a class="btn btn-outline-green btn-sm" href="${this._esc(p.permalink)}" target="_blank" rel="noopener noreferrer">Ver</a> <button type="button" class="btn btn-danger btn-sm" data-action="borrarPublicacion" data-arg0="${this._esc(p.id)}" aria-label="Eliminar publicación" title="Eliminar">${Icons.trash}</button></td></tr>`).join('')}</tbody></table>`;
   },
 
   async borrarPublicacion(id) {
@@ -11802,7 +11798,7 @@ const Dashboard = {
     const tarjeta = (a, enBloque, esBaja) => `
           <div class="animal-card"${esBaja ? ' data-baja="1"' : ''} data-buscar="${this._esc(textoBuscable(a))}">
             <button type="button" class="animal-card-hit" data-action="viewAnimal" data-arg0="${a.id}" aria-label="Abrir ficha de ${this._esc(a.nombre || 'animal')}"></button>
-            ${this._fotoSrc(a) ? `<div class="animal-card-img"><img loading="lazy" src="${this._esc(this._fotoSrc(a, 'w200'))}" alt="${this._esc(a.nombre)}" style="width:100%;height:100%;object-fit:cover"></div>` : `<div class="animal-card-img" style="display:flex;align-items:center;justify-content:center;background:${a.especie==='Perro'?'var(--primary-lighter)':'var(--info-light)'};color:${a.especie==='Perro'?'var(--primary-hover)':'var(--info)'}">${a.especie==='Perro'?Icons.dog:(a.especie==='Gato'?Icons.cat:Icons.paw)}</div>`}
+            ${this._fotoSrc(a) ? `<div class="animal-card-img"><img loading="lazy" decoding="async" src="${this._esc(this._fotoSrc(a, 'w200'))}" alt="${this._esc(a.nombre)}" style="width:100%;height:100%;object-fit:cover"></div>` : `<div class="animal-card-img" style="display:flex;align-items:center;justify-content:center;background:${a.especie==='Perro'?'var(--primary-lighter)':'var(--info-light)'};color:${a.especie==='Perro'?'var(--primary-hover)':'var(--info)'}">${a.especie==='Perro'?Icons.dog:(a.especie==='Gato'?Icons.cat:Icons.paw)}</div>`}
             <div class="animal-card-body">
               <div class="animal-card-name">${this._esc(a.nombre)}</div>
               <div class="animal-card-breed">${this._meta(a.raza, a.edad, a.sexo)}</div>
@@ -12448,7 +12444,7 @@ const Dashboard = {
       const foto = this._fotoSrc(x, 'w80');
       const icono = x.especie === 'Perro' ? Icons.dog : (x.especie === 'Gato' ? Icons.cat : Icons.paw);
       return `<div class="ficha-row">
-        <span class="grupo-miembro-foto">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="">` : icono}</span>
+        <span class="grupo-miembro-foto">${foto ? `<img loading="lazy" decoding="async" src="${this._esc(foto)}" alt="">` : icono}</span>
         <div class="ficha-row-main"><p class="ficha-row-title">${this._esc(x.nombre)}</p><p class="ficha-row-meta">${this._esc(x.raza || 'Sin raza')}${x.edad ? ' · ' + this._esc(x.edad) : ''}${x.sexo ? ' · ' + this._esc(x.sexo) : ''}</p></div>
         <span class="animal-card-status ${this._esc(x.estado || '')}">${this._esc(this._animalEstadoLabel(x.estado))}</span>
         <div class="ficha-row-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="openAnimalFicha" data-arg0="${this._esc(x.id)}">${Icons.paw} Ver ficha</button></div>
@@ -16715,7 +16711,7 @@ const Dashboard = {
     const cerrada = this._acogidaCerrada(c);
     return `<div class="acogida-card">
       <div class="acogida-card-head">
-        <div class="acogida-card-foto">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="${this._esc(c.animal)}">` : Icons.home}</div>
+        <div class="acogida-card-foto">${foto ? `<img loading="lazy" decoding="async" src="${this._esc(foto)}" alt="${this._esc(c.animal)}">` : Icons.home}</div>
         <div class="acogida-card-info">
           <div class="response-name">${this._esc(c.animal)} <span class="estado-badge ${this._acogidaEstadoCls(c)}">${this._esc(this._acogidaEstadoLabel(c))}</span>${snapshot ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}</div>
           <div class="response-email">${this._esc(c.familia)} &middot; desde ${this._esc(this._fmtFecha(c.inicio))}${c.fin ? ' &middot; hasta ' + this._esc(this._fmtFecha(c.fin)) : ''}</div>
@@ -17854,7 +17850,7 @@ const Dashboard = {
     const faseCls = finalizada ? 'aprobada' : ((p.desenlace === 'devuelto' || p.desenlace === 'anulado') ? 'descartada' : (p.fase === 'Contrato' ? 'en_proceso' : 'pendiente'));
     return `<div class="response-card proceso-card" role="button" tabindex="0" data-action="viewAdopcion" data-arg0="${p.id}" data-arg1="${this._esc(detallePagina)}">
       <div class="response-card-header">
-        <div class="response-avatar proceso-avatar">${foto ? `<img loading="lazy" src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
+        <div class="response-avatar proceso-avatar">${foto ? `<img loading="lazy" decoding="async" src="${this._esc(foto)}" alt="${this._esc(p.animal)}">` : Icons.heart}</div>
         <div class="response-info">
           <div class="response-name">${this._esc(p.animal)} <span class="estado-badge ${faseCls}">${this._esc(this._faseLabel(p.fase))}</span>${ct && this._faseIdx(p.fase) > this._faseIdx('Contrato') ? ' <span class="estado-badge aprobada">Contrato</span>' : ''}${p.desenlace === 'devuelto' ? ' <span class="estado-badge descartada">Devuelto</span>' : ''}${p.desenlace === 'anulado' ? ' <span class="estado-badge descartada">Anulado</span>' : ''}${finalizada ? ' <span class="estado-badge aprobada">Finalizada</span>' : ''}${p.contrato_cedido_ayuntamiento && p.desenlace === 'finalizada' ? ' <span class="estado-badge aprobada">Cedida al Ayto.</span>' : ''}</div>
           <div class="response-email">${this._esc(p.adoptante)}</div>

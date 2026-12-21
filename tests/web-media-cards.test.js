@@ -431,6 +431,39 @@ describe('Web: portada del formulario', () => {
   });
 });
 
+describe('Web: botón de subir portada y miniaturas', () => {
+  it('abre el input de portada del formulario indicado (recuerdos/eventos: we)', () => {
+    const prev = global.document;
+    let abierto = '';
+    const inputs = {
+      'we-file-portada': { click: () => { abierto = 'we'; } },
+      'web-file-portada': { click: () => { abierto = 'web'; } }
+    };
+    global.document = { getElementById: id => inputs[id] || null };
+    try {
+      Web.subirPortadaWeb('we');
+      assert.equal(abierto, 'we');
+      abierto = '';
+      Web.subirPortadaWeb(makeEl({ 'data-arg0': 'we' }));
+      assert.equal(abierto, 'we');
+      abierto = '';
+      Web.subirPortadaWeb('web');
+      assert.equal(abierto, 'web');
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('_miniaturaMedia baja el tamaño de los enlaces de Drive para listas', () => {
+    assert.equal(
+      Web._miniaturaMedia('https://drive.google.com/thumbnail?id=ABC&sz=w1600', 160),
+      'https://drive.google.com/thumbnail?id=ABC&sz=w160'
+    );
+    assert.equal(Web._miniaturaMedia('https://ejemplo.com/foto.jpg', 160), 'https://ejemplo.com/foto.jpg');
+    assert.equal(Web._miniaturaMedia('https://drive.google.com/drive/folders/XYZ', 160), '');
+  });
+});
+
 describe('Web: delegaciones de media en DashboardWeb', () => {
   it('todas las acciones de tarjetas de media existen en Web y DashboardWeb', () => {
     const acciones = {

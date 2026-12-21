@@ -352,6 +352,15 @@ const Web = {
     return s;
   },
 
+  /** Miniatura ligera para listas y tarjetas: baja el `sz` de los enlaces de Drive. */
+  _miniaturaMedia(valor, ancho) {
+    const src = this.normalizarMediaUrl(valor, 'galeria');
+    if (!src) return '';
+    const n = Math.max(80, Math.round(Number(ancho) || 320));
+    const m = src.match(/^(https:\/\/drive\.google\.com\/thumbnail\?id=[A-Za-z0-9_-]+?)(?:&sz=w\d+)?$/i);
+    return m ? (m[1] + '&sz=w' + n) : src;
+  },
+
   /** Galería como texto editable: `url|alt|pie` por línea (retrocompatible). */
   mediaTextoGaleria(lista) {
     return (lista || [])
@@ -706,7 +715,7 @@ const Web = {
     const focoY = Number.isFinite(Number(foco.y)) ? Math.max(0, Math.min(100, Math.round(Number(foco.y)))) : 50;
     return `<div class="web-cover-card ${vista ? 'tiene-imagen' : 'sin-imagen'}" id="${prefix}-cover-card" data-required="${requerida ? '1' : '0'}">
       <div class="web-cover-thumb">
-        <img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="${this._esc(altValor || 'Portada')}"${vista ? '' : ' hidden'}>
+        <img id="${prefix}-portada-actual" src="${this._esc(vista)}" alt="${this._esc(altValor || 'Portada')}" decoding="async"${vista ? '' : ' hidden'}>
         <span class="web-cover-placeholder" aria-hidden="true">${iconoFoto}</span>
       </div>
       <div class="web-cover-info">
@@ -1537,7 +1546,7 @@ const Web = {
     this._secundarioP = null;
     const el = document.getElementById('web-lista');
     if (el) {
-      el.innerHTML = `<div class="web-lista-cargando" role="status" aria-label="Cargando">${Array.from({ length: 3 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}</div>`;
+      el.innerHTML = `<div class="web-lista-cargando" role="status" aria-label="Cargando">${this._esqueletoFilas(3)}</div>`;
     }
     const ok = await this.cargarSecundario();
     if (ok) this._renderPantalla();
@@ -1641,12 +1650,18 @@ const Web = {
     return true;
   },
 
+  _esqueletoFilas(n) {
+    return Array.from({ length: Number(n) || 4 }, () => `<div class="skeleton-table-row" aria-hidden="true">
+      <span class="skeleton-thumb"></span>
+      <div class="skeleton-lines"><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--short"></div></div>
+      <span class="skeleton-pill"></span>
+    </div>`).join('');
+  },
+
   _esqueletoLista() {
     return `<div class="card web-table-card web-lista-cargando" role="status" aria-label="Cargando publicaciones">
       <div class="web-list-head"><div><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div></div></div>
-      <div class="card-body-flush" style="padding:16px 18px">
-        ${Array.from({ length: 5 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}
-      </div>
+      <div class="card-body-flush">${this._esqueletoFilas(5)}</div>
     </div>`;
   },
 
@@ -2047,7 +2062,7 @@ const Web = {
     const que = this.tab === 'grupo' ? 'los grupos' : (this.tab === 'prensa' ? 'las notas de prensa' : (this.tab === 'recuerdo' ? 'los recuerdos' : (this.tab === 'final_feliz' ? 'los finales felices' : 'los eventos')));
     return `<div class="card web-table-card" aria-busy="true">
       <div class="web-lista-cargando" role="status" aria-label="Cargando ${que}">
-        ${Array.from({ length: 4 }, () => '<div class="skeleton-line" style="margin:10px 0"></div>').join('')}
+        ${this._esqueletoFilas(4)}
       </div>
     </div>`;
   },
@@ -2369,7 +2384,7 @@ const Web = {
       ? (e.origen_tipo === 'animal' ? 'Animal adoptado' : 'Subido a mano')
       : `${this._esc(e.categoria || '')}${e.slug ? ` · <code>${this._esc(e.slug)}</code>` : ''}`;
     const iconoPortada = esFinal && e.media && e.media.coverImage && e.media.coverImage.src
-      ? `<img src="${this._esc(this.normalizarMediaUrl(e.media.coverImage.src, 'portada') || e.media.coverImage.src)}" alt="" loading="lazy" style="width:38px;height:38px;object-fit:cover;border-radius:8px;flex:none">`
+      ? `<img src="${this._esc(this._miniaturaMedia(e.media.coverImage.src, 160) || e.media.coverImage.src)}" alt="" loading="lazy" decoding="async" style="width:38px;height:38px;object-fit:cover;border-radius:8px;flex:none">`
       : `<span class="web-item-icon" aria-hidden="true">${icono}</span>`;
     return `<tr>
       <td data-label="${esFinal ? 'Nombre' : 'Título'}">
@@ -4418,7 +4433,7 @@ const Web = {
     const cards = items.map((g, i) => `
       <div class="web-media-card web-galeria-card" draggable="true" data-drag-idx="${i}" aria-label="Foto ${i + 1}">
         <span class="web-galeria-num" aria-hidden="true">${i + 1}</span>
-        <img class="web-media-card-thumb" src="${this._esc(g.src)}" alt="${this._esc(g.alt || altBase)}" loading="lazy">
+        <img class="web-media-card-thumb" src="${this._esc(this._miniaturaMedia(g.src, 480) || g.src)}" alt="${this._esc(g.alt || altBase)}" loading="lazy" decoding="async">
         <div class="web-media-card-body">
           <label class="web-galeria-alt-label" for="${this._esc(prefijo)}-galeria-alt-${i}">Texto para Google</label>
           <input type="text" id="${this._esc(prefijo)}-galeria-alt-${i}" class="form-input web-media-card-alt" placeholder="${this._esc(altBase || 'Describe la foto')}" value="${this._esc(g.alt)}" data-input="editarAltGaleriaWeb" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}">
@@ -4697,9 +4712,13 @@ const Web = {
     if (ta) ta.value = this._serializarGaleria(items);
   },
 
-  /** Abre el selector de archivos para cambiar la portada. */
+  /** Abre el selector de archivos para cambiar la portada. Acepta el elemento
+   *  pulsado (data-arg0/data-prefijo) o el prefijo como texto (`we`, `web`, `wg`). */
   subirPortadaWeb(el) {
-    const prefijo = (el && el.getAttribute && el.getAttribute('data-arg0')) || 'web';
+    const texto = typeof el === 'string' ? el.trim() : '';
+    const prefijo = texto
+      || (el && el.getAttribute && (el.getAttribute('data-arg0') || el.getAttribute('data-prefijo')))
+      || 'web';
     const input = document.getElementById(prefijo + '-file-portada');
     if (input) input.click();
   },
@@ -6468,7 +6487,7 @@ const Web = {
         <p class="web-slug-hint" id="we-ff-especie-hint">${origen === 'animal' ? 'Se toma de la ficha del animal adoptado.' : 'Se muestra en la web junto al nombre. Obligatorio para publicar.'}</p>
       </div>
       ${this._portadaBasicaHtml('we', cover, datos.id, 'Obligatoria. Foto cuadrada del final feliz.', '', '', { altAuto, requerida: true, preview: true })}
-      <div class="web-ff-preview"><p class="web-nota">Vista previa cuadrada</p><img id="we-ff-preview" src="${this._esc(cover.src ? (this.normalizarMediaUrl(cover.src, 'portada') || cover.src) : '')}" alt="${this._esc(altAuto || 'Vista previa')}"${cover.src ? '' : ' hidden'}></div>
+      <div class="web-ff-preview"><p class="web-nota">Vista previa cuadrada</p><img id="we-ff-preview" src="${this._esc(cover.src ? (this.normalizarMediaUrl(cover.src, 'portada') || cover.src) : '')}" alt="${this._esc(altAuto || 'Vista previa')}" decoding="async"${cover.src ? '' : ' hidden'}></div>
       <p class="web-nota">SEO básico: el nombre y el texto alternativo de la portada. Los finales felices no tienen página propia ni meta tags.</p>
       ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false, 'Más fotos (galería)')}
       <p class="web-nota">Al publicar, la ficha del animal no se modifica. Si eliges un animal adoptado, la foto se copia a la carpeta de finales felices. En la web, al pulsar la portada se abre la galería con estas fotos.</p>
@@ -6500,7 +6519,7 @@ const Web = {
     const lista = (this._animalesFinalFeliz || []).filter(a => !q || this._normalizarTexto((a.nombre || '') + ' ' + (a.especie || '')).includes(q));
     if (!lista.length) { cont.innerHTML = '<p class="web-nota">No hay animales adoptados que coincidan.</p>'; return; }
     cont.innerHTML = lista.map(a => `<button type="button" class="web-picker-item web-ff-animal" data-action="elegirAnimalFinalFeliz" data-arg0="${this._esc(a.animal_id)}" data-arg1="${this._esc(a.nombre || '')}" data-arg2="${this._esc(a.foto || '')}" data-arg3="${this._esc(a.especie || '')}">
-      ${a.foto ? `<img src="${this._esc(this.normalizarMediaUrl(a.foto, 'portada') || a.foto)}" alt="">` : ''}
+      ${a.foto ? `<img src="${this._esc(this._miniaturaMedia(a.foto, 160) || a.foto)}" alt="" loading="lazy" decoding="async">` : ''}
       <span><b>${this._esc(a.nombre || '—')}</b><br><small>${this._esc(a.especie || '')}</small></span></button>`).join('');
   },
 
@@ -6938,7 +6957,7 @@ const Web = {
             <label>Fotos de las fichas de los animales del grupo</label>
             ${fotosMiembros.length
               ? `<p class="web-slug-hint">Marca las fotos que quieras llevar a la galería del grupo. Después puedes ordenarlas, recortarlas o quitarlas abajo.</p>
-                 <div class="wg-fotos-miembros">${fotosMiembros.map(f => `<label class="wg-foto-miembro"><input type="checkbox" class="wg-foto-miembro-check" data-change="alternarFotoGrupoWeb" data-cpass="el" data-src="${this._esc(f.src)}" data-alt="${this._esc(f.alt || '')}" ${gallerySrcs.indexOf(f.src) !== -1 ? 'checked' : ''}><img src="${this._esc(this.normalizarMediaUrl(f.src, 'galeria') || f.src)}" alt="${this._esc(f.alt || '')}" loading="lazy"><span>${this._esc(f.alt || 'Foto')}</span></label>`).join('')}</div>`
+                 <div class="wg-fotos-miembros">${fotosMiembros.map(f => `<label class="wg-foto-miembro"><input type="checkbox" class="wg-foto-miembro-check" data-change="alternarFotoGrupoWeb" data-cpass="el" data-src="${this._esc(f.src)}" data-alt="${this._esc(f.alt || '')}" ${gallerySrcs.indexOf(f.src) !== -1 ? 'checked' : ''}><img src="${this._esc(this._miniaturaMedia(f.src, 320) || f.src)}" alt="${this._esc(f.alt || '')}" loading="lazy" decoding="async"><span>${this._esc(f.alt || 'Foto')}</span></label>`).join('')}</div>`
               : '<p class="web-nota">Los animales del grupo todavía no tienen fotos en sus fichas.</p>'}
           </div>
           <div class="form-group"><label>Galería (visual)</label><div id="wg-galeria-cards" class="web-media-cards" aria-live="polite"></div></div>

@@ -1,8 +1,23 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-20. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-21. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-21 — Backend: realtime-config desplegado en producción (v372)
+
+- **Despliegue:** Apps Script actualizado con `Code.gs` + `SyncComun.gs` (rutas `realtime-config` y `realtime-config-guardar`, `_realtimeHabilitadoBackend_`, `_realtimeGuardarHabilitado_`); `Realtime.gs` sin cambios. Implementación activa pasa de la versión **371** a la **372**, con la misma URL y `ANYONE_ANONYMOUS` / `USER_DEPLOYING`. Registro en `test-results/deploy.txt`.
+- **Verificado (solo lectura):** `GET ?endpoint=user-profile` HTTP 200 `success`; `GET ?endpoint=realtime-config` HTTP 200 `success` con `data.habilitado: true` (antes daba 404). Sin escribir propiedades ni datos de producción.
+- **No probado:** `POST realtime-config-guardar` como superadmin (cambiaría `realtime_habilitado` en producción) ni el interruptor en el navegador real, al no usar una sesión superadmin.
+
+## 2026-12-21 — Portada en recuerdos, esqueletos, UI y rendimiento (local)
+
+- **Fix portada:** `Web.subirPortadaWeb` acepta el prefijo como texto; el botón de recuerdos/eventos envía `data-arg0="we"` y antes buscaba `web-file-portada`, por lo que no abría el selector. Ahora abre `we-file-portada`.
+- **UI/UX y esqueletos:** nuevos esqueletos contextuales (cabecera, KPIs, pestañas, tablas con miniatura/avatar) en `dashboard.js` y `web.js`; shimmer por `transform` con tokens `--skeleton-base`/`--skeleton-shine` para claro y oscuro, y sin animación con movimiento reducido. Tarjeta de portada y `.form-input` con hover/foco más claros.
+- **Rendimiento:** `_miniaturaMedia` reduce el `sz` de los enlaces de Drive en listas y tarjetas (160/320/480) y se añade `decoding="async"` a imágenes perezosas.
+- **Archivos:** `src/js/web.js`, `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js`, tests y nota `docs/cambios/2026-12-21-portada-recuerdos-skeletons-ui-rendimiento.md`. `CACHE_NAME` **v1031**.
+- **Comprobado:** dirigidos **812/812**, `web-media-cards` + `diseno` **83/83**, `npm run lint` OK y `npm run auditar:local` **138 vistas / 6 roles / 0 avisos**. Sin desplegar; la subida real de portada en navegador no se probó con datos reales.
+- **Auditoría por roles (misma fecha):** matriz de permisos por endpoint correcta para admin, coordinador, voluntario, consulta y revocado (403 en lo no permitido; el revocado solo ve `inicio`/`user-profile` y la pantalla «sin acceso»). UI revisada en escritorio, tablet y móvil: sin desbordes, textos <11 px ni controles <24 px. Corregidos cuatro contrastes reales en modo claro en `src/css/styles.css` (`.pipeline-value`, `.bar-chart-value`, `.irun-note`, `.irun-banner-icon`) y reglas de tema oscuro para `.bar-chart-value`, `.bar-tooltip`, `.irun-banner`, `.irun-banner-icon` y `.irun-note`. `CACHE_NAME` pasa a **v1032**. Login real: admin, coordinador, voluntario, consulta y revocado con `asdf@1234` OK; **tesorería (`gn.test.tesoreria@example.test`) falla con `INVALID_LOGIN_CREDENTIALS`** en Firebase Auth (su menú sí se cubrió en la auditoría local).
 
 ## 2026-12-20 - Fix web: VERSION_CONFLICT por versión guardada en borrador local (local, pendiente de desplegar)
 
