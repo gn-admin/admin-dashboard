@@ -5,5 +5,6 @@
 - **¿Necesita tests?:** Sí.
 - **Tests preparados:** `consultas-web.test.js` (nuevo caso con la plantilla real de contacto general: nombre, email, teléfono, dirección, asunto y mensaje; comprueba que la búsqueda pide ambos asuntos, que se ignora otro asunto de la web como «[Web] Voluntariado» y que «Contacto general» sin `[Web]` no entra). Verificado también el HTML generado por `js/forms-transport.js` de la web (repo `main`) contra `ConsultasWeb.gs`.
 - **Comprobado:** `node --test tests/consultas-web.test.js` 23/23; `npm run lint` OK.
-- **No comprobado:** la búsqueda real de Gmail con la consulta nueva (Apps Script); hay que subir `ConsultasWeb.gs` al proyecto de Apps Script y crear versión nueva del Web App.
+- **No comprobado:** la búsqueda real de Gmail con la consulta nueva (hace falta una sesión con permiso de Gmail).
+- **Despliegue (2026-12-21):** `ConsultasWeb.gs` subido al proyecto de Apps Script con la API (`PUT /v1/projects/{scriptId}/content`, solo ese archivo; copia previa del remoto en `backups/gs-presubida-consultas-web-2026-12-21/`) y versión **376** creada (`POST /versions`). El despliegue que usa el panel publicado pasa de v375 a **376** y el despliegue nuevo (`.env`) pasa de v361 a **376**, ambos con la misma URL. Comprobado: `content?versionNumber=376` tiene la búsqueda con ambos asuntos e iguala al local; `health` responde OK en las dos URL.
 - **Caché:** sin cambio (`gn-encuestas-v1038`); no se tocó código del panel.

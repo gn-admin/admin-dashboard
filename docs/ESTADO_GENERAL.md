@@ -1,7 +1,7 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-21 · Rama: `main` · Caché local: `gn-encuestas-v1038` · Backend Apps Script activo: versión **369** (producción; cambios de Fase 4 en `Salud.gs` pendientes de subir)
+> Última actualización: 2026-12-21 · Rama: `main` · Caché local: `gn-encuestas-v1039` · Backend Apps Script activo: versión **376** (producción; incluye la búsqueda de consultas web con «[Web] Contacto general»)
 >
 > **Actualizado 2026-12-21 (Pulido UI/UX, v1037).** Contadores en singular/plural real (Web Publicaciones, dashboard, históricos, Lista negra, Excel, grupos e Irun); visor de auditoría con detalle legible «Campo: antes → después» (escape de HTML, «Ver N campos más» y textos largos a 3 líneas); `.dash-action-sub` con `var(--text-muted)` (contraste AA); eliminar donación pasa a acción de fila discreta (`btn-row-action`) con `aria-label` por donante; «Anadir» → «Añadir» en Lista negra. `CACHE_NAME` **gn-encuestas-v1037**; axe en tablet/encuestas en claro sin violaciones graves; `auditar:local` 138 vistas / 6 roles / 0 avisos. Nota: [`docs/cambios/2026-12-21-ui-ux-pulido.md`](cambios/2026-12-21-ui-ux-pulido.md).
 >
@@ -46,7 +46,7 @@
 | Web pública (`main`) — Historias | ✅ Desplegada en `main` (`bf9acaf`) | 🔴 Confirmación formal del checklist de Fase B y desplegable «Historias» en el menú (fuera de este repo). |
 | Avisos push B1/B2/B5 | ✅ B1/B2; 🟡 B5 | 🔴 Probar «Abrir» en notificación en un Android/Chrome real. |
 | Backlog UI/UX B3/B4 | ✅ B3 desplegado y revisado; B4 retirado | Nada de B3. B4 se retiró por decisión del equipo (avisaba a quien hacía la acción). |
-| Backend Apps Script | ✅ 13 módulos, versión **369** activa (2026-12-20; el canal de publicaciones va por v373) | Trigger semanal de retención y trigger `reintentarEventosRealtime` (cada 5 min) instalados y visibles en Activadores; resto de triggers revisados. Pendiente operativo Fase 4: subir `Salud.gs` e instalar el trigger diario `alertasRealtimeDiaria`. |
+| Backend Apps Script | ✅ 13 módulos, versión **376** activa (2026-12-21; los despliegues del panel y del canal de publicaciones van por v376) | Trigger semanal de retención y trigger `reintentarEventosRealtime` (cada 5 min) instalados y visibles en Activadores; resto de triggers revisados. Pendiente operativo Fase 4: subir `Salud.gs` e instalar el trigger diario `alertasRealtimeDiaria`. |
 | Roles configurables y superadmin | ✅ Desplegado (backend v368, frontend v1023) | Nada de código; roles personalizados verificados en local y rol superadmin protegido. |
 | Plan de mejoras · Parte I | ✅ Cerrada: C01–C18 implementados y desplegados (backend v368, caché v1023) | Solo quedan verificaciones operativas: prueba real de restauración en sandbox (pospuesta por decisión del equipo y restauración comentada) y credenciales de prueba fuera del repo. |
 | Plan de mejoras · Parte II (tiempo real) | ✅ Fases 1–4 desplegadas: backend v369, frontend v1024 → v1028/v1029 (caché actual v1037) | Fase 1: RTDB, reglas, fan-out por uid y trigger cada 5 min. Fase 2: suscripción del frontend verificada en producción. Fases 3 y 4: poll 60/120 s con RTDB conectada, presencia, monitorización con alerta por correo, apagado de emergencia y runbook. Pendientes operativos: desplegar `Salud.gs` y frontend, publicar reglas `presence`, instalar trigger diario, medir ejecuciones/día y revisar la cola tras 7 días. Ver [`docs/cambios/2026-12-20-realtime-fase1.md`](cambios/2026-12-20-realtime-fase1.md), [`docs/cambios/2026-12-20-realtime-fase2.md`](cambios/2026-12-20-realtime-fase2.md), [`docs/cambios/2026-12-20-realtime-fase3-4.md`](cambios/2026-12-20-realtime-fase3-4.md) y [`docs/RTDB_OPERACION.md`](RTDB_OPERACION.md). |
@@ -119,11 +119,11 @@ Pasos:
 
 ### Fase D — Backlog de producto
 
-**Estado:** ✅ B3 desplegado y revisado; B4 retirado; backend activo en **v369** (2026-12-21)
+**Estado:** ✅ B3 desplegado y revisado; B4 retirado; backend activo en **v376** (2026-12-21)
 
 - **B3** (búsqueda global y atajos): busca en animales, familias, adopciones, acogidas, voluntariado, socios y solicitudes ya cargadas, con índice en memoria, `Ctrl/Cmd+K`, flechas/Enter/Esc y deep links `#ruta?id=...`. Revisado en escritorio/tablet/móvil (18/12/2026).
 - **B4** (avisos push): los cuatro avisos de cupo, evento cerrado y aprobación/rechazo de voluntariado se retiraron el 18/12/2026 porque avisaban al mismo equipo que hacía la acción. Se conserva la lógica de eventos, cupo y validaciones.
-- **Backend:** hoy hay 13 módulos en Apps Script (lista de §5). Versión activa: **v369** (2026-12-20) en la implementación del panel y **v373** en el despliegue del canal de publicaciones. Queda verificar triggers y «Revisar ahora» de Irun.
+- **Backend:** hoy hay 13 módulos en Apps Script (lista de §5). Versión activa: **v376** (2026-12-21) en la implementación del panel y en el despliegue del canal de publicaciones (incluye `ConsultasWeb.gs` con la búsqueda de «[Web] Contacto general»). Queda verificar triggers y «Revisar ahora» de Irun.
 
 ## 1. Plan UI/UX 2026-12-15 — COMPLETADO
 
@@ -189,7 +189,7 @@ Pasos:
 ## 5. Reglas operativas (no olvidar)
 
 - No subir secretos: `.env`, `src/js/config.js` y el backend local no se versionan (salvo lógica sin secretos como `SyncComun.gs` y `Mantenimiento.gs` si ya estaban versionados; revisar `.gitignore`).
-- Backend Apps Script: 13 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`, `ConsultasWeb`, `Milanuncios`, `Salud`, `Realtime`). Se sube con la API de Apps Script o manualmente y se crea versión nueva del Web App. Versión activa: **369**.
+- Backend Apps Script: 13 módulos (`Code`, `Config`, `Acceso`, `SyncComun`, `Voluntariado`, `Push`, `WebPublicaciones`, `Irun`, `Mantenimiento`, `ConsultasWeb`, `Milanuncios`, `Salud`, `Realtime`). Se sube con la API de Apps Script o manualmente y se crea versión nueva del Web App. Versión activa: **376**.
 - **Tiempo real (RTDB):** base `https://grupo-nebak-default-rtdb.europe-west1.firebasedatabase.app` (Bélgica, Spark); reglas en `docs/RTDB_REGLAS.json` publicadas (incluidas las de `presence`); `RTDB_URL` y `RTDB_SECRET` en Propiedades del script; trigger `reintentarEventosRealtime` cada 5 min. Solo backend escribe `events`; cada usuario solo lee `events/{su uid}` y escribe su nodo `presence/{uid}/…`. Fases 1–4 en producción: suscripción a `events/{uid}`, refresco por dominio, aviso offline, interruptor `CONFIG.realtime.habilitado`, poll 60/120 s con RTDB conectada y apagado de emergencia en `docs/RTDB_OPERACION.md`. Pendientes operativos: subir `Salud.gs`, instalar el trigger diario, medir ejecuciones/día y revisar la cola tras 7 días.
 - **Backup nocturno:** trigger diario 00:00 `crearBackupNocturno` instalado (17/12/2026). Desinstalar con `desinstalarTriggerBackupNocturno`.
 - **Revisión adopciones Irun:** activador diario a las 08:00 (`instalarTriggerAdopcionesIrun`); `revisarAdopcionesIrun` guarda solo un informe en propiedades (sin tocar hojas ni animales). Desinstalar con `desinstalarTriggerAdopcionesIrun`.
