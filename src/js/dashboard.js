@@ -497,7 +497,7 @@ const Dashboard = {
     // El esqueleto se pinta antes de esperar: el perfil tarda 2-4 s y, si no,
     // la zona de contenido se queda en blanco todo ese rato tras el login.
     if (typeof Auth !== 'undefined' && Auth.currentUser && this._profilePromise && !this._profileResolved) {
-      el.innerHTML = this._pageSkeleton(page);
+      this._ponerEsqueletoCarga(el, page);
       el.setAttribute('aria-busy', 'true');
       try { await this._profilePromise; } catch {}
     }
@@ -559,11 +559,10 @@ const Dashboard = {
       auditoria: () => this.renderAuditoria(el),
       recordatorios: () => this.renderRecordatorios(el),
     };
-    // Las pantallas que pintan su propia cabecera y sus esqueletos por bloque
-    // no se tapan con el esqueleto genérico: cabecera, pestañas y filtros
-    // siguen visibles mientras carga solo la zona de datos.
-    const esqueletoPropio = page === 'web' || page === 'web-publicaciones' || page === 'web-consultas' || page === 'irun' || page === 'milanuncios' || page === 'backups';
-    if (!esqueletoPropio) el.innerHTML = this._pageSkeleton(page);
+    // Si la pantalla ya tiene contenido (se vuelve a ella), solo se sustituye
+    // la zona de datos por un esqueleto: cabecera, pestañas, filtros y barras
+    // siguen visibles. Las pantallas con esqueleto propio lo pintan ellas.
+    this._ponerEsqueletoCarga(el, page);
     el.setAttribute('aria-busy', 'true');
     try {
       const renderFn = pages[page] || (async () => {});
@@ -4259,17 +4258,80 @@ const Dashboard = {
     return `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirInformeIrunAnimales" title="Consultar o revisar el informe del Ayuntamiento de Irun" aria-label="Informe Ayuntamiento Irun">${Icons.fileText} Informe Ayuntamiento Irun</button>`;
   },
 
-  // Carga por bloques: pinta ya la cabecera real de la pantalla y un bloque de
-  // esqueleto por sección mientras llegan los datos. El render completo la
-  // sustituye al terminar. Así la cabecera no espera a las peticiones pesadas
-  // y cada bloque reserva su altura para que el contenido no salte.
-  _cabeceraConBloques(el, head, bloques) {
-    if (!el) return;
+  _bloquesSkeletonHtml(bloques, conToolbar) {
     const b = bloques || {};
     const tarjetas = (n, alto, cols) => `<div class="skeleton-grid" style="grid-template-columns:repeat(auto-fit,minmax(${cols || 180}px,1fr));gap:12px;margin-bottom:16px">${Array.from({ length: n || 0 }, () => `<div class="skeleton-card" style="min-height:${alto || 92}px"><div class="skeleton-line skeleton-line--short"></div><div class="skeleton-line skeleton-line--medium"></div></div>`).join('')}</div>`;
     const filas = b.filas ? `<div class="card" style="margin-top:12px"><div class="card-body-flush">${Array.from({ length: b.filas }, () => '<div class="skeleton-line" style="margin:10px 14px"></div>').join('')}</div></div>` : '';
-    const toolbar = b.toolbar ? `<div class="skeleton-toolbar" style="margin:12px 0"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip skeleton-chip--wide"></span></div>` : '';
-    const esqueleto = `${toolbar}${b.kpis ? tarjetas(b.kpis, 92) : ''}${b.paneles ? tarjetas(b.paneles, 200, 260) : ''}${filas}`;
+    const toolbar = (conToolbar && b.toolbar) ? `<div class="skeleton-toolbar" style="margin:12px 0"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip skeleton-chip--wide"></span></div>` : '';
+    return `${toolbar}${b.kpis ? tarjetas(b.kpis, 92) : ''}${b.paneles ? tarjetas(b.paneles, 200, 260) : ''}${filas}`;
+  },
+
+  // Esqueleto con la forma del contenido que va a salir en la zona de datos.
+  _zonaEsqueletoHtml(page) {
+    const linea = (clase) => `<div class="skeleton-line${clase ? ' ' + clase : ''}"></div>`;
+    if (page === 'animales') {
+      const tarjeta = `<div class="skeleton-card" style="min-height:210px"><span class="skeleton-thumb" style="display:block;width:100%;height:120px;border-radius:10px;margin-bottom:10px"></span>${linea('skeleton-line--medium')}${linea('skeleton-line--short')}</div>`;
+      return `<div class="skeleton-grid" aria-hidden="true">${Array.from({ length: 8 }, () => tarjeta).join('')}</div>`;
+    }
+    const esHub = page === 'socios' || page === 'voluntarios' || page === 'acogidas' || page === 'adopciones' || page === 'apadrinamientos';
+    if (esHub) {
+      const kpi = `<div class="skeleton-card skeleton-kpi">${linea('skeleton-line--short')}${linea('skeleton-line--medium')}</div>`;
+      const panel = `<div class="skeleton-card"><div class="skeleton-panel-body">${linea()}${linea('skeleton-line--medium')}${linea('skeleton-line--short')}</div></div>`;
+      return `<div class="skeleton-kpis" aria-hidden="true">${Array.from({ length: 4 }, () => kpi).join('')}</div><div class="skeleton-panels" aria-hidden="true">${Array.from({ length: 2 }, () => panel).join('')}</div>`;
+    }
+    const fila = `<div class="skeleton-table-row" aria-hidden="true"><span class="skeleton-avatar"></span><div class="skeleton-lines">${linea()}${linea('skeleton-line--short')}</div><span class="skeleton-pill"></span></div>`;
+    return `<div class="card skeleton-table-card"><div class="skeleton-table-row skeleton-table-head" aria-hidden="true">${linea()}</div>${Array.from({ length: 6 }, () => fila).join('')}</div>`;
+  },
+
+  // Sustituye solo la zona de datos de una pantalla que ya tiene contenido.
+  // Conserva cabecera, pestañas, filtros, barras y contadores; si no hay
+  // contenido previo devuelve false para pintar el esqueleto completo.
+  _esqueletoEnZonaDatos(el, page, bloques) {
+    if (!el || typeof el.querySelector !== 'function') return false;
+    const cont = el.querySelector('.page-list-container');
+    if (!cont || !cont.children) return false;
+    const selectorChrome = '.screen-head, .web-page-head, .web-tabs, .web-meta, .filters-bar, .screen-toolbar, .list-header, .screen-list-head, .screen-tools';
+    const hijos = Array.from(cont.children);
+    const conservar = [];
+    const quitar = [];
+    hijos.forEach((h) => {
+      if (!h || h.nodeType !== 1) return;
+      if (h.classList && h.classList.contains('esqueleto-bloque')) { quitar.push(h); return; }
+      if (typeof h.matches === 'function' && h.matches(selectorChrome)) conservar.push(h);
+      else quitar.push(h);
+    });
+    if (!conservar.length || !quitar.length) return false;
+    quitar.forEach((h) => { if (typeof h.remove === 'function') h.remove(); });
+    const b = bloques || {};
+    const html = (b.kpis || b.paneles || b.filas)
+      ? this._bloquesSkeletonHtml(b, false)
+      : this._zonaEsqueletoHtml(page);
+    if (typeof cont.insertAdjacentHTML === 'function') {
+      cont.insertAdjacentHTML('beforeend', `<div class="esqueleto-bloque" data-esqueleto-bloque="1" role="status" aria-label="Cargando contenido">${html}</div>`);
+    }
+    if (cont.classList && typeof cont.classList.add === 'function') cont.classList.add('carga-bloques');
+    return true;
+  },
+
+  // Elige el esqueleto de carga de una pantalla: las pantallas con esqueleto
+  // propio lo pintan ellas; si ya hay contenido, se sustituye solo la zona de
+  // datos; en el primer acceso se pinta el esqueleto completo.
+  _ponerEsqueletoCarga(el, page) {
+    if (!el) return;
+    const propio = page === 'web' || page === 'web-publicaciones' || page === 'web-consultas' || page === 'irun' || page === 'milanuncios' || page === 'backups';
+    if (propio) return;
+    if (this._esqueletoEnZonaDatos(el, page, null)) return;
+    el.innerHTML = this._pageSkeleton(page);
+  },
+
+  // Carga por bloques: pinta ya la cabecera real de la pantalla y un bloque de
+  // esqueleto por sección mientras llegan los datos. Si la pantalla ya tenía
+  // contenido, conserva su cabecera, filtros y barras y solo cambia la zona de
+  // datos. El render completo la sustituye al terminar.
+  _cabeceraConBloques(el, head, bloques) {
+    if (!el) return;
+    if (this._esqueletoEnZonaDatos(el, null, bloques || {})) return;
+    const esqueleto = this._bloquesSkeletonHtml(bloques, true);
     el.innerHTML = `<div class="page-list-container carga-bloques">${this._screenHead(head || {})}<div role="status" aria-label="Cargando contenido">${esqueleto}</div></div>`;
   },
 

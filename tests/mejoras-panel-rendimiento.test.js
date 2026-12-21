@@ -127,9 +127,92 @@ describe('Esqueletos por bloque y estados de error', () => {
     assert.match(leer('src/js/dashboard-backups.js'), /Cargando copias de seguridad…[\s\S]{0,200}skeleton-line/);
   });
 
+  it('con contenido previo conserva cabecera, filtros y barras y cambia solo la zona de datos', () => {
+    const crearHijo = (clase, extra) => Object.assign({
+      nodeType: 1, clases: new Set(clase ? [clase] : []), quitado: false,
+      classList: { contains(c) { return this._s.has(c); }, add(c) { this._s.add(c); } },
+      matches(sel) { return sel.split(',').map(s => s.trim().replace(/^\./, '')).some(c => this.clases.has(c)); },
+      remove() { this.quitado = true; }
+    }, extra || {});
+    const icono = (clase) => {
+      const h = crearHijo(clase);
+      h.classList._s = h.clases;
+      return h;
+    };
+    const head = icono('screen-head');
+    const filtros = icono('filters-bar');
+    const cabeceraLista = icono('list-header');
+    const datos = icono('card');
+    let insertado = '';
+    const cont = {
+      children: [head, filtros, cabeceraLista, datos],
+      classList: { _s: new Set(), add(c) { this._s.add(c); } },
+      insertAdjacentHTML(pos, html) { insertado = html; }
+    };
+    const el = { querySelector: (sel) => sel === '.page-list-container' ? cont : null };
+    const ok = Dashboard._esqueletoEnZonaDatos(el, 'socios-activos', null);
+    assert.equal(ok, true);
+    assert.equal(datos.quitado, true);
+    assert.equal(head.quitado, false);
+    assert.equal(filtros.quitado, false);
+    assert.equal(cabeceraLista.quitado, false);
+    assert.match(insertado, /data-esqueleto-bloque="1"/);
+    assert.match(insertado, /role="status"/);
+    assert.match(insertado, /skeleton-table-row/);
+    assert.equal(cont.classList._s.has('carga-bloques'), true);
+
+    let insertadoAnimales = '';
+    const contA = {
+      children: [icono('screen-head'), icono('filters-bar'), icono('animal-grid')],
+      classList: { add() {} },
+      insertAdjacentHTML(pos, html) { insertadoAnimales = html; }
+    };
+    const elA = { querySelector: (sel) => sel === '.page-list-container' ? contA : null };
+    assert.equal(Dashboard._esqueletoEnZonaDatos(elA, 'animales', null), true);
+    assert.match(insertadoAnimales, /skeleton-grid/);
+    assert.match(insertadoAnimales, /skeleton-thumb/);
+  });
+
+  it('un hub conserva la cabecera y pinta tarjetas KPI y paneles', () => {
+    const crearHijo = (clase) => ({
+      nodeType: 1, classes: new Set([clase]), quitado: false,
+      classList: { contains: () => false, add() {} },
+      matches(sel) { return sel.split(',').map(s => s.trim().replace(/^\./, '')).some(c => this.classes.has(c)); },
+      remove() { this.quitado = true; }
+    });
+    let insertado = '';
+    const cont = {
+      children: [crearHijo('screen-head'), crearHijo('stats-grid')],
+      classList: { add() {} },
+      insertAdjacentHTML(pos, html) { insertado = html; }
+    };
+    const el = { querySelector: () => cont };
+    assert.equal(Dashboard._esqueletoEnZonaDatos(el, 'socios', null), true);
+    assert.match(insertado, /skeleton-kpis/);
+    assert.match(insertado, /skeleton-panels/);
+  });
+
+  it('al volver a una pantalla con contenido no se usa el esqueleto de pantalla completa', () => {
+    const chrome = { nodeType: 1, classes: new Set(['screen-head']), classList: { contains: () => false, add() {} }, matches(sel) { return sel.includes('screen-head'); }, remove() {} };
+    const datos = { nodeType: 1, classes: new Set(['card']), classList: { contains: () => false, add() {} }, matches() { return false; }, remove() {} };
+    const cont = { children: [chrome, datos], classList: { add() {} }, insertAdjacentHTML() {} };
+    const el = { innerHTML: 'contenido previo', querySelector: (sel) => sel === '.page-list-container' ? cont : null };
+    const previo = Dashboard._pageSkeleton;
+    Dashboard._pageSkeleton = () => '<div class="page-skeleton">completo</div>';
+    try {
+      Dashboard._ponerEsqueletoCarga(el, 'socios-activos');
+      assert.equal(el.innerHTML, 'contenido previo', 'no tapa la pantalla con el esqueleto completo');
+      const vacio = { innerHTML: '', querySelector: () => null };
+      Dashboard._ponerEsqueletoCarga(vacio, 'socios-activos');
+      assert.match(vacio.innerHTML, /page-skeleton/);
+    } finally {
+      Dashboard._pageSkeleton = previo;
+    }
+  });
+
   it('las pantallas con cabecera propia no se tapan con el esqueleto genérico', () => {
     const dash = leer('src/js/dashboard.js');
-    assert.match(dash, /esqueletoPropio = page === 'web' \|\| page === 'web-publicaciones' \|\| page === 'web-consultas' \|\| page === 'irun' \|\| page === 'milanuncios' \|\| page === 'backups'/);
+    assert.match(dash, /const propio = page === 'web' \|\| page === 'web-publicaciones' \|\| page === 'web-consultas' \|\| page === 'irun' \|\| page === 'milanuncios' \|\| page === 'backups'/);
   });
 });
 

@@ -21745,6 +21745,15 @@ html[data-theme="dark"] .webc-consulta-mensaje { background: #0f1a13; border-lef
 @media print {
   .indicador-recarga { display: none !important; }
 }
+/* Esqueleto que sustituye solo la zona de datos: reserva altura para que la
+   cabecera, las pestañas y los filtros de arriba no se muevan. */
+.esqueleto-bloque {
+  min-height: 320px;
+}
+.esqueleto-bloque > .skeleton-table-card:first-child { margin-top: 0; }
+.esqueleto-bloque .skeleton-grid,
+.esqueleto-bloque .skeleton-kpis { margin-top: 0; }
+
 /* Cargando con esqueleto en informes y copias (misma forma que el contenido). */
 .irun-loading--skel, .milan-loading--skel { display: grid; gap: 12px; width: 100%; padding: 4px 0; }
 
