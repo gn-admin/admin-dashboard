@@ -4,6 +4,11 @@
 > Última actualización: 2026-12-21. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-21 — Indicador discreto de recarga en segundo plano (v1034)
+
+- **Qué:** componente compartido `IndicadorRecarga` en `src/js/utils.js` con región viva `#indicador-recarga` en `index.html` y estilo en `styles.css` (píldora arriba al centro, «Actualizando…», oculta con opacidad, `prefers-reduced-motion` e impresión). Solo aparece si la recarga sigue en curso a los 1,5 s; si aparece, se queda al menos 0,6 s; varias recargas a la vez comparten un solo aviso. Conectado a las recargas en segundo plano del panel (`_refrescarListaVisible`, `_refrescarWebDashboardVisible`, lista de eventos de voluntariado y cambio de tiempo real) y del gestor web (`recargar`, `refrescarDesdeSync`, revalidación con caché de `cargarEsencial` y `cargarSecundario`). `CACHE_NAME` **v1034** y 9 tests de caché actualizados; test nuevo `tests/indicador-recarga.test.js` (6 pruebas). Nota: `docs/cambios/2026-12-21-indicador-recarga-segundo-plano.md`.
+- **Comprobado:** `tests-de-cambios --estricto` 383/383 y lint OK. Con `test-results/verificar-indicador-recarga.mjs` (Playwright y admin de prueba, APIs con retraso controlado, sin escrituras) en local (`127.0.0.1:8080`) y en producción: recarga rápida (0,35 s) sin aviso visible; recarga lenta (2,3 s) con aviso visible a los ~1,51-1,54 s y oculto al terminar; 0 errores de consola. Producción sirve `gn-encuestas-v1034`. Commit `2513173` en `main`.
+
 ## 2026-12-21 — Skeletons: animación sin desplazamiento (v1033)
 
 - **Causa:** los skeletons del menú lateral (`.nav-skel-item`, `.nav-skel-section`), la barra inferior (`.nav-skel-tab`) y la ficha de voluntariado (`.vol-skel-avatar`, `.vol-skel-icon`, `.vol-skel-dot`) usaban `skeletonShimmer`, que mueve la caja con `transform: translateX(...)`; al ser elementos de fondo y forma, salían hacia la derecha de su contenedor.
