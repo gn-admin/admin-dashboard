@@ -4,12 +4,12 @@
 > Última actualización: 2026-12-21. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
-## 2026-12-22 — Recuerdos: casilla de evento o fallecimiento (v1040, backend v377)
+## 2026-12-22 — Recuerdos: casilla de evento o fallecimiento (v1040, backend v382)
 
 - **Qué:** el formulario de recuerdos (pestaña Recuerdos) añade la casilla «Es un recuerdo por un evento o momento que salió bien». Desmarcada es recuerdo por fallecimiento; marcada guarda `recuerdo_tipo: 'evento'`. El backend lo normaliza (`webRecuerdoTipo`), lo guarda en la columna aditiva `recuerdo_tipo` y lo publica como `recuerdoTipo` en `webConstruirPublicacion` y en la proyección de tarjeta. En el listado el chip muestra «Recuerdo · evento».
 - **Archivos:** `src/js/web.js`, `src/js/sw.js`, `apps-script/WebPublicaciones.gs`, `tests/publicaciones-gestor.test.js`, tests de caché, `docs/cambios/2026-12-22-recuerdo-tipo.md`.
 - **Comprobado:** tests dirigidos (`publicaciones-gestor`, `push-panel`, `papelera`, `backups-panel`) 35/35, `npm run lint` OK y sintaxis de `WebPublicaciones.gs` OK. Publicación «primera-pop-up-de-adopciones» marcada como evento en producción; la web muestra «Así lo vivimos».
-- **Despliegue:** commit en `main` del panel (caché `gn-encuestas-v1040`); backend Apps Script versión **377** activa en las dos implementaciones.
+- **Despliegue:** commit en `main` del panel (caché `gn-encuestas-v1040`); backend Apps Script versión **382** activa en las dos implementaciones (v377 se desplegó por error solo con dos archivos; se restauró desde v376 y se publicó v378, y v382 es la limpia tras el ajuste puntual de la publicación).
 
 ## 2026-12-21 — Backend: ConsultasWeb con «[Web] Contacto general» desplegado (v376, producción)
 
