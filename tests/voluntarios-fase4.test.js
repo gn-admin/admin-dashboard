@@ -155,6 +155,99 @@ describe('Voluntariado · Fase 4', () => {
     assert.equal(escrituras, 0);
   });
 
+  it('la ficha y el modal no dicen «email enviado» si el email es el de la asociación', () => {
+    const d = Object.create(Dashboard);
+    const prevConf = global.CONFIG;
+    const prevIcons = global.Icons;
+    global.CONFIG = { contacto: { email: 'asociacion@test.es' } };
+    global.Icons = new Proxy({}, { get: () => '' });
+    try {
+      const v = { id: 'v1', nombre: 'Ana', email: 'asociacion@test.es', estado: 'PENDIENTE_CURSO', token_alta: 't', token_expira_en: '2026-12-31T00:00:00.000Z' };
+      const html = d._enlaceVoluntarioHtml(v, 'https://x.test/alta', '2026-12-31T00:00:00.000Z', 'curso', { email_enviado: true, email_to: 'asociacion@test.es' });
+      assert.doesNotMatch(html, /Email enviado/i);
+      assert.match(html, /buzón de la asociación/);
+      const resultado = d._voluntarioResultadoEnvio({ email_enviado: true, email_to: 'asociacion@test.es' }, v.email, v);
+      assert.equal(resultado.tono, 'warning');
+      assert.doesNotMatch(resultado.texto, /Email enviado/i);
+      assert.match(resultado.texto, /no a la persona/);
+      const ficha = d._voluntarioUltimoEnvioTexto({ email: 'asociacion@test.es', ultimo_envio_estado: 'buzon_asociacion', ultimo_envio_en: '2026-12-22T10:00:00.000Z', ultimo_envio_fase: 'curso', ultimo_envio_to: 'asociacion@test.es' });
+      assert.doesNotMatch(ficha, /email enviado/i);
+      assert.match(ficha, /buzón de la asociación/);
+    } finally {
+      if (prevConf === undefined) delete global.CONFIG; else global.CONFIG = prevConf;
+      if (prevIcons === undefined) delete global.Icons; else global.Icons = prevIcons;
+    }
+  });
+
+  it('el botón de WhatsApp usa el teléfono de la ficha o el enlace genérico', () => {
+    const d = Object.create(Dashboard);
+    const prevIcons = global.Icons;
+    global.Icons = new Proxy({}, { get: () => '' });
+    try {
+      const base = { id: 'v1', nombre: 'Ana', email: 'ana@test.es', estado: 'PENDIENTE_CURSO', token_alta: 't', token_expira_en: '2026-12-31T00:00:00.000Z' };
+      const conTel = d._enlaceVoluntarioHtml(Object.assign({}, base, { telefono: '+34 600 123 123' }), 'https://x.test/alta', '', 'curso');
+      assert.match(conTel, /href="https:\/\/wa\.me\/34600123123\?text=/);
+      assert.doesNotMatch(conTel, /wa\.me\/\?text=/);
+      const fijo = d._voluntarioTelefonoWhatsapp('943 11 22 33');
+      assert.equal(fijo, '34943112233');
+      const generico = d._enlaceVoluntarioHtml(base, 'https://x.test/alta', '', 'curso');
+      assert.match(generico, /href="https:\/\/wa\.me\/\?text=/);
+      assert.equal(d._voluntarioTelefonoWhatsapp(''), '');
+      assert.equal(d._voluntarioTelefonoWhatsapp('12'), '');
+      assert.equal(d._voluntarioTelefonoWhatsapp('12345678'), '', 'sin prefijo internacional no se inventa el país');
+      assert.equal(d._voluntarioTelefonoWhatsapp('+34 600 123 123'), '34600123123');
+      assert.equal(d._voluntarioTelefonoWhatsapp('0034 600 123 123'), '34600123123');
+    } finally {
+      if (prevIcons === undefined) delete global.Icons; else global.Icons = prevIcons;
+    }
+  });
+
+  it('un enlace nuevo no muestra el último envío de un enlace anterior', () => {
+    const d = Object.create(Dashboard);
+    const prevConf = global.CONFIG;
+    const prevIcons = global.Icons;
+    global.CONFIG = { contacto: { email: 'asociacion@test.es' } };
+    global.Icons = new Proxy({}, { get: () => '' });
+    try {
+      const v = {
+        id: 'v1', nombre: 'Ana', email: 'ana@test.es', estado: 'PENDIENTE_COMPROMISO', token_alta: 't',
+        ultimo_envio_estado: 'enviado', ultimo_envio_en: '2026-12-22T10:00:00.000Z',
+        ultimo_envio_fase: 'compromiso', ultimo_envio_to: 'ana@test.es'
+      };
+      const nuevo = d._enlaceVoluntarioHtml(v, 'https://x.test/nuevo', '', 'compromiso');
+      assert.doesNotMatch(nuevo, /Email enviado/i);
+      assert.doesNotMatch(nuevo, /A la persona/);
+      const actual = d._enlaceVoluntarioHtml(v, 'https://x.test/actual', '', 'compromiso', undefined, { ultimoEnvio: true });
+      assert.match(actual, /Email enviado/);
+      const otraFase = d._enlaceVoluntarioHtml(v, 'https://x.test/curso', '', 'curso', undefined, { ultimoEnvio: true });
+      assert.doesNotMatch(otraFase, /Email enviado/i);
+    } finally {
+      if (prevConf === undefined) delete global.CONFIG; else global.CONFIG = prevConf;
+      if (prevIcons === undefined) delete global.Icons; else global.Icons = prevIcons;
+    }
+  });
+
+  it('aplica y resume el estado real del último envío guardado', () => {
+    const d = Object.create(Dashboard);
+    const prevConf = global.CONFIG;
+    global.CONFIG = { contacto: { email: 'asociacion@test.es' } };
+    try {
+      const v = { email: 'ana@test.es' };
+      d._voluntarioAplicarUltimoEnvio(v, {
+        ultimo_envio_estado: 'enviado', ultimo_envio_en: '2026-12-22T10:00:00.000Z',
+        ultimo_envio_fase: 'curso', ultimo_envio_to: 'ana@test.es', ultimo_envio_error: ''
+      });
+      assert.equal(v.ultimo_envio_estado, 'enviado');
+      assert.match(d._voluntarioUltimoEnvioTexto(v), /A la persona \(ana@test\.es\)/);
+      const fallo = d._voluntarioUltimoEnvioTexto({ email: 'ana@test.es', ultimo_envio_estado: 'error', ultimo_envio_error: 'sin permisos' });
+      assert.match(fallo, /Falló el envío: sin permisos/);
+      assert.equal(d._voluntarioUltimoEnvioTexto({}), '');
+      assert.match(d._voluntarioUltimoEnvioTexto({ email: 'asociacion@test.es', ultimo_envio_estado: 'enviado' }), /buzón de la asociación/);
+    } finally {
+      if (prevConf === undefined) delete global.CONFIG; else global.CONFIG = prevConf;
+    }
+  });
+
   it('quitar todas las sesiones avisa si falla alguna cancelación', async () => {
     const d = Object.create(Dashboard);
     const prevApi = global.API;

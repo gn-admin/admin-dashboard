@@ -4,6 +4,21 @@
 > Última actualización: 2026-12-22. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-22 — WhatsApp del modal de enlace con el teléfono de la ficha (v1050)
+
+- **Qué:** el botón «Enviar por WhatsApp» del modal de enlace usa el teléfono de la ficha (`wa.me/<teléfono>?text=…`) si existe. Normaliza a dígitos, quita el prefijo `00` y añade `34` a los números de 9 cifras. Sin teléfono válido, queda el enlace genérico `wa.me/?text=…`.
+- **Archivos:** `src/js/dashboard.js` (`_voluntarioTelefonoWhatsapp`, `_enlaceVoluntarioHtml`), `src/sw.js` (`gn-encuestas-v1049` → `gn-encuestas-v1050`) y 9 tests de caché, `tests/voluntarios-fase4.test.js`, `docs/cambios/2026-12-22-whatsapp-telefono-ficha.md`.
+- **Comprobado:** `node --check src/js/dashboard.js`, `npm run lint`, tests de voluntariado 164/164 y los 9 tests de caché; `git diff --check` limpio.
+- **Pendiente:** abrir el enlace con un teléfono real en el navegador y subir el frontend a Pages.
+
+## 2026-12-22 — Último envío real del enlace y aviso si el email es el de la asociación (v1049, backend v386)
+
+- **Qué:** el modal y la ficha ya no dicen «email enviado» si el email de la ficha es el de la asociación: avisan de que el aviso llega al buzón de la asociación y no a la persona. El backend (`Voluntariado.gs`) guarda `ultimo_envio_estado` (`enviado`, `buzon_asociacion` o `error`), `ultimo_envio_en`, `ultimo_envio_fase`, `ultimo_envio_to` y `ultimo_envio_error` al aprobar, validar curso y reenviar el enlace; la ficha muestra «Último envío» y el modal usa ese estado si no hay uno nuevo.
+- **Archivos:** `src/js/dashboard.js`, `src/sw.js` (`gn-encuestas-v1048` → `gn-encuestas-v1049`) y 9 tests de caché, `tests/voluntarios-fase4.test.js`, `docs/cambios/2026-12-22-ultimo-envio-enlace-asociacion.md`; backend local `apps-script/Voluntariado.gs`.
+- **Comprobado:** `node --check src/js/dashboard.js`, `npm run lint`, tests dirigidos 271/271 (incluye `voluntarios-fase4`, `voluntarios-frontend`, `voluntarios-backend` y los 9 tests de caché); `git diff --check` limpio. Backend desplegado con `test-results/deploy-voluntariado-aprobacion.mjs --aplicar`: implementación activa versión **386**, remoto == local y `health` responde.
+- **Revisión con ojos frescos:** el modal ya no hereda el último envío en enlaces nuevos (solo en vistas del enlace actual), el aviso de asociación no se duplica, el snackbar de error usa el texto correcto y el backend centraliza el guardado del último envío.
+- **Pendiente:** revisar en el navegador el modal y la ficha con el email de la asociación; las columnas nuevas se añaden solas a la hoja al primer guardado.
+
 ## 2026-12-22 — Revisión UI/UX (escritorio, tablet, móvil) (v1042)
 
 - **Auditoría:** `auditoria-local-ui.mjs` (46 rutas × 3 anchos, 6 roles) → 138 vistas, 1 aviso: axe `color-contrast` en `.empty-state p` de `#acogidas-activas` (escritorio). Corregido: `.empty-state p` usa `--gray-500`.

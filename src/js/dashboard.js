@@ -22728,21 +22728,66 @@ const Dashboard = {
       `</span>`;
   },
 
-  _voluntarioEnvioEstadoHtml(d) {
-    if (!d || d.email_enviado === undefined) return '';
-    if (d.email_enviado) {
-      return `<p style="margin:0 0 10px;padding:9px 12px;border-radius:8px;background:var(--green-50,#ecfdf5);color:var(--green-800,#166534);font-size:.84rem">Email enviado${d.email_to ? ' a <b>' + this._esc(d.email_to) + '</b>' : ''}.</p>`;
-    }
-    return `<p style="margin:0 0 10px;padding:9px 12px;border-radius:8px;background:var(--amber-50,#fffbeb);color:var(--amber-800,#92400e);font-size:.84rem">No se pudo enviar el email${d.email_error ? ': ' + this._esc(d.email_error) : ''}. Copia el enlace para enviarlo a mano.</p>`;
+  _voluntarioEnvioEsAsociacion(d, v) {
+    if (v && this._voluntarioEmailEsAsociacion(v)) return true;
+    return !!(d && this._voluntarioEmailEsAsociacion({ email: d.email_to || (v && v.email) || '' }));
   },
 
-  _voluntarioResultadoEnvio(d, emailFallback) {
+  _voluntarioAvisoAsociacion(d, v) {
+    const email = (d && d.email_to) || (v && v.email) || '';
+    return 'El email de la ficha es el de la asociación' + (email ? ' (' + email + ')' : '') + '. ';
+  },
+
+  _voluntarioEnvioEstadoHtml(d, v) {
+    if (!d || d.email_enviado === undefined) return '';
+    const esAsociacion = this._voluntarioEnvioEsAsociacion(d, v);
+    const caja = (color, fondo, letra, texto) => `<p style="margin:0 0 10px;padding:9px 12px;border-radius:8px;background:var(--${color}-50,${fondo});color:var(--${color}-800,${letra});font-size:.84rem">${texto}</p>`;
+    if (d.email_enviado) {
+      if (esAsociacion) {
+        return caja('amber', '#fffbeb', '#92400e', this._esc(this._voluntarioAvisoAsociacion(d, v) + 'El aviso llega al buzón de la asociación, no a la persona. Copia el mensaje y envíalo por WhatsApp.'));
+      }
+      return caja('green', '#ecfdf5', '#166534', `Email enviado${d.email_to ? ' a <b>' + this._esc(d.email_to) + '</b>' : ''}.`);
+    }
+    if (esAsociacion) {
+      return caja('amber', '#fffbeb', '#92400e', this._esc(this._voluntarioAvisoAsociacion(d, v) + 'No se pudo enviar el aviso' + (d.email_error ? ': ' + d.email_error : '') + '. Copia el mensaje y envíalo por WhatsApp.'));
+    }
+    return caja('amber', '#fffbeb', '#92400e', this._esc('No se pudo enviar el email' + (d.email_error ? ': ' + d.email_error : '') + '. Copia el enlace para enviarlo a mano.'));
+  },
+
+  _voluntarioResultadoEnvio(d, emailFallback, v) {
     const to = (d && d.email_to) || emailFallback || '';
+    const esAsociacion = this._voluntarioEnvioEsAsociacion(d, v || { email: to });
     if (!d || d.email_enviado === undefined) {
       return { ok: null, texto: 'Enlace generado. Comprueba el envío del email antes de cerrar.' };
     }
+    if (esAsociacion) {
+      const base = this._voluntarioAvisoAsociacion(d, v || { email: to });
+      if (d.email_enviado)       return { ok: true, tono: 'warning', texto: base + 'El aviso llega al buzón de la asociación, no a la persona. Copia el mensaje y envíalo por WhatsApp.' };
+      return { ok: false, texto: base + 'No se pudo enviar el aviso' + (d.email_error ? ': ' + d.email_error : '') + '. Copia el mensaje y envíalo por WhatsApp.' };
+    }
     if (d.email_enviado) return { ok: true, texto: 'Email enviado' + (to ? ' a ' + to : '') + '.' };
     return { ok: false, texto: 'No se pudo enviar el email' + (d.email_error ? ': ' + d.email_error : '') + '. Copia el enlace para enviarlo a mano.' };
+  },
+
+  _voluntarioAplicarUltimoEnvio(v, d) {
+    if (!v || !d) return;
+    ['ultimo_envio_estado', 'ultimo_envio_en', 'ultimo_envio_fase', 'ultimo_envio_to', 'ultimo_envio_error'].forEach(k => {
+      if (d[k] !== undefined) v[k] = d[k];
+    });
+  },
+
+  _voluntarioUltimoEnvioTexto(v) {
+    const estado = String((v && v.ultimo_envio_estado) || '').toLowerCase();
+    if (!estado) return '';
+    const fase = String((v && v.ultimo_envio_fase) || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
+    const cuando = v.ultimo_envio_en ? ' el ' + this._fmtFecha(v.ultimo_envio_en) : '';
+    const to = v.ultimo_envio_to ? ' (' + v.ultimo_envio_to + ')' : '';
+    if (estado === 'error') return 'Falló el envío' + cuando + (v.ultimo_envio_error ? ': ' + v.ultimo_envio_error : '');
+    if (estado === 'buzon_asociacion' || this._voluntarioEmailEsAsociacion(v)) {
+      return 'Al buzón de la asociación' + to + cuando + '; no a la persona · ' + fase;
+    }
+    if (estado === 'enviado') return 'A la persona' + to + cuando + ' · ' + fase;
+    return '';
   },
 
   _voluntarioMensajeAlta(v, url, expira, fase) {
@@ -23510,6 +23555,7 @@ const Dashboard = {
     const enlaceFase = v.token_alta
       ? `${faseActual === 'compromiso' ? 'Compromiso' : 'Curso'} · ${v.token_expira_en ? 'caduca el ' + this._esc(this._fmtFecha(v.token_expira_en)) : 'activo'}`
       : 'Sin enlace';
+    const ultimoEnvioTxt = this._voluntarioUltimoEnvioTexto(v);
     const activasPorPersona = this._voluntarioActividadesActivasPorPersona(actividades);
     const actividadesHtml = actividades.length
       ? `<div class="card-body-flush"><table class="data-table personas-table"><thead><tr><th scope="col">Evento / actividad</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${actividades.map(a => {
@@ -23616,6 +23662,7 @@ const Dashboard = {
                 ${this._voluntarioDatoHtml('Curso completado', v.curso_completado_en ? this._esc(this._fmtFecha(v.curso_completado_en)) : '')}
                 ${this._voluntarioDatoHtml('Compromiso validado', v.compromiso_validado_en ? this._esc(this._fmtFecha(v.compromiso_validado_en)) : '')}
                 ${this._voluntarioDatoHtml('Enlace actual', this._esc(enlaceFase), { wide: true })}
+                ${ultimoEnvioTxt ? this._voluntarioDatoHtml('Último envío', this._esc(ultimoEnvioTxt), { wide: true }) : ''}
                 ${this._voluntarioDatoHtml('Versión de formación', this._esc(v.version_formacion || ''))}
                 ${this._voluntarioDatoHtml('IP de aceptación', v.ip_aceptacion ? `${this._esc(v.ip_aceptacion)} <span class="vol-dato-note">(best-effort, no verificación)</span>` : '')}
                 ${this._voluntarioDatoHtml('Navegador', this._esc(v.user_agent_aceptacion || ''), { wide: true })}
@@ -24891,12 +24938,13 @@ const Dashboard = {
   },
 
   _voluntarioAvisoAprobacion(aviso, extra) {
+    const avisoWarning = !!(aviso && (aviso.ok === false || aviso.tono === 'warning'));
     const base = aviso && aviso.ok === false
       ? 'Solicitud aprobada, pero ' + aviso.texto
       : 'Solicitud aprobada. ' + ((aviso && aviso.texto) || '');
     return {
       texto: base + ((extra && extra.texto) || ''),
-      tipo: (aviso && aviso.ok === false) || (extra && extra.warning) ? 'warning' : 'success'
+      tipo: avisoWarning || (extra && extra.warning) ? 'warning' : 'success'
     };
   },
 
@@ -25041,7 +25089,8 @@ const Dashboard = {
     if (v) Object.assign(v, data, { estado: d.estado || 'PENDIENTE_CURSO', token_expira_en: d.token_expira_en || '', token_alta: v.token_alta || 'activo', fase_enlace: 'curso' });
     this._scheduleTopbarAlerts();
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
-    const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '');
+    this._voluntarioAplicarUltimoEnvio(v, d);
+    const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '', v);
     this.cancelForm(this._voluntariosPageId());
     this.viewVoluntario(id);
     this.showInfoModal('Solicitud aprobada · enlace de curso', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'curso', d));
@@ -25267,7 +25316,10 @@ const Dashboard = {
     if (d.id) {
       await this._loadList('voluntarios', () => API.getVoluntarios(), true).catch(() => {});
       const v = this._byId(this.voluntarios, d.id);
-      if (v) Object.assign(v, { estado: d.estado || 'PENDIENTE_CURSO', token_expira_en: d.token_expira_en || '', fase_enlace: 'curso' });
+      if (v) {
+        Object.assign(v, { estado: d.estado || 'PENDIENTE_CURSO', token_expira_en: d.token_expira_en || '', fase_enlace: 'curso' });
+        this._voluntarioAplicarUltimoEnvio(v, d);
+      }
       this._ultimoEnlaceVoluntario = { id: d.id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
       this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
@@ -25277,7 +25329,7 @@ const Dashboard = {
       await this.renderVoluntarios(this._voluntariosEl());
     }
     this._scheduleTopbarAlerts();
-    const aviso = this._voluntarioResultadoEnvio(d, data.email || '');
+    const aviso = this._voluntarioResultadoEnvio(d, data.email || '', { email: data.email || '' });
     const extra = await this._voluntarioPreinscribirEventos(d.id, eventosSel);
     const mensaje = this._voluntarioAvisoAprobacion(aviso, extra);
     this.showSnackbar(mensaje.texto, mensaje.tipo);
@@ -25305,29 +25357,55 @@ const Dashboard = {
       email === this._emailNorm(cfg.CONTACT_EMAIL);
   },
 
-  _enlaceVoluntarioHtml(v, url, expira, fase, envio) {
+  // Teléfono para wa.me: solo dígitos. Un español de 9 cifras lleva 34 delante;
+  // el resto necesita prefijo internacional (10 cifras o más).
+  _voluntarioTelefonoWhatsapp(telefono) {
+    let d = String(telefono || '').replace(/[^\d]/g, '');
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    if (d.length === 9) d = '34' + d;
+    return d.length >= 10 ? d : '';
+  },
+
+  _enlaceVoluntarioHtml(v, url, expira, fase, envio, opts) {
     const mensaje = this._voluntarioMensajeAlta(v, url, expira, fase);
     const cuerpo = encodeURIComponent(mensaje);
     const esCompromiso = String(fase || '').toLowerCase() === 'compromiso';
     const asunto = encodeURIComponent((esCompromiso ? 'Compromiso de voluntariado' : 'Curso de voluntariado') + ' · Grupo Nebak');
-    const wa = 'https://wa.me/?text=' + cuerpo;
+    const telWhatsapp = this._voluntarioTelefonoWhatsapp(v && v.telefono);
+    const wa = telWhatsapp ? 'https://wa.me/' + telWhatsapp + '?text=' + cuerpo : 'https://wa.me/?text=' + cuerpo;
+    const waTitulo = telWhatsapp ? ' title="Abrir WhatsApp de ' + this._esc(v.telefono) + '"' : '';
     const email = String((v && v.email) || '').trim();
     const esAsociacion = this._voluntarioEmailEsAsociacion(v);
-    const avisoEmail = esAsociacion
-      ? `<div class="alert-item warning vol-enlace-aviso">${Icons.alertTriangle} <span>El email de la ficha es el de la asociación (<b>${this._esc(email)}</b>). El correo no le llegará a la persona: copia el mensaje y envíalo por WhatsApp.</span></div>`
-      : '';
     const intro = esAsociacion
       ? 'Copia el mensaje y envíalo por WhatsApp a la persona. El enlace es personal: incluye su DNI firmado y caduca.'
       : `Copia el mensaje o envíalo a <b>${this._esc(email || 'la persona')}</b> por WhatsApp o email. El enlace es personal: incluye su DNI firmado y caduca.`;
+    // El último envío guardado solo se muestra en las vistas del enlace actual
+    // (o si el backend acaba de enviarlo). Un enlace nuevo aún no se ha enviado.
+    let envioMostrar = envio;
+    if (opts && opts.ultimoEnvio && (!envioMostrar || envioMostrar.email_enviado === undefined)) {
+      const faseNorm = esCompromiso ? 'compromiso' : 'curso';
+      const faseGuardada = String((v && v.ultimo_envio_fase) || '').toLowerCase();
+      if (v && v.ultimo_envio_estado && (!faseGuardada || faseGuardada === faseNorm)) {
+        envioMostrar = {
+          email_enviado: String(v.ultimo_envio_estado).toLowerCase() !== 'error',
+          email_to: v.ultimo_envio_to || '',
+          email_error: v.ultimo_envio_error || ''
+        };
+      }
+    }
+    const estadoHtml = this._voluntarioEnvioEstadoHtml(envioMostrar, v);
+    const avisoEmail = esAsociacion && !estadoHtml
+      ? `<div class="alert-item warning vol-enlace-aviso">${Icons.alertTriangle} <span>El email de la ficha es el de la asociación (<b>${this._esc(email)}</b>). El correo no le llegará a la persona: copia el mensaje y envíalo por WhatsApp.</span></div>`
+      : '';
     return `<div class="vol-enlace-modal">
-      ${this._voluntarioEnvioEstadoHtml(envio)}
+      ${estadoHtml}
       ${avisoEmail}
       <p class="vol-enlace-intro">${intro}</p>
       <label class="vol-enlace-label" for="vol-enlace-texto">Mensaje listo para copiar o enviar por WhatsApp</label>
       <textarea id="vol-enlace-texto" class="vol-enlace-texto" readonly rows="9">${this._esc(mensaje)}</textarea>
       <div class="vol-enlace-acciones">
         <button type="button" class="btn btn-primary btn-sm" data-action="copiarTextoVoluntario">Copiar mensaje</button>
-        <a class="btn btn-outline-green btn-sm" href="${wa}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <a class="btn btn-outline-green btn-sm" href="${wa}" target="_blank" rel="noopener"${waTitulo}>Enviar por WhatsApp</a>
         <a class="btn btn-outline-green btn-sm" href="mailto:${this._esc(email)}?subject=${asunto}&body=${cuerpo}">Enviar por email</a>
       </div>
       <p class="vol-enlace-pie">${expira ? 'Caduca el ' + this._esc(this._fmtFecha(expira)) + '. ' : ''}<a href="${this._esc(url)}" target="_blank" rel="noopener">Abrir enlace</a> (no lo compartas: identifica a la persona).</p>
@@ -25337,7 +25415,7 @@ const Dashboard = {
   verEnlaceVoluntario(id) {
     const e = this._ultimoEnlaceVoluntario;
     if (!e || String(e.id) !== String(id)) { this.showSnackbar('Genera el enlace para verlo aquí', 'warning'); return; }
-    this.showInfoModal('Enlace de ' + (e.fase === 'compromiso' ? 'compromiso' : 'curso'), this._enlaceVoluntarioHtml(this._byId(this.voluntarios, id) || {}, e.url, e.expira, e.fase));
+    this.showInfoModal('Enlace de ' + (e.fase === 'compromiso' ? 'compromiso' : 'curso'), this._enlaceVoluntarioHtml(this._byId(this.voluntarios, id) || {}, e.url, e.expira, e.fase, undefined, { ultimoEnvio: true }));
   },
 
   _copiarAlPortapapeles(texto) {
@@ -25376,21 +25454,22 @@ const Dashboard = {
     if (d.token_expira_en) v.token_expira_en = d.token_expira_en;
     if (d.fase) v.fase_enlace = d.fase;
     if (d.renovado) v.token_alta = 'activo';
+    this._voluntarioAplicarUltimoEnvio(v, d);
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
-    const aviso = this._voluntarioResultadoEnvio(d, v.email || '');
+    const aviso = this._voluntarioResultadoEnvio(d, v.email || '', v);
     const esAsociacion = this._voluntarioEmailEsAsociacion(v);
     // El modal sale siempre: aunque el email se envíe, el gestor puede copiar el
     // mensaje y mandarlo por WhatsApp (sobre todo si la ficha usa el email de
     // la asociación porque la persona aún no ha dado el suyo).
-    const titulo = 'Enlace de ' + fase + (d.email_enviado ? ' · email enviado' : '');
+    const titulo = 'Enlace de ' + fase + (d.email_enviado ? (esAsociacion ? ' · aviso al buzón de la asociación' : ' · email enviado') : '');
+    // Si la ficha está abierta detrás del modal, se repinta para mostrar el
+    // nuevo «Último envío» sin recargar la lista.
+    const detalle = typeof document !== 'undefined' && document.getElementById('page-' + this._voluntariosPageId())
+      ? document.getElementById('page-' + this._voluntariosPageId()).querySelector('.page-detail-container.active')
+      : null;
+    if (detalle && detalle.dataset && detalle.dataset.detailKey === 'voluntario:' + id) this.viewVoluntario(id);
     this.showInfoModal(titulo, this._enlaceVoluntarioHtml(v, d.url || '', d.token_expira_en || '', fase, d));
-    if (aviso.ok === false) {
-      this.showSnackbar('No se pudo enviar el email. Copia el mensaje y envíalo por WhatsApp.', 'warning');
-    } else if (esAsociacion) {
-      this.showSnackbar('Email enviado al buzón de la asociación. Copia el mensaje y envíalo por WhatsApp a la persona.', 'warning');
-    } else {
-      this.showSnackbar(aviso.texto, 'success');
-    }
+    this.showSnackbar(aviso.texto, aviso.ok === false || esAsociacion ? 'warning' : 'success');
   },
 
   async copiarEnlaceVoluntario(id, tipo) {
@@ -25407,7 +25486,7 @@ const Dashboard = {
     if (d.renovado) v.token_alta = 'activo';
     this._ultimoEnlaceVoluntario = { id, url: d.url, expira: d.token_expira_en || '', fase };
     const copiado = await this._copiarAlPortapapeles(d.url);
-    this.showInfoModal('Enlace de ' + fase, this._enlaceVoluntarioHtml(v, d.url, d.token_expira_en || '', fase, d));
+    this.showInfoModal('Enlace de ' + fase, this._enlaceVoluntarioHtml(v, d.url, d.token_expira_en || '', fase, d, { ultimoEnvio: true }));
     this.showSnackbar(copiado ? 'Enlace de ' + fase + ' copiado' : 'No se pudo copiar automáticamente; usa el mensaje del cuadro', copiado ? 'success' : 'warning');
   },
 
@@ -25452,11 +25531,13 @@ const Dashboard = {
       token_alta: 'activo',
       token_expira_en: d.token_expira_en || ''
     });
+    this._voluntarioAplicarUltimoEnvio(v, d);
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'compromiso' };
-    const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '');
+    const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '', v);
     this.viewVoluntario(id);
     this.showInfoModal('Curso validado · enlace de compromiso', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'compromiso', d));
-    this.showSnackbar(aviso.ok === false ? 'Curso validado, pero ' + aviso.texto : 'Curso validado. ' + aviso.texto, aviso.ok === false ? 'warning' : 'success');
+    const tipoAviso = aviso.ok === false || aviso.tono === 'warning' ? 'warning' : 'success';
+    this.showSnackbar(aviso.ok === false ? 'Curso validado, pero ' + aviso.texto : 'Curso validado. ' + aviso.texto, tipoAviso);
   },
 
   async validarCompromisoVoluntario(id) {

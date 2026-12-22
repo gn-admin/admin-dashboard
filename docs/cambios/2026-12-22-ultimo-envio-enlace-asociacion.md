@@ -1,0 +1,8 @@
+# 2026-12-22 — Último envío real del enlace y aviso si el email es el de la asociación
+
+- **Qué cambia:** el modal y la ficha ya no dicen «email enviado» cuando el email de la ficha es el de la asociación: avisan de que el correo llega al buzón de la asociación y no a la persona. El backend guarda el estado real del último envío del enlace (`enviado`, `buzon_asociacion` o `error`), con fecha, fase, destinatario y error, y la ficha lo muestra en «Último envío». Las columnas nuevas se añaden solas a la hoja. El modal solo muestra el último envío guardado en las vistas del enlace actual; un enlace recién generado no hereda el estado de uno anterior. Si el email de la ficha es el de la asociación, hay un solo aviso, sin duplicar mensajes.
+- **Archivos:** `src/js/dashboard.js`, `src/sw.js` y 9 tests de caché, `tests/voluntarios-fase4.test.js`, `docs/cambios/2026-12-22-ultimo-envio-enlace-asociacion.md`, `memory.md`; backend local `apps-script/Voluntariado.gs`.
+- **¿Necesita tests?:** Sí; pruebas nuevas en `tests/voluntarios-fase4.test.js` para los textos sin «email enviado» y el estado guardado, y en `tests/voluntarios-backend.test.js` (local) para las columnas y los estados.
+- **Comprobado:** `node --check src/js/dashboard.js`, `npm run lint`, tests dirigidos 271/271 (incluye `voluntarios-fase4`, `voluntarios-frontend`, `voluntarios-backend` y los 9 de caché), `git diff --check`. Backend desplegado en Apps Script como versión **386** (`Voluntariado.gs`); el remoto coincide con el local y `health` responde.
+- **No comprobado:** no se ha revisado el modal y la ficha en el navegador con datos reales.
+- **Caché:** `CACHE_NAME` `gn-encuestas-v1048` → `gn-encuestas-v1049`.

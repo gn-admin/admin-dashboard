@@ -83,7 +83,7 @@ describe('backups · pantalla de Copias de seguridad', () => {
     assert.match(leer('src/js/dashboard.js'), /backups:\s*\(\)\s*=>\s*this\.renderBackups\(el\)/);
     assert.match(leer('src/js/dashboard.js'), /page:\s*'backups'[\s\S]*?Copias de seguridad/);
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1048';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1050';/);
     assert.match(sw, /'\.\/js\/dashboard-backups\.js'/);
   });
 
