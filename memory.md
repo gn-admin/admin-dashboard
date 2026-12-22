@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-22. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-22 — Clic y toque único en móvil y escritorio (v1051)
+
+- **Qué:** `html, body` usan `touch-action: manipulation` para quitar el retardo de doble toque en móvil/tablet sin bloquear el pellizco. En dispositivos táctiles se anulan las elevaciones `:hover` que mueven la tarjeta o el botón bajo el dedo (Safari iOS podía interpretar el primer toque como hover y pedir un segundo). Se revisaron todos los controles sintéticos con `auditar-clic-unico.mjs` (escritorio y móvil): menús, modales, formularios, galería, tarjetas y fichas responden a un solo clic/toque.
+- **Archivos:** `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1050` → `gn-encuestas-v1051`), 9 tests de caché, `docs/cambios/2026-12-22-clic-toque-unico.md`.
+- **Comprobado:** auditoría Playwright con elementos sintéticos (`zz`), `npm run lint`, tests de caché y `mejoras-panel-rendimiento.test.js`.
+- **Pendiente:** probar en un iPhone/iPad real el primer toque en tarjetas y botones; no se ha podido reproducir un fallo de doble clic en escritorio con los datos sintéticos.
+
 ## 2026-12-22 — WhatsApp del modal de enlace con el teléfono de la ficha (v1050)
 
 - **Qué:** el botón «Enviar por WhatsApp» del modal de enlace usa el teléfono de la ficha (`wa.me/<teléfono>?text=…`) si existe. Normaliza a dígitos, quita el prefijo `00` y añade `34` a los números de 9 cifras. Sin teléfono válido, queda el enlace genérico `wa.me/?text=…`.

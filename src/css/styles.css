@@ -21891,3 +21891,35 @@ diseño hasta que entran en pantalla. */
 @media (max-width: 480px) {
   .vol-enlace-acciones .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* ===== Toque y clic único ===== */
+/* Sin retardo de doble toque en móvil/tablet: un toque activa el control al
+   instante, y el pellizco para ampliar sigue permitido. */
+html, body { touch-action: manipulation; }
+
+/* En pantallas táctiles no hay hover real: si una tarjeta o botón se eleva al
+   pasar el dedo, el objetivo se mueve entre el primer toque y el clic y Safari
+   pide un segundo toque. Se anula la elevación; los botones mantienen su
+   feedback de pulsado. */
+@media (hover: none), (pointer: coarse) {
+  .btn-primary:hover:not(:disabled),
+  .stat-card:hover,
+  .response-card:hover,
+  .bl-card:hover,
+  .socio-card:hover,
+  .animal-card:hover,
+  .hub-card:hover,
+  .dash-kpi:hover,
+  .acogida-card:hover,
+  .scroll-to-top:hover,
+  button.web-summary-pill:hover,
+  .personas-quick-link:hover,
+  .tools-card:hover,
+  a.webc-kpi:hover {
+    transform: none;
+  }
+  .animal-card:hover .animal-card-img img,
+  .web-cover-card:hover .web-cover-thumb img {
+    transform: none;
+  }
+}

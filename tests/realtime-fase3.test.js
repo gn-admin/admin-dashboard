@@ -285,7 +285,7 @@ describe('Dashboard.refreshData con RTDB conectada', () => {
 describe('Parte II Fase 3 · integración estática', () => {
   it('el service worker sirve config.js red primero para aplicar el interruptor sin cambiar caché', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1050';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1051';/);
     assert.match(sw, /url\.pathname\.endsWith\('\/js\/config\.js'\)/);
     assert.match(sw, /caches\.match\(event\.request\)\.then\(m => m \|\| Response\.error\(\)\)/);
   });
