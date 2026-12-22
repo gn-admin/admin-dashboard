@@ -2382,7 +2382,7 @@ const Web = {
     const esPrensa = this._esPrensa(e);
     const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="${this._esc(tipo)}" data-carg1="${this._esc(id)}" ${this._estaSel(tipo, id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(e.titulo || 'publicación')}">`;
     const icono = esFinal ? (Icons.heart || Icons.checkCircle || Icons.paw) : (esPrensa ? (Icons.newspaper || Icons.fileText || Icons.calendar) : (tipo === 'recuerdo' ? (Icons.fileText || Icons.calendar) : Icons.calendar));
-    const etiquetaTipo = esFinal ? (e.especie || 'Sin indicar') : (tipo === 'recuerdo' ? (esPrensa ? 'Prensa' : 'Recuerdo') : 'Evento');
+    const etiquetaTipo = esFinal ? (e.especie || 'Sin indicar') : (tipo === 'recuerdo' ? (esPrensa ? 'Prensa' : (e.recuerdo_tipo === 'evento' ? 'Recuerdo · evento' : 'Recuerdo')) : 'Evento');
     const sufijoTipo = `<td data-label="${esFinal ? 'Tipo de animal' : 'Tipo'}"><span class="chip-neutral">${this._esc(etiquetaTipo)}</span></td>`;
     const subTitulo = esFinal
       ? (e.origen_tipo === 'animal' ? 'Animal adoptado' : 'Subido a mano')
@@ -6377,6 +6377,7 @@ const Web = {
         </select>
         <p class="web-slug-hint">${esEvento ? 'Los eventos aparecen en la categoría Eventos.' : 'Recuerdos para historias y recuerdos; Prensa para entrevistas y apariciones en medios. Al cambiar la categoría, la publicación aparece en la pestaña correspondiente.'}</p>
       </div>
+      ${!esEvento && !esPrensa ? `<div class="form-group"><label for="we-recuerdo-evento"><input type="checkbox" id="we-recuerdo-evento" ${datos.recuerdo_tipo === 'evento' ? 'checked' : ''}> Es un recuerdo por un evento o momento que salió bien</label><p class="web-slug-hint">Desmarcado: recuerdo por fallecimiento (se muestra «Siempre en el recuerdo»). Marcado: recuerdo de un evento o momento especial (se muestra «Así lo vivimos»).</p></div>` : ''}
       ${!esEvento ? `<div class="form-group"><label for="we-fecha-publicacion">Fecha de la publicación</label><input type="date" id="we-fecha-publicacion" class="form-input" value="${this._esc(String(datos.fecha_publicacion || '').slice(0, 10))}"><p class="web-slug-hint">Opcional. Es la fecha visible en la web (por ejemplo, el día de la entrevista o del recuerdo). La fecha interna de creación se conserva.</p></div>` : ''}
       ${esEvento ? `<div class="form-row">
         <div class="form-group"><label for="we-start">Fecha de inicio *</label><input type="date" id="we-start" class="form-input" data-evento-campo="startDate" data-input="actualizarSeoEditorialWeb" value="${this._esc((ev.startDate || hoy).slice(0, 10))}"></div>
@@ -6739,6 +6740,7 @@ const Web = {
       slug,
       titulo,
       ...(esEvento ? {} : { fecha_publicacion: txt('we-fecha-publicacion') }),
+      ...(!esEvento && v('we-recuerdo-evento') ? { recuerdo_tipo: checked('we-recuerdo-evento') ? 'evento' : 'fallecimiento' } : {}),
       extracto,
       contenido_html: contenido,
       indexable: checked('we-indexable'),

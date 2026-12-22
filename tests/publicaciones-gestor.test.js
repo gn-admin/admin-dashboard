@@ -78,7 +78,40 @@ describe('Gestor web · lectura de formularios', () => {
       assert.equal(d.event, undefined);
       assert.equal(d.seo.autoSlug, true);
       assert.equal(d.seo.metaDescription, Web.extractoRecuerdo(contenido));
+      assert.equal(d.recuerdo_tipo, undefined);
       assert.deepEqual(d.tags, ['memoria', 'gatos']);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
+  it('_leerFormEvento de un recuerdo envía recuerdo_tipo evento si la casilla está marcada', () => {
+    const prev = global.document;
+    const contenido = '<p>' + 'Un recuerdo bonito. '.repeat(10) + '</p>';
+    global.document = makeDoc({
+      'we-version': { value: 'v1' },
+      'we-tipo': { value: 'recuerdo' },
+      'we-auto-slug': { value: '1' },
+      'we-auto-title': { value: '1' },
+      'we-auto-desc': { value: '1' },
+      'we-titulo': { value: 'Un evento especial' },
+      'we-recuerdo-evento': { checked: true },
+      'we-fecha-publicacion': { value: '2026-12-20' },
+      'we-contenido': { value: contenido },
+      'we-cover': { value: '' },
+      'we-cover-alt': { value: '' },
+      'we-estado': { value: 'borrador' },
+      'we-indexable': { checked: true },
+      'we-listed': { checked: true },
+      'we-featured': { checked: false },
+      'we-tags': { value: '' },
+      'we-cta-label': { value: '' },
+      'we-cta-url': { value: '' },
+      'we-cta-kind': { value: '' }
+    });
+    try {
+      const d = Web._leerFormEvento();
+      assert.equal(d.recuerdo_tipo, 'evento');
     } finally {
       restoreDocument(prev);
     }
