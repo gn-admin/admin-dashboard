@@ -21860,3 +21860,34 @@ diseño hasta que entran en pantalla. */
 /* Acción de fila discreta: el borrado pide confirmación y solo se tiñe de rojo al pasar por encima. */
 .btn-row-action { background: transparent; border-color: transparent; color: var(--text-muted); box-shadow: none; }
 .btn-row-action:hover:not(:disabled) { background: var(--danger-light); border-color: var(--danger-hover); color: var(--danger-text); }
+
+/* ===== Modal de enlace de voluntariado ===== */
+.vol-enlace-modal { display: flex; flex-direction: column; gap: 12px; }
+.vol-enlace-aviso { margin: 0; align-items: flex-start; }
+.vol-enlace-intro { margin: 0; color: var(--gray-600); font-size: .9rem; }
+.vol-enlace-label {
+  display: block;
+  font-size: var(--text-xs, .75rem);
+  font-weight: 600;
+  color: var(--gray-600);
+}
+.vol-enlace-texto {
+  width: 100%;
+  min-height: 150px;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  background: var(--gray-50, #f9fafb);
+  color: var(--gray-800);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .8rem;
+  line-height: 1.45;
+}
+.vol-enlace-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vol-enlace-pie { margin: 0; font-size: .8rem; color: var(--gray-500); }
+.vol-enlace-pie a { color: var(--primary-dark, #15803d); font-weight: 600; }
+@media (max-width: 480px) {
+  .vol-enlace-acciones .btn { flex: 1 1 auto; justify-content: center; }
+}

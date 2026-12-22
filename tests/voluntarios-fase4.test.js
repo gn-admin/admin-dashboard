@@ -39,6 +39,50 @@ describe('Voluntariado · Fase 4', () => {
     assert.match(d._voluntarioDniAvisoHtml('vol-ap', '00000000T', 'v2'), /hidden/);
   });
 
+  it('detecta cambios sensibles al aprobar y pide confirmación antes de guardar', async () => {
+    const d = Object.create(Dashboard);
+    const antes = { nombre: 'Ana Sol', email: 'ana@test.es', dni_nie: '12345678Z', telefono: '600123123', fecha_nacimiento: '1990-12-03', localidad: 'Irun', direccion_postal: 'Calle 1', codigo_postal: '20301' };
+    const igual = Object.assign({}, antes, { email: 'ANA@test.es', dni_nie: '12345678-z' });
+    assert.equal(d._voluntarioCambiosSensiblesAprobacion(antes, igual).length, 0);
+
+    const cambios = d._voluntarioCambiosSensiblesAprobacion(antes, Object.assign({}, igual, { dni_nie: '87654321X', email: 'nueva@test.es' }));
+    assert.deepEqual(cambios.map(c => c.clave), ['email', 'dni_nie']);
+    let confirmado = null;
+    d._confirm = async (msg, title, okLabel) => { confirmado = { msg, title, okLabel }; return false; };
+    assert.equal(await d._voluntarioConfirmarCambiosSensibles(cambios), false);
+    assert.equal(confirmado.title, 'Cambiar datos sensibles');
+    assert.match(confirmado.msg, /ana@test\.es/);
+    assert.match(confirmado.msg, /nueva@test\.es/);
+    assert.match(confirmado.msg, /87654321X/);
+
+    // Si se cancela la confirmación, no se llama al backend y se libera el guard.
+    const v = { id: 'v1', estado: 'SOLICITUD', nombre: 'Ana Sol', email: 'ana@test.es', dni_nie: '12345678Z', telefono: '600123123' };
+    d.voluntarios = [v];
+    let llamadas = 0;
+    let liberado = 0;
+    const campos = {
+      'vol-ap-nombre': { value: v.nombre },
+      'vol-ap-email': { value: v.email },
+      'vol-ap-dni': { value: '87654321X' },
+      'vol-ap-telefono': { value: v.telefono }
+    };
+    const prevDoc = global.document;
+    const prevApi = global.API;
+    global.document = { getElementById: (id) => campos[id] || null };
+    global.API = { aprobarVoluntario: async () => { llamadas += 1; return { data: {} }; } };
+    d._guardando = () => () => { liberado += 1; };
+    d._voluntarioEventosSeleccionados = () => [];
+    d.showSnackbar = () => {};
+    try {
+      await d.saveAprobarVoluntario({ preventDefault() {}, target: {} }, 'v1');
+    } finally {
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+      if (prevApi === undefined) delete global.API; else global.API = prevApi;
+    }
+    assert.equal(llamadas, 0, 'el backend no recibe datos si se cancela');
+    assert.equal(liberado, 1, 'el guard se libera al cancelar');
+  });
+
   it('agrupa actividades activas por evento y voluntario', () => {
     const d = Object.create(Dashboard);
     const mapa = d._voluntarioActividadesActivasPorPersona([

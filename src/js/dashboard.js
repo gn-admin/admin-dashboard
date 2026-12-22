@@ -24930,11 +24930,59 @@ const Dashboard = {
     if (el && el.setCustomValidity) el.setCustomValidity(dup ? 'Ese DNI/NIE ya pertenece a un voluntario activo' : '');
   },
 
+  // Campos personales que se pueden corregir al aprobar. Si alguno cambia,
+  // el panel pide confirmación porque son datos sensibles de la persona.
+  _voluntarioCambiosSensiblesAprobacion(antes, despues) {
+    const campos = [
+      ['nombre', 'Nombre'],
+      ['email', 'Email'],
+      ['dni_nie', 'DNI/NIE'],
+      ['telefono', 'Teléfono'],
+      ['fecha_nacimiento', 'Fecha de nacimiento'],
+      ['localidad', 'Localidad'],
+      ['direccion_postal', 'Dirección postal'],
+      ['codigo_postal', 'Código postal']
+    ];
+    const normal = (clave, valor) => {
+      const s = String(valor == null ? '' : valor).replace(/\s+/g, ' ').trim();
+      if (clave === 'email') return this._emailNorm(s);
+      if (clave === 'dni_nie') return this._dniNormalizado(s);
+      if (clave === 'fecha_nacimiento') return this._fechaDia(s);
+      return s;
+    };
+    return campos
+      .filter(([clave]) => normal(clave, antes && antes[clave]) !== normal(clave, despues && despues[clave]))
+      .map(([clave, etiqueta]) => ({
+        clave,
+        etiqueta,
+        antes: String((antes && antes[clave]) || '').trim(),
+        despues: String((despues && despues[clave]) || '').trim()
+      }));
+  },
+
+  _voluntarioConfirmarCambiosSensibles(cambios) {
+    const lista = cambios.map(c => `${c.etiqueta}: «${c.antes || '—'}» → «${c.despues || '—'}»`).join('; ');
+    return this._confirm('Vas a cambiar datos sensibles de la persona (' + lista + '). ¿Seguro que quieres cambiarlos?', 'Cambiar datos sensibles', 'Sí, cambiar');
+  },
+
+  _voluntarioDatosAprobacionError(data) {
+    if (!data.dni_nie) return 'El DNI/NIE es obligatorio para generar el enlace';
+    if (!data.nombre) return 'El nombre es obligatorio';
+    if (!this._emailValido(data.email)) return 'Indica un email válido';
+    if (!this._telefonoValido(data.telefono)) return 'Teléfono no válido: usa entre 6 y 15 dígitos';
+    if (data.fecha_nacimiento && !this._fechaValida(data.fecha_nacimiento)) return 'La fecha de nacimiento no es válida';
+    return '';
+  },
+
   _voluntarioAprobacionCamposHtml(prefijo, datos, excluirId) {
     const p = prefijo || 'vol-ap';
     const d = datos || {};
-    return `<div class="form-row"><div class="form-group"><label for="${p}-dni">DNI/NIE *</label><input type="text" id="${p}-dni" value="${this._esc(d.dni || '')}" data-input="onVoluntarioAprobacionDni" data-excluir="${this._esc(excluirId || '')}" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p>${this._voluntarioDniAvisoHtml(p, d.dni, excluirId)}</div><div class="form-group"><label for="${p}-seccion">Sección asignada</label><input type="text" id="${p}-seccion" value="${this._esc(d.seccion || '')}" placeholder="Ej: Perros"></div></div>
-      <div class="form-group"><label for="${p}-area">Área de actividad</label><input type="text" id="${p}-area" value="${this._esc(d.area || '')}" placeholder="Ej: Paseos"></div>
+    const v = (k) => this._esc(d[k] || '');
+    return `<div class="form-row"><div class="form-group"><label for="${p}-nombre">Nombre *</label><input type="text" id="${p}-nombre" value="${v('nombre')}" autocomplete="name" required></div><div class="form-group"><label for="${p}-email">Email *</label><input type="email" id="${p}-email" value="${v('email')}" autocomplete="email" inputmode="email" required></div></div>
+      <div class="form-row"><div class="form-group"><label for="${p}-dni">DNI/NIE *</label><input type="text" id="${p}-dni" value="${v('dni_nie')}" data-input="onVoluntarioAprobacionDni" data-excluir="${this._esc(excluirId || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p>${this._voluntarioDniAvisoHtml(p, d.dni_nie, excluirId)}</div><div class="form-group"><label for="${p}-telefono">Teléfono</label><input type="text" id="${p}-telefono" value="${v('telefono')}" autocomplete="tel" inputmode="tel"></div></div>
+      <div class="form-row"><div class="form-group"><label for="${p}-nacimiento">Fecha de nacimiento</label><input type="date" id="${p}-nacimiento" value="${this._esc(this._fechaDia(d.fecha_nacimiento))}" autocomplete="bday"></div><div class="form-group"><label for="${p}-localidad">Localidad</label><input type="text" id="${p}-localidad" value="${v('localidad')}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
+      <div class="form-row"><div class="form-group"><label for="${p}-direccion">Dirección postal</label><input type="text" id="${p}-direccion" value="${v('direccion_postal')}" autocomplete="street-address"></div><div class="form-group"><label for="${p}-cp">Código postal</label><input type="text" id="${p}-cp" value="${v('codigo_postal')}" inputmode="numeric" autocomplete="postal-code"></div></div>
+      <div class="form-row"><div class="form-group"><label for="${p}-seccion">Sección asignada</label><input type="text" id="${p}-seccion" value="${v('seccion_asignada')}" placeholder="Ej: Perros"></div><div class="form-group"><label for="${p}-area">Área de actividad</label><input type="text" id="${p}-area" value="${v('area_actividad')}" placeholder="Ej: Paseos"></div></div>
       <div class="form-group"><span class="form-label" id="${p}-eventos-label">Preinscribir en eventos (opcional)</span>
         ${this._voluntarioEventosChecklistHtml(p + '-eventos')}
         <p class="personas-form-hint">Marca los eventos en los que quieres preinscribir a la persona. Se guarda como preinscripción; no confirma asistencia. El cupo avisa, no bloquea.</p>
@@ -24949,7 +24997,8 @@ const Dashboard = {
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${regenerar ? 'Regenerar enlace de curso' : 'Aprobar e iniciar curso'}</h3>
       <form data-submit="saveAprobarVoluntario" data-sarg0="${this._esc(id)}">
         <p style="margin-top:0;color:var(--gray-600)">Se generará un enlace privado para la fase de curso, con caducidad. Si ya había uno, dejará de funcionar.</p>
-        ${this._voluntarioAprobacionCamposHtml('vol-ap', { dni: v.dni_nie, seccion: v.seccion_asignada, area: v.area_actividad }, id)}
+        <p style="margin-top:0;color:var(--gray-600)">Puedes corregir los datos personales. Si cambias un dato sensible (DNI/NIE, email, teléfono, etc.), se pedirá confirmación antes de guardar.</p>
+        ${this._voluntarioAprobacionCamposHtml('vol-ap', v, id)}
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${this._voluntariosPageId()}">Cancelar</button><button type="submit" class="btn btn-primary">Generar enlace</button></div>
       </form></div>`);
   },
@@ -24958,13 +25007,22 @@ const Dashboard = {
     e.preventDefault();
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
+    const leer = (campo) => (document.getElementById('vol-ap-' + campo)?.value || '').trim();
     const data = {
-      dni_nie: (document.getElementById('vol-ap-dni')?.value || '').trim(),
-      seccion_asignada: (document.getElementById('vol-ap-seccion')?.value || '').trim(),
-      area_actividad: (document.getElementById('vol-ap-area')?.value || '').trim()
+      nombre: leer('nombre'),
+      email: leer('email'),
+      dni_nie: leer('dni'),
+      telefono: leer('telefono'),
+      fecha_nacimiento: document.getElementById('vol-ap-nacimiento')?.value || '',
+      localidad: leer('localidad'),
+      direccion_postal: leer('direccion'),
+      codigo_postal: leer('cp'),
+      seccion_asignada: leer('seccion'),
+      area_actividad: leer('area')
     };
     const eventosSel = this._voluntarioEventosSeleccionados('vol-ap-eventos');
-    if (!data.dni_nie) { this.showSnackbar('El DNI/NIE es obligatorio para generar el enlace', 'warning'); finGuardar(); return; }
+    const error = this._voluntarioDatosAprobacionError(data);
+    if (error) { this.showSnackbar(error, 'warning'); finGuardar(); return; }
     const dupDni = this._voluntarioPorDniActivo(data.dni_nie, id);
     if (dupDni) {
       const aviso = document.getElementById('vol-ap-dni-aviso');
@@ -24972,13 +25030,15 @@ const Dashboard = {
       this.showSnackbar(this._voluntarioDniAvisoTexto(dupDni), 'warning');
       finGuardar(); return;
     }
+    const v = this._byId(this.voluntarios, id);
+    const cambios = this._voluntarioCambiosSensiblesAprobacion(v || {}, data);
+    if (cambios.length && !(await this._voluntarioConfirmarCambiosSensibles(cambios))) { finGuardar(); return; }
     let res;
     try { res = await API.aprobarVoluntario(id, data); }
     catch (err) { finGuardar(); this._snackErr(err, 'No se pudo generar el enlace: ' + this._errMsg(err)); return; }
     finGuardar();
     const d = (res && res.data) || {};
-    const v = this._byId(this.voluntarios, id);
-    if (v) Object.assign(v, { estado: d.estado || 'PENDIENTE_CURSO', dni_nie: data.dni_nie, seccion_asignada: data.seccion_asignada, area_actividad: data.area_actividad, token_expira_en: d.token_expira_en || '', token_alta: v.token_alta || 'activo', fase_enlace: 'curso' });
+    if (v) Object.assign(v, data, { estado: d.estado || 'PENDIENTE_CURSO', token_expira_en: d.token_expira_en || '', token_alta: v.token_alta || 'activo', fase_enlace: 'curso' });
     this._scheduleTopbarAlerts();
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
     const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '');
@@ -25127,18 +25187,34 @@ const Dashboard = {
     `, 'voluntario-solicitud:' + r.id);
   },
 
+  _voluntarioDatosRespuestaAprobacion(r) {
+    r = r || {};
+    const campo = (...claves) => this._voluntarioSolicitudCampo(r, ...claves);
+    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    return {
+      nombre,
+      email: campo('email', 'Dirección de correo electrónico', 'Direccion de correo electronico'),
+      dni_nie: campo('dni', 'DNI'),
+      telefono: campo('Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono'),
+      fecha_nacimiento: this._fechaDia(campo('fecha_nacimiento', 'Fecha de Nacimiento')),
+      localidad: campo('Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad'),
+      direccion_postal: campo('domicilio', 'Domicilio'),
+      codigo_postal: campo('codigo_postal', 'Código Postal', 'Codigo Postal')
+    };
+  },
+
   async aprobarVoluntarioDesdeRespuesta(responseId) {
     const surveyId = 'voluntariado-solicitud';
     const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
     if (!r) { this.showSnackbar('Solicitud no encontrada. Recarga la lista.', 'warning'); return; }
-    const nombre = ((r.nombre || '') + ' ' + (r.apellidos || '')).trim();
+    const datos = this._voluntarioDatosRespuestaAprobacion(r);
     const pageId = this._voluntariosPageId();
     if (!this._voluntarioEventosLista) await this._cargarVoluntarioEventos();
     this._renderForm(pageId, `<div class="form-card" style="margin-bottom:16px"><h3>Aprobar solicitud e iniciar curso</h3>
       <form data-submit="saveAprobarVoluntarioDesdeRespuesta" data-sarg0="${this._esc(responseId)}">
         <p style="margin-top:0;color:var(--gray-600)">Se creará la ficha de voluntariado (si no existe) y se generará el enlace privado de curso. La solicitud quedará marcada como aprobada.</p>
-        <div class="form-row"><div class="form-group"><label>Nombre</label><input type="text" value="${this._esc(nombre)}" disabled></div><div class="form-group"><label>Email</label><input type="text" value="${this._esc(r.email || '')}" disabled></div></div>
-        ${this._voluntarioAprobacionCamposHtml('vol-apr', { dni: this._voluntarioSolicitudCampo(r, 'dni', 'DNI') }, '')}
+        <p style="margin-top:0;color:var(--gray-600)">Puedes corregir los datos personales. Si cambias un dato sensible (DNI/NIE, email, teléfono, etc.), se pedirá confirmación antes de guardar.</p>
+        ${this._voluntarioAprobacionCamposHtml('vol-apr', datos, '')}
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="${pageId}">Cancelar</button><button type="submit" class="btn btn-primary">Aprobar y generar enlace</button></div>
       </form></div>`);
   },
@@ -25150,26 +25226,29 @@ const Dashboard = {
     const surveyId = 'voluntariado-solicitud';
     const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
     if (!r) { this.showSnackbar('Solicitud no encontrada', 'warning'); finGuardar(); return; }
+    const original = this._voluntarioDatosRespuestaAprobacion(r);
+    const leer = (campo) => (document.getElementById('vol-apr-' + campo)?.value || '').trim();
     const data = {
       response_id: responseId,
-      nombre: r.nombre || '',
-      apellidos: r.apellidos || '',
-      email: r.email || '',
-      dni_nie: (document.getElementById('vol-apr-dni')?.value || '').trim(),
-      telefono: this._voluntarioSolicitudCampo(r, 'Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono'),
-      fecha_nacimiento: this._fechaDia(this._voluntarioSolicitudCampo(r, 'fecha_nacimiento', 'Fecha de Nacimiento')),
-      localidad: this._voluntarioSolicitudCampo(r, 'Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad'),
-      direccion_postal: this._voluntarioSolicitudCampo(r, 'domicilio', 'Domicilio'),
-      codigo_postal: this._voluntarioSolicitudCampo(r, 'codigo_postal', 'Código Postal', 'Codigo Postal'),
+      nombre: leer('nombre'),
+      apellidos: '',
+      email: leer('email'),
+      dni_nie: leer('dni'),
+      telefono: leer('telefono'),
+      fecha_nacimiento: document.getElementById('vol-apr-nacimiento')?.value || '',
+      localidad: leer('localidad'),
+      direccion_postal: leer('direccion'),
+      codigo_postal: leer('cp'),
       disponibilidad_horaria: this._voluntarioSolicitudCampo(r, '¿Cuál es tu disponibilidad habitual?', 'disponibilidad_horaria'),
       interes_evento_texto: this._voluntarioSolicitudCampo(r, '¿Qué evento te interesa?', 'evento', 'interes_evento_texto'),
       consentimiento_privacidad: this._voluntarioSolicitudCampo(r, 'Consentimiento de privacidad', 'consentimiento_privacidad'),
-      seccion_asignada: (document.getElementById('vol-apr-seccion')?.value || '').trim(),
-      area_actividad: (document.getElementById('vol-apr-area')?.value || '').trim(),
+      seccion_asignada: leer('seccion'),
+      area_actividad: leer('area'),
       fecha_solicitud: r.fecha_creacion || ''
     };
     const eventosSel = this._voluntarioEventosSeleccionados('vol-apr-eventos');
-    if (!data.dni_nie) { this.showSnackbar('El DNI/NIE es obligatorio para generar el enlace', 'warning'); finGuardar(); return; }
+    const error = this._voluntarioDatosAprobacionError(data);
+    if (error) { this.showSnackbar(error, 'warning'); finGuardar(); return; }
     const dupDni = this._voluntarioPorDniActivo(data.dni_nie, '');
     if (dupDni) {
       const aviso = document.getElementById('vol-apr-dni-aviso');
@@ -25177,6 +25256,8 @@ const Dashboard = {
       this.showSnackbar(this._voluntarioDniAvisoTexto(dupDni), 'warning');
       finGuardar(); return;
     }
+    const cambios = this._voluntarioCambiosSensiblesAprobacion(original, data);
+    if (cambios.length && !(await this._voluntarioConfirmarCambiosSensibles(cambios))) { finGuardar(); return; }
     let res;
     try { res = await API.aprobarVoluntarioDesdeForm1(data); }
     catch (err) { finGuardar(); this._snackErr(err, 'No se pudo aprobar la solicitud: ' + this._errMsg(err)); return; }
@@ -25190,13 +25271,13 @@ const Dashboard = {
       this._ultimoEnlaceVoluntario = { id: d.id, url: d.url || '', expira: d.token_expira_en || '', fase: 'curso' };
       this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
-      this.showInfoModal('Solicitud aprobada · enlace de curso', this._enlaceVoluntarioHtml(v || { email: r.email, nombre: ((r.nombre||'')+' '+(r.apellidos||'')).trim() }, d.url || '', d.token_expira_en || '', 'curso', d));
+      this.showInfoModal('Solicitud aprobada · enlace de curso', this._enlaceVoluntarioHtml(v || { email: data.email, nombre: data.nombre }, d.url || '', d.token_expira_en || '', 'curso', d));
     } else {
       this.cancelForm(this._voluntariosPageId());
       await this.renderVoluntarios(this._voluntariosEl());
     }
     this._scheduleTopbarAlerts();
-    const aviso = this._voluntarioResultadoEnvio(d, r.email || '');
+    const aviso = this._voluntarioResultadoEnvio(d, data.email || '');
     const extra = await this._voluntarioPreinscribirEventos(d.id, eventosSel);
     const mensaje = this._voluntarioAvisoAprobacion(aviso, extra);
     this.showSnackbar(mensaje.texto, mensaje.tipo);
@@ -25214,20 +25295,43 @@ const Dashboard = {
     this.showSnackbar('Solicitud descartada', 'success');
   },
 
+  // La ficha usa el email de la asociación cuando la persona aún no ha dado
+  // el suyo. En ese caso el correo llega al buzón propio, no a la persona.
+  _voluntarioEmailEsAsociacion(v) {
+    const email = this._emailNorm(v && v.email);
+    if (!email) return false;
+    const cfg = (typeof CONFIG !== 'undefined' && CONFIG) || {};
+    return email === this._emailNorm(cfg.contacto && cfg.contacto.email) ||
+      email === this._emailNorm(cfg.CONTACT_EMAIL);
+  },
+
   _enlaceVoluntarioHtml(v, url, expira, fase, envio) {
     const mensaje = this._voluntarioMensajeAlta(v, url, expira, fase);
     const cuerpo = encodeURIComponent(mensaje);
     const esCompromiso = String(fase || '').toLowerCase() === 'compromiso';
     const asunto = encodeURIComponent((esCompromiso ? 'Compromiso de voluntariado' : 'Curso de voluntariado') + ' · Grupo Nebak');
     const wa = 'https://wa.me/?text=' + cuerpo;
-    return `${this._voluntarioEnvioEstadoHtml(envio)}<p style="margin-top:0">Copia el mensaje y envíalo a <b>${this._esc(v.email || 'la persona')}</b>. El enlace es personal: incluye su DNI firmado y caduca.</p>
-      <textarea id="vol-enlace-texto" readonly rows="9" style="width:100%;font-family:monospace;font-size:.8rem;padding:10px;border:1px solid var(--gray-200);border-radius:8px">${this._esc(mensaje)}</textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    const email = String((v && v.email) || '').trim();
+    const esAsociacion = this._voluntarioEmailEsAsociacion(v);
+    const avisoEmail = esAsociacion
+      ? `<div class="alert-item warning vol-enlace-aviso">${Icons.alertTriangle} <span>El email de la ficha es el de la asociación (<b>${this._esc(email)}</b>). El correo no le llegará a la persona: copia el mensaje y envíalo por WhatsApp.</span></div>`
+      : '';
+    const intro = esAsociacion
+      ? 'Copia el mensaje y envíalo por WhatsApp a la persona. El enlace es personal: incluye su DNI firmado y caduca.'
+      : `Copia el mensaje o envíalo a <b>${this._esc(email || 'la persona')}</b> por WhatsApp o email. El enlace es personal: incluye su DNI firmado y caduca.`;
+    return `<div class="vol-enlace-modal">
+      ${this._voluntarioEnvioEstadoHtml(envio)}
+      ${avisoEmail}
+      <p class="vol-enlace-intro">${intro}</p>
+      <label class="vol-enlace-label" for="vol-enlace-texto">Mensaje listo para copiar o enviar por WhatsApp</label>
+      <textarea id="vol-enlace-texto" class="vol-enlace-texto" readonly rows="9">${this._esc(mensaje)}</textarea>
+      <div class="vol-enlace-acciones">
         <button type="button" class="btn btn-primary btn-sm" data-action="copiarTextoVoluntario">Copiar mensaje</button>
-        <a class="btn btn-outline-green btn-sm" href="mailto:${this._esc(v.email || '')}?subject=${asunto}&body=${cuerpo}">Enviar por email</a>
-        <a class="btn btn-outline-green btn-sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn btn-outline-green btn-sm" href="${wa}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <a class="btn btn-outline-green btn-sm" href="mailto:${this._esc(email)}?subject=${asunto}&body=${cuerpo}">Enviar por email</a>
       </div>
-      <p style="margin:12px 0 0;font-size:.8rem;color:var(--gray-500)">${expira ? 'Caduca el ' + this._esc(this._fmtFecha(expira)) + '. ' : ''}<a href="${this._esc(url)}" target="_blank" rel="noopener">Abrir enlace</a> (no lo compartas: identifica a la persona).</p>`;
+      <p class="vol-enlace-pie">${expira ? 'Caduca el ' + this._esc(this._fmtFecha(expira)) + '. ' : ''}<a href="${this._esc(url)}" target="_blank" rel="noopener">Abrir enlace</a> (no lo compartas: identifica a la persona).</p>
+    </div>`;
   },
 
   verEnlaceVoluntario(id) {
@@ -25273,12 +25377,20 @@ const Dashboard = {
     if (d.fase) v.fase_enlace = d.fase;
     if (d.renovado) v.token_alta = 'activo';
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
-    if (d.email_enviado) {
-      this.showSnackbar('Email de ' + fase + ' enviado a ' + (d.email_to || v.email || 'la persona'), 'success');
-      return;
+    const aviso = this._voluntarioResultadoEnvio(d, v.email || '');
+    const esAsociacion = this._voluntarioEmailEsAsociacion(v);
+    // El modal sale siempre: aunque el email se envíe, el gestor puede copiar el
+    // mensaje y mandarlo por WhatsApp (sobre todo si la ficha usa el email de
+    // la asociación porque la persona aún no ha dado el suyo).
+    const titulo = 'Enlace de ' + fase + (d.email_enviado ? ' · email enviado' : '');
+    this.showInfoModal(titulo, this._enlaceVoluntarioHtml(v, d.url || '', d.token_expira_en || '', fase, d));
+    if (aviso.ok === false) {
+      this.showSnackbar('No se pudo enviar el email. Copia el mensaje y envíalo por WhatsApp.', 'warning');
+    } else if (esAsociacion) {
+      this.showSnackbar('Email enviado al buzón de la asociación. Copia el mensaje y envíalo por WhatsApp a la persona.', 'warning');
+    } else {
+      this.showSnackbar(aviso.texto, 'success');
     }
-    this.showInfoModal('Enlace de ' + fase, this._enlaceVoluntarioHtml(v, d.url || '', d.token_expira_en || '', fase, d));
-    this.showSnackbar('No se pudo enviar el email. Copia el enlace y envíalo a mano.', 'warning');
   },
 
   async copiarEnlaceVoluntario(id, tipo) {
@@ -25302,13 +25414,27 @@ const Dashboard = {
   copiarTextoVoluntario() {
     const ta = document.getElementById('vol-enlace-texto');
     if (!ta) return;
-    const ok = () => this.showSnackbar('Mensaje copiado', 'success');
+    const boton = document.querySelector('[data-action="copiarTextoVoluntario"]');
+    const avisar = (copiado) => {
+      this.showSnackbar(copiado ? 'Mensaje copiado' : 'No se pudo copiar; selecciona el texto a mano', copiado ? 'success' : 'warning');
+      if (!boton || !copiado) return;
+      if (!boton.dataset.textoOriginal) boton.dataset.textoOriginal = boton.textContent;
+      boton.textContent = 'Copiado ✓';
+      clearTimeout(boton._volCopyTimer);
+      boton._volCopyTimer = setTimeout(() => {
+        if (!boton.isConnected) return;
+        boton.textContent = boton.dataset.textoOriginal;
+      }, 1800);
+    };
     const legacy = () => {
-      try { ta.focus(); ta.select(); document.execCommand('copy'); ok(); }
-      catch (err) { this.showSnackbar('No se pudo copiar; selecciona el texto a mano', 'warning'); }
+      try {
+        ta.focus(); ta.select();
+        const ok = !!(document.execCommand && document.execCommand('copy'));
+        avisar(ok);
+      } catch (err) { avisar(false); }
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(ta.value).then(ok).catch(legacy);
+      navigator.clipboard.writeText(ta.value).then(() => avisar(true)).catch(legacy);
     } else legacy();
   },
 
