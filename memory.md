@@ -1,8 +1,21 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-21. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-22. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-22 — Revisión UI/UX (escritorio, tablet, móvil) (v1042)
+
+- **Auditoría:** `auditoria-local-ui.mjs` (46 rutas × 3 anchos, 6 roles) → 138 vistas, 1 aviso: axe `color-contrast` en `.empty-state p` de `#acogidas-activas` (escritorio). Corregido: `.empty-state p` usa `--gray-500`.
+- **Galería unificada en 1440/820/390:** sin desbordes, textos < 11 px ni controles < 24 px; tarjetas de vídeo con etiquetas visibles «Título» y «Enlace»; foco conservado en la pieza movida con ↑/↓; ayuda corregida a «Máximo 10 MB por foto»; `.web-galeria-alt-label` a 0.72rem.
+- **Caché y tests:** `CACHE_NAME` **v1042** (9 tests de caché actualizados); tests dirigidos 304/304. Nota: `docs/cambios/2026-12-22-revision-ui-ux.md`.
+
+## 2026-12-22 — Galería: fotos y vídeos ordenados en una sola lista (v1041, backend pendiente de desplegar)
+
+- **Qué:** el gestor pinta fotos y vídeos de la galería en una sola lista de tarjetas (arrastrar o ↑↓; acción `moverPiezaGaleriaWeb`). El estado se guarda en los dos campos de siempre: fotos `url|alt|pie` y vídeos `título|url|orden` (el formato antiguo `título|url` se lee igual y deja el vídeo al final). El `order` de un vídeo es `fotos_antes - 0.5`, así queda entre las fotos de delante y las de detrás. `webVideosSeguros` y `webNormalizarFicha` conservan `order`; en `../main`, `renderGallery` (mosaico) ordena fotos y vídeos por `order` con empate estable foto-antes-que-vídeo, y el visor sigue el orden del DOM.
+- **Archivos:** `src/js/web.js`, `src/js/dashboard-web.js`, `apps-script/WebPublicaciones.gs`, `src/sw.js`, `tests/web-media-cards.test.js`, `tests/fase5-plan-a.test.js`, tests de caché, `docs/cambios/2026-12-22-galeria-orden-mezclado.md`. En `../main`: `js/post-template.js` (`v44`), `post/index.html`, `scripts/prerender-paginas.js`, `CHANGELOG.md`, `MEMORY.md`.
+- **Comprobado:** tests dirigidos 193/193 (incluye `fase5-plan-a`, `web-media-cards` y los de caché); prueba sintética de la plantilla con 3 fotos y 2 vídeos con `order` `0.5` y `2.5` (salen intercalados; sin `order`, el vídeo va al final); `prerender.js --dry` OK.
+- **Pendiente:** desplegar el backend (`apps-script/WebPublicaciones.gs`) antes que el gestor; probar arrastrar tarjetas en el navegador real y guardar una publicación con orden mezclado. No se ha actualizado el visor público del panel (`src/js/publico.js`): sigue pintando fotos y luego vídeos.
 
 ## 2026-12-22 — Recuerdos: casilla de evento o fallecimiento (v1040, backend v382)
 

@@ -407,7 +407,7 @@ const Web = {
       .map(p => ({ icon: p[0] || '', label: p[1] || '', value: p[2] || '' }));
   },
 
-  /* "título|url" por línea -> videos[] */
+  /* "título|url|orden" por línea -> videos[] (el orden es opcional). */
   parseVideos(texto) {
     return String(texto || '')
       .split(/\r?\n/)
@@ -419,7 +419,11 @@ const Web = {
           : (/vimeo/.test(u) ? 'vimeo'
             : (/tiktok/.test(u) ? 'tiktok'
               : (/instagram/.test(u) ? 'instagram' : '')));
-        return { title: p[0] || '', url: p[1], provider };
+        const v = { title: p[0] || '', url: p[1], provider };
+        const ordenTxt = p.length > 2 ? p[2] : '';
+        const orden = Number(ordenTxt);
+        if (ordenTxt !== '' && !isNaN(orden) && isFinite(orden)) v.order = orden;
+        return v;
       });
   },
 
@@ -3712,9 +3716,10 @@ const Web = {
   },
 
   /** Sección de fotos: portada y galería con orden, alt automático y recorte. */
-  _galeriaSeccionHtml(prefijo, galeria, id, fotosFicha, altBase, soloAnimal, etiqueta) {
+  _galeriaSeccionHtml(prefijo, galeria, id, fotosFicha, altBase, soloAnimal, etiqueta, videos) {
     const p = String(prefijo || 'web');
     const fotos = Array.isArray(fotosFicha) ? fotosFicha : [];
+    const unificado = Array.isArray(videos);
     const importar = (soloAnimal && fotos.length && !this._fotosImportadasOcultas)
       ? `<div class="web-import-fotos" id="${p}-importar-fotos">
           <div><b>¿Quieres usar las fotos de la ficha?</b><p>Hay ${fotos.length} foto${fotos.length === 1 ? '' : 's'} del animal. Se añaden a esta galería y puedes ordenarlas y recortarlas.</p></div>
@@ -3726,13 +3731,16 @@ const Web = {
       : '';
     const icono = (typeof Icons !== 'undefined' && Icons.eye) || '';
     const texto = this._esc(this.mediaTextoGaleria(Array.isArray(galeria) ? galeria : []));
-    return `<details class="detail-collapse" id="${p}-galeria-seccion" data-pub-rol="galeria">
+    const textoVideos = unificado ? this._esc(this._serializarVideos(videos)) : '';
+    return `<details class="detail-collapse" id="${p}-galeria-seccion" data-pub-rol="galeria"${unificado ? ' data-media-unificado="1"' : ''}>
       <summary>${icono} ${this._esc(etiqueta || 'Imágenes')}</summary>
       <div class="detail-collapse-body">
-        <p class="web-nota">La portada se cambia arriba. Arrastra las tarjetas o usa las flechas para cambiar el orden. «Recortar» abre el encuadre y el zoom. Las fotos de la ficha se copian a la publicación: recortarlas no cambia la ficha del animal.</p>
+        <p class="web-nota">La portada se cambia arriba. Arrastra las tarjetas o usa las flechas para cambiar el orden de fotos y vídeos, que comparten una sola lista. «Recortar» abre el encuadre y el zoom. Las fotos de la ficha se copian a la publicación: recortarlas no cambia la ficha del animal.</p>
         ${importar}
         <div id="${p}-galeria-cards" class="web-media-cards web-galeria-grid" aria-live="polite"></div>
         <textarea id="${p}-galeria" hidden>${texto}</textarea>
+        ${unificado ? `<textarea id="${p}-videos" hidden>${textoVideos}</textarea>
+        <input type="file" id="${p}-file-video" accept="video/mp4,video/webm,video/quicktime" hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="video" data-carg1="${p}" data-carg2="${this._esc(id || '')}">` : ''}
         <input type="hidden" id="${p}-galeria-crop-src">
         <input type="hidden" id="${p}-galeria-crop-alt">
         <input type="file" id="${p}-file-galeria" accept="image/*" multiple hidden data-change="subirMediaWeb" data-cpass="el" data-carg0="galeria" data-carg1="${p}" data-carg2="${this._esc(id || '')}">
@@ -3744,7 +3752,7 @@ const Web = {
   /** Contenido del bloque de vídeo, sin desplegable (se reutiliza). */
   _videosContenidoHtml(prefijo, videos, id) {
     const p = String(prefijo || 'web');
-    const texto = (Array.isArray(videos) ? videos : []).map(v => (v.title || '') + '|' + (v.url || '')).join('\n');
+    const texto = this._serializarVideos(Array.isArray(videos) ? videos : []);
     return `<p class="web-nota">Pega un enlace de YouTube, TikTok o Instagram. Se incrusta solo y no hace falta subir el archivo. Para un vídeo propio, usa un archivo MP4 o WebM de 15 MB como máximo.</p>
         <div id="${p}-videos-cards" class="web-media-cards" aria-live="polite"></div>
         <textarea id="${p}-videos" hidden>${this._esc(texto)}</textarea>
@@ -3852,7 +3860,7 @@ const Web = {
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version == null ? '' : d.version)}">
-      ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['web-galeria-seccion', 'Imágenes'], ['web-videos-seccion', 'Vídeos'], ['web-seo-seccion', 'SEO'], ['web-mas-seccion', 'Avanzado']])}
+      ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['web-galeria-seccion', 'Galería'], ['web-seo-seccion', 'SEO'], ['web-mas-seccion', 'Avanzado']])}
       ${this._pendientesHtml(faltanForm, 'web')}
       <div class="pub-visibilidad" data-pub-fuera="1">
         <div class="form-group"><label for="web-estado-publicacion">Visibilidad *</label>
@@ -3914,14 +3922,7 @@ const Web = {
         </ul>
       </div>
       ${this._avanzadoIntroHtml()}
-      ${this._galeriaSeccionHtml('web', gallery, d.id, fotosFicha, altAuto, true)}
-
-      <details class="detail-collapse" id="web-videos-seccion">
-        <summary>${Icons.activity || Icons.fileText || ''} Vídeos</summary>
-        <div class="detail-collapse-body">
-          ${this._videosContenidoHtml('web', videos, d.id)}
-        </div>
-      </details>
+      ${this._galeriaSeccionHtml('web', gallery, d.id, fotosFicha, altAuto, true, 'Fotos y vídeos', videos)}
 
       <details class="detail-collapse" id="web-seo-seccion">
         <summary>${Icons.search} SEO</summary>
@@ -4447,10 +4448,123 @@ const Web = {
     }
   },
 
+  /** Lista única de piezas (fotos y vídeos) ordenada para pintar y reordenar. */
+  _leerPiezasGaleria(prefijo) {
+    const fotos = this._leerGaleriaItems(prefijo);
+    const videos = this._leerVideosItems(prefijo);
+    const piezas = [];
+    fotos.forEach((g, i) => piezas.push({ tipo: 'foto', idx: i, order: i, item: g }));
+    videos.forEach((v, i) => {
+      const o = Number(v.order);
+      const tiene = v.order !== undefined && v.order !== null && v.order !== '' && isFinite(o);
+      piezas.push({ tipo: 'video', idx: i, order: tiene ? o : 1e6 + i, item: v });
+    });
+    piezas.sort((a, b) => a.order - b.order || (a.tipo === b.tipo ? a.idx - b.idx : (a.tipo === 'foto' ? -1 : 1)));
+    return piezas;
+  },
+
+  /** Escribe la lista mezclada en los dos campos: fotos (url|alt|pie) y
+   *  vídeos (título|url|orden). El orden del vídeo es `fotos_antes - 0.5`,
+   *  así queda entre las fotos que tiene delante y las que tiene detrás. */
+  _escribirPiezasGaleria(prefijo, piezas) {
+    const fotos = [];
+    const videos = [];
+    let fotosAntes = 0;
+    (piezas || []).forEach(pz => {
+      if (!pz) return;
+      if (pz.tipo === 'foto') { fotos.push(pz.item); fotosAntes += 1; }
+      else videos.push(Object.assign({}, pz.item, { order: fotosAntes - 0.5 }));
+    });
+    const tg = document.getElementById(prefijo + '-galeria');
+    if (tg) tg.value = this._serializarGaleria(fotos);
+    const tv = document.getElementById(prefijo + '-videos');
+    if (tv) tv.value = this._serializarVideos(videos);
+    this._renderGaleriaCards(prefijo);
+    this._refrescarEstadoFormulario();
+  },
+
+  /** Pinta fotos y vídeos en una sola lista de tarjetas, con su orden mezclado. */
+  _renderGaleriaUnificada(prefijo, cont) {
+    const piezas = this._leerPiezasGaleria(prefijo);
+    const altBase = this._altBasePublicacion(prefijo);
+    const p = this._esc(prefijo);
+    const cards = piezas.map((pz, gi) => {
+      const i = pz.idx;
+      if (pz.tipo === 'foto') {
+        const g = pz.item;
+        return `
+      <div class="web-media-card web-galeria-card" draggable="true" data-drag-idx="${gi}" aria-label="Foto ${gi + 1}">
+        <span class="web-galeria-num" aria-hidden="true">${gi + 1}</span>
+        <img class="web-media-card-thumb" src="${this._esc(this._miniaturaMedia(g.src, 480) || g.src)}" alt="${this._esc(g.alt || altBase)}" loading="lazy" decoding="async">
+        <div class="web-media-card-body">
+          <label class="web-galeria-alt-label" for="${p}-galeria-alt-${i}">Texto para Google</label>
+          <input type="text" id="${p}-galeria-alt-${i}" class="form-input web-media-card-alt" placeholder="${this._esc(altBase || 'Describe la foto')}" value="${this._esc(g.alt)}" data-input="editarAltGaleriaWeb" data-arg0="${i}" data-prefijo="${p}">
+        </div>
+        <div class="web-media-card-actions">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverPiezaGaleriaWeb" data-pass="el" data-arg0="${gi}" data-arg1="-1" data-prefijo="${p}" ${gi === 0 ? 'disabled' : ''} aria-label="Subir foto">↑</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverPiezaGaleriaWeb" data-pass="el" data-arg0="${gi}" data-arg1="1" data-prefijo="${p}" ${gi === piezas.length - 1 ? 'disabled' : ''} aria-label="Bajar foto">↓</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="recortarGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${p}" aria-label="Recortar foto ${gi + 1}">Recortar</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="ponerPortadaGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${p}" aria-label="Usar la foto ${gi + 1} como portada">Portada</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="borrarGaleriaWeb" data-pass="el" data-arg0="${i}" data-prefijo="${p}" aria-label="Borrar foto ${gi + 1}">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
+        </div>
+      </div>`;
+      }
+      const v = pz.item;
+      const plataforma = this._plataformaVideo(v.url) || 'Vídeo';
+      return `
+      <div class="web-media-card web-galeria-card" draggable="true" data-drag-idx="${gi}" aria-label="Vídeo ${gi + 1}">
+        <span class="web-galeria-num" aria-hidden="true">${gi + 1}</span>
+        <div class="web-media-card-thumb web-media-card-icon web-video-thumb" aria-hidden="true"><span>${this._esc(plataforma)}</span></div>
+        <div class="web-media-card-body">
+          <label class="web-galeria-alt-label" for="${p}-video-title-${i}">Título</label>
+          <input type="text" id="${p}-video-title-${i}" class="form-input web-media-card-title" placeholder="Título" value="${this._esc(v.title || '')}" data-input="editarTituloVideosWeb" data-arg0="${i}" data-prefijo="${p}" aria-label="Título del vídeo ${gi + 1}">
+          <label class="web-galeria-alt-label" for="${p}-video-url-${i}">Enlace</label>
+          <input type="text" id="${p}-video-url-${i}" class="form-input web-media-card-url" placeholder="Enlace de YouTube, TikTok o Instagram" value="${this._esc(v.url)}" data-input="editarUrlVideosWeb" data-arg0="${i}" data-prefijo="${p}" aria-label="Enlace del vídeo ${gi + 1}">
+        </div>
+        <div class="web-media-card-actions">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverPiezaGaleriaWeb" data-pass="el" data-arg0="${gi}" data-arg1="-1" data-prefijo="${p}" ${gi === 0 ? 'disabled' : ''} aria-label="Subir vídeo">↑</button>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="moverPiezaGaleriaWeb" data-pass="el" data-arg0="${gi}" data-arg1="1" data-prefijo="${p}" ${gi === piezas.length - 1 ? 'disabled' : ''} aria-label="Bajar vídeo">↓</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="borrarVideosWeb" data-pass="el" data-arg0="${i}" data-prefijo="${p}" aria-label="Borrar vídeo ${gi + 1}">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
+        </div>
+      </div>`;
+    }).join('');
+    const addFotos = `
+      <div class="web-media-card web-media-card-add">
+        <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
+        <div class="web-media-card-body">
+          <button type="button" class="btn btn-primary btn-sm" data-action="subirGaleriaWeb" data-pass="el" data-prefijo="${p}">Subir imágenes</button>
+          <p class="web-media-add-help">Puedes elegir varias a la vez. Máximo 10 MB por foto.</p>
+          <div class="web-media-add-url">
+            <input type="text" class="form-input web-media-card-url" id="${p}-galeria-url-add" placeholder="O pega una URL de imagen" aria-label="URL de una imagen nueva">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlGaleriaWeb" data-pass="el" data-prefijo="${p}">Añadir</button>
+          </div>
+        </div>
+      </div>`;
+    const addVideo = `
+      <div class="web-media-card web-media-card-add">
+        <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">▶</div>
+        <div class="web-media-card-body">
+          <div class="web-media-add-url">
+            <input type="text" class="form-input web-media-card-url" id="${p}-videos-url-add" placeholder="Pega un enlace de YouTube, TikTok o Instagram" aria-label="URL del vídeo nuevo">
+            <button type="button" class="btn btn-primary btn-sm" data-action="confirmarUrlVideosWeb" data-pass="el" data-prefijo="${p}">Añadir enlace</button>
+          </div>
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="subirVideosWeb" data-pass="el" data-prefijo="${p}">O subir un vídeo propio</button>
+          <p class="web-media-add-help">MP4 o WebM · máximo 15 MB. Los audios de la ficha van aparte.</p>
+        </div>
+      </div>`;
+    if (!piezas.length) {
+      cont.innerHTML = '<p class="web-media-empty">Sin fotos ni vídeos todavía. Sube una foto, pega una URL o añade un vídeo. El orden de esta lista es el que sale en la web.</p>' + addFotos + addVideo;
+      return;
+    }
+    cont.innerHTML = cards + addFotos + addVideo;
+    this._bindMediaDrag(cont, prefijo, 'pieza');
+  },
+
   /** Renderiza la galería como tarjetas visuales. Sincroniza con el textarea. */
   _renderGaleriaCards(prefijo = 'web') {
     const cont = document.getElementById(prefijo + '-galeria-cards');
     if (!cont) return;
+    if (typeof cont.closest === 'function' && cont.closest('[data-media-unificado]')) { this._renderGaleriaUnificada(prefijo, cont); return; }
     const ta = document.getElementById(prefijo + '-galeria');
     const items = this._parseGaleriaTexto(ta ? ta.value : '');
     const altBase = this._altBasePublicacion(prefijo);
@@ -4475,7 +4589,7 @@ const Web = {
         <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
         <div class="web-media-card-body">
           <button type="button" class="btn btn-primary btn-sm" data-action="subirGaleriaWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir imágenes</button>
-          <p class="web-media-add-help">Puedes elegir varias a la vez. Máximo 5 MB por foto.</p>
+          <p class="web-media-add-help">Puedes elegir varias a la vez. Máximo 10 MB por foto.</p>
           <div class="web-media-add-url">
             <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-galeria-url-add" placeholder="O pega una URL de imagen">
             <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlGaleriaWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir</button>
@@ -4517,7 +4631,12 @@ const Web = {
     return this.parseVideos(texto);
   },
   _serializarVideos(items) {
-    return (items || []).filter(v => v && v.url).map(v => String(v.title || '').trim() + '|' + String(v.url || '').trim()).join('\n');
+    return (items || []).filter(v => v && v.url).map(v => {
+      const base = String(v.title || '').trim() + '|' + String(v.url || '').trim();
+      const o = Number(v.order);
+      const tiene = v.order !== undefined && v.order !== null && v.order !== '' && isFinite(o);
+      return tiene ? base + '|' + o : base;
+    }).join('\n');
   },
   _leerVideosItems(prefijo) {
     const ta = document.getElementById(prefijo + '-videos');
@@ -4526,6 +4645,8 @@ const Web = {
   _escribirVideosItems(prefijo, items) {
     const ta = document.getElementById(prefijo + '-videos');
     if (ta) ta.value = this._serializarVideos(items);
+    const seccion = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('[data-media-unificado]') : null;
+    if (seccion) { this._escribirPiezasGaleria(prefijo, this._leerPiezasGaleria(prefijo)); return; }
     this._renderVideosCards(prefijo);
     this._refrescarEstadoFormulario();
   },
@@ -4622,6 +4743,7 @@ const Web = {
     const cards = cont.querySelectorAll('.web-media-card:not(.web-media-card-add)');
     if (!cards.length) return;
     const io = {
+      pieza: [this._leerPiezasGaleria.bind(this), this._escribirPiezasGaleria.bind(this)],
       galeria: [this._leerGaleriaItems.bind(this), this._escribirGaleriaItems.bind(this)],
       video: [this._leerVideosItems.bind(this), this._escribirVideosItems.bind(this)],
       doc: [this._leerDocsItems.bind(this), this._escribirDocsItems.bind(this)]
@@ -4682,6 +4804,8 @@ const Web = {
   _escribirGaleriaItems(prefijo, items) {
     const ta = document.getElementById(prefijo + '-galeria');
     if (ta) ta.value = this._serializarGaleria(items);
+    const seccion = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('[data-media-unificado]') : null;
+    if (seccion) { this._escribirPiezasGaleria(prefijo, this._leerPiezasGaleria(prefijo)); return; }
     this._renderGaleriaCards(prefijo);
     this._refrescarEstadoFormulario();
   },
@@ -4703,6 +4827,23 @@ const Web = {
     if (ni < 0 || ni >= items.length) return;
     const tmp = items[idx]; items[idx] = items[ni]; items[ni] = tmp;
     this._escribirGaleriaItems(prefijo, items);
+  },
+
+  /** Mueve una pieza (foto o vídeo) una posición en la lista mezclada. */
+  moverPiezaGaleriaWeb(el) {
+    const prefijo = (el && el.getAttribute('data-prefijo')) || 'web';
+    const idx = Number(el && el.getAttribute('data-arg0'));
+    const dir = Number(el && el.getAttribute('data-arg1'));
+    const piezas = this._leerPiezasGaleria(prefijo);
+    const ni = idx + dir;
+    if (idx < 0 || idx >= piezas.length || ni < 0 || ni >= piezas.length) return;
+    const tmp = piezas[idx]; piezas[idx] = piezas[ni]; piezas[ni] = tmp;
+    this._escribirPiezasGaleria(prefijo, piezas);
+    // Mantener el foco en la pieza movida (el repintado lo pierde si no).
+    const cont = document.getElementById(prefijo + '-galeria-cards');
+    const card = cont && cont.querySelectorAll ? cont.querySelectorAll('.web-galeria-card')[ni] : null;
+    const btn = card && card.querySelector ? (card.querySelector('[data-action="moverPiezaGaleriaWeb"]:not([disabled])') || card.querySelector('button:not([disabled])')) : null;
+    if (btn) { try { btn.focus(); } catch (e) {} }
   },
 
   borrarGaleriaWeb(el) {
@@ -6360,7 +6501,7 @@ const Web = {
       <input type="hidden" id="we-auto-slug" value="${autoSlug ? '1' : '0'}">
       <input type="hidden" id="we-auto-title" value="${autoTitle ? '1' : '0'}">
       <input type="hidden" id="we-auto-desc" value="${autoDesc ? '1' : '0'}">
-      ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['we-galeria-seccion', 'Imágenes'], ['we-videos-seccion', 'Vídeos'], ['we-seo-seccion', 'SEO'], ['we-mas-seccion', 'Avanzado']])}
+      ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['we-galeria-seccion', 'Galería'], ['we-seo-seccion', 'SEO'], ['we-mas-seccion', 'Avanzado']])}
       ${this._pendientesHtml(faltanEvento, 'we')}
       <div class="pub-visibilidad" data-pub-fuera="1">
         <div class="form-group"><label for="we-estado">Visibilidad *</label>
@@ -6412,13 +6553,7 @@ const Web = {
         <div class="form-group"><label for="we-featured"><input type="checkbox" id="we-featured" ${datos.featured ? 'checked' : ''}> Destacado</label><p class="web-slug-hint">Se resalta en la web.</p></div>
       </div>
       ${this._avanzadoIntroHtml()}
-      ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false)}
-      <details class="detail-collapse" id="we-videos-seccion">
-        <summary>${Icons.activity || Icons.fileText || ''} Vídeos</summary>
-        <div class="detail-collapse-body">
-          ${this._videosContenidoHtml('we', videos, datos.id)}
-        </div>
-      </details>
+      ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false, 'Fotos y vídeos', videos)}
       <details class="detail-collapse" id="we-seo-seccion">
         <summary>${Icons.search} SEO</summary>
         <div class="detail-collapse-body">

@@ -2728,7 +2728,7 @@ a.stat-card {
 
 .empty-state p {
   font-size: 0.85rem;
-  color: var(--gray-400);
+  color: var(--gray-500);
 }
 
 /* ===== LOADING / TOAST ===== */
@@ -18065,7 +18065,7 @@ html[data-theme="dark"] .web-tab-label { color: #a7b8ad !important; }
   width: 24px; height: 24px; border-radius: 999px;
   background: rgba(0, 0, 0, 0.68); color: #fff; font-size: 0.72rem; font-weight: 700;
 }
-.web-galeria-alt-label { margin: 0; font-size: 0.68rem; color: var(--gray-500, #6b7280); }
+.web-galeria-alt-label { margin: 0; font-size: 0.72rem; color: var(--gray-500, #6b7280); }
 .web-galeria-grid .web-media-card-add { grid-column: 1 / -1; border-style: dashed; }
 .web-media-add-help { margin: 0; font-size: 0.72rem; line-height: 1.4; color: var(--gray-500, #6b7280); }
 

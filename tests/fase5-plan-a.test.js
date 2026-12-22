@@ -220,7 +220,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1040';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1042';/);
   });
 });
 
@@ -676,6 +676,26 @@ function montarWeb(extra = {}) {
   vm.runInContext(leer('apps-script/WebPublicaciones.gs'), ctx, { filename: 'WebPublicaciones.gs' });
   return { ctx, props };
 }
+
+describe('Galería ordenada · vídeos con order', { skip: OMITIR_BACKEND }, () => {
+  it('webVideosSeguros conserva order numérico y lo omite si falta', () => {
+    const { ctx } = montarWeb();
+    const out = ctx.webVideosSeguros([
+      { title: 'A', url: 'https://youtu.be/a', provider: 'youtube', order: 0.5, extra: 'no sale' },
+      { title: 'B', url: 'https://youtu.be/b', provider: 'youtube' }
+    ]);
+    assert.equal(out.length, 2);
+    assert.equal(out[0].order, 0.5);
+    assert.ok(!('extra' in out[0]));
+    assert.ok(!('order' in out[1]));
+  });
+
+  it('webNormalizarFicha conserva order en los vídeos de la ficha', () => {
+    const { ctx } = montarWeb();
+    const f = ctx.webNormalizarFicha({ videos: [{ title: 'A', url: 'https://youtu.be/a', order: -0.5 }] });
+    assert.equal(f.videos[0].order, -0.5);
+  });
+});
 
 describe('Fase 5.3 · Etiquetas con Groq', { skip: OMITIR_BACKEND }, () => {
   it('normaliza etiquetas: minúsculas, sin duplicados, 2-24 caracteres y máximo 8', () => {

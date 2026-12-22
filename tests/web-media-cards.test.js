@@ -91,6 +91,35 @@ describe('Web: media cards sync (vídeos y documentos)', () => {
     assert.equal(Web._serializarVideos(items), 'Presentación|https://youtu.be/abc\nVimeo|https://vimeo.com/1');
   });
 
+  it('vídeos: order opcional en texto y payload; los antiguos no lo llevan', () => {
+    const items = Web._parseVideosTexto('Presentación|https://youtu.be/abc|0.5\nVimeo|https://vimeo.com/1');
+    assert.equal(items[0].order, 0.5);
+    assert.equal('order' in items[1], false);
+    assert.equal(Web._serializarVideos(items), 'Presentación|https://youtu.be/abc|0.5\nVimeo|https://vimeo.com/1');
+    assert.equal('order' in Web.parseVideos('Vimeo|https://vimeo.com/1')[0], false);
+    assert.equal(Web.parseVideos('Vimeo|https://vimeo.com/1|-0.5')[0].order, -0.5);
+  });
+
+  it('galería mezclada: ordena fotos y vídeos con order y mueve una pieza en la lista', () => {
+    const prev = global.document;
+    const gal = { value: 'a.jpg|A\nb.jpg|B' };
+    const vid = { value: 'V1|https://youtu.be/x|0.5\nV2|https://youtu.be/y|1.5' };
+    global.document = makeDoc({ 'web-galeria': gal, 'web-videos': vid });
+    try {
+      const piezas = Web._leerPiezasGaleria('web');
+      assert.deepEqual(piezas.map(p => p.tipo + ':' + (p.item.src || p.item.title)), ['foto:a.jpg', 'video:V1', 'foto:b.jpg', 'video:V2']);
+      // Sube V1 al principio (índice 1 -> 0).
+      const el = makeEl({ 'data-prefijo': 'web', 'data-arg0': '1', 'data-arg1': '-1' });
+      Web.moverPiezaGaleriaWeb(el);
+      assert.equal(gal.value, 'a.jpg|A\nb.jpg|B');
+      assert.equal(vid.value, 'V1|https://youtu.be/x|-0.5\nV2|https://youtu.be/y|1.5');
+      const despues = Web._leerPiezasGaleria('web');
+      assert.deepEqual(despues.map(p => p.tipo + ':' + (p.item.src || p.item.title)), ['video:V1', 'foto:a.jpg', 'foto:b.jpg', 'video:V2']);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
   it('documentos: parse/serialize y round trip', () => {
     const texto = 'Contrato|https://x/a.pdf\nActa | https://x/b.pdf';
     const items = Web._parseDocsTexto(texto);
@@ -468,6 +497,7 @@ describe('Web: delegaciones de media en DashboardWeb', () => {
   it('todas las acciones de tarjetas de media existen en Web y DashboardWeb', () => {
     const acciones = {
       moverGaleriaWeb: 'moverGaleriaWeb',
+      moverPiezaGaleriaWeb: 'moverPiezaGaleriaWeb',
       borrarGaleriaWeb: 'borrarGaleriaWeb',
       editarAltGaleriaWeb: 'editarAltGaleriaWeb',
       editarCaptionGaleriaWeb: 'editarCaptionGaleriaWeb',

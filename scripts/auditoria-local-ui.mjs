@@ -322,6 +322,12 @@ async function esperarRuta(pagina, ruta) {
     return !!(el && el.classList.contains('active') && !el.hasAttribute('aria-busy') && el.innerHTML.trim());
   }, ruta, { timeout: 10000 }).catch(() => {});
   await pagina.waitForTimeout(180);
+  // La entrada de página dura 250 ms (fadeIn): a mitad de animación axe lee
+  // colores mezclados con la opacidad y marca contrastes falsos. Se termina
+  // la animación antes de medir.
+  await pagina.evaluate(() => {
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) {} });
+  }).catch(() => {});
 }
 
 async function probarRoles(browser, base) {
