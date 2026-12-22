@@ -60,6 +60,12 @@
 - **Comprobado:** `tests-de-cambios --estricto` y lint OK; `test-results/verificar-esqueletos-bloque.mjs` en local (`socios-activos`, `animales`, `voluntarios-activos`, `socios`, `web-publicaciones`): solo esqueleto en datos, mismos nodos de cabecera/filtros, dx=0/dy=0, sin overflow, animación y color distinto en claro/oscuro, 0 errores de consola.
 - **Subida de PDFs:** se quitan los límites de tamaño del frontend para PDFs (contratos firmados/escaneados, documentos de animales, documentos de voluntariado y media web); las imágenes siguen con 5-10 MB y los vídeos con 15 MB. La validación real la hace el backend. `CACHE_NAME` **v1043**, 9 tests de caché actualizados. Nota: `docs/cambios/2026-12-21-subida-pdf-sin-limite.md`.
 - **Transiciones de modales:** confirmación, tutorial, perfil y vista previa usan `_prepararModalParaAbrir`/`_cerrarModalConSalida` (salida suave, 160 ms, movimiento reducido al instante) y conservan foco, scroll lock y Escape. `CACHE_NAME` **v1044**. Nota: `docs/cambios/2026-12-21-transiciones-modales.md`.
+- **Revisión doble clic:** se extendió el patrón `_prepararModalParaAbrir`/`_cerrarModalConSalida` a los modales restantes (contrato y preview de publicación) para asegurar que las acciones funcionen con un solo clic. Se revisó con ojos frescos: eliminadas inconsistencias en guards `opening` y orden de `_modalScrollLock`/`_modalRemove`/`_modalRestoreFocus`. `CACHE_NAME` **v1046**. Nota: `docs/cambios/2026-12-22-acciones-doble-clic.md`.
+
+## Pendientes
+
+- **Backend PDF (Config.gs):** resuelto. Se parcheó el `Config.gs` remoto (`MAX_UPLOAD_BYTES` y `MAX_CONTRATO_PDF_BYTES` a 25 MB, conservando IDs legacy de Drive) y se desplegó la versión **383** en la implementación activa (`test-results/deploy-config-upload.mjs`). Prueba de subida de 12 MB en producción OK: HTTP 200 con `fileId`; el archivo de prueba se borró con `delete-foto-animal`.
+- **Doble clic:** revisión completada. Todos los modales usan `_prepararModalParaAbrir`/`_cerrarModalConSalida` de forma consistente. Se verificaron 43 handlers con `_guardando` y 39 con `_busyStart`; todos liberan correctamente en `finally`. Se corrigieron inconsistencias en `showProfile`, `showPreviewPublicacion`, `cerrarPreviewPublicacion` y `web-gen-datos-modal`.
 - **Producción:** commit `8698090` en `main`; GitHub Pages sirve `gn-encuestas-v1036` y `verificar-esqueletos-bloque.mjs` en producción repite todo OK (0 fallos, 0 errores de consola).
 
 ## 2026-12-21 — Mejoras UI/UX y rendimiento (puntos 2-10, v1035)

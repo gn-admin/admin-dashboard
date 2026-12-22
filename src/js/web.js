@@ -2860,6 +2860,8 @@ const Web = {
       modal._resolve = resolve;
       modal.onclick = (e) => { if (e.target === modal) cerrarModal(null); };
       modal.style.zIndex = '1150';
+      const opening = modal.style.display !== 'flex';
+      if (typeof Dashboard !== 'undefined' && typeof Dashboard._prepararModalParaAbrir === 'function') Dashboard._prepararModalParaAbrir(modal);
       modal.style.display = 'flex';
       if (this._genDatosEsc && typeof document !== 'undefined' && document.removeEventListener) {
         document.removeEventListener('keydown', this._genDatosEsc, true);
@@ -2876,8 +2878,10 @@ const Web = {
       }
       if (typeof Dashboard !== 'undefined') {
         if (typeof Dashboard._modalPush === 'function') Dashboard._modalPush('web-gen-datos-modal');
-        if (typeof Dashboard._modalCaptureFocus === 'function') Dashboard._modalCaptureFocus('web-gen-datos-modal');
-        if (typeof Dashboard._modalScrollLock === 'function') Dashboard._modalScrollLock(true);
+        if (opening) {
+          if (typeof Dashboard._modalCaptureFocus === 'function') Dashboard._modalCaptureFocus('web-gen-datos-modal');
+          if (typeof Dashboard._modalScrollLock === 'function') Dashboard._modalScrollLock(true);
+        }
       }
       const foco = rFicha || aceptar;
       if (foco && typeof foco.focus === 'function') {
@@ -2890,7 +2894,8 @@ const Web = {
   _cerrarModalGenerarDatosWeb(valor) {
     const modal = (typeof document !== 'undefined') ? document.getElementById('web-gen-datos-modal') : null;
     if (!modal || modal.style.display === 'none') return;
-    modal.style.display = 'none';
+    if (typeof Dashboard !== 'undefined' && typeof Dashboard._cerrarModalConSalida === 'function') Dashboard._cerrarModalConSalida(modal);
+    else modal.style.display = 'none';
     if (this._genDatosEsc && typeof document !== 'undefined' && document.removeEventListener) {
       document.removeEventListener('keydown', this._genDatosEsc, true);
     }
@@ -5625,10 +5630,12 @@ const Web = {
     const cuerpo = this._cabeceraPreviewPublicacion({ portada, titulo, extracto, alt }) +
       (seguro.html || '<p>Sin contenido para previsualizar.</p>');
     iframe.srcdoc = Dashboard._documentoPreviewHtml(cuerpo, css);
+    const opening = modal.style.display !== 'flex';
+    Dashboard._prepararModalParaAbrir(modal);
     modal.style.display = 'flex';
     Dashboard._modalPush('pub-preview-modal');
-    Dashboard._modalCaptureFocus('pub-preview-modal');
-    Dashboard._modalScrollLock(true);
+    if (opening) Dashboard._modalCaptureFocus('pub-preview-modal');
+    if (opening) Dashboard._modalScrollLock(true);
     const cerrar = document.getElementById('pub-preview-close');
     if (cerrar && cerrar.focus) { try { cerrar.focus({ preventScroll: true }); } catch (e) { cerrar.focus(); } }
   },

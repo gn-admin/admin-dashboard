@@ -9260,8 +9260,9 @@ const Dashboard = {
         <button type="button" class="btn btn-primary btn-sm" data-action="showTutorialFromProfile">${Icons.helpCircle} Guia de procesos</button>
         <button type="button" class="btn btn-danger btn-sm" data-action="doLogout">${Icons.xCircle} Cerrar sesion</button>
       </div>`;
-    this._modalCaptureFocus('profile-modal');
-    if (el.style.display !== 'flex') this._modalScrollLock(true);
+    const opening = el.style.display !== 'flex';
+    if (opening) this._modalCaptureFocus('profile-modal');
+    if (opening) this._modalScrollLock(true);
     this._prepararModalParaAbrir(el);
     el.style.display = 'flex';
     this._modalPush('profile-modal');
@@ -9780,12 +9781,12 @@ const Dashboard = {
   cerrarPreviewPublicacion() {
     const modal = document.getElementById('pub-preview-modal');
     if (!modal || modal.style.display === 'none') return;
-    modal.style.display = 'none';
+    this._cerrarModalConSalida(modal);
     const iframe = document.getElementById('pub-preview-frame');
     if (iframe) iframe.srcdoc = '';
+    this._modalScrollLock(false);
     this._modalRemove('pub-preview-modal');
     this._modalRestoreFocus('pub-preview-modal');
-    this._modalScrollLock(false);
   },
 
   cerrarPreviewHtmlPublicacion(btn) {
@@ -20913,6 +20914,7 @@ const Dashboard = {
     const opening = modal.style.display !== 'flex';
     if (opening) this._modalCaptureFocus('contrato-modal');
     if (opening) this._modalScrollLock(true);
+    this._prepararModalParaAbrir(modal);
     modal.style.display = 'flex';
     this._modalPush('contrato-modal');
     const shell = modal.querySelector('.contrato-shell');
@@ -21130,7 +21132,7 @@ const Dashboard = {
     clearTimeout(this._contratoPreviewTimer);
     this._contratoPreviewP = null;
     this._contratoAnimalFotoPreview = '';
-    el.style.display = 'none';
+    this._cerrarModalConSalida(el);
     const shell = el.querySelector('.contrato-shell');
     if (shell) shell.classList.remove('doc-open');
     const pane = document.getElementById('contrato-doc-pane');
@@ -21807,6 +21809,7 @@ const Dashboard = {
     const opening = modal.style.display !== 'flex';
     if (opening) this._modalCaptureFocus('contrato-modal');
     if (opening) this._modalScrollLock(true);
+    this._prepararModalParaAbrir(modal);
     modal.style.display = 'flex';
     this._modalPush('contrato-modal');
     this.injectIcons();
