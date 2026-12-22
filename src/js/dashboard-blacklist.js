@@ -123,7 +123,7 @@ async saveBlacklistFromSolicitud(e, surveyId, responseId) {
   const nombre = val('bls-nombre');
   const apellidos = val('bls-apellidos');
   const email = val('bls-email');
-  const telefono = val('bls-telefono');
+  const telefono = this._telefonoNormalizado(val('bls-telefono'));
   const motivo = val('bls-motivo');
   const notas = val('bls-notas');
   if (!nombre || !apellidos || !motivo) {
@@ -267,7 +267,7 @@ async saveBlacklistItem(e, id) {
     nombre: document.getElementById('bl-nombre').value.trim(),
     apellidos: document.getElementById('bl-apellidos').value.trim(),
     email: document.getElementById('bl-email').value.trim(),
-    telefono: document.getElementById('bl-telefono').value.trim(),
+    telefono: this._telefonoNormalizado(document.getElementById('bl-telefono').value.trim()),
     motivo: document.getElementById('bl-motivo').value,
     notas: document.getElementById('bl-notas').value.trim(),
     origen: prev ? prev.origen : 'manual',

@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-22. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-22 — Teléfono con + en Google Sheets (v1052)
+
+- **Qué:** los teléfonos se guardan como solo dígitos (sin `+`, espacios ni guiones). Google Sheets interpretaba un valor que empieza por `+` como fórmula y dejaba `#ERROR!`; al leerlo, el enlace de WhatsApp se quedaba sin número. Se normaliza en el panel (voluntarios, aprobación, familias, adopciones, socios, apadrinamientos y lista negra) y en el backend local de voluntariado (altas, edición, aprobación y respuestas del formulario). El enlace `wa.me` usa el mismo teléfono normalizado y los formularios muestran vacío un `#ERROR!` antiguo para poder corregirlo.
+- **Archivos:** `src/js/dashboard.js`, `src/js/dashboard-blacklist.js`, `src/sw.js` (`gn-encuestas-v1051` → `gn-encuestas-v1052`), 9 tests de caché, `tests/voluntarios-fase4.test.js`, `apps-script/Voluntariado.gs` (local, no versionado) y `docs/cambios/2026-12-22-telefono-formula-sheets.md`.
+- **Comprobado:** `npm run lint`, 330/330 tests dirigidos (voluntariado, caché, etc.), 3/3 de familia/lista negra en `dashboard.test.js` y `git diff --check` limpio. `dashboard.test.js` completo sigue con los 2 fallos previos de devoluciones de adopciones.
+- **Pendiente:** desplegar el backend local para normalizar también las altas públicas que lleguen por API; las fichas que ya tengan `#ERROR!` se corrigen al volver a guardar el teléfono.
+
 ## 2026-12-22 — Clic y toque único en móvil y escritorio (v1051)
 
 - **Qué:** `html, body` usan `touch-action: manipulation` para quitar el retardo de doble toque en móvil/tablet sin bloquear el pellizco. En dispositivos táctiles se anulan las elevaciones `:hover` que mueven la tarjeta o el botón bajo el dedo (Safari iOS podía interpretar el primer toque como hover y pedir un segundo). Se revisaron todos los controles sintéticos con `auditar-clic-unico.mjs` (escritorio y móvil): menús, modales, formularios, galería, tarjetas y fichas responden a un solo clic/toque.

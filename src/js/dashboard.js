@@ -7442,6 +7442,19 @@ const Dashboard = {
 
   _telefonoDigitos(v) { return String(v || '').replace(/\D/g, ''); },
 
+  // Teléfono listo para guardar en la hoja: solo dígitos, sin + ni separadores.
+  // Sheets interpreta como fórmula un texto que empieza por + y deja #ERROR!.
+  _telefonoNormalizado(v) {
+    let d = this._telefonoDigitos(v);
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    return d;
+  },
+
+  _telefonoVisible(v) {
+    const s = String(v == null ? '' : v).trim();
+    return /^#/.test(s) ? '' : s;
+  },
+
   _telefonoValido(v) {
     const s = String(v || '').trim();
     if (!s) return true;
@@ -11156,6 +11169,8 @@ const Dashboard = {
     };
     if (pmail && !this._emailValido(pmail)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
     if (!this._telefonoValido(ptel)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    ptel = this._telefonoNormalizado(ptel);
+    datos.padrino_telefono = ptel;
     if (!this._fechaValida(datos.fecha_inicio)) { this.showSnackbar('La fecha de inicio no es válida', 'warning'); finGuardar(); return; }
     if (p) {
       Object.assign(p, this._apdAplicarEdicion(p, datos));
@@ -11282,7 +11297,7 @@ const Dashboard = {
         p.padrino_id = ya.id;
         p.padrino_tipo = 'socio';
       } else {
-        const data = { nombre: p.padrino_nombre, email: p.padrino_email || '', telefono: p.padrino_telefono || '', tipo: 'Socio', cuota: '', area: '', foto: null, carnet_id: CarnetGenerator.generateCarnetId('SOC'), activo: true, fecha_registro: new Date().toISOString(), horas_mes: 0, ultima_actividad: new Date().toISOString() };
+        const data = { nombre: p.padrino_nombre, email: p.padrino_email || '', telefono: this._telefonoNormalizado(p.padrino_telefono || ''), tipo: 'Socio', cuota: '', area: '', foto: null, carnet_id: CarnetGenerator.generateCarnetId('SOC'), activo: true, fecha_registro: new Date().toISOString(), horas_mes: 0, ultima_actividad: new Date().toISOString() };
         const res = await API.createSocio(data);
         const row = res && res.data ? res.data : { ...data, id: 'soc_' + Date.now().toString(36) };
         this.socios.push(row);
@@ -16536,6 +16551,7 @@ const Dashboard = {
     if (!data.nombre || !data.ubicacion) { this.showSnackbar('Nombre y ubicación son obligatorios', 'warning'); finGuardar(); return; }
     if (!this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
     if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    data.telefono = this._telefonoNormalizado(data.telefono);
     const emailNorm = this._emailNorm(data.email);
     const dupFam = (this.familias || []).find(f => f && String(f.id) !== String(isEdit ? id : '') && this._emailNorm(f.email) === emailNorm);
     if (dupFam) { this.showSnackbar('Ya existe una familia con ese email: ' + (dupFam.nombre || 'sin nombre') + '. Revisa su ficha antes de crear otra.', 'warning'); finGuardar(); return; }
@@ -18310,6 +18326,7 @@ const Dashboard = {
     if (!isEdit) data.id = (document.getElementById('ad-id')?.value || '').trim() || ('adp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
     if (data.email && !this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
     if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    data.telefono = this._telefonoNormalizado(data.telefono);
     if (!this._fechaValida(data.fecha)) { this.showSnackbar('La fecha de inicio no es válida', 'warning'); finGuardar(); return; }
     // Si el id se perdió al editar el nombre, intenta recuperarlo por el nombre,
     // pero solo cuando hay una única coincidencia; si no, avisa y lo deja vacío.
@@ -22394,6 +22411,7 @@ const Dashboard = {
     if (!data.nombre) { this.showSnackbar('El nombre es obligatorio', 'warning'); finGuardar(); return; }
     if (data.email && !this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
     if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    data.telefono = this._telefonoNormalizado(data.telefono);
     if (data.ultimo_pago && !this._fechaValida(data.ultimo_pago)) { this.showSnackbar('La fecha de último pago no es válida', 'warning'); finGuardar(); return; }
     const dniNorm = this._dniNormalizado(data.dni);
     const emailNorm = this._emailNorm(data.email);
@@ -23175,7 +23193,7 @@ const Dashboard = {
   showVoluntarioForm(data) {
     const isEdit = !!(data && data.id);
     const desdeSolicitud = !!(data && (data.origen_tipo === 'formulario' || data.form1_response_id));
-    const valor = (k) => (data && data[k]) || '';
+    const valor = (k) => (k === 'telefono' ? this._telefonoVisible(data && data.telefono) : ((data && data[k]) || ''));
     // Campos de lista: se escriben y se convierten en etiquetas al pulsar coma.
     const lista = (k) => String(valor(k)).split(',').map(t => t.trim()).filter(Boolean);
     const badges = (campo, clave) => lista(clave).map(t =>
@@ -23329,6 +23347,7 @@ const Dashboard = {
       if (!this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
       if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
       if (data.fecha_nacimiento && !this._fechaValida(data.fecha_nacimiento)) { this.showSnackbar('La fecha de nacimiento no es válida', 'warning'); finGuardar(); return; }
+      data.telefono = this._telefonoNormalizado(data.telefono);
     }
     try {
       if (isEdit) {
@@ -24995,6 +25014,7 @@ const Dashboard = {
       const s = String(valor == null ? '' : valor).replace(/\s+/g, ' ').trim();
       if (clave === 'email') return this._emailNorm(s);
       if (clave === 'dni_nie') return this._dniNormalizado(s);
+      if (clave === 'telefono') return this._telefonoNormalizado(s);
       if (clave === 'fecha_nacimiento') return this._fechaDia(s);
       return s;
     };
@@ -25025,7 +25045,7 @@ const Dashboard = {
   _voluntarioAprobacionCamposHtml(prefijo, datos, excluirId) {
     const p = prefijo || 'vol-ap';
     const d = datos || {};
-    const v = (k) => this._esc(d[k] || '');
+    const v = (k) => this._esc(k === 'telefono' ? this._telefonoVisible(d[k]) : (d[k] || ''));
     return `<div class="form-row"><div class="form-group"><label for="${p}-nombre">Nombre *</label><input type="text" id="${p}-nombre" value="${v('nombre')}" autocomplete="name" required></div><div class="form-group"><label for="${p}-email">Email *</label><input type="email" id="${p}-email" value="${v('email')}" autocomplete="email" inputmode="email" required></div></div>
       <div class="form-row"><div class="form-group"><label for="${p}-dni">DNI/NIE *</label><input type="text" id="${p}-dni" value="${v('dni_nie')}" data-input="onVoluntarioAprobacionDni" data-excluir="${this._esc(excluirId || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false" required><p style="font-size:var(--text-xs);color:var(--gray-500);margin:4px 0 0">La persona lo introducirá en la web para validar el enlace.</p>${this._voluntarioDniAvisoHtml(p, d.dni_nie, excluirId)}</div><div class="form-group"><label for="${p}-telefono">Teléfono</label><input type="text" id="${p}-telefono" value="${v('telefono')}" autocomplete="tel" inputmode="tel"></div></div>
       <div class="form-row"><div class="form-group"><label for="${p}-nacimiento">Fecha de nacimiento</label><input type="date" id="${p}-nacimiento" value="${this._esc(this._fechaDia(d.fecha_nacimiento))}" autocomplete="bday"></div><div class="form-group"><label for="${p}-localidad">Localidad</label><input type="text" id="${p}-localidad" value="${v('localidad')}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
@@ -25078,6 +25098,7 @@ const Dashboard = {
       this.showSnackbar(this._voluntarioDniAvisoTexto(dupDni), 'warning');
       finGuardar(); return;
     }
+    data.telefono = this._telefonoNormalizado(data.telefono);
     const v = this._byId(this.voluntarios, id);
     const cambios = this._voluntarioCambiosSensiblesAprobacion(v || {}, data);
     if (cambios.length && !(await this._voluntarioConfirmarCambiosSensibles(cambios))) { finGuardar(); return; }
@@ -25244,7 +25265,7 @@ const Dashboard = {
       nombre,
       email: campo('email', 'Dirección de correo electrónico', 'Direccion de correo electronico'),
       dni_nie: campo('dni', 'DNI'),
-      telefono: campo('Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono'),
+      telefono: this._telefonoVisible(campo('Telefono / Whatsapp', 'Teléfono / Whatsapp', 'telefono', 'Telefono principal', 'Teléfono')),
       fecha_nacimiento: this._fechaDia(campo('fecha_nacimiento', 'Fecha de Nacimiento')),
       localidad: campo('Localidad / Municipio de residencia', 'ciudad', 'Pueblo o Ciudad', 'Ciudad'),
       direccion_postal: campo('domicilio', 'Domicilio'),
@@ -25305,6 +25326,7 @@ const Dashboard = {
       this.showSnackbar(this._voluntarioDniAvisoTexto(dupDni), 'warning');
       finGuardar(); return;
     }
+    data.telefono = this._telefonoNormalizado(data.telefono);
     const cambios = this._voluntarioCambiosSensiblesAprobacion(original, data);
     if (cambios.length && !(await this._voluntarioConfirmarCambiosSensibles(cambios))) { finGuardar(); return; }
     let res;
@@ -25360,8 +25382,7 @@ const Dashboard = {
   // Teléfono para wa.me: solo dígitos. Un español de 9 cifras lleva 34 delante;
   // el resto necesita prefijo internacional (10 cifras o más).
   _voluntarioTelefonoWhatsapp(telefono) {
-    let d = String(telefono || '').replace(/[^\d]/g, '');
-    if (d.indexOf('00') === 0) d = d.slice(2);
+    let d = this._telefonoNormalizado(telefono);
     if (d.length === 9) d = '34' + d;
     return d.length >= 10 ? d : '';
   },

@@ -18,11 +18,52 @@ describe('Voluntariado · Fase 4', () => {
     assert.equal(d._telefonoValido('600123123'), true);
     assert.equal(d._telefonoValido('600 abc'), false);
     assert.equal(d._telefonoValido('12'), false);
+    assert.equal(d._telefonoNormalizado('+34 600 123 123'), '34600123123');
+    assert.equal(d._telefonoNormalizado('0034 600 123 123'), '34600123123');
+    assert.equal(d._telefonoNormalizado('943 11 22 33'), '943112233');
+    assert.equal(d._telefonoNormalizado('#ERROR!'), '');
     assert.equal(d._fechaValida('2026-12-15'), true);
     assert.equal(d._fechaValida('15/12/2026'), true);
     assert.equal(d._fechaValida('2026-02-30'), false);
     assert.equal(d._fechaValida(''), false);
     assert.equal(d._dniNormalizado(' 12345678-z '), '12345678Z');
+  });
+
+  it('guarda el teléfono con + sin el signo para que Sheets no lo tome por fórmula', async () => {
+    const d = Object.create(Dashboard);
+    const campos = {
+      'vol-nombre': { value: 'Ana' },
+      'vol-email': { value: 'ana@test.es' },
+      'vol-telefono': { value: '+34 600 123 123' },
+      'vol-dni': { value: '12345678Z' }
+    };
+    const prevDoc = global.document;
+    const prevApi = global.API;
+    let enviado = null;
+    global.document = { getElementById: (id) => campos[id] || null };
+    global.API = { updateVoluntario: async (id, data) => { enviado = data; return { data }; } };
+    d.voluntarios = [{ id: 'v1', nombre: 'Ana', email: 'ana@test.es', telefono: '600123123', estado: 'SOLICITUD', origen_tipo: 'manual' }];
+    d._guardando = () => () => {};
+    d._scheduleTopbarAlerts = () => {};
+    d.showSnackbar = () => {};
+    d.cancelForm = () => {};
+    d.viewVoluntario = () => {};
+    try {
+      await Dashboard.saveVoluntario.call(d, { preventDefault() {}, target: {} }, true, 'v1');
+    } finally {
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+      if (prevApi === undefined) delete global.API; else global.API = prevApi;
+    }
+    assert.ok(enviado, 'debe guardar la ficha');
+    assert.equal(enviado.telefono, '34600123123');
+  });
+
+  it('muestra vacío el teléfono antiguo guardado como #ERROR! en los formularios', () => {
+    const d = Object.create(Dashboard);
+    assert.equal(d._telefonoVisible('#ERROR!'), '');
+    assert.equal(d._telefonoVisible('+34 600 123 123'), '+34 600 123 123');
+    const html = d._voluntarioAprobacionCamposHtml('vol-ap', { telefono: '#ERROR!' }, '');
+    assert.doesNotMatch(html, /#ERROR!/);
   });
 
   it('detecta un DNI activo duplicado y excluye la propia ficha', () => {
@@ -196,7 +237,9 @@ describe('Voluntariado · Fase 4', () => {
       assert.equal(d._voluntarioTelefonoWhatsapp('12'), '');
       assert.equal(d._voluntarioTelefonoWhatsapp('12345678'), '', 'sin prefijo internacional no se inventa el país');
       assert.equal(d._voluntarioTelefonoWhatsapp('+34 600 123 123'), '34600123123');
+      assert.equal(d._voluntarioTelefonoWhatsapp('34600123123'), '34600123123');
       assert.equal(d._voluntarioTelefonoWhatsapp('0034 600 123 123'), '34600123123');
+      assert.equal(d._voluntarioTelefonoWhatsapp('#ERROR!'), '');
     } finally {
       if (prevIcons === undefined) delete global.Icons; else global.Icons = prevIcons;
     }
