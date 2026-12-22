@@ -4,6 +4,12 @@
 > Última actualización: 2026-12-22. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-22 — Tests de devoluciones de adopciones con confirmación
+
+- **Qué:** los 2 tests que fallaban en `tests/dashboard.test.js` eran anteriores a la confirmación añadida al anular/devolver (opción A): `guardarDevolucion` pregunta «¿Actualizar la solicitud de origen a «Descartada»?» y, sin modal en el DOM, `_confirm` devuelve `false`. La lógica es correcta; los tests no simulaban pulsar «Sí, actualizar». Se actualizan para devolver `true` y comprobar el texto de la confirmación.
+- **Archivos:** `tests/dashboard.test.js`, `docs/cambios/2026-12-22-tests-devoluciones-confirmacion.md`.
+- **Comprobado:** `node --test tests/dashboard.test.js` → 291/291 OK; `npm run lint` OK; `git diff --check` limpio. Sin cambios de código ni de caché.
+
 ## 2026-12-22 — Teléfono con + en Google Sheets (v1052)
 
 - **Qué:** los teléfonos se guardan como solo dígitos (sin `+`, espacios ni guiones). Google Sheets interpretaba un valor que empieza por `+` como fórmula y dejaba `#ERROR!`; al leerlo, el enlace de WhatsApp se quedaba sin número. Se normaliza en el panel (voluntarios, aprobación, familias, adopciones, socios, apadrinamientos y lista negra) y en el backend local de voluntariado (altas, edición, aprobación y respuestas del formulario). El enlace `wa.me` usa el mismo teléfono normalizado y los formularios muestran vacío un `#ERROR!` antiguo para poder corregirlo.
