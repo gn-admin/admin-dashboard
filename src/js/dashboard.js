@@ -2918,6 +2918,7 @@ const Dashboard = {
       modal.style.zIndex = '1200';
       if (modal.style.display !== 'flex') this._modalCaptureFocus('confirm-modal');
       if (modal.style.display !== 'flex') this._modalScrollLock(true);
+      this._prepararModalParaAbrir(modal);
       modal.style.display = 'flex';
       this._modalPush('confirm-modal');
       this._focusModal(modal);
@@ -2937,7 +2938,7 @@ const Dashboard = {
   _closeConfirm(val) {
     const modal = document.getElementById('confirm-modal');
     if (!modal || modal.style.display === 'none') return;
-    modal.style.display = 'none';
+    this._cerrarModalConSalida(modal);
     this._modalScrollLock(false);
     this._modalRemove('confirm-modal');
     this._modalRestoreFocus('confirm-modal');
@@ -8965,6 +8966,7 @@ const Dashboard = {
     const opening = el.style.display !== 'flex';
     if (opening) this._modalCaptureFocus('tutorial-modal');
     if (opening) this._modalScrollLock(true);
+    this._prepararModalParaAbrir(el);
     el.style.display = 'flex';
     this._modalPush('tutorial-modal');
     el.onclick = (e) => { if (e.target === el) this.closeTutorial(); };
@@ -9235,7 +9237,7 @@ const Dashboard = {
   closeTutorial() {
     const el = document.getElementById('tutorial-modal');
     if (!el || el.style.display === 'none') return;
-    el.style.display = 'none';
+    this._cerrarModalConSalida(el);
     el.onclick = null;
     this._modalScrollLock(false);
     this._modalRemove('tutorial-modal');
@@ -9260,6 +9262,7 @@ const Dashboard = {
       </div>`;
     this._modalCaptureFocus('profile-modal');
     if (el.style.display !== 'flex') this._modalScrollLock(true);
+    this._prepararModalParaAbrir(el);
     el.style.display = 'flex';
     this._modalPush('profile-modal');
     el.onclick = (e) => { if (e.target === el) this.closeProfile(); };
@@ -9270,7 +9273,7 @@ const Dashboard = {
   closeProfile() {
     const el = document.getElementById('profile-modal');
     if (!el || el.style.display === 'none') return;
-    el.style.display = 'none';
+    this._cerrarModalConSalida(el);
     el.onclick = null;
     this._modalScrollLock(false);
     this._modalRemove('profile-modal');
