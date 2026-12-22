@@ -474,10 +474,7 @@ const API = {
   async getConsultasWeb() { return this._get('consultas-web'); },
   // PDF escaneado del contrato firmado: el backend lo guarda privado en Drive.
   async uploadContratoPdf(base64, nombre, mimeType) {
-    // 10 MB de PDF ~ 14.000.000 caracteres en base64 (se valida tambien atras).
-    if (base64 && base64.length > 14000000) {
-      throw new Error('El PDF supera el tamano maximo permitido (10MB)');
-    }
+    // Sin limite de tamaño en frontend para PDFs: el backend valida el máximo real.
     return this._post('upload-contrato-pdf', { archivo_base64: base64, nombre, mime_type: mimeType || 'application/pdf' });
   },
 
@@ -531,7 +528,8 @@ const API = {
   // Subida manual desde el gestor (documento recibido por email/WhatsApp).
   // Se guarda privado en Drive y deja la ficha pendiente de validación.
   async subirDocumentoVoluntarioGestor(id, tipo, base64, nombre, mimeType) {
-    if (base64 && base64.length > 6800000) {
+    const esPdf = String(mimeType || '').toLowerCase().includes('pdf') || String(nombre || '').toLowerCase().endsWith('.pdf');
+    if (!esPdf && base64 && base64.length > 6800000) {
       throw new Error('El archivo supera el tamaño máximo permitido (5MB)');
     }
     return this._post('voluntarios-subir-documento-gestor', { id, tipo, archivo_base64: base64, nombre, mime_type: mimeType || 'application/pdf' });
@@ -604,8 +602,8 @@ const API = {
   async getDocumentoArchivo(origen, id, tipo) { return this._get('documento-archivo', tipo ? { origen, id, tipo } : { origen, id }); },
   async getDocumentoArchivoInfo(origen, id, tipo) { return this._get('documento-archivo', { origen, id, tipo, info: '1' }); },
   async uploadDocumento(base64, nombre, mimeType, tipo, animalId, animalNombre) {
-    // Validacion de tamano en frontend (max 5MB aprox. -> ~6.800.000 chars base64)
-    if (base64 && base64.length > 6800000) {
+    const esPdf = String(mimeType || '').toLowerCase().includes('pdf') || String(nombre || '').toLowerCase().endsWith('.pdf');
+    if (!esPdf && base64 && base64.length > 6800000) {
       throw new Error('El archivo supera el tamano maximo permitido (5MB)');
     }
     const body = { archivo_base64: base64, nombre, mime_type: mimeType, tipo: tipo || 'documento' };
@@ -615,8 +613,8 @@ const API = {
   },
   // Media de una publicación web: una carpeta de Drive por ficha.
   async subirMediaWeb(publicacionId, tipo, base64, nombre, mimeType) {
-    const limite = tipo === 'video' ? 15 * 1024 * 1024 : (tipo === 'documento' ? 10 * 1024 * 1024 : 10 * 1024 * 1024);
-    if (base64 && base64.length > limite * 1.4) {
+    const limite = tipo === 'video' ? 15 * 1024 * 1024 : (tipo === 'documento' ? Infinity : 10 * 1024 * 1024);
+    if (limite !== Infinity && base64 && base64.length > limite * 1.4) {
       throw new Error('El archivo supera el máximo permitido (' + Math.round(limite / 1024 / 1024) + ' MB)');
     }
     return this._post('web-media-subir', { publicacion_id: publicacionId, tipo, archivo_base64: base64, nombre, mime_type: mimeType });

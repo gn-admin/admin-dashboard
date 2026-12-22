@@ -4369,13 +4369,13 @@ const Web = {
     }
     try {
       let subidos = 0;
-      const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 10 : 10);
+      const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 0 : 10);
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         if (conProgreso) Dashboard.loadingProgreso(i, files.length, i
           ? (i + ' de ' + files.length + ' completados · subiendo ' + file.name)
           : ('Subiendo ' + file.name));
-        if (file.size > maxMB * 1024 * 1024) {
+        if (maxMB > 0 && file.size > maxMB * 1024 * 1024) {
           this._snack('«' + file.name + '» supera el máximo de ' + maxMB + ' MB. Elige un archivo más pequeño.', 'warning');
           continue;
         }

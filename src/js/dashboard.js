@@ -11638,7 +11638,7 @@ const Dashboard = {
     }
     const validos = entrada.filter(f => this._documentosTipoArchivo(f));
     const noValidos = entrada.length - validos.length;
-    const dentroPeso = validos.filter(f => f.size <= 10 * 1024 * 1024);
+    const dentroPeso = validos.filter(f => (/application\/pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '')) || f.size <= 10 * 1024 * 1024);
     const pesados = validos.length - dentroPeso.length;
     const avisos = [];
     if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es PDF ni imagen' : ' archivos no son PDF ni imagen'));
@@ -11683,7 +11683,7 @@ const Dashboard = {
 
     const validos = entrada.map(x => ({ ...x, tipoArchivo: this._documentosTipoArchivo(x.file) })).filter(x => x.tipoArchivo);
     const noValidos = entrada.length - validos.length;
-    const dentroPeso = validos.filter(x => x.file.size <= 10 * 1024 * 1024);
+    const dentroPeso = validos.filter(x => (/application\/pdf/i.test(x.file.type || '') || /\.pdf$/i.test(x.file.name || '')) || x.file.size <= 10 * 1024 * 1024);
     const pesados = validos.length - dentroPeso.length;
     const avisos = [];
     if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es PDF ni imagen' : ' archivos no son PDF ni imagen'));
@@ -20696,11 +20696,7 @@ const Dashboard = {
       this.showSnackbar('Adjunta el contrato en PDF', 'warning');
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      input.value = ''; box.hidden = true; box.innerHTML = '';
-      this.showSnackbar('El PDF supera el máximo de 10 MB', 'warning');
-      return;
-    }
+    // Sin límite de tamaño para PDFs: se valida en el backend al subir.
     const kb = file.size / 1024;
     const peso = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
     box.hidden = false;
@@ -20729,7 +20725,6 @@ const Dashboard = {
     if (!file) { this.showSnackbar('Selecciona el PDF firmado', 'warning'); return; }
     const esPdf = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
     if (!esPdf) { this.showSnackbar('Adjunta el contrato en PDF', 'warning'); return; }
-    if (file.size > 10 * 1024 * 1024) { this.showSnackbar('El PDF supera el máximo de 10 MB', 'warning'); return; }
     const fecha = ((document.getElementById('ct-pdf-fecha') || {}).value || '').trim() || this._hoyInput();
     const nombre = this._nombrePdfContrato(p.animal, p.adoptante, fecha);
     const finGuardar = this._guardando(e.target);
@@ -21656,7 +21651,6 @@ const Dashboard = {
     if (!contrato) { this.showSnackbar('Contrato no encontrado. Recarga la lista.', 'warning'); return; }
     const esPdf = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
     if (!esPdf) { this.showSnackbar('Adjunta el contrato escaneado en PDF', 'warning'); return; }
-    if (file.size > 10 * 1024 * 1024) { this.showSnackbar('El PDF supera el máximo de 10 MB', 'warning'); return; }
     const key = 'pdf-firmado:' + contratoId;
     if (!this._busyStart(key)) return;
     this.showLoading();
@@ -26052,7 +26046,8 @@ const Dashboard = {
     const esPdf = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
     const esImagen = /^image\//i.test(file.type || '') || /\.(jpe?g|png|webp)$/i.test(file.name || '');
     if (!esPdf && !esImagen) { this.showSnackbar('Adjunta el documento en PDF o una imagen', 'warning'); return; }
-    if (file.size > 5 * 1024 * 1024) { this.showSnackbar('El archivo supera el máximo de 5 MB', 'warning'); return; }
+    const esPdfVol = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
+    if (!esPdfVol && file.size > 5 * 1024 * 1024) { this.showSnackbar('El archivo supera el máximo de 5 MB', 'warning'); return; }
     const actual = fase === 'compromiso' ? v.file_id_doc_compromiso : v.file_id_doc_formacion;
     const activo = String(v.estado || '').toUpperCase() === 'ACTIVO';
     if (actual) {
