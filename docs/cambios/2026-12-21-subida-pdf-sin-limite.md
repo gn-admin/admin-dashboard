@@ -9,4 +9,4 @@
 - **Tests preparados:** actualizados los 9 tests de caché a `gn-encuestas-v1037`.
 - **Comprobado:** `npm run lint` OK. `tests-de-cambios --estricto` OK tras añadir esta nota.
 - **No comprobado:** subida real de un PDF de 12 MB en producción (depende del backend).
-- **Caché:** `gn-encuestas-v1036` → `gn-encuestas-v1037`.
+- **Caché:** `gn-encuestas-v1042` → `gn-encuestas-v1043` (el remoto ya había subido a v1042).
