@@ -564,6 +564,25 @@ describe('fallback agrupado: un fallo puntual solo pausa', () => {
     assert.equal(Dashboard._agrupadoNoSoportado(new Error('Acción no reconocida')), true);
   });
 
+  it('encuestas-datos y responses usan 30 s y un solo intento', async () => {
+    const capturas = [];
+    const prevGet = API._get;
+    API._get = async (endpoint, params, opciones) => {
+      capturas.push([endpoint, params, opciones]);
+      return { data: {} };
+    };
+    try {
+      await API.getEncuestasDatos();
+      await API.getResponses('pre-acogida');
+    } finally {
+      API._get = prevGet;
+    }
+    assert.deepEqual(capturas, [
+      ['encuestas-datos', {}, { timeoutMs: 30000, intentos: 1 }],
+      ['responses', { id: 'pre-acogida' }, { timeoutMs: 30000, intentos: 1 }]
+    ]);
+  });
+
   it('un fallo puntual de encuestas-datos tampoco la apaga', async () => {
     let marcado = false;
     const red = new Error('El servidor no respondió al consultar.');

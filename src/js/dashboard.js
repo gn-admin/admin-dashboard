@@ -1646,6 +1646,13 @@ const Dashboard = {
       if (this._cached.estados && !force) return this.states;
       return this._loading.estados;
     }
+    // `inicio` ya trae `estados`: si está en vuelo, se espera a que lo aplique
+    // en vez de lanzar otra ejecución de Apps Script para el mismo dato.
+    if (!force && this._arranqueEnCurso) {
+      try { await this._arranqueEnCurso; } catch (e) {}
+      if (this._loaded.estados) return this.states;
+      if (this._loading.estados) return this._loading.estados;
+    }
     // La cache local vale aunque este vacia: una lista sin registros tambien
     // es un dato valido y no debe obligar a esperar ~2 s en cada visita.
     const hasCache = this._cached.estados === true && !!this.states;
@@ -1668,6 +1675,12 @@ const Dashboard = {
     if (this._loading.notas) {
       if (this._cached.notas && !force) return this.notes;
       return this._loading.notas;
+    }
+    // Mismo caso que `estados`: `inicio` ya trae `notas` en la misma llamada.
+    if (!force && this._arranqueEnCurso) {
+      try { await this._arranqueEnCurso; } catch (e) {}
+      if (this._loaded.notas) return this.notes;
+      if (this._loading.notas) return this._loading.notas;
     }
     const hasCache = this._cached.notas === true && !!this.notes;
     const load = (async () => this._aplicarNotas((await API.getNotas()).data))();
@@ -8092,11 +8105,10 @@ const Dashboard = {
       title: 'Gestión de encuestas',
       sub: 'Solicitudes de pre-adopción y acogida, pendientes de revisión y evolución mensual.'
     }, { kpis: 4, paneles: 2 });
+    // Misma promesa que el arranque: evita repetir `encuestas-datos` (o las
+    // cuatro llamadas sueltas) mientras el lote ya está en vuelo.
     await Promise.all([
-      this._loadSurveys(),
-      this._loadResponses('pre-adopcion-perros'),
-      this._loadResponses('pre-adopcion-gatos'),
-      this._loadResponses('pre-acogida'),
+      this._cargarEncuestas(),
       this.loadEstados()
     ]);
     const defs = [
@@ -8369,7 +8381,7 @@ const Dashboard = {
       'pre-acogida': { eyebrow: 'Acogida', title: 'Solicitudes de acogida' }
     }[surveyId] || { eyebrow: 'Encuestas', title: 'Solicitudes' };
     this._cabeceraConBloques(el, { ...meta, sub: 'Revisa cada solicitud, cambia su estado y exporta el listado cuando lo necesites.' }, { toolbar: true, filas: 6 });
-    await Promise.all([this._loadSurveys(), this._loadResponses(surveyId), this.loadEstados()]);
+    await Promise.all([this._cargarEncuestas(), this.loadEstados()]);
     const responses = this._sortEncuestas((this.responses[surveyId]||[])
       .filter(r=>!this.checkBlacklist(r.nombre,r.email))
       .filter(r=>{ const e = this.getEstado(r.id, surveyId); return e !== 'descartada' && e !== 'finalizada'; }));
@@ -8417,10 +8429,7 @@ const Dashboard = {
       sub: 'Solicitudes finalizadas o descartadas de las tres encuestas. Puedes filtrar por estado y restaurar las descartadas si se descartaron por error.'
     }, { toolbar: true, filas: 6 });
     await Promise.all([
-      this._loadSurveys(),
-      this._loadResponses('pre-adopcion-perros'),
-      this._loadResponses('pre-adopcion-gatos'),
-      this._loadResponses('pre-acogida'),
+      this._cargarEncuestas(),
       this.loadEstados()
     ]);
     const defs = [
@@ -10092,8 +10101,7 @@ const Dashboard = {
       !!document.getElementById('info-body')?.querySelector('.modal-loading');
     try {
       await Promise.all([
-        this._loadSurveys(),
-        this._loadResponses(surveyId),
+        this._cargarEncuestas(),
         this.loadEstados(),
         this.loadNotas(),
         this._loadListBestEffort('animales', () => API.getAnimales()),
@@ -27038,15 +27046,12 @@ const Dashboard = {
       title: 'Reportes',
       sub: 'Resultados de adopción, solicitudes, analítica, memoria anual y exportaciones.'
     }, { kpis: 3, paneles: 2, filas: 6 });
-    // Encuestas, estados, listas y respuestas salen a la vez: las respuestas
-    // se piden con los ids conocidos y el resto en cuanto responde Surveys.
+    // Encuestas y estados comparten la carga del arranque; las 7 listas viajan
+    // en una sola llamada `listas` (antes eran 3 sueltas + 1 lote de 4).
     await Promise.all([
-      this._loadSurveys().then(() => Promise.all(this._surveyIds().map(sid => this._loadResponses(sid)))),
+      this._cargarEncuestas(),
       this.loadEstados(),
-      this._loadList('animales', () => API.getAnimales()),
-      this._loadList('adopciones', () => API.getAdopciones()),
-      this._loadList('socios', () => API.getSocios()),
-      this._ensureListas(['gastos', 'donaciones', 'apadrinamientos', 'acogidas']),
+      this._ensureListas(['animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas'])
     ]);
     const all = ['pre-adopcion-perros', 'pre-adopcion-gatos', 'pre-acogida'].flatMap(id => this.responses[id] || []);
     const activas = all.filter(r => { const e = this.getEstado(r.id, r._surveyId); return e !== 'descartada' && e !== 'finalizada'; });

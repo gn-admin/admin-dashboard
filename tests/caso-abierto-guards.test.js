@@ -241,8 +241,7 @@ describe('renderEncuesta: excluye finalizadas', () => {
     d.responses = { 'pre-acogida': [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
     d.states = { 'pre-acogida::a': 'pendiente', 'pre-acogida::b': 'finalizada', 'pre-acogida::c': 'descartada' };
     d.getEstado = (id, sid) => d.states[sid + '::' + id] || 'pendiente';
-    d._loadSurveys = async () => {};
-    d._loadResponses = async () => {};
+    d._cargarEncuestas = async () => {};
     d.loadEstados = async () => {};
     d._sortEncuestas = (arr) => arr;
     d.checkBlacklist = () => false;

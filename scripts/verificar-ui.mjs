@@ -381,7 +381,14 @@ async function auditar(browser) {
     for (const ruta of RUTAS) {
       errores.length = 0;
       await pagina.evaluate((r) => { location.hash = r; }, ruta);
-      await pagina.waitForTimeout(3000);
+      // `loadPage` marca la página con aria-busy hasta que su render termina.
+      // Se espera ese fin (máx. 45 s) para no medir el esqueleto ni arrastrar a
+      // la ruta siguiente un error que aún estaba en vuelo desde esta.
+      await pagina.waitForFunction((r) => {
+        const el = document.getElementById('page-' + r);
+        return !!(el && el.classList.contains('active') && !el.hasAttribute('aria-busy'));
+      }, ruta, { timeout: 45000 }).catch(() => {});
+      await pagina.waitForTimeout(1000);
       const m = await pagina.evaluate(medir, { minToque: MIN_TOQUE, minTexto: MIN_TEXTO }).catch(() => null);
       // Contraste WCAG AA en claro y oscuro.
       const contrasteFallos = [];

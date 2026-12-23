@@ -11,6 +11,10 @@ const path = require('node:path');
 
 const Dashboard = require('../src/js/dashboard.js');
 
+if (typeof global.Icons === 'undefined') {
+  global.Icons = new Proxy({}, { get: () => '' });
+}
+
 function conStubs(cambios, fn) {
   const prev = {};
   const globales = ['API', 'App'];
@@ -127,6 +131,91 @@ describe('2.7 · presupuestos de peticiones en el arranque', () => {
     assert.equal(lotes[0].length, 7);
   });
 
+  it('Reportes usa la carga compartida de encuestas y un solo lote de 7 listas', async () => {
+    const llamadas = { encuestas: 0, estados: 0, listas: [], sueltas: 0 };
+    const prev = {
+      animales: Dashboard.animales, adopciones: Dashboard.adopciones,
+      socios: Dashboard.socios, responses: Dashboard.responses,
+      surveys: Dashboard.surveys, states: Dashboard.states
+    };
+    Dashboard.animales = [];
+    Dashboard.adopciones = [];
+    Dashboard.socios = [];
+    Dashboard.responses = {};
+    Dashboard.surveys = [];
+    Dashboard.states = {};
+    try {
+      await conStubs({
+        _cargarEncuestas: { valor: async () => { llamadas.encuestas++; } },
+        _loadSurveys: { valor: async () => { llamadas.sueltas++; } },
+        _loadResponses: { valor: async () => { llamadas.sueltas++; } },
+        loadEstados: { valor: async () => { llamadas.estados++; return {}; } },
+        _ensureListas: { valor: async (keys) => { llamadas.listas.push(keys.slice()); } },
+        _loadList: { valor: async () => { llamadas.sueltas++; return []; } },
+        _screenHead: { valor: () => '' },
+        _screenPill: { valor: () => '' },
+        _cardAnalitica: { valor: () => '' },
+        _pintarMemoria: { valor: () => {} },
+        _memoriaAnios: { valor: () => [2026] }
+      }, async () => {
+        await Dashboard.renderReportes({ innerHTML: '' });
+      });
+    } finally {
+      Object.assign(Dashboard, prev);
+    }
+    assert.equal(llamadas.encuestas, 1);
+    assert.equal(llamadas.estados, 1);
+    assert.equal(llamadas.sueltas, 0, 'sin surveys/responses/listas sueltas');
+    assert.deepEqual(llamadas.listas, [[
+      'animales', 'adopciones', 'socios', 'gastos', 'donaciones', 'apadrinamientos', 'acogidas'
+    ]]);
+  });
+
+  it('estados y notas esperan al arranque en curso y no se piden dos veces', async () => {
+    const llamadas = [];
+    const prev = {
+      loaded: Dashboard._loaded, cached: Dashboard._cached, loading: Dashboard._loading,
+      states: Dashboard.states, notes: Dashboard.notes,
+      arranque: Dashboard._arranqueEnCurso, puede: Dashboard._puedeLeerEstadosNotas
+    };
+    Dashboard._loaded = {};
+    Dashboard._cached = {};
+    Dashboard._loading = {};
+    Dashboard.states = {};
+    Dashboard.notes = {};
+    Dashboard._puedeLeerEstadosNotas = () => true;
+    let liberar;
+    Dashboard._arranqueEnCurso = new Promise((r) => { liberar = r; });
+    try {
+      await conStubs({
+        API: {
+          valor: {
+            getEstados: async () => { llamadas.push('estados'); return { data: {} }; },
+            getNotas: async () => { llamadas.push('notas'); return { data: {} }; }
+          }
+        }
+      }, async () => {
+        const pEstado = Dashboard.loadEstados();
+        const pNotas = Dashboard.loadNotas();
+        await Promise.resolve();
+        assert.deepEqual(llamadas, [], 'con el arranque en vuelo no se piden aparte');
+        Dashboard._aplicarEstados({});
+        Dashboard._aplicarNotas({});
+        liberar();
+        await Promise.all([pEstado, pNotas]);
+      });
+    } finally {
+      Dashboard._loaded = prev.loaded;
+      Dashboard._cached = prev.cached;
+      Dashboard._loading = prev.loading;
+      Dashboard.states = prev.states;
+      Dashboard.notes = prev.notes;
+      Dashboard._arranqueEnCurso = prev.arranque;
+      Dashboard._puedeLeerEstadosNotas = prev.puede;
+    }
+    assert.deepEqual(llamadas, []);
+  });
+
   it('`voluntario-eventos` no se pide fuera del home o Voluntariado', async () => {
     const llamadas = [];
     const prevIntentado = Dashboard._alertasVolIntentado;
@@ -173,12 +262,15 @@ describe('2.7 · presupuestos de peticiones en el arranque', () => {
 describe('2.4 · carga por bloques en pantallas pesadas', () => {
   it('Encuestas pinta la cabecera real y esqueletos de bloque antes de esperar datos', async () => {
     const el = { innerHTML: '' };
+    let encuestas = 0;
     await conStubs({
-      _loadSurveys: { valor: () => new Promise(() => {}) },
-      _loadResponses: { valor: () => new Promise(() => {}) },
+      _cargarEncuestas: { valor: () => { encuestas++; return new Promise(() => {}); } },
+      _loadSurveys: { valor: () => { throw new Error('surveys suelto'); } },
+      _loadResponses: { valor: () => { throw new Error('responses suelto'); } },
       loadEstados: { valor: () => new Promise(() => {}) }
     }, async () => {
       Dashboard.renderEncuestasHub(el);
+      assert.equal(encuestas, 1);
       assert.match(el.innerHTML, /Gestión de encuestas/);
       assert.match(el.innerHTML, /carga-bloques/);
       assert.match(el.innerHTML, /skeleton-card/);

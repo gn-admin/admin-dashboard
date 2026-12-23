@@ -319,9 +319,11 @@ const API = {
 
   // Encuestas (RU)
   async getSurveys() { return this._get('surveys'); },
-  // Encuestas + respuestas de todas en una sola ejecución (arranque).
-  async getEncuestasDatos() { return this._get('encuestas-datos'); },
-  async getResponses(surveyId) { return this._get('responses', { id: surveyId }); },
+  // Encuestas + respuestas de todas en una sola ejecución (arranque). Es el
+  // payload más pesado: más margen y un solo intento para no duplicar la
+  // ejecución si el backend tarda.
+  async getEncuestasDatos() { return this._get('encuestas-datos', {}, { timeoutMs: 30000, intentos: 1 }); },
+  async getResponses(surveyId) { return this._get('responses', { id: surveyId }, { timeoutMs: 30000, intentos: 1 }); },
   async getUserProfile() { return this._get('user-profile'); },
 
   // Notificaciones push (FCM): alta/baja del token del dispositivo.
