@@ -9,6 +9,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
 const Dashboard = require('../src/js/dashboard.js');
+if (typeof global.Icons === 'undefined') global.Icons = require('../src/js/icons.js');
 
 function el(id, opts = {}) {
   const attrs = {};
@@ -255,6 +256,94 @@ describe('Validación de Especie «Otro...» y Raza opcional', () => {
       assert.equal(d3.animales.length, 0);
       assert.deepEqual(avisos[0], ['Completa los campos obligatorios', 'warning']);
       assert.equal(doc3._mapa['an-especie-otra']._focused, true);
+    } finally {
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+});
+
+describe('Galería opcional en el alta de animal', () => {
+  it('el alta ofrece el paso 4 «Galería (opcional)» con selector múltiple; la edición no', () => {
+    const alta = renderAnimalForm(null);
+    assert.match(alta, /data-action="wizardGoto" data-arg0="4">4\. Galería \(opcional\)<\/button>/);
+    const s4 = paso(alta, 4);
+    assert.match(s4, /<legend>Galería \(opcional\)<\/legend>/);
+    const input = campoDe(alta, 'an-galeria');
+    assert.match(input, /type="file"/);
+    assert.match(input, /\bmultiple\b/);
+    assert.match(input, /data-change="_galeriaAltaElegir"/);
+    assert.match(alta, /id="an-galeria-lista"/);
+    assert.doesNotMatch(s4, /\brequired\b/);
+
+    const edicion = renderAnimalForm({ id: 'a1', nombre: 'Luna', especie: 'Perro', sexo: 'Hembra', estado: 'disponible' });
+    assert.doesNotMatch(edicion, /data-wizard-step="4"/);
+    assert.doesNotMatch(edicion, /id="an-galeria"/);
+    assert.doesNotMatch(edicion, /4\. Galería/);
+  });
+
+  it('_galeriaAltaElegir filtra tipo y tamaño, admite hasta 10 y se pueden quitar', () => {
+    const doc = mockDocument();
+    const previoDoc = global.document;
+    global.document = doc;
+    try {
+      const d = Object.create(Dashboard);
+      d._galeriaAltaFiles = [];
+      const avisos = [];
+      d.showSnackbar = (m, t) => avisos.push([m, t]);
+      const input = { files: [
+        { name: 'video.mp4', type: 'video/mp4', size: 1000 },
+        { name: 'Texto.txt', type: 'text/plain', size: 10 },
+        { name: 'enorme.mp4', type: 'video/mp4', size: 6 * 1024 * 1024 }
+      ], value: 'x' };
+      d._galeriaAltaElegir(input);
+      assert.equal(d._galeriaAltaFiles.length, 1);
+      assert.equal(d._galeriaAltaFiles[0].file.name, 'video.mp4');
+      assert.equal(input.value, '');
+      assert.equal(avisos.length, 1);
+      assert.match(avisos[0][0], /2 archivos/);
+      const html = d._galeriaAltaListaHtml();
+      assert.match(html, /video\.mp4/);
+      assert.match(html, /data-action="_galeriaAltaQuitar" data-arg0="0"/);
+      assert.match(html, /1 archivo seleccionado de 10/);
+
+      // Límite de 10: los que sobran se ignoran.
+      const muchos = Array.from({ length: 12 }, (_, i) => ({ name: 'v' + i + '.mp4', type: 'video/mp4', size: 100 }));
+      d._galeriaAltaElegir({ files: muchos, value: '' });
+      assert.equal(d._galeriaAltaFiles.length, 10);
+      assert.match(d._galeriaAltaListaHtml(), /10 archivos seleccionados de 10/);
+
+      d._galeriaAltaQuitar('0');
+      assert.equal(d._galeriaAltaFiles.length, 9);
+      assert.equal(d._galeriaAltaFiles.some(x => x.file.name === 'video.mp4'), false);
+    } finally {
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+
+  it('saveAnimal sube la galería elegida después de crear la ficha', async () => {
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    const creados = [];
+    global.API = {
+      createAnimal: async (data) => { creados.push(data); return { data: { ...data } }; }
+    };
+    try {
+      const doc = mockDocument({'an-nombre': 'Nube', 'an-especie': 'Perro', 'an-sexo': 'Hembra', 'an-estado': 'disponible'}, {});
+      const d = dashboardParaGuardar(doc);
+      const subidas = [];
+      d._galeriaSubirArchivos = async (animalId, files) => { subidas.push({ animalId, files }); };
+      d.showFormModal = () => {};
+      const foto = { name: 'nube1.mp4', type: 'video/mp4', size: 100 };
+      const foto2 = { name: 'nube2.jpg', type: 'image/jpeg', size: 100 };
+      d._galeriaAltaFiles = [{ file: foto, tipo: 'video', url: '' }, { file: foto2, tipo: 'foto', url: '' }];
+      await d.saveAnimal({ preventDefault() {}, target: {} }, false, '');
+      assert.equal(creados.length, 1);
+      const animalId = d.animales[0].id;
+      assert.equal(subidas.length, 1);
+      assert.equal(subidas[0].animalId, animalId);
+      assert.deepEqual(subidas[0].files.map(f => f.name), ['nube1.mp4', 'nube2.jpg']);
+      assert.equal((d._galeriaAltaFiles || []).length, 0);
     } finally {
       if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
       if (previoDoc === undefined) delete global.document; else global.document = previoDoc;

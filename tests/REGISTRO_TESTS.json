@@ -290,7 +290,8 @@
         "mejoras-panel-rendimiento.test.js",
         "mejoras-ui-ux-diciembre.test.js",
         "mejoras-tablas-confirm-docs.test.js",
-        "doble-toque-acciones.test.js"
+        "doble-toque-acciones.test.js",
+        "animal-form-identificacion.test.js"
       ],
       "visual": [
         "auditar:local"

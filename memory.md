@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-23. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-23 — Galería opcional al crear un animal (v1064)
+
+- **Qué:** el alta de animal añade el paso opcional **4. Galería (opcional)** con selector múltiple de fotos y vídeos, lista con miniatura y botón Quitar; se suben con el mismo flujo de la galería de la ficha al crear el animal. La edición no cambia.
+- **Archivos:** `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1063` → `gn-encuestas-v1064`), 9 tests de caché, `tests/animal-form-identificacion.test.js` (3 tests nuevos), `tests/REGISTRO_TESTS.json`, `docs/cambios/2026-12-23-animal-alta-galeria.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`.
+- **Comprobado:** `node --check`, `npm run lint`, tests dirigidos y `tests-de-cambios --estricto`.
+- **No comprobado:** sin revisar en navegador; sin commit, push ni despliegue.
+
 ## 2026-12-23 — Herramientas con iconos propios y Usuarios y roles en dos pestañas (v1063)
 
 - **Herramientas:** icono propio por tarjeta. Nuevos `Icons.building` (Irun), `Icons.megaphone` (Milanuncios), `Icons.shield` (Auditoría) e `Icons.key` (Roles); el menú lateral usa los mismos.

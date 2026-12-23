@@ -3,6 +3,8 @@
 > **Documento único para continuar desde cualquier ordenador.**
 > Última actualización: 2026-12-23 · Rama: `main` · Caché publicada: `gn-encuestas-v1057` (commit `1b6fed3` publicó `gn-encuestas-v1061`; `gn-encuestas-v1062` corrige el toque de la búsqueda y está pendiente de push) · Backend Apps Script activo: versión **387** en producción
 >
+> **Actualizado 2026-12-23 (Galería opcional al crear un animal, v1064).** El alta de animal tiene un paso opcional **4. Galería (opcional)** para elegir fotos y vídeos (hasta 10, máx. 5 MB) con lista y botón Quitar; se suben a la galería del animal al crear la ficha reutilizando el flujo de la ficha. `CACHE_NAME` **gn-encuestas-v1064**. Detalle en `docs/cambios/2026-12-23-animal-alta-galeria.md`.
+>
 > **Actualizado 2026-12-23 (Herramientas con iconos propios y Usuarios y roles en dos pestañas, v1063).** Cada tarjeta de Herramientas tiene un icono distinto acorde a su pantalla (edificio para Irun, megáfono para Milanuncios, escudo para Auditoría, llave para Roles). Usuarios y roles separa **Usuarios** y **Roles** en dos pestañas ARIA; Roles muestra 4 tarjetas de resumen, tarjetas por rol con estado/base/usuarios/pantallas/escritura y acciones, y una matriz de permisos plegable, responsive y con tema oscuro. `CACHE_NAME` **gn-encuestas-v1063**. Detalle en `docs/cambios/2026-12-23-herramientas-iconos-y-roles.md`.
 >
 > **Actualizado 2026-12-23 (Búsqueda en la topbar: toque de 24 px, v1062).** La auditoría local UI/UX del push `1b6fed3` marcó 92 avisos: el campo `input.topbar-search-input` medía 19 px de alto y la WCAG 2.2 pide 24×24. Ahora el campo ocupa el alto de la barra (100 %, `min-height: 24px`). `CACHE_NAME` **gn-encuestas-v1062**.

@@ -1162,7 +1162,7 @@ const Dashboard = {
         showAnimalForm: 'animales', showNuevoAnimal: 'animales', showCamadaForm: 'animales', showAnimalFormById: 'animales', showAnimalFormInGroup: 'animales', wizardGoto: 'animales', wizardNext: 'animales', wizardPrev: 'animales',
         saveAnimal: 'animales', saveCamada: 'animales', deleteAnimal: 'animales', darDeBajaAnimal: 'animales', guardarBajaAnimal: 'animales', reactivarAnimal: 'animales', guardarReactivarAnimal: 'animales',
         showGastoForm: 'animales', saveGasto: 'animales', deleteGasto: 'animales',
-        cambiarPortadaAnimal: 'animales',
+        cambiarPortadaAnimal: 'animales', _galeriaAltaQuitar: 'animales',
         saveDocumento: 'animales', deleteDocumento: 'animales',
         showApadrinamientoForm: 'apadrinamientos', saveApadrinamiento: 'apadrinamientos', deleteApadrinamiento: 'apadrinamientos', finalizarApadrinamiento: 'apadrinamientos', convertirPadrino: 'socios',
         showEditApadrinamiento: 'apadrinamientos', saveApadrinamientoEditar: 'apadrinamientos',
@@ -3420,6 +3420,72 @@ const Dashboard = {
       if (files.length) this._galeriaPrepararSubida(animalId, files);
     };
     input.click();
+  },
+
+  // Galería opcional en el alta: los archivos elegidos se suben al crear la
+  // ficha reutilizando el mismo flujo de la galería de la ficha.
+  _galeriaAltaLimpiar() {
+    (this._galeriaAltaFiles || []).forEach(it => {
+      if (it && it.url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(it.url); } catch (e) {}
+      }
+    });
+    this._galeriaAltaFiles = [];
+  },
+
+  _galeriaAltaElegir(input) {
+    const files = Array.from((input && input.files) || []);
+    if (input) input.value = '';
+    if (!files.length) return;
+    if (!this._galeriaAltaFiles) this._galeriaAltaFiles = [];
+    let descartados = 0;
+    files.forEach(f => {
+      const tipo = this._galeriaTipoDe(f);
+      const cabe = this._galeriaAltaFiles.length < 10;
+      if (!tipo || f.size > 5 * 1024 * 1024 || !cabe) { descartados++; return; }
+      const url = tipo === 'foto' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(f) : '';
+      this._galeriaAltaFiles.push({ file: f, tipo, url });
+    });
+    if (descartados) {
+      this.showSnackbar(descartados === 1 ? 'Se ha ignorado 1 archivo (formato, tamaño o límite de 10)' : 'Se han ignorado ' + descartados + ' archivos (formato, tamaño o límite de 10)', 'warning');
+    }
+    this._galeriaAltaPintar();
+  },
+
+  _galeriaAltaQuitar(idx) {
+    const lista = this._galeriaAltaFiles || [];
+    const i = Number(idx);
+    if (!Number.isInteger(i) || i < 0 || i >= lista.length) return;
+    const [it] = lista.splice(i, 1);
+    if (it && it.url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      try { URL.revokeObjectURL(it.url); } catch (e) {}
+    }
+    this._galeriaAltaPintar();
+  },
+
+  _galeriaAltaPintar() {
+    const cont = this._el('an-galeria-lista');
+    if (cont) cont.innerHTML = this._galeriaAltaListaHtml();
+  },
+
+  _galeriaAltaListaHtml() {
+    const lista = this._galeriaAltaFiles || [];
+    if (!lista.length) return '';
+    const items = lista.map((it, i) => {
+      const f = it.file || {};
+      const nombre = f.name || 'Archivo';
+      const mini = it.url
+        ? `<img src="${this._esc(it.url)}" alt="" decoding="async">`
+        : `<span class="galeria-alta-video" aria-hidden="true">${Icons.video}</span>`;
+      const meta = this._galeriaPeso(f) + (it.tipo === 'video' ? ' · Vídeo' : ' · Foto');
+      return `<li class="galeria-alta-item">
+        <span class="galeria-alta-thumb">${mini}</span>
+        <span class="galeria-alta-info"><span class="galeria-alta-nombre" title="${this._esc(nombre)}">${this._esc(nombre)}</span><small>${this._esc(meta)}</small></span>
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="_galeriaAltaQuitar" data-arg0="${i}" aria-label="Quitar ${this._esc(nombre)}">${Icons.trash}<span>Quitar</span></button>
+      </li>`;
+    }).join('');
+    return `<ul class="galeria-alta-items">${items}</ul><p class="galeria-alta-cuenta" role="status" aria-live="polite">${lista.length === 1 ? '1 archivo seleccionado' : lista.length + ' archivos seleccionados'} de 10.</p>`;
   },
 
   _galeriaTipoDe(file) {
@@ -13009,6 +13075,7 @@ const Dashboard = {
     this._animalFotoPrefill = null;
     this._irunImagenToken = null;
     this._milanImagenToken = null;
+    this._galeriaAltaLimpiar();
     const listaGrupos = this._listaGrupos();
     const grupoVal = data?.grupo || (data?.grupo_id ? ((this._grupoInfo(data.grupo_id) || {}).nombre || '') : '') || data?.grupo_id || '';
     const normVal = this._normGrupo(grupoVal);
@@ -13033,6 +13100,7 @@ const Dashboard = {
         <button type="button" class="wizard-step-btn active" data-action="wizardGoto" data-arg0="1">1. Identificación</button>
         <button type="button" class="wizard-step-btn" data-action="wizardGoto" data-arg0="2">2. Características</button>
         <button type="button" class="wizard-step-btn" data-action="wizardGoto" data-arg0="3">3. Salud y foto</button>
+        ${isEdit ? '' : '<button type="button" class="wizard-step-btn" data-action="wizardGoto" data-arg0="4">4. Galería (opcional)</button>'}
       </div>
       <div class="wizard-step is-active" data-wizard-step="1">
       <fieldset class="form-section"><legend>Identificación</legend>
@@ -13067,6 +13135,17 @@ const Dashboard = {
       <div class="form-group"><div class="form-label-row"><label for="an-etiquetas">Etiquetas <span class="form-hint-inline">(opcional)</span></label><button type="button" class="btn btn-outline-green btn-sm" data-action="sugerirEtiquetasAnimal" id="an-etiquetas-btn">Sugerir etiquetas con IA</button></div><input type="text" id="an-etiquetas" value="${this._esc(data?.etiquetas||'')}" placeholder="Ej: sociable, activo, con niños"><p class="form-hint">Separadas por comas. Sirven para filtrar y buscar; la IA propone etiquetas a partir de la ficha, revísalas antes de guardar.</p></div>
       </fieldset>
       </div>
+      ${isEdit ? '' : `<div class="wizard-step" data-wizard-step="4">
+      <fieldset class="form-section"><legend>Galería (opcional)</legend>
+      <div class="form-group">
+      <label for="an-galeria">Fotos y vídeos <span class="form-hint-inline">(opcional)</span></label>
+      <input type="file" id="an-galeria" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" multiple data-change="_galeriaAltaElegir" data-cpass="el">
+      <p class="form-hint">Puedes añadir fotos y vídeos ahora o después desde la ficha del animal. Se subirán al guardar la ficha.</p>
+      <p class="form-hint">JPG, PNG, WebP, GIF o AVIF · MP4 o WebM · máximo 5 MB por archivo · hasta 10 archivos.</p>
+      <div id="an-galeria-lista" class="galeria-alta">${this._galeriaAltaListaHtml()}</div>
+      </div>
+      </fieldset>
+      </div>`}
       <div class="form-actions">
         <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
         <button type="button" class="btn btn-outline-green" data-action="wizardPrev" id="wiz-prev" style="display:none">Anterior</button>
@@ -13594,6 +13673,15 @@ const Dashboard = {
       } else {
         this._animalFotoPrefill = null;
         if (!listVisible) this.renderAnimales(animalesPage);
+        const galeriaArchivos = (this._galeriaAltaFiles || []).map(x => x && x.file).filter(Boolean);
+        this._galeriaAltaLimpiar();
+        if (galeriaArchivos.length) {
+          const aid = id || data.id;
+          const cuenta = galeriaArchivos.length === 1 ? '1 archivo' : galeriaArchivos.length + ' archivos';
+          this.showFormModal('Animal creado', `<div class="galeria-alta-subiendo" role="status" aria-live="polite"><p>Subiendo ${cuenta} a la galería de <b>${this._esc(data.nombre || 'el animal')}</b>…</p><p class="form-hint">No cierres esta ventana.</p></div>`);
+          try { await this._galeriaSubirArchivos(aid, galeriaArchivos); }
+          catch (err) { this._snackErr(err, 'No se pudo subir la galería'); }
+        }
         const puedeWeb = typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web');
         if (puedeWeb) {
           this._preguntarPublicacionAnimal(id);
