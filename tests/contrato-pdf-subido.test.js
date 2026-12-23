@@ -265,6 +265,7 @@ describe('descarga del contrato', () => {
   }));
 
   it('el PDF se pide al backend por id de contrato', () => conEntorno(async () => {
+    // Este caso usa el flujo antiguo (sin partes) y comprueba que sigue disponible.
     let pedido = null;
     let descargado = null;
     global.API = {
@@ -278,6 +279,36 @@ describe('descarga del contrato', () => {
     await Dashboard._descargarPdfContrato(contratoPdf);
     assert.deepEqual(pedido, { origen: 'contrato', id: 'ctr_pdf_1' });
     assert.equal(descargado.nombre, 'Luna - Ana - 2026-12-02.pdf');
+  }));
+
+  it('descarga por partes y une los trozos en orden', () => conEntorno(async () => {
+    const pedidas = [];
+    const prev = { showLoading: Dashboard.showLoading, hideLoading: Dashboard.hideLoading, loadingProgreso: Dashboard.loadingProgreso };
+    Dashboard.showLoading = () => {};
+    Dashboard.loadingProgreso = () => {};
+    Dashboard.hideLoading = () => {};
+    try {
+      global.API = {
+        getDocumentoArchivoParte: async (origen, id, tipo, parte) => {
+          pedidas.push({ origen, id, parte });
+          if (parte === 0) return { data: { base64: 'JVBERi0=', nombre: 'Luna - Ana - 2026-12-02.pdf', mime: 'application/pdf', totalPartes: 2 } };
+          return { data: { base64: 'MS4w', totalPartes: 2 } };
+        }
+      };
+      const d = await Dashboard._descargarArchivoPrivado('contrato', 'ctr_pdf_1');
+      assert.deepEqual(pedidas, [
+        { origen: 'contrato', id: 'ctr_pdf_1', parte: 0 },
+        { origen: 'contrato', id: 'ctr_pdf_1', parte: 1 }
+      ]);
+      assert.equal(d.nombre, 'Luna - Ana - 2026-12-02.pdf');
+      assert.equal(d.mime, 'application/pdf');
+      assert.equal(Buffer.from(d.bytes).toString(), '%PDF-1.0');
+      assert.equal(d.legado, undefined);
+    } finally {
+      Dashboard.showLoading = prev.showLoading;
+      Dashboard.hideLoading = prev.hideLoading;
+      Dashboard.loadingProgreso = prev.loadingProgreso;
+    }
   }));
 
   it('el contrato de acogida también prefiere el PDF firmado', () => conEntorno(async () => {

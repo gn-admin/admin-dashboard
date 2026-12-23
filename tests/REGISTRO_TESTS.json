@@ -284,6 +284,7 @@
     "src/js/dashboard.js": {
       "tests": [
         "subida-directa.test.js",
+        "contrato-pdf-subido.test.js",
         "kpis-hubs-clickables.test.js",
         "web-contenido.test.js",
         "sync-vistas.test.js",

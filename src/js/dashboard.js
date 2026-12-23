@@ -12078,11 +12078,18 @@ const Dashboard = {
 
   /** Descarga un archivo privado por partes (o de una vez si el backend es antiguo). */
   async _descargarArchivoPrivado(origen, id, tipo) {
+    // Compatibilidad con clientes o pruebas que aún no tienen la descarga por partes.
+    if (typeof API.getDocumentoArchivoParte !== 'function') {
+      const legado = await API.getDocumentoArchivo(origen, id, tipo);
+      const dl = (legado && legado.data) || {};
+      if (!dl.base64) throw new Error((legado && legado.error) || 'El servidor no devolvió el archivo');
+      return { nombre: dl.nombre || '', mime: dl.mime || 'application/pdf', bytes: this._bytesDesdeBase64(dl.base64), base64: dl.base64, legado: true };
+    }
     const first = await API.getDocumentoArchivoParte(origen, id, tipo, 0);
     const d0 = (first && first.data) || {};
     if (!d0.base64) throw new Error((first && first.error) || 'El servidor no devolvió el archivo');
     if (!d0.totalPartes || Number(d0.totalPartes) <= 1) {
-      return { nombre: d0.nombre || '', mime: d0.mime || 'application/pdf', bytes: this._bytesDesdeBase64(d0.base64) };
+      return { nombre: d0.nombre || '', mime: d0.mime || 'application/pdf', bytes: this._bytesDesdeBase64(d0.base64), base64: d0.base64, legado: true };
     }
     const total = Number(d0.totalPartes) || 1;
     const partes = [this._bytesDesdeBase64(d0.base64)];
@@ -21120,6 +21127,10 @@ const Dashboard = {
     }
     try {
       const d = await this._descargarArchivoPrivado('contrato', c.id);
+      if (d.legado && d.base64) {
+        this._descargarBase64({ base64: d.base64, mime: d.mime || 'application/pdf', nombre: d.nombre || nombreFinal || 'contrato.pdf' }, d.nombre || nombreFinal);
+        return;
+      }
       const url = URL.createObjectURL(new Blob([d.bytes], { type: d.mime || 'application/pdf' }));
       const a = document.createElement('a');
       a.href = url;
