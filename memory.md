@@ -10,7 +10,7 @@
 - **Usuarios y roles:** dos pestañas ARIA (Usuarios / Roles) con contador y acciones de cabecera por pestaña; la vista de Roles pasa a resumen con 4 tarjetas, rejilla de tarjetas por rol (estado, base, usuarios, pantallas, escritura, barra, Editar/Eliminar) y matriz de permisos plegable; responsive y tema oscuro.
 - **Archivos:** `src/js/icons.js`, `src/js/dashboard.js`, `src/js/dashboard-usuarios.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1062` → `gn-encuestas-v1063`), `scripts/auditoria-local-ui.mjs` (mock `roles-permisos`), 9 tests de caché, `tests/fase5-plan-a.test.js`, `docs/cambios/2026-12-23-herramientas-iconos-y-roles.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`.
 - **Comprobado:** `node --check`, `npm run lint`, tests dirigidos y `tests-de-cambios --estricto`; Playwright local 1440/820/390 sin desbordes, textos < 11 px, controles < 24 px, axe grave ni errores de consola; capturas revisadas (claro, móvil y oscuro).
-- **No comprobado:** sin commit, push ni despliegue; `npm run auditar:local` completo no ejecutado.
+- **Producción:** commit `304bd17` en `main`; «Deploy a GitHub Pages» y «Auditoría local UI/UX» en `success`; producción sirve `gn-encuestas-v1063`.
 
 ## 2026-12-23 — Flujo simplificado de adopciones (v1061)
 
