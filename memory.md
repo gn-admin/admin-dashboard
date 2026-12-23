@@ -13,6 +13,13 @@
 - **Comprobado:** tests dirigidos, `node --check`, `npm run lint`, `scripts/tests-de-cambios --estricto` y flujo en navegador local (Playwright 1440) con datos `ZZ TEST`: modal Contrato → Seguimiento, fecha y checklist de entrega, animal adoptado, seguimientos Adaptación/rutinario e hitos, y caso antiguo en `Prueba` con fila `tipo:'Prueba'` mostrados como Seguimiento/Adaptación con su checklist. Datos de prueba borrados (0 restos).
 - **No comprobado:** sin commit, push ni despliegue.
 
+## 2026-12-23 — Deploy v1061 y corrección del campo de búsqueda (v1062)
+
+- **Deploy:** commit `1b6fed3` en `main` (28 archivos: adopciones v1061, Final feliz con vídeos v1058, topbar v1059–v1060, docs, tests y caché v1061). GitHub Pages publicó `gn-encuestas-v1061`; el workflow «Deploy a GitHub Pages» quedó en `success`.
+- **Fallo detectado:** el workflow «Auditoría local UI/UX» quedó en `failure`: 92 avisos `controles <24px: input.topbar-search-input` (19 px de alto) en escritorio y tablet.
+- **Arreglo:** `.topbar-search-input` con `height: 100%`, `min-height: 24px` y `padding: 0`. `CACHE_NAME` `gn-encuestas-v1062` y 9 tests de caché actualizados.
+- **Comprobado:** `node --check`, `npm run lint`, `node scripts/tests-de-cambios.mjs --estricto`.
+
 ## 2026-12-23 — Revisión de topbar y galería con vídeos de Final feliz (v1060)
 
 - **Revisión topbar:** se quita la regla duplicada `.profile-btn` en `@media (min-width:768px)` (basta `display:none` base), el `id` sin uso de la búsqueda y el listener de foco que reabría el modal al restaurar el foco al cerrarlo. El campo abre con clic o Enter/Espacio y el modal se cierra sin reabrirse; la tecla `Ctrl K` usa 11 px. Verificado en local: clic + Escape/botón cerrar dejan el modal oculto, foco + Enter lo abre, y los tres anchos (1440/768/390) sin errores.
