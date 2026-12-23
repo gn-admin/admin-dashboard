@@ -11537,8 +11537,28 @@ const Dashboard = {
     let justificante = null;
     const factInput = document.getElementById('gs-factura');
     if (factInput && factInput.files && factInput.files[0]) {
-      justificante = await this._subirFichero(factInput.files[0], 'Factura_' + concepto.replace(/\s+/g, '_'), 'factura', a.id, a.nombre);
-      if (!justificante) this.showSnackbar('El gasto se guarda sin factura: no se pudo subir el justificante', 'warning');
+      const fileFact = factInput.files[0];
+      const directoFact = this._subidaDirectaActiva();
+      const ctrlFact = directoFact && typeof AbortController !== 'undefined' ? new AbortController() : null;
+      if (directoFact) {
+        this.showLoading({ titulo: 'Subiendo la factura…', total: fileFact.size || 1, hechos: 0, texto: '0 %', aviso: 'No cierres esta pestaña.', onCancelar: ctrlFact ? () => ctrlFact.abort() : null });
+      }
+      try {
+        justificante = await this._subirFichero(fileFact, 'Factura_' + concepto.replace(/\s+/g, '_'), 'factura', a.id, a.nombre, {
+          signal: ctrlFact ? ctrlFact.signal : undefined,
+          onProgreso: (p) => { if (directoFact) this.loadingProgreso(p.subido, p.total, 'Subiendo la factura… ' + p.porcentaje + ' %'); }
+        });
+        if (!justificante) this.showSnackbar('El gasto se guarda sin factura: no se pudo subir el justificante', 'warning');
+      } catch (errFact) {
+        if (errFact && errFact.code === 'CANCELADO') {
+          this.showSnackbar('Subida cancelada', 'warning');
+          finGuardar();
+          return;
+        }
+        this.showSnackbar('El gasto se guarda sin factura: ' + this._errMsg(errFact), 'warning');
+      } finally {
+        if (directoFact) this.hideLoading();
+      }
     }
     const row = {
       id: 'gst_' + Date.now().toString(36),
@@ -11579,10 +11599,60 @@ const Dashboard = {
     }
   },
 
+  // Subida directa disponible y límites centralizados (CONFIG.limitesSubida).
+  _subidaDirectaActiva() {
+    return typeof SubidasDrive !== 'undefined' && !!SubidasDrive &&
+      typeof SubidasDrive.disponible === 'function' && SubidasDrive.disponible();
+  },
+  _limiteDocumentoBytes(file) {
+    const mime = (typeof SubidasDrive !== 'undefined' && SubidasDrive.mimeDeArchivo)
+      ? SubidasDrive.mimeDeArchivo(file) : String((file && file.type) || '');
+    if (typeof SubidasDrive !== 'undefined' && SubidasDrive.limitePara) return SubidasDrive.limitePara('documento', mime);
+    return (/pdf/i.test(mime) || /\.pdf$/i.test(String((file && file.name) || ''))) ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
+  },
+  _limitesSubidaConfig() {
+    if (typeof SubidasDrive !== 'undefined' && SubidasDrive.limitesConfig) return SubidasDrive.limitesConfig();
+    return { documentoPdfBytes: 100 * 1024 * 1024, documentoImagenBytes: 15 * 1024 * 1024, contratoPdfBytes: 100 * 1024 * 1024, voluntarioPdfBytes: 100 * 1024 * 1024, voluntarioImagenBytes: 15 * 1024 * 1024, webDocumentoBytes: 100 * 1024 * 1024, webImagenBytes: 10 * 1024 * 1024, webVideoBytes: 15 * 1024 * 1024 };
+  },
+  _textoLimitesDocumentos() {
+    const l = this._limitesSubidaConfig();
+    return 'PDF hasta ' + Math.round(l.documentoPdfBytes / (1024 * 1024)) + ' MB · imágenes hasta ' + Math.round(l.documentoImagenBytes / (1024 * 1024)) + ' MB';
+  },
+  _limiteContratoBytes() {
+    return this._limitesSubidaConfig().contratoPdfBytes || (100 * 1024 * 1024);
+  },
+  _textoLimiteContrato() {
+    return 'PDF · máximo ' + Math.round(this._limiteContratoBytes() / (1024 * 1024)) + ' MB · se guarda privado en Drive';
+  },
+
   // Lee un fichero del input y lo sube a Drive. `tipo` decide la carpeta
   // ('factura' -> carpeta propia). Devuelve {fileId,url} o null.
-  async _subirFichero(file, nombreBase, tipo, animalId, animalNombre) {
+  // Con la subida directa activa usa SubidasDrive y propaga el error para que
+  // la pantalla pueda explicarlo; si el backend la tiene apagada, cae al flujo
+  // base64 antiguo sin que el usuario haga nada.
+  async _subirFichero(file, nombreBase, tipo, animalId, animalNombre, opciones) {
     if (!file) return null;
+    const mime = (typeof SubidasDrive !== 'undefined' && SubidasDrive.mimeDeArchivo)
+      ? SubidasDrive.mimeDeArchivo(file) : (file.type || 'application/pdf');
+    const safe = (file.name || 'adjunto').replace(/\s+/g, '_');
+    const nombre = (nombreBase || 'adjunto') + '_' + Date.now().toString(36) + '_' + safe;
+    if (this._subidaDirectaActiva()) {
+      try {
+        const res = await SubidasDrive.subir(file, {
+          destino: 'documento',
+          tipo: tipo || 'documento',
+          nombre,
+          mime_type: mime,
+          animal_id: animalId || '',
+          animal_nombre: animalNombre || ''
+        }, opciones || {});
+        const d = (res && res.data) || {};
+        if (!d.fileId) throw new Error((res && res.error) || 'Drive no devolvió el archivo');
+        return { fileId: d.fileId, url: d.webViewLink || d.webContentLink || '', nombre: d.nombre || '' };
+      } catch (err) {
+        if (!(typeof SubidasDrive !== 'undefined' && SubidasDrive.esFallback && SubidasDrive.esFallback(err))) throw err;
+      }
+    }
     try {
       const raw = await new Promise((resolve) => {
         const r = new FileReader();
@@ -11592,8 +11662,7 @@ const Dashboard = {
       });
       if (!raw) return null;
       const b64 = raw.indexOf(',') !== -1 ? raw.split(',')[1] : raw;
-      const safe = (file.name || 'adjunto').replace(/\s+/g, '_');
-      const up = await API.uploadDocumento(b64, (nombreBase || 'adjunto') + '_' + Date.now().toString(36) + '_' + safe, file.type || 'application/pdf', tipo, animalId, animalNombre);
+      const up = await API.uploadDocumento(b64, nombre, mime || 'application/pdf', tipo, animalId, animalNombre);
       if (!up || !up.data || !up.data.fileId) return null;
       return { fileId: up.data.fileId, url: up.data.webViewLink || up.data.webContentLink || '' };
     } catch (err) { return null; }
@@ -11652,7 +11721,7 @@ const Dashboard = {
         <span class="documentos-dropzone-copy">
           <strong>Añadir documentos</strong>
           <span>Arrastra archivos aquí o elige varios. Después podrás revisar el nombre y el tipo.</span>
-          <small>PDF, JPG, PNG, WebP o GIF · máx. 10 MB</small>
+          <small>PDF, JPG, PNG, WebP o GIF · ${this._textoLimitesDocumentos()}</small>
         </span>
         <span class="btn btn-primary btn-sm">Elegir archivos</span>
       </button>
@@ -11660,9 +11729,10 @@ const Dashboard = {
         <span class="upload-progress-icon" aria-hidden="true">${Icons.upload}</span>
         <div class="upload-progress-copy">
           <strong>Subiendo documentos…</strong>
-          <div class="progress-text">0 de 0</div>
+          <div class="progress-text">0 %</div>
           <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
         </div>
+        <button type="button" class="btn btn-outline-green btn-sm" data-upload-cancel hidden>Cancelar subida</button>
       </div>` : ''}
     </div>`;
   },
@@ -11763,11 +11833,11 @@ const Dashboard = {
     }
     const validos = entrada.filter(f => this._documentosTipoArchivo(f));
     const noValidos = entrada.length - validos.length;
-    const dentroPeso = validos.filter(f => (/application\/pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '')) || f.size <= 10 * 1024 * 1024);
+    const dentroPeso = validos.filter(f => f.size <= this._limiteDocumentoBytes(f));
     const pesados = validos.length - dentroPeso.length;
     const avisos = [];
     if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es PDF ni imagen' : ' archivos no son PDF ni imagen'));
-    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera 10 MB' : ' archivos superan 10 MB'));
+    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera el máximo (' + this._textoLimitesDocumentos() + ')' : ' archivos superan el máximo (' + this._textoLimitesDocumentos() + ')'));
     if (avisos.length) this.showSnackbar(avisos.join(' · '), 'warning');
     if (!dentroPeso.length) return;
     try { await this._ensureListas(['documentos']); }
@@ -11808,11 +11878,11 @@ const Dashboard = {
 
     const validos = entrada.map(x => ({ ...x, tipoArchivo: this._documentosTipoArchivo(x.file) })).filter(x => x.tipoArchivo);
     const noValidos = entrada.length - validos.length;
-    const dentroPeso = validos.filter(x => (/application\/pdf/i.test(x.file.type || '') || /\.pdf$/i.test(x.file.name || '')) || x.file.size <= 10 * 1024 * 1024);
+    const dentroPeso = validos.filter(x => x.file.size <= this._limiteDocumentoBytes(x.file));
     const pesados = validos.length - dentroPeso.length;
     const avisos = [];
     if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es PDF ni imagen' : ' archivos no son PDF ni imagen'));
-    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera 10 MB' : ' archivos superan 10 MB'));
+    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera el máximo (' + this._textoLimitesDocumentos() + ')' : ' archivos superan el máximo (' + this._textoLimitesDocumentos() + ')'));
     if (avisos.length) this.showSnackbar(avisos.join(' · '), 'warning');
     if (!dentroPeso.length) return;
 
@@ -11821,66 +11891,147 @@ const Dashboard = {
     const sec = this._documentosSeccionEl(animalId);
     if (sec) { sec.classList.add('is-uploading'); sec.setAttribute('aria-busy', 'true'); }
     const progressEl = sec ? sec.querySelector('[data-documentos-progress]') : null;
-    const setProgress = (done, total, visible) => {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const btnCancel = progressEl ? progressEl.querySelector('[data-upload-cancel]') : null;
+    if (btnCancel) {
+      btnCancel.hidden = false; btnCancel.disabled = false; btnCancel.textContent = 'Cancelar subida';
+      btnCancel.onclick = () => {
+        if (!ctrl || ctrl.signal.aborted) return;
+        btnCancel.disabled = true; btnCancel.textContent = 'Cancelando…';
+        ctrl.abort();
+      };
+    }
+    const totalBytes = dentroPeso.reduce((s, x) => s + Number(x.file.size || 0), 0);
+    const setProgress = (subidoBytes, texto, visible) => {
       if (!progressEl) return;
       progressEl.hidden = !visible;
       const txt = progressEl.querySelector('.progress-text');
       const bar = progressEl.querySelector('.progress-bar');
-      if (txt) txt.textContent = total ? done + ' de ' + total + '…' : '';
-      if (bar) bar.style.width = (total ? Math.round((done / total) * 100) : 0) + '%';
+      const pct = totalBytes ? Math.min(100, Math.round((Number(subidoBytes || 0) / totalBytes) * 100)) : 0;
+      if (txt) txt.textContent = texto || (pct + ' %');
+      if (bar) bar.style.width = pct + '%';
+      const track = bar ? bar.parentElement : null;
+      if (track && track.setAttribute) { track.setAttribute('role', 'progressbar'); track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', '100'); track.setAttribute('aria-valuenow', String(pct)); }
     };
-    setProgress(0, dentroPeso.length, true);
+    setProgress(0, '0 %', true);
 
     let subidos = 0;
     let fallidos = 0;
+    let completados = 0;
+    let cancelado = false;
+    let ultimoError = '';
+    const pendientes = Array.isArray(this._documentosPendientesGuardar) ? this._documentosPendientesGuardar : (this._documentosPendientesGuardar = []);
     try {
       for (let i = 0; i < dentroPeso.length; i++) {
+        if (ctrl && ctrl.signal.aborted) { cancelado = true; break; }
         const item = dentroPeso[i];
         const file = item.file;
         const nombre = item.nombre || this._documentosNombreDe(file);
         const tipo = ['Cartilla', 'Vacunas', 'Analitica', 'Otro'].includes(item.tipo)
           ? item.tipo
           : this._documentosTipoDocumento(nombre);
-        const up = await this._subirFichero(file, 'documento', 'documento', a.id, a.nombre || '');
-        if (!up) { fallidos++; }
-        else {
-          const row = {
-            id: 'doc_' + Date.now().toString(36) + '_' + i,
-            animal_id: a.id,
-            animal: a.nombre,
-            nombre,
-            tipo,
-            file_id: up.fileId,
-            url: up.url,
-            fecha: new Date().toISOString()
-          };
-          try {
-            await API.createDocumento(row);
-            if (!this.documentos) this.documentos = [];
-            this.documentos.push(row);
-            this.saveLocal();
-            subidos++;
-            this._documentosRepintar(animalId);
-          } catch (err) {
-            fallidos++;
-            console.warn('Documento subido pero sin registro:', err);
+        try {
+          const up = await this._subirFichero(file, 'documento', 'documento', a.id, a.nombre || '', {
+            signal: ctrl ? ctrl.signal : undefined,
+            onProgreso: (p) => setProgress(completados + Number(p.subido || 0), nombre + ' · ' + p.porcentaje + ' %', true)
+          });
+          if (!up) { fallidos++; ultimoError = 'No se pudo subir «' + (file.name || nombre) + '»'; }
+          else {
+            const row = {
+              id: 'doc_' + Date.now().toString(36) + '_' + i,
+              animal_id: a.id,
+              animal: a.nombre,
+              nombre,
+              tipo,
+              file_id: up.fileId,
+              url: up.url,
+              fecha: new Date().toISOString()
+            };
+            let guardado = false;
+            try {
+              await API.createDocumento(row);
+              guardado = true;
+            } catch (errGuardar) {
+              try {
+                await new Promise(r => setTimeout(r, 600));
+                await API.createDocumento(row);
+                guardado = true;
+              } catch (errGuardar2) {}
+            }
+            if (guardado) {
+              if (!this.documentos) this.documentos = [];
+              this.documentos.push(row);
+              this.saveLocal();
+              subidos++;
+              this._documentosRepintar(animalId);
+            } else {
+              // El archivo ya está en Drive: no se vuelve a subir; queda la fila
+              // pendiente para «Reintentar guardado».
+              pendientes.push(row);
+              ultimoError = 'El documento se subió, pero no se pudo guardar en la ficha';
+            }
           }
+        } catch (err) {
+          if (err && err.code === 'CANCELADO') { cancelado = true; break; }
+          fallidos++;
+          ultimoError = (err && (err.message || err.error)) || 'No se pudo subir el archivo';
         }
-        setProgress(subidos + fallidos, dentroPeso.length, true);
+        completados += Number(file.size || 0);
+        setProgress(completados, cancelado ? 'Cancelando…' : (nombre + ' · 100 %'), true);
       }
-      if (subidos && fallidos) this.showSnackbar(subidos + ' añadidos · ' + fallidos + ' con error', 'warning');
-      else if (subidos) this.showSnackbar(subidos + (subidos === 1 ? ' documento añadido' : ' documentos añadidos'), 'success');
-      else if (fallidos) this.showSnackbar('No se pudo añadir ningún documento', 'warning');
-      try {
-        await this._ensureListas(['documentos'], true);
-        this._documentosRepintar(animalId);
-      } catch (e) {}
+      if (cancelado) {
+        this.showSnackbar('Subida cancelada', 'warning');
+      } else if (pendientes.length) {
+        this.showSnackbar((subidos ? subidos + ' añadido(s) · ' : '') + 'documento(s) subido(s) sin guardar en la ficha', 'warning', {
+          action: { label: 'Reintentar guardado', onClick: () => this._reintentarGuardarDocumentos(animalId) }
+        });
+      } else if (subidos && fallidos) {
+        this.showSnackbar(subidos + ' añadidos · ' + fallidos + ' con error' + (ultimoError ? ': ' + ultimoError : ''), 'warning');
+      } else if (subidos) {
+        this.showSnackbar(subidos + (subidos === 1 ? ' documento añadido' : ' documentos añadidos'), 'success');
+      } else if (fallidos) {
+        this.showSnackbar('No se pudo añadir ningún documento' + (ultimoError ? ': ' + ultimoError : ''), 'warning');
+      }
+      if (!cancelado) {
+        try {
+          await this._ensureListas(['documentos'], true);
+          this._documentosRepintar(animalId);
+        } catch (e) {}
+      }
     } catch (err) {
-      this._snackErr(err, 'Error al subir documentos');
+      if (err && err.code === 'CANCELADO') this.showSnackbar('Subida cancelada', 'warning');
+      else this._snackErr(err, 'Error al subir documentos');
     } finally {
       if (this._documentosBusy) delete this._documentosBusy[animalId];
+      if (btnCancel) { btnCancel.hidden = true; btnCancel.disabled = false; btnCancel.textContent = 'Cancelar subida'; btnCancel.onclick = null; }
       if (sec) { sec.classList.remove('is-uploading'); sec.removeAttribute('aria-busy'); }
-      setProgress(0, 0, false);
+      setProgress(0, '', false);
+    }
+  },
+
+  async _reintentarGuardarDocumentos(animalId) {
+    const pend = Array.isArray(this._documentosPendientesGuardar) ? this._documentosPendientesGuardar.slice() : [];
+    if (!pend.length) return;
+    const quedan = [];
+    let guardados = 0;
+    for (const row of pend) {
+      try {
+        await API.createDocumento(row);
+        if (!this.documentos) this.documentos = [];
+        this.documentos.push(row);
+        this.saveLocal();
+        guardados++;
+        if (row.animal_id) this._documentosRepintar(row.animal_id);
+      } catch (err) {
+        quedan.push(row);
+      }
+    }
+    this._documentosPendientesGuardar = quedan;
+    if (guardados) this.showSnackbar(guardados === 1 ? 'Documento guardado en la ficha' : guardados + ' documentos guardados en la ficha', 'success');
+    if (quedan.length) {
+      this.showSnackbar('No se pudo guardar. Reinténtalo cuando vuelva la conexión.', 'warning', {
+        action: { label: 'Reintentar guardado', onClick: () => this._reintentarGuardarDocumentos(animalId) }
+      });
     }
   },
 
@@ -11918,6 +12069,44 @@ const Dashboard = {
       </form>`);
   },
 
+  _bytesDesdeBase64(b64) {
+    const bin = atob(String(b64 || ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  },
+
+  /** Descarga un archivo privado por partes (o de una vez si el backend es antiguo). */
+  async _descargarArchivoPrivado(origen, id, tipo) {
+    const first = await API.getDocumentoArchivoParte(origen, id, tipo, 0);
+    const d0 = (first && first.data) || {};
+    if (!d0.base64) throw new Error((first && first.error) || 'El servidor no devolvió el archivo');
+    if (!d0.totalPartes || Number(d0.totalPartes) <= 1) {
+      return { nombre: d0.nombre || '', mime: d0.mime || 'application/pdf', bytes: this._bytesDesdeBase64(d0.base64) };
+    }
+    const total = Number(d0.totalPartes) || 1;
+    const partes = [this._bytesDesdeBase64(d0.base64)];
+    this.showLoading({ titulo: 'Descargando documento…', total, hechos: 1, texto: '1 de ' + total + ' partes' });
+    try {
+      for (let i = 1; i < total; i++) {
+        this.loadingProgreso(i, total, 'Descargando parte ' + (i + 1) + ' de ' + total + '…');
+        const r = await API.getDocumentoArchivoParte(origen, id, tipo, i);
+        const di = (r && r.data) || {};
+        if (!di.base64) throw new Error((r && r.error) || 'No se pudo descargar una parte del documento');
+        partes.push(this._bytesDesdeBase64(di.base64));
+      }
+      this.loadingProgreso(total, total, 'Descarga completa');
+    } finally {
+      this.hideLoading();
+    }
+    let totalBytes = 0;
+    partes.forEach(p => { totalBytes += p.length; });
+    const bytes = new Uint8Array(totalBytes);
+    let pos = 0;
+    partes.forEach(p => { bytes.set(p, pos); pos += p.length; });
+    return { nombre: d0.nombre || '', mime: d0.mime || 'application/pdf', bytes };
+  },
+
   /**
    * Abre un archivo privado (documento del animal o factura) pidiéndolo al
    * backend con el token: el enlace de Drive ya no es público. La ventana se
@@ -11930,13 +12119,8 @@ const Dashboard = {
     let win = null;
     try { win = window.open('', '_blank'); } catch (e) { win = null; }
     try {
-      const res = await API.getDocumentoArchivo(origen, id, tipo);
-      const d = (res && res.data) || {};
-      if (!d.base64) throw new Error((res && res.error) || 'El servidor no devolvió el archivo');
-      const bin = atob(d.base64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: d.mime || 'application/pdf' }));
+      const d = await this._descargarArchivoPrivado(origen, id, tipo);
+      const url = URL.createObjectURL(new Blob([d.bytes], { type: d.mime || 'application/pdf' }));
       if (win && !win.closed) { win.opener = null; win.location = url; }
       else {
         // Si no hubo ventana ni se pudo abrir, mostramos aviso y ofrecemos
@@ -20779,7 +20963,7 @@ const Dashboard = {
         <label class="contrato-pdf-drop" for="ct-pdf-file">
           <span class="contrato-pdf-drop-icon">${Icons.upload}</span>
           <span class="contrato-pdf-drop-title">Selecciona el PDF firmado</span>
-          <span class="contrato-pdf-drop-hint">PDF · máximo 10 MB · se guarda privado en Drive</span>
+          <span class="contrato-pdf-drop-hint">${this._textoLimiteContrato()}</span>
           <input type="file" id="ct-pdf-file" class="contrato-pdf-input" accept="application/pdf,.pdf" required data-change="previsualizarContratoPdf" data-cpass="el">
         </label>
         <div class="contrato-pdf-filename" id="ct-pdf-filename" hidden></div>
@@ -20830,6 +21014,30 @@ const Dashboard = {
     if (box) { box.hidden = true; box.innerHTML = ''; }
   },
 
+  // Sube un PDF de contrato: directo si está disponible; si no (o si el
+  // backend tiene la flag apagada), vuelve al flujo base64 antiguo.
+  async _subirContratoPdfArchivo(file, nombre, contratoId, opciones) {
+    if (this._subidaDirectaActiva()) {
+      try {
+        return await SubidasDrive.subir(file, {
+          destino: 'contrato-pdf',
+          nombre: nombre || 'Contrato firmado',
+          contrato_id: contratoId || '',
+          mime_type: 'application/pdf'
+        }, opciones || {});
+      } catch (err) {
+        if (!(typeof SubidasDrive !== 'undefined' && SubidasDrive.esFallback && SubidasDrive.esFallback(err))) throw err;
+      }
+    }
+    const base64 = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || '').replace(/^data:[^,]*,/, ''));
+      r.onerror = () => reject(new Error('No se pudo leer el PDF'));
+      r.readAsDataURL(file);
+    });
+    return API.uploadContratoPdf(base64, nombre, 'application/pdf');
+  },
+
   // Alta de un contrato solo con el PDF firmado. No pasa por la firma en
   // pantalla ni exige foto: el documento es el que se descarga después.
   async guardarContratoPdf(e, adopcionId) {
@@ -20852,14 +21060,16 @@ const Dashboard = {
     if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del contrato no es válida', 'warning'); finGuardar(); return; }
     const key = 'contrato-pdf:' + adopcionId;
     if (!this._busyStart(key)) { finGuardar(); return; }
+    const directo = this._subidaDirectaActiva();
+    const ctrl = directo && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (directo) {
+      this.showLoading({ titulo: 'Subiendo el contrato…', total: file.size || 1, hechos: 0, texto: '0 %', aviso: 'No cierres esta pestaña.', onCancelar: ctrl ? () => ctrl.abort() : null });
+    }
     try {
-      const base64 = await new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result || '').replace(/^data:[^,]*,/, ''));
-        r.onerror = () => reject(new Error('No se pudo leer el PDF'));
-        r.readAsDataURL(file);
+      const res = await this._subirContratoPdfArchivo(file, nombre, '', {
+        signal: ctrl ? ctrl.signal : undefined,
+        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el contrato… ' + p.porcentaje + ' %'); }
       });
-      const res = await API.uploadContratoPdf(base64, nombre, 'application/pdf');
       const datos = (res && res.data) || {};
       if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
       const fila = this._filaContratoPdf(p, { fecha, pdf_url: datos.webViewLink || '', pdf_file_id: datos.fileId });
@@ -20876,8 +21086,10 @@ const Dashboard = {
       this.viewAdopcion(adopcionId);
       this.showSnackbar('PDF guardado. La fase no cambia: revísalo y avanza a Entrega si todo está bien.', 'success');
     } catch (err) {
-      this._snackErr(err, 'No se pudo guardar el contrato: ' + this._errMsg(err));
+      if (err && err.code === 'CANCELADO') this.showSnackbar('Subida cancelada', 'warning');
+      else this._snackErr(err, 'No se pudo guardar el contrato: ' + this._errMsg(err));
     } finally {
+      if (directo) this.hideLoading();
       this._busyEnd(key);
       finGuardar();
     }
@@ -20907,10 +21119,15 @@ const Dashboard = {
       throw new Error('El contrato no tiene PDF adjunto');
     }
     try {
-      const res = await API.getDocumentoArchivo('contrato', c.id);
-      const d = (res && res.data) || {};
-      if (!d.base64) throw new Error((res && res.error) || 'El servidor no devolvió el archivo');
-      this._descargarBase64(d, d.nombre || nombreFinal);
+      const d = await this._descargarArchivoPrivado('contrato', c.id);
+      const url = URL.createObjectURL(new Blob([d.bytes], { type: d.mime || 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = d.nombre || nombreFinal || 'contrato.pdf';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { if (a.parentNode) document.body.removeChild(a); URL.revokeObjectURL(url); }, 120000);
     } catch (err) {
       const url = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(c.pdf_file_id);
       const a = document.createElement('a');
@@ -21774,16 +21991,19 @@ const Dashboard = {
     if (!esPdf) { this.showSnackbar('Adjunta el contrato escaneado en PDF', 'warning'); return; }
     const key = 'pdf-firmado:' + contratoId;
     if (!this._busyStart(key)) return;
-    this.showLoading();
+    const directo = this._subidaDirectaActiva();
+    const ctrl = directo && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (directo) {
+      this.showLoading({ titulo: 'Subiendo el PDF firmado…', total: file.size || 1, hechos: 0, texto: '0 %', aviso: 'No cierres esta pestaña.', onCancelar: ctrl ? () => ctrl.abort() : null });
+    } else {
+      this.showLoading();
+    }
     try {
-      const base64 = await new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result || '').replace(/^data:[^,]*,/, ''));
-        r.onerror = () => reject(new Error('No se pudo leer el archivo'));
-        r.readAsDataURL(file);
-      });
       const nombre = this._nombrePdfContrato(contrato.animal, contrato.f1_nombre || contrato.familia, contrato.fecha || this._hoyInput());
-      const res = await API.uploadContratoPdf(base64, nombre);
+      const res = await this._subirContratoPdfArchivo(file, nombre, contratoId, {
+        signal: ctrl ? ctrl.signal : undefined,
+        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el PDF firmado… ' + p.porcentaje + ' %'); }
+      });
       const datos = (res && res.data) || {};
       if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
       contrato.pdf_url = datos.webViewLink || '';
@@ -21793,7 +22013,8 @@ const Dashboard = {
       if (contrato.tipo === 'acogida') await this.showContratoAcogida(contrato.acogida_id);
       else if (contrato.adopcion_id) await this.viewAdopcion(contrato.adopcion_id, { ready: true });
     } catch (err) {
-      this._snackErr(err, 'No se pudo subir el PDF firmado: ' + this._errMsg(err));
+      if (err && err.code === 'CANCELADO') this.showSnackbar('Subida cancelada', 'warning');
+      else this._snackErr(err, 'No se pudo subir el PDF firmado: ' + this._errMsg(err));
     } finally {
       this.hideLoading();
       this._busyEnd(key);
@@ -26413,6 +26634,30 @@ const Dashboard = {
     }
   },
 
+  async _subirDocumentoVoluntarioArchivo(file, id, fase, opciones) {
+    if (this._subidaDirectaActiva()) {
+      try {
+        const mime = (typeof SubidasDrive.mimeDeArchivo === 'function') ? SubidasDrive.mimeDeArchivo(file) : (file.type || 'application/pdf');
+        return await SubidasDrive.subir(file, {
+          destino: 'voluntario-doc',
+          id: id,
+          tipo: fase,
+          nombre: file.name || (fase + '.pdf'),
+          mime_type: mime
+        }, opciones || {});
+      } catch (err) {
+        if (!(typeof SubidasDrive !== 'undefined' && SubidasDrive.esFallback && SubidasDrive.esFallback(err))) throw err;
+      }
+    }
+    const base64 = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || '').replace(/^data:[^,]*,/, ''));
+      r.onerror = () => reject(new Error('No se pudo leer el archivo'));
+      r.readAsDataURL(file);
+    });
+    return API.subirDocumentoVoluntarioGestor(id, fase, base64, file.name || (fase + '.pdf'), file.type || 'application/pdf');
+  },
+
   async subirDocumentoVoluntarioManual(input, id, tipo) {
     const file = (input && input.files && input.files[0]) || null;
     if (input) input.value = '';
@@ -26423,8 +26668,15 @@ const Dashboard = {
     const esPdf = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
     const esImagen = /^image\//i.test(file.type || '') || /\.(jpe?g|png|webp)$/i.test(file.name || '');
     if (!esPdf && !esImagen) { this.showSnackbar('Adjunta el documento en PDF o una imagen', 'warning'); return; }
-    const esPdfVol = /application\/pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
-    if (!esPdfVol && file.size > 5 * 1024 * 1024) { this.showSnackbar('El archivo supera el máximo de 5 MB', 'warning'); return; }
+    const directo = this._subidaDirectaActiva();
+    if (directo && typeof SubidasDrive !== 'undefined' && SubidasDrive.limitePara) {
+      const mimeVol = (typeof SubidasDrive.mimeDeArchivo === 'function') ? SubidasDrive.mimeDeArchivo(file) : (esPdf ? 'application/pdf' : (file.type || 'image/jpeg'));
+      const maxVol = SubidasDrive.limitePara('voluntario-doc', mimeVol);
+      const permitido = maxVol || (esPdf ? 100 * 1024 * 1024 : 15 * 1024 * 1024);
+      if (file.size > permitido) { this.showSnackbar('El archivo supera el máximo de ' + Math.round(permitido / (1024 * 1024)) + ' MB', 'warning'); return; }
+    } else if (!esPdf && file.size > 5 * 1024 * 1024) {
+      this.showSnackbar('El archivo supera el máximo de 5 MB', 'warning'); return;
+    }
     const actual = fase === 'compromiso' ? v.file_id_doc_compromiso : v.file_id_doc_formacion;
     const activo = String(v.estado || '').toUpperCase() === 'ACTIVO';
     if (actual) {
@@ -26437,15 +26689,17 @@ const Dashboard = {
     }
     const key = 'vol-doc:' + id + ':' + fase;
     if (!this._busyStart(key)) return;
-    this.showLoading();
+    const ctrl = directo && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (directo) {
+      this.showLoading({ titulo: 'Subiendo el documento…', total: file.size || 1, hechos: 0, texto: '0 %', aviso: 'No cierres esta pestaña.', onCancelar: ctrl ? () => ctrl.abort() : null });
+    } else {
+      this.showLoading();
+    }
     try {
-      const base64 = await new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result || '').replace(/^data:[^,]*,/, ''));
-        r.onerror = () => reject(new Error('No se pudo leer el archivo'));
-        r.readAsDataURL(file);
+      const res = await this._subirDocumentoVoluntarioArchivo(file, id, fase, {
+        signal: ctrl ? ctrl.signal : undefined,
+        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el documento… ' + p.porcentaje + ' %'); }
       });
-      const res = await API.subirDocumentoVoluntarioGestor(id, fase, base64, file.name || (fase + '.pdf'), file.type || 'application/pdf');
       const d = (res && res.data) || {};
       if (!d.fileId) throw new Error(d.error || 'El servidor no devolvió el archivo');
       const ahora = d.subido_en || new Date().toISOString();
@@ -26467,7 +26721,8 @@ const Dashboard = {
       this.viewVoluntario(id);
       this.showSnackbar(fase === 'compromiso' ? 'Documento de compromiso subido' : 'Documento de curso subido', 'success');
     } catch (err) {
-      this._snackErr(err, 'No se pudo subir el documento: ' + this._errMsg(err));
+      if (err && err.code === 'CANCELADO') this.showSnackbar('Subida cancelada', 'warning');
+      else this._snackErr(err, 'No se pudo subir el documento: ' + this._errMsg(err));
     } finally {
       this.hideLoading();
       this._busyEnd(key);
@@ -27088,6 +27343,21 @@ const Dashboard = {
     if (!aviso) return;
     const o = (opciones && typeof opciones === 'object') ? opciones : {};
     const total = Math.max(0, Number(o.total) || 0);
+    // Botón Cancelar solo cuando quien abre el overlay ofrece una acción.
+    const onCancelar = (o && typeof o.onCancelar === 'function') ? o.onCancelar : null;
+    this._loadingCancelar = onCancelar;
+    const btnCancelar = document.getElementById('loading-cancelar');
+    if (btnCancelar) {
+      btnCancelar.hidden = !onCancelar;
+      btnCancelar.disabled = false;
+      btnCancelar.textContent = 'Cancelar subida';
+      btnCancelar.onclick = onCancelar ? () => {
+        if (btnCancelar.disabled) return;
+        btnCancelar.disabled = true;
+        btnCancelar.textContent = 'Cancelando…';
+        try { onCancelar(); } catch (e) {}
+      } : null;
+    }
     aviso.classList.add('active');
     aviso.classList.toggle('is-progress', total > 0);
     this._loadingProgresoReset();
@@ -27110,6 +27380,14 @@ const Dashboard = {
     if (aviso) {
       aviso.classList.remove('active');
       aviso.classList.remove('is-progress');
+    }
+    this._loadingCancelar = null;
+    const btnCancelar = document.getElementById('loading-cancelar');
+    if (btnCancelar) {
+      btnCancelar.hidden = true;
+      btnCancelar.disabled = false;
+      btnCancelar.textContent = 'Cancelar subida';
+      btnCancelar.onclick = null;
     }
     this._loadingProgresoReset();
   },

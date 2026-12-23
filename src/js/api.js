@@ -478,6 +478,18 @@ const API = {
     return this._post('upload-contrato-pdf', { archivo_base64: base64, nombre, mime_type: mimeType || 'application/pdf' });
   },
 
+  // Subida resumible directa a Drive: sesión, confirmación y cancelación.
+  // No pinta el overlay global: cada pantalla gestiona su barra de progreso.
+  async crearSesionSubida(data) {
+    return this._post('upload-sesion', data || {}, { sinCarga: true, timeoutMs: 60000 });
+  },
+  async finalizarSubida(data) {
+    return this._post('upload-finalizar', data || {}, { sinCarga: true, timeoutMs: 180000 });
+  },
+  async cancelarSubida(uploadId) {
+    return this._post('upload-cancelar', { uploadId: String(uploadId || '') }, { sinCarga: true, timeoutMs: 30000 });
+  },
+
   // Gastos veterinarios (CRUD)
   async getGastos() { return this._get('gastos'); },
   async createGasto(data) { return this._post('gastos', data); },
@@ -600,6 +612,13 @@ const API = {
   async createDocumento(data) { return this._post('documentos', data); },
   // Archivo privado (documento del animal o factura): `origen` = documento | gasto.
   async getDocumentoArchivo(origen, id, tipo) { return this._get('documento-archivo', tipo ? { origen, id, tipo } : { origen, id }); },
+  // Descarga por partes para abrir documentos grandes sin cargarlos de una vez.
+  async getDocumentoArchivoParte(origen, id, tipo, parte, tamano) {
+    const params = { origen, id, parte: String(parte || 0) };
+    if (tipo) params.tipo = tipo;
+    if (tamano) params.tamano = String(tamano);
+    return this._get('documento-archivo', params, { timeoutMs: 60000 });
+  },
   async getDocumentoArchivoInfo(origen, id, tipo) { return this._get('documento-archivo', { origen, id, tipo, info: '1' }); },
   async uploadDocumento(base64, nombre, mimeType, tipo, animalId, animalNombre) {
     const esPdf = String(mimeType || '').toLowerCase().includes('pdf') || String(nombre || '').toLowerCase().endsWith('.pdf');

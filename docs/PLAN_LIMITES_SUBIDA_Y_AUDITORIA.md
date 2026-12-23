@@ -2,6 +2,8 @@
 
 > Documento de trabajo. No implementa cambios. Sirve para revisar todo el proyecto antes de decidir la subida resumable directa a Google Drive y para detectar límites/restricciones que aún no se han tenido en cuenta.
 
+> **Plan de ejecución por fases:** [`PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md`](PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md) (revisión 2026-12-23).
+
 ## 1. Objetivo
 
 - Detectar todos los límites y restricciones que afectan la subida de archivos de ~100 MB.
@@ -71,12 +73,12 @@ Revisar cada punto con el límite real y el flujo actual (base64 por GAS).
 
 ### 4.5 Roles y seguridad
 - Roles del panel no cambian; la cuenta del despliegue sigue siendo propietaria.
-- `consulta` puede leer casi cualquier dato por API (C01 pendiente).
+- `consulta` puede leer casi cualquier dato por API (C01 ya cerrado en la Parte I; mantener la matriz de roles en los endpoints nuevos).
 - Token de API solo en query (`?token=`), no en cabecera.
 - No exponer `ScriptApp.getOAuthToken()` al navegador; la URL de sesión resumable es efímera y específica del archivo.
 
 ### 4.6 Tests y caché
-- `CACHE_NAME` actual: `gn-encuestas-v1060`.
+- `CACHE_NAME` actual: `gn-encuestas-v1065`. Ejecutado el 2026-12-23 (backend v390; ver `PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md` §8).
 - 9 tests de caché deben mantenerse sincronizados al tocar SW.
 - `npm run auditar:local` debe seguir en verde.
 - `node scripts/tests-de-cambios.mjs --estricto` para cambios.
@@ -102,6 +104,8 @@ Antes de implementar, ejecutar un PoC mínimo:
 - Si falla, evaluar OAuth por usuario o proxy externo.
 
 ## 6. Plan de implementación por fases (solo si PoC pasa)
+
+> Detalle operativo, criterios de aceptación y orden de despliegue (documentos primero): [`PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md`](PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md).
 
 1. Fotos de animal (5 MB → hasta 100 MB con chunks).
 2. Documentos (10 MB → hasta 100 MB).

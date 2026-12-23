@@ -4,6 +4,26 @@
 > Última actualización: 2026-12-23. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-23 — Subida directa resumible a Google Drive (fases 0–4, v1065, backend v390)
+
+- **Qué:** documentos de animal/facturas, contratos PDF, documentos de voluntariado y documentos web usan subida resumible directa a Drive en trozos de 5 MB (`upload-sesion` → PUT a Drive → `upload-finalizar`), con progreso por bytes, cancelación, reanudación y validación de tamaño/MIME/checksum; descarga por partes de 8 MB en `documento-archivo`; el flujo base64 se conserva como respaldo (flag `SUBIDA_DIRECTA_DRIVE`).
+- **Archivos:** `apps-script/SubidasDrive.gs` (nuevo), `Code.gs`, `SyncComun.gs`, `WebPublicaciones.gs`; `src/js/subidas.js` (nuevo), `api.js`, `dashboard.js`, `web.js`, `index.html`, `sw.js` (`gn-encuestas-v1064` → `gn-encuestas-v1065`), `scripts/gen-config.js`, `.env.example`, 9 tests de caché, `tests/subida-directa.test.js` (nuevo, 12 pruebas), `tests/REGISTRO_TESTS.json`, `docs/PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md`, `docs/cambios/2026-12-23-subida-directa-drive.md`.
+- **Backend:** v389 subido con la API de Apps Script solo con los 4 archivos (copia previa en `backups/gs-presubida-subida-directa-2026-12-23/`; `Config.gs`, `Irun.gs` y `ZZBootstrap.gs` de producción intactos); v390 corrige la ruta `limpiarsubidashuerfanas` a minúsculas (el router normaliza el endpoint). Despliegues fijos `AKfycbw4_…` y `AKfycbyew_…` en v390; HEAD sin tocar.
+- **Pruebas en vivo (v390, ZZ TEST, todo borrado):** documentos de 5/50/100 MB privados y abiertos por partes (1/7/13), reanudar tras corte, cancelar (a mitad y con temporal en `_Subidas` → papelera), permisos (consulta 403, sesiones ajenas 403, límite 101 MB 413), contrato 50 MB, documento web 50 MB, base64 de respaldo, `limpiarsubidashuerfanas` admin OK y `_Subidas` sin activos; Playwright en el panel local con 11 MB en 3 trozos (progreso 0 → 45 → 91 → 100 %).
+- **Local:** `tests/subida-directa.test.js` 12/12, `tests/roles-d1.test.js` 22/22, `tests-de-cambios --estricto` (33 tests / 405 pruebas), `npm run lint` OK.
+- **No probado en vivo:** flujo completo de `voluntario-doc` (la aprobación del voluntario de prueba envía correo; solo se probaron validaciones 403/404) y apagado de la flag en producción (cubierto en tests; rollback con Script Property `SUBIDA_DIRECTA_DRIVE=0` o env `false`).
+- **Pendiente:** push a `main` y verificación en producción (se actualiza al publicar).
+
+## 2026-12-23 — Pull del panel y backend local sincronizado con producción (v388)
+
+- **Pull:** `admin-dashboard` `256df6a..2e71bed` (fast-forward); `../main` ya estaba al día.
+- **Comparación con Apps Script:** la implementación publicada está en **v388** y su contenido es igual al HEAD del proyecto `GN-Backend`. De los 14 archivos, 10 `.gs` son idénticos. `Voluntariado.gs` local estaba desfasado y se actualiza a v388 (último envío del enlace, teléfono normalizado y datos personales editables). `WebPublicaciones.gs` se fusiona: base v388 (orden de vídeos en la galería y vídeos en Final feliz) más `recuerdo_tipo`, que producción v388 perdió respecto a v382 y el local conserva.
+- **Sin tocar:** `Config.gs` (local generado desde `.env`; el remoto tiene `DRIVE_FOTOS_FOLDER_ID` vacío) y `appsscript.json` (solo difiere el salto de línea final).
+- **No copiado:** `ZZBootstrap.gs` sigue en producción (función temporal de propiedades); no se trae a local y conviene borrarlo del proyecto remoto.
+- **Copia previa:** `backups/gs-antes-pull-2026-12-23/`.
+- **Comprobado:** `node --check` de los dos `.gs` actualizados; diff del merged contra v388 (solo añade `recuerdo_tipo`) y contra el local anterior (solo cambios de producción); `node --test tests/fase5-plan-a.test.js`.
+- **Pendiente:** sin desplegar; producción v388 sigue sin `recuerdo_tipo` hasta subir `WebPublicaciones.gs`.
+
 ## 2026-12-23 — Galería opcional al crear un animal (v1064)
 
 - **Qué:** el alta de animal añade el paso opcional **4. Galería (opcional)** con selector múltiple de fotos y vídeos, lista con miniatura y botón Quitar; se suben con el mismo flujo de la galería de la ficha al crear el animal. La edición no cambia.

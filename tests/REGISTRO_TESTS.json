@@ -1,6 +1,10 @@
 {
   "_nota": "Registro de que test se ejecuta segun el archivo cambiado. Se usa con scripts/tests-de-cambios.mjs. Revisar si un test accede al archivo por otra via.",
   "porArchivo": {
+    ".env.example": {
+      "tests": [],
+      "nota": "Plantilla de variables de entorno; comprobar que las claves nuevas tienen valor por defecto."
+    },
     "package.json": {
       "tests": [],
       "manual": "Dependencias o scripts: revisar a mano (lint, tests)."
@@ -136,6 +140,7 @@
     },
     "src/index.html": {
       "tests": [
+        "subida-directa.test.js",
         "backups-panel.test.js",
         "fichas-vuelta-filtro.test.js",
         "milanuncios-ui.test.js",
@@ -161,6 +166,7 @@
     },
     "src/js/api.js": {
       "tests": [
+        "subida-directa.test.js",
         "milanuncios-ui.test.js",
         "sync-vistas.test.js",
         "consultas-web.test.js",
@@ -277,6 +283,7 @@
     },
     "src/js/dashboard.js": {
       "tests": [
+        "subida-directa.test.js",
         "kpis-hubs-clickables.test.js",
         "web-contenido.test.js",
         "sync-vistas.test.js",
@@ -390,12 +397,19 @@
       ],
       "nota": "Lógica pura: ampliar el test de la utilidad tocada si se cambia."
     },
+    "src/js/subidas.js": {
+      "tests": [
+        "subida-directa.test.js"
+      ],
+      "nota": "Subida resumible directa a Drive: probar con fetch/API simulados; en vivo requiere backend desplegado."
+    },
     "src/js/vendor/pdf-lib.min.js": {
       "tests": [],
       "manual": "Usar la entrada de porArchivo si existe."
     },
     "src/js/web.js": {
       "tests": [
+        "subida-directa.test.js",
         "publicaciones-gestor.test.js",
         "sync-vistas.test.js",
         "voluntarios-eventos-ui.test.js",
@@ -424,6 +438,7 @@
     },
     "src/sw.js": {
       "tests": [
+        "subida-directa.test.js",
         "backups-panel.test.js",
         "milanuncios-ui.test.js",
         "push-panel.test.js",

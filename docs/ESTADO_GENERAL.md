@@ -1,7 +1,9 @@
 # Estado general y plan — admin-dashboard
 
 > **Documento único para continuar desde cualquier ordenador.**
-> Última actualización: 2026-12-23 · Rama: `main` · Caché publicada: `gn-encuestas-v1057` (commit `1b6fed3` publicó `gn-encuestas-v1061`; `gn-encuestas-v1062` corrige el toque de la búsqueda y está pendiente de push) · Backend Apps Script activo: versión **387** en producción
+> Última actualización: 2026-12-23 · Rama: `main` · Caché publicada: `gn-encuestas-v1065` (pendiente de push: incluye subida directa a Drive, galería opcional v1064 y v1062/v1063) · Backend Apps Script activo: versión **390** en producción
+>
+> **Actualizado 2026-12-23 (Subida directa resumible a Google Drive, v1065 + backend v390).** Documentos de animal y facturas, contratos PDF, documentos de voluntariado y documentos web se suben en trozos de 5 MB directamente a Drive (`upload-sesion` → PUT → `upload-finalizar`) con progreso por bytes, cancelación y reanudación; límites nuevos (PDF hasta 100 MB; imágenes 15 MB y web 10 MB). `documento-archivo` admite partes de 8 MB y el flujo base64 queda como respaldo (flag `SUBIDA_DIRECTA_DRIVE`). Backend desplegado en **v390** (v389 + ruta `limpiarsubidashuerfanas` en minúsculas) en los dos despliegues fijos; `Config.gs` de producción intacto. Verificado en vivo con `ZZ TEST`: 5/50/100 MB privados, apertura por partes, cancelar, reanudar, permisos, contrato 50 MB, documento web 50 MB, base64 y navegador (11 MB en 3 trozos). Pendiente manual: documento de voluntariado de extremo a extremo (evita el correo de aprobación). Nota: [`docs/cambios/2026-12-23-subida-directa-drive.md`](cambios/2026-12-23-subida-directa-drive.md); plan: [`docs/PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md`](PLAN_EJECUCION_SUBIDA_DOCUMENTOS.md).
 >
 > **Actualizado 2026-12-23 (Galería opcional al crear un animal, v1064).** El alta de animal tiene un paso opcional **4. Galería (opcional)** para elegir fotos y vídeos (hasta 10, máx. 5 MB) con lista y botón Quitar; se suben a la galería del animal al crear la ficha reutilizando el flujo de la ficha. `CACHE_NAME` **gn-encuestas-v1064**. Detalle en `docs/cambios/2026-12-23-animal-alta-galeria.md`.
 >

@@ -4364,11 +4364,26 @@ const Web = {
     }
     if (!pubId) { this._snack('Guarda la publicación antes de subir archivos', 'warning'); return; }
     if (!campo) { this._snack('No se encontró el campo de destino', 'error'); return; }
-    // Con varios archivos el avance es contable: barra en vez de spinner.
-    const conProgreso = files.length > 1 && typeof Dashboard !== 'undefined'
+    // Los documentos usan subida directa a Drive con progreso por bytes y
+    // cancelación; si el backend la tiene apagada, caen al flujo base64.
+    const directoDoc = tipo === 'documento' && typeof SubidasDrive !== 'undefined' && !!SubidasDrive
+      && typeof SubidasDrive.disponible === 'function' && SubidasDrive.disponible();
+    const puedeOverlay = typeof Dashboard !== 'undefined'
       && typeof Dashboard.showLoading === 'function' && typeof Dashboard.loadingProgreso === 'function'
       && typeof Dashboard.hideLoading === 'function';
-    if (conProgreso) {
+    const conProgreso = files.length > 1 && puedeOverlay;
+    const totalBytes = files.reduce((s, f) => s + Number((f && f.size) || 0), 0) || 1;
+    const ctrl = directoDoc && puedeOverlay && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (directoDoc && puedeOverlay) {
+      Dashboard.showLoading({
+        titulo: 'Subiendo los archivos…',
+        total: totalBytes,
+        hechos: 0,
+        texto: '0 %',
+        aviso: 'No cierres esta pestaña hasta que termine la subida.',
+        onCancelar: ctrl ? () => ctrl.abort() : null
+      });
+    } else if (conProgreso) {
       Dashboard.showLoading({
         titulo: 'Subiendo los archivos…',
         total: files.length,
@@ -4380,37 +4395,91 @@ const Web = {
     }
     try {
       let subidos = 0;
+      let cancelado = false;
+      let bytesHechos = 0;
       const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 0 : 10);
       for (let i = 0; i < files.length; i++) {
+        if (ctrl && ctrl.signal.aborted) { cancelado = true; break; }
         const file = files[i];
-        if (conProgreso) Dashboard.loadingProgreso(i, files.length, i
+        if (conProgreso && !(directoDoc && puedeOverlay)) Dashboard.loadingProgreso(i, files.length, i
           ? (i + ' de ' + files.length + ' completados · subiendo ' + file.name)
           : ('Subiendo ' + file.name));
-        if (maxMB > 0 && file.size > maxMB * 1024 * 1024) {
-          this._snack('«' + file.name + '» supera el máximo de ' + maxMB + ' MB. Elige un archivo más pequeño.', 'warning');
-          continue;
-        }
-        const base64 = await this._leerArchivoBase64(file);
         const mimeType = file.type || (/\.(jpe?g)$/i.test(file.name) ? 'image/jpeg'
           : /\.png$/i.test(file.name) ? 'image/png'
           : /\.webp$/i.test(file.name) ? 'image/webp'
           : /\.gif$/i.test(file.name) ? 'image/gif'
+          : /\.pdf$/i.test(file.name) ? 'application/pdf'
+          : /\.mp4$/i.test(file.name) ? 'video/mp4'
+          : /\.webm$/i.test(file.name) ? 'video/webm'
+          : /\.mov$/i.test(file.name) ? 'video/quicktime'
           : 'application/octet-stream');
-        const res = await API.subirMediaWeb(pubId, tipo, base64, file.name, mimeType);
-        const d = (res && res.data) || {};
-        if (!d.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
+        if (tipo === 'documento') {
+          const maxBytes = (typeof SubidasDrive !== 'undefined' && SubidasDrive.limitePara) ? SubidasDrive.limitePara('web-documento', mimeType) : 0;
+          if (maxBytes && file.size > maxBytes) {
+            this._snack('«' + file.name + '» supera el máximo de ' + Math.round(maxBytes / (1024 * 1024)) + ' MB. Elige un archivo más pequeño.', 'warning');
+            bytesHechos += Number(file.size || 0);
+            continue;
+          }
+        } else if (maxMB > 0 && file.size > maxMB * 1024 * 1024) {
+          this._snack('«' + file.name + '» supera el máximo de ' + maxMB + ' MB. Elige un archivo más pequeño.', 'warning');
+          continue;
+        }
+        let d = null;
+        if (directoDoc) {
+          let directoHecho = false;
+          try {
+            const res = await SubidasDrive.subir(file, {
+              destino: 'web-documento',
+              publicacion_id: pubId,
+              tipo: 'documento',
+              nombre: file.name || 'documento',
+              mime_type: mimeType
+            }, {
+              signal: ctrl ? ctrl.signal : undefined,
+              onProgreso: (p) => {
+                if (puedeOverlay) Dashboard.loadingProgreso(bytesHechos + Number(p.subido || 0), totalBytes, file.name + ' · ' + p.porcentaje + ' %');
+              }
+            });
+            const dd = (res && res.data) || {};
+            if (!dd.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
+            d = dd;
+            directoHecho = true;
+          } catch (err) {
+            if (err && err.code === 'CANCELADO') { cancelado = true; break; }
+            if (!(typeof SubidasDrive !== 'undefined' && SubidasDrive.esFallback && SubidasDrive.esFallback(err))) throw err;
+          }
+          if (!directoHecho) d = null;
+        }
+        if (!d) {
+          const base64 = await this._leerArchivoBase64(file);
+          const res = await API.subirMediaWeb(pubId, tipo, base64, file.name, mimeType);
+          const dl = (res && res.data) || {};
+          if (!dl.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
+          d = dl;
+        }
         this._anadirMedia(campo, tipo, d, file.name, prefijo);
         subidos += 1;
-        if (conProgreso) Dashboard.loadingProgreso(i + 1, files.length, (i + 1) + ' de ' + files.length + ' archivos subidos');
+        bytesHechos += Number(file.size || 0);
+        if (conProgreso && !(directoDoc && puedeOverlay)) Dashboard.loadingProgreso(i + 1, files.length, (i + 1) + ' de ' + files.length + ' archivos subidos');
+        if (directoDoc && puedeOverlay) Dashboard.loadingProgreso(bytesHechos, totalBytes, (subidos) + ' de ' + files.length + ' archivos subidos');
+      }
+      if (cancelado) {
+        if (subidos) {
+          this._pintarMediaFormulario(prefijo);
+          if (typeof document !== 'undefined' && document.querySelector('form[data-submit="saveWebFinalFeliz"]')) this.actualizarPreviewFinalFeliz();
+        }
+        this._snack(subidos ? 'Subida cancelada · ' + subidos + ' archivo(s) subido(s)' : 'Subida cancelada', 'warning');
+        return;
       }
       if (!subidos) { this._snack('No se subió ningún archivo. Revisa el tamaño o el formato.', 'warning'); return; }
       this._pintarMediaFormulario(prefijo);
       if (typeof document !== 'undefined' && document.querySelector('form[data-submit="saveWebFinalFeliz"]')) this.actualizarPreviewFinalFeliz();
       this._snack(subidos === 1 ? 'Archivo subido' : subidos + ' archivos subidos');
     } catch (err) {
-      this._snackErr(err, 'No se pudo subir: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+      if (err && err.code === 'CANCELADO') this._snack('Subida cancelada', 'warning');
+      else this._snackErr(err, 'No se pudo subir: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
-      if (conProgreso) Dashboard.hideLoading();
+      if (conProgreso || (directoDoc && puedeOverlay)) Dashboard.hideLoading();
     }
   },
 
@@ -4737,11 +4806,15 @@ const Web = {
           <button type="button" class="btn btn-danger btn-sm" data-action="borrarDocsWeb" data-pass="el" data-arg0="${i}" data-prefijo="${this._esc(prefijo)}" aria-label="Borrar">${(typeof Icons !== 'undefined' && Icons.trash) ? Icons.trash : '×'}</button>
         </div>
       </div>`).join('');
+    const lim = (typeof CONFIG !== 'undefined' && CONFIG && CONFIG.limitesSubida) || {};
+    const mbLim = (v, d) => Math.round((Number(v) || d) / (1024 * 1024));
+    const ayudaDoc = 'PDF hasta ' + mbLim(lim.webDocumentoBytes, 100 * 1024 * 1024) + ' MB · imagen hasta ' + mbLim(lim.webImagenBytes, 10 * 1024 * 1024) + ' MB · vídeo hasta ' + mbLim(lim.webVideoBytes, 15 * 1024 * 1024) + ' MB.';
     const addCard = `
       <div class="web-media-card web-media-card-add">
         <div class="web-media-card-thumb web-media-card-add-thumb" aria-hidden="true">+</div>
         <div class="web-media-card-body">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="subirDocsWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Subir documento</button>
+          <p class="web-media-add-help">${ayudaDoc}</p>
           <div class="web-media-add-url">
             <input type="text" class="form-input web-media-card-url" id="${this._esc(prefijo)}-docs-url-add" placeholder="Pegar URL de documento">
             <button type="button" class="btn btn-outline-green btn-sm" data-action="confirmarUrlDocsWeb" data-pass="el" data-prefijo="${this._esc(prefijo)}">Añadir</button>

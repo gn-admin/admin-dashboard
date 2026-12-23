@@ -93,6 +93,23 @@ const CONFIG = {
   // Es publica; la privada la guarda Firebase y no debe estar en el repo.
   pushVapidKey: '${env('PUSH_VAPID_KEY', '')}',
 
+  // Subida resumible directa a Google Drive (Fases 1–4). Se puede apagar con
+  // SUBIDA_DIRECTA_DRIVE=false (vuelve al flujo base64) o con la Script Property
+  // SUBIDA_DIRECTA_DRIVE=0 en el backend. Límites centralizados aquí y en Config.gs.
+  subidaDirectaDrive: ${env('SUBIDA_DIRECTA_DRIVE', 'true').toLowerCase() !== 'false'},
+  subidaChunkBytes: ${Number(env('SUBIDA_CHUNK_BYTES', String(5 * 1024 * 1024)))},
+  limitesSubida: {
+    documentoPdfBytes: ${Number(env('MAX_DOCUMENTO_PDF_BYTES', String(100 * 1024 * 1024)))},
+    documentoImagenBytes: ${Number(env('MAX_DOCUMENTO_IMAGEN_BYTES', String(15 * 1024 * 1024)))},
+    documentoVideoBytes: ${Number(env('MAX_DOCUMENTO_VIDEO_BYTES', String(100 * 1024 * 1024)))},
+    contratoPdfBytes: ${Number(env('MAX_CONTRATO_PDF_BYTES', String(100 * 1024 * 1024)))},
+    voluntarioPdfBytes: ${Number(env('MAX_VOLUNTARIO_PDF_BYTES', String(100 * 1024 * 1024)))},
+    voluntarioImagenBytes: ${Number(env('MAX_VOLUNTARIO_IMAGEN_BYTES', String(15 * 1024 * 1024)))},
+    webDocumentoBytes: ${Number(env('MAX_WEB_DOCUMENTO_BYTES', String(100 * 1024 * 1024)))},
+    webImagenBytes: ${Number(env('MAX_WEB_IMAGEN_BYTES', String(10 * 1024 * 1024)))},
+    webVideoBytes: ${Number(env('MAX_WEB_VIDEO_BYTES', String(15 * 1024 * 1024)))}
+  },
+
   // Datos que aparecen en los contratos. Si no se configuran, el documento
   // solo muestra el nombre y los datos de contacto disponibles.
   asociacion: {
@@ -189,6 +206,19 @@ const backendConfig = `var CONFIG = {
   VOLUNTARIADO_COMPROMISO_PDF_URL: '${env('VOLUNTARIADO_COMPROMISO_PDF_URL', '')}',
   ROLES: { SUPERADMIN: 'superadmin', ADMIN: 'admin', USER: 'usuario', COORDINADOR: 'coordinador', VOLUNTARIO: 'voluntario', TESORERIA: 'tesoreria', CONSULTA: 'consulta' },
   MAX_UPLOAD_BYTES: ${env('MAX_UPLOAD_BYTES', String(5 * 1024 * 1024))},
+  // Subida directa resumible a Drive (los valores por defecto también viven en
+  // SubidasDrive.gs; aquí quedan explícitos para instalaciones nuevas).
+  SUBIDA_DIRECTA_DRIVE: ${env('SUBIDA_DIRECTA_DRIVE', 'true').toLowerCase() !== 'false'},
+  SUBIDA_CHUNK_BYTES: ${Number(env('SUBIDA_CHUNK_BYTES', String(5 * 1024 * 1024)))},
+  MAX_DOCUMENTO_PDF_BYTES: ${Number(env('MAX_DOCUMENTO_PDF_BYTES', String(100 * 1024 * 1024)))},
+  MAX_DOCUMENTO_IMAGEN_BYTES: ${Number(env('MAX_DOCUMENTO_IMAGEN_BYTES', String(15 * 1024 * 1024)))},
+  MAX_DOCUMENTO_VIDEO_BYTES: ${Number(env('MAX_DOCUMENTO_VIDEO_BYTES', String(100 * 1024 * 1024)))},
+  MAX_CONTRATO_PDF_BYTES: ${Number(env('MAX_CONTRATO_PDF_BYTES', String(100 * 1024 * 1024)))},
+  MAX_VOLUNTARIO_PDF_BYTES: ${Number(env('MAX_VOLUNTARIO_PDF_BYTES', String(100 * 1024 * 1024)))},
+  MAX_VOLUNTARIO_IMAGEN_BYTES: ${Number(env('MAX_VOLUNTARIO_IMAGEN_BYTES', String(15 * 1024 * 1024)))},
+  MAX_WEB_DOCUMENTO_BYTES: ${Number(env('MAX_WEB_DOCUMENTO_BYTES', String(100 * 1024 * 1024)))},
+  MAX_WEB_IMAGEN_BYTES: ${Number(env('MAX_WEB_IMAGEN_BYTES', String(10 * 1024 * 1024)))},
+  MAX_WEB_VIDEO_BYTES: ${Number(env('MAX_WEB_VIDEO_BYTES', String(15 * 1024 * 1024)))},
   BACKUP_EMAIL: '${env('BACKUP_EMAIL', 'PON_AQUI_EL_EMAIL_DESTINO@example.com')}',
   BACKUP_DRIVE_FOLDER_ID: '${env('BACKUP_DRIVE_FOLDER_ID')}',
   BACKUP_BBDD_FOLDER_ID: '${env('BACKUP_BBDD_FOLDER_ID', '')}',
