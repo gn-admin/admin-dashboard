@@ -6017,6 +6017,10 @@ const Web = {
         titulo
       );
       if (bloque.dataset && bloque.dataset.pubRol) section.dataset.pubRol = bloque.dataset.pubRol;
+      // La galería unificada (fotos y vídeos en una lista) se marca en el
+      // <details> original; la sección nueva debe conservar la marca o el
+      // editor vuelve a las tarjetas solo de fotos y oculta los vídeos.
+      if (bloque.dataset && bloque.dataset.mediaUnificado === '1') section.dataset.mediaUnificado = '1';
       const body = section.querySelector('.pub-section-body');
       while (cuerpo.firstChild) body.appendChild(cuerpo.firstChild);
       if (bloque.style.display === 'none') section.style.display = 'none';

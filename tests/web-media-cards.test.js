@@ -91,6 +91,15 @@ describe('Web: media cards sync (vídeos y documentos)', () => {
     assert.equal(Web._serializarVideos(items), 'Presentación|https://youtu.be/abc\nVimeo|https://vimeo.com/1');
   });
 
+  it('_prepararSeccionesPublicacion conserva data-media-unificado en la sección de galería', () => {
+    // Regresión: al convertir el <details> de galería en sección se perdía la
+    // marca y el editor dejaba de pintar la lista mezclada de fotos y vídeos.
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'web.js'), 'utf8');
+    assert.match(src, /bloque\.dataset\.mediaUnificado === '1'\) section\.dataset\.mediaUnificado = '1'/);
+  });
+
   it('vídeos: order opcional en texto y payload; los antiguos no lo llevan', () => {
     const items = Web._parseVideosTexto('Presentación|https://youtu.be/abc|0.5\nVimeo|https://vimeo.com/1');
     assert.equal(items[0].order, 0.5);

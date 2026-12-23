@@ -1,0 +1,9 @@
+# 2026-12-23 — Vídeos en la galería de las publicaciones (ficha animal, prensa y recuerdos)
+
+- **Qué cambia:** el formulario de publicación (animal, evento, recuerdo y prensa) marca la sección de galería con `data-media-unificado="1"` dentro de `<details>`. Al montar el modal, `_prepararSeccionesPublicacion` convierte ese `<details>` en una sección `.pub-section` y perdía esa marca. Sin la marca, el editor pintaba la galería antigua (solo fotos): no salía la tarjeta para pegar un enlace de vídeo ni el botón «O subir un vídeo propio», y los vídeos ya guardados no se veían para ordenarlos o quitarlos. La web pública sí mostraba los vídeos porque el guardado y la plantilla pública no dependen de esa marca del gestor.
+- **Arreglo:** `_prepararSeccionesPublicacion` copia `data-media-unificado` del `<details>` a la sección nueva. La galería vuelve a mostrar fotos y vídeos en una sola lista con las flechas ↑↓ y arrastrar, con la tarjeta para añadir enlace (YouTube, TikTok, Instagram) y la de subir un vídeo propio (MP4/WebM, máximo 15 MB). Se aplica escribiendo una nota para que no se repita.
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1056` → `gn-encuestas-v1057`), 9 tests de caché, `tests/web-media-cards.test.js` (prueba de regresión estática), `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`.
+- **¿Necesita tests?:** Sí; prueba de regresión que comprueba que la transformación conserva `data-media-unificado`.
+- **Comprobado:** `node --check src/js/web.js`; `npm run lint`; `node --test tests/web-media-cards.test.js` y los 9 tests de caché; `node scripts/tests-de-cambios.mjs --estricto`.
+- **No comprobado:** un formulario real en el navegador con archivo de vídeo subido a Drive (no se tocaron datos reales); la subida de vídeo propio depende del backend `subirMediaWeb` ya existente.
+- **Caché:** `CACHE_NAME` `gn-encuestas-v1056` → `gn-encuestas-v1057`.
