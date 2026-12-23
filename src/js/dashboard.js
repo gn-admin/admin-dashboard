@@ -1970,6 +1970,10 @@ const Dashboard = {
   // (aprobarEncuesta, descartar...) deben comprobarlo.
   async setEstado(id, estado, surveyId) {
     const key = (surveyId || '') + '::' + id;
+    // Anti-doble-toque: un segundo cambio mientras el primero sigue en vuelo
+    // se ignora (dos POST a Apps Script no son idempotentes).
+    const busyKey = 'estado:' + key;
+    if (!this._busyStart(busyKey)) return false;
     const anterior = this.states[key];
     this.states[key] = estado;
     this._syncCard(surveyId, id);
@@ -1994,6 +1998,7 @@ const Dashboard = {
       // El badge de la campana excluye las descartadas: se recalcula tanto si
       // el estado se guardó como si hubo que revertirlo.
       this._scheduleTopbarAlerts();
+      this._busyEnd(busyKey);
     }
   },
 
@@ -2144,13 +2149,21 @@ const Dashboard = {
       this.showSnackbar('Hay un caso abierto para esta solicitud: ciérralo antes de cambiar su estado.', 'warning');
       return;
     }
-    const tipo = surveyId === 'pre-acogida' ? 'acogida' : 'adopcion';
-    const ok = await this.setEstado(id, 'aprobada', surveyId);
-    if (!ok) { this.viewDetail(surveyId, id); return; }
-    if (!this._candidaturasDe(surveyId, id).length) this._crearCandidatura(surveyId, id, tipo);
-    if (surveyId === 'pre-acogida') await this._autoFamiliaDeEncuesta(surveyId, id);
-    this.viewDetail(surveyId, id);
-    this.showSnackbar('Solicitud aprobada. Candidatura en espera.', 'success');
+    // Anti-doble-toque: aprobar crea candidatura (y a veces familia); dos
+    // pulsaciones seguidas duplicarían trabajo en Apps Script.
+    const busyKey = 'aprobar-encuesta:' + surveyId + ':' + id;
+    if (!this._busyStart(busyKey)) return;
+    try {
+      const tipo = surveyId === 'pre-acogida' ? 'acogida' : 'adopcion';
+      const ok = await this.setEstado(id, 'aprobada', surveyId);
+      if (!ok) { this.viewDetail(surveyId, id); return; }
+      if (!this._candidaturasDe(surveyId, id).length) this._crearCandidatura(surveyId, id, tipo);
+      if (surveyId === 'pre-acogida') await this._autoFamiliaDeEncuesta(surveyId, id);
+      this.viewDetail(surveyId, id);
+      this.showSnackbar('Solicitud aprobada. Candidatura en espera.', 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   async _autoFamiliaDeEncuesta(surveyId, id, opts) {
@@ -2570,6 +2583,10 @@ const Dashboard = {
       if (!action || typeof this[action] !== 'function') return;
       e.preventDefault();
       const d = el.dataset || {};
+      // Botón pulsado: si la acción devuelve una promesa (escritura lenta en
+      // Apps Script), se deshabilita mientras sigue en vuelo. Así el segundo
+      // clic/toque no repite la acción y el usuario ve que está en marcha.
+      const boton = (el.tagName === 'BUTTON' && !el.disabled && el.dataset.busy !== '1') ? el : null;
       try {
         if (d.stopPropagation === '1') e.stopPropagation();
         if (d.closeInfo === '1') this.closeInfoModal();
@@ -2584,6 +2601,7 @@ const Dashboard = {
         } else {
           res = this[action].call(this);
         }
+        if (boton) this._marcarBotonAccion(boton, res);
         if (res && typeof res.catch === 'function') {
           res.catch((err) => {
             console.error('Acción delegada fallida:', action, err);
@@ -4878,6 +4896,8 @@ const Dashboard = {
   },
 
   async toggleRealtimeConfig() {
+    const busyKey = 'realtime-config';
+    if (!this._busyStart(busyKey)) return;
     const actual = (typeof CONFIG !== 'undefined' && CONFIG && CONFIG.realtime) ? !!CONFIG.realtime.habilitado : true;
     const nuevo = !actual;
     if (!nuevo && typeof this._confirm === 'function') {
@@ -4886,7 +4906,7 @@ const Dashboard = {
         'Desactivar tiempo real',
         'Desactivar'
       );
-      if (!ok) return;
+      if (!ok) { this._busyEnd(busyKey); return; }
     }
     try {
       const r = await API.guardarRealtimeConfig(nuevo);
@@ -4910,6 +4930,8 @@ const Dashboard = {
     } catch (e) {
       console.error('toggleRealtimeConfig:', e);
       this._snackErr(e, 'No se pudo cambiar la configuración de tiempo real');
+    } finally {
+      this._busyEnd(busyKey);
     }
   },
 
@@ -8606,9 +8628,12 @@ const Dashboard = {
   },
 
   async restaurarEncuesta(surveyId, id) {
+    const busyKey = 'restaurar-encuesta:' + surveyId + ':' + id;
+    if (!this._busyStart(busyKey)) return false;
     this.showLoading();
-    const ok = await this.setEstado(id, 'en_proceso', surveyId);
-    this.hideLoading();
+    let ok = false;
+    try { ok = await this.setEstado(id, 'en_proceso', surveyId); }
+    finally { this.hideLoading(); this._busyEnd(busyKey); }
     if (!ok) return false;
     this.showSnackbar('Solicitud restaurada: vuelve a estar en proceso', 'success');
     const el = document.getElementById('page-encuestas-descartadas');
@@ -10691,11 +10716,17 @@ const Dashboard = {
       const p = this._byId(this.adopciones, id);
       if (p && p.desenlace) { this.showSnackbar('El caso está cerrado; no se pueden eliminar notas.', 'warning'); return; }
     }
-    if (!(await this._confirm('¿Eliminar esta nota? No se puede deshacer.', 'Eliminar nota'))) return;
-    const ok = await this.borrarNota(kind, id, notaId);
-    if (!ok) return;
-    this._notasRepintar(kind, id, ctx);
-    this.showSnackbar('Nota eliminada', 'success');
+    const busyKey = 'borrar-nota:' + String(notaId || '');
+    if (!this._busyStart(busyKey)) return;
+    try {
+      if (!(await this._confirm('¿Eliminar esta nota? No se puede deshacer.', 'Eliminar nota'))) return;
+      const ok = await this.borrarNota(kind, id, notaId);
+      if (!ok) return;
+      this._notasRepintar(kind, id, ctx);
+      this.showSnackbar('Nota eliminada', 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   async saveNote(id, surveyId) {
@@ -11285,12 +11316,15 @@ const Dashboard = {
   },
 
   async convertirPadrino(id) {
+    // Anti-doble-toque: crear socio no es idempotente; dos toques crearían dos fichas.
+    const busyKey = 'convertir-padrino:' + String(id || '');
+    if (!this._busyStart(busyKey)) return;
     const p = this._byId(this.apadrinamientos, id);
-    if (!p) return;
-    if (p.padrino_id) { this.showSnackbar('Ya esta vinculado a un socio', 'warning'); return; }
+    if (!p) { this._busyEnd(busyKey); return; }
+    if (p.padrino_id) { this.showSnackbar('Ya esta vinculado a un socio', 'warning'); this._busyEnd(busyKey); return; }
     const email = (p.padrino_email || '').toLowerCase().trim();
     const ya = email ? (this.socios || []).find(s => (s.email || '').toLowerCase().trim() === email) : null;
-    if (!(await this._confirm(ya ? ('¿Vincular con el socio existente ' + ya.nombre + '?') : ('¿Crear socio ' + (p.padrino_nombre || '') + '?'), 'Convertir a socio'))) return;
+    if (!(await this._confirm(ya ? ('¿Vincular con el socio existente ' + ya.nombre + '?') : ('¿Crear socio ' + (p.padrino_nombre || '') + '?'), 'Convertir a socio'))) { this._busyEnd(busyKey); return; }
     this.showLoading();
     try {
       if (ya) {
@@ -11309,10 +11343,12 @@ const Dashboard = {
       this._regLog('padrino-convertido', 'Padrino ' + (p.padrino_nombre || '') + ' convertido a socio; apadrino a ' + (p.animal || ''), 'socio', p.padrino_id);
     } catch (err) {
       this._snackErr(err, 'No se pudo convertir: ' + this._errMsg(err));
+      this._busyEnd(busyKey);
       return;
     } finally {
       this.hideLoading();
     }
+    this._busyEnd(busyKey);
     this.viewAnimal(p.animal_id);
     this.showSnackbar('Padrino convertido a socio', 'success');
   },
@@ -16104,10 +16140,12 @@ const Dashboard = {
     if (!lista.length) {
       return this.showSnackbar('No hay animales disponibles del Ayuntamiento de Irun', 'warning');
     }
+    const busyKey = 'carteles-ayuntamiento';
+    if (!this._busyStart(busyKey)) return;
     if (!desdeEncuadre) {
       const extra = lista.length > UMBRAL_AVISO_CARTELES ? ' Son muchos: puede tardar bastante.' : '';
       const seguir = await this._confirm('Se generarán ' + lista.length + ' carteles (uno por animal disponible del Ayuntamiento de Irun).' + extra + ' Puede tardar unos minutos; si alguno falla, se sigue con el resto.', 'Crear carteles', 'Generar');
-      if (!seguir) return;
+      if (!seguir) { this._busyEnd(busyKey); return; }
     }
 
     const btn = document.querySelector('[data-action="generarCartelesAyuntamiento"], [data-action="abrirCartelesAyuntamiento"]');
@@ -16186,6 +16224,7 @@ const Dashboard = {
         setProgreso(i + 1, a.nombre);
       }
     } finally {
+      this._busyEnd(busyKey);
       if (etiqueta) etiqueta.textContent = textoOriginal;
       if (btn) btn.disabled = false;
       setProgreso(lista.length, '');
@@ -17708,9 +17747,15 @@ const Dashboard = {
   },
 
   async actualizarContratoAcogida(id) {
-    if (!this._byId(this.acogidas, id)) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
-    if (!(await this._confirm('¿Actualizar la copia guardada? Se reemplazarán los datos del contrato por los actuales.', 'Actualizar contrato'))) return;
-    await this.guardarContratoAcogida(id);
+    const busyKey = 'actualizar-contrato-acogida:' + String(id || '');
+    if (!this._busyStart(busyKey)) return;
+    try {
+      if (!this._byId(this.acogidas, id)) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
+      if (!(await this._confirm('¿Actualizar la copia guardada? Se reemplazarán los datos del contrato por los actuales.', 'Actualizar contrato'))) return;
+      await this.guardarContratoAcogida(id);
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   // Corrige el nombre o sube la foto del animal desde el contrato de acogida.
@@ -22557,23 +22602,32 @@ const Dashboard = {
   },
 
   async _setSocioEstado(id, estado, extra) {
-    const s = this._byId(this.socios, id);
-    if (!s) return;
-    const hoy = new Date().toISOString().slice(0,10);
-    const data = Object.assign({ estado, activo: estado === 'ACTIVO' }, extra || {});
-    if (estado === 'ACTIVO') data.fecha_alta = data.fecha_alta || s.fecha_alta || hoy;
-    if (estado === 'BAJA') data.fecha_baja = data.fecha_baja || hoy;
-    if (estado === 'RECHAZADO') data.fecha_baja = data.fecha_baja || s.fecha_baja || hoy;
-    try { await API.updateSocio(id, data); } catch (err) { this._snackErr(err, 'No se pudo actualizar el estado'); return; }
-    Object.assign(s, data);
-    this._scheduleTopbarAlerts();
-    this.viewSocio(id);
+    // Anti-doble-toque: un segundo cambio mientras el primero sigue en vuelo
+    // se ignora y no se pinta un éxito que no ha ocurrido.
+    const busyKey = 'socio-estado:' + String(id || '');
+    if (!this._busyStart(busyKey)) return false;
+    try {
+      const s = this._byId(this.socios, id);
+      if (!s) return false;
+      const hoy = new Date().toISOString().slice(0,10);
+      const data = Object.assign({ estado, activo: estado === 'ACTIVO' }, extra || {});
+      if (estado === 'ACTIVO') data.fecha_alta = data.fecha_alta || s.fecha_alta || hoy;
+      if (estado === 'BAJA') data.fecha_baja = data.fecha_baja || hoy;
+      if (estado === 'RECHAZADO') data.fecha_baja = data.fecha_baja || s.fecha_baja || hoy;
+      try { await API.updateSocio(id, data); } catch (err) { this._snackErr(err, 'No se pudo actualizar el estado'); return false; }
+      Object.assign(s, data);
+      this._scheduleTopbarAlerts();
+      this.viewSocio(id);
+      return true;
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
-  async aprobarSocio(id) { await this._setSocioEstado(id, 'ACTIVO'); this.showSnackbar('Socio aprobado y dado de alta', 'success'); },
-  async rechazarSocio(id) { if (!(await this._confirm('¿Rechazar esta solicitud de socio?'))) return; await this._setSocioEstado(id, 'RECHAZADO'); this.showSnackbar('Solicitud rechazada', 'success'); },
-  async bajaSocio(id) { if (!(await this._confirm('¿Dar de baja a este socio?'))) return; await this._setSocioEstado(id, 'BAJA'); this.showSnackbar('Socio dado de baja', 'success'); },
-  async reactivarSocio(id) { await this._setSocioEstado(id, 'ACTIVO'); this.showSnackbar('Socio reactivado', 'success'); },
+  async aprobarSocio(id) { if (await this._setSocioEstado(id, 'ACTIVO')) this.showSnackbar('Socio aprobado y dado de alta', 'success'); },
+  async rechazarSocio(id) { if (!(await this._confirm('¿Rechazar esta solicitud de socio?'))) return; if (await this._setSocioEstado(id, 'RECHAZADO')) this.showSnackbar('Solicitud rechazada', 'success'); },
+  async bajaSocio(id) { if (!(await this._confirm('¿Dar de baja a este socio?'))) return; if (await this._setSocioEstado(id, 'BAJA')) this.showSnackbar('Socio dado de baja', 'success'); },
+  async reactivarSocio(id) { if (await this._setSocioEstado(id, 'ACTIVO')) this.showSnackbar('Socio reactivado', 'success'); },
 
   showCarnet(id) { const s = this._byId(this.socios, id); if (s) CarnetGenerator.showCarnetModal(s); },
 
@@ -24714,18 +24768,30 @@ const Dashboard = {
   },
 
   async reabrirVoluntarioEvento(id) {
-    if (!(await this._confirm('¿Reabrir esta convocatoria? Volverá a admitir preinscripciones y conservará las notas de cierre.', 'Reabrir convocatoria', 'Reabrir'))) return;
-    try { await API.reabrirVoluntarioEvento(id, 'Reabierta desde el gestor'); }
-    catch (err) { this._snackErr(err, 'No se pudo reabrir: ' + this._errMsg(err)); return; }
-    await this._trasCambioEvento(id);
-    this.showSnackbar('Convocatoria reabierta', 'success');
+    const busyKey = 'reabrir-evento:' + String(id || '');
+    if (!this._busyStart(busyKey)) return;
+    try {
+      if (!(await this._confirm('¿Reabrir esta convocatoria? Volverá a admitir preinscripciones y conservará las notas de cierre.', 'Reabrir convocatoria', 'Reabrir'))) return;
+      try { await API.reabrirVoluntarioEvento(id, 'Reabierta desde el gestor'); }
+      catch (err) { this._snackErr(err, 'No se pudo reabrir: ' + this._errMsg(err)); return; }
+      await this._trasCambioEvento(id);
+      this.showSnackbar('Convocatoria reabierta', 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   async setVoluntarioEventoEstado(id, estado) {
-    try { await API.setVoluntarioEventoEstado(id, estado); }
-    catch (err) { this._snackErr(err, 'No se pudo cambiar el estado: ' + this._errMsg(err)); return; }
-    await this._trasCambioEvento(id);
-    this.showSnackbar(estado === 'completo' ? 'Convocatoria marcada como completa' : 'Convocatoria reabierta', 'success');
+    const busyKey = 'evento-estado:' + String(id || '');
+    if (!this._busyStart(busyKey)) return;
+    try {
+      try { await API.setVoluntarioEventoEstado(id, estado); }
+      catch (err) { this._snackErr(err, 'No se pudo cambiar el estado: ' + this._errMsg(err)); return; }
+      await this._trasCambioEvento(id);
+      this.showSnackbar(estado === 'completo' ? 'Convocatoria marcada como completa' : 'Convocatoria reabierta', 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   async setVoluntarioActividadEstado(id, evId, estado) {
@@ -25343,15 +25409,21 @@ const Dashboard = {
   },
 
   async descartarVoluntarioRespuesta(responseId) {
-    const surveyId = 'voluntariado-solicitud';
-    const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
-    const nombre = r ? (((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || r.email || 'esta solicitud') : 'esta solicitud';
-    if (!(await this._confirm('¿Descartar la solicitud de ' + nombre + '? Ya no se mostrará en el listado.', 'Descartar solicitud', 'Descartar'))) return;
-    const ok = await this.setEstado(responseId, 'descartada', surveyId);
-    if (!ok) { this.showSnackbar('No se pudo descartar la solicitud', 'error'); return; }
-    await this.renderVoluntarios(this._voluntariosEl());
-    this._scheduleTopbarAlerts();
-    this.showSnackbar('Solicitud descartada', 'success');
+    const busyKey = 'descartar-vol:' + String(responseId || '');
+    if (!this._busyStart(busyKey)) return;
+    try {
+      const surveyId = 'voluntariado-solicitud';
+      const r = (this.responses[surveyId] || []).find(x => String(x.id) === String(responseId));
+      const nombre = r ? (((r.nombre || '') + ' ' + (r.apellidos || '')).trim() || r.email || 'esta solicitud') : 'esta solicitud';
+      if (!(await this._confirm('¿Descartar la solicitud de ' + nombre + '? Ya no se mostrará en el listado.', 'Descartar solicitud', 'Descartar'))) return;
+      const ok = await this.setEstado(responseId, 'descartada', surveyId);
+      if (!ok) { this.showSnackbar('No se pudo descartar la solicitud', 'error'); return; }
+      await this.renderVoluntarios(this._voluntariosEl());
+      this._scheduleTopbarAlerts();
+      this.showSnackbar('Solicitud descartada', 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   // La ficha usa el email de la asociación cuando la persona aún no ha dado
@@ -25453,47 +25525,60 @@ const Dashboard = {
     const v = this._byId(this.voluntarios, id);
     if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
     const fase = String(tipo || this._voluntarioFaseEnlace(v) || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
-    let res;
-    try { res = await API.enlaceVoluntario(id, fase, true); }
-    catch (err) { this._snackErr(err, 'No se pudo enviar el email'); return; }
-    const d = (res && res.data) || {};
-    if (d.token_expira_en) v.token_expira_en = d.token_expira_en;
-    if (d.fase) v.fase_enlace = d.fase;
-    if (d.renovado) v.token_alta = 'activo';
-    this._voluntarioAplicarUltimoEnvio(v, d);
-    this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
-    const aviso = this._voluntarioResultadoEnvio(d, v.email || '', v);
-    const esAsociacion = this._voluntarioEmailEsAsociacion(v);
-    // El modal sale siempre: aunque el email se envíe, el gestor puede copiar el
-    // mensaje y mandarlo por WhatsApp (sobre todo si la ficha usa el email de
-    // la asociación porque la persona aún no ha dado el suyo).
-    const titulo = 'Enlace de ' + fase + (d.email_enviado ? (esAsociacion ? ' · aviso al buzón de la asociación' : ' · email enviado') : '');
-    // Si la ficha está abierta detrás del modal, se repinta para mostrar el
-    // nuevo «Último envío» sin recargar la lista.
-    const detalle = typeof document !== 'undefined' && document.getElementById('page-' + this._voluntariosPageId())
-      ? document.getElementById('page-' + this._voluntariosPageId()).querySelector('.page-detail-container.active')
-      : null;
-    if (detalle && detalle.dataset && detalle.dataset.detailKey === 'voluntario:' + id) this.viewVoluntario(id);
-    this.showInfoModal(titulo, this._enlaceVoluntarioHtml(v, d.url || '', d.token_expira_en || '', fase, d));
-    this.showSnackbar(aviso.texto, aviso.ok === false || esAsociacion ? 'warning' : 'success');
+    // Enviar email no es idempotente: un doble toque mandaría dos correos.
+    const busyKey = 'enviar-enlace-vol:' + id + ':' + fase;
+    if (!this._busyStart(busyKey)) return;
+    try {
+      let res;
+      try { res = await API.enlaceVoluntario(id, fase, true); }
+      catch (err) { this._snackErr(err, 'No se pudo enviar el email'); return; }
+      const d = (res && res.data) || {};
+      if (d.token_expira_en) v.token_expira_en = d.token_expira_en;
+      if (d.fase) v.fase_enlace = d.fase;
+      if (d.renovado) v.token_alta = 'activo';
+      this._voluntarioAplicarUltimoEnvio(v, d);
+      this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
+      const aviso = this._voluntarioResultadoEnvio(d, v.email || '', v);
+      const esAsociacion = this._voluntarioEmailEsAsociacion(v);
+      // El modal sale siempre: aunque el email se envíe, el gestor puede copiar el
+      // mensaje y mandarlo por WhatsApp (sobre todo si la ficha usa el email de
+      // la asociación porque la persona aún no ha dado el suyo).
+      const titulo = 'Enlace de ' + fase + (d.email_enviado ? (esAsociacion ? ' · aviso al buzón de la asociación' : ' · email enviado') : '');
+      // Si la ficha está abierta detrás del modal, se repinta para mostrar el
+      // nuevo «Último envío» sin recargar la lista.
+      const detalle = typeof document !== 'undefined' && document.getElementById('page-' + this._voluntariosPageId())
+        ? document.getElementById('page-' + this._voluntariosPageId()).querySelector('.page-detail-container.active')
+        : null;
+      if (detalle && detalle.dataset && detalle.dataset.detailKey === 'voluntario:' + id) this.viewVoluntario(id);
+      this.showInfoModal(titulo, this._enlaceVoluntarioHtml(v, d.url || '', d.token_expira_en || '', fase, d));
+      this.showSnackbar(aviso.texto, aviso.ok === false || esAsociacion ? 'warning' : 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   async copiarEnlaceVoluntario(id, tipo) {
     const v = this._byId(this.voluntarios, id);
     if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
     const fase = String(tipo || this._voluntarioFaseEnlace(v) || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
-    let res;
-    try { res = await API.enlaceVoluntario(id, fase, false); }
-    catch (err) { this._snackErr(err, 'No se pudo obtener el enlace'); return; }
-    const d = (res && res.data) || {};
-    if (!d.url) { this.showSnackbar('El backend no devolvió el enlace', 'warning'); return; }
-    if (d.token_expira_en) v.token_expira_en = d.token_expira_en;
-    if (d.fase) v.fase_enlace = d.fase;
-    if (d.renovado) v.token_alta = 'activo';
-    this._ultimoEnlaceVoluntario = { id, url: d.url, expira: d.token_expira_en || '', fase };
-    const copiado = await this._copiarAlPortapapeles(d.url);
-    this.showInfoModal('Enlace de ' + fase, this._enlaceVoluntarioHtml(v, d.url, d.token_expira_en || '', fase, d, { ultimoEnvio: true }));
-    this.showSnackbar(copiado ? 'Enlace de ' + fase + ' copiado' : 'No se pudo copiar automáticamente; usa el mensaje del cuadro', copiado ? 'success' : 'warning');
+    const busyKey = 'copiar-enlace-vol:' + id + ':' + fase;
+    if (!this._busyStart(busyKey)) return;
+    try {
+      let res;
+      try { res = await API.enlaceVoluntario(id, fase, false); }
+      catch (err) { this._snackErr(err, 'No se pudo obtener el enlace'); return; }
+      const d = (res && res.data) || {};
+      if (!d.url) { this.showSnackbar('El backend no devolvió el enlace', 'warning'); return; }
+      if (d.token_expira_en) v.token_expira_en = d.token_expira_en;
+      if (d.fase) v.fase_enlace = d.fase;
+      if (d.renovado) v.token_alta = 'activo';
+      this._ultimoEnlaceVoluntario = { id, url: d.url, expira: d.token_expira_en || '', fase };
+      const copiado = await this._copiarAlPortapapeles(d.url);
+      this.showInfoModal('Enlace de ' + fase, this._enlaceVoluntarioHtml(v, d.url, d.token_expira_en || '', fase, d, { ultimoEnvio: true }));
+      this.showSnackbar(copiado ? 'Enlace de ' + fase + ' copiado' : 'No se pudo copiar automáticamente; usa el mensaje del cuadro', copiado ? 'success' : 'warning');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   copiarTextoVoluntario() {
@@ -25635,33 +25720,40 @@ const Dashboard = {
     if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return false; }
     if (!this._voluntarioEsActivo(v)) { this.showSnackbar('Solo se puede enviar el carnet a un voluntario activo', 'warning'); return false; }
     if (!v.email) { this.showSnackbar('La ficha no tiene email', 'warning'); return false; }
-    await this._asegurarCarnetVoluntario(v);
-    if (typeof CarnetGenerator === 'undefined' || !CarnetGenerator.carnetDataUrl) {
-      this.showSnackbar('No se pudo generar el carnet', 'error'); return false;
-    }
-    let dataUrl;
+    // Enviar el carnet por email no es idempotente: un doble toque mandaría dos correos.
+    const busyKey = 'enviar-carnet-vol:' + String(id || '');
+    if (!this._busyStart(busyKey)) return false;
     try {
-      dataUrl = await CarnetGenerator.carnetDataUrl(v, { perfil: 'voluntario', activo: true });
-    } catch (err) { this._snackErr(err, 'No se pudo generar el carnet'); return false; }
-    let res;
-    try { res = await API.enviarCarnetVoluntario(v.id, dataUrl); }
-    catch (err) {
-      const auto = !!(opts && opts.auto);
+      await this._asegurarCarnetVoluntario(v);
+      if (typeof CarnetGenerator === 'undefined' || !CarnetGenerator.carnetDataUrl) {
+        this.showSnackbar('No se pudo generar el carnet', 'error'); return false;
+      }
+      let dataUrl;
+      try {
+        dataUrl = await CarnetGenerator.carnetDataUrl(v, { perfil: 'voluntario', activo: true });
+      } catch (err) { this._snackErr(err, 'No se pudo generar el carnet'); return false; }
+      let res;
+      try { res = await API.enviarCarnetVoluntario(v.id, dataUrl); }
+      catch (err) {
+        const auto = !!(opts && opts.auto);
+        this.showInfoModal('Carnet de ' + (v.nombre || 'voluntario/a'), this._carnetVoluntarioFallbackHtml(v));
+        this.showSnackbar(auto ? 'Alta completada. No se pudo enviar el carnet automaticamente; descargalo y envialo por email.' : 'No se pudo enviar el carnet: ' + this._errMsg(err), 'warning');
+        return false;
+      }
+      const d = (res && res.data) || {};
+      if (d.email_enviado) {
+        v.carnet_enviado_email_en = d.enviado_en || new Date().toISOString();
+        if (d.carnet_id) v.carnet_id = d.carnet_id;
+        this.showSnackbar('Carnet enviado por email a ' + (d.email_to || v.email), 'success');
+        if (!(opts && opts.repintar === false)) this.viewVoluntario(v.id);
+        return true;
+      }
       this.showInfoModal('Carnet de ' + (v.nombre || 'voluntario/a'), this._carnetVoluntarioFallbackHtml(v));
-      this.showSnackbar(auto ? 'Alta completada. No se pudo enviar el carnet automaticamente; descargalo y envialo por email.' : 'No se pudo enviar el carnet: ' + this._errMsg(err), 'warning');
+      this.showSnackbar('No se pudo enviar el email del carnet. Descargalo y envialo a mano.', 'warning');
       return false;
+    } finally {
+      this._busyEnd(busyKey);
     }
-    const d = (res && res.data) || {};
-    if (d.email_enviado) {
-      v.carnet_enviado_email_en = d.enviado_en || new Date().toISOString();
-      if (d.carnet_id) v.carnet_id = d.carnet_id;
-      this.showSnackbar('Carnet enviado por email a ' + (d.email_to || v.email), 'success');
-      if (!(opts && opts.repintar === false)) this.viewVoluntario(v.id);
-      return true;
-    }
-    this.showInfoModal('Carnet de ' + (v.nombre || 'voluntario/a'), this._carnetVoluntarioFallbackHtml(v));
-    this.showSnackbar('No se pudo enviar el email del carnet. Descargalo y envialo a mano.', 'warning');
-    return false;
   },
 
   _carnetVoluntarioFallbackHtml(v) {
@@ -26174,85 +26266,97 @@ const Dashboard = {
       this.showSnackbar('Solo se puede reabrir el compromiso de un voluntario ACTIVO', 'warning');
       return;
     }
-    const ok = await this._confirm(
-      'La ficha dejará de estar ACTIVA y volverá a «Pendiente de compromiso». Se archivará el documento actual y se generará un enlace nuevo. La persona tendrá que firmar y subir el compromiso real; después hay que validarlo otra vez. ¿Continuar?',
-      'Reabrir compromiso',
-      'Reabrir y generar enlace'
-    );
-    if (!ok) return;
-    let res;
-    try { res = await API.reabrirCompromisoVoluntario(id, 'Reabierto desde el gestor para corregir el documento de compromiso'); }
-    catch (err) { this._snackErr(err, 'No se pudo reabrir el compromiso'); return; }
-    const d = (res && res.data) || {};
-    Object.assign(v, {
-      estado: d.estado || 'PENDIENTE_COMPROMISO',
-      fase_enlace: 'compromiso',
-      token_alta: 'activo',
-      token_expira_en: d.token_expira_en || '',
-      fecha_alta: '',
-      file_id_doc_compromiso: '',
-      url_doc_compromiso_firmado: '',
-      compromiso_doc_subido_at: '',
-      compromiso_validado_at: '',
-      compromiso_validado_en: '',
-      compromiso_aceptado_at: ''
-    });
-    this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'compromiso' };
-    this.viewVoluntario(id);
-    this.showInfoModal('Compromiso reabierto · enlace nuevo', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'compromiso'));
-    this.showSnackbar(d.archivo_archivado ? 'Documento anterior archivado; enlace nuevo generado' : 'Compromiso reabierto; enlace nuevo generado', 'success');
+    const busyKey = 'reabrir-compromiso:' + String(id || '');
+    if (!this._busyStart(busyKey)) return;
+    try {
+      const ok = await this._confirm(
+        'La ficha dejará de estar ACTIVA y volverá a «Pendiente de compromiso». Se archivará el documento actual y se generará un enlace nuevo. La persona tendrá que firmar y subir el compromiso real; después hay que validarlo otra vez. ¿Continuar?',
+        'Reabrir compromiso',
+        'Reabrir y generar enlace'
+      );
+      if (!ok) return;
+      let res;
+      try { res = await API.reabrirCompromisoVoluntario(id, 'Reabierto desde el gestor para corregir el documento de compromiso'); }
+      catch (err) { this._snackErr(err, 'No se pudo reabrir el compromiso'); return; }
+      const d = (res && res.data) || {};
+      Object.assign(v, {
+        estado: d.estado || 'PENDIENTE_COMPROMISO',
+        fase_enlace: 'compromiso',
+        token_alta: 'activo',
+        token_expira_en: d.token_expira_en || '',
+        fecha_alta: '',
+        file_id_doc_compromiso: '',
+        url_doc_compromiso_firmado: '',
+        compromiso_doc_subido_at: '',
+        compromiso_validado_at: '',
+        compromiso_validado_en: '',
+        compromiso_aceptado_at: ''
+      });
+      this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'compromiso' };
+      this.viewVoluntario(id);
+      this.showInfoModal('Compromiso reabierto · enlace nuevo', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'compromiso'));
+      this.showSnackbar(d.archivo_archivado ? 'Documento anterior archivado; enlace nuevo generado' : 'Compromiso reabierto; enlace nuevo generado', 'success');
+    } finally {
+      this._busyEnd(busyKey);
+    }
   },
 
   async solicitarDocumentoVoluntario(id, tipo) {
     const fase = String(tipo || '').toLowerCase() === 'compromiso' ? 'compromiso' : 'curso';
     const v = this._byId(this.voluntarios, id);
     if (!v) { this.showSnackbar('Ficha no encontrada', 'warning'); return; }
-    const esCurso = fase === 'curso';
-    const etiqueta = esCurso ? 'curso' : 'compromiso';
-    const fileId = esCurso ? v.file_id_doc_formacion : v.file_id_doc_compromiso;
-    const estadoActual = String(v.estado || '').toUpperCase();
-    // Reabrir el curso después de validarlo reinicia también el compromiso.
-    const reiniciaCompromiso = esCurso && (estadoActual === 'PENDIENTE_COMPROMISO' || estadoActual === 'COMPROMISO_PENDIENTE_VALIDACION');
-    if (fileId || reiniciaCompromiso) {
-      const ok = await this._confirm(
-        'Se archivará el documento de ' + etiqueta + ' ya subido y se pedirá uno nuevo. La persona no podrá volver a subirlo hasta que reciba el enlace.' +
-          (reiniciaCompromiso ? ' También se archivará el compromiso y el alta volverá a empezar por el curso.' : '') +
-          ' ¿Continuar?',
-        'Pedir de nuevo el ' + etiqueta,
-        'Archivar y pedir de nuevo'
-      );
-      if (!ok) return;
-    }
-    let res;
-    try { res = await API.solicitarDocumentoVoluntario(id, fase); }
-    catch (err) { this._snackErr(err, 'No se pudo generar el enlace'); return; }
-    const d = (res && res.data) || {};
-    const reinicia = reiniciaCompromiso || !!d.reinicia_compromiso;
-    if (v) {
-      Object.assign(v, {
-        estado: d.estado || (esCurso ? 'PENDIENTE_CURSO' : 'PENDIENTE_COMPROMISO'),
-        fase_enlace: fase,
-        token_alta: 'activo',
-        token_expira_en: d.token_expira_en || ''
-      });
-      if (esCurso) {
-        Object.assign(v, {
-          url_doc_formacion_firmado: '', file_id_doc_formacion: '',
-          curso_doc_subido_at: '', curso_validado_at: '', curso_completado_en: ''
-        });
-        if (reinicia) Object.assign(v, {
-          url_doc_compromiso_firmado: '', file_id_doc_compromiso: '',
-          compromiso_doc_subido_at: '', compromiso_validado_at: '',
-          compromiso_validado_en: '', compromiso_aceptado_at: '', fecha_alta: ''
-        });
-      } else {
-        Object.assign(v, { url_doc_compromiso_firmado: '', file_id_doc_compromiso: '', compromiso_doc_subido_at: '', compromiso_validado_at: '' });
+    const busyKey = 'solicitar-doc-vol:' + id + ':' + fase;
+    if (!this._busyStart(busyKey)) return;
+    try {
+      const esCurso = fase === 'curso';
+      const etiqueta = esCurso ? 'curso' : 'compromiso';
+      const fileId = esCurso ? v.file_id_doc_formacion : v.file_id_doc_compromiso;
+      const estadoActual = String(v.estado || '').toUpperCase();
+      // Reabrir el curso después de validarlo reinicia también el compromiso.
+      const reiniciaCompromiso = esCurso && (estadoActual === 'PENDIENTE_COMPROMISO' || estadoActual === 'COMPROMISO_PENDIENTE_VALIDACION');
+      if (fileId || reiniciaCompromiso) {
+        const ok = await this._confirm(
+          'Se archivará el documento de ' + etiqueta + ' ya subido y se pedirá uno nuevo. La persona no podrá volver a subirlo hasta que reciba el enlace.' +
+            (reiniciaCompromiso ? ' También se archivará el compromiso y el alta volverá a empezar por el curso.' : '') +
+            ' ¿Continuar?',
+          'Pedir de nuevo el ' + etiqueta,
+          'Archivar y pedir de nuevo'
+        );
+        if (!ok) return;
       }
+      let res;
+      try { res = await API.solicitarDocumentoVoluntario(id, fase); }
+      catch (err) { this._snackErr(err, 'No se pudo generar el enlace'); return; }
+      const d = (res && res.data) || {};
+      const reinicia = reiniciaCompromiso || !!d.reinicia_compromiso;
+      if (v) {
+        Object.assign(v, {
+          estado: d.estado || (esCurso ? 'PENDIENTE_CURSO' : 'PENDIENTE_COMPROMISO'),
+          fase_enlace: fase,
+          token_alta: 'activo',
+          token_expira_en: d.token_expira_en || ''
+        });
+        if (esCurso) {
+          Object.assign(v, {
+            url_doc_formacion_firmado: '', file_id_doc_formacion: '',
+            curso_doc_subido_at: '', curso_validado_at: '', curso_completado_en: ''
+          });
+          if (reinicia) Object.assign(v, {
+            url_doc_compromiso_firmado: '', file_id_doc_compromiso: '',
+            compromiso_doc_subido_at: '', compromiso_validado_at: '',
+            compromiso_validado_en: '', compromiso_aceptado_at: '', fecha_alta: ''
+          });
+        } else {
+          Object.assign(v, { url_doc_compromiso_firmado: '', file_id_doc_compromiso: '', compromiso_doc_subido_at: '', compromiso_validado_at: '' });
+        }
+      }
+      this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
+      this.viewVoluntario(id);
+      this.showInfoModal('Enlace de ' + etiqueta + ' generado', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', fase));
+      this.showSnackbar(reinicia ? 'Curso y compromiso reiniciados; enlace nuevo generado' : (fileId ? 'Documento archivado; enlace nuevo generado' : 'Enlace de ' + etiqueta + ' generado'), 'success');
+    } finally {
+      this._busyEnd(busyKey);
     }
-    this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase };
-    this.viewVoluntario(id);
-    this.showInfoModal('Enlace de ' + etiqueta + ' generado', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', fase));
-    this.showSnackbar(reinicia ? 'Curso y compromiso reiniciados; enlace nuevo generado' : (fileId ? 'Documento archivado; enlace nuevo generado' : 'Enlace de ' + etiqueta + ' generado'), 'success');
   },
 
   async subirDocumentoVoluntarioManual(input, id, tipo) {
@@ -26868,6 +26972,22 @@ const Dashboard = {
   // form ya esta en curso (segundo submit por Enter) -> el llamante retorna.
   // Anti doble-tap: mientras una accion de fase sigue en vuelo (incluida la
   // espera del dialogo de confirmacion) se ignoran los toques repetidos.
+  // Bloquea el botón pulsado mientras su acción devuelve una promesa. Si la
+  // acción gestiona su propio botón (quita `aria-busy`), no se toca: el QR deja
+  // el botón deshabilitado a propósito tras registrar la asistencia.
+  _marcarBotonAccion(boton, res) {
+    if (!boton || !res || typeof res.then !== 'function') return;
+    boton.disabled = true;
+    boton.setAttribute('aria-busy', 'true');
+    const soltar = () => {
+      if (!boton.isConnected) return;
+      if (typeof boton.getAttribute === 'function' && boton.getAttribute('aria-busy') !== 'true') return;
+      boton.disabled = false;
+      if (typeof boton.removeAttribute === 'function') boton.removeAttribute('aria-busy');
+    };
+    res.then(soltar, soltar);
+  },
+
   _busyStart(key) {
     if (!this._busyOps) this._busyOps = new Set();
     if (this._busyOps.has(key)) return false;

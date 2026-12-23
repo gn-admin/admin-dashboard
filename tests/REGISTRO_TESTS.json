@@ -289,7 +289,8 @@
         "indicador-recarga.test.js",
         "mejoras-panel-rendimiento.test.js",
         "mejoras-ui-ux-diciembre.test.js",
-        "mejoras-tablas-confirm-docs.test.js"
+        "mejoras-tablas-confirm-docs.test.js",
+        "doble-toque-acciones.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -404,7 +405,8 @@
         "indicador-recarga.test.js",
         "mejoras-panel-rendimiento.test.js",
         "mejoras-ui-ux-diciembre.test.js",
-        "mejoras-tablas-confirm-docs.test.js"
+        "mejoras-tablas-confirm-docs.test.js",
+        "doble-toque-acciones.test.js"
       ]
     },
     "src/manifest.webmanifest": {

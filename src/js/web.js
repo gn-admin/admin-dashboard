@@ -1907,6 +1907,8 @@ const Web = {
   /** Botón «Regenerar web»: dispara el workflow y cuenta el resultado. */
   async regenerarWeb(el) {
     const boton = el && el.tagName ? el : null;
+    // Anti-doble-toque: no lanzar dos workflows de GitHub Actions a la vez.
+    if (this._webOcupado('deploy-web')) return;
     if (boton) { boton.disabled = true; boton.setAttribute('aria-busy', 'true'); }
     this._snack('Lanzando el despliegue de la web…');
     try {
@@ -1917,6 +1919,7 @@ const Web = {
     } catch (err) {
       this._snackErr(err, 'No se pudo lanzar el deploy: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
+      this._webLibre('deploy-web');
       if (boton) { boton.disabled = false; boton.removeAttribute('aria-busy'); }
     }
   },
@@ -3025,6 +3028,8 @@ const Web = {
       pintarEstado('Necesito un texto de contexto para generar la descripción.', 'error');
       return;
     }
+    // Anti-doble-toque: una llamada a Groq en vuelo no se repite.
+    if (this._webOcupado('desc-recuerdo-web')) return;
     if (boton) {
       boton.disabled = true;
       boton.setAttribute('aria-busy', 'true');
@@ -3064,6 +3069,7 @@ const Web = {
       pintarEstado(msg, 'error');
       this._snackErr(err, msg);
     } finally {
+      this._webLibre('desc-recuerdo-web');
       if (boton) {
         boton.disabled = false;
         boton.removeAttribute('aria-busy');
@@ -4436,6 +4442,8 @@ const Web = {
       const ok = await Dashboard._confirm('¿Borrar este archivo de Drive? No se puede deshacer.', 'Borrar archivo', 'Borrar');
       if (!ok) return;
     }
+    const clave = 'media-web:' + String(fileId);
+    if (this._webOcupado(clave)) return;
     try {
       await API.eliminarMediaWeb(fileId);
       ['-cover', '-galeria', '-videos', '-docs'].forEach(sufijo => {
@@ -4450,6 +4458,8 @@ const Web = {
       this._snack('Archivo borrado de Drive. Guarda la publicación para quitar el enlace.');
     } catch (err) {
       this._snackErr(err, 'No se pudo borrar el archivo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7372,6 +7382,8 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'grupo-retirar:' + String(grupoId || '');
+    if (this._webOcupado(clave)) return;
     try {
       const res = await API.retirarWebGrupo(grupoId);
       const aviso = this.avisoDeploy(res, 'Publicación del grupo retirada (410)');
@@ -7379,6 +7391,8 @@ const Web = {
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo retirar el grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7392,6 +7406,8 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'grupo-restaurar:' + String(grupoId || '');
+    if (this._webOcupado(clave)) return;
     try {
       const res = await API.restaurarWebGrupo(grupoId);
       const aviso = this.avisoDeploy(res, 'Publicación del grupo restaurada a borrador');
@@ -7399,6 +7415,8 @@ const Web = {
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo restaurar el grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7412,12 +7430,16 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'grupo-eliminar:' + String(grupoId || '');
+    if (this._webOcupado(clave)) return;
     try {
       await API.deleteWebGrupo(grupoId);
       this._snack('Publicación web del grupo eliminada (los animales no se han modificado)');
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo eliminar el grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7445,6 +7467,15 @@ const Web = {
     return { texto: texto + '. Regenerando la página SEO (2–3 min)', tipo: undefined };
   },
 
+  /** Anti-doble-toque para acciones del gestor web: una clave en vuelo bloquea repeticiones. */
+  _webOcupado(clave) {
+    if (!this._guardando) this._guardando = {};
+    if (this._guardando[clave]) return true;
+    this._guardando[clave] = true;
+    return false;
+  },
+  _webLibre(clave) { if (this._guardando) delete this._guardando[clave]; },
+
   async cambiarEstado(tipo, identificador, estado) {
     const esAnimal = tipo === 'animal';
     const fila = (esAnimal ? this.animales : this.eventos).find(x => String(esAnimal ? x.animal_id : x.id) === String(identificador));
@@ -7471,15 +7502,13 @@ const Web = {
    */
   async _aplicarEstado(tipo, id, estado, etiqueta) {
     const clave = tipo + ':' + String(id);
-    if (this._guardando[clave]) return;
+    if (this._webOcupado(clave)) return;
     const lista = tipo === 'animal' ? this.animales : (tipo === 'grupo' ? this.grupos : this.eventos);
     const campo = tipo === 'animal' ? 'animal_id' : (tipo === 'grupo' ? 'grupo_id' : 'id');
     const fila = (lista || []).find(x => String(x[campo]) === String(id));
-    if (!fila) return;
-    const anterior = fila.estado_publicacion || 'borrador';
-    if (anterior === estado) return;
+    const anterior = fila ? (fila.estado_publicacion || 'borrador') : '';
     const api = tipo === 'animal' ? API.setWebAnimalEstado : (tipo === 'grupo' ? API.setWebGrupoEstado : API.setWebEventoEstado);
-    this._guardando[clave] = true;
+    if (!fila || anterior === estado) { this._webLibre(clave); return; }
     fila.estado_publicacion = estado;
     this._renderPantalla();
     try {
@@ -7492,7 +7521,7 @@ const Web = {
       fila.estado_publicacion = anterior;
       this._snackErr(err, 'No se pudo cambiar el estado: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
-      delete this._guardando[clave];
+      this._webLibre(clave);
       this._renderPantalla();
     }
   },
@@ -7555,6 +7584,8 @@ const Web = {
         : await Dashboard._confirm('¿Retirar esta publicación? Dejará de estar disponible en la web y su enlace responderá como retirado (410); el slug no se podrá reutilizar.', 'Retirar', 'Retirar');
       if (!ok) return;
     }
+    const clave = 'evento-archivar:' + String(id || '');
+    if (this._webOcupado(clave)) return;
     try {
       const res = await API.deleteWebEvento(id);
       const aviso = this.avisoDeploy(res, esFinal ? 'Final feliz quitado de la galería' : 'Publicación retirada (410)');
@@ -7562,6 +7593,8 @@ const Web = {
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo archivar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7576,6 +7609,8 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'evento-restaurar:' + String(id || '');
+    if (this._webOcupado(clave)) return;
     try {
       const res = await API.restaurarWebEvento(id);
       const aviso = this.avisoDeploy(res, 'Publicación restaurada a borrador');
@@ -7583,6 +7618,8 @@ const Web = {
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo restaurar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
   async eliminarWebEvento(id, titulo) {
@@ -7595,12 +7632,16 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'evento-eliminar:' + String(id || '');
+    if (this._webOcupado(clave)) return;
     try {
       await API.eliminarWebEvento(id);
       this._snack('Publicación web eliminada');
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo eliminar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7614,12 +7655,16 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'animal-eliminar:' + String(animalId || '');
+    if (this._webOcupado(clave)) return;
     try {
       await API.deleteWebAnimal(animalId);
       this._snack('Publicación web eliminada (la ficha del animal no se ha modificado)');
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo eliminar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7633,6 +7678,8 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'animal-retirar:' + String(animalId || '');
+    if (this._webOcupado(clave)) return;
     try {
       const res = await API.retirarWebAnimal(animalId);
       const aviso = this.avisoDeploy(res, 'Publicación retirada (410)');
@@ -7640,6 +7687,8 @@ const Web = {
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo retirar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 
@@ -7653,6 +7702,8 @@ const Web = {
       );
       if (!ok) return;
     }
+    const clave = 'animal-restaurar:' + String(animalId || '');
+    if (this._webOcupado(clave)) return;
     try {
       const res = await API.restaurarWebAnimal(animalId);
       const aviso = this.avisoDeploy(res, 'Publicación restaurada a borrador');
@@ -7660,6 +7711,8 @@ const Web = {
       await this.recargar();
     } catch (err) {
       this._snackErr(err, 'No se pudo restaurar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
     }
   },
 

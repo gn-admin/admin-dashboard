@@ -1,8 +1,15 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-22. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-23. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-23 — Fluidez de acciones: sin dobles envíos (v1056)
+
+- **Qué:** revisión con ojos frescos de las acciones que escriben en el backend (GAS tarda 2–4 s y no tiene transacciones: un segundo toque duplicaba correos, socios, enlaces o llamadas). Se añaden guards anti-doble-toque a `setEstado`, `aprobarEncuesta`, `restaurarEncuesta`, `descartarVoluntarioRespuesta`, `_setSocioEstado` (y aprobar/rechazar/baja/reactivar socio, que además ya no muestran éxito si falla el backend), `reenviarEmailVoluntario`, `copiarEnlaceVoluntario`, `reabrirCompromisoVoluntario`, `solicitarDocumentoVoluntario`, `enviarCarnetVoluntario`, `reabrirVoluntarioEvento`, `setVoluntarioEventoEstado`, `convertirPadrino`, `actualizarContratoAcogida` y `notaEliminarUI`. En `web.js`, `_webOcupado`/`_webLibre` protegen `archivar`, `restaurar/eliminar/retirar` de eventos, animales y grupos, `regenerarWeb`, `borrarMediaWeb` y `generarDescripcionRecuerdoWeb`. La delegación de clic deshabilita el botón con `aria-busy` mientras su acción asíncrona sigue en vuelo (`_marcarBotonAccion`) y lo restaura al terminar, salvo que la propia acción quite `aria-busy` (el QR deja el botón deshabilitado a propósito tras registrar). Revisión posterior: guards en `toggleRealtimeConfig` y `generarCartelesAyuntamiento`, clave de `setVoluntarioEventoEstado` solo por evento y `Web._aplicarEstado` usando `_webOcupado`/`_webLibre`.
+- **Archivos:** `src/js/dashboard.js`, `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1055` → `gn-encuestas-v1056`), 9 tests de caché, `tests/doble-toque-acciones.test.js` (10 pruebas), `tests/REGISTRO_TESTS.json`, `docs/cambios/2026-12-23-fluidez-doble-toque-acciones.md`.
+- **Comprobado:** `npm run lint`; `npm test` (2707 tests, 2701 pass, 6 skip, 0 fail; además se corrigió el fallo intermitente de `plan-a-cierre` que generaba dos JWT con distinto `iat`); `npm run auditar:local` en escritorio, tablet y móvil (138 vistas, 0 avisos; log en `test-results/auditoria-local-v1056.log`); `git diff --check` limpio.
+- **No comprobado:** dispositivo iOS/Android físico; escrituras reales en producción (no se tocaron datos).
 
 ## 2026-12-22 — Editar datos sensibles en Voluntarios · Formación (v1055)
 

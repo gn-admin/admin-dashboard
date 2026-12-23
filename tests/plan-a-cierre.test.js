@@ -227,10 +227,14 @@ function montarIntegracion() {
 }
 
 const USUARIOS_FIREBASE_POR_TOKEN = {};
+const TOKEN = {};
 for (const email of Object.keys(USUARIOS_FIREBASE)) {
-  USUARIOS_FIREBASE_POR_TOKEN[jwtFalso(email)] = USUARIOS_FIREBASE[email];
+  // Un solo JWT por email: si se generara dos veces y cambiara el segundo,
+  // el mapa de usuarios y el token dejarían de coincidir (fallo intermitente).
+  const jwt = jwtFalso(email);
+  USUARIOS_FIREBASE_POR_TOKEN[jwt] = USUARIOS_FIREBASE[email];
+  TOKEN[email.split('@')[0].replace('.base', '')] = jwt;
 }
-const TOKEN = Object.fromEntries(Object.keys(USUARIOS_FIREBASE).map(e => [e.split('@')[0].replace('.base', ''), jwtFalso(e)]));
 
 function reqGet(endpoint, token, extra = {}) {
   return {
@@ -292,7 +296,7 @@ describe('Plan A · Visor de auditoría (UI)', () => {
     assert.match(app, /auditoria: 'Visor de auditoría'/);
     assert.match(app, /'herramientas', 'usuarios', 'auditoria'/);
     assert.match(sw, /'\.\/js\/dashboard-auditoria\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1055';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1056';/);
     assert.match(api, /async getAuditoria\(limit, page\)/);
   });
 

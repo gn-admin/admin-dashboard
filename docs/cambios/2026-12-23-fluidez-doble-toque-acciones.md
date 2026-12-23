@@ -1,0 +1,15 @@
+# 2026-12-23 — Fluidez de acciones: sin dobles envíos por doble clic o doble toque
+
+- **Qué cambia:** revisión con ojos frescos de las acciones que escriben en el backend. Apps Script tarda 2–4 s por escritura y no tiene transacciones: un segundo clic/toque mientras la primera petición seguía en vuelo podía duplicar correos, socios, enlaces o llamadas. Se añaden guards a las acciones que no tenían ninguno:
+  - `setEstado` (estado de solicitudes de encuestas), `aprobarEncuesta`, `restaurarEncuesta`, `descartarVoluntarioRespuesta`.
+  - Socios: `_setSocioEstado` (y `aprobarSocio`, `rechazarSocio`, `bajaSocio`, `reactivarSocio`). Además ya no muestran «éxito» si el backend falla; `_setSocioEstado` devuelve `true`/`false`.
+  - Voluntariado: `reenviarEmailVoluntario`, `copiarEnlaceVoluntario`, `reabrirCompromisoVoluntario`, `solicitarDocumentoVoluntario`, `enviarCarnetVoluntario`, `reabrirVoluntarioEvento`, `setVoluntarioEventoEstado`.
+  - Animales/apadrinamientos/acogidas/notas: `convertirPadrino`, `actualizarContratoAcogida`, `notaEliminarUI`.
+  - Gestor web (`Web._webOcupado` / `_webLibre`): `archivar`, `restaurarWebEvento`, `eliminarWebEvento`, `eliminarWebAnimal`, `retirarWebAnimal`, `restaurarWebAnimal`, `retirarGrupo`, `restaurarGrupo`, `eliminarGrupo`, `regenerarWeb`, `borrarMediaWeb`, `generarDescripcionRecuerdoWeb`.
+  - Delegación de clic: si un botón `[data-action]` lanza una acción asíncrona (devuelve promesa), `_marcarBotonAccion` lo deshabilita con `aria-busy="true"` hasta que termina. Si la acción gestiona su propio botón (quita `aria-busy`), no se toca: el QR de asistencia deja el botón deshabilitado a propósito tras registrar. Feedback inmediato y segundo toque bloqueado en toda la UI (móvil, tablet y escritorio).
+  - Revisión posterior: `toggleRealtimeConfig` y `generarCartelesAyuntamiento` también tienen guard; `setVoluntarioEventoEstado` usa una clave por evento (bloquea cualquier cambio de estado en vuelo, no solo el mismo); `Web._aplicarEstado` reutiliza `_webOcupado`/`_webLibre` en vez de tocar `_guardando` a mano.
+- **Archivos:** `src/js/dashboard.js`, `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1055` → `gn-encuestas-v1056`), 9 tests de caché, `tests/doble-toque-acciones.test.js` (10 pruebas), `tests/REGISTRO_TESTS.json`, `tests/plan-a-cierre.test.js` (JWT único por email para quitar un fallo intermitente ajeno al cambio), `docs/cambios/2026-12-23-fluidez-doble-toque-acciones.md`.
+- **¿Necesita tests?:** Sí; nuevos unitarios de concurrencia y estáticos de guards, más auditoría local UI/UX en 3 anchos.
+- **Comprobado:** `npm run lint` OK; `node --test` de `doble-toque-acciones` (9/9), `voluntarios-frontend`, `voluntarios-fase4`, `carnet-qr`, `caso-abierto-guards`, `topbar-alertas`, `acciones-cableadas`, `mejoras-panel-rendimiento` y los 9 tests de caché (382 pass, 0 fail); `npm run auditar:local` (ver log `test-results/auditoria-local-v1056.log`); `git diff --check` limpio.
+- **No comprobado:** un dispositivo físico iOS/Android; el comportamiento real de GAS/FCM/RTDB en producción (sin escrituras reales en esta revisión).
+- **Caché:** `CACHE_NAME` `gn-encuestas-v1055` → `gn-encuestas-v1056`.
