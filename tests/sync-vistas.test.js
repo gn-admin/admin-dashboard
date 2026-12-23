@@ -312,7 +312,7 @@ describe('altas de entidades críticas: control de conflicto omitido', () => {
     ['saveFamilia', true], ['saveAdopcion', true],
     ['saveGasto', false], ['saveDonacion', false], ['saveInventario', true],
     ['saveCamada', false], ['saveSeguimiento', false],
-    ['savePrueba', false], ['saveRecordatorio', true], ['saveDocumento', false],
+    ['saveRecordatorio', true], ['saveDocumento', false],
     ['savePagoApadrinamiento', false], ['saveBlacklistItem', true],
     ['saveBlacklistFromSolicitud', false], ['saveBulkBlacklist', false],
     ['saveApadrinamiento', true], ['guardarSeguimientoAcogida', false],

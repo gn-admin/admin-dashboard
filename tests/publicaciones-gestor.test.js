@@ -175,6 +175,30 @@ describe('Gestor web · lectura de formularios', () => {
     }
   });
 
+  it('_leerFormFinalFeliz incluye fotos y vídeos de la galería unificada', () => {
+    const prev = global.document;
+    const els = {
+      'we-version': { value: '' },
+      'we-titulo': { value: 'Luna' },
+      'we-origen-tipo': { value: 'manual' },
+      'we-ff-especie': { value: 'Gato' },
+      'we-cover': { value: 'https://x/luna.jpg' },
+      'we-cover-alt': { value: 'Luna' },
+      'we-galeria': { value: 'https://x/a.jpg|Luna en casa' },
+      'we-videos': { value: 'Luna en vídeo|https://youtu.be/abc|0.5' }
+    };
+    global.document = makeDoc(els);
+    try {
+      const d = Web._leerFormFinalFeliz('borrador');
+      assert.equal(d.media.gallery.length, 1);
+      assert.equal(d.media.videos.length, 1);
+      assert.equal(d.media.videos[0].url, 'https://youtu.be/abc');
+      assert.equal(d.media.videos[0].order, 0.5);
+    } finally {
+      restoreDocument(prev);
+    }
+  });
+
   it('_leerFormEvento lee la modalidad visible y la fecha del evento', () => {
     const prev = global.document;
     const els = {

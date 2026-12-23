@@ -325,13 +325,14 @@ const PdfExport = {
     const esc = (v) => this._esc(v == null ? '' : v);
     const fecha = (v) => this._fmtFecha(v);
     const dash = (v) => (v === undefined || v === null || String(v).trim() === '') ? '—' : esc(v);
-    const fases = (Array.isArray(d.fases) && d.fases.length) ? d.fases : ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Entrega', 'Prueba', 'Seguimiento'];
-    const actual = String(d.faseActual || caso.fase || '');
+    const norm = (v) => { const x = String(v || ''); return (x === 'Entrega' || x === 'Prueba') ? 'Seguimiento' : x; };
+    const fases = ((Array.isArray(d.fases) && d.fases.length) ? d.fases : ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Seguimiento']).map(norm);
+    const actual = norm(d.faseActual || caso.fase || '');
     const idxActual = Math.max(0, fases.indexOf(actual));
     const hist = Array.isArray(d.historial) ? d.historial : [];
     const fechaFase = {};
     hist.forEach(ev => {
-      if (ev && ev.fase_destino) fechaFase[ev.fase_destino] = ev.fecha || ev.created_at || '';
+      if (ev && ev.fase_destino) fechaFase[norm(ev.fase_destino)] = ev.fecha || ev.created_at || '';
     });
     const fasesHtml = fases.map((f, i) => {
       const estado = i < idxActual ? 'Completada' : (i === idxActual ? 'Fase final' : 'No alcanzada');
@@ -341,7 +342,7 @@ const PdfExport = {
     const acciones = { avance: 'Avance', retroceso: 'Retroceso', anulacion: 'Anulación', devolucion: 'Devolución', cierre: 'Cierre', nota: 'Nota', evento: 'Evento' };
     const histHtml = hist.length
       ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Fases</th><th>Nota</th><th>Usuario</th></tr></thead><tbody>${hist.map(ev => {
-          const ruta = [ev.fase_origen || ev.fase || '', ev.fase_destino || ''].filter(Boolean).join(' → ');
+          const ruta = [norm(ev.fase_origen || ev.fase || ''), norm(ev.fase_destino || '')].filter(Boolean).join(' → ');
           return `<tr><td class="nowrap">${esc(fecha(ev.fecha || ev.created_at))}</td><td>${esc(acciones[ev.accion] || ev.accion || 'Evento')}</td><td>${esc(ruta || '—')}</td><td>${esc(ev.nota || 'Sin nota')}</td><td>${esc(ev.usuario || 'No registrado')}</td></tr>`;
         }).join('')}</tbody></table>`
       : '<p class="vacio">Sin historial detallado de fases. Se muestran las fechas registradas en el caso.</p>';

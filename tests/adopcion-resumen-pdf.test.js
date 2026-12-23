@@ -28,11 +28,11 @@ const DATOS = {
     nombre: 'Ana Pérez', email: 'ana@example.com', telefono: '600111222',
     dni: '12345678Z', direccion: 'Calle Mayor 1', ciudad: 'Irún', tutor: ''
   },
-  fases: ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Entrega', 'Prueba', 'Seguimiento'],
+  fases: ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Seguimiento'],
   faseActual: 'Seguimiento',
   historial: [
     { fecha: '2026-10-01', accion: 'avance', fase_origen: 'Encuesta recibida', fase_destino: 'Revision', nota: 'Primera llamada', usuario: 'Equipo' },
-    { fecha: '2026-11-05', accion: 'avance', fase_origen: 'Entrega', fase_destino: 'Prueba', nota: 'Entrega realizada', usuario: 'Equipo' },
+    { fecha: '2026-11-05', accion: 'avance', fase_origen: 'Contrato', fase_destino: 'Seguimiento', nota: 'Entrega realizada', usuario: 'Equipo' },
     { fecha: '2026-12-10', accion: 'cierre', fase_origen: 'Seguimiento', fase_destino: 'Finalizada', nota: 'Cierre correcto', usuario: 'Equipo' }
   ],
   notasCaso: [{ autor: 'Elena', fecha: '2026-11-20', texto: 'Seguimiento telefónico correcto.' }],
@@ -61,6 +61,20 @@ describe('Resumen PDF de adopción finalizada', () => {
     assert.match(html, /Adaptación completada sin incidencias/);
   });
 
+  it('normaliza las fases antiguas Entrega y Prueba a Seguimiento', () => {
+    const html = PdfExport._buildResumenAdopcion(Object.assign({}, DATOS, {
+      fases: ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Entrega', 'Prueba', 'Seguimiento'],
+      faseActual: 'Prueba',
+      historial: [
+        { fecha: '2026-10-01', accion: 'avance', fase_origen: 'Contrato', fase_destino: 'Entrega', nota: 'Paso antiguo', usuario: 'Equipo' },
+        { fecha: '2026-11-05', accion: 'avance', fase_origen: 'Prueba', fase_destino: 'Seguimiento', nota: 'Paso antiguo 2', usuario: 'Equipo' }
+      ]
+    }), '');
+    assert.doesNotMatch(html, />Entrega</);
+    assert.doesNotMatch(html, />Prueba</);
+    assert.match(html, /Contrato → Seguimiento/);
+  });
+
   it('la ficha de una adopción finalizada ofrece Descargar Resumen', async () => {
     const d = Object.create(Dashboard);
     const p = {
@@ -80,7 +94,6 @@ describe('Resumen PDF de adopción finalizada', () => {
     d._faseProgreso = () => ({ pct: 100 });
     d._requisitoAvance = () => '';
     d._adopcionCerrada = () => true;
-    d._pruebaRegistrada = () => true;
     d._rolSoloLectura = () => false;
     d._contratoDeAdopcion = () => null;
     d._fotoSrc = () => '';

@@ -357,7 +357,7 @@ const Publico = {
     this._initGaleriaFinal();
   },
 
-  /** Visor de fotos de finales felices: portada + fotos extra de la galería. */
+  /** Visor de fotos y vídeos de finales felices: portada + galería ordenada. */
   _initGaleriaFinal() {
     if (typeof document === 'undefined' || !document.body || document.getElementById('pub-galeria-overlay')) return;
     const ov = document.createElement('div');
@@ -366,12 +366,14 @@ const Publico = {
     ov.hidden = true;
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', 'Galería de fotos');
+    ov.setAttribute('aria-label', 'Galería de fotos y vídeos');
     ov.innerHTML = '<div class="pub-galeria-dialog">' +
       '<button type="button" class="pub-galeria-cerrar" data-pub-galeria-cerrar aria-label="Cerrar galería">×</button>' +
-      '<button type="button" class="pub-galeria-nav pub-galeria-prev" data-pub-galeria-mover="-1" aria-label="Foto anterior">‹</button>' +
+      '<button type="button" class="pub-galeria-nav pub-galeria-prev" data-pub-galeria-mover="-1" aria-label="Anterior">‹</button>' +
       '<img class="pub-galeria-img" alt="">' +
-      '<button type="button" class="pub-galeria-nav pub-galeria-next" data-pub-galeria-mover="1" aria-label="Foto siguiente">›</button>' +
+      '<video class="pub-galeria-video" controls playsinline hidden></video>' +
+      '<div class="pub-galeria-embed" hidden></div>' +
+      '<button type="button" class="pub-galeria-nav pub-galeria-next" data-pub-galeria-mover="1" aria-label="Siguiente">›</button>' +
       '<p class="pub-galeria-contador" aria-live="polite"></p></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', ev => {
@@ -405,8 +407,33 @@ const Publico = {
     const ov = typeof document !== 'undefined' ? document.getElementById('pub-galeria-overlay') : null;
     if (!st || !ov) return;
     const foto = st.fotos[st.idx] || st.fotos[0];
+    const esVideo = foto.tipo === 'video';
+    const infoVideo = esVideo ? this._videoFinalInfo(foto.src) : { modo: '' };
     const img = ov.querySelector('.pub-galeria-img');
-    if (img) { img.src = foto.src; img.alt = foto.alt || ''; }
+    const video = ov.querySelector('.pub-galeria-video');
+    const embed = ov.querySelector('.pub-galeria-embed');
+    if (video) {
+      if (infoVideo.modo === 'video') { video.src = foto.src; video.hidden = false; }
+      else { try { video.pause(); } catch (e) {} video.hidden = true; video.removeAttribute('src'); }
+    }
+    if (embed) {
+      embed.innerHTML = '';
+      embed.hidden = true;
+      if (infoVideo.modo === 'embed') {
+        embed.innerHTML = _PublicoEmbed.fachada(infoVideo.embed, foto.alt);
+        embed.hidden = false;
+      } else if (infoVideo.modo === 'drive') {
+        embed.innerHTML = `<iframe class="pub-galeria-drive" src="https://drive.google.com/file/d/${encodeURIComponent(infoVideo.id)}/preview" title="${this.esc(foto.alt || 'Vídeo')}" loading="lazy" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+        embed.hidden = false;
+      } else if (infoVideo.modo === 'enlace') {
+        embed.innerHTML = `<a class="pub-galeria-enlace" href="${this.esc(foto.src)}" target="_blank" rel="noopener noreferrer">Abrir vídeo ↗</a>`;
+        embed.hidden = false;
+      }
+    }
+    if (img) {
+      img.hidden = esVideo;
+      if (!esVideo) { img.src = foto.src; img.alt = foto.alt || ''; }
+    }
     const cont = ov.querySelector('.pub-galeria-contador');
     if (cont) cont.textContent = (st.idx + 1) + ' / ' + st.fotos.length;
     const prev = ov.querySelector('.pub-galeria-prev');
@@ -425,7 +452,13 @@ const Publico = {
 
   _cerrarGaleriaFinal() {
     const ov = typeof document !== 'undefined' ? document.getElementById('pub-galeria-overlay') : null;
-    if (ov) ov.hidden = true;
+    if (ov) {
+      ov.hidden = true;
+      const video = ov.querySelector('.pub-galeria-video');
+      if (video) { try { video.pause(); } catch (e) {} video.removeAttribute('src'); }
+      const embed = ov.querySelector('.pub-galeria-embed');
+      if (embed) { embed.innerHTML = ''; embed.hidden = true; }
+    }
     this._galeriaFinal = null;
   },
 
@@ -843,16 +876,50 @@ const Publico = {
     };
   },
 
-  /** Fotos de un final feliz: portada primero y luego la galería, sin repetir. */
+  /** Cómo se muestra un vídeo de la galería: proveedor embebido, Drive,
+   *  archivo directo o enlace externo. */
+  _videoFinalInfo(url) {
+    const u = String(url || '').trim();
+    if (!u) return { modo: '' };
+    if (_PublicoEmbed) {
+      const datos = _PublicoEmbed.info(u);
+      if (datos) return { modo: 'embed', embed: datos };
+    }
+    const drive = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{10,})/i);
+    if (drive) return { modo: 'drive', id: drive[1] };
+    if (/\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(u)) return { modo: 'video' };
+    return { modo: 'enlace' };
+  },
+
+  /** Fotos y vídeos de un final feliz: portada primero y luego la galería
+   *  mezclada por `order` (los vídeos sin orden van al final), sin repetir. */
   _galeriaFinalFeliz(p) {
     const out = [];
-    const push = (src, alt) => {
+    const vistos = new Set();
+    const push = (src, alt, tipo) => {
       const u = this.urlSegura(src);
-      if (!u || out.some(x => x.src === u)) return;
-      out.push({ src: u, alt: String(alt || (p && p.title) || '') });
+      if (!u || vistos.has(u)) return;
+      vistos.add(u);
+      const item = { src: u, alt: String(alt || (p && p.title) || '') };
+      if (tipo === 'video') item.tipo = 'video';
+      out.push(item);
     };
     push((p && p.coverImage && p.coverImage.src) || (p && p.image), p && p.coverImage && p.coverImage.alt);
-    (Array.isArray(p && p.gallery) ? p.gallery : []).forEach(g => push(g && g.src, g && (g.alt || g.caption)));
+    const piezas = [];
+    (Array.isArray(p && p.gallery) ? p.gallery : []).forEach((g, i) => {
+      if (!g || !g.src) return;
+      const o = Number(g.order);
+      const tiene = g.order !== undefined && g.order !== null && g.order !== '' && isFinite(o);
+      piezas.push({ tipo: 'foto', orden: tiene ? o : i, i, src: g.src, alt: g.alt || g.caption });
+    });
+    (Array.isArray(p && p.videos) ? p.videos : []).forEach((v, i) => {
+      if (!v || !v.url) return;
+      const o = Number(v.order);
+      const tiene = v.order !== undefined && v.order !== null && v.order !== '' && isFinite(o);
+      piezas.push({ tipo: 'video', orden: tiene ? o : 1e6 + i, i, src: v.url, alt: v.title });
+    });
+    piezas.sort((a, b) => a.orden - b.orden || (a.tipo === b.tipo ? a.i - b.i : (a.tipo === 'foto' ? -1 : 1)));
+    piezas.forEach(z => push(z.src, z.alt, z.tipo));
     return out;
   },
 
@@ -860,8 +927,9 @@ const Publico = {
   _cardFinalFeliz(p) {
     const { img, alt, pos } = this._portadaTarjeta(p);
     const galeria = this._galeriaFinalFeliz(p);
+    const hayVideo = galeria.some(g => g.tipo === 'video');
     const media = img
-      ? `<button type="button" class="pub-final-media pub-final-abrir" data-pub-final-galeria="${this.esc(JSON.stringify(galeria))}" aria-label="Ver fotos de ${this.esc(p.title || 'final feliz')}">` +
+      ? `<button type="button" class="pub-final-media pub-final-abrir" data-pub-final-galeria="${this.esc(JSON.stringify(galeria))}" aria-label="Ver ${hayVideo ? 'fotos y vídeos' : 'fotos'} de ${this.esc(p.title || 'final feliz')}">` +
         `<img src="${this.esc(img)}" alt="${this.esc(alt)}" loading="lazy"${pos ? ` style="object-position:${this.esc(pos)}"` : ''}>` +
         (galeria.length > 1 ? `<span class="pub-final-mas" aria-hidden="true">+${galeria.length - 1}</span>` : '') +
         '</button>'

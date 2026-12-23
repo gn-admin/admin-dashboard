@@ -29,7 +29,6 @@ function montarFicha() {
   d._faseProgreso = () => ({ pct: 30 });
   d._requisitoAvance = () => '';
   d._adopcionCerrada = () => false;
-  d._pruebaRegistrada = () => false;
   d._rolSoloLectura = () => false;
   d._contratoDeAdopcion = () => null;
   d._fotoSrc = () => '';

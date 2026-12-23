@@ -41,6 +41,33 @@ describe('Visor público · secciones y tarjetas', () => {
     assert.deepEqual(fotos.map(f => f.src), ['https://x/luna.jpg', 'https://x/luna-2.jpg']);
   });
 
+  it('la galería de final feliz mezcla fotos y vídeos por order y marca los vídeos', () => {
+    const items = Publico._galeriaFinalFeliz({
+      title: 'Luna', coverImage: { src: 'https://x/luna.jpg' },
+      gallery: [{ src: 'https://x/a.jpg', order: 0 }, { src: 'https://x/b.jpg', order: 1 }],
+      videos: [{ title: 'Luna en casa', url: 'https://youtu.be/abc', order: 0.5 }]
+    });
+    assert.deepEqual(items.map(f => (f.tipo || 'foto') + ':' + f.src), [
+      'foto:https://x/luna.jpg', 'foto:https://x/a.jpg',
+      'video:https://youtu.be/abc', 'foto:https://x/b.jpg'
+    ]);
+    const html = Publico._cardFinalFeliz({
+      id: 'web_ff', type: 'final_feliz', title: 'Luna',
+      coverImage: { src: 'https://x/luna.jpg', alt: 'Luna' },
+      videos: [{ title: 'Luna en casa', url: 'https://youtu.be/abc' }]
+    });
+    assert.match(html, /youtu\.be\/abc/);
+    assert.match(html, /Ver fotos y vídeos de Luna/);
+    assert.match(html, /pub-final-mas/);
+  });
+
+  it('la galería de final feliz distingue proveedor, Drive, archivo directo y enlace', () => {
+    assert.equal(Publico._videoFinalInfo('https://youtu.be/dQw4w9WgXcQ').modo, 'embed');
+    assert.deepEqual(Publico._videoFinalInfo('https://drive.google.com/file/d/ABC1234567890/view'), { modo: 'drive', id: 'ABC1234567890' });
+    assert.equal(Publico._videoFinalInfo('https://ejemplo.org/luna.mp4').modo, 'video');
+    assert.equal(Publico._videoFinalInfo('https://ejemplo.org/v/1').modo, 'enlace');
+  });
+
   it('_card deriva los finales felices a la tarjeta de galería', () => {
     const html = Publico._card({ type: 'final_feliz', title: 'Milo', coverImage: { src: 'https://x/milo.jpg' } });
     assert.match(html, /class="pub-final"/);

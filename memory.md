@@ -4,6 +4,37 @@
 > Última actualización: 2026-12-23. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-23 — Flujo simplificado de adopciones (v1061)
+
+- **Qué:** 5 fases (`Encuesta recibida`, `Revision`, `Visita domiciliaria`, `Contrato`, `Seguimiento`). Se quitan Entrega y Prueba. Al avanzar desde Contrato, el modal avisa de que el contrato queda por firmado y la entrega por hecha, pide fecha de entrega y guarda el checklist de entrega completo; el animal pasa a adoptado y se cierran acogidas y apadrinamientos. El caso queda en Seguimiento opcional con clase `Adaptacion` o `Seguimiento rutinario`; los hitos 1/3/6/12 meses solo cuentan para rutinarios. «Cerrar adopción» sigue disponible en Seguimiento.
+- **Compatibilidad:** helpers `_faseNorm` y `_claseSeguimiento`; datos antiguos `Entrega`/`Prueba` se muestran/calculan como Seguimiento sin reescribirse (lista, ficha, progreso, estadísticas, embudo, avisos, cierre, PDF). Filas antiguas `tipo:'Prueba'` se muestran como Adaptación con checklist/resultado. Se eliminan formularios Prueba (`showPruebaForm`, `savePrueba`, `_pruebaFicha`); se mantiene el render legacy y `saveEntrega`/`showEntregaForm` para editar la entrega.
+- **Archivos:** `src/js/dashboard.js`, `src/js/pdf-export.js`, `src/sw.js` (`gn-encuestas-v1060` → `gn-encuestas-v1061`), 9 tests de caché, tests de dashboard/contrato-entrega/resumen-pdf/acciones-cableadas/sync-vistas, `docs/cambios/2026-12-23-adopciones-simplificadas.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`.
+- **Revisión con ojos frescos:** se quita `_pruebaRegistrada` (sin uso) y comentarios antiguos. Se corrige el avance desde Contrato para aplicar los datos al registro vigente de la lista si esta se refresca durante la llamada API; cubierto con test.
+- **Comprobado:** tests dirigidos, `node --check`, `npm run lint`, `scripts/tests-de-cambios --estricto` y flujo en navegador local (Playwright 1440) con datos `ZZ TEST`: modal Contrato → Seguimiento, fecha y checklist de entrega, animal adoptado, seguimientos Adaptación/rutinario e hitos, y caso antiguo en `Prueba` con fila `tipo:'Prueba'` mostrados como Seguimiento/Adaptación con su checklist. Datos de prueba borrados (0 restos).
+- **No comprobado:** sin commit, push ni despliegue.
+
+## 2026-12-23 — Revisión de topbar y galería con vídeos de Final feliz (v1060)
+
+- **Revisión topbar:** se quita la regla duplicada `.profile-btn` en `@media (min-width:768px)` (basta `display:none` base), el `id` sin uso de la búsqueda y el listener de foco que reabría el modal al restaurar el foco al cerrarlo. El campo abre con clic o Enter/Espacio y el modal se cierra sin reabrirse; la tecla `Ctrl K` usa 11 px. Verificado en local: clic + Escape/botón cerrar dejan el modal oculto, foco + Enter lo abre, y los tres anchos (1440/768/390) sin errores.
+- **Revisión Final feliz:** el visor cubre los tres tipos de vídeo que permite la galería unificada: enlaces de YouTube/Vimeo/TikTok/Instagram con fachada click-to-load, vídeos subidos a Drive con vista previa incrustada (`/preview`) y archivos directos MP4/WebM/MOV con `<video controls>`; si no es ninguno, muestra «Abrir vídeo ↗». Al cerrar se pausa y se limpia vídeo/iframe. La «×» de cerrar pasa a fija arriba a la derecha para no tapar «Siguiente» en diapositivas bajas. Test nuevo de `_videoFinalInfo`; comprobado en navegador local con todos los tipos y a 390 px.
+- **Archivos:** `src/index.html`, `src/css/styles.css`, `src/js/dashboard.js`, `src/js/publico.js`, `src/css/publico.css`, `src/sw.js` (`gn-encuestas-v1059` → `gn-encuestas-v1060`), 9 tests de caché, `tests/publicaciones-publico.test.js`, `docs/cambios/2026-12-23-topbar-busqueda-y-cuenta.md`, `docs/cambios/2026-12-23-videos-final-feliz.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`.
+- **Comprobado:** `node --check`, `npm run lint`, tests dirigidos y `tests-de-cambios --estricto`, y topbar en navegador local a 1440/768/390.
+- **No comprobado:** el visor con vídeos reales en navegador (enlaces/Drive/MP4); falta desplegar backend de Final feliz.
+
+## 2026-12-23 — Topbar: buscador visible, cuenta solo en móvil y frescura a la derecha (v1059)
+
+- **Qué:** en tablet y escritorio la cabecera muestra un campo de búsqueda que abre el modal de búsqueda global (en móvil sigue el botón con icono); el icono de perfil queda solo en móvil (en tablet y escritorio ya están la cuenta y la guía en los menús); «Actualizado ahora» y el botón de actualizar pasan al lado derecho, junto a las alertas.
+- **Archivos:** `src/index.html`, `src/css/styles.css`, `src/js/dashboard.js`, `src/sw.js` (`gn-encuestas-v1058` → `gn-encuestas-v1059`), 9 tests de caché, `docs/cambios/2026-12-23-topbar-busqueda-y-cuenta.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`.
+- **Comprobado:** `node --check src/js/dashboard.js`; `npm run lint`; tests de `busqueda-global`, `topbar-alertas` y los 9 de caché; `node scripts/tests-de-cambios.mjs --estricto`.
+- **No comprobado:** los tres anchos en navegador real.
+
+## 2026-12-23 — Galería unificada con vídeos en Final feliz (v1058)
+
+- **Qué:** el formulario de Final feliz usa la misma galería unificada que el resto de publicaciones: fotos y vídeos en una lista con flechas/drag, tarjeta de enlace y botón de subir vídeo propio. `_leerFormFinalFeliz` envía `media.videos` con `order`. En el visor público, la galería del final feliz mezcla fotos y vídeos por `order` y el visor reproduce el vídeo con controles. En local, `apps-script/WebPublicaciones.gs` guarda y devuelve `videos` en el final feliz (requiere desplegar versión nueva del Web App; no versionado).
+- **Archivos:** `src/js/web.js`, `src/js/publico.js`, `src/css/publico.css`, `src/sw.js` (`gn-encuestas-v1057` → `gn-encuestas-v1058`), 9 tests de caché, `tests/publicaciones-publico.test.js`, `tests/publicaciones-gestor.test.js`, `tests/fase5-plan-a.test.js`, `docs/cambios/2026-12-23-videos-final-feliz.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`; local `apps-script/WebPublicaciones.gs`.
+- **Comprobado:** `node --check src/js/web.js` y `src/js/publico.js`; `npm run lint`; tests dirigidos y los 9 de caché; `node scripts/tests-de-cambios.mjs --estricto`.
+- **No comprobado:** navegador con un final feliz real; backend desplegado (pendiente de versión nueva).
+
 ## 2026-12-23 — Vídeos en la galería de publicaciones (v1057)
 
 - **Qué:** al montar el formulario de publicación, `_prepararSeccionesPublicacion` convertía el `<details id="...-galeria-seccion" data-media-unificado="1">` en una sección `.pub-section` y perdía la marca `data-media-unificado`. Sin ella el editor pintaba solo fotos: no aparecían la tarjeta de enlace de vídeo ni el botón «O subir un vídeo propio», y los vídeos guardados no se podían ver, ordenar ni borrar. Afectaba a ficha animal, eventos, recuerdos y prensa (la web pública sí los mostraba porque no depende de esa marca). Ahora la sección nueva copia `data-media-unificado`.

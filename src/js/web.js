@@ -6639,6 +6639,7 @@ const Web = {
     const media = datos.media || {};
     const cover = media.coverImage || {};
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
+    const videos = Array.isArray(media.videos) ? media.videos : [];
     const altAuto = String(datos.titulo || '').trim();
     const origen = datos.origen_tipo === 'animal' ? 'animal' : 'manual';
     const especieFF = this._normalizarTipoAnimal(datos.especie || '');
@@ -6670,8 +6671,8 @@ const Web = {
       ${this._portadaBasicaHtml('we', cover, datos.id, 'Obligatoria. Foto cuadrada del final feliz.', '', '', { altAuto, requerida: true, preview: true })}
       <div class="web-ff-preview"><p class="web-nota">Vista previa cuadrada</p><img id="we-ff-preview" src="${this._esc(cover.src ? (this.normalizarMediaUrl(cover.src, 'portada') || cover.src) : '')}" alt="${this._esc(altAuto || 'Vista previa')}" decoding="async"${cover.src ? '' : ' hidden'}></div>
       <p class="web-nota">SEO básico: el nombre y el texto alternativo de la portada. Los finales felices no tienen página propia ni meta tags.</p>
-      ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false, 'Más fotos (galería)')}
-      <p class="web-nota">Al publicar, la ficha del animal no se modifica. Si eliges un animal adoptado, la foto se copia a la carpeta de finales felices. En la web, al pulsar la portada se abre la galería con estas fotos.</p>
+      ${this._galeriaSeccionHtml('we', gallery, datos.id, [], altAuto, false, 'Fotos y vídeos', videos)}
+      <p class="web-nota">Al publicar, la ficha del animal no se modifica. Si eliges un animal adoptado, la foto se copia a la carpeta de finales felices. En la web, al pulsar la portada se abre la galería con estas fotos y vídeos, en el mismo orden.</p>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="solicitarCerrarFormModal">Cancelar</button><button type="submit" class="btn btn-outline-green" name="accion" value="borrador">Guardar borrador</button><button type="submit" class="btn btn-primary" name="accion" value="publicado">Publicar</button></div>
     </form>`;
     if (typeof Dashboard !== 'undefined' && Dashboard.showFormModal) Dashboard.showFormModal('Final feliz' + (datos.id ? '' : ' · nuevo'), html);
@@ -6766,10 +6767,19 @@ const Web = {
     const txt = id => (v(id) ? String(v(id).value || '').trim() : '');
     const cover = this.normalizarMediaUrl(txt('we-cover'), 'portada');
     const alt = txt('we-cover-alt') || txt('we-titulo');
+    this._mediaIgnorados = 0;
+    const norm = (valor, t) => {
+      const url = this.normalizarMediaUrl(valor, t);
+      if (!url && String(valor || '').trim()) this._mediaIgnorados += 1;
+      return url;
+    };
     const gallery = this.parseGaleria(v('we-galeria') ? v('we-galeria').value : '', alt)
-      .map(g => Object.assign({}, g, { src: this.normalizarMediaUrl(g.src, 'galeria') })).filter(g => g.src);
+      .map(g => Object.assign({}, g, { src: norm(g.src, 'galeria') })).filter(g => g.src);
+    const videos = this.parseVideos(v('we-videos') ? v('we-videos').value : '')
+      .map(vid => Object.assign({}, vid, { url: norm(vid.url, 'video') })).filter(vid => vid.url);
     const media = { coverImage: { src: cover, alt } };
     if (gallery.length) media.gallery = gallery;
+    if (videos.length) media.videos = videos;
     const origenTipo = txt('we-origen-tipo') === 'animal' ? 'animal' : 'manual';
     return {
       version: txt('we-version'),

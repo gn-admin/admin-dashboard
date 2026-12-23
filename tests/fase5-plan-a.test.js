@@ -220,7 +220,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1057';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1061';/);
   });
 });
 
@@ -694,6 +694,21 @@ describe('Galería ordenada · vídeos con order', { skip: OMITIR_BACKEND }, () 
     const { ctx } = montarWeb();
     const f = ctx.webNormalizarFicha({ videos: [{ title: 'A', url: 'https://youtu.be/a', order: -0.5 }] });
     assert.equal(f.videos[0].order, -0.5);
+  });
+
+  it('el payload público de final feliz incluye sus vídeos con order', () => {
+    const { ctx } = montarWeb();
+    const p = ctx.webConstruirPublicacion({
+      tipo: 'final_feliz', titulo: 'Luna',
+      media: {
+        coverImage: { src: 'https://x/luna.jpg' },
+        gallery: [{ src: 'https://x/a.jpg', order: 0 }],
+        videos: [{ title: 'Luna en casa', url: 'https://youtu.be/a', provider: 'youtube', order: 0.5 }]
+      }
+    }, null, {});
+    assert.equal(p.type, 'final_feliz');
+    assert.equal(p.videos.length, 1);
+    assert.equal(p.videos[0].order, 0.5);
   });
 });
 

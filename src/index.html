@@ -438,11 +438,16 @@
             <button type="button" id="global-search-btn" class="btn-icon global-search-btn" title="Buscar (Ctrl+K)" aria-label="Abrir búsqueda global" aria-keyshortcuts="Control+K Meta+K" data-action="openGlobalSearch">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
             </button>
-            <span id="data-freshness" class="topbar-freshness" aria-live="polite" hidden></span>
-            <button type="button" id="refresh-btn" class="btn-icon" title="Actualizar datos" aria-label="Actualizar datos" data-action="refreshData"></button>
+            <div class="topbar-search">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input type="search" id="topbar-search-input" class="topbar-search-input" placeholder="Buscar animales, familias, adopciones…" aria-label="Buscar en el gestor (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" readonly>
+              <kbd class="topbar-search-kbd" aria-hidden="true">Ctrl K</kbd>
+            </div>
           </div>
         </div>
         <div class="topbar-right">
+          <span id="data-freshness" class="topbar-freshness" aria-live="polite" hidden></span>
+          <button type="button" id="refresh-btn" class="btn-icon" title="Actualizar datos" aria-label="Actualizar datos" data-action="refreshData"></button>
           <span id="email-pruebas-badge" class="email-pruebas-badge" role="status" hidden></span>
           <div class="notif-wrap" id="notif-wrap" hidden>
             <button type="button" id="notif-btn" class="btn-icon notif-btn" title="Alertas" aria-label="Alertas" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-panel" data-action="toggleNotifPanel">

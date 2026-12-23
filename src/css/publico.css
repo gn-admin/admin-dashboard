@@ -225,11 +225,21 @@ a:hover { color: var(--pub-primary-dark); }
 .pub-galeria-overlay[hidden] { display: none; }
 .pub-galeria-dialog { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; max-width: min(1100px, 100%); max-height: 100%; }
 .pub-galeria-img { max-width: min(86vw, 1000px); max-height: 82vh; object-fit: contain; border-radius: 14px; background: #0f172a; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+.pub-galeria-video { max-width: min(86vw, 1000px); max-height: 82vh; border-radius: 14px; background: #000; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+.pub-galeria-video[hidden], .pub-galeria-img[hidden], .pub-galeria-embed[hidden] { display: none; }
+.pub-galeria-embed { display: flex; justify-content: center; width: min(86vw, 1000px); max-height: 82vh; }
+.pub-galeria-embed .pub-embed { max-height: 82vh; }
+.pub-galeria-drive { width: 100%; aspect-ratio: 16 / 9; max-height: 82vh; border: 0; border-radius: 14px; background: #000; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+.pub-galeria-enlace {
+  align-self: center; padding: .85rem 1.2rem; border-radius: 999px;
+  background: rgba(255, 255, 255, .94); color: #111827; font-weight: 700; text-decoration: none;
+}
+.pub-galeria-enlace:hover, .pub-galeria-enlace:focus-visible { background: #fff; }
 .pub-galeria-cerrar, .pub-galeria-nav {
   display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px;
   background: rgba(255, 255, 255, .92); color: #111827; font-size: 1.5rem; line-height: 1; cursor: pointer;
 }
-.pub-galeria-cerrar { position: absolute; top: -8px; right: -8px; z-index: 2; }
+.pub-galeria-cerrar { position: fixed; top: 16px; right: 16px; z-index: 2; }
 .pub-galeria-nav[hidden] { display: none; }
 .pub-galeria-cerrar:focus-visible, .pub-galeria-nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .pub-galeria-contador {
@@ -239,7 +249,10 @@ a:hover { color: var(--pub-primary-dark); }
 @media (max-width: 640px) {
   .pub-galeria-dialog { gap: 6px; }
   .pub-galeria-cerrar, .pub-galeria-nav { width: 40px; height: 40px; }
-  .pub-galeria-img { max-width: calc(100vw - 24px); max-height: 74vh; }
+  .pub-galeria-cerrar { top: 10px; right: 10px; }
+  .pub-galeria-img, .pub-galeria-video { max-width: calc(100vw - 24px); max-height: 74vh; }
+  .pub-galeria-embed { width: calc(100vw - 24px); max-height: 74vh; }
+  .pub-galeria-embed .pub-embed, .pub-galeria-drive { max-height: 74vh; }
 }
 
 .pub-card {

@@ -1171,7 +1171,6 @@ const Dashboard = {
         guardarAvanceFase: 'adopciones', guardarRetrocesoFase: 'adopciones', guardarDevolucion: 'adopciones', guardarAnulacionCaso: 'adopciones',
         showCerrarAdopcionForm: 'adopciones', guardarCierreAdopcion: 'adopciones', showCederAyuntamientoForm: 'adopciones', guardarCesionAyuntamiento: 'adopciones',
         showNotaFaseForm: 'adopciones', guardarNotaFase: 'adopciones', showEntregaForm: 'adopciones', saveEntrega: 'adopciones',
-        showPruebaForm: 'adopciones', savePrueba: 'adopciones',
         showContratoForm: 'adopciones', saveContrato: 'adopciones', guardarContratoBorradorForm: 'adopciones', anularContrato: 'adopciones', showContratoEmailForm: 'adopciones', enviarContratoEmail: 'adopciones', enviarBorradorContratoEmail: 'adopciones',
         showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', descargarResumenAdopcion: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios', toggleSocio: 'socios', aprobarSocio: 'socios', rechazarSocio: 'socios', bajaSocio: 'socios', reactivarSocio: 'socios', deleteSocio: 'socios',
@@ -2341,6 +2340,20 @@ const Dashboard = {
   _initGlobalSearch() {
     if (this._globalSearchInit || typeof document === 'undefined') return;
     this._globalSearchInit = true;
+    // En tablet y escritorio la cabecera muestra un campo de búsqueda que
+    // abre el mismo modal que el icono de móvil y Ctrl/Cmd+K.
+    const campoTopbar = document.getElementById('topbar-search-input');
+    if (campoTopbar && typeof campoTopbar.addEventListener === 'function') {
+      const abrir = () => {
+        const modal = document.getElementById('global-search-modal');
+        if (modal && !modal.hidden) return;
+        this.openGlobalSearch();
+      };
+      campoTopbar.addEventListener('click', abrir);
+      campoTopbar.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
+      });
+    }
     document.addEventListener('keydown', (e) => {
       const k = String(e.key || '').toLowerCase();
       if ((e.ctrlKey || e.metaKey) && !e.altKey && k === 'k') {
@@ -4505,7 +4518,7 @@ const Dashboard = {
     if (puede('socios')) pedir('socios');
     if (puede('voluntarios')) pedir('voluntarios', 'blacklist');
     // `adopciones` alimenta el KPI «Adopciones este mes» (casos cerrados) y el
-    // embudo; `seguimientos` alimenta los avisos de pruebas y seguimiento
+    // embudo; `seguimientos` alimenta los avisos de seguimiento
     // post-adopción. `candidaturas` solo lo usan las páginas de adopciones, así
     // que se carga al abrirlas.
     if (puede('adopciones')) pedir('contratos', 'adopciones', 'seguimientos');
@@ -4750,8 +4763,8 @@ const Dashboard = {
         ${adopcionAvisos.length ? `<section class="dash-panel dash-panel--full">
           <header class="dash-panel-head">
             <div>
-              <h3 class="dash-panel-title">Pruebas y seguimiento</h3>
-              <p class="dash-panel-sub">Pruebas de adaptación y seguimiento post-adopción pendientes</p>
+              <h3 class="dash-panel-title">Seguimiento post-adopción</h3>
+              <p class="dash-panel-sub">Seguimientos rutinarios pendientes</p>
             </div>
             <a class="dash-panel-link" href="#adopciones">Ver adopciones ${Icons.chevronRight}</a>
           </header>
@@ -6657,7 +6670,7 @@ const Dashboard = {
       ],
       panels: [
         this._homePanel({ title: 'Cola de trabajo', sub: 'Solicitudes y vencimientos que requieren acción', body: this._accionListHtml(), wide: true }),
-        ...(avisosAdopcion.length ? [this._homePanel({ title: 'Pruebas y seguimiento', sub: 'Pruebas de adaptación y seguimiento post-adopción pendientes', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
+        ...(avisosAdopcion.length ? [this._homePanel({ title: 'Seguimiento post-adopción', sub: 'Seguimientos rutinarios pendientes', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
         this._homePanel({ title: 'Acogidas y urgencias', sub: 'Seguimiento operativo del equipo', body: this._homeAnimalList(prioridad) }),
         this._homePanel({ title: 'Actividad reciente', sub: 'Últimos movimientos del equipo', body: this._homeActividadList(5) }),
         this._homePanelRow(
@@ -6702,7 +6715,7 @@ const Dashboard = {
       alertas.push(`<a class="dash-action" href="#encuestas"><span class="dash-action-icon green">${Icons.clipboard}</span><span class="dash-action-main"><span class="dash-action-title">${pendientes} ${pendientes === 1 ? 'encuesta pendiente' : 'encuestas pendientes'}</span><span class="dash-action-sub">Solicitudes sin revisar</span></span></a>`);
     }
     if (listoAdopciones && avisosAdopcion.length) {
-      alertas.push(`<a class="dash-action" href="#adopciones"><span class="dash-action-icon blue">${Icons.checkCircle}</span><span class="dash-action-main"><span class="dash-action-title">${avisosAdopcion.length} ${avisosAdopcion.length === 1 ? 'aviso de adopción' : 'avisos de adopción'}</span><span class="dash-action-sub">Pruebas o seguimiento pendientes</span></span></a>`);
+      alertas.push(`<a class="dash-action" href="#adopciones"><span class="dash-action-icon blue">${Icons.checkCircle}</span><span class="dash-action-main"><span class="dash-action-title">${avisosAdopcion.length} ${avisosAdopcion.length === 1 ? 'aviso de adopción' : 'avisos de adopción'}</span><span class="dash-action-sub">Seguimientos pendientes</span></span></a>`);
     }
     if (listoAcogidas && acogidasActivas) {
       alertas.push(`<a class="dash-action" href="#acogidas-activas"><span class="dash-action-icon green">${Icons.home}</span><span class="dash-action-main"><span class="dash-action-title">${acogidasActivas} ${acogidasActivas === 1 ? 'acogida activa' : 'acogidas activas'}</span><span class="dash-action-sub">Animales con familia de acogida</span></span></a>`);
@@ -6729,7 +6742,7 @@ const Dashboard = {
       ],
       panels: [
         this._homePanel({ title: 'Mis alertas', sub: 'Resumen de lo que requiere revisión', body: alertasHtml, wide: true }),
-        ...(avisosAdopcion.length ? [this._homePanel({ title: 'Pruebas y seguimiento', sub: 'Adopciones con seguimiento pendiente', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
+        ...(avisosAdopcion.length ? [this._homePanel({ title: 'Seguimiento post-adopción', sub: 'Adopciones con seguimiento pendiente', body: this._adopcionAvisosHtml(avisosAdopcion) })] : []),
         this._homePanel({ title: 'Prioridad de hoy', sub: 'Urgentes y animales en acogida', body: this._homeAnimalList([...urgentes, ...enAcogida]) }),
         this._homePanelRow(
           this._homePanel({ title: 'Encuestas recientes', sub: 'Últimas solicitudes recibidas', body: this._recentListHtml() }),
@@ -7149,8 +7162,8 @@ const Dashboard = {
     }).join('');
   },
 
-  // Avisos compactos de adopciones abiertas: prueba de adaptación sin cerrar
-  // y primer hito de seguimiento pendiente. Solo se calculan con las dos
+  // Avisos compactos de adopciones abiertas: primer hito de seguimiento
+  // pendiente cuando ya no es solo adaptación. Solo se calculan con las dos
   // listas cargadas para no inventar pendientes mientras llegan los datos.
   _adopcionAvisos(max) {
     const puede = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : true);
@@ -7161,24 +7174,9 @@ const Dashboard = {
       if (!p || !p.id || this._adopcionCerrada(p)) return;
       const animal = p.animal || 'Animal';
       const adoptante = p.adoptante || 'Sin adoptante';
-      if (p.fase === 'Prueba') {
-        const registrada = this._pruebaRegistrada(p.id);
-        const vence = p.fecha_entrega ? this._sumaMeses(p.fecha_entrega, 1) : '';
-        const dias = this._diasHasta(vence);
-        const vencida = !registrada && dias !== null && dias < 0;
-        avisos.push({
-          id: p.id,
-          prioridad: registrada || vencida ? 0 : 1,
-          fecha: vence,
-          titulo: registrada ? 'Prueba registrada, pendiente de cerrar' : (vencida ? 'Prueba de adaptación vencida' : 'Prueba de adaptación pendiente'),
-          sub: animal + ' · ' + adoptante + (vencida ? ' · plazo superado desde ' + this._fmtFecha(vence) : (vence ? ' · hasta ' + this._fmtFecha(vence) : ' · sin fecha de entrega')),
-          badge: registrada ? 'Por cerrar' : (vencida ? 'Vencida' : 'En curso'),
-          badgeCls: registrada ? 'en_proceso' : (vencida ? 'descartada' : 'pendiente'),
-          icon: registrada ? Icons.checkCircle : Icons.calendar
-        });
-        return;
-      }
-      if (p.fase === 'Seguimiento') {
+      if (this._faseNorm(p.fase) === 'Seguimiento') {
+        const sigue = (this.seguimientos || []).filter(x => String(x.adopcion_id) === String(p.id));
+        if (sigue.length && sigue.every(s => this._claseSeguimiento(s) === 'Adaptacion')) return;
         const pendiente = this._seguimientoHitos(p).find(h => !h.hecho);
         if (!pendiente) return;
         const dias = this._diasHasta(pendiente.fecha);
@@ -7201,7 +7199,7 @@ const Dashboard = {
 
   _adopcionAvisosHtml(avisos) {
     const list = avisos || [];
-    if (!list.length) return `<div class="dash-action-empty">Sin pruebas ni seguimientos pendientes.</div>`;
+    if (!list.length) return `<div class="dash-action-empty">Sin seguimientos pendientes.</div>`;
     return list.map(a => `<div class="dash-action" role="button" tabindex="0" aria-label="Abrir caso: ${this._esc(a.titulo)}" data-action="openAdopcionFicha" data-arg0="${this._esc(a.id)}">
       <span class="dash-action-icon ${a.prioridad === 0 ? 'orange' : ''}">${a.icon}</span>
       <span class="dash-action-main"><span class="dash-action-title">${this._esc(a.titulo)}</span><span class="dash-action-sub">${this._esc(a.sub)}</span></span>
@@ -9083,14 +9081,14 @@ const Dashboard = {
         ['Revisa y toma notas', 'Pendiente → En proceso'],
         ['Aprueba o descarta', 'Aprobar crea la candidatura'],
         ['Asigna animal (y familia)', 'desde la ficha de la solicitud'],
-        ['Proceso por fases', 'contrato, entrega, prueba y seguimiento'],
+        ['Proceso por fases', 'contrato, entrega y seguimiento'],
         ['Cierre', 'adoptado / familia libre']
       ], '#1FC95B')}</div>
       <div class="guide-note">${Icons.info} <span>La barra de estado del detalle te deja mover la solicitud hacia delante y hacia atras en cualquier momento: <b>Pendiente</b>, <b>En proceso</b>, <b>Aprobar</b> y <b>Descartar</b>.</span></div>
       <div class="guide-note">${Icons.info} <span>Sin red no pasa nada: los cambios se encolan (insignia "N pendientes" arriba) y se envian solos al volver la conexion. El boton <b>Guardar</b> se bloquea con "Guardando..." para no duplicar.</span></div>
       <div class="guide-cols">
         <div class="guide-card"><div class="guide-card-icon" style="background:var(--info-light);color:var(--info-strong)">${Icons.home}</div><h4>Ruta de acogida</h4><p>La encuesta de <b>pre-acogida</b> aprobada crea la familia acogedora con su capacidad (<b>max. de animales configurable</b>; 1 si no se indica). Se asigna animal y familia, y el caso se sigue en <b>Acogidas activas</b>: Entrega → En casa → Finalizada. El <b>contrato de acogida</b> es opcional.</p><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial" data-arg0="acogida">Ver guia de acogida</button></div>
-        <div class="guide-card"><div class="guide-card-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.heart}</div><h4>Ruta de adopción</h4><p>La encuesta <b>pre-adopción</b> (perros/gatos) aprobada permite asignar un animal disponible y abrir el caso en <b>Adopciones</b>. El caso avanza por <b>7 fases</b> (Encuesta recibida → Revisión → Visita domiciliaria → Contrato → Entrega → Prueba → Seguimiento): el contrato exige <b>foto y nombre del animal</b>, firma y términos aceptados, y cada fase bloquea el avance hasta cumplir su requisito.</p><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial" data-arg0="adopcion">Ver guía de adopción</button></div>
+        <div class="guide-card"><div class="guide-card-icon" style="background:var(--primary-lighter);color:var(--success)">${Icons.heart}</div><h4>Ruta de adopción</h4><p>La encuesta <b>pre-adopción</b> (perros/gatos) aprobada permite asignar un animal disponible y abrir el caso en <b>Adopciones</b>. El caso avanza por <b>5 fases</b> (Encuesta recibida → Revisión → Visita domiciliaria → Contrato → Seguimiento): el contrato exige <b>foto y nombre del animal</b>, firma y términos aceptados. Al avanzar desde Contrato se da el contrato por firmado y la entrega por hecha, y el caso pasa a Seguimiento opcional.</p><button type="button" class="btn btn-sm btn-outline-green" data-action="showTutorial" data-arg0="adopcion">Ver guía de adopción</button></div>
       </div>`;
   },
 
@@ -9101,17 +9099,15 @@ const Dashboard = {
         ['Revisión', 'contacto y valoración'],
         ['Visita domiciliaria', 'entorno y convivencia'],
         ['Contrato', 'foto + firma + terminos'],
-        ['Entrega', 'fecha + checklist'],
-        ['Prueba', 'adaptacion 15-30 dias'],
-        ['Seguimiento', 'hitos 1, 3, 6 y 12 meses'],
+        ['Seguimiento', 'adaptacion o rutinario (opcional)'],
         ['Adoptado', 'animal fuera de disponibles']
       ], 'var(--success)')}</div>
       ${this._guideStep(Icons.dog, '1. La solicitud llega', 'Cada persona que completa la encuesta de pre-adopcion (perros o gatos) aparece en su listado con estado <b>Pendiente</b>. Todo se gestiona desde el detalle de la persona (pulsando sobre ella).', 'Encuestas > Perros / Gatos', true)}
       ${this._guideStep(Icons.clipboard, '2. Revisa la solicitud', 'En el detalle puedes leer sus respuestas, dejar una <b>nota</b> y pasarla a <b>En proceso</b> mientras la valoras. Usa el buscador y los filtros para ordenar la lista (pendientes, aprobadas, etc.).', 'Detalle: botones Nota y En proceso', true)}
       ${this._guideStep(Icons.checkCircle, '3. Aprueba o descarta', 'Cuando termines pulsa <b>Aprobar</b>: se crea su candidatura automaticamente y pasa a la lista de aprobados. Con <b>Descartar</b> se aparta. <br><b>Importante:</b> si la solicitud vuelve a Pendiente (o se descarta), deja de ser candidata y ya no podra asignarsele animal.', 'Detalle: botones Aprobar / Descartar', true)}
       ${this._guideStep(Icons.paw, '4. Asigna el animal', 'Reabre el detalle de la persona ya aprobada: veras el bloque <b>Asignar animal</b>. Elige un animal disponible y guarda. El estado pasa a <b>Elegida</b> y se crea el caso en Adopciones.', 'Ficha de la solicitud aprobada', true)}
-      ${this._guideStep(Icons.fileText, '5. Contrato de adopcion', 'En <b>Adopciones</b>, abre el caso y pulsa <b>Nuevo contrato</b>. El documento exige la <b>foto del animal</b> (si no tiene, se sube ahi) y permite corregir su <b>nombre</b>; despues se firma en pantalla, se marcan los <b>terminos y condiciones</b> y, si hay tutor, se anaden sus datos y <b>su firma</b>. Al guardarlo la fase no cambia: revisa el documento y avanza a Entrega cuando este todo bien.', 'Adopciones > caso > Contrato', true)}
-      ${this._guideStep(Icons.checkCircle, '6. Entrega, prueba y seguimiento', 'El caso avanza por el <b>stepper de 7 fases</b> y cada salto tiene requisito: desde <b>Contrato</b> hace falta el contrato firmado; desde <b>Entrega</b>, la fecha y el <b>checklist obligatorio</b> (los opcionales no bloquean); desde <b>Prueba</b>, registrar la adaptacion de <b>15-30 dias</b>. En <b>Seguimiento</b> se marcan los hitos de <b>1, 3, 6 y 12 meses</b>. <b>Retroceder</b> pide confirmacion y conserva los datos.', 'Adopciones > caso > fases', true)}
+      ${this._guideStep(Icons.fileText, '5. Contrato de adopcion', 'En <b>Adopciones</b>, abre el caso y pulsa <b>Nuevo contrato</b>. El documento exige la <b>foto del animal</b> (si no tiene, se sube ahi) y permite corregir su <b>nombre</b>; despues se firma en pantalla, se marcan los <b>terminos y condiciones</b> y, si hay tutor, se anaden sus datos y <b>su firma</b>. Al guardarlo la fase no cambia: revisa el documento y avanza a Seguimiento cuando este todo bien.', 'Adopciones > caso > Contrato', true)}
+      ${this._guideStep(Icons.checkCircle, '6. Entrega y seguimiento', 'El caso avanza por el <b>stepper de 5 fases</b>: desde <b>Contrato</b> hace falta el contrato firmado y, al avanzar, un modal confirma que se da el <b>contrato por firmado</b> y la <b>entrega por hecha</b> (fecha de entrega y checklist completo). El caso pasa a <b>Seguimiento</b>, que es opcional: se registran seguimientos de clase <b>Adaptación</b> o <b>Seguimiento rutinario</b> con hitos de <b>1, 3, 6 y 12 meses</b>. <b>Retroceder</b> pide confirmacion y conserva los datos.', 'Adopciones > caso > fases', true)}
       ${this._guideStep(Icons.eye, '7. Ver el cuestionario desde el caso', 'En el detalle del caso, el bloque <b>Solicitud de origen</b> tiene el boton <b>Ver cuestionario</b>: abre las respuestas tal cual se ven en Encuestas, con opcion a PDF o a saltar a su ficha.', 'Adopciones > caso', true)}
       ${this._guideStep(Icons.trash, '8. Anular un caso', 'Con <b>Eliminar</b> se borra el caso (y su contrato si lo hay) con rollback automatico: el animal vuelve a <b>Disponible</b>, la solicitud pasa de Aprobada a <b>En proceso</b> y la candidatura se libera. Puedes reasignar desde cero.', 'Adopciones > caso > Eliminar', false)}
       ${this._guideStep(Icons.plus, '9. Alta manual (sin encuesta)', 'Con <b>Nuevo</b> creas un caso a mano; usa <b>Vincular animal</b> para reservarlo (si no, queda solo texto). El detalle llega del contrato y del cuestionario si lo hay.', 'Adopciones > Nuevo', false)}
@@ -9241,8 +9237,8 @@ const Dashboard = {
       <h4 class="guide-subtitle">Estados del animal</h4>
       <div class="guide-estados">${[['Disponible','Listo para asignar a adopcion, acogida o apadrinamiento.'],['En acogida','Vive con una familia acogedora.'],['En adopcion','Reservado: asignado a un caso de adopcion.'],['Adoptado','Contrato firmado; fuera de disponibles.'],['Fallecido','Baja: conserva el historial pero no se asigna.']].map(e=>`<div class="guide-estado"><span class="estado-badge">${e[0]}</span><p>${e[1]}</p></div>`).join('')}</div>
       <h4 class="guide-subtitle">Fases de la adopcion</h4>
-      <div class="guide-estados">${[['Encuesta recibida','Solicitud recibida: revisa contacto y animal.'],['Revisión','Cuestionario, contacto y valoración.'],['Visita domiciliaria','Comprueba el entorno donde vivirá.'],['Contrato','Obligatorio: foto, firma y términos.'],['Entrega','Fecha de entrega + checklist.'],['Prueba','Adaptación de 15-30 días.'],['Seguimiento','Hitos a 1, 3, 6 y 12 meses.']].map(e=>`<div class="guide-estado"><span class="estado-badge">${e[0]}</span><p>${e[1]}</p></div>`).join('')}</div>
-      <div class="guide-note">${Icons.info} <span><b>Prueba</b> es el periodo corto de adaptacion (15-30 dias); <b>Seguimiento</b> es el acompanamiento a largo plazo. Cada fase bloquea el avance hasta cumplir su requisito.</span></div>`;
+      <div class="guide-estados">${[['Encuesta recibida','Solicitud recibida: revisa contacto y animal.'],['Revisión','Cuestionario, contacto y valoración.'],['Visita domiciliaria','Comprueba el entorno donde vivirá.'],['Contrato','Obligatorio: foto, firma y términos.'],['Seguimiento','Opcional: adaptación o rutinario (1, 3, 6 y 12 meses).']].map(e=>`<div class="guide-estado"><span class="estado-badge">${e[0]}</span><p>${e[1]}</p></div>`).join('')}</div>
+      <div class="guide-note">${Icons.info} <span>Al avanzar desde <b>Contrato</b> se da el contrato por firmado y la entrega por hecha, y el caso pasa a <b>Seguimiento</b>, que es opcional: adaptación inicial o seguimiento rutinario.</span></div>`;
   },
 
   _tutorialIndex() {
@@ -13768,7 +13764,7 @@ const Dashboard = {
     if (!this._busyStart(busyKey)) return;
     // La confirmación va antes de mostrar el overlay de guardado: si no, el
     // overlay tapa el diálogo y no se puede decidir si cerrar los casos.
-    const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && p.fase !== 'Seguimiento');
+    const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && this._faseNorm(p.fase) !== 'Seguimiento');
     const casoAcogida = (this.acogidas || []).find(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
     if (casoAdopcion || casoAcogida) {
       const ok = await this._confirm('Hay un caso de ' + (casoAdopcion ? 'adopción' : 'acogida') + ' abierto. Se cerrará como anulado con el motivo de la baja; la solicitud volverá a «En proceso» y su candidatura quedará libre para otro animal. ¿Continuar?', 'Casos abiertos', 'Cerrar caso y dar de baja');
@@ -14589,7 +14585,7 @@ const Dashboard = {
     saveAdopcion: ['adopciones'], saveSeguimiento: ['seguimientos'],
     guardarAvanceFase: ['adopciones'], guardarRetrocesoFase: ['adopciones'],
     guardarCierreAdopcion: ['adopciones', 'animales'], guardarAnulacionCaso: ['adopciones', 'animales'],
-    guardarEntrega: ['adopciones'], savePrueba: ['adopciones'],
+    guardarEntrega: ['adopciones'],
     guardarCesionAyuntamiento: ['adopciones'], guardarDevolucion: ['adopciones'],
     guardarContrato: ['contratos'], guardarContratoIdentidad: ['contratos'],
     guardarContratoPdf: ['contratos'], guardarNotaFase: ['notas', 'adopciones'],
@@ -15240,7 +15236,7 @@ const Dashboard = {
       ? `<div class="animal-context-banner"><span class="estado-badge descartada">Baja</span><span>${this._esc(a.motivo_baja || 'Salida de gestión')}${a.fecha_baja ? ' · ' + this._esc(this._fmtFecha(a.fecha_baja)) : ''}${a.nota_baja ? ' · ' + this._esc(a.nota_baja) : ''}</span></div>`
       : '';
     // Caso activo (adopcion o acogida) para dar contexto desde la ficha.
-    const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && p.fase !== 'Seguimiento');
+    const casoAdopcion = (this.adopciones || []).find(p => String(p.animal_id) === String(a.id) && !p.desenlace && this._faseNorm(p.fase) !== 'Seguimiento');
     const casoAcogida = (this.acogidas || []).find(c => this._acogidaCoincideAnimal(c, a) && !this._acogidaCerrada(c));
     const webDisponible = typeof API !== 'undefined' && typeof API.getWebAnimal === 'function'
       && (typeof this.puedeAccederPagina !== 'function' || this.puedeAccederPagina('web'));
@@ -17924,7 +17920,7 @@ const Dashboard = {
     const devueltos = historicos.filter(p => p.desenlace === 'devuelto').length;
     const fases = this._fasesAdopcion();
     const colores = ['#9aa0a6', '#3498db', '#8b5cf6', '#f39c12', '#0ea5e9', '#1FC95B', '#0A431E'];
-    const stages = fases.map((f, i) => [this._faseLabel(f), activos.filter(p => p.fase === f).length, colores[i] || '#9aa0a6']);
+    const stages = fases.map((f, i) => [this._faseLabel(f), activos.filter(p => this._faseNorm(p.fase) === f).length, colores[i] || '#9aa0a6']);
     const serie = this._seriePorFecha(all, p => p.fecha, this._encuestasDesdeFecha());
     const totalSerie = serie.reduce((n, b) => n + b.count, 0);
     const mes = this._cuentaMes(all, p => p.fecha);
@@ -17956,7 +17952,7 @@ const Dashboard = {
           <span class="dash-kpi-top"><span class="dash-kpi-icon green">${Icons.activity}</span><span class="dash-delta flat">en curso</span></span>
           <span class="dash-kpi-value">${activos.length}</span>
           <span class="dash-kpi-label">Procesos activos</span>
-          <span class="dash-kpi-foot">${activos.filter(p => p.fase === 'Prueba').length} en prueba · ${activos.filter(p => p.fase === 'Seguimiento').length} en seguimiento</span>
+          <span class="dash-kpi-foot">${activos.filter(p => this._faseNorm(p.fase) === 'Seguimiento').length} en seguimiento</span>
         </a>
         <div class="dash-kpi dash-kpi--static">
           <span class="dash-kpi-top"><span class="dash-kpi-icon blue">${Icons.trendingUp}</span><span class="dash-delta ${this._deltaInfo(mes.cur, mes.prev).cls}">${this._deltaInfo(mes.cur, mes.prev).text}</span></span>
@@ -17992,7 +17988,7 @@ const Dashboard = {
           </div>
         </section>
         <section class="dash-panel dash-panel--full">
-          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Pruebas y seguimiento</h3><p class="dash-panel-sub">Avisos de los procesos abiertos</p></div><a class="dash-panel-link" href="#adopciones-activas">Ver activos ${Icons.chevronRight}</a></header>
+          <header class="dash-panel-head"><div><h3 class="dash-panel-title">Seguimiento post-adopción</h3><p class="dash-panel-sub">Avisos de los procesos abiertos</p></div><a class="dash-panel-link" href="#adopciones-activas">Ver activos ${Icons.chevronRight}</a></header>
           <div class="dash-actions">${this._adopcionAvisosHtml(avisos)}</div>
         </section>
         <section class="dash-panel dash-panel--full">
@@ -18047,15 +18043,14 @@ const Dashboard = {
     const fases = this._fasesAdopcion();
     const pipeline = modo === 'activos' ? `<div class="card pipeline-card" style="margin-bottom:16px"><div class="card-body">
       <div class="pipeline pipeline--fases" role="list" aria-label="Procesos por fase">${fases.map(f => {
-        const count = activos.filter(p => p.fase === f).length;
+        const count = activos.filter(p => this._faseNorm(p.fase) === f).length;
         return `<div class="pipeline-step${count ? ' is-active' : ''}" role="listitem"><span class="pipeline-value">${count}</span><span class="pipeline-label">${this._esc(f)}</span></div>`;
       }).join('')}</div>
     </div></div>` : '';
     const pills = modo === 'activos'
       ? [
         this._screenPill(activos.length, activos.length === 1 ? 'activo' : 'activos', activos.length ? 'live' : ''),
-        this._screenPill(activos.filter(p => p.fase === 'Prueba').length, 'en prueba'),
-        this._screenPill(activos.filter(p => p.fase === 'Seguimiento').length, 'en seguimiento')
+        this._screenPill(activos.filter(p => this._faseNorm(p.fase) === 'Seguimiento').length, 'en seguimiento')
       ]
       : [
         this._screenPill(lista.length, lista.length === 1 ? (modo === 'historicos' ? 'histórico' : 'anulado') : (modo === 'historicos' ? 'históricos' : 'anulados')),
@@ -18339,7 +18334,7 @@ const Dashboard = {
       <div class="form-row"><div class="form-group"><label for="ad-animal">Animal *</label><input type="text" id="ad-animal" value="${this._esc(data?.animal||'')}" required placeholder="Ej: Max" data-input="onAnimalAdopcionTexto"></div><div class="form-group"><label for="ad-adoptante">Adoptante *</label><input type="text" id="ad-adoptante" value="${this._esc(data?.adoptante||'')}" required></div></div>
       <div class="form-group adopcion-animal-campo"><label for="ad-animal-buscar">Animal del sistema</label>${this._adopcionAnimalPickerHtml(data)}<div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:6px">Al elegirlo se vincula y reserva su estado; si no está en el sistema, deja el nombre escrito a mano.</div></div>
       <div class="form-row"><div class="form-group"><label for="ad-email">Email</label><input type="email" id="ad-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="ad-telefono">Teléfono</label><input type="text" id="ad-telefono" value="${this._esc(data?.telefono||'')}"></div></div>
-      <div class="form-row"><div class="form-group"><label for="ad-fecha">Fecha de inicio</label><input type="date" id="ad-fecha" value="${this._esc(data?.fecha || this._hoyInput())}"></div><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${data?.fase===f?'selected':''}>${this._esc(this._faseLabel(f))}</option>`).join('')}</select></div></div>
+      <div class="form-row"><div class="form-group"><label for="ad-fecha">Fecha de inicio</label><input type="date" id="ad-fecha" value="${this._esc(data?.fecha || this._hoyInput())}"></div><div class="form-group"><label for="ad-fase">Fase *</label><select id="ad-fase" required>${fases.map(f=>`<option value="${f}" ${this._faseNorm(data?.fase)===f?'selected':''}>${this._esc(this._faseLabel(f))}</option>`).join('')}</select></div></div>
       <div class="form-group"><label for="ad-estado">Estado</label><input type="text" id="ad-estado" value="${this._esc(data?.estado||'')}" placeholder="Descripción del estado actual"></div>
       <div class="form-group"><label for="ad-notas">Notas</label><textarea id="ad-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="cancelForm" data-arg0="adopciones-activas">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
@@ -18538,9 +18533,9 @@ const Dashboard = {
   },
 
   // Ficha del caso de adopcion. Muestra solo lo que toca en la fase actual:
-  // contrato a partir de la visita domiciliaria, entrega desde Entrega y
-  // prueba desde Prueba. El resto queda plegado en "Datos del caso" para que
-  // la pantalla no acumule bloques que aun no aplican.
+  // contrato a partir de la visita domiciliaria y entrega desde Contrato.
+  // El resto queda plegado en "Datos del caso" para que la pantalla no
+  // acumule bloques que aun no aplican.
   async viewAdopcion(id, opts) {
     const p = this._byId(this.adopciones, id);
     if (!p) { this.showSnackbar('Caso no encontrado (id ' + id + '). Recarga la lista.', 'warning'); return; }
@@ -18559,7 +18554,7 @@ const Dashboard = {
       }).catch(() => {});
     }
     const fases = this._fasesAdopcion();
-    const currentIdx = Math.max(0, fases.indexOf(p.fase));
+    const currentIdx = Math.max(0, this._faseIdx(p.fase));
     const contrato = this._contratoDeAdopcion(p.id);
     const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
     const foto = av ? this._fotoSrc(av, 'w200') : '';
@@ -18572,14 +18567,12 @@ const Dashboard = {
     const finalizada = p.desenlace === 'finalizada';
     const cerrado = this._adopcionCerrada(p);
     const heroCls = finalizada ? 'aprobada' : (devuelto || anulado ? 'descartada' : 'en_proceso');
-    const idxEntrega = this._faseIdx('Entrega');
-    const idxPrueba = this._faseIdx('Prueba');
+    const idxEntrega = this._faseIdx('Contrato');
     const faseTemprana = currentIdx <= this._faseIdx('Visita domiciliaria');
     const verContrato = !this._rolSoloLectura() && (!!contrato || currentIdx >= this._faseIdx('Visita domiciliaria'));
     const verEntrega = !!p.fecha_entrega || currentIdx >= idxEntrega;
-    const verPrueba = this._pruebaRegistrada(p.id) || currentIdx >= idxPrueba;
     const puedeDevolucion = (!cerrado || finalizada) && (currentIdx >= idxEntrega || !!p.fecha_entrega);
-    const verSeguimiento = currentIdx >= idxPrueba || (this.seguimientos || []).some(x => String(x.adopcion_id) === String(p.id) && String(x.tipo || '').toLowerCase() !== 'prueba');
+    const verSeguimiento = this._faseNorm(p.fase) === 'Seguimiento' || (this.seguimientos || []).some(x => String(x.adopcion_id) === String(p.id));
     const origenAccion = sol ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="viewCuestionarioModal" data-arg0="${sol.surveyId}" data-arg1="${sol.responseId}">${Icons.clipboard} Cuestionario de origen</button>` : '';
     const tabBase = 'adopcion-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
     const accion = (name, label, arg0, clase) =>
@@ -18708,13 +18701,12 @@ const Dashboard = {
       ? this._contratoFicha(p, contrato, { faseTemprana, cerrado })
       : `<div class="ficha-empty"><span class="ficha-empty-icon" aria-hidden="true">${Icons.fileText}</span><h3>Contrato todavía no disponible</h3><p>Se habilita cuando el caso llega a la visita domiciliaria.</p></div>`;
     const entregaHtml = verEntrega ? this._entregaFicha(p, contrato, { cerrado }) : '';
-    const pruebaHtml = verPrueba ? this._pruebaFicha(p, { cerrado }) : '';
-    // Una sola pestaña de resumen: primero el proceso (contrato, entrega y
-    // prueba) y después los datos del caso, en tarjetas.
+    // Una sola pestaña de resumen: primero el proceso (contrato y entrega) y
+    // después los datos del caso, en tarjetas.
     const resumen = `<div class="tab-panel active" id="${tabBase}-panel-resumen" role="tabpanel" aria-labelledby="${tabBase}-tab-resumen" data-tab-panel="resumen">
       <div class="adopcion-bloque">
         <h3 class="adopcion-bloque-title">Proceso</h3>
-        ${contratoHtml}${entregaHtml}${pruebaHtml}
+        ${contratoHtml}${entregaHtml}
       </div>
       <div class="adopcion-bloque">
         <h3 class="adopcion-bloque-title">Datos del caso</h3>
@@ -18964,7 +18956,7 @@ const Dashboard = {
         ${emails.length ? `<div class="detail-field"><div class="detail-question">Email del contrato</div><div class="detail-answer">${emails.map(e => this._esc(e.label)).join(' · ')}</div></div>` : ''}
         ${soloPdf ? `<div class="detail-field"><div class="detail-question">Documento</div><div class="detail-answer">Contrato firmado en papel o aportado por el Ayuntamiento. Los datos están en el PDF: este caso no genera un contrato desde la aplicación.</div></div>` : ''}
         <div class="detail-field"><div class="detail-question">${soloPdf ? 'PDF firmado' : 'PDF firmado (escaneado)'}</div><div class="detail-answer">${pdfFirmado}</div></div>
-        ${(firmado && enFaseContrato) ? `<div class="detail-field"><div class="detail-question">Siguiente paso</div><div class="detail-answer">${bloqueoAvance ? `<span class="chip-pending">${Icons.lock} ${this._esc(bloqueoAvance)}</span>` : `<b>La fase no cambia al guardar el documento.</b> Revísalo y avanza a Entrega cuando esté todo bien. <button type="button" class="btn btn-primary btn-sm" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Revisar y avanzar a Entrega</button>`}</div></div>` : ''}
+        ${(firmado && enFaseContrato) ? `<div class="detail-field"><div class="detail-question">Siguiente paso</div><div class="detail-answer">${bloqueoAvance ? `<span class="chip-pending">${Icons.lock} ${this._esc(bloqueoAvance)}</span>` : `<b>La fase no cambia al guardar el documento.</b> Revísalo y avanza a Seguimiento cuando esté todo bien. <button type="button" class="btn btn-primary btn-sm" data-action="showAvanzarFaseForm" data-arg0="${p.id}">${Icons.arrowRight} Revisar y avanzar a Seguimiento</button>`}</div></div>` : ''}
         ${accionesFirmado}`
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Contrato pendiente de firma.${adelantado ? ' Se firma en la fase Contrato (puede adelantarse si ya está todo revisado), pero es obligatorio antes de Entrega.' : ' Es obligatorio firmarlo para pasar a Entrega.'} Al guardarlo, la fase no cambia: revisa el documento y avanza a Entrega cuando esté todo bien. Si hay tutor legal, se piden <b>dos firmas</b> (adoptante y tutor).</div></div>
         ${borradorGuardado ? `<div class="detail-field"><div class="detail-question">Datos guardados</div><div class="detail-answer">Hay datos del contrato guardados sin firmar. La fase no cambia; puedes descargar el PDF o enviarlo por email para firmar.</div></div>` : ''}
@@ -19023,7 +19015,7 @@ const Dashboard = {
         <div class="detail-field"><div class="detail-question">Fecha de entrega</div><div class="detail-answer">${this._fmtFecha(fecha)}</div></div>
         ${p.entrega_recibe ? `<div class="detail-field"><div class="detail-question">Persona que recibe</div><div class="detail-answer">${this._esc(p.entrega_recibe)}</div></div>` : ''}
         <div class="detail-field"><div class="detail-question">Checklist de entrega</div><div class="detail-answer"><div class="check-chips">${chips || '<span class="chip-pending">Sin checklist</span>'}</div><div class="check-progress">${hechos}/${total} comprobaciones${faltan.length ? ` · faltan ${faltan.length}` : ' · completo'}</div></div></div>
-        ${faltan.length ? `<div class="fase-bloqueo fase-bloqueo--inline">${Icons.alertTriangle}<span>No se puede avanzar a Prueba hasta completar: ${this._esc(faltan.map(x => x.label).join(', '))}.</span></div>` : ''}
+        ${faltan.length ? `<div class="fase-bloqueo fase-bloqueo--inline">${Icons.alertTriangle}<span>Faltan comprobaciones del checklist de entrega: ${this._esc(faltan.map(x => x.label).join(', '))}.</span></div>` : ''}
         ${p.entrega_observaciones ? `<div class="detail-field"><div class="detail-question">Observaciones</div><div class="detail-answer">${this._esc(p.entrega_observaciones)}</div></div>` : ''}
         ${foto}
         ${cerrado ? '' : `<div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline-green btn-sm" data-action="showEntregaForm" data-arg0="${p.id}">${Icons.pencil} Editar entrega</button>${contrato ? '' : '<span class="chip-pending">Contrato pendiente</span>'}</div>`}`
@@ -19031,33 +19023,6 @@ const Dashboard = {
         ${cerrado ? '' : `<div style="padding:0 16px 16px">${contrato
           ? `<button type="button" class="btn btn-primary btn-sm" data-action="showEntregaForm" data-arg0="${p.id}">${Icons.checkCircle} Registrar entrega</button>`
           : `<button type="button" class="btn btn-outline-green btn-sm" data-action="showContratoForm" data-arg0="${p.id}">${Icons.lock} Firma el contrato para registrar la entrega</button>`}</div>`}`}
-    </div>`;
-  },
-
-  _pruebaFicha(p, opts) {
-    const o = opts || {};
-    const cerrado = !!o.cerrado;
-    const list = (this.seguimientos || []).filter(x => String(x.adopcion_id) === String(p.id) && String(x.tipo || '').toLowerCase() === 'prueba');
-    const ventana = p.fecha_entrega ? this._sumaMeses(p.fecha_entrega, 1) : '';
-    const rows = list.length ? list.slice().reverse().map(r => {
-      const marcas = this._checklistMarks(r.checklist);
-      const chips = this._pruebaChecklist().map(it => `<span class="${marcas[it.id] ? 'chip-ok' : 'chip-pending'}">${marcas[it.id] ? Icons.check : Icons.x} ${this._esc(it.label)}</span>`).join('');
-      const delBtn = cerrado ? '' : `<div style="margin-top:6px"><button type="button" class="btn btn-danger btn-sm" data-action="deleteSeguimiento" data-arg0="${this._esc(r.id)}">${Icons.trash} Eliminar prueba</button></div>`;
-      return `<div class="prueba-row">
-        <div class="detail-field"><div class="detail-question">${this._fmtFecha(r.fecha)} · <span class="estado-badge en_proceso">${this._esc(r.resultado || 'Sin resultado')}</span></div><div class="detail-answer"><div class="check-chips">${chips}</div>${r.nota ? `<div style="margin-top:8px">${this._esc(r.nota)}</div>` : ''}${delBtn}</div></div>
-      </div>`;
-    }).join('') : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Sin prueba registrada todavia.</div></div>`;
-    const canAdd = !cerrado && !!p.fecha_entrega;
-    const addBtn = cerrado
-      ? ''
-      : (canAdd
-        ? `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showPruebaForm" data-arg0="${p.id}">${Icons.plus} Registrar prueba</button></div>`
-        : `<div style="padding:0 16px 16px"><button type="button" class="btn btn-outline-green btn-sm" disabled aria-disabled="true" title="Registra primero la entrega">${Icons.lock} Registrar prueba</button><div class="detail-section-note" style="padding:8px 0 0">La prueba de adaptación se registra tras la entrega del animal.</div></div>`);
-    return `<div class="detail-section"><div class="detail-section-title">${Icons.activity} Prueba de adaptación <span class="section-chip">15-30 días</span></div>
-      <div class="detail-section-note">Periodo corto para comprobar que el animal se adapta. No es lo mismo que el seguimiento a largo plazo (1, 3, 6 y 12 meses), que se gestiona en la sección de seguimiento post-adopción.</div>
-      ${p.fecha_entrega ? `<div class="detail-field"><div class="detail-question">Periodo orientativo</div><div class="detail-answer">${this._fmtFecha(p.fecha_entrega)} → ${ventana ? this._fmtFecha(ventana) : '30 días'}</div></div>` : '<div class="detail-section-note">Registra primero la entrega para calcular el periodo orientativo de adaptación.</div>'}
-      ${rows}
-      ${addBtn}
     </div>`;
   },
 
@@ -19676,6 +19641,17 @@ const Dashboard = {
       </form>`);
   },
 
+  async _marcarAnimalAdoptado(p) {
+    const a = p && p.animal_id ? this._byId(this.animales, p.animal_id) : null;
+    if (a && a.estado !== 'adoptado') {
+      a.estado = 'adoptado';
+      await this._updateLocalYApi('animales', a);
+      await this._cerrarAcogidasPorAdopcion(p, a);
+    }
+    if (a) await this._cerrarApadrinamientosDeAnimal(a.id, 'animal adoptado');
+    return a;
+  },
+
   async saveEntrega(e, id) {
     e.preventDefault();
     const finGuardar = this._guardando(e.target);
@@ -19717,19 +19693,17 @@ const Dashboard = {
         this.showSnackbar('La foto de entrega no se pudo subir: ' + this._errMsg(err), 'warning');
       }
     }
+    if (p.fase === 'Entrega' || p.fase === 'Prueba') {
+      data.fase = 'Seguimiento';
+      data.estado = 'Fase: Seguimiento';
+    }
     try { await API.updateAdopcion(id, data); }
     catch (err) { this._snackErr(err, 'No se pudo guardar la entrega: ' + this._errMsg(err)); finGuardar(); return; }
     Object.assign(p, data);
     this.saveLocal();
     // El animal pasa a adoptado al registrar la entrega, no al firmar el
     // contrato: el contrato puede guardarse antes y la fase no cambia sola.
-    const a = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
-    if (a && a.estado !== 'adoptado') {
-      a.estado = 'adoptado';
-      await this._updateLocalYApi('animales', a);
-      await this._cerrarAcogidasPorAdopcion(p, a);
-    }
-    if (a) await this._cerrarApadrinamientosDeAnimal(a.id, 'animal adoptado');
+    await this._marcarAnimalAdoptado(p);
     this._regLog('adopcion', 'Entrega registrada (' + (p.animal || '') + ')', 'adopcion', id);
     const faltan = this._entregaFaltantes({ entrega_checklist: data.entrega_checklist });
     finGuardar();
@@ -19740,67 +19714,21 @@ const Dashboard = {
       : 'Entrega registrada. Checklist completo.', faltan.length ? 'warning' : 'success');
   },
 
-  async showPruebaForm(id) {
-    const p = this._byId(this.adopciones, id);
-    if (!p) { this.showSnackbar('Caso no encontrado. Recarga la lista.', 'warning'); return; }
-    if (p.desenlace) { this.showSnackbar('El caso está cerrado; no se puede registrar la prueba.', 'warning'); return; }
-    if (!p.fecha_entrega) { this.showSnackbar('Registra primero la fecha de entrega para poder añadir la prueba de adaptación.', 'warning'); return; }
-    await this._ensureListas(['seguimientos']);
-    this.showFormModal('Prueba de adaptación · ' + (p.animal || ''), `
-      <form data-submit="savePrueba" data-sarg0="${id}" data-omitir-conflicto="1">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>La <b>prueba</b> es el periodo corto de adaptación (15-30 días). El <b>seguimiento</b> se registra después, a 1, 3, 6 y 12 meses.</span></div>
-        <div class="form-row"><div class="form-group"><label for="pb-fecha">Fecha *</label><input type="date" id="pb-fecha" value="${new Date().toISOString().slice(0,10)}" required></div><div class="form-group"><label for="pb-resultado">Resultado *</label><select id="pb-resultado" required><option value="Continua la adopcion">Continúa la adopción</option><option value="Seguimiento especial">Seguimiento especial</option><option value="Devolucion recomendada">Devolución recomendada</option></select></div></div>
-        <div class="form-group"><label>Checklist de adaptación</label><div class="check-grid">${this._pruebaChecklist().map(it => `<label class="check-item"><input type="checkbox" id="pb-chk-${it.id}"><span>${this._esc(it.label)}</span></label>`).join('')}</div></div>
-        <div class="form-group"><label for="pb-nota">Observaciones</label><textarea id="pb-nota" rows="3" placeholder="Cómo está el animal, incidencias, acuerdos..."></textarea></div>
-        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar prueba</button></div>
-      </form>`);
-  },
-
-  async savePrueba(e, adopcionId) {
-    e.preventDefault();
-    const finGuardar = this._guardando(e.target);
-    if (!finGuardar) return;
-    const p = this._byId(this.adopciones, adopcionId);
-    if (!p) { this.showSnackbar('Caso no encontrado. Recarga la lista.', 'warning'); finGuardar(); return; }
-    if (p.desenlace) { this.showSnackbar('El caso está cerrado; no se puede registrar la prueba.', 'warning'); finGuardar(); return; }
-    if (!p.fecha_entrega) { this.showSnackbar('Registra primero la fecha de entrega para poder añadir la prueba de adaptación.', 'warning'); finGuardar(); return; }
-    const marcas = {};
-    this._pruebaChecklist().forEach(it => {
-      const el = document.getElementById('pb-chk-' + it.id);
-      if (el && el.checked) marcas[it.id] = true;
-    });
-    const resultado = document.getElementById('pb-resultado').value;
-    const fecha = document.getElementById('pb-fecha').value || this._hoyInput();
-    if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha de la prueba no es válida', 'warning'); finGuardar(); return; }
-    const row = {
-      id: 'seg_' + Date.now().toString(36),
-      adopcion_id: p.id,
-      adoptante: p.adoptante || '',
-      animal: p.animal || '',
-      fecha,
-      tipo: 'Prueba',
-      resultado,
-      checklist: JSON.stringify(marcas),
-      nota: (document.getElementById('pb-nota').value || '').trim() || ('Prueba de adaptación: ' + resultado)
-    };
-    if (!this.seguimientos) this.seguimientos = [];
-    this.seguimientos.push(row);
-    this.saveLocal();
-    this._apiCreateRow(() => API.createSeguimiento(row), { m: 'createSeguimiento', a: [row] });
-    this._regLog('seguimiento', 'Prueba de adaptación (' + resultado + ') en adopción de ' + (p.animal || ''), 'seguimiento', row.id);
-    finGuardar();
-    this.closeFormModal();
-    this.viewAdopcion(adopcionId);
-    this.showSnackbar('Prueba guardada', 'success');
-  },
-
   _fasesAdopcion() {
-    return ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Entrega', 'Prueba', 'Seguimiento'];
+    return ['Encuesta recibida', 'Revision', 'Visita domiciliaria', 'Contrato', 'Seguimiento'];
+  },
+
+  // Compatibilidad con datos antiguos: las extintas fases Entrega y Prueba se
+  // muestran y calculan como Seguimiento sin reescribir el valor guardado.
+  _faseNorm(fase) {
+    const f = String(fase || '');
+    return (f === 'Entrega' || f === 'Prueba') ? 'Seguimiento' : f;
   },
 
   // Etiqueta visible de una fase sin tocar el valor guardado en los datos.
   _faseLabel(fase) {
-    return fase === 'Revision' ? 'Revisión' : (fase || '');
+    const f = this._faseNorm(fase);
+    return f === 'Revision' ? 'Revisión' : f;
   },
 
   _usuarioActual() {
@@ -19849,13 +19777,13 @@ const Dashboard = {
     return row;
   },
 
-  _faseIdx(fase) { return this._fasesAdopcion().indexOf(fase); },
+  _faseIdx(fase) { return this._fasesAdopcion().indexOf(this._faseNorm(fase)); },
 
   // Progreso del caso dentro de la pipeline historica. `pct` se usa para la
   // barra visual (0% en la primera fase, 100% en Seguimiento).
   _faseProgreso(p) {
     const fases = this._fasesAdopcion();
-    const idx = Math.max(0, fases.indexOf(p && p.fase));
+    const idx = Math.max(0, this._faseIdx(p && p.fase));
     return { idx, total: fases.length, pct: fases.length > 1 ? Math.round((idx / (fases.length - 1)) * 100) : 0 };
   },
 
@@ -19871,38 +19799,30 @@ const Dashboard = {
     }).join('')}</ol>`;
   },
 
-  // Texto y enfoque de cada fase. `Prueba` es el periodo corto de adaptacion
-  // (15-30 dias) y `Seguimiento` el acompanamiento a largo plazo (1, 3, 6 y 12
-  // meses). Se mantienen los nombres historicos para no romper los datos.
+  // Texto y enfoque de cada fase. `Seguimiento` agrupa la adaptación inicial
+  // y el seguimiento rutinario (hitos 1, 3, 6 y 12 meses) y es opcional.
   _faseInfo(fase) {
+    const f = this._faseNorm(fase);
     const map = {
       'Encuesta recibida': { desc: 'Solicitud recibida desde el formulario. Revisa los datos de contacto y el animal solicitado.', tono: 'info' },
       'Revision': { desc: 'Revisa el cuestionario, contacta con el adoptante y valora la idoneidad antes de la visita.', tono: 'info' },
       'Visita domiciliaria': { desc: 'Comprueba el entorno donde vivirá el animal. Anota fecha y observaciones en las notas del caso.', tono: 'info' },
-      'Contrato': { desc: 'Firma o sube el contrato de adopción. Al guardarlo, la fase no cambia: revisa el documento y avanza a Entrega cuando esté todo bien.', tono: 'warning' },
-      'Entrega': { desc: 'Entrega física del animal. Registra la fecha, completa el checklist (los opcionales no bloquean) y adjunta una foto si quieres.', tono: 'warning' },
-      'Prueba': { desc: 'Periodo de adaptación (15-30 días). Comprueba alimentación, descanso, convivencia y salud. Registra la prueba antes de pasar a Seguimiento.', tono: 'info' },
-      'Seguimiento': { desc: 'Seguimiento post-adopción a largo plazo (1, 3, 6 y 12 meses). Registra llamadas, visitas o emails en cada hito.', tono: 'success' }
+      'Contrato': { desc: 'Firma o sube el contrato de adopción. Al avanzar desde Contrato se da el contrato por firmado y la entrega por hecha, y el caso pasa a Seguimiento.', tono: 'warning' },
+      'Seguimiento': { desc: 'Seguimiento post-adopción opcional: adaptación inicial y seguimiento rutinario (1, 3, 6 y 12 meses). Registra llamadas, visitas o emails.', tono: 'success' }
     };
-    return Object.assign({ fase, label: this._faseLabel(fase) }, map[fase] || { desc: '', tono: 'info' });
+    return Object.assign({ fase: f, label: this._faseLabel(f) }, map[f] || { desc: '', tono: 'info' });
   },
 
   // Requisito que hay que cumplir ANTES de avanzar desde la fase actual.
   // Devuelve null cuando se puede avanzar. Puro para poder testearlo.
   _requisitoAvance(p, contrato, seguimientos) {
-    const fase = p && p.fase;
+    const fase = this._faseNorm(p && p.fase);
     if (fase === 'Contrato') {
-      if (!contrato) return 'Firma o sube el contrato de adopción antes de pasar a la fase Entrega.';
+      if (!contrato) return 'Firma o sube el contrato de adopción antes de pasar a Seguimiento.';
       const falta = this._contratoFirmaPendiente(contrato);
       if (falta === 'adoptante') return 'Falta la firma del adoptante en el contrato.';
       if (falta === 'tutor') return 'Falta la firma del tutor en el contrato.';
     }
-    if (fase === 'Entrega') {
-      if (!(p && p.fecha_entrega)) return 'Registra la fecha de entrega antes de pasar a la fase Prueba.';
-      const faltan = this._entregaFaltantes(p);
-      if (faltan.length) return 'Completa el checklist de entrega antes de pasar a Prueba (faltan: ' + faltan.map(x => x.label).join(', ') + ').';
-    }
-    if (fase === 'Prueba' && !this._pruebaRegistrada(p && p.id, seguimientos)) return 'Registra la prueba de adaptación (15-30 días) antes de pasar a Seguimiento.';
     return null;
   },
 
@@ -19913,10 +19833,17 @@ const Dashboard = {
     return this._entregaChecklist().filter(it => !it.opcional && !marcas[it.id]);
   },
 
-  _pruebaRegistrada(adopcionId, seguimientos) {
-    return (seguimientos || this.seguimientos || []).some(x =>
-      String(x.adopcion_id) === String(adopcionId) && String(x.tipo || '').toLowerCase() === 'prueba'
-    );
+  // Clase de un seguimiento: Adaptacion o Seguimiento rutinario. Las filas
+  // antiguas con tipo 'Prueba' se consideran Adaptacion.
+  _claseSeguimiento(s) {
+    const c = String((s && s.clase) || '').trim();
+    if (c === 'Adaptacion' || c === 'Seguimiento rutinario') return c;
+    if (String((s && s.tipo) || '').toLowerCase() === 'prueba') return 'Adaptacion';
+    return 'Seguimiento rutinario';
+  },
+
+  _claseSeguimientoLabel(s) {
+    return this._claseSeguimiento(s) === 'Adaptacion' ? 'Adaptación' : 'Seguimiento rutinario';
   },
 
   // Suma meses a una fecha ISO/dd-mm-aaaa y devuelve ISO (o '' si no es fecha).
@@ -19933,7 +19860,7 @@ const Dashboard = {
   _seguimientoHitos(p, seguimientos) {
     const base = p && p.fecha_entrega;
     const rows = (seguimientos || this.seguimientos || []).filter(x =>
-      String(x.adopcion_id) === String(p && p.id) && String(x.tipo || '').toLowerCase() !== 'prueba'
+      String(x.adopcion_id) === String(p && p.id) && this._claseSeguimiento(x) !== 'Adaptacion'
     );
     return [1, 3, 6, 12].map(mes => {
       const hito = mes + 'm';
@@ -19978,31 +19905,22 @@ const Dashboard = {
 
   // Siguiente paso recomendado segun la fase (tarjeta guia de la ficha).
   _faseGuia(p, contrato) {
-    const fase = p && p.fase;
+    const fase = this._faseNorm(p && p.fase);
     if (fase === 'Contrato') {
-      if (!contrato) return { tono: 'warning', title: 'Contrato pendiente', text: 'Elige cómo formalizarlo. Al guardarlo la fase no cambia: revisa el documento y avanza a Entrega cuando esté todo bien.', cta: 'contratoOpciones', ctaLabel: 'Ir al contrato' };
+      if (!contrato) return { tono: 'warning', title: 'Contrato pendiente', text: 'Elige cómo formalizarlo. Al guardarlo la fase no cambia: revisa el documento y avanza a Seguimiento cuando esté todo bien.', cta: 'contratoOpciones', ctaLabel: 'Ir al contrato' };
       // El PDF (nuevo o antiguo) es el documento firmado: se revisa a mano.
       if (this._contratoPdfSinFirma(contrato)) {
-        return { tono: 'warning', title: 'PDF guardado, pendiente de revisión', text: 'El PDF firmado está guardado y pendiente de revisión. Revísalo y, si está todo bien, avanza a Entrega.', cta: 'avanzar', ctaLabel: 'Revisar y avanzar' };
+        return { tono: 'warning', title: 'PDF guardado, pendiente de revisión', text: 'El PDF firmado está guardado y pendiente de revisión. Revísalo y, si está todo bien, avanza a Seguimiento.', cta: 'avanzar', ctaLabel: 'Revisar y avanzar' };
       }
       if (this._contratoFirmaPendiente(contrato) === 'tutor') {
         return { tono: 'warning', title: 'Firma del tutor pendiente', text: 'Falta la firma del tutor. Anula la firma y repite «Firmar y guardar» con las dos firmas, o adjunta el PDF firmado.', cta: 'contratoOpciones', ctaLabel: 'Ir al contrato' };
       }
-      return { tono: 'success', title: 'Contrato firmado', text: 'Revisa el documento y las firmas. Si todo está bien, avanza a Entrega; la fase no cambia sola.', cta: 'avanzar', ctaLabel: 'Revisar y avanzar' };
-    }
-    if (fase === 'Entrega') {
-      const faltan = this._entregaFaltantes(p);
-      if (p && p.fecha_entrega && !faltan.length) {
-        return { tono: 'success', title: 'Entrega completa', text: 'Fecha ' + this._fmtFecha(p.fecha_entrega) + '. Checklist completo. Puedes avanzar a Prueba.', cta: 'entrega', ctaLabel: 'Ver entrega' };
-      }
-      return { tono: 'warning', title: 'Entrega pendiente', text: p && p.fecha_entrega ? 'Faltan ' + faltan.length + ' comprobaciones del checklist para poder avanzar.' : 'Registra la fecha de entrega y completa el checklist antes de continuar.', cta: 'entrega', ctaLabel: 'Registrar entrega' };
-    }
-    if (fase === 'Prueba') {
-      return this._pruebaRegistrada(p && p.id)
-        ? { tono: 'success', title: 'Prueba registrada', text: 'La adaptación está documentada. Puedes avanzar a Seguimiento.', cta: 'prueba', ctaLabel: 'Registrar otra prueba' }
-        : { tono: 'warning', title: 'Prueba pendiente', text: 'Registra la prueba de adaptación (15-30 días) para poder pasar a Seguimiento.', cta: 'prueba', ctaLabel: 'Registrar prueba' };
+      return { tono: 'success', title: 'Contrato firmado', text: 'Revisa el documento y las firmas. Si todo está bien, avanza a Seguimiento: se da el contrato por firmado y la entrega por hecha.', cta: 'avanzar', ctaLabel: 'Revisar y avanzar' };
     }
     if (fase === 'Seguimiento') {
+      if (!(p && p.fecha_entrega)) {
+        return { tono: 'warning', title: 'Entrega pendiente', text: 'Registra la fecha de entrega y completa el checklist antes de continuar.', cta: 'entrega', ctaLabel: 'Registrar entrega' };
+      }
       const hitos = this._seguimientoHitos(p);
       const pend = hitos.filter(h => !h.hecho);
       return { tono: pend.length ? 'info' : 'success', title: 'Seguimiento post-adopción', text: pend.length ? 'Próximo hito: ' + pend[0].etiqueta + (pend[0].fecha ? ' (' + this._fmtFecha(pend[0].fecha) + ')' : '') + '. Registra llamadas, visitas o emails.' : 'Hitos de 1, 3, 6 y 12 meses completados.', cta: 'seguimiento', ctaLabel: 'Nuevo seguimiento' };
@@ -20012,7 +19930,7 @@ const Dashboard = {
   },
 
   _faseCtaAction(cta) {
-    const map = { contrato: 'showContratoForm', contratoOpciones: 'irAContrato', avanzar: 'showAvanzarFaseForm', entrega: 'showEntregaForm', prueba: 'showPruebaForm', seguimiento: 'showSeguimientoForm', email: 'showContratoEmailForm' };
+    const map = { contrato: 'showContratoForm', contratoOpciones: 'irAContrato', avanzar: 'showAvanzarFaseForm', entrega: 'showEntregaForm', seguimiento: 'showSeguimientoForm', email: 'showContratoEmailForm' };
     return map[cta] || 'viewAdopcion';
   },
 
@@ -20037,7 +19955,7 @@ const Dashboard = {
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
     if (p.desenlace) { this.showSnackbar('El caso está cerrado', 'warning'); return; }
     const fases = this._fasesAdopcion();
-    const idx = fases.indexOf(p.fase);
+    const idx = this._faseIdx(p.fase);
     if (idx >= fases.length - 1) return;
     await this._ensureListas(['contratos', 'seguimientos', 'historialFasesAdopcion']);
     const bloqueo = this._requisitoAvance(p, this._contratoDeAdopcion(id), this.seguimientos);
@@ -20054,13 +19972,22 @@ const Dashboard = {
           <label class="decision-option"><input type="radio" name="af-destino-contrato" value="ayuntamiento"><span><b>Cerrar el caso y ceder la contratación al Ayuntamiento</b><small>El caso queda finalizado, sin contrato propio, y el animal adoptado.</small></span></label>
         </div>` : '';
     const hoy = this._hoyInput();
+    const esContratoASeguimiento = this._faseNorm(p.fase) === 'Contrato' && next === 'Seguimiento';
+    const entregaModal = esContratoASeguimiento ? `
+        <div class="alert-item success" style="margin-bottom:14px">${Icons.checkCircle} <span>Al confirmar se da el <b>contrato por firmado</b> y la <b>entrega por hecha</b>. El animal pasa a adoptado, se cierran sus acogidas y apadrinamientos, y el caso queda en <b>Seguimiento</b> (opcional).</span></div>
+        <div class="form-group"><label for="af-fecha-entrega">Fecha de entrega *</label><input type="date" id="af-fecha-entrega" value="${this._esc(p.fecha_entrega || hoy)}" required><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">El checklist de entrega se guarda completo automáticamente.</div></div>` : '';
+    const avisoAvance = esContratoASeguimiento
+      ? `Vas a cerrar <b>${this._esc(faseActualLabel)}</b> y pasar a <b>${this._esc(nextLabel)}</b>: se da el contrato por firmado y la entrega por hecha.`
+      : `Vas a cerrar <b>${this._esc(faseActualLabel)}</b> y avanzar a <b>${this._esc(nextLabel)}</b>. Se guardará quién realiza el cambio y la fecha indicada.`;
+    const notaDefault = esContratoASeguimiento ? 'Contrato dado por firmado y entrega dada por hecha.' : 'Sin nota';
     this.showFormModal('Avanzar fase · ' + (p.animal || ''), `
       <form data-submit="guardarAvanceFase" data-sarg0="${id}">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Vas a cerrar <b>${this._esc(faseActualLabel)}</b> y avanzar a <b>${this._esc(nextLabel)}</b>. Se guardará quién realiza el cambio y la fecha indicada.</span></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>${avisoAvance}</span></div>
         <div class="detail-section" style="margin-bottom:12px"><div class="detail-field"><div class="detail-question">Fase actual</div><div class="detail-answer">${this._esc(faseActualLabel)}</div></div><div class="detail-field"><div class="detail-question">Siguiente fase</div><div class="detail-answer">${this._esc(nextLabel)}</div></div></div>
         ${decisionAyto}
+        ${entregaModal}
         <div class="form-group"><label for="af-fecha">Fecha del movimiento *</label><input type="date" id="af-fecha" value="${hoy}" required></div>
-        <div class="form-group"><label for="af-nota">Nota de cierre de fase (opcional)</label><textarea id="af-nota" rows="4" placeholder="Observaciones, acuerdos, incidencias... Si no hay nota, se registrará como &quot;Sin nota&quot;."></textarea></div>
+        <div class="form-group"><label for="af-nota">Nota de cierre de fase (opcional)</label><textarea id="af-nota" rows="4" placeholder="Observaciones, acuerdos, incidencias... Si no hay nota, se registrará como &quot;${this._esc(notaDefault)}&quot;."></textarea></div>
         <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.arrowRight} Confirmar</button></div>
       </form>`);
   },
@@ -20073,10 +20000,10 @@ const Dashboard = {
     if (!this._busyStart(busyKey)) { finGuardar(); return; }
     this.showLoading();
     try {
-      const p = this._byId(this.adopciones, id);
+      let p = this._byId(this.adopciones, id);
       if (!p) throw new Error('Caso no encontrado');
       const fases = this._fasesAdopcion();
-      const idx = fases.indexOf(p.fase);
+      const idx = this._faseIdx(p.fase);
       if (idx >= fases.length - 1) throw new Error('Ya estás en la última fase');
       await this._ensureListas(['contratos', 'seguimientos', 'historialFasesAdopcion']);
       const bloqueo = this._requisitoAvance(p, this._contratoDeAdopcion(id), this.seguimientos);
@@ -20085,7 +20012,13 @@ const Dashboard = {
       const newFase = fases[idx + 1];
       const fecha = (document.getElementById('af-fecha')?.value || '').trim() || this._hoyInput();
       if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del avance no es válida', 'warning'); finGuardar(); return; }
-      const nota = (document.getElementById('af-nota')?.value || '').trim();
+      const esContratoASeguimiento = this._faseNorm(p.fase) === 'Contrato' && newFase === 'Seguimiento';
+      let fechaEntrega = '';
+      if (esContratoASeguimiento) {
+        fechaEntrega = (document.getElementById('af-fecha-entrega')?.value || '').trim() || this._hoyInput();
+        if (!this._fechaValida(fechaEntrega)) { this.showSnackbar('Indica una fecha de entrega válida', 'warning'); finGuardar(); return; }
+      }
+      const nota = (document.getElementById('af-nota')?.value || '').trim() || (esContratoASeguimiento ? 'Contrato dado por firmado y entrega dada por hecha.' : '');
       const av = p.animal_id ? this._byId(this.animales, p.animal_id) : null;
       const destino = (document.querySelector('input[name="af-destino-contrato"]:checked') || {}).value || '';
       if (newFase === 'Contrato' && this._contratoAyuntamiento(av) && destino === 'ayuntamiento') {
@@ -20100,12 +20033,23 @@ const Dashboard = {
         else this.showSnackbar('Caso cerrado: contratación cedida al Ayuntamiento de Irun', 'success');
         return;
       }
-      try { await API.updateAdopcion(id, { fase: newFase, estado: `Fase: ${newFase}` }); }
+      const data = { fase: newFase, estado: `Fase: ${newFase}` };
+      if (esContratoASeguimiento) {
+        const checklist = {};
+        this._entregaChecklist().forEach(it => { checklist[it.id] = true; });
+        data.fecha_entrega = fechaEntrega;
+        data.entrega_checklist = JSON.stringify(checklist);
+        data.entrega_recibe = p.entrega_recibe || p.adoptante || '';
+      }
+      try { await API.updateAdopcion(id, data); }
       catch (err) { this._snackErr(err, 'No se pudo avanzar de fase'); return; }
-      p.fase = newFase;
-      p.estado = `Fase: ${newFase}`;
+      // La lista pudo refrescarse durante la espera de la API: se aplica el
+      // cambio al registro vigente para que la ficha y el listado lo reflejen.
+      p = this._byId(this.adopciones, id) || p;
+      Object.assign(p, data);
+      if (esContratoASeguimiento) await this._marcarAnimalAdoptado(p);
       await this._registrarHistorialFase({ adopcion_id: id, fase: prevFase, accion: 'avance', nota, usuario: this._usuarioActual(), fecha: this._fechaEventoISO(fecha), fase_origen: prevFase, fase_destino: newFase });
-      this._regLog('adopcion', 'Fase avanzada a ' + newFase + ' (' + (p.animal || '') + ')', 'adopcion', id);
+      this._regLog('adopcion', (esContratoASeguimiento ? 'Contrato y entrega cerrados; fase avanzada a ' : 'Fase avanzada a ') + newFase + ' (' + (p.animal || '') + ')', 'adopcion', id);
       this.saveLocal();
       finGuardar();
       this.closeFormModal();
@@ -20132,7 +20076,7 @@ const Dashboard = {
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
     if (p.desenlace) { this.showSnackbar('El caso está cerrado', 'warning'); return; }
     const fases = this._fasesAdopcion();
-    const idx = fases.indexOf(p.fase);
+    const idx = this._faseIdx(p.fase);
     if (idx <= 0) return;
     const prev = fases[idx - 1];
     await this._ensureListas(['contratos', 'historialFasesAdopcion']);
@@ -20164,7 +20108,7 @@ const Dashboard = {
       const p = this._byId(this.adopciones, id);
       if (!p) throw new Error('Caso no encontrado');
       const fases = this._fasesAdopcion();
-      const idx = fases.indexOf(p.fase);
+      const idx = this._faseIdx(p.fase);
       if (idx <= 0) throw new Error('Ya estás en la primera fase');
       const prevFase = p.fase;
       const prev = fases[idx - 1];
@@ -20247,9 +20191,8 @@ const Dashboard = {
     const p = adopcionIdOrP && typeof adopcionIdOrP === 'object' ? adopcionIdOrP : this._byId(this.adopciones, adopcionIdOrP);
     const adopcionId = p ? p.id : adopcionIdOrP;
     const cerrado = !!o.cerrado;
-    const list = (this.seguimientos || []).filter(x =>
-      String(x.adopcion_id) === String(adopcionId) && String(x.tipo || '').toLowerCase() !== 'prueba'
-    );
+    const todos = (this.seguimientos || []).filter(x => String(x.adopcion_id) === String(adopcionId));
+    const list = todos.slice().sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
     const hitos = p ? this._seguimientoHitos(p, list) : [];
     const labels = { '1m': '1 mes', '3m': '3 meses', '6m': '6 meses', '12m': '12 meses', extra: 'Extra' };
     const timeline = `<div class="seguimiento-hitos">${hitos.map(h => `
@@ -20261,9 +20204,18 @@ const Dashboard = {
     const rows = list.length
       ? list.slice().reverse().map(s => {
         const tipo = s.tipo || 'Seguimiento';
-        const hito = s.hito ? `<span class="section-chip">${this._esc(labels[s.hito] || s.hito)}</span>` : '';
+        const clase = this._claseSeguimiento(s);
+        const claseLabel = this._claseSeguimientoLabel(s);
+        const hito = (clase !== 'Adaptacion' && s.hito) ? `<span class="section-chip">${this._esc(labels[s.hito] || s.hito)}</span>` : '';
+        const legacyPrueba = String(s.tipo || '').toLowerCase() === 'prueba';
+        let extra = '';
+        if (legacyPrueba) {
+          const marcas = this._checklistMarks(s.checklist);
+          const chips = this._pruebaChecklist().map(it => `<span class="${marcas[it.id] ? 'chip-ok' : 'chip-pending'}">${marcas[it.id] ? Icons.check : Icons.x} ${this._esc(it.label)}</span>`).join('');
+          extra = `<div class="check-chips" style="margin-top:8px">${chips}</div>${s.resultado ? `<div style="margin-top:6px"><span class="estado-badge en_proceso">${this._esc(s.resultado)}</span></div>` : ''}`;
+        }
         const delBtn = cerrado ? '' : `<div style="margin-top:6px"><button type="button" class="btn btn-danger btn-sm" data-action="deleteSeguimiento" data-arg0="${this._esc(s.id)}">${Icons.trash} Eliminar</button></div>`;
-        return `<div class="detail-field"><div class="detail-question">${s.fecha ? this._fmtFecha(s.fecha) : '—'} · <span class="estado-badge pendiente">${this._esc(tipo)}</span>${hito}</div><div class="detail-answer">${this._esc(s.nota || '—')}${delBtn}</div></div>`;
+        return `<div class="detail-field"><div class="detail-question">${s.fecha ? this._fmtFecha(s.fecha) : '—'} · <span class="estado-badge ${clase === 'Adaptacion' ? 'en_proceso' : 'pendiente'}">${this._esc(claseLabel)}</span> · ${this._esc(tipo)}${hito}</div><div class="detail-answer">${this._esc(s.nota || '—')}${extra}${delBtn}</div></div>`;
       }).join('')
       : `<div class="detail-field"><div class="detail-answer" style="color:var(--gray-400)">Sin seguimientos todavia</div></div>`;
     const puedeNuevo = !cerrado && !!(p && p.fecha_entrega);
@@ -20273,7 +20225,7 @@ const Dashboard = {
         ? `<div style="padding:0 16px 16px"><button type="button" class="btn btn-primary btn-sm" data-action="showSeguimientoForm" data-arg0="${adopcionId}">${Icons.plus} Nuevo seguimiento</button></div>`
         : `<div style="padding:0 16px 16px"><div class="detail-section-note" style="padding:0">Podrás registrar seguimientos a largo plazo cuando conste la fecha de entrega.</div></div>`);
     return `<div class="detail-section"><div class="detail-section-title">${Icons.calendar} Seguimiento post-adopcion · ${list.length}</div>
-      <div class="detail-section-note">Seguimiento a largo plazo (1, 3, 6 y 12 meses) calculado desde la entrega. La prueba de adaptación (15-30 días) se registra en su propia sección.</div>
+      <div class="detail-section-note">Seguimiento post-adopción opcional: adaptación inicial y seguimiento rutinario con hitos de 1, 3, 6 y 12 meses calculados desde la entrega. Los registros de adaptación no cuentan para los hitos.</div>
       ${p && p.fecha_entrega ? timeline : `<div class="detail-section-note">Registra la fecha de entrega para calcular los hitos de 1, 3, 6 y 12 meses.</div>`}
       ${rows}
       ${nuevoBtn}</div>`;
@@ -20288,12 +20240,15 @@ const Dashboard = {
     const siguiente = p.fecha_entrega ? (hitos.find(h => !h.hecho) || hitos[0]) : null;
     const opciones = [['', 'Sin hito (extra)'], ['1m', '1 mes'], ['3m', '3 meses'], ['6m', '6 meses'], ['12m', '12 meses']]
       .map(([v, l]) => `<option value="${v}" ${siguiente && siguiente.hito === v ? 'selected' : ''}>${l}</option>`).join('');
+    const clases = [['Adaptacion', 'Adaptación'], ['Seguimiento rutinario', 'Seguimiento rutinario']]
+      .map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     this.showFormModal('Nuevo seguimiento', `
       <form data-submit="saveSeguimiento" data-sarg0="${p.id}" data-omitir-conflicto="1">
-      <div class="alert-item info" style="margin-bottom:14px">${Icons.calendar} <span>El <b>seguimiento</b> es el acompañamiento a largo plazo (1, 3, 6 y 12 meses). La <b>prueba</b> de adaptación es el periodo corto de 15-30 días y se registra en su propia sección.</span></div>
+      <div class="alert-item info" style="margin-bottom:14px">${Icons.calendar} <span>El seguimiento post-adopción es <b>opcional</b>. Indica si es de <b>Adaptación</b> (periodo inicial) o <b>Seguimiento rutinario</b> (hitos de 1, 3, 6 y 12 meses).</span></div>
       <div class="form-row"><div class="form-group"><label for="sg-fecha">Fecha *</label><input type="date" id="sg-fecha" value="${new Date().toISOString().slice(0, 10)}" required></div>
-      <div class="form-group"><label for="sg-tipo">Tipo *</label><select id="sg-tipo" required><option value="Llamada">Llamada</option><option value="Visita">Visita</option><option value="Email">Email</option><option value="Otro">Otro</option></select></div></div>
-      <div class="form-group"><label for="sg-hito">Hito</label><select id="sg-hito">${opciones}</select><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Selecciona el hito para marcarlo como hecho en la ficha.</div></div>
+      <div class="form-group"><label for="sg-clase">Clase *</label><select id="sg-clase" required>${clases}</select></div></div>
+      <div class="form-row"><div class="form-group"><label for="sg-tipo">Tipo *</label><select id="sg-tipo" required><option value="Llamada">Llamada</option><option value="Visita">Visita</option><option value="Email">Email</option><option value="Otro">Otro</option></select></div>
+      <div class="form-group"><label for="sg-hito">Hito</label><select id="sg-hito">${opciones}</select><div style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Solo cuenta para Seguimiento rutinario.</div></div></div>
       <div class="form-group"><label for="sg-nota">Nota *</label><textarea id="sg-nota" rows="3" required placeholder="Cómo está el animal, acuerdos..."></textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar seguimiento</button></div>
       </form>`);
@@ -20311,6 +20266,8 @@ const Dashboard = {
     if (!nota) { this.showSnackbar('Escribe la nota del seguimiento', 'warning'); finGuardar(); return; }
     const fecha = document.getElementById('sg-fecha').value || this._hoyInput();
     if (!this._fechaValida(fecha)) { this.showSnackbar('La fecha del seguimiento no es válida', 'warning'); finGuardar(); return; }
+    const clase = (document.getElementById('sg-clase') || {}).value || 'Adaptacion';
+    if (clase !== 'Adaptacion' && clase !== 'Seguimiento rutinario') { this.showSnackbar('Elige una clase de seguimiento válida', 'warning'); finGuardar(); return; }
     const row = {
       id: 'seg_' + Date.now().toString(36),
       adopcion_id: p.id,
@@ -20318,13 +20275,14 @@ const Dashboard = {
       animal: p.animal || '',
       fecha,
       tipo: document.getElementById('sg-tipo').value,
-      hito: (document.getElementById('sg-hito') || {}).value || '',
+      clase,
+      hito: clase === 'Adaptacion' ? '' : ((document.getElementById('sg-hito') || {}).value || ''),
       nota
     };
     this.seguimientos.push(row);
     this.saveLocal();
     this._apiCreateRow(() => API.createSeguimiento(row), { m: 'createSeguimiento', a: [row] });
-    this._regLog('seguimiento', 'Seguimiento (' + row.tipo + ') en adopcion de ' + (p.animal || ''), 'seguimiento', row.id);
+    this._regLog('seguimiento', 'Seguimiento ' + this._claseSeguimientoLabel(row) + ' (' + row.tipo + ') en adopcion de ' + (p.animal || ''), 'seguimiento', row.id);
     finGuardar();
     this.closeFormModal();
     this.viewAdopcion(adopcionId);
@@ -20527,7 +20485,7 @@ const Dashboard = {
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
     if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); return; }
     const fases = this._fasesAdopcion();
-    if (fases.indexOf(p.fase) !== fases.length - 1) {
+    if (this._faseIdx(p.fase) !== fases.length - 1) {
       this.showSnackbar('Solo se puede cerrar una adopción desde la fase Seguimiento', 'warning');
       return;
     }
@@ -20558,7 +20516,7 @@ const Dashboard = {
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); finGuardar(); return; }
     if (this._adopcionCerrada(p)) { this.showSnackbar('El caso ya está cerrado', 'warning'); finGuardar(); return; }
     const fases = this._fasesAdopcion();
-    if (fases.indexOf(p.fase) !== fases.length - 1) {
+    if (this._faseIdx(p.fase) !== fases.length - 1) {
       this.showSnackbar('Solo se puede cerrar una adopción desde la fase Seguimiento', 'warning');
       finGuardar();
       return;
@@ -20721,7 +20679,7 @@ const Dashboard = {
     const nombre = this._nombrePdfContrato(p.animal, p.adoptante, hoy);
     this.showFormModal('Subir contrato firmado', `
       <form data-submit="guardarContratoPdf" data-sarg0="${this._esc(adopcionId)}">
-        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Sube el contrato ya firmado. Es la opción para contratos firmados en papel o aportados por el Ayuntamiento: no hace falta rellenar la ficha ni firmar en pantalla. <b>La fase no cambia al subirlo</b>: podrás revisarlo y avanzar a Entrega cuando esté todo bien.</span></div>
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Sube el contrato ya firmado. Es la opción para contratos firmados en papel o aportados por el Ayuntamiento: no hace falta rellenar la ficha ni firmar en pantalla. <b>La fase no cambia al subirlo</b>: podrás revisarlo y avanzar a Seguimiento cuando esté todo bien.</span></div>
         <label class="contrato-pdf-drop" for="ct-pdf-file">
           <span class="contrato-pdf-drop-icon">${Icons.upload}</span>
           <span class="contrato-pdf-drop-title">Selecciona el PDF firmado</span>
@@ -21766,7 +21724,7 @@ const Dashboard = {
     const historial = (this._historialFasesDe(p.id) || []).slice().sort((x, y) => String(x.fecha || x.created_at || '').localeCompare(String(y.fecha || y.created_at || '')));
     return {
       caso: {
-        id: p.id, animal: p.animal || '', fase: p.fase || '', desenlace: p.desenlace || '',
+        id: p.id, animal: p.animal || '', fase: this._faseNorm(p.fase) || '', desenlace: p.desenlace || '',
         fecha: p.fecha || '', fecha_entrega: p.fecha_entrega || '', fecha_cierre: this._fechaCierreAdopcion(p),
         motivo_cierre: p.motivo_cierre || ''
       },
@@ -21800,7 +21758,7 @@ const Dashboard = {
         tutor: c && this._contratoTutor(c) ? val(c.f2_nombre) : ''
       },
       fases: this._fasesAdopcion(),
-      faseActual: p.fase || '',
+      faseActual: this._faseNorm(p.fase) || '',
       historial,
       notasCaso: (this._notasDe('adopcion::' + p.id) || []).slice(),
       notasSolicitud: sol ? (this._notasDe(sol.surveyId + '::' + sol.responseId) || []).slice() : []
