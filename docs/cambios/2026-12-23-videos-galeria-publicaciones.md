@@ -5,5 +5,6 @@
 - **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1056` → `gn-encuestas-v1057`), 9 tests de caché, `tests/web-media-cards.test.js` (prueba de regresión estática), `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`.
 - **¿Necesita tests?:** Sí; prueba de regresión que comprueba que la transformación conserva `data-media-unificado`.
 - **Comprobado:** `node --check src/js/web.js`; `npm run lint`; `node --test tests/web-media-cards.test.js` y los 9 tests de caché; `node scripts/tests-de-cambios.mjs --estricto`.
+- **Producción:** commit `708bcd9` en `main`; workflows «Deploy a GitHub Pages» y «Auditoría local UI/UX» en `success`; producción sirve `gn-encuestas-v1057` y el `web.js` público contiene el copiado de `data-media-unificado`.
 - **No comprobado:** un formulario real en el navegador con archivo de vídeo subido a Drive (no se tocaron datos reales); la subida de vídeo propio depende del backend `subirMediaWeb` ya existente.
 - **Caché:** `CACHE_NAME` `gn-encuestas-v1056` → `gn-encuestas-v1057`.
