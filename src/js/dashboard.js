@@ -706,6 +706,14 @@ const Dashboard = {
         <div aria-hidden="true">${cabecera(false)}${tabla(3, false)}</div>
       </div>`;
     }
+    if (page === 'usuarios') {
+      return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
+        <div aria-hidden="true">${cabecera(true)}
+          <div class="skeleton-tabs">${chip()}${chip()}</div>
+          ${tabla(4, false)}
+        </div>
+      </div>`;
+    }
     if (page === 'dashboard') {
       return `<div class="page-skeleton" role="status" aria-label="${_skelLabel}">
         <div aria-hidden="true">${cabecera(true)}
@@ -805,7 +813,7 @@ const Dashboard = {
     set('mas-icon-otras-funciones', Icons.grid || Icons.settings);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, 'web-publicaciones': Icons.newspaper || Icons.fileText || Icons.eye, 'web-consultas': Icons.mail || Icons.bell || Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.fileText, milanuncios: Icons.fileText, recordatorios: Icons.calendar || Icons.bell };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, 'web-publicaciones': Icons.newspaper || Icons.fileText || Icons.eye, 'web-consultas': Icons.mail || Icons.bell || Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.building || Icons.fileText, milanuncios: Icons.megaphone || Icons.fileText, recordatorios: Icons.calendar || Icons.bell, auditoria: Icons.shield || Icons.activity, usuarios: Icons.users || Icons.user };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -2655,12 +2663,12 @@ const Dashboard = {
       img.src = alternativa;
     }, true);
 
-    // Navegación por teclado en las pestañas de la ficha de animal.
+    // Navegación por teclado en las pestañas (fichas, gestor web y Usuarios y roles).
     document.addEventListener('keydown', (e) => {
       const tab = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
       if (!tab) return;
       const tablist = tab.closest('[role="tablist"]');
-      if (!tablist || !tablist.querySelector('[data-action="switchTab"], [data-action="cambiarTabWeb"]')) return;
+      if (!tablist || !tablist.querySelector('[data-action="switchTab"], [data-action="cambiarTabWeb"], [data-action="usuariosTab"]')) return;
       const tabs = [...tablist.querySelectorAll('[role="tab"]')].filter(t => !t.disabled && t.offsetParent !== null);
       const idx = tabs.indexOf(tab);
       if (idx < 0) return;
@@ -2676,7 +2684,7 @@ const Dashboard = {
       nextTab.focus();
       const action = nextTab.dataset.action;
       const arg0 = nextTab.dataset.arg0;
-      if ((action === 'switchTab' || action === 'cambiarTabWeb') && typeof this[action] === 'function') {
+      if ((action === 'switchTab' || action === 'cambiarTabWeb' || action === 'usuariosTab') && typeof this[action] === 'function') {
         try { this[action](arg0); } catch (err) { console.error('Tab keyboard nav failed:', err); }
       }
     });
@@ -4402,7 +4410,7 @@ const Dashboard = {
   // datos; en el primer acceso se pinta el esqueleto completo.
   _ponerEsqueletoCarga(el, page) {
     if (!el) return;
-    const propio = page === 'web' || page === 'web-publicaciones' || page === 'web-consultas' || page === 'irun' || page === 'milanuncios' || page === 'backups';
+    const propio = page === 'web' || page === 'web-publicaciones' || page === 'web-consultas' || page === 'irun' || page === 'milanuncios' || page === 'backups' || page === 'usuarios';
     if (propio) return;
     if (this._esqueletoEnZonaDatos(el, page, null)) return;
     el.innerHTML = this._pageSkeleton(page);
@@ -4815,12 +4823,12 @@ const Dashboard = {
       pill: 'herramientas',
       tools: [
         { page: 'recordatorios', title: 'Recordatorios', desc: 'Recordatorios compartidos del equipo: crear, editar y marcar como hechos.', icon: Icons.calendar || Icons.bell },
-        { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.fileText },
-        { page: 'milanuncios', title: 'Informe Milanuncios', desc: 'Anuncios de Milanuncios y posibles bajas en el gestor.', icon: Icons.fileText },
+        { page: 'irun', title: 'Informe Ayuntamiento Irun', desc: 'Diferencias entre la web municipal y el gestor de adopciones.', icon: Icons.building || Icons.fileText },
+        { page: 'milanuncios', title: 'Informe Milanuncios', desc: 'Anuncios de Milanuncios y posibles bajas en el gestor.', icon: Icons.megaphone || Icons.fileText },
         { page: 'backups', title: 'Copias de seguridad', desc: 'ZIP generados de toda la carpeta BBDD y su descarga.', icon: Icons.database || Icons.fileText },
         { page: 'papelera', title: 'Papelera de reciclaje', desc: 'Registros eliminados que aún se pueden restaurar.', icon: Icons.trash || Icons.refresh },
         { page: 'usuarios', title: 'Usuarios y roles', desc: 'Altas, roles y accesos del equipo.', icon: Icons.users || Icons.user },
-        { page: 'auditoria', title: 'Visor de auditoría', desc: 'Últimas acciones registradas en el panel.', icon: Icons.fileText || Icons.activity },
+        { page: 'auditoria', title: 'Visor de auditoría', desc: 'Últimas acciones registradas en el panel.', icon: Icons.shield || Icons.activity },
         { page: 'push', title: 'Avisos push', desc: 'Estado y envío de notificaciones push.', icon: Icons.bell || Icons.activity }
       ],
       emptyTitle: 'Sin herramientas disponibles',

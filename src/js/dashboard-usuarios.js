@@ -84,6 +84,35 @@
     </div></div>`;
   },
 
+  _usuariosTabActual() {
+    return this._usuariosTab === 'roles' ? 'roles' : 'usuarios';
+  },
+
+  _usuariosTabPintar(el, tab) {
+    const activo = tab === 'roles' ? 'roles' : 'usuarios';
+    this._usuariosTab = activo;
+    const raiz = el && typeof el.querySelector === 'function' ? el : null;
+    if (!raiz || typeof raiz.querySelectorAll !== 'function') return;
+    raiz.querySelectorAll('[data-action="usuariosTab"]').forEach(btn => {
+      const on = btn.dataset.arg0 === activo;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.setAttribute('tabindex', on ? '0' : '-1');
+    });
+    ['usuarios', 'roles'].forEach(t => {
+      const panel = raiz.querySelector('#usuarios-panel-' + t);
+      if (panel) panel.hidden = t !== activo;
+    });
+    const grupo = raiz.querySelector('#usuarios-acciones-grupo');
+    if (grupo) grupo.hidden = activo !== 'usuarios';
+    const grupoRoles = raiz.querySelector('#roles-acciones-grupo');
+    if (grupoRoles) grupoRoles.hidden = activo !== 'roles';
+  },
+
+  usuariosTab(tab) {
+    this._usuariosTabPintar(this._usuariosPaginaEl(), tab);
+  },
+
   async renderUsuarios(el) {
     if (!el) return;
     if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('usuarios')) {
@@ -95,14 +124,25 @@
       eyebrow: 'Herramientas',
       title: 'Usuarios y roles',
       sub: 'Altas, roles y accesos del equipo. Los cambios se guardan en el servidor. Solo administración.',
-      acciones: `<button type="button" class="btn btn-outline-green btn-sm" data-action="showUsuarioRolForm">${this._usuariosIco('plus')} Nuevo usuario</button><button type="button" class="btn btn-outline-green btn-sm" data-action="recargarUsuarios">${this._usuariosIco('refresh')} Recargar</button>`
+      acciones: `<span id="usuarios-acciones-grupo" class="usuarios-acciones-grupo"><button type="button" class="btn btn-outline-green btn-sm" data-action="showUsuarioRolForm">${this._usuariosIco('plus')} Nuevo usuario</button><button type="button" class="btn btn-outline-green btn-sm" data-action="recargarUsuarios">${this._usuariosIco('refresh')} Recargar</button></span><span id="roles-acciones-grupo" class="usuarios-acciones-grupo" hidden><button type="button" class="btn btn-outline-green btn-sm" data-action="showRolPermisosForm">${this._usuariosIco('plus')} Nuevo rol</button><button type="button" class="btn btn-outline-green btn-sm" data-action="recargarUsuarios">${this._usuariosIco('refresh')} Recargar</button></span>`
     });
-    el.innerHTML = `<div class="page-list-container backups-page">${head}
-      <div id="usuarios-lista" class="backups-lista" aria-live="polite"><div class="card"><div class="card-body">Cargando usuarios…</div></div></div>
-      <div class="card"><div class="card-header" style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px"><div><h2>Roles y permisos</h2><p class="form-hint">Define qué pantallas ve cada rol y qué acciones puede hacer (ver, crear, editar, eliminar). Los roles nuevos aparecen en el selector de rol de los usuarios.</p></div><button type="button" class="btn btn-outline-green btn-sm" data-action="showRolPermisosForm">${this._usuariosIco('plus')} Nuevo rol</button></div>
-        <div id="roles-permisos-lista" class="card-body" aria-live="polite"><div class="form-hint">Cargando roles…</div></div>
+    const usuarios = Array.isArray(this._usuariosRoles) ? this._usuariosRoles.length : 0;
+    const roles = Array.isArray(this._rolesPermisosRoles) ? this._rolesPermisosRoles.length : 0;
+    el.innerHTML = `<div class="page-list-container backups-page usuarios-page">${head}
+      <div class="us-tabs" role="tablist" aria-label="Usuarios y roles">
+        <button type="button" class="us-tab active" role="tab" id="usuarios-tab-usuarios" aria-controls="usuarios-panel-usuarios" aria-selected="true" tabindex="0" data-action="usuariosTab" data-arg0="usuarios">${this._usuariosIco('users')}Usuarios<span class="us-tab-count" id="usuarios-tab-count" aria-hidden="true">${usuarios}</span></button>
+        <button type="button" class="us-tab" role="tab" id="usuarios-tab-roles" aria-controls="usuarios-panel-roles" aria-selected="false" tabindex="-1" data-action="usuariosTab" data-arg0="roles">${this._usuariosIco('key')}Roles<span class="us-tab-count" id="roles-tab-count" aria-hidden="true">${roles}</span></button>
+      </div>
+      <div id="usuarios-panel-usuarios" class="us-panel" role="tabpanel" aria-labelledby="usuarios-tab-usuarios">
+        <p class="us-panel-hint">Altas, rol y acceso de cada persona del equipo. Los usuarios base de Acceso.gs se pueden modificar desde aquí sin tocar el código.</p>
+        <div id="usuarios-lista" class="backups-lista" aria-live="polite"><div class="card"><div class="card-body">Cargando usuarios…</div></div></div>
+      </div>
+      <div id="usuarios-panel-roles" class="us-panel" role="tabpanel" aria-labelledby="usuarios-tab-roles" hidden>
+        <p class="us-panel-hint">Define qué pantallas ve cada rol y qué acciones puede hacer (ver, crear, editar, eliminar). Los roles nuevos aparecen en el selector de rol de los usuarios.</p>
+        <div id="roles-permisos-lista"  aria-live="polite"><div class="us-roles-cargando"><span class="us-roles-spinner" aria-hidden="true"></span><span class="form-hint">Cargando roles…</span></div></div>
       </div>
     </div>`;
+    this._usuariosTabPintar(el, this._usuariosTabActual());
     if (typeof this.injectIcons === 'function') this.injectIcons();
     await this._cargarUsuarios(el);
   },
@@ -120,11 +160,13 @@
       if (Array.isArray(data.roles)) this._usuariosRolesDisponibles = data.roles;
       if (resRoles) this._rolesPermisosAplicarRespuesta(resRoles);
       cont.innerHTML = this._usuariosListaHtml();
-      if (rolesCont) rolesCont.innerHTML = this._rolesPermisosListaHtml();
+      if (rolesCont) rolesCont.innerHTML = this._rolesPermisosVistaHtml();
+      this._usuariosTabContadores(el);
     } catch (err) {
       const msg = (err && err.message) || 'No se pudieron cargar los usuarios';
       cont.innerHTML = this._emptyState('No se pudieron cargar los usuarios', msg, 'Reintentar', 'recargarUsuarios');
-      if (rolesCont) rolesCont.innerHTML = this._rolesPermisosListaHtml();
+      if (rolesCont) rolesCont.innerHTML = this._rolesPermisosVistaHtml();
+      this._usuariosTabContadores(el);
     } finally {
       this._usuariosCargando = false;
       if (typeof this.injectIcons === 'function') this.injectIcons();
@@ -145,6 +187,7 @@
     const cont = el && typeof el.querySelector === 'function' ? el.querySelector('#usuarios-lista') : null;
     if (!cont) return;
     cont.innerHTML = this._usuariosListaHtml();
+    this._usuariosTabContadores(el);
     if (typeof this.injectIcons === 'function') this.injectIcons();
   },
 
@@ -247,30 +290,86 @@
     if (data.rev !== undefined) this._rolesPermisosRev = data.rev;
   },
 
-  _rolesPermisosListaHtml() {
+  // Vista profesional de Roles: métricas, tarjetas por rol y matriz de permisos.
+  _rolesPermisosVistaHtml() {
     const roles = Array.isArray(this._rolesPermisosRoles) ? this._rolesPermisosRoles : [];
-    if (!roles.length) return '<p class="form-hint">No se pudieron cargar los roles o aún no hay definiciones.</p>';
+    if (!roles.length) {
+      return this._emptyState('Sin roles cargados', 'No se pudieron cargar los roles o aún no hay definiciones. Pulsa «Recargar».');
+    }
     const ocupado = !!this._rolesPermisosGuardando;
-    const filas = roles.map(r => {
-      const id = String(r.id || '');
-      const mods = r.modulos || {};
+    const modulos = Array.isArray(this._rolesPermisosModulos) ? this._rolesPermisosModulos : [];
+    const acciones = this._rolesPermisosAccionesLista();
+    const etiquetasAccion = { ver: 'Ver', crear: 'Crear', editar: 'Editar', eliminar: 'Eliminar' };
+    const usuarios = Array.isArray(this._usuariosRoles) ? this._usuariosRoles : [];
+    const totalMods = modulos.length || 0;
+    const cuantos = (lista) => usuarios.filter(u => u && lista.indexOf(String(u.rol || '')) !== -1).length;
+    const esGuardado = r => !!(r && !r.protegido && r.guardado);
+    const personalizados = roles.filter(r => esGuardado(r) && ROLES_BASE.indexOf(String(r.id)) === -1).length;
+    const ajustados = roles.filter(r => esGuardado(r) && ROLES_BASE.indexOf(String(r.id)) !== -1).length;
+    const escrituraAcciones = acciones.filter(a => a !== 'ver');
+    const totalActivos = cuantos(roles.map(r => String(r.id)));
+    const kpis = `<div class="us-rkpis" role="group" aria-label="Resumen de roles">
+      <div class="us-rkpi"><span class="us-rkpi-icon gr">${this._usuariosIco('key')}</span><div class="us-rkpi-body"><span class="us-rkpi-value">${roles.length}</span><span class="us-rkpi-label">${roles.length === 1 ? 'Rol definido' : 'Roles definidos'}</span></div></div>
+      <div class="us-rkpi"><span class="us-rkpi-icon bl">${this._usuariosIco('users')}</span><div class="us-rkpi-body"><span class="us-rkpi-value">${totalActivos}</span><span class="us-rkpi-label">${totalActivos === 1 ? 'Usuario con rol' : 'Usuarios con rol'}</span></div></div>
+      <div class="us-rkpi"><span class="us-rkpi-icon am">${this._usuariosIco('pencil')}</span><div class="us-rkpi-body"><span class="us-rkpi-value">${ajustados}</span><span class="us-rkpi-label">${ajustados === 1 ? 'Rol ajustado' : 'Roles ajustados'}</span></div></div>
+      <div class="us-rkpi"><span class="us-rkpi-icon vi">${this._usuariosIco('plus')}</span><div class="us-rkpi-body"><span class="us-rkpi-value">${personalizados}</span><span class="us-rkpi-label">${personalizados === 1 ? 'Rol a medida' : 'Roles a medida'}</span></div></div>
+    </div>`;
+    const tarjetas = roles.map(r => {
+      const id = String((r && r.id) || '');
+      const nombre = String((r && r.nombre) || id);
+      const mods = (r && r.modulos) || {};
       const pantallas = Object.keys(mods).filter(m => mods[m] && mods[m].ver).length;
-      const acciones = Object.keys(mods).filter(m => mods[m] && (mods[m].crear || mods[m].editar || mods[m].eliminar)).length;
-      const etiqueta = r.protegido ? ' <span class="estado-badge en_proceso">Protegido</span>' : (r.guardado ? ' <span class="estado-badge activo">Personalizado</span>' : ' <span class="estado-badge">Por defecto</span>');
-      const editar = r.protegido ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRolPermisosForm" data-arg0="${this._esc(id)}"${ocupado ? ' disabled' : ''}>${this._usuariosIco('pencil')} Editar</button>`;
-      const eliminar = (!r.protegido && r.guardado && ROLES_BASE.indexOf(id) === -1)
-        ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarRolPermisos" data-arg0="${this._esc(id)}"${ocupado ? ' disabled' : ''}>Eliminar</button>` : '';
-      return `<tr>
-        <td data-label="Rol"><b>${this._esc(r.nombre || id)}</b>${etiqueta}<span class="backups-meta"> · ${this._esc(id)}</span></td>
-        <td data-label="Base">${this._esc(this._usuariosRolTexto(r.base || id))}</td>
-        <td data-label="Permisos">${pantallas} pantalla${pantallas === 1 ? '' : 's'} · ${acciones} con escritura</td>
-        <td data-label="Acciones" class="table-actions backups-acciones">${editar}${eliminar}</td>
-      </tr>`;
+      const escritura = Object.keys(mods).filter(m => mods[m] && (mods[m].crear || mods[m].editar || mods[m].eliminar)).length;
+      const base = this._usuariosRolTexto(r.base || id);
+      const enUso = cuantos([id]);
+      const protegido = !!(r && r.protegido);
+      const guardado = esGuardado(r);
+      const personalizado = guardado && ROLES_BASE.indexOf(id) === -1;
+      const tono = protegido ? 'vi' : (personalizado ? 'gr' : (guardado ? 'am' : 'bl'));
+      const estado = protegido ? 'Protegido' : (personalizado ? 'Personalizado' : (guardado ? 'Ajustado' : 'Por defecto'));
+      const ico = this._usuariosIco(protegido ? 'shield' : (personalizado ? 'key' : 'users'));
+      const pct = totalMods ? Math.min(100, Math.round((pantallas / totalMods) * 100)) : 0;
+      const editar = protegido ? '' : `<button type="button" class="btn btn-outline-green btn-sm" data-action="showRolPermisosForm" data-arg0="${this._esc(id)}"${ocupado ? ' disabled' : ''}>${this._usuariosIco('pencil')} Editar</button>`;
+      const eliminar = (personalizado)
+        ? `<button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarRolPermisos" data-arg0="${this._esc(id)}"${ocupado ? ' disabled' : ''}>${this._usuariosIco('trash')} Eliminar</button>` : '';
+      return `<article class="us-role" data-rol="${this._esc(id)}">
+        <header class="us-role-head">
+          <span class="us-role-icon ${tono}" aria-hidden="true">${ico}</span>
+          <div class="us-role-title"><h3 class="us-role-name">${this._esc(nombre)}</h3><span class="us-role-id">${this._esc(id)}</span></div>
+          <span class="us-role-badge ${tono}">${this._esc(estado)}</span>
+        </header>
+        <dl class="us-role-meta">
+          <div><dt>Base del inicio</dt><dd>${this._esc(base)}</dd></div>
+          <div><dt>Usuarios</dt><dd>${enUso}</dd></div>
+        </dl>
+        <div class="us-role-perm">
+          <div class="us-role-perm-row"><span class="us-role-perm-label">Pantallas</span><span class="us-role-perm-value">${pantallas}<small> / ${totalMods}</small></span></div>
+          <span class="us-role-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>
+          <div class="us-role-perm-row"><span class="us-role-perm-label">Con escritura</span><span class="us-role-perm-value">${escritura}</span></div>
+        </div>
+        <footer class="us-role-actions">${editar || `<span class="us-role-lock">Siempre con todos los permisos</span>`}${eliminar}</footer>
+      </article>`;
     }).join('');
-    return `<table class="data-table backups-tabla">
-      <thead><tr><th scope="col">Rol</th><th scope="col">Base del inicio</th><th scope="col">Permisos</th><th scope="col">Acciones</th></tr></thead>
-      <tbody>${filas}</tbody>
-    </table>`;
+    const cabecera = `<tr><th scope="col">Rol</th>${modulos.map(m => `<th scope="col" class="us-mat-col">${this._esc(m.nombre || m.id)}</th>`).join('')}</tr>`;
+    const filasMatriz = roles.map(r => {
+      const id = String((r && r.id) || '');
+      const mods = (r && r.modulos) || {};
+      const células = modulos.map(m => {
+        const mm = mods[m.id] || {};
+        if (!mm.ver) return '<td class="us-mat-cell"><span class="us-mat-no">—</span></td>';
+        const esc = escrituraAcciones.filter(a => mm[a]);
+        const marca = esc.length === escrituraAcciones.length ? 'E' : (esc.length ? 'P' : 'V');
+        const etiqueta = esc.length ? esc.map(a => etiquetasAccion[a] || a).join(', ') : 'Solo ver';
+        return `<td class="us-mat-cell"><span class="us-mat-yes ${marca === 'V' ? 'v' : 'w'}" title="${this._esc(etiqueta)}" aria-label="${this._esc(etiqueta)}">${marca}</span></td>`;
+      }).join('');
+      return `<tr><th scope="row" >${this._esc(r.nombre || id)}</th>${células}</tr>`;
+    }).join('');
+    const matriz = modulos.length ? `<details class="us-matriz">
+      <summary>Matriz de permisos por pantalla<span class="us-matriz-num">${roles.length} roles · ${modulos.length} pantallas</span></summary>
+      <div class="us-matriz-body"><div class="us-matriz-scroll" tabindex="0" role="region" aria-label="Matriz de permisos por pantalla"><table class="us-matriz-tabla"><thead>${cabecera}</thead><tbody>${filasMatriz}</tbody></table></div>
+        <p class="us-matriz-leyenda"><span class="us-mat-yes w">E</span> Escribir, editar y eliminar <span class="us-mat-yes w">P</span> Escritura parcial <span class="us-mat-yes v">V</span> Solo ver <span class="us-mat-no">—</span> Sin acceso</p></div>
+    </details>` : '';
+    return kpis + `<div class="us-roles-grid">${tarjetas}</div>` + matriz;
   },
 
   _rolesPermisosAccionesLista() {
@@ -283,8 +382,17 @@
     const el = this._usuariosPaginaEl();
     const cont = el && typeof el.querySelector === 'function' ? el.querySelector('#roles-permisos-lista') : null;
     if (!cont) return;
-    cont.innerHTML = this._rolesPermisosListaHtml();
+    cont.innerHTML = this._rolesPermisosVistaHtml();
     if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  _usuariosTabContadores(el) {
+    const raiz = el && typeof el.querySelector === 'function' ? el : null;
+    if (!raiz) return;
+    const cu = raiz.querySelector('#usuarios-tab-count');
+    if (cu) cu.textContent = String(Array.isArray(this._usuariosRoles) ? this._usuariosRoles.length : 0);
+    const cr = raiz.querySelector('#roles-tab-count');
+    if (cr) cr.textContent = String(Array.isArray(this._rolesPermisosRoles) ? this._rolesPermisosRoles.length : 0);
   },
 
   _rolesPermisosVacio() {

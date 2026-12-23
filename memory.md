@@ -4,6 +4,14 @@
 > Última actualización: 2026-12-23. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-23 — Herramientas con iconos propios y Usuarios y roles en dos pestañas (v1063)
+
+- **Herramientas:** icono propio por tarjeta. Nuevos `Icons.building` (Irun), `Icons.megaphone` (Milanuncios), `Icons.shield` (Auditoría) e `Icons.key` (Roles); el menú lateral usa los mismos.
+- **Usuarios y roles:** dos pestañas ARIA (Usuarios / Roles) con contador y acciones de cabecera por pestaña; la vista de Roles pasa a resumen con 4 tarjetas, rejilla de tarjetas por rol (estado, base, usuarios, pantallas, escritura, barra, Editar/Eliminar) y matriz de permisos plegable; responsive y tema oscuro.
+- **Archivos:** `src/js/icons.js`, `src/js/dashboard.js`, `src/js/dashboard-usuarios.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1062` → `gn-encuestas-v1063`), `scripts/auditoria-local-ui.mjs` (mock `roles-permisos`), 9 tests de caché, `tests/fase5-plan-a.test.js`, `docs/cambios/2026-12-23-herramientas-iconos-y-roles.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`.
+- **Comprobado:** `node --check`, `npm run lint`, tests dirigidos y `tests-de-cambios --estricto`; Playwright local 1440/820/390 sin desbordes, textos < 11 px, controles < 24 px, axe grave ni errores de consola; capturas revisadas (claro, móvil y oscuro).
+- **No comprobado:** sin commit, push ni despliegue; `npm run auditar:local` completo no ejecutado.
+
 ## 2026-12-23 — Flujo simplificado de adopciones (v1061)
 
 - **Qué:** 5 fases (`Encuesta recibida`, `Revision`, `Visita domiciliaria`, `Contrato`, `Seguimiento`). Se quitan Entrega y Prueba. Al avanzar desde Contrato, el modal avisa de que el contrato queda por firmado y la entrega por hecha, pide fecha de entrega y guarda el checklist de entrega completo; el animal pasa a adoptado y se cierran acogidas y apadrinamientos. El caso queda en Seguimiento opcional con clase `Adaptacion` o `Seguimiento rutinario`; los hitos 1/3/6/12 meses solo cuentan para rutinarios. «Cerrar adopción» sigue disponible en Seguimiento.

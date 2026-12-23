@@ -206,6 +206,59 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     } finally { globalThis.API = prevApi; }
   });
 
+  it('la pantalla tiene dos pestañas (Usuarios y Roles) y la vista de Roles es profesional', async () => {
+    const ctx = fakeUsuarios({
+      puedeAccederPagina: () => true,
+      _usuariosRoles: [{ email: 'admin@test.local', nombre: 'Admin', rol: 'admin', activo: true, origen: 'base', base: null }],
+      _rolesPermisosRoles: [
+        { id: 'admin', nombre: 'Administración', base: 'admin', protegido: true, modulos: { animales: { ver: true, crear: true, editar: true, eliminar: true } } },
+        { id: 'educador', nombre: 'Educador/a', base: 'voluntario', guardado: true, modulos: { animales: { ver: true, crear: true, editar: false, eliminar: false }, socios: { ver: false } } }
+      ],
+      _rolesPermisosModulos: [{ id: 'dashboard', nombre: 'Inicio' }, { id: 'animales', nombre: 'Animales' }, { id: 'socios', nombre: 'Socios' }]
+    });
+    const el = { innerHTML: '', querySelector: () => null };
+    await ctx.renderUsuarios(el);
+    const html = el.innerHTML;
+    assert.match(html, /role="tablist"/);
+    assert.match(html, /role="tab" id="usuarios-tab-usuarios"[^>]*data-action="usuariosTab" data-arg0="usuarios"/);
+    assert.match(html, /role="tab" id="usuarios-tab-roles"[^>]*data-action="usuariosTab" data-arg0="roles"/);
+    assert.match(html, /id="usuarios-panel-usuarios"[^>]*role="tabpanel"/);
+    assert.match(html, /id="usuarios-panel-roles"[^>]*role="tabpanel"[^>]*hidden/);
+    assert.match(html, /id="usuarios-lista"/);
+    assert.match(html, /id="roles-permisos-lista"/);
+    const vista = ctx._rolesPermisosVistaHtml();
+    assert.match(vista, /us-rkpi-value/);
+    assert.match(vista, /class="us-role" data-rol="educador"/);
+    assert.match(vista, /Personalizado/);
+    assert.match(vista, /Protegido/);
+    assert.match(vista, /data-action="showRolPermisosForm" data-arg0="educador"/);
+    assert.match(vista, /data-action="eliminarRolPermisos" data-arg0="educador"/);
+    assert.match(vista, /us-matriz/);
+    const sinRoles = fakeUsuarios({ _rolesPermisosRoles: [] });
+    assert.match(sinRoles._rolesPermisosVistaHtml(), /^VACIO:Sin roles cargados/);
+  });
+
+  it('Herramientas usa un icono propio para cada pantalla', () => {
+    global.Icons = require('../src/js/icons.js');
+    const cont = { innerHTML: '' };
+    const d = Object.create(Dashboard);
+    d._currentUser = () => ({ role: 'admin' });
+    d.injectIcons = () => {};
+    d.renderHerramientas(cont);
+    const porPagina = {};
+    cont.innerHTML.split('<a class="tools-card"').slice(1).forEach(trozo => {
+      const p = trozo.match(/data-tool-page="([a-z-]+)"/);
+      const svg = trozo.match(/<svg[^>]*>([\s\S]*?)<\/svg>/);
+      if (p && svg) porPagina[p[1]] = svg[1];
+    });
+    assert.ok(Object.keys(porPagina).length >= 5);
+    assert.match(cont.innerHTML, /data-tool-page="irun"[\s\S]*?<path d="M3 21h18"/);
+    assert.match(cont.innerHTML, /data-tool-page="milanuncios"[\s\S]*?<path d="M3 11l18-6v14l-18-6z"/);
+    assert.match(cont.innerHTML, /data-tool-page="auditoria"[\s\S]*?<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/);
+    const unicos = new Set(Object.values(porPagina));
+    assert.equal(unicos.size, Object.keys(porPagina).length, 'cada herramienta debe tener un icono distinto');
+  });
+
   it('la pantalla está enrutada, en el menú y en caché', () => {
     const dash = leer('src/js/dashboard.js');
     const html = leer('src/index.html');
@@ -220,7 +273,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1062';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1063';/);
   });
 });
 

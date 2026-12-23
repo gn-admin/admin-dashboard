@@ -165,6 +165,39 @@ function respuestaApi(endpoint, params, role) {
           roles: ['superadmin', 'admin', 'coordinador', 'voluntario', 'tesoreria', 'consulta']
         }
       };
+    case 'roles-permisos': {
+      if (role !== 'admin' && role !== 'superadmin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
+      const modulos = [
+        { id: 'dashboard', nombre: 'Inicio' }, { id: 'encuestas', nombre: 'Encuestas' }, { id: 'animales', nombre: 'Animales' },
+        { id: 'acogidas', nombre: 'Acogidas y familias' }, { id: 'adopciones', nombre: 'Adopciones y contratos' },
+        { id: 'socios', nombre: 'Socios' }, { id: 'donaciones', nombre: 'Donaciones y gastos' }, { id: 'web', nombre: 'Web Contenido' },
+        { id: 'recordatorios', nombre: 'Recordatorios' }, { id: 'usuarios', nombre: 'Usuarios y roles' }
+      ];
+      const todos = () => Object.fromEntries(modulos.map(m => [m.id, { ver: true, crear: true, editar: true, eliminar: true }]));
+      const parcial = (ver, escribir) => Object.fromEntries(modulos.map(m => [m.id, {
+        ver: ver.includes(m.id),
+        crear: escribir.includes(m.id),
+        editar: escribir.includes(m.id),
+        eliminar: escribir.includes(m.id)
+      }]));
+      return {
+        status: 'success',
+        data: {
+          rev: 1,
+          acciones: ['ver', 'crear', 'editar', 'eliminar'],
+          modulos,
+          roles: [
+            { id: 'superadmin', nombre: 'Superadmin', base: 'superadmin', protegido: true, guardado: false, modulos: todos() },
+            { id: 'admin', nombre: 'Administración', base: 'admin', protegido: true, guardado: false, modulos: todos() },
+            { id: 'coordinador', nombre: 'Coordinación', base: 'coordinador', protegido: false, guardado: true, modulos: parcial(['dashboard', 'encuestas', 'animales', 'acogidas', 'adopciones', 'socios', 'web', 'recordatorios'], ['encuestas', 'animales', 'acogidas', 'adopciones']) },
+            { id: 'voluntario', nombre: 'Voluntariado', base: 'voluntario', protegido: false, guardado: false, modulos: parcial(['dashboard', 'encuestas', 'animales', 'acogidas', 'adopciones', 'web'], ['encuestas', 'animales', 'adopciones']) },
+            { id: 'tesoreria', nombre: 'Tesorería', base: 'tesoreria', protegido: false, guardado: false, modulos: parcial(['dashboard', 'animales', 'donaciones'], ['donaciones']) },
+            { id: 'consulta', nombre: 'Consulta', base: 'consulta', protegido: false, guardado: false, modulos: parcial(['dashboard', 'animales'], []) },
+            { id: 'educador', nombre: 'Educador/a', base: 'voluntario', protegido: false, guardado: true, modulos: parcial(['dashboard', 'encuestas', 'animales'], ['animales']) }
+          ]
+        }
+      };
+    }
     case 'auditoria':
       if (role !== 'admin' && role !== 'superadmin') return { status: 'error', error: 'Solo administración puede consultar este recurso', code: 403 };
       return {
