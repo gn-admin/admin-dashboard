@@ -12,7 +12,7 @@
 - **Pruebas en vivo (v390, ZZ TEST, todo borrado):** documentos de 5/50/100 MB privados y abiertos por partes (1/7/13), reanudar tras corte, cancelar (a mitad y con temporal en `_Subidas` → papelera), permisos (consulta 403, sesiones ajenas 403, límite 101 MB 413), contrato 50 MB, documento web 50 MB, base64 de respaldo, `limpiarsubidashuerfanas` admin OK y `_Subidas` sin activos; Playwright en el panel local con 11 MB en 3 trozos (progreso 0 → 45 → 91 → 100 %).
 - **Local:** `tests/subida-directa.test.js` 12/12, `tests/roles-d1.test.js` 22/22, `tests-de-cambios --estricto` (33 tests / 405 pruebas), `npm run lint` OK.
 - **No probado en vivo:** flujo completo de `voluntario-doc` (la aprobación del voluntario de prueba envía correo; solo se probaron validaciones 403/404) y apagado de la flag en producción (cubierto en tests; rollback con Script Property `SUBIDA_DIRECTA_DRIVE=0` o env `false`).
-- **Pendiente:** push a `main` y verificación en producción (se actualiza al publicar).
+- **Publicación:** commits `35f1e58` y `e0a8687` en `origin/main`; workflow «Deploy a GitHub Pages» de `e0a8687` en **success**. Producción (`https://gn-admin.github.io/admin-dashboard/`) sirve `gn-encuestas-v1065`, `js/subidas.js` (200), `js/config.js` con `subidaDirectaDrive: true` y `limitesSubida`, y `js/dashboard.js` con `SubidasDrive.subir` y descarga por partes. El primer push falló en CI por `tests/contrato-pdf-subido.test.js` (corregido, con prueba de descarga por partes y registrado en `REGISTRO_TESTS.json`); suite completa `npm test` 729/729. Sin pendientes de código; quedan solo la prueba manual del flujo de voluntariado y el rollback de la flag si hiciera falta.
 
 ## 2026-12-23 — Pull del panel y backend local sincronizado con producción (v388)
 
