@@ -217,13 +217,12 @@ describe('Esqueletos por bloque y estados de error', () => {
 });
 
 describe('Rendimiento visual y accesibilidad', () => {
-  it('portada de la ficha con prioridad alta y miniaturas diferidas', () => {
+  it('portada de la ficha con prioridad alta, miniaturas diferidas y listas sin content-visibility', () => {
     const dash = leer('src/js/dashboard.js');
     assert.match(dash, /class="foto-hero"[\s\S]{0,260}fetchpriority="high" decoding="async"/);
     const css = leer('src/css/styles.css');
-    assert.match(css, /\.web-tabla tbody tr,\s*\.personas-table tbody tr\s*\{[^}]*content-visibility:\s*auto/);
-    assert.match(css, /\.animal-card\s*\{[^}]*content-visibility:\s*auto/);
-    assert.match(css, /@media print\s*\{[^}]*content-visibility:\s*visible !important/);
+    // El primer toque tras desplazarse fallaba en WebKit con content-visibility:auto en filas y tarjetas.
+    assert.doesNotMatch(css, /content-visibility:\s*auto/);
   });
 
   it('modales tienen salida animada y el movimiento reducido quita animaciones infinitas', () => {

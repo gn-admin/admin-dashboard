@@ -23208,21 +23208,15 @@ const Dashboard = {
       <input type="hidden" id="${campo}" value="${this._esc(lista(clave).join(', '))}">
       <p class="personas-form-hint" id="${campo}-ayuda">${ayuda}</p>
     </div>`;
-    const datoFijo = (etiqueta, texto) => `<div class="form-group"><span class="form-label">${etiqueta}</span><p class="vol-form-ro">${this._esc(texto || '—')}</p></div>`;
     const ayudaLista = 'Escribe un valor y pulsa coma (,) o Intro para añadirlo como etiqueta. La × quita la etiqueta.';
-    // Una ficha del cuestionario no edita los datos personales: se muestran
-    // como texto, sin inputs que parezcan editables.
-    const datosPersonales = desdeSolicitud
-      ? `<div class="form-row">${datoFijo('Nombre', valor('nombre'))}${datoFijo('Email', valor('email'))}</div>
-         <div class="form-row">${datoFijo('Teléfono', valor('telefono'))}${datoFijo('DNI/NIE', valor('dni_nie'))}</div>
-         <div class="form-row">${datoFijo('Fecha de nacimiento', valor('fecha_nacimiento') ? this._fmtFecha(valor('fecha_nacimiento')) : '')}${datoFijo('Localidad', valor('localidad'))}</div>
-         <div class="form-row">${datoFijo('Dirección postal', valor('direccion_postal'))}${datoFijo('Código postal', valor('codigo_postal'))}</div>`
-      : `<div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(valor('nombre'))}" autocomplete="name" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(valor('email'))}" autocomplete="email" inputmode="email" required></div></div>
+    // Los datos personales se pueden corregir en cualquier ficha, también en
+    // las que vienen del cuestionario. Si el cambio es sensible, se confirma.
+    const datosPersonales = `<div class="form-row"><div class="form-group"><label for="vol-nombre">Nombre *</label><input type="text" id="vol-nombre" value="${this._esc(valor('nombre'))}" autocomplete="name" required></div><div class="form-group"><label for="vol-email">Email *</label><input type="email" id="vol-email" value="${this._esc(valor('email'))}" autocomplete="email" inputmode="email" required></div></div>
          <div class="form-row"><div class="form-group"><label for="vol-telefono">Teléfono</label><input type="text" id="vol-telefono" value="${this._esc(valor('telefono'))}" autocomplete="tel" inputmode="tel"></div><div class="form-group"><label for="vol-dni">DNI/NIE</label><input type="text" id="vol-dni" value="${this._esc(valor('dni_nie'))}" placeholder="Ej: 12345678Z" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="personas-form-hint">Se usa para el enlace de alta. Si cambia con un enlace activo, se invalida.</p></div></div>
          <div class="form-row"><div class="form-group"><label for="vol-nacimiento">Fecha de nacimiento</label><input type="date" id="vol-nacimiento" value="${this._esc(this._fechaDia(valor('fecha_nacimiento')))}" autocomplete="bday"></div><div class="form-group"><label for="vol-localidad">Localidad</label><input type="text" id="vol-localidad" value="${this._esc(valor('localidad'))}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
          <div class="form-row"><div class="form-group"><label for="vol-direccion">Dirección postal</label><input type="text" id="vol-direccion" value="${this._esc(valor('direccion_postal'))}" autocomplete="street-address"></div><div class="form-group"><label for="vol-cp">Código postal</label><input type="text" id="vol-cp" value="${this._esc(valor('codigo_postal'))}" inputmode="numeric" autocomplete="postal-code"></div></div>`;
     this._renderForm(this._voluntariosPageId(), `<div class="form-card" style="margin-bottom:16px"><h3>${isEdit ? 'Editar ficha de voluntariado' : 'Nueva ficha de voluntariado'}</h3>
-      ${desdeSolicitud ? `<div class="alert-item info" style="margin-bottom:12px;flex-wrap:wrap">${Icons.info} <span>Esta ficha viene del cuestionario de solicitud. Los datos personales no se editan; sí la sección, el área, la disponibilidad, la descripción de actividades y las notas internas.</span><button type="button" class="btn btn-outline-green btn-sm" style="margin-left:auto" data-action="verCuestionarioVoluntario" data-arg0="${this._esc(data.id)}">${Icons.clipboard} Ver cuestionario</button></div>` : ''}
+      ${desdeSolicitud ? `<div class="alert-item info" style="margin-bottom:12px;flex-wrap:wrap">${Icons.info} <span>Esta ficha viene del cuestionario de solicitud. Puedes corregir los datos personales; si cambias un dato sensible (DNI/NIE, email, teléfono, etc.), se pedirá confirmación. También puedes editar la sección, el área, la disponibilidad, la descripción de actividades y las notas internas.</span><button type="button" class="btn btn-outline-green btn-sm" style="margin-left:auto" data-action="verCuestionarioVoluntario" data-arg0="${this._esc(data.id)}">${Icons.clipboard} Ver cuestionario</button></div>` : ''}
       <form data-submit="saveVoluntario" data-sarg0="${isEdit ? 'true' : 'false'}" data-sarg1="${this._esc(data && data.id || '')}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
         <div class="personas-form-section"><div class="personas-form-section-title">Datos personales</div>
           ${datosPersonales}
@@ -23316,38 +23310,29 @@ const Dashboard = {
     const finGuardar = this._guardando(e.target);
     if (!finGuardar) return;
     const actual = isEdit ? this._byId(this.voluntarios, id) : null;
-    const esFormulario = !!(actual && (actual.origen_tipo === 'formulario' || actual.form1_response_id));
-    let data;
-    if (esFormulario) {
-      // Los datos personales son de solo lectura: solo viajan los campos de gestión.
-      data = {
-        seccion_asignada: (document.getElementById('vol-seccion')?.value || '').trim(),
-        area_actividad: (document.getElementById('vol-area')?.value || '').trim(),
-        disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
-        descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
-        notas: (document.getElementById('vol-notas')?.value || '').trim()
-      };
-    } else {
-      data = {
-        nombre: (document.getElementById('vol-nombre')?.value || '').trim(),
-        email: (document.getElementById('vol-email')?.value || '').trim(),
-        telefono: (document.getElementById('vol-telefono')?.value || '').trim(),
-        dni_nie: (document.getElementById('vol-dni')?.value || '').trim(),
-        seccion_asignada: (document.getElementById('vol-seccion')?.value || '').trim(),
-        area_actividad: (document.getElementById('vol-area')?.value || '').trim(),
-        fecha_nacimiento: document.getElementById('vol-nacimiento')?.value || '',
-        localidad: (document.getElementById('vol-localidad')?.value || '').trim(),
-        direccion_postal: (document.getElementById('vol-direccion')?.value || '').trim(),
-        codigo_postal: (document.getElementById('vol-cp')?.value || '').trim(),
-        disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
-        descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
-        notas: (document.getElementById('vol-notas')?.value || '').trim()
-      };
-      if (!data.nombre || !data.email) { this.showSnackbar('Nombre y email son obligatorios', 'warning'); finGuardar(); return; }
-      if (!this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
-      if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
-      if (data.fecha_nacimiento && !this._fechaValida(data.fecha_nacimiento)) { this.showSnackbar('La fecha de nacimiento no es válida', 'warning'); finGuardar(); return; }
-      data.telefono = this._telefonoNormalizado(data.telefono);
+    const data = {
+      nombre: (document.getElementById('vol-nombre')?.value || '').trim(),
+      email: (document.getElementById('vol-email')?.value || '').trim(),
+      telefono: (document.getElementById('vol-telefono')?.value || '').trim(),
+      dni_nie: (document.getElementById('vol-dni')?.value || '').trim(),
+      seccion_asignada: (document.getElementById('vol-seccion')?.value || '').trim(),
+      area_actividad: (document.getElementById('vol-area')?.value || '').trim(),
+      fecha_nacimiento: document.getElementById('vol-nacimiento')?.value || '',
+      localidad: (document.getElementById('vol-localidad')?.value || '').trim(),
+      direccion_postal: (document.getElementById('vol-direccion')?.value || '').trim(),
+      codigo_postal: (document.getElementById('vol-cp')?.value || '').trim(),
+      disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
+      descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
+      notas: (document.getElementById('vol-notas')?.value || '').trim()
+    };
+    if (!data.nombre || !data.email) { this.showSnackbar('Nombre y email son obligatorios', 'warning'); finGuardar(); return; }
+    if (!this._emailValido(data.email)) { this.showSnackbar('Indica un email válido', 'warning'); finGuardar(); return; }
+    if (!this._telefonoValido(data.telefono)) { this.showSnackbar('Teléfono no válido: usa entre 6 y 15 dígitos', 'warning'); finGuardar(); return; }
+    if (data.fecha_nacimiento && !this._fechaValida(data.fecha_nacimiento)) { this.showSnackbar('La fecha de nacimiento no es válida', 'warning'); finGuardar(); return; }
+    data.telefono = this._telefonoNormalizado(data.telefono);
+    if (isEdit && actual) {
+      const cambios = this._voluntarioCambiosSensiblesAprobacion(actual, data);
+      if (cambios.length && !(await this._voluntarioConfirmarCambiosSensibles(cambios))) { finGuardar(); return; }
     }
     try {
       if (isEdit) {

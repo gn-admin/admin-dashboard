@@ -1,0 +1,8 @@
+# 2026-12-22 — Revisión del toque único y del hover táctil
+
+- **Qué cambia:** se revisa el bloque táctil de `styles.css`. La lista de `:hover` anulados en táctil baja a los controles que aún se mueven en ese modo: `.stat-card`, `.acogida-card`, `.animal-card`, `.hub-card`, `.scroll-to-top`, `.tools-card`, `a.webc-kpi` y las imágenes de `.animal-card` y `.web-cover-card` (`.bl-card`, `.socio-card`, `.btn-primary`, `.response-card`, `.dash-kpi`, `button.web-summary-pill` y `.personas-quick-link` ya estaban anulados por otras reglas o solo se mueven con ratón). Se añaden reglas de `:active` en táctil para `.btn-primary`, `.response-card`, `.animal-card` y `.hub-card`: si el navegador mantiene `:hover` y `:active` a la vez, el pulsado conserva su escala de feedback y `.hub-card` deja de elevarse al pulsar. Se quita `touch-action: manipulation` repetido en `.html-editor-btn` y `.html-editor-select`: la regla global `html, body` ya lo aplica a toda la app y mantiene el desplazamiento y el pellizco.
+- **Archivos:** `src/css/styles.css`, `src/sw.js`, 9 tests de caché, `tests/diseno.test.js`, `docs/cambios/2026-12-22-revision-toque-unico.md`, `memory.md`.
+- **¿Necesita tests?:** Sí, revisión estática y de comportamiento táctil en navegador.
+- **Comprobado:** `node --test tests/diseno.test.js` y los 9 tests de caché; `npm run lint`; sonda Playwright en móvil con `:hover`, `:active` y ambos forzados (sin elevación en hover y con escala de feedback al pulsar); scroll táctil vertical simulado (349 px con y sin `touch-action: manipulation`); `git diff --check` limpio.
+- **No comprobado:** iPhone/iPad real y gesto de pellizco real.
+- **Caché:** `CACHE_NAME` `gn-encuestas-v1052` → `gn-encuestas-v1053`.

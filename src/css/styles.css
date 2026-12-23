@@ -10727,15 +10727,6 @@ body.modal-open { overflow: hidden; }
   outline-offset: 2px;
 }
 
-/* content-visibility para rendimiento en listas muy largas (encuestas). Se
-   limita a la tarjeta de respuesta: en las fichas de animal o en la lista
-   negra el ahorro no compensa (el navegador deja en blanco lo que aún no ha
-   entrado en pantalla, y al imprimir o compartir la vista salían huecos). */
-.response-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 140px;
-}
-
 /* Tooltip en rail de sidebar (tablet) */
 .sidebar.collapsed .sidebar-link[data-tooltip]:hover::after,
 .sidebar.collapsed .sidebar-link[data-tooltip]:focus::after {
@@ -12468,7 +12459,6 @@ a.dash-kpi:focus-visible, a.dash-action:focus-visible { outline: 2px solid var(-
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  touch-action: manipulation;
 }
 .html-editor-btn:hover {
   border-color: var(--border-color);
@@ -12502,7 +12492,6 @@ a.dash-kpi:focus-visible, a.dash-action:focus-visible { outline: 2px solid var(-
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  touch-action: manipulation;
 }
 .html-editor-select:focus-visible {
   outline: 2px solid var(--primary);
@@ -21815,20 +21804,9 @@ html[data-theme="dark"] .webc-consulta-mensaje { background: #0f1a13; border-lef
 /* Cargando con esqueleto en informes y copias (misma forma que el contenido). */
 .irun-loading--skel, .milan-loading--skel { display: grid; gap: 12px; width: 100%; padding: 4px 0; }
 
-/* Listas largas: el navegador reserva la altura de las filas y aplaza su
-diseño hasta que entran en pantalla. */
-.web-tabla tbody tr,
-.personas-table tbody tr {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 52px;
-}
-.animal-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 210px;
-}
-@media print {
-  .web-tabla tbody tr, .personas-table tbody tr, .animal-card { content-visibility: visible !important; }
-}
+/* Listas largas y tarjetas interactivas sin `content-visibility`: en WebKit,
+   justo después de desplazarse, el primer toque podía caer en una fila o
+   tarjeta aún sin pintar y no abrir nada. */
 
 /* Movimiento reducido: además de acortar transiciones, quita animaciones
    infinitas (spinners y esqueletos) y las de entrada de página. */
@@ -21894,26 +21872,20 @@ diseño hasta que entran en pantalla. */
 
 /* ===== Toque y clic único ===== */
 /* Sin retardo de doble toque en móvil/tablet: un toque activa el control al
-   instante, y el pellizco para ampliar sigue permitido. */
+   instante. El desplazamiento y el pellizco para ampliar siguen permitidos. */
 html, body { touch-action: manipulation; }
 
-/* En pantallas táctiles no hay hover real: si una tarjeta o botón se eleva al
-   pasar el dedo, el objetivo se mueve entre el primer toque y el clic y Safari
-   pide un segundo toque. Se anula la elevación; los botones mantienen su
-   feedback de pulsado. */
+/* En pantallas táctiles no hay hover real: si una tarjeta se eleva al pasar el
+   dedo, el objetivo se mueve entre el primer toque y el clic y Safari puede
+   pedir un segundo toque. Solo se anulan los hover que mueven algo en táctil
+   (los demás ya están anulados o solo existen con ratón); al pulsar se
+   conserva la escala de feedback. */
 @media (hover: none), (pointer: coarse) {
-  .btn-primary:hover:not(:disabled),
   .stat-card:hover,
-  .response-card:hover,
-  .bl-card:hover,
-  .socio-card:hover,
+  .acogida-card:hover,
   .animal-card:hover,
   .hub-card:hover,
-  .dash-kpi:hover,
-  .acogida-card:hover,
   .scroll-to-top:hover,
-  button.web-summary-pill:hover,
-  .personas-quick-link:hover,
   .tools-card:hover,
   a.webc-kpi:hover {
     transform: none;
@@ -21922,4 +21894,8 @@ html, body { touch-action: manipulation; }
   .web-cover-card:hover .web-cover-thumb img {
     transform: none;
   }
+  .btn-primary:active:not(:disabled) { transform: scale(0.97); }
+  .response-card:active,
+  .animal-card:active { transform: scale(0.99); }
+  .hub-card:active { transform: scale(0.97); }
 }

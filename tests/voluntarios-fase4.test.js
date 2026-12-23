@@ -42,8 +42,9 @@ describe('Voluntariado · Fase 4', () => {
     let enviado = null;
     global.document = { getElementById: (id) => campos[id] || null };
     global.API = { updateVoluntario: async (id, data) => { enviado = data; return { data }; } };
-    d.voluntarios = [{ id: 'v1', nombre: 'Ana', email: 'ana@test.es', telefono: '600123123', estado: 'SOLICITUD', origen_tipo: 'manual' }];
+    d.voluntarios = [{ id: 'v1', nombre: 'Ana', email: 'ana@test.es', telefono: '600123123', dni_nie: '12345678Z', estado: 'SOLICITUD', origen_tipo: 'manual' }];
     d._guardando = () => () => {};
+    d._confirm = async () => true;
     d._scheduleTopbarAlerts = () => {};
     d.showSnackbar = () => {};
     d.cancelForm = () => {};
@@ -122,6 +123,77 @@ describe('Voluntariado · Fase 4', () => {
     }
     assert.equal(llamadas, 0, 'el backend no recibe datos si se cancela');
     assert.equal(liberado, 1, 'el guard se libera al cancelar');
+  });
+
+  it('pide confirmación al editar datos sensibles de una ficha de Formación', async () => {
+    const d = Object.create(Dashboard);
+    const v = {
+      id: 'v-form', estado: 'PENDIENTE_CURSO', origen_tipo: 'formulario', form1_response_id: 'resp-zz-test',
+      nombre: 'ZZ TEST Ana Formación', email: 'zz.test.formacion@example.test', telefono: '600123123',
+      dni_nie: '12345678Z', fecha_nacimiento: '1990-12-03', localidad: 'Irun',
+      direccion_postal: 'Calle ZZ TEST 1', codigo_postal: '20301',
+      seccion_asignada: 'Perros', area_actividad: 'Paseos', disponibilidad_horaria: 'Tardes',
+      descripcion_actividades: 'Paseos', notas: ''
+    };
+    d.voluntarios = [v];
+    const campos = {
+      'vol-nombre': v.nombre,
+      'vol-email': 'zz.test.nueva@example.test',
+      'vol-telefono': v.telefono,
+      'vol-dni': '87654321X',
+      'vol-seccion': 'Gatos',
+      'vol-area': v.area_actividad,
+      'vol-nacimiento': v.fecha_nacimiento,
+      'vol-localidad': v.localidad,
+      'vol-direccion': v.direccion_postal,
+      'vol-cp': v.codigo_postal,
+      'vol-disponibilidad': v.disponibilidad_horaria,
+      'vol-actividades': v.descripcion_actividades,
+      'vol-notas': 'Nota ZZ TEST'
+    };
+    const prevDoc = global.document;
+    const prevApi = global.API;
+    let aceptar = false;
+    let llamadas = 0;
+    let liberado = 0;
+    let ultimoEnvio = null;
+    const confirmaciones = [];
+    global.document = { getElementById: (id) => (campos[id] !== undefined ? { value: campos[id] } : null) };
+    global.API = { updateVoluntario: async (id, data) => { llamadas += 1; ultimoEnvio = { id, data }; return { data }; } };
+    d._guardando = () => () => { liberado += 1; };
+    d._confirm = async (msg, title, okLabel) => {
+      confirmaciones.push({ msg, title, okLabel });
+      return aceptar;
+    };
+    d._scheduleTopbarAlerts = () => {};
+    d.showSnackbar = () => {};
+    d.cancelForm = () => {};
+    d.viewVoluntario = () => {};
+    try {
+      await Dashboard.saveVoluntario.call(d, { preventDefault() {}, target: {} }, true, 'v-form');
+      assert.equal(llamadas, 0, 'cancelar no llama al backend');
+      assert.equal(liberado, 1, 'el guard se libera al cancelar');
+      assert.equal(confirmaciones.length, 1);
+      assert.equal(confirmaciones[0].title, 'Cambiar datos sensibles');
+      assert.equal(confirmaciones[0].okLabel, 'Sí, cambiar');
+      assert.match(confirmaciones[0].msg, /zz\.test\.formacion@example\.test/);
+      assert.match(confirmaciones[0].msg, /zz\.test\.nueva@example\.test/);
+      assert.match(confirmaciones[0].msg, /87654321X/);
+
+      aceptar = true;
+      await Dashboard.saveVoluntario.call(d, { preventDefault() {}, target: {} }, true, 'v-form');
+    } finally {
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+      if (prevApi === undefined) delete global.API; else global.API = prevApi;
+    }
+    assert.equal(llamadas, 1, 'al confirmar se guarda una vez');
+    assert.equal(liberado, 2);
+    assert.equal(ultimoEnvio.id, 'v-form');
+    assert.equal(ultimoEnvio.data.email, 'zz.test.nueva@example.test');
+    assert.equal(ultimoEnvio.data.dni_nie, '87654321X');
+    assert.equal(ultimoEnvio.data.seccion_asignada, 'Gatos');
+    assert.equal(ultimoEnvio.data.notas, 'Nota ZZ TEST');
+    assert.equal(v.email, 'zz.test.nueva@example.test');
   });
 
   it('agrupa actividades activas por evento y voluntario', () => {

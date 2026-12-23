@@ -221,4 +221,121 @@ describe('Voluntarios · pantalla Formación', () => {
       await browser.close();
     }
   });
+
+  it('edita datos sensibles en Formación con confirmación en móvil, tablet y escritorio', async (t) => {
+    let browser;
+    try {
+      browser = await chromium.launch({ headless: true });
+    } catch (err) {
+      t.skip(`Chromium no disponible: ${err.message}`);
+      return;
+    }
+
+    const FICHA = {
+      id: 'v-form-zz', nombre: 'ZZ TEST Ana Formación', email: 'zz.test.formacion@example.test',
+      telefono: '600123123', dni_nie: '12345678Z', estado: 'PENDIENTE_CURSO',
+      origen_tipo: 'formulario', form1_response_id: 'resp-zz-test',
+      fecha_nacimiento: '1990-12-03', localidad: 'Irun', direccion_postal: 'Calle ZZ TEST 1',
+      codigo_postal: '20301', seccion_asignada: 'Perros', area_actividad: 'Paseos',
+      disponibilidad_horaria: 'Tardes', descripcion_actividades: 'Paseos', notas: ''
+    };
+    const TAMANOS = [
+      { nombre: 'móvil', width: 390, height: 844 },
+      { nombre: 'tablet', width: 768, height: 1024 },
+      { nombre: 'escritorio', width: 1280, height: 900 }
+    ];
+
+    try {
+      for (const tam of TAMANOS) {
+        const context = await browser.newContext({ viewport: { width: tam.width, height: tam.height }, bypassCSP: true });
+        const page = await context.newPage();
+        const errores = [];
+        page.on('pageerror', (err) => errores.push(err));
+
+        await page.setContent(HTML_INDEX, { waitUntil: 'domcontentloaded' });
+        await page.addStyleTag({ path: path.join(RAIZ, 'src/css/styles.css') });
+        await page.evaluate(() => {
+          const pagina = document.getElementById('page-voluntarios-formacion');
+          pagina.classList.add('active');
+          let padre = pagina.parentElement;
+          while (padre) { padre.classList.add('active'); padre = padre.parentElement; }
+          pagina.innerHTML = '<div class="page-list-container"></div><div class="page-detail-container"></div>';
+        });
+        await page.addScriptTag({ path: path.join(RAIZ, 'src/js/icons.js') });
+        await page.addScriptTag({ path: path.join(RAIZ, 'src/js/dashboard.js') });
+
+        await page.evaluate(async (ficha) => {
+          window.__zzEnviados = [];
+          Dashboard.voluntarios = [ficha];
+          Dashboard._loadList = async () => [ficha];
+          Dashboard.puedeAccederPagina = () => true;
+          Dashboard.puedeEditar = () => true;
+          Dashboard._voluntariosGrupo = 'formacion';
+          Dashboard._voluntarioEventosLista = [];
+          Dashboard._sinConflictos = async () => true;
+          Dashboard._initActionDelegation();
+          Dashboard._scheduleTopbarAlerts = () => {};
+          Dashboard.cancelForm = () => {};
+          Dashboard.viewVoluntario = () => {};
+          Dashboard.showSnackbar = () => {};
+          window.API = {
+            updateVoluntario: async (id, data) => {
+              window.__zzEnviados.push({ id, data });
+              return { data };
+            }
+          };
+          Dashboard.showVoluntarioForm(ficha);
+        }, FICHA);
+
+        const form = page.locator('#page-voluntarios-formacion form[data-submit="saveVoluntario"]');
+        assert.equal(await page.locator('#vol-email').isEditable(), true, `${tam.nombre}: email editable`);
+        assert.equal(await page.locator('#vol-dni').isEditable(), true, `${tam.nombre}: DNI editable`);
+        assert.equal(await page.locator('#vol-nombre').isEditable(), true, `${tam.nombre}: nombre editable`);
+        assert.match(await page.locator('.alert-item.info').textContent(), /Puedes corregir los datos personales/);
+
+        const desborde = await page.evaluate(() => {
+          const pagina = document.getElementById('page-voluntarios-formacion');
+          const card = pagina.querySelector('.form-card');
+          const borde = card ? card.getBoundingClientRect() : null;
+          return { scroll: pagina.scrollWidth > pagina.clientWidth + 1, derecha: borde ? borde.right > window.innerWidth + 1 : false };
+        });
+        assert.equal(desborde.scroll, false, `${tam.nombre}: sin scroll horizontal`);
+        assert.equal(desborde.derecha, false, `${tam.nombre}: la tarjeta cabe en la pantalla`);
+
+        await page.fill('#vol-email', 'zz.test.nueva@example.test');
+        await page.fill('#vol-dni', '87654321X');
+        await page.fill('#vol-notas', 'Nota ZZ TEST');
+
+        // Cancelar: no se guarda y el formulario sigue abierto.
+        await form.locator('button[type="submit"]').click();
+        await page.waitForFunction(() => document.getElementById('confirm-modal')?.style.display === 'flex');
+        assert.equal(await page.locator('#confirm-title').textContent(), 'Cambiar datos sensibles');
+        assert.equal(await page.locator('#confirm-ok').textContent(), 'Sí, cambiar');
+        const mensaje = await page.locator('#confirm-message').textContent();
+        assert.match(mensaje, /zz\.test\.formacion@example\.test/);
+        assert.match(mensaje, /zz\.test\.nueva@example\.test/);
+        assert.match(mensaje, /87654321X/);
+        await page.click('#confirm-cancel');
+        await page.waitForFunction(() => document.getElementById('confirm-modal')?.style.display !== 'flex');
+        assert.equal(await page.evaluate(() => window.__zzEnviados.length), 0, `${tam.nombre}: cancelar no guarda`);
+        assert.equal(await form.isVisible(), true, `${tam.nombre}: el formulario sigue abierto tras cancelar`);
+
+        // Confirmar: se guarda con todos los campos personales y de gestión.
+        await form.locator('button[type="submit"]').click();
+        await page.waitForFunction(() => document.getElementById('confirm-modal')?.style.display === 'flex');
+        await page.click('#confirm-ok');
+        await page.waitForFunction(() => window.__zzEnviados.length === 1);
+        const enviado = await page.evaluate(() => window.__zzEnviados[0]);
+        assert.equal(enviado.id, 'v-form-zz');
+        assert.equal(enviado.data.email, 'zz.test.nueva@example.test');
+        assert.equal(enviado.data.dni_nie, '87654321X');
+        assert.equal(enviado.data.notas, 'Nota ZZ TEST');
+        assert.equal(enviado.data.seccion_asignada, 'Perros');
+        assert.equal(errores.length, 0, `${tam.nombre}: ${errores.map((e) => e.message).join('\n')}`);
+        await context.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  });
 });
