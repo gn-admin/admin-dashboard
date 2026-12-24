@@ -336,3 +336,47 @@ describe('2.8 · preconnect y defer de scripts', () => {
     }
   });
 });
+
+describe('2.7 · pantallas que comparten la carga de encuestas', () => {
+  it('Nueva adopción (buscar cuestionario) usa _cargarEncuestas y no pide responses sueltas', async () => {
+    const llamadas = { encuestas: 0, sueltas: 0, modal: 0 };
+    const d = Object.create(Dashboard);
+    d._cargarEncuestas = async () => { llamadas.encuestas++; };
+    d._loadResponses = async () => { llamadas.sueltas++; return []; };
+    d._cuestionariosAdopcionHtml = () => '';
+    d.showFormModal = () => { llamadas.modal++; };
+    await d.showAdopcionCuestionarios();
+    assert.equal(llamadas.encuestas, 1);
+    assert.equal(llamadas.sueltas, 0);
+    assert.equal(llamadas.modal, 1);
+  });
+
+  it('Contrato de acogida usa la carga compartida para los datos de la encuesta', async () => {
+    const llamadas = { encuestas: 0, sueltas: 0 };
+    const d = Object.create(Dashboard);
+    d._asegurarModsPdf = async () => {};
+    d._byId = () => ({ id: 'ac1', solicitud_id: 'pre-acogida::r1' });
+    d._parseSolicitud = () => ({ surveyId: 'pre-acogida' });
+    d._ensureListas = async () => {};
+    d._cargarEncuestas = async () => { llamadas.encuestas++; };
+    d._loadResponses = async () => { llamadas.sueltas++; return []; };
+    d.showSnackbar = () => {};
+    await d.showContratoAcogida('ac1');
+    assert.equal(llamadas.encuestas, 1);
+    assert.equal(llamadas.sueltas, 0);
+  });
+
+  it('_cargarEncuestas no espera a _arranqueEnCurso (inicio no trae encuestas-datos)', async () => {
+    const d = Object.create(Dashboard);
+    d._loading = {};
+    d._loaded = {};
+    d._arranqueEnCurso = new Promise(() => {});
+    d._loadEncuestasDatos = async () => true;
+    d._loadSurveys = async () => { throw new Error('no debe pedir surveys'); };
+    const res = await Promise.race([
+      d._cargarEncuestas().then(() => 'ok'),
+      new Promise(r => setTimeout(() => r('timeout'), 50))
+    ]);
+    assert.equal(res, 'ok');
+  });
+});

@@ -349,4 +349,204 @@ describe('Galería opcional en el alta de animal', () => {
       if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
     }
   });
+
+  it('con subida directa admite fotos de 15 MB y vídeos de 100 MB en la galería', () => {
+    const doc = mockDocument();
+    const previoDoc = global.document;
+    const previoSubidas = global.SubidasDrive;
+    const previoURL = global.URL;
+    global.document = doc;
+    global.URL = { createObjectURL: () => 'blob:prueba', revokeObjectURL: () => {} };
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type,
+      limitePara: (destino, mime) => mime.indexOf('video/') === 0 ? 100 * 1024 * 1024 : 15 * 1024 * 1024
+    };
+    try {
+      const d = Object.create(Dashboard);
+      d._galeriaAltaFiles = [];
+      d.showSnackbar = () => {};
+      d._galeriaAltaElegir({ value: '', files: [
+        { name: 'video.mp4', type: 'video/mp4', size: 60 * 1024 * 1024 },
+        { name: 'foto.jpg', type: 'image/jpeg', size: 12 * 1024 * 1024 },
+        { name: 'enorme.jpg', type: 'image/jpeg', size: 16 * 1024 * 1024 }
+      ] });
+      assert.deepEqual(d._galeriaAltaFiles.map(x => x.file.name), ['video.mp4', 'foto.jpg']);
+      assert.match(renderAnimalForm(null), /foto hasta 15 MB · vídeo hasta 100 MB/);
+    } finally {
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+      if (previoURL === undefined) delete global.URL; else global.URL = previoURL;
+    }
+  });
+
+  it('_galeriaSubirArchivos sube en directo con destino documento y guarda las filas', async () => {
+    const previoSubidas = global.SubidasDrive;
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    const llamadas = [];
+    const creados = [];
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type,
+      limitePara: (destino, mime) => mime.indexOf('video/') === 0 ? 100 * 1024 * 1024 : 15 * 1024 * 1024,
+      esFallback: () => false,
+      subir: async (file, meta, opts) => {
+        llamadas.push({ file, meta });
+        if (opts && opts.onProgreso) opts.onProgreso({ subido: file.size, porcentaje: 100 });
+        return { data: { fileId: 'F_' + file.name, nombre: meta.nombre, webViewLink: 'https://drive.example/' + file.name } };
+      }
+    };
+    global.API = {
+      uploadDocumento: async () => { throw new Error('no debe usar base64'); },
+      createDocumento: async (row) => { creados.push(row); return { data: row }; }
+    };
+    global.document = { querySelectorAll: () => [] };
+    try {
+      const d = Object.create(Dashboard);
+      d.animales = [{ id: 'A1', nombre: 'Luna' }];
+      d.documentos = [];
+      d.puedeEditar = () => true;
+      d._ensureListas = async () => {};
+      d._galeriaFotos = () => [];
+      d._galeriaRepintar = () => {};
+      d._galeriaSetIndex = () => {};
+      d.saveLocal = () => {};
+      const avisos = [];
+      d.showSnackbar = (m, t) => avisos.push([m, t]);
+      d._snackErr = (e, m) => avisos.push([m + ': ' + (e && e.message), 'error']);
+      await d._galeriaSubirArchivos('A1', [
+        { name: 'luna.jpg', type: 'image/jpeg', size: 12 * 1024 * 1024 },
+        { name: 'luna.mp4', type: 'video/mp4', size: 6 * 1024 * 1024 }
+      ]);
+      assert.equal(llamadas.length, 2);
+      assert.equal(llamadas.every(x => x.meta.destino === 'documento' && x.meta.animal_id === 'A1'), true);
+      assert.deepEqual(llamadas.map(x => x.meta.tipo).sort(), ['galeria-foto', 'galeria-video']);
+      assert.equal(creados.length, 2);
+      assert.equal(creados.every(r => r.file_id && r.tipo.indexOf('galeria-') === 0), true);
+      assert.equal(d.documentos.length, 2);
+      assert.match(avisos[avisos.length - 1][0], /2 archivos añadidos/);
+    } finally {
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+
+  it('si la directa está apagada, la galería cae a base64 con archivos de hasta 5 MB y avisa del resto', async () => {
+    const previoSubidas = global.SubidasDrive;
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    const base64 = [];
+    const creados = [];
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type,
+      limitePara: (destino, mime) => mime.indexOf('video/') === 0 ? 100 * 1024 * 1024 : 15 * 1024 * 1024,
+      esFallback: e => e && e.code === 'SUBIDA_DESACTIVADA',
+      subir: async () => { const e = new Error('apagada'); e.code = 'SUBIDA_DESACTIVADA'; throw e; }
+    };
+    global.API = {
+      uploadDocumento: async (b64, nombre, mime, tipo) => {
+        base64.push(nombre);
+        return { data: { fileId: 'F_' + nombre, nombre, webViewLink: 'https://drive.example/' + nombre } };
+      },
+      createDocumento: async (row) => { creados.push(row); return { data: row }; }
+    };
+    global.document = { querySelectorAll: () => [] };
+    try {
+      const d = Object.create(Dashboard);
+      d.animales = [{ id: 'A1', nombre: 'Luna' }];
+      d.documentos = [];
+      d.puedeEditar = () => true;
+      d._ensureListas = async () => {};
+      d._galeriaFotos = () => [];
+      d._galeriaRepintar = () => {};
+      d._galeriaSetIndex = () => {};
+      d.saveLocal = () => {};
+      d._galeriaLeerBase64 = async () => 'QUJD';
+      const avisos = [];
+      d.showSnackbar = (m, t) => avisos.push([m, t]);
+      d._snackErr = (e, m) => avisos.push([m + ': ' + (e && e.message), 'error']);
+      await d._galeriaSubirArchivos('A1', [
+        { name: 'pequena.jpg', type: 'image/jpeg', size: 2 * 1024 * 1024 },
+        { name: 'grande.jpg', type: 'image/jpeg', size: 8 * 1024 * 1024 }
+      ]);
+      assert.equal(base64.length, 1);
+      assert.equal(creados.length, 1);
+      assert.equal(d.documentos.length, 1);
+      assert.match(avisos[avisos.length - 1][0], /1 añadidos · 1 con error/);
+      assert.match(avisos[avisos.length - 1][0], /modo básico/);
+    } finally {
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+
+  it('el botón Cancelar aborta la subida y desbloquea nuevas subidas del animal', async () => {
+    const previoSubidas = global.SubidasDrive;
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    let abortada = false;
+    let bloquear = true;
+    const creados = [];
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type,
+      limitePara: (destino, mime) => mime.indexOf('video/') === 0 ? 100 * 1024 * 1024 : 15 * 1024 * 1024,
+      esFallback: () => false,
+      subir: (file, meta, opts) => {
+        if (!bloquear) return Promise.resolve({ data: { fileId: 'F_ok', nombre: meta.nombre, webViewLink: 'https://drive.example/ok' } });
+        return new Promise((resolve, reject) => {
+          opts.signal.addEventListener('abort', () => {
+            abortada = true;
+            const e = new Error('Subida cancelada');
+            e.code = 'CANCELADO';
+            reject(e);
+          });
+        });
+      }
+    };
+    global.API = {
+      uploadDocumento: async () => { throw new Error('no debe usar base64'); },
+      createDocumento: async (row) => { creados.push(row); return { data: row }; }
+    };
+    global.document = { querySelectorAll: () => [] };
+    try {
+      const d = Object.create(Dashboard);
+      d.animales = [{ id: 'A1', nombre: 'Luna' }];
+      d.documentos = [];
+      d.puedeEditar = () => true;
+      d._ensureListas = async () => {};
+      d._galeriaFotos = () => [];
+      d._galeriaRepintar = () => {};
+      d._galeriaSetIndex = () => {};
+      d.saveLocal = () => {};
+      d._galeriaHtml = () => '';
+      const avisos = [];
+      d.showSnackbar = (m, t) => avisos.push([m, t]);
+      d._snackErr = (e, m) => avisos.push([m + ': ' + (e && e.message), 'error']);
+      const html = d._galeriaSeccionHtml('A1');
+      assert.match(html, /data-action="_galeriaCancelarSubida" data-arg0="A1" hidden/);
+      const lenta = d._galeriaSubirArchivos('A1', [{ name: 'video.mp4', type: 'video/mp4', size: 6 * 1024 * 1024 }]);
+      await new Promise(r => setTimeout(r, 0));
+      assert.equal(d._galeriaBusy['A1'], true);
+      d._galeriaCancelarSubida('A1');
+      await lenta;
+      assert.equal(abortada, true);
+      assert.equal(d._galeriaBusy['A1'], undefined);
+      assert.equal(d._galeriaAbortos['A1'], undefined);
+      assert.equal(creados.length, 0);
+      assert.match(avisos[avisos.length - 1][0], /Subida cancelada/);
+      bloquear = false;
+      await d._galeriaSubirArchivos('A1', [{ name: 'luna.jpg', type: 'image/jpeg', size: 12 * 1024 * 1024 }]);
+      assert.equal(creados.length, 1);
+      assert.match(avisos[avisos.length - 1][0], /archivo añadido a la galería/);
+    } finally {
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
 });

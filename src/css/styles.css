@@ -19365,6 +19365,7 @@ html[data-theme="dark"] .vol-skel-dot { background: #1b2a21; animation: none; }
   box-shadow: var(--shadow-sm);
 }
 .animal-ficha .upload-progress-card[hidden] { display: none; }
+.animal-ficha .upload-progress-cancel { align-self: center; flex: 0 0 auto; }
 .animal-ficha .upload-progress-icon {
   width: 36px;
   height: 36px;
@@ -21925,6 +21926,9 @@ html[data-theme="dark"] .webc-alert { background: #2f2410; border-color: #6a4a18
 html[data-theme="dark"] .webc-alert-body strong { color: #f8edd8; }
 html[data-theme="dark"] .webc-alert-icon { color: #fbbf24; }
 html[data-theme="dark"] .webc-consulta-mensaje { background: #0f1a13; border-left-color: #2f8f58; color: #d7e4dc; }
+/* En oscuro el enlace heredaba --primary-text (#063015) sobre la tarjeta #111b15:
+   1,21:1. Se usa el verde claro de los acentos oscuros (~11,3:1). */
+html[data-theme="dark"] .webc-contacto-link { color: #7ce3a4; }
 @media (max-width: 720px) {
   .webc-home, .webc-consultas { gap: 12px; }
   .webc-kpis { gap: 8px; }

@@ -152,6 +152,23 @@ describe('UI/UX · contraste y acciones de tabla', () => {
     assert.match(css, /\.btn-row-action:hover:not\(:disabled\)[^{]*\{[^}]*color:\s*var\(--danger-text\)/);
   });
 
+  it('el enlace de contacto de Consultas web tiene contraste AA en modo oscuro', () => {
+    const css = leer('src/css/styles.css');
+    const regla = css.match(/html\[data-theme="dark"\]\s+\.webc-contacto-link\s*\{\s*color:\s*(#[0-9a-fA-F]{6});/);
+    assert.ok(regla, 'falta la regla de color oscuro para .webc-contacto-link');
+    const fondo = css.match(/:root\[data-theme="dark"\]\s*\{[\s\S]*?--surface:\s*(#[0-9a-fA-F]{6});/);
+    assert.ok(fondo, 'falta --surface en el bloque oscuro');
+    const lum = (hex) => {
+      const rgb = [0, 2, 4].map(i => parseInt(hex.slice(1 + i, 3 + i), 16) / 255)
+        .map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    };
+    const l1 = lum(regla[1]);
+    const l2 = lum(fondo[1]);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    assert.ok(ratio >= 4.5, `contraste ${ratio.toFixed(2)}:1 menor que AA (4,5:1)`);
+  });
+
   it('Donaciones usa una acción de fila discreta y con etiqueta accesible por donante', () => {
     const fin = leer('src/js/dashboard-finanzas.js');
     assert.match(fin, /class="btn btn-row-action btn-sm" data-action="deleteDonacion"/);

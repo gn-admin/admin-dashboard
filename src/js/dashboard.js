@@ -1788,10 +1788,13 @@ const Dashboard = {
 
   // Punto único de carga de encuestas: lote si el backend lo tiene, y si no
   // `surveys` + una `responses` por encuesta. Comparte la operación en curso
-  // para que el arranque y el home no la pidan dos veces.
+  // para que el arranque y el home no la pidan dos veces. No espera a
+  // `_arranqueEnCurso`: `inicio` solo pide estados y notas, no
+  // `encuestas-datos`, así que esperar solo retrasaría el home; el lote en
+  // vuelo se comparte con `_loading.encuestas`.
   _cargarEncuestas(force) {
     if (this._loading.encuestas) return this._loading.encuestas;
-    if (force && this._loaded.encuestasDatos && this._frescaDeArranque('encuestas')) return Promise.resolve();
+    if (this._loaded.encuestasDatos && (!force || this._frescaDeArranque('encuestas'))) return Promise.resolve();
     const load = (async () => {
       if (await this._loadEncuestasDatos(force)) return;
       await this._loadSurveys(force);
@@ -3205,6 +3208,7 @@ const Dashboard = {
           <div class="progress-text">0 de 0</div>
           <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
         </div>
+        <button type="button" class="btn btn-outline-green btn-sm upload-progress-cancel" data-action="_galeriaCancelarSubida" data-arg0="${id}" hidden>Cancelar subida</button>
       </div>
     </div>`;
   },
@@ -3212,6 +3216,22 @@ const Dashboard = {
   _galeriaSeccionEl(animalId) {
     return [...document.querySelectorAll('.page-detail-container.active .galeria-seccion')]
       .find(s => String(s.dataset.galeriaAnimal) === String(animalId)) || null;
+  },
+
+  // Cancela la subida en curso de este animal con el AbortController que se
+  // pasa a `SubidasDrive.subir`. Los archivos ya terminados se conservan.
+  _galeriaCancelarSubida(animalId) {
+    const id = String(animalId || '');
+    const ctrl = this._galeriaAbortos && this._galeriaAbortos[id];
+    if (!ctrl || ctrl.signal.aborted) return;
+    try { ctrl.abort(); } catch (e) {}
+    const sec = this._galeriaSeccionEl(animalId);
+    const btn = sec ? sec.querySelector('.upload-progress-cancel') : null;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Cancelando…';
+    }
+    this.showSnackbar('Cancelando la subida…', 'info');
   },
 
   _galeriaHtml(animalId) {
@@ -3230,7 +3250,7 @@ const Dashboard = {
         <div class="galeria-dropzone-copy">
           <strong>Galería vacía</strong>
           <span>${puedeGaleria ? 'Sube fotos o vídeos para verlos en la ficha y en la web.' : 'Todavía no hay fotos ni vídeos.'}</span>
-          ${puedeGaleria ? '<small>JPG, PNG, WebP o GIF · MP4 o WebM · máx. 10 MB</small>' : ''}
+          ${puedeGaleria ? `<small>JPG, PNG, WebP, GIF o AVIF · MP4 o WebM · ${this._esc(this._galeriaLimiteTexto())}</small>` : ''}
         </div>
         ${puedeGaleria ? botonSubir('Añadir archivos') : ''}
       </div>`;
@@ -3455,7 +3475,7 @@ const Dashboard = {
     files.forEach(f => {
       const tipo = this._galeriaTipoDe(f);
       const cabe = this._galeriaAltaFiles.length < 10;
-      if (!tipo || f.size > 5 * 1024 * 1024 || !cabe) { descartados++; return; }
+      if (!tipo || f.size > this._galeriaLimiteArchivo(f) || !cabe) { descartados++; return; }
       const url = tipo === 'foto' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
         ? URL.createObjectURL(f) : '';
       this._galeriaAltaFiles.push({ file: f, tipo, url });
@@ -3513,6 +3533,43 @@ const Dashboard = {
   _galeriaPeso(file) {
     const kb = Number((file && file.size) || 0) / 1024;
     return kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
+  },
+
+  _galeriaLimiteBase64() {
+    return 5 * 1024 * 1024;
+  },
+
+  // Límite de un archivo de galería: con subida directa manda el límite de
+  // `documento` (foto 15 MB, vídeo 100 MB); sin ella, el tope base64 de 5 MB.
+  _galeriaLimiteArchivo(file) {
+    const legacy = this._galeriaLimiteBase64();
+    if (!this._subidaDirectaActiva()) return legacy;
+    const mime = (typeof SubidasDrive.mimeDeArchivo === 'function')
+      ? SubidasDrive.mimeDeArchivo(file) : String((file && file.type) || '');
+    const lim = typeof SubidasDrive.limitePara === 'function'
+      ? Number(SubidasDrive.limitePara('documento', mime) || 0) : 0;
+    return lim > 0 ? lim : legacy;
+  },
+
+  _galeriaLimiteTexto() {
+    if (!this._subidaDirectaActiva()) return 'máximo 5 MB por archivo';
+    const foto = Math.round(this._galeriaLimiteArchivo({ type: 'image/jpeg', name: 'foto.jpg' }) / (1024 * 1024));
+    const video = Math.round(this._galeriaLimiteArchivo({ type: 'video/mp4', name: 'video.mp4' }) / (1024 * 1024));
+    return 'foto hasta ' + foto + ' MB · vídeo hasta ' + video + ' MB';
+  },
+
+  _galeriaLeerBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+      reader.onload = (ev) => {
+        const raw = ev.target.result;
+        if (!raw) { reject(new Error('Archivo vacío')); return; }
+        const s = String(raw);
+        resolve(s.indexOf(',') !== -1 ? s.split(',')[1] : s);
+      };
+      reader.readAsDataURL(file);
+    });
   },
 
   /** Antes de subir: si hay fotos, enseña la selección y ofrece recortarlas. */
@@ -3871,13 +3928,16 @@ const Dashboard = {
 
     const tipados = entrada.map(file => ({ file, tipo: this._galeriaTipoDe(file) })).filter(x => x.tipo);
     const noValidos = entrada.length - tipados.length;
-    const dentroPeso = tipados.filter(x => x.file.size <= 5 * 1024 * 1024);
+    const dentroPeso = tipados.filter(x => x.file.size <= this._galeriaLimiteArchivo(x.file));
     const pesados = tipados.length - dentroPeso.length;
     const seleccion = dentroPeso.slice(0, disponibles);
     const recortados = dentroPeso.length - seleccion.length;
     const avisos = [];
     if (noValidos) avisos.push(noValidos + (noValidos === 1 ? ' archivo no es una foto o vídeo válido' : ' archivos no son fotos o vídeos válidos'));
-    if (pesados) avisos.push(pesados + (pesados === 1 ? ' archivo supera 5 MB' : ' archivos superan 5 MB'));
+    if (pesados) {
+      const limiteTxt = this._galeriaLimiteTexto();
+      avisos.push(pesados + (pesados === 1 ? ' archivo supera el límite (' : ' archivos superan el límite (') + limiteTxt + ')');
+    }
     if (recortados) avisos.push('solo caben ' + disponibles + (disponibles === 1 ? ' archivo más' : ' archivos más'));
     if (avisos.length) this.showSnackbar(avisos.join(' · '), 'warning');
     if (!seleccion.length) return;
@@ -3887,13 +3947,28 @@ const Dashboard = {
     const sec = this._galeriaSeccionEl(animalId);
     if (sec) { sec.classList.add('is-uploading'); sec.setAttribute('aria-busy', 'true'); }
     const progressEl = sec ? sec.querySelector('[data-galeria-progress]') : null;
-    const setProgress = (done, totalCount, visible) => {
+    const cancelBtn = progressEl ? progressEl.querySelector('.upload-progress-cancel') : null;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const signal = ctrl ? ctrl.signal : null;
+    if (ctrl) {
+      if (!this._galeriaAbortos) this._galeriaAbortos = {};
+      this._galeriaAbortos[String(animalId)] = ctrl;
+    }
+    if (cancelBtn) {
+      cancelBtn.hidden = !ctrl;
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = 'Cancelar subida';
+    }
+    const setProgress = (done, totalCount, visible, porcentaje) => {
       if (!progressEl) return;
       progressEl.hidden = !visible;
       const txt = progressEl.querySelector('.progress-text');
       const bar = progressEl.querySelector('.progress-bar');
-      if (txt) txt.textContent = totalCount ? done + ' de ' + totalCount + '…' : '';
-      if (bar) bar.style.width = (totalCount ? Math.round((done / totalCount) * 100) : 0) + '%';
+      const conBytes = typeof porcentaje === 'number' && isFinite(porcentaje);
+      const pct = conBytes ? Math.max(0, Math.min(100, Math.round(porcentaje)))
+        : (totalCount ? Math.round((done / totalCount) * 100) : 0);
+      if (txt) txt.textContent = totalCount ? (done + ' de ' + totalCount + (conBytes ? ' · ' + pct + ' %' : '…')) : '';
+      if (bar) bar.style.width = pct + '%';
     };
     setProgress(0, seleccion.length, true);
     if (progressEl) {
@@ -3903,52 +3978,100 @@ const Dashboard = {
     }
 
     const LOTE = 3;
+    const directo = this._subidaDirectaActiva();
+    let directoActivo = directo;
+    const totalBytes = seleccion.reduce((s, x) => s + Number((x.file && x.file.size) || 0), 0) || 1;
+    const bytesPorArchivo = seleccion.map(() => 0);
     let subidos = 0;
     let fallidos = 0;
+    let cancelado = false;
+    let primerError = '';
     const nuevos = [];
     const ordenBase = fotos.reduce((max, f) => Math.max(max, Number(f.orden) || 0), -1) + 1;
+    const errorCancelado = () => { const e = new Error('Subida cancelada'); e.code = 'CANCELADO'; return e; };
+
+    const subirUno = async (file, tipo, idx) => {
+      if (signal && signal.aborted) throw errorCancelado();
+      const safeOrig = (file.name || (tipo === 'video' ? 'video.mp4' : 'foto.jpg')).replace(/\s+/g, '_');
+      const upName = 'galeria_' + (a.nombre || 'animal').replace(/\s+/g, '_') + '_' + Date.now().toString(36) + '_' + safeOrig;
+      const mimeType = (typeof SubidasDrive !== 'undefined' && typeof SubidasDrive.mimeDeArchivo === 'function')
+        ? SubidasDrive.mimeDeArchivo(file)
+        : (file.type || (tipo === 'video' ? 'video/mp4' : 'image/jpeg'));
+      let upData = null;
+      if (directoActivo) {
+        try {
+          const res = await SubidasDrive.subir(file, {
+            destino: 'documento',
+            tipo: 'galeria-' + tipo,
+            nombre: upName,
+            mime_type: mimeType,
+            animal_id: a.id,
+            animal_nombre: a.nombre || ''
+          }, {
+            signal: signal || undefined,
+            onProgreso: (p) => {
+              bytesPorArchivo[idx] = Number(p && p.subido) || 0;
+              const hechosBytes = bytesPorArchivo.reduce((s, v) => s + v, 0);
+              setProgress(subidos + fallidos, seleccion.length, true, (hechosBytes / totalBytes) * 100);
+            }
+          });
+          const dd = (res && res.data) || {};
+          if (!dd.fileId) throw new Error((res && res.error) || 'Sin respuesta del servidor al subir');
+          upData = dd;
+        } catch (err) {
+          if (err && err.code === 'CANCELADO') throw err;
+          if (!(typeof SubidasDrive !== 'undefined' && SubidasDrive.esFallback && SubidasDrive.esFallback(err))) throw err;
+          directoActivo = false;
+          if (Number(file.size || 0) > this._galeriaLimiteBase64()) {
+            throw new Error('La subida directa no está disponible y «' + (file.name || 'el archivo') + '» supera el máximo de 5 MB del modo básico.');
+          }
+        }
+      }
+      if (!upData) {
+        if (signal && signal.aborted) throw errorCancelado();
+        const base64 = await this._galeriaLeerBase64(file);
+        if (signal && signal.aborted) throw errorCancelado();
+        const up = await API.uploadDocumento(base64, upName, mimeType, 'galeria-' + tipo, a.id, a.nombre || '');
+        if (!up || !up.data || !up.data.fileId) throw new Error('Sin respuesta del servidor al subir');
+        upData = up.data;
+      }
+      bytesPorArchivo[idx] = Number(file.size || 0);
+      const row = this._galeriaDocRow(a, file, upData, tipo);
+      row.orden = ordenBase + idx;
+      try {
+        await API.createDocumento(row);
+      } catch (errCreate) {
+        // Si ya se subió a Drive pero falló guardar el registro, avisar claramente
+        throw new Error('Archivo subido pero no se pudo guardar en la ficha: ' + this._errMsg(errCreate));
+      }
+      if (!this.documentos) this.documentos = [];
+      this.documentos.push(row);
+      nuevos.push(row.id);
+      return true;
+    };
+
     try {
-      for (let i = 0; i < seleccion.length; i += LOTE) {
+      for (let i = 0; i < seleccion.length && !cancelado; i += LOTE) {
         const lote = seleccion.slice(i, i + LOTE);
-        const resultados = await Promise.allSettled(lote.map(({ file, tipo }, j) => new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
-          reader.onload = async (ev) => {
-            try {
-              const raw = ev.target.result;
-              if (!raw) throw new Error('Archivo vacío');
-              const base64 = String(raw).indexOf(',') !== -1 ? String(raw).split(',')[1] : raw;
-              const safeOrig = (file.name || (tipo === 'video' ? 'video.mp4' : 'foto.jpg')).replace(/\s+/g, '_');
-              const upName = 'galeria_' + (a.nombre || 'animal').replace(/\s+/g, '_') + '_' + Date.now().toString(36) + '_' + safeOrig;
-              const mimeType = file.type || (tipo === 'video' ? 'video/mp4' : 'image/jpeg');
-              const up = await API.uploadDocumento(base64, upName, mimeType, 'galeria-' + tipo, a.id, a.nombre || '');
-              if (!up || !up.data || !up.data.fileId) throw new Error('Sin respuesta del servidor al subir');
-              const row = this._galeriaDocRow(a, file, up.data, tipo);
-              row.orden = ordenBase + i + j;
-              try {
-                await API.createDocumento(row);
-              } catch (errCreate) {
-                // Si ya se subió a Drive pero falló guardar el registro, avisar claramente
-                throw new Error('Archivo subido pero no se pudo guardar en la ficha: ' + this._errMsg(errCreate));
-              }
-              if (!this.documentos) this.documentos = [];
-              this.documentos.push(row);
-              nuevos.push(row.id);
-              resolve(true);
-            } catch (err) { reject(err); }
-          };
-          reader.readAsDataURL(file);
-        })));
-        resultados.forEach(r => { if (r.status === 'fulfilled') subidos++; else { fallidos++; console.warn('Galería upload error:', r.reason); } });
-        setProgress(subidos + fallidos, seleccion.length, true);
+        const resultados = await Promise.allSettled(lote.map(({ file, tipo }, j) => subirUno(file, tipo, i + j)));
+        resultados.forEach(r => {
+          if (r.status === 'fulfilled') { subidos++; return; }
+          if (r.reason && r.reason.code === 'CANCELADO') { cancelado = true; return; }
+          fallidos++;
+          if (!primerError) primerError = (typeof this._errMsg === 'function' ? this._errMsg(r.reason) : String((r.reason && r.reason.message) || r.reason || ''));
+          console.warn('Galería upload error:', r.reason);
+        });
+        const pctBytes = directo ? (bytesPorArchivo.reduce((s, v) => s + v, 0) / totalBytes) * 100 : undefined;
+        setProgress(subidos + fallidos, seleccion.length, true, pctBytes);
         this.saveLocal();
         this._galeriaRepintar(animalId);
       }
 
       if (nuevos.length) this._galeriaSetIndex(animalId, Math.max(0, this._galeriaFotos(animalId).length - nuevos.length));
-      if (subidos && fallidos) this.showSnackbar(subidos + ' añadidos · ' + fallidos + ' con error', 'warning');
+      if (cancelado) this.showSnackbar(subidos ? 'Subida cancelada · ' + subidos + (subidos === 1 ? ' archivo añadido' : ' archivos añadidos') : 'Subida cancelada', 'warning');
+      else if (subidos && fallidos) this.showSnackbar(subidos + ' añadidos · ' + fallidos + ' con error' + (primerError ? ': ' + primerError : ''), 'warning');
       else if (subidos) this.showSnackbar(subidos + (subidos === 1 ? ' archivo añadido a la galería' : ' archivos añadidos a la galería'), 'success');
-      else if (fallidos) this.showSnackbar(fallidos + (fallidos === 1 ? ' archivo no se pudo añadir' : ' archivos no se pudieron añadir'), 'warning');
+      else if (fallidos) this.showSnackbar(fallidos + (fallidos === 1 ? ' archivo no se pudo añadir' : ' archivos no se pudieron añadir') + (primerError ? ': ' + primerError : ''), 'warning');
       // Refrescar documentos desde backend para confirmar persistencia
       try {
         await this._ensureListas(['documentos'], true);
@@ -3958,7 +4081,9 @@ const Dashboard = {
       this._snackErr(err, 'Error al subir archivos');
     } finally {
       if (this._galeriaBusy) delete this._galeriaBusy[animalId];
+      if (this._galeriaAbortos) delete this._galeriaAbortos[String(animalId)];
       if (sec) { sec.classList.remove('is-uploading'); sec.removeAttribute('aria-busy'); }
+      if (cancelBtn) { cancelBtn.hidden = true; cancelBtn.disabled = false; cancelBtn.textContent = 'Cancelar subida'; }
       setProgress(0, 0, false);
     }
   },
@@ -13340,7 +13465,7 @@ const Dashboard = {
       <label for="an-galeria">Fotos y vídeos <span class="form-hint-inline">(opcional)</span></label>
       <input type="file" id="an-galeria" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" multiple data-change="_galeriaAltaElegir" data-cpass="el">
       <p class="form-hint">Puedes añadir fotos y vídeos ahora o después desde la ficha del animal. Se subirán al guardar la ficha.</p>
-      <p class="form-hint">JPG, PNG, WebP, GIF o AVIF · MP4 o WebM · máximo 5 MB por archivo · hasta 10 archivos.</p>
+      <p class="form-hint">JPG, PNG, WebP, GIF o AVIF · MP4 o WebM · ${this._galeriaLimiteTexto()} · hasta 10 archivos.</p>
       <div id="an-galeria-lista" class="galeria-alta">${this._galeriaAltaListaHtml()}</div>
       </div>
       </fieldset>
@@ -18102,7 +18227,7 @@ const Dashboard = {
       this._ensureListas(['animales', 'familias', 'contratos']),
       // El DNI, domicilio y ciudad suelen venir de la encuesta de acogida;
       // se cargan si esta pantalla se abrio antes que Encuestas.
-      sol ? this._loadResponses(sol.surveyId).catch(() => {}) : Promise.resolve()
+      sol ? this._cargarEncuestas().catch(() => {}) : Promise.resolve()
     ]);
     const c = this._byId(this.acogidas, id);
     if (!c) { this.showSnackbar('Caso de acogida no encontrado. Recarga la lista.', 'warning'); return; }
@@ -18413,10 +18538,9 @@ const Dashboard = {
   },
 
   async showAdopcionCuestionarios() {
-    await Promise.all([
-      this._loadResponses('pre-adopcion-perros'),
-      this._loadResponses('pre-adopcion-gatos')
-    ]).catch(() => {});
+    // Carga compartida con Encuestas y el arranque: si `encuestas-datos` está
+    // en vuelo no se piden dos `responses` aparte.
+    await this._cargarEncuestas().catch(() => {});
     this.showFormModal('Buscar cuestionario', `
       <div class="adopcion-cuestionarios">
         <div class="adopcion-buscador">${Icons.search}

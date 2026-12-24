@@ -24,6 +24,11 @@
   };
   var SHA256_MAX_BYTES = 20 * MB;
   var MAX_REINTENTOS = 5;
+  // Si upload-finalizar tarda más que el timeout de la petición (180 s), el
+  // servidor puede seguir trabajando. El cliente vuelve a preguntar hasta este
+  // plazo antes de rendirse, sin cancelar la sesión.
+  var FINALIZAR_PLAZO_MS = 7 * 60 * 1000;
+  var FINALIZAR_ESPERA_PROCESANDO_MS = 3000;
 
   function cfg() {
     try { if (typeof CONFIG !== 'undefined' && CONFIG) return CONFIG; } catch (e) {}
@@ -36,7 +41,7 @@
     if (m) return m;
     var n = String((file && file.name) || '').toLowerCase();
     var ext = n.indexOf('.') !== -1 ? n.slice(n.lastIndexOf('.') + 1) : '';
-    var porExt = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+    var porExt = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
     return porExt[ext] || 'application/octet-stream';
   }
 
@@ -65,12 +70,15 @@
   }
 
   /** Límite en bytes para un destino y un MIME (centralizado en CONFIG). */
-  function limitePara(destino, mime) {
+  function limitePara(destino, mime, tipo) {
     var lim = limitesConfig();
     var cat = categoriaMime(mime);
     if (destino === 'contrato-pdf') return lim.contratoPdfBytes;
     if (destino === 'voluntario-doc') return cat === 'pdf' ? lim.voluntarioPdfBytes : lim.voluntarioImagenBytes;
     if (destino === 'web-documento') {
+      var tw = String(tipo || '').toLowerCase();
+      if (tw === 'portada' || tw === 'galeria') return lim.webImagenBytes;
+      if (tw === 'video') return lim.webVideoBytes;
       if (cat === 'pdf') return lim.webDocumentoBytes;
       if (cat === 'imagen') return lim.webImagenBytes;
       return lim.webVideoBytes;
@@ -205,6 +213,8 @@
    */
   async function subir(archivo, datos, opciones) {
     opciones = opciones || {};
+    var plazoFinalizar = (Number(opciones.plazoFinalizarMs) > 0) ? Number(opciones.plazoFinalizarMs) : FINALIZAR_PLAZO_MS;
+    var esperaProcesando = (Number(opciones.esperaProcesandoMs) > 0) ? Number(opciones.esperaProcesandoMs) : FINALIZAR_ESPERA_PROCESANDO_MS;
     var api = opciones.API || ((typeof API !== 'undefined' && API) ? API : (global && global.API));
     var fetchImpl = opciones.fetch || ((typeof fetch === 'function') ? fetch.bind(global) : null);
     var c = opciones.CONFIG || cfg();
@@ -218,7 +228,7 @@
     var mime = normalizarMime(datos && datos.mime_type) || mimeDeArchivo(archivo);
     if (!mime || mime === 'application/octet-stream') mime = mimeDeArchivo(archivo);
     var destino = String((datos && datos.destino) || '').trim();
-    var maxBytes = limitePara(destino, mime);
+    var maxBytes = limitePara(destino, mime, datos && datos.tipo);
     var totalArchivo = Number(archivo.size || 0);
     if (!totalArchivo) throw crearError('El archivo está vacío', 'ARCHIVO_VACIO');
     if (maxBytes && totalArchivo > maxBytes) {
@@ -270,6 +280,7 @@
         if (sha256) body.sha256 = sha256;
         var res = await api.finalizarSubida(body);
         var d = (res && res.data) || {};
+        if (d.procesando) return { procesando: true };
         if (d.incompleto) {
           var off = Number(d.subido);
           return { incompleto: true, offset: isFinite(off) ? Math.max(0, Math.min(total, off)) : null };
@@ -285,35 +296,56 @@
 
       var offset = 0;
       var intentos = 0;
+      var finalizandoDesde = 0;
+      var intentosFinalizar = 0;
       progreso(0, 'subiendo');
 
       while (true) {
         if (abortada(signal)) throw errorCancelado();
         if (offset >= total) {
+          if (!finalizandoDesde) {
+            finalizandoDesde = Date.now();
+            progreso(total, 'procesando');
+          }
           var fin;
           try {
             fin = await finalizarUnaVez();
           } catch (errFin) {
             if (abortada(signal)) throw errorCancelado();
-            if (reintentableFinalizar(errFin) && intentos < MAX_REINTENTOS) {
-              intentos++;
-              await esperar(600 * Math.pow(2, Math.min(intentos - 1, 4)), signal);
-              continue;
+            if (!reintentableFinalizar(errFin)) throw errFin;
+            intentosFinalizar++;
+            if (intentosFinalizar > MAX_REINTENTOS || (Date.now() - finalizandoDesde) >= plazoFinalizar) {
+              var eFin = crearError('El servidor no pudo confirmar la subida a tiempo. Vuelve a intentarlo.', 'FINALIZAR_TIMEOUT');
+              eFin.cause = errFin;
+              throw eFin;
             }
-            throw errFin;
+            var esperaFin = Math.min(5000, 600 * Math.pow(2, Math.min(intentosFinalizar - 1, 3)));
+            await esperar(Math.min(esperaFin, Math.max(1, plazoFinalizar - (Date.now() - finalizandoDesde))), signal);
+            continue;
+          }
+          if (fin.procesando) {
+            if ((Date.now() - finalizandoDesde) >= plazoFinalizar) {
+              throw crearError('El servidor sigue procesando la subida. Vuelve a intentarlo en unos segundos.', 'FINALIZAR_TIMEOUT');
+            }
+            await esperar(Math.min(esperaProcesando, Math.max(1, plazoFinalizar - (Date.now() - finalizandoDesde))), signal);
+            continue;
           }
           if (!fin.incompleto) {
             progreso(total, 'completado');
             return fin.res;
           }
           if (fin.offset !== null && fin.offset >= total) {
-            intentos++;
-            if (intentos > MAX_REINTENTOS) throw crearError('El servidor no pudo confirmar la subida. Inténtalo de nuevo.', 'FINALIZAR_TIMEOUT');
+            intentosFinalizar++;
+            if (intentosFinalizar > MAX_REINTENTOS || (Date.now() - finalizandoDesde) >= plazoFinalizar) {
+              throw crearError('El servidor no pudo confirmar la subida. Inténtalo de nuevo.', 'FINALIZAR_TIMEOUT');
+            }
             await esperar(800, signal);
             continue;
           }
           offset = fin.offset || 0;
           intentos = 0;
+          finalizandoDesde = 0;
+          intentosFinalizar = 0;
           progreso(offset, 'subiendo');
           continue;
         }
@@ -372,6 +404,7 @@
             // completa (200 sin Access-Control-Allow-Origin). Resolver con el backend.
             try {
               var finRed = await finalizarUnaVez();
+              if (finRed.procesando) { offset = total; intentos = 0; progreso(total, 'procesando'); continue; }
               if (!finRed.incompleto) { progreso(total, 'completado'); return finRed.res; }
               if (finRed.offset !== null) { offset = finRed.offset; intentos = 0; progreso(offset, 'subiendo'); continue; }
             } catch (errFinRed) {
@@ -414,8 +447,10 @@
         if (uploadId) { try { await api.cancelarSubida(uploadId); } catch (e) {} }
         throw errorCancelado();
       }
-      // Si el fallo no es una sesión ocupada, no dejar archivos temporales.
-      if (uploadId && !(err && (err.code === 'OCUPADO' || err.code === 409))) {
+      // No cancelar una subida completa o en finalización: el servidor puede
+      // seguir trabajando y aplicar el cambio aunque la petición ya venció.
+      var noCancelar = !!(err && (err.code === 'OCUPADO' || err.code === 409 || err.code === 'TIMEOUT_RED' || err.code === 'FINALIZAR_TIMEOUT'));
+      if (uploadId && !noCancelar) {
         try { await api.cancelarSubida(uploadId); } catch (e2) {}
       }
       throw err;

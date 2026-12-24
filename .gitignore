@@ -140,6 +140,8 @@ scripts/*
 !tests/voluntarios-fase4.test.js
 # Contrato PDF subido: flujo manual.
 !tests/contrato-pdf-subido.test.js
+# Subida directa resumible a Drive: frontend (las pruebas de backend se omiten si no hay apps-script local).
+!tests/subida-directa.test.js
 # Contrato online: tutor y aceptación con adopción inventada.
 !tests/contrato-online-tutor.test.js
 # Dashboard: resumen PDF de adopción finalizada.

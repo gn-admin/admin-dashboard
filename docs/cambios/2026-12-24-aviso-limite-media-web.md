@@ -1,0 +1,14 @@
+# 2026-12-24 — Aviso de límite visible al subir media web
+
+- **Origen:** prueba local en navegador de la subida directa con una foto y un vídeo grandes en la galería del animal y en la media web.
+- **Problema:** en `src/js/web.js::subirMediaWeb`, al rechazar un archivo por tamaño o tipo se avisaba con `_snack(...)`, pero si no se subía ninguno el cierre mostraba `No se subió ningún archivo. Revisa el tamaño o el formato.` y pisaba el aviso concreto (p. ej. el tope de 10 MB de imagen).
+- **Cambio:** los avisos concretos se guardan en `avisos`. Si no se sube nada, se muestra el aviso concreto; si se sube algo y hubo avisos, el éxito los añade (`Archivo subido · «…» supera el máximo de 10 MB…`) en tipo `warning`. Sin avisos se mantiene el mensaje genérico o el de éxito.
+- **Prueba de navegador (local, simulada, sin producción ni Drive real):** Chromium headless con Playwright, servidor local sobre `src/` y mock de API/Drive (`upload-sesion`, PUT por trozos de 5 MB con 900 ms de retardo y 308/200, `upload-finalizar`, `upload-cancelar`), Firebase simulado.
+  - Galería del animal: texto «foto hasta 15 MB · vídeo hasta 100 MB»; foto de 12 MB con barra y texto «0 de 1 · 42 %», botón «Cancelar subida» visible y fin «1 archivo añadido a la galería»; vídeo de 20 MB con «0 de 1 · 25 %» y fin correcto; foto de 16 MB rechazada con aviso visible «1 archivo supera el límite (foto hasta 15 MB · vídeo hasta 100 MB)» y contador 2/10.
+  - Media web: portada de 6 MB con overlay «luna_portada_grande.jpg · 83 %» (barra 83 %, `aria-valuenow=83`); galería de 6 MB y vídeo de 12 MB («luna_video_web.mp4 · 42 %»); los campos `web-cover`, `web-galeria` y `web-videos` quedan rellenos y el aviso final es «Archivo subido»; imagen de 11 MB rechazada con aviso visible ««luna_imagen_enorme.jpg» supera el máximo de 10 MB. Elige un archivo más pequeño.».
+- **Observación (no tocada):** en la consola del navegador el `<video>` de la galería con enlace `webViewLink` de Drive da aviso de CSP (`default-src 'self'` sin `media-src`). Fuera del alcance de esta tarea; revisar la reproducción de vídeo de Drive aparte.
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1072` → `gn-encuestas-v1073`), 9 tests de caché, `tests/web-media-cards.test.js`, `docs/ESTADO_GENERAL.md`, `memory.md`, esta nota.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** `tests/web-media-cards.test.js`: el último aviso de límite/tipo es el concreto, con tipo `warning`, y no el genérico «No se subió ningún archivo».
+- **Comprobado en local:** `node --test` de `web-media-cards`, `fase5-plan-a` y los 9 tests de caché: 191/191; `node scripts/tests-de-cambios.mjs --estricto`: 446 pruebas, 0 fallos; `npm run lint` OK; sintaxis de `web.js` y `sw.js` OK; `git diff --check` OK; prueba de navegador simulada OK (capturas en `test-results/prueba-subida-local/`, ignorado por git).
+- **Pendiente:** publicar el frontend y el backend local; repetir la prueba en producción con Drive real.

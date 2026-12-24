@@ -4364,17 +4364,18 @@ const Web = {
     }
     if (!pubId) { this._snack('Guarda la publicación antes de subir archivos', 'warning'); return; }
     if (!campo) { this._snack('No se encontró el campo de destino', 'error'); return; }
-    // Los documentos usan subida directa a Drive con progreso por bytes y
-    // cancelación; si el backend la tiene apagada, caen al flujo base64.
-    const directoDoc = tipo === 'documento' && typeof SubidasDrive !== 'undefined' && !!SubidasDrive
+    // Toda la media web (portada, galería, vídeo y documentos) usa subida
+    // directa a Drive con progreso por bytes y cancelación; si el backend la
+    // tiene apagada, cae al flujo base64.
+    const directo = typeof SubidasDrive !== 'undefined' && !!SubidasDrive
       && typeof SubidasDrive.disponible === 'function' && SubidasDrive.disponible();
     const puedeOverlay = typeof Dashboard !== 'undefined'
       && typeof Dashboard.showLoading === 'function' && typeof Dashboard.loadingProgreso === 'function'
       && typeof Dashboard.hideLoading === 'function';
     const conProgreso = files.length > 1 && puedeOverlay;
     const totalBytes = files.reduce((s, f) => s + Number((f && f.size) || 0), 0) || 1;
-    const ctrl = directoDoc && puedeOverlay && typeof AbortController !== 'undefined' ? new AbortController() : null;
-    if (directoDoc && puedeOverlay) {
+    const ctrl = directo && puedeOverlay && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (directo && puedeOverlay) {
       Dashboard.showLoading({
         titulo: 'Subiendo los archivos…',
         total: totalBytes,
@@ -4397,41 +4398,56 @@ const Web = {
       let subidos = 0;
       let cancelado = false;
       let bytesHechos = 0;
+      let usarDirecto = directo;
+      const avisos = [];
+      // Topes del flujo base64 (respaldo): imagen 10 MB, vídeo 15 MB y documento 5 MB.
       const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 0 : 10);
+      const capLegadoMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 5 : 10);
       for (let i = 0; i < files.length; i++) {
         if (ctrl && ctrl.signal.aborted) { cancelado = true; break; }
         const file = files[i];
-        if (conProgreso && !(directoDoc && puedeOverlay)) Dashboard.loadingProgreso(i, files.length, i
+        if (conProgreso && !(directo && puedeOverlay)) Dashboard.loadingProgreso(i, files.length, i
           ? (i + ' de ' + files.length + ' completados · subiendo ' + file.name)
           : ('Subiendo ' + file.name));
-        const mimeType = file.type || (/\.(jpe?g)$/i.test(file.name) ? 'image/jpeg'
-          : /\.png$/i.test(file.name) ? 'image/png'
-          : /\.webp$/i.test(file.name) ? 'image/webp'
-          : /\.gif$/i.test(file.name) ? 'image/gif'
-          : /\.pdf$/i.test(file.name) ? 'application/pdf'
-          : /\.mp4$/i.test(file.name) ? 'video/mp4'
-          : /\.webm$/i.test(file.name) ? 'video/webm'
-          : /\.mov$/i.test(file.name) ? 'video/quicktime'
-          : 'application/octet-stream');
-        if (tipo === 'documento') {
-          const maxBytes = (typeof SubidasDrive !== 'undefined' && SubidasDrive.limitePara) ? SubidasDrive.limitePara('web-documento', mimeType) : 0;
-          if (maxBytes && file.size > maxBytes) {
-            this._snack('«' + file.name + '» supera el máximo de ' + Math.round(maxBytes / (1024 * 1024)) + ' MB. Elige un archivo más pequeño.', 'warning');
-            bytesHechos += Number(file.size || 0);
-            continue;
-          }
-        } else if (maxMB > 0 && file.size > maxMB * 1024 * 1024) {
-          this._snack('«' + file.name + '» supera el máximo de ' + maxMB + ' MB. Elige un archivo más pequeño.', 'warning');
+        const mimeType = (typeof SubidasDrive !== 'undefined' && typeof SubidasDrive.mimeDeArchivo === 'function')
+          ? SubidasDrive.mimeDeArchivo(file)
+          : (file.type || ({
+            jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+            gif: 'image/gif', avif: 'image/avif', pdf: 'application/pdf',
+            mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime'
+          }[String(file.name || '').toLowerCase().split('.').pop()] || 'application/octet-stream'));
+        const cat = mimeType === 'application/pdf' ? 'pdf'
+          : (mimeType.indexOf('image/') === 0 ? 'imagen' : (mimeType.indexOf('video/') === 0 ? 'video' : ''));
+        const tipoOk = tipo === 'video' ? cat === 'video'
+          : (tipo === 'portada' || tipo === 'galeria') ? cat === 'imagen'
+          : (cat === 'imagen' || cat === 'video' || cat === 'pdf');
+        if (!tipoOk) {
+          const aviso = '«' + file.name + '» no es un tipo de archivo válido para este campo.';
+          avisos.push(aviso);
+          this._snack(aviso, 'warning');
+          bytesHechos += Number(file.size || 0);
+          continue;
+        }
+        let maxBytes = 0;
+        if (usarDirecto && typeof SubidasDrive.limitePara === 'function') {
+          maxBytes = Number(SubidasDrive.limitePara('web-documento', mimeType, tipo) || 0);
+        } else if (maxMB > 0) {
+          maxBytes = maxMB * 1024 * 1024;
+        }
+        if (maxBytes && file.size > maxBytes) {
+          const aviso = '«' + file.name + '» supera el máximo de ' + Math.round(maxBytes / (1024 * 1024)) + ' MB. Elige un archivo más pequeño.';
+          avisos.push(aviso);
+          this._snack(aviso, 'warning');
+          bytesHechos += Number(file.size || 0);
           continue;
         }
         let d = null;
-        if (directoDoc) {
-          let directoHecho = false;
+        if (usarDirecto) {
           try {
             const res = await SubidasDrive.subir(file, {
               destino: 'web-documento',
               publicacion_id: pubId,
-              tipo: 'documento',
+              tipo,
               nombre: file.name || 'documento',
               mime_type: mimeType
             }, {
@@ -4443,12 +4459,14 @@ const Web = {
             const dd = (res && res.data) || {};
             if (!dd.url) throw new Error((res && res.error) || 'El backend no devolvió la URL');
             d = dd;
-            directoHecho = true;
           } catch (err) {
             if (err && err.code === 'CANCELADO') { cancelado = true; break; }
             if (!(typeof SubidasDrive !== 'undefined' && SubidasDrive.esFallback && SubidasDrive.esFallback(err))) throw err;
+            usarDirecto = false;
+            if (Number(file.size || 0) > capLegadoMB * 1024 * 1024) {
+              throw new Error('La subida directa no está disponible y «' + file.name + '» supera el máximo de ' + capLegadoMB + ' MB del modo básico.');
+            }
           }
-          if (!directoHecho) d = null;
         }
         if (!d) {
           const base64 = await this._leerArchivoBase64(file);
@@ -4460,8 +4478,8 @@ const Web = {
         this._anadirMedia(campo, tipo, d, file.name, prefijo);
         subidos += 1;
         bytesHechos += Number(file.size || 0);
-        if (conProgreso && !(directoDoc && puedeOverlay)) Dashboard.loadingProgreso(i + 1, files.length, (i + 1) + ' de ' + files.length + ' archivos subidos');
-        if (directoDoc && puedeOverlay) Dashboard.loadingProgreso(bytesHechos, totalBytes, (subidos) + ' de ' + files.length + ' archivos subidos');
+        if (conProgreso && !(directo && puedeOverlay)) Dashboard.loadingProgreso(i + 1, files.length, (i + 1) + ' de ' + files.length + ' archivos subidos');
+        if (directo && puedeOverlay) Dashboard.loadingProgreso(bytesHechos, totalBytes, (subidos) + ' de ' + files.length + ' archivos subidos');
       }
       if (cancelado) {
         if (subidos) {
@@ -4471,15 +4489,19 @@ const Web = {
         this._snack(subidos ? 'Subida cancelada · ' + subidos + ' archivo(s) subido(s)' : 'Subida cancelada', 'warning');
         return;
       }
-      if (!subidos) { this._snack('No se subió ningún archivo. Revisa el tamaño o el formato.', 'warning'); return; }
+      if (!subidos) {
+        this._snack(avisos.length ? avisos.join(' · ') : 'No se subió ningún archivo. Revisa el tamaño o el formato.', 'warning');
+        return;
+      }
       this._pintarMediaFormulario(prefijo);
       if (typeof document !== 'undefined' && document.querySelector('form[data-submit="saveWebFinalFeliz"]')) this.actualizarPreviewFinalFeliz();
-      this._snack(subidos === 1 ? 'Archivo subido' : subidos + ' archivos subidos');
+      if (avisos.length) this._snack((subidos === 1 ? 'Archivo subido' : subidos + ' archivos subidos') + ' · ' + avisos.join(' · '), 'warning');
+      else this._snack(subidos === 1 ? 'Archivo subido' : subidos + ' archivos subidos');
     } catch (err) {
       if (err && err.code === 'CANCELADO') this._snack('Subida cancelada', 'warning');
       else this._snackErr(err, 'No se pudo subir: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
-      if (conProgreso || (directoDoc && puedeOverlay)) Dashboard.hideLoading();
+      if (conProgreso || (directo && puedeOverlay)) Dashboard.hideLoading();
     }
   },
 

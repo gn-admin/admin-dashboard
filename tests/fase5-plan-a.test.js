@@ -273,7 +273,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1066';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1073';/);
   });
 });
 
@@ -747,6 +747,15 @@ describe('Galería ordenada · vídeos con order', { skip: OMITIR_BACKEND }, () 
     const { ctx } = montarWeb();
     const f = ctx.webNormalizarFicha({ videos: [{ title: 'A', url: 'https://youtu.be/a', order: -0.5 }] });
     assert.equal(f.videos[0].order, -0.5);
+  });
+
+  it('webNombreArchivo usa .avif para image/avif y no .bin', () => {
+    const { ctx } = montarWeb();
+    ctx.Utilities.getUuid = () => 'abcd1234-0000-0000-0000-000000000000';
+    assert.equal(ctx.webExtensionMedia('image/avif'), '.avif');
+    const nombre = ctx.webNombreArchivo('galeria', 'Foto AVIF.avif', 'image/avif');
+    assert.match(nombre, /^galeria-foto-avif-[0-9a-f]{8}\.avif$/);
+    assert.doesNotMatch(nombre, /\.bin$/);
   });
 
   it('el payload público de final feliz incluye sus vídeos con order', () => {

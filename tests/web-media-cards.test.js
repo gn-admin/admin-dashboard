@@ -653,3 +653,142 @@ describe('Web: recorte pendiente de portada antes de guardar', () => {
     }
   });
 });
+
+describe('Web: subirMediaWeb usa subida directa para portada, galería y vídeo', () => {
+  it('manda destino web-documento con el tipo, valida el límite y rellena el campo', async () => {
+    const prevSub = global.SubidasDrive;
+    const prevApi = global.API;
+    const prevDoc = global.document;
+    const prevDash = global.Dashboard;
+    const MB = 1024 * 1024;
+    const llamadas = [];
+    global.Dashboard = undefined;
+    global.SubidasDrive = {
+      disponible: () => true,
+      limitePara: (destino, mime) => mime.indexOf('video/') === 0 ? 15 * MB : 10 * MB,
+      esFallback: () => false,
+      subir: async (file, meta) => {
+        llamadas.push({ file, meta });
+        return { data: { fileId: 'F_' + file.name, nombre: 'x', tipo: meta.tipo, url: 'https://drive.example/' + file.name } };
+      }
+    };
+    global.API = { subirMediaWeb: async () => { throw new Error('no debe usar base64'); } };
+    try {
+      const casos = [
+        { tipo: 'portada', campo: 'web-cover', file: { name: 'portada.jpg', type: 'image/jpeg', size: MB }, espera: /https:\/\/drive\.example\/portada\.jpg/ },
+        { tipo: 'galeria', campo: 'web-galeria', file: { name: 'foto.jpg', type: 'image/jpeg', size: MB }, espera: /https:\/\/drive\.example\/foto\.jpg/ },
+        { tipo: 'video', campo: 'web-videos', file: { name: 'clip.mp4', type: 'video/mp4', size: MB }, espera: /https:\/\/drive\.example\/clip\.mp4/ }
+      ];
+      for (const c of casos) {
+        const campo = { value: '' };
+        global.document = {
+          getElementById: id => (id === c.campo ? campo : null),
+          querySelector: () => null
+        };
+        const ctx = Object.assign({}, Web, {
+          _pintarMediaFormulario: () => {},
+          _snack: () => {},
+          _snackErr: () => {}
+        });
+        await ctx.subirMediaWeb({ files: [c.file], value: 'x' }, c.tipo, 'web', 'P1');
+        const ultima = llamadas[llamadas.length - 1];
+        assert.equal(ultima.meta.destino, 'web-documento');
+        assert.equal(ultima.meta.tipo, c.tipo);
+        assert.equal(ultima.meta.publicacion_id, 'P1');
+        assert.match(campo.value, c.espera);
+      }
+      const antes = llamadas.length;
+      const campo = { value: '' };
+      global.document = { getElementById: id => (id === 'web-galeria' ? campo : null), querySelector: () => null };
+      const avisos = [];
+      const ctx = Object.assign({}, Web, {
+        _pintarMediaFormulario: () => {},
+        _snack: (m, t) => avisos.push([m, t]),
+        _snackErr: (e, m) => avisos.push([m, 'error'])
+      });
+      await ctx.subirMediaWeb({ files: [{ name: 'grande.jpg', type: 'image/jpeg', size: 11 * MB }], value: 'x' }, 'galeria', 'web', 'P1');
+      assert.equal(llamadas.length, antes);
+      assert.match(avisos.map(a => a[0]).join(' '), /supera el máximo de 10 MB/);
+      // El aviso concreto del límite es el que queda a la vista (no lo pisa el genérico).
+      assert.match(avisos[avisos.length - 1][0], /supera el máximo de 10 MB/);
+      assert.equal(avisos[avisos.length - 1][1], 'warning');
+      assert.doesNotMatch(avisos[avisos.length - 1][0], /No se subió ningún archivo/);
+    } finally {
+      if (prevSub === undefined) delete global.SubidasDrive; else global.SubidasDrive = prevSub;
+      if (prevApi === undefined) delete global.API; else global.API = prevApi;
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+      if (prevDash === undefined) delete global.Dashboard; else global.Dashboard = prevDash;
+    }
+  });
+
+  it('rechaza un tipo que no va con el campo y cae a base64 si la directa está apagada', async () => {
+    const prevSub = global.SubidasDrive;
+    const prevApi = global.API;
+    const prevDoc = global.document;
+    const prevDash = global.Dashboard;
+    const MB = 1024 * 1024;
+    let directas = 0;
+    let base64 = 0;
+    global.Dashboard = undefined;
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type || 'application/octet-stream',
+      limitePara: (destino, mime, tipo) => {
+        if (tipo === 'video') return 15 * MB;
+        if (tipo === 'documento') return mime === 'application/pdf' ? 100 * MB : 10 * MB;
+        return 10 * MB;
+      },
+      esFallback: e => !!(e && e.code === 'SUBIDA_DESACTIVADA'),
+      subir: async () => {
+        directas++;
+        const e = new Error('apagada');
+        e.code = 'SUBIDA_DESACTIVADA';
+        throw e;
+      }
+    };
+    global.API = {
+      subirMediaWeb: async (pubId, tipo, b64, nombre) => {
+        base64++;
+        return { data: { nombre, tipo, url: 'https://drive.example/' + nombre } };
+      }
+    };
+    try {
+      const avisos = [];
+      const campo = { value: '' };
+      global.document = {
+        getElementById: id => ((id === 'web-galeria' || id === 'web-docs') ? campo : null),
+        querySelector: () => null
+      };
+      const ctx = Object.assign({}, Web, {
+        _pintarMediaFormulario: () => {},
+        _leerArchivoBase64: async () => 'QUJD',
+        _snack: (m, t) => avisos.push([m, t]),
+        _snackErr: (e, m) => avisos.push([m + (e && e.message ? e.message : ''), 'error'])
+      });
+      await ctx.subirMediaWeb({ files: [{ name: 'info.pdf', type: 'application/pdf', size: MB }], value: 'x' }, 'galeria', 'web', 'P1');
+      assert.equal(directas, 0);
+      assert.equal(base64, 0);
+      assert.match(avisos.map(a => a[0]).join(' '), /no es un tipo de archivo válido/);
+      assert.match(avisos[avisos.length - 1][0], /no es un tipo de archivo válido/);
+      assert.doesNotMatch(avisos[avisos.length - 1][0], /No se subió ningún archivo/);
+
+      await ctx.subirMediaWeb({ files: [{ name: 'foto.jpg', type: 'image/jpeg', size: MB }], value: 'x' }, 'galeria', 'web', 'P1');
+      assert.equal(directas, 1);
+      assert.equal(base64, 1);
+      assert.match(campo.value, /https:\/\/drive\.example\/foto\.jpg/);
+
+      directas = 0;
+      base64 = 0;
+      avisos.length = 0;
+      await ctx.subirMediaWeb({ files: [{ name: 'grande.pdf', type: 'application/pdf', size: 20 * MB }], value: 'x' }, 'documento', 'web', 'P1');
+      assert.equal(directas, 1);
+      assert.equal(base64, 0);
+      assert.match(avisos.map(a => a[0]).join(' '), /modo básico/);
+    } finally {
+      if (prevSub === undefined) delete global.SubidasDrive; else global.SubidasDrive = prevSub;
+      if (prevApi === undefined) delete global.API; else global.API = prevApi;
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+      if (prevDash === undefined) delete global.Dashboard; else global.Dashboard = prevDash;
+    }
+  });
+});

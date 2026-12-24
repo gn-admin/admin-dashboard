@@ -1,0 +1,11 @@
+# 2026-12-24 — Botón Cancelar en la subida de la galería del animal
+
+- **Problema:** una subida de galería atascada (p. ej. un vídeo grande) dejaba `_galeriaBusy[animalId]` activo y bloqueaba nuevas subidas de ese animal hasta que terminara o fallara.
+- **Cambio:** `src/js/dashboard.js::_galeriaSubirArchivos` crea un `AbortController` por subida y lo guarda en `_galeriaAbortos[animalId]`; pasa su `signal` a `SubidasDrive.subir`. La tarjeta de progreso (`_galeriaSeccionHtml`) añade el botón «Cancelar subida» (`data-action="_galeriaCancelarSubida"`), visible solo con subida directa disponible. Al pulsarlo, `_galeriaCancelarSubida` llama a `AbortController.abort()`, deshabilita el botón mientras cancela y avisa.
+- **Comportamiento:** el archivo en curso se cancela (SubidasDrive cancela la sesión y no deja temporal), los archivos ya terminados se conservan, no se procesan más lotes y el `finally` limpia `_galeriaBusy`, `_galeriaAbortos`, el estado de la sección y la tarjeta de progreso. Así se puede iniciar otra subida para el mismo animal. En el respaldo base64 (sin subida directa) se comprueba la señal antes de leer y de subir cada archivo.
+- **Estilo:** `.animal-ficha .upload-progress-cancel` en `src/css/styles.css` alinea el botón en la tarjeta.
+- **Archivos:** `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1071` → `gn-encuestas-v1072`), 9 tests de caché, `tests/animal-form-identificacion.test.js`, `docs/ESTADO_GENERAL.md`, `memory.md`, esta nota.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** `tests/animal-form-identificacion.test.js`: el marcado incluye el botón `_galeriaCancelarSubida`; con una subida bloqueada, cancelar aborta la señal, no crea fila, limpia `_galeriaBusy`/`_galeriaAbortos` y avisa «Subida cancelada»; después una nueva subida del mismo animal funciona.
+- **Comprobado en local:** `node --test` de `animal-form-identificacion`, `subida-directa`, `web-media-cards`, `fase5-plan-a` y los 9 tests de caché: 230/230; `node scripts/tests-de-cambios.mjs --estricto`: 446 pruebas, 0 fallos; sintaxis de `dashboard.js` y `sw.js` con `vm.Script` OK; `npm run lint` OK; `git diff --check` OK.
+- **Pendiente:** publicar el frontend (y el backend pendiente de la tarea anterior); revisar el botón en la UI real y probar la cancelación de un vídeo grande en producción. No se probó en producción.
