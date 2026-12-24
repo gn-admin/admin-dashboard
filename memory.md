@@ -4,14 +4,15 @@
 > Última actualización: 2026-12-24. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
-## 2026-12-24 — Prueba en navegador de subidas grandes y aviso de límite web visible (v1073, local sin publicar)
+## 2026-12-24 — Prueba en navegador de subidas grandes, despliegue y prueba en producción (v1073, publicada; backend v392)
 
 - **Prueba de navegador (simulada):** Playwright con servidor local sobre `src/` y API/Drive simulados (trozos de 5 MB con retardo y 308/200, `upload-sesion`/`upload-finalizar`), sin producción ni Drive real. Galería: foto de 12 MB y vídeo de 20 MB suben con barra, texto («0 de 1 · 42 %», «0 de 1 · 25 %») y botón «Cancelar subida»; foto de 16 MB rechazada con aviso «1 archivo supera el límite (foto hasta 15 MB · vídeo hasta 100 MB)». Media web: portada 6 MB, galería 6 MB y vídeo 12 MB con overlay y barra («83 %», «42 %»); imagen de 11 MB rechazada.
 - **Fallo corregido:** en `src/js/web.js::subirMediaWeb` el aviso concreto del límite lo pisaba el genérico «No se subió ningún archivo…». Ahora los avisos concretos se guardan en `avisos` y son el mensaje final (o se añaden al éxito).
 - **Observación:** el `<video>` de la galería con `webViewLink` de Drive da aviso CSP (`default-src 'self'` sin `media-src`); no se tocó.
 - **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1072` → `gn-encuestas-v1073`), 9 tests de caché, `tests/web-media-cards.test.js`, `docs/cambios/2026-12-24-aviso-limite-media-web.md`, `docs/ESTADO_GENERAL.md`, `memory.md`.
 - **Comprobado en local:** 191/191 tests dirigidos y de caché; `node scripts/tests-de-cambios.mjs --estricto`: 446 pruebas, 0 fallos; `npm run lint`, sintaxis y `git diff --check` OK; prueba de navegador simulada OK (capturas en `test-results/prueba-subida-local/`).
-- **Pendiente:** publicar el frontend y el backend local; repetir la prueba en producción con Drive real.
+- **Publicado (2026-12-24):** backend Apps Script versión **392** en los dos despliegues fijos (`AKfy…`), HEAD sin tocar y sin cambios en `Config.gs` de producción; frontend con el commit `539111b` en `main` (GitHub Pages sirve `gn-encuestas-v1073`).
+- **Prueba en producción (Drive real, sin restos):** en el panel publicado, galería con foto de 12 MB y vídeo de 12 MB por subida directa (`upload-sesion`/`upload-finalizar`, 5 subidas en total, 12 PUT por trozos de 5 MB, 0 llamadas `web-media-subir`/`upload-documento`), con barra y texto «0 de 1 · 42 %» y botón «Cancelar subida» visibles; filas y archivos en Drive de 12 MB correctos. Media web: portada 6 MB, galería 6 MB y vídeo 8 MB con overlay y barra (83 %, 83 %, 63 %); imagen de 11 MB rechazada con el aviso visible de 10 MB. Datos de prueba borrados (filas, animal y publicación; 2 archivos de galería archivados y 3 web en papelera). Quedan 2 carpetas vacías de prueba en Drive: la cuenta de despliegue no puede borrar carpetas.
 
 ## 2026-12-24 — Botón Cancelar en la subida de la galería del animal (v1072, local sin publicar)
 
@@ -28,7 +29,7 @@
 - **Revisión:** límites de `web-documento` según el tipo declarado en `SubidasDrive.gs` y `subidas.js`; `SubidasDrive.gs` normaliza AVIF por extensión y restringe MIME por tipo en `documento` (foto solo imagen, vídeo solo vídeo); `Code.gs::uploadDocumento` guarda AVIF como `.avif`. `web.js` valida el tipo por campo y `mimeDeArchivo`, pasa a base64 una sola vez si la directa está apagada y avisa si el archivo supera el tope del modo básico (5 MB documento, 10 imagen, 15 vídeo). La galería no lee en base64 archivos grandes sin directa, cierra cada lote con porcentaje por bytes y muestra el motivo del error.
 - **Archivos:** `apps-script/SubidasDrive.gs` y `apps-script/Code.gs` (backend local, pendiente de desplegar), `src/js/dashboard.js`, `src/js/web.js`, `src/js/subidas.js`, `src/sw.js` (`gn-encuestas-v1069` → `gn-encuestas-v1071`), 9 tests de caché, `tests/subida-directa.test.js`, `tests/animal-form-identificacion.test.js`, `tests/web-media-cards.test.js`, `docs/cambios/2026-12-24-subida-directa-galeria-media-web.md`, `docs/ESTADO_GENERAL.md`, `memory.md`.
 - **Comprobado en local:** `node --test` de `subida-directa`, `animal-form-identificacion`, `web-media-cards` y los 9 tests de caché: 229/229; `node scripts/tests-de-cambios.mjs --estricto`: 445 pruebas, 0 fallos; sintaxis con `vm.Script`; `npm run lint`; `git diff --check` OK.
-- **Pendiente:** desplegar el backend y publicar el frontend; probar en producción una foto/vídeo de galería y media web por encima de los topes base64. No se probó en producción.
+- **Pendiente (resuelto el 2026-12-24):** desplegar el backend (versión 392) y publicar el frontend (commit `539111b`, v1073); la prueba en producción con foto/vídeo por encima de los topes base64 está en el registro de v1073.
 
 ## 2026-12-23 — Encuestas y reportes: carga compartida y menos esperas (v1066, publicado)
 
