@@ -550,3 +550,336 @@ describe('Galería opcional en el alta de animal', () => {
     }
   });
 });
+
+describe('Galería del animal · vídeo de Drive', () => {
+  it('usa la vista previa de Drive y enlaces para abrir o descargar, sin <video src>', () => {
+    const d = Object.create(Dashboard);
+    d.documentos = [{
+      animal_id: 'A1', tipo: 'galeria-video', nombre: 'luna.mp4',
+      file_id: 'VIDEO1234567890abcdef1234',
+      url: 'https://drive.google.com/file/d/VIDEO1234567890abcdef1234/view?usp=drivesdk'
+    }];
+    d.puedeEditar = () => true;
+    const info = d._galeriaVideoMedia(d.documentos[0]);
+    assert.equal(info.modo, 'drive');
+    assert.equal(info.preview, 'https://drive.google.com/file/d/VIDEO1234567890abcdef1234/preview');
+    assert.equal(info.abrir, 'https://drive.google.com/file/d/VIDEO1234567890abcdef1234/view?usp=drivesdk');
+    assert.equal(info.descargar, 'https://drive.google.com/uc?export=download&id=VIDEO1234567890abcdef1234');
+    const html = d._galeriaHtml('A1');
+    assert.equal(/<video\b/i.test(html), false);
+    assert.match(html, /<iframe src="https:\/\/drive\.google\.com\/file\/d\/VIDEO1234567890abcdef1234\/preview"/);
+    assert.match(html, /allow="autoplay; encrypted-media; fullscreen"/);
+    assert.match(html, /class="galeria-caption-link" href="https:\/\/drive\.google\.com\/file\/d\/VIDEO1234567890abcdef1234\/view\?usp=drivesdk" target="_blank" rel="noopener noreferrer">Abrir en Drive<\/a>/);
+    assert.match(html, /class="galeria-caption-link" href="https:\/\/drive\.google\.com\/uc\?export=download&amp;id=VIDEO1234567890abcdef1234" target="_blank" rel="noopener noreferrer">Descargar<\/a>/);
+  });
+
+  it('deduce el id de Drive con file_id o un enlace uc y deja enlace externo si no es Drive', () => {
+    const d = Object.create(Dashboard);
+    const porFileId = d._galeriaVideoMedia({ tipo: 'galeria-video', file_id: 'VIDEO1234567890abcdef1234', url: '' });
+    assert.equal(porFileId.modo, 'drive');
+    assert.equal(porFileId.preview, 'https://drive.google.com/file/d/VIDEO1234567890abcdef1234/preview');
+    assert.equal(porFileId.abrir, 'https://drive.google.com/file/d/VIDEO1234567890abcdef1234/view');
+    const porUc = d._galeriaVideoMedia({ tipo: 'galeria-video', url: 'https://drive.google.com/uc?id=OTRO1234567890abcdef123456&export=download' });
+    assert.equal(porUc.id, 'OTRO1234567890abcdef123456');
+    assert.equal(porUc.preview, 'https://drive.google.com/file/d/OTRO1234567890abcdef123456/preview');
+    const externo = d._galeriaVideoMedia({ tipo: 'galeria-video', url: 'https://ejemplo.org/luna.mp4' });
+    assert.equal(externo.modo, 'enlace');
+    assert.equal(externo.abrir, 'https://ejemplo.org/luna.mp4');
+    d.documentos = [{ animal_id: 'A2', tipo: 'galeria-video', nombre: 'fuera.mp4', url: 'https://ejemplo.org/luna.mp4' }];
+    d.puedeEditar = () => true;
+    const html = d._galeriaHtml('A2');
+    assert.equal(/<iframe\b/i.test(html), false);
+    assert.equal(/<video\b/i.test(html), false);
+    assert.match(html, /<a href="https:\/\/ejemplo\.org\/luna\.mp4" target="_blank" rel="noopener noreferrer">Abrir vídeo/);
+    assert.match(html, /class="galeria-caption-link" href="https:\/\/ejemplo\.org\/luna\.mp4"[^>]*>Abrir vídeo<\/a>/);
+  });
+});
+
+describe('Foto del animal · subida directa, vista previa y portada', () => {
+  it('sube directa la foto pesada o AVIF con hash y rechaza duplicados; la pequeña sigue por base64', async () => {
+    const previoSubidas = global.SubidasDrive;
+    const previoAPI = global.API;
+    const llamadas = [];
+    const base64 = [];
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type || 'image/jpeg',
+      limitePara: () => 15 * 1024 * 1024,
+      esFallback: () => false,
+      _sha256Hex: async () => 'abc123',
+      subir: async (file, meta) => {
+        llamadas.push({ file, meta });
+        return { data: { fileId: 'F_ORIG', nombre: meta.nombre, webViewLink: 'https://drive.example/F_ORIG', webContentLink: 'https://drive.example/uc/F_ORIG' } };
+      }
+    };
+    global.API = {
+      uploadFotoAnimal: async (...args) => { base64.push(args); return { data: { fileId: 'F_B64' } }; }
+    };
+    try {
+      const d = Object.create(Dashboard);
+      d.animales = [{ id: 'A1', nombre: 'Luna' }, { id: 'A2', nombre: 'Nube', foto_hash: 'abc123' }];
+      const grande = { name: 'luna.jpg', type: 'image/jpeg', size: 12 * 1024 * 1024 };
+      await assert.rejects(
+        () => d._subirFotoAnimalOriginal(grande, 'blob:local', 'Luna', 'A1'),
+        (e) => e && e.code === 'FOTO_DUPLICADA' && /Nube/.test(e.message)
+      );
+      assert.equal(llamadas.length, 0);
+      // La misma foto en el animal que ya tiene ese hash no se bloquea.
+      const res = await d._subirFotoAnimalOriginal(grande, 'blob:local', 'Nube', 'A2');
+      assert.equal(res.data.fileId, 'F_ORIG');
+      assert.equal(res.data.hash, 'abc123');
+      assert.equal(llamadas.length, 1);
+      assert.equal(llamadas[0].meta.destino, 'documento');
+      assert.equal(llamadas[0].meta.tipo, 'galeria-foto');
+      assert.equal(llamadas[0].meta.animal_id, 'A2');
+      assert.match(llamadas[0].meta.nombre, /_original_\d+\.jpg$/);
+      // Una foto AVIF pequeña también va directa.
+      await d._subirFotoAnimalOriginal({ name: 'nube.avif', type: 'image/avif', size: 500 * 1024 }, 'blob:avif', 'Nube', 'A2');
+      assert.equal(llamadas.length, 2);
+      assert.equal(llamadas[1].meta.mime_type, 'image/avif');
+      assert.match(llamadas[1].meta.nombre, /\.avif$/);
+      // Una foto JPEG pequeña mantiene la API base64 (hash y duplicados del backend).
+      await d._subirFotoAnimalOriginal({ name: 'peq.jpg', type: 'image/jpeg', size: 100 * 1024 }, 'data:image/jpeg;base64,QUJD', 'Luna', 'A1');
+      assert.equal(base64.length, 1);
+      assert.equal(base64[0][0], 'QUJD');
+      assert.equal(base64[0][2], 'image/jpeg');
+      assert.equal(base64[0][3], 'A1');
+    } finally {
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+    }
+  });
+
+  it('si la subida directa está apagada, reduce a JPEG y usa la API base64', async () => {
+    const previoSubidas = global.SubidasDrive;
+    const previoAPI = global.API;
+    const base64 = [];
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type,
+      limitePara: () => 15 * 1024 * 1024,
+      esFallback: e => e && e.code === 'SUBIDA_DESACTIVADA',
+      _sha256Hex: async () => 'hash',
+      subir: async () => { const e = new Error('apagada'); e.code = 'SUBIDA_DESACTIVADA'; throw e; }
+    };
+    global.API = {
+      uploadFotoAnimal: async (b64, nombre, mime) => { base64.push({ b64, nombre, mime }); return { data: { fileId: 'F_B64' } }; }
+    };
+    try {
+      const d = Object.create(Dashboard);
+      d.animales = [];
+      d._downscaleImage = async () => 'data:image/jpeg;base64,REQ=';
+      const res = await d._subirFotoAnimalOriginal({ name: 'grande.jpg', type: 'image/jpeg', size: 12 * 1024 * 1024 }, 'blob:grande', 'Luna', 'A1');
+      assert.equal(res.data.fileId, 'F_B64');
+      assert.equal(base64.length, 1);
+      assert.equal(base64[0].b64, 'REQ=');
+      assert.equal(base64[0].mime, 'image/jpeg');
+      assert.match(base64[0].nombre, /\.jpg$/);
+    } finally {
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+    }
+  });
+
+  it('el modal de portada usa URL local, admite AVIF y muestra el límite de imagen directa', () => {
+    const previoSubidas = global.SubidasDrive;
+    global.SubidasDrive = { limitePara: () => 15 * 1024 * 1024 };
+    try {
+      const d = Object.create(Dashboard);
+      const inicial = d._portadaAnimalHtml({ url: '', modo: 'elegir', rect: {}, busy: false }, { nombre: 'Luna', foto: '' });
+      assert.match(inicial, /image\/avif/);
+      assert.match(inicial, /JPG, PNG, WebP, GIF o AVIF · máximo 15 MB/);
+      const preview = d._portadaAnimalHtml({ url: 'blob:portada', modo: 'preview', rect: {}, busy: false }, { nombre: 'Luna', foto: '' });
+      assert.match(preview, /src="blob:portada"/);
+      assert.doesNotMatch(preview, /data:image/);
+      assert.match(d._fotoAnimalLimiteTexto(), /15 MB/);
+    } finally {
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+    }
+  });
+});
+
+describe('Galería del animal · borrado y alta', () => {
+  it('_galeriaBorrar quita la fila al instante, la restaura si falla y evita dobles envíos', async () => {
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    global.document = { querySelectorAll: () => [] };
+    try {
+      const d = Object.create(Dashboard);
+      d.documentos = [
+        { id: 'D1', animal_id: 'A1', tipo: 'galeria-foto', nombre: 'una.jpg' },
+        { id: 'D2', animal_id: 'A1', tipo: 'galeria-foto', nombre: 'dos.jpg' }
+      ];
+      let idx = 0;
+      let pintados = 0;
+      d._galeriaFotos = () => (d.documentos || []).filter(x => x.animal_id === 'A1');
+      d._galeriaIndex = () => idx;
+      d._galeriaSetIndex = (_a, v) => { idx = v; };
+      d._galeriaRepintar = () => { pintados++; };
+      d._confirm = async () => true;
+      d.saveLocal = () => {};
+      d.puedeEditar = () => true;
+      const avisos = [];
+      d.showSnackbar = (m, t) => avisos.push([m, t]);
+      d._snackErr = (e, m) => avisos.push([m + ': ' + e.message, 'error']);
+
+      // Falla el servidor: la fila vuelve a su sitio y se avisa.
+      global.API = { deleteDocumento: async () => { throw new Error('sin red'); } };
+      await d._galeriaBorrar('A1');
+      assert.deepEqual(d.documentos.map(x => x.id), ['D1', 'D2']);
+      assert.equal(pintados, 2);
+      assert.match(avisos[avisos.length - 1][0], /Error al borrar/);
+
+      // Con el servidor pendiente, la fila ya no está en pantalla.
+      let resolver;
+      global.API = { deleteDocumento: () => new Promise(r => { resolver = r; }) };
+      const p = d._galeriaBorrar('A1');
+      await new Promise(r => setTimeout(r, 0));
+      assert.deepEqual(d.documentos.map(x => x.id), ['D2']);
+      assert.equal(pintados, 3);
+      resolver({ success: true });
+      await p;
+      assert.deepEqual(d.documentos.map(x => x.id), ['D2']);
+      assert.match(avisos[avisos.length - 1][0], /Archivo borrado/);
+    } finally {
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+
+  it('el alta con galería pinta barra de progreso y Cancelar dentro de la modal', async () => {
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    const modales = [];
+    global.API = { createAnimal: async (data) => ({ data: { ...data } }) };
+    try {
+      const doc = mockDocument({ 'an-nombre': 'Nube', 'an-especie': 'Perro', 'an-sexo': 'Hembra', 'an-estado': 'disponible' }, {});
+      const d = dashboardParaGuardar(doc);
+      d.showFormModal = (_t, html) => { modales.push(html); };
+      d._galeriaSubirArchivos = async () => {};
+      d._galeriaAltaFiles = [{ file: { name: 'nube.jpg', type: 'image/jpeg', size: 100 }, tipo: 'foto', url: '' }];
+      await d.saveAnimal({ preventDefault() {}, target: {} }, false, '');
+      const modal = modales.find(h => /data-galeria-progress="modal"/.test(h));
+      assert.ok(modal, 'la modal debe llevar la tarjeta de progreso');
+      assert.match(modal, /class="upload-progress-card" data-galeria-progress="modal"/);
+      assert.match(modal, /class="progress-bar" style="width:0%"/);
+      assert.match(modal, /data-action="_galeriaCancelarSubida" data-arg0="[^"]+"/);
+    } finally {
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+
+  it('_galeriaSubirArchivos usa la tarjeta de la modal y Cancelar la encuentra sin ficha visible', async () => {
+    const previoSubidas = global.SubidasDrive;
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    let ocultoAlSubir = null;
+    let textoAlSubir = '';
+    const textoEl = { textContent: '' };
+    const progreso = {
+      hidden: true,
+      querySelector(sel) {
+        if (sel === '.progress-text') return textoEl;
+        if (sel === '.progress-bar') return { style: {} };
+        return null;
+      },
+      scrollIntoView() {}
+    };
+    global.document = {
+      querySelectorAll: () => [],
+      querySelector: (sel) => sel === '#form-body [data-galeria-progress]' || sel === '#form-body .upload-progress-cancel' ? progreso : null
+    };
+    global.SubidasDrive = {
+      disponible: () => true,
+      mimeDeArchivo: f => f.type,
+      limitePara: () => 15 * 1024 * 1024,
+      esFallback: () => false,
+      subir: async (file, meta, opts) => {
+        if (opts && opts.onProgreso) opts.onProgreso({ subido: file.size, porcentaje: 100 });
+        ocultoAlSubir = progreso.hidden;
+        textoAlSubir = textoEl.textContent;
+        return { data: { fileId: 'F_1', nombre: meta.nombre, webViewLink: 'https://drive.example/F_1' } };
+      }
+    };
+    global.API = {
+      createDocumento: async (row) => ({ data: row })
+    };
+    try {
+      const d = Object.create(Dashboard);
+      d.animales = [{ id: 'A1', nombre: 'Luna' }];
+      d.documentos = [];
+      d.puedeEditar = () => true;
+      d._ensureListas = async () => {};
+      d._galeriaFotos = () => [];
+      d._galeriaRepintar = () => {};
+      d._galeriaSetIndex = () => {};
+      d.saveLocal = () => {};
+      const avisos = [];
+      d.showSnackbar = (m, t) => avisos.push([m, t]);
+      d._snackErr = (e, m) => avisos.push([m + ': ' + (e && e.message), 'error']);
+      await d._galeriaSubirArchivos('A1', [{ name: 'luna.jpg', type: 'image/jpeg', size: 100 }]);
+      assert.equal(ocultoAlSubir, false, 'la tarjeta debe verse durante la subida');
+      assert.match(textoAlSubir, /0 de 1 · 100 %/);
+      assert.equal(progreso.hidden, true, 'la tarjeta se oculta al terminar');
+    } finally {
+      if (previoSubidas === undefined) delete global.SubidasDrive; else global.SubidasDrive = previoSubidas;
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+});
+
+describe('Eliminar animal · respuesta inmediata', () => {
+  it('quita el animal de la lista al confirmar el borrado y cierra los vínculos después', async () => {
+    const previoAPI = global.API;
+    const previoDoc = global.document;
+    const orden = [];
+    let liberarAcogida;
+    global.API = {
+      deleteAnimal: async () => { orden.push('delete'); return { success: true }; },
+      updateAcogida: () => new Promise((resolve) => {
+        liberarAcogida = () => { orden.push('acogida'); resolve({ data: {} }); };
+      })
+    };
+    global.document = mockDocument();
+    try {
+      const d = Object.create(Dashboard);
+      d.animales = [{ id: 'A1', nombre: 'Luna' }];
+      d.acogidas = [{ id: 'AC1', animal_id: 'A1', fase: 'en_acogida', familia_id: 'F1', solicitud_id: 'S1' }];
+      d.adopciones = [];
+      d.candidaturas = [];
+      d.familias = [];
+      d._confirm = async () => true;
+      d._ensureListas = async () => { orden.push('listas'); };
+      d._byId = (arr, id) => (arr || []).find(x => String(x.id) === String(id)) || null;
+      d._acogidaCoincideAnimal = (x, a) => !!a && String(x.animal_id) === String(a.id);
+      d._acogidaCerrada = () => false;
+      d._acogidaAnimales = () => [];
+      d._rollbackSolicitud = async () => { orden.push('rollback'); };
+      d._cerrarApadrinamientosDeAnimal = async () => { orden.push('apadrinamientos'); return 0; };
+      d._hideDetail = () => orden.push('hide');
+      d.saveLocal = () => {};
+      d.renderAnimales = async () => { orden.push('render'); };
+      const avisos = [];
+      d.showSnackbar = (m, t) => avisos.push([m, t]);
+      d._snackErr = (e, m) => avisos.push([m + ': ' + (e && e.message), 'error']);
+      const p = d.deleteAnimal('A1');
+      await new Promise(r => setTimeout(r, 0));
+      assert.equal(d.animales.some(a => a.id === 'A1'), false);
+      assert.ok(orden.includes('hide'));
+      assert.ok(orden.includes('render'));
+      assert.equal(orden.includes('acogida'), false, 'no debe esperar al cierre de la acogida');
+      assert.match(avisos[avisos.length - 1][0], /Animal eliminado/);
+      assert.ok(typeof liberarAcogida === 'function');
+      liberarAcogida();
+      await p;
+      assert.ok(orden.includes('acogida'));
+      assert.ok(orden.includes('rollback'));
+      assert.ok(orden.indexOf('render') < orden.indexOf('acogida'));
+    } finally {
+      if (previoAPI === undefined) delete global.API; else global.API = previoAPI;
+      if (previoDoc === undefined) delete global.document; else global.document = previoDoc;
+    }
+  });
+});

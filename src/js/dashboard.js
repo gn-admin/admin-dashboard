@@ -3226,12 +3226,39 @@ const Dashboard = {
     if (!ctrl || ctrl.signal.aborted) return;
     try { ctrl.abort(); } catch (e) {}
     const sec = this._galeriaSeccionEl(animalId);
-    const btn = sec ? sec.querySelector('.upload-progress-cancel') : null;
+    let btn = sec ? sec.querySelector('.upload-progress-cancel') : null;
+    if (!btn && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      btn = document.querySelector('#form-body .upload-progress-cancel');
+    }
     if (btn) {
       btn.disabled = true;
       btn.textContent = 'Cancelando…';
     }
     this.showSnackbar('Cancelando la subida…', 'info');
+  },
+
+  // Cómo se pinta un vídeo de la galería. Los vídeos subidos viven en Drive y
+  // su enlace del visor (`file/d/.../view`) no es un archivo de vídeo: no se
+  // puede usar en `<video src>` (la CSP bloquea `drive.google.com` como media
+  // y el enlace devuelve HTML). Se usa la vista previa incrustada de Drive
+  // (`/preview`) y se ofrecen enlaces para abrir o descargar. Un enlace que no
+  // sea de Drive se ofrece como enlace externo.
+  _galeriaVideoMedia(f) {
+    const datos = f || {};
+    const guardada = String(datos.url || datos.webViewLink || datos.webContentLink || '').trim();
+    const id = this._driveId(datos.file_id) || this._driveId(guardada);
+    if (id) {
+      const esVisor = /^https?:\/\/(?:drive|docs)\.google\.com\//i.test(guardada) && /\/file\/d\//.test(guardada);
+      const base = 'https://drive.google.com/file/d/' + encodeURIComponent(id);
+      return {
+        modo: 'drive',
+        id: id,
+        preview: base + '/preview',
+        abrir: esVisor ? guardada : base + '/view',
+        descargar: 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id)
+      };
+    }
+    return { modo: guardada ? 'enlace' : '', abrir: guardada, descargar: '' };
   },
 
   _galeriaHtml(animalId) {
@@ -3258,24 +3285,33 @@ const Dashboard = {
 
     const actual = fotos[idx] || fotos[0];
     const esVideoActual = actual && actual.tipo === 'galeria-video';
+    const videoActual = esVideoActual ? this._galeriaVideoMedia(actual) : null;
     const nombreActual = (actual && actual.nombre) || (esVideoActual ? 'Vídeo' : 'Foto') + ' ' + (idx + 1);
 
     const slides = fotos.map((f, i) => {
       const isVideo = f.tipo === 'galeria-video';
       const guardada = f.url || f.webViewLink || f.webContentLink || '';
-      // El enlace del visor de Drive no carga en un <img>: se normaliza a
-      // thumbnail (también las filas antiguas ya guardadas). El vídeo conserva
-      // su enlace de vista, que es lo que entiende el reproductor.
-      const url = isVideo
-        ? guardada
-        : (guardada ? this._mediaDriveSrc(guardada, 'w1600') : this._driveThumb(f.file_id, 'w1600'));
-      const media = isVideo
-        ? `<video controls preload="metadata"><source src="${this._esc(url)}">Tu navegador no soporta vídeo.</video>`
-        // Sin `loading="lazy"`: dentro del carrusel (pista con overflow y
+      let media = '';
+      let fondo = '';
+      if (isVideo) {
+        const video = this._galeriaVideoMedia(f);
+        if (video.modo === 'drive') {
+          media = `<div class="galeria-slide-drive"><iframe src="${this._esc(video.preview)}" title="${this._esc('Vídeo: ' + (f.nombre || 'Vídeo'))}" loading="lazy" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe></div>`;
+        } else if (video.modo === 'enlace') {
+          media = `<div class="galeria-slide-enlace"><a href="${this._esc(video.abrir)}" target="_blank" rel="noopener noreferrer">Abrir vídeo ↗</a></div>`;
+        } else {
+          media = `<div class="galeria-slide-enlace"><span>Vídeo no disponible</span></div>`;
+        }
+      } else {
+        // El enlace del visor de Drive no carga en un <img>: se normaliza a
+        // thumbnail (también las filas antiguas ya guardadas). Sin
+        // `loading="lazy"`: dentro del carrusel (pista con overflow y
         // transform) el navegador no llega a pedir las imágenes y las
         // diapositivas salían en blanco. Son como mucho 10 por animal.
-        : `<img src="${this._esc(url)}" alt="${this._esc((f.nombre || 'Archivo') + ' de la galería')}" decoding="async">`;
-      const fondo = isVideo ? '' : `<img class="galeria-slide-bg" src="${this._esc(url)}" alt="" aria-hidden="true" decoding="async">`;
+        const url = guardada ? this._mediaDriveSrc(guardada, 'w1600') : this._driveThumb(f.file_id, 'w1600');
+        media = `<img src="${this._esc(url)}" alt="${this._esc((f.nombre || 'Archivo') + ' de la galería')}" decoding="async">`;
+        fondo = `<img class="galeria-slide-bg" src="${this._esc(url)}" alt="" aria-hidden="true" decoding="async">`;
+      }
       return `<div class="galeria-slide">${fondo}${media}</div>`;
     }).join('');
 
@@ -3316,7 +3352,11 @@ const Dashboard = {
         </div>
         <div class="galeria-caption">
           <span class="galeria-caption-name" title="${this._esc(nombreActual)}">${this._esc(nombreActual)}</span>
-          <span class="galeria-caption-type">${esVideoActual ? 'Vídeo' : 'Foto'}</span>
+          <span class="galeria-caption-meta">
+            ${videoActual && videoActual.abrir ? `<a class="galeria-caption-link" href="${this._esc(videoActual.abrir)}" target="_blank" rel="noopener noreferrer">${videoActual.modo === 'drive' ? 'Abrir en Drive' : 'Abrir vídeo'}</a>` : ''}
+            ${videoActual && videoActual.descargar ? `<a class="galeria-caption-link" href="${this._esc(videoActual.descargar)}" target="_blank" rel="noopener noreferrer">Descargar</a>` : ''}
+            <span class="galeria-caption-type">${esVideoActual ? 'Vídeo' : 'Foto'}</span>
+          </span>
         </div>
       </div>
       <div class="galeria-thumbs" aria-label="Miniaturas de la galería">${thumbs}</div>
@@ -3946,7 +3986,11 @@ const Dashboard = {
     this._galeriaBusy[animalId] = true;
     const sec = this._galeriaSeccionEl(animalId);
     if (sec) { sec.classList.add('is-uploading'); sec.setAttribute('aria-busy', 'true'); }
-    const progressEl = sec ? sec.querySelector('[data-galeria-progress]') : null;
+    let progressEl = sec ? sec.querySelector('[data-galeria-progress]') : null;
+    // En el alta el progreso vive en la modal «Animal creado», no en la ficha.
+    if (!progressEl && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      progressEl = document.querySelector('#form-body [data-galeria-progress]');
+    }
     const cancelBtn = progressEl ? progressEl.querySelector('.upload-progress-cancel') : null;
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const signal = ctrl ? ctrl.signal : null;
@@ -4095,21 +4139,40 @@ const Dashboard = {
     const idx = Math.min(this._galeriaIndex(animalId), Math.max(0, fotos.length - 1));
     const current = fotos[idx];
     if (!current) return;
-    const tipo = current.tipo === 'galeria-video' ? 'vídeo' : 'foto';
-    const nombre = current.nombre || ('este ' + tipo);
-    const ok = await this._confirm('Se eliminará «' + nombre + '» de la galería. Esta acción no se puede deshacer.', 'Eliminar archivo', 'Eliminar');
-    if (!ok) return;
+    const busyKey = 'del-galeria-doc:' + current.id;
+    if (!this._busyStart(busyKey)) return;
     try {
-      await API.deleteDocumento(current.id);
-      this.documentos = (this.documentos || []).filter(d => String(d.id) !== String(current.id));
-      this.saveLocal();
+      const tipo = current.tipo === 'galeria-video' ? 'vídeo' : 'foto';
+      const nombre = current.nombre || ('este ' + tipo);
+      const ok = await this._confirm('Se eliminará «' + nombre + '» de la galería. Esta acción no se puede deshacer.', 'Eliminar archivo', 'Eliminar');
+      if (!ok) return;
+      const listaPrevia = this.documentos || [];
+      const posPrevia = listaPrevia.indexOf(current);
+      // Se quita de la vista al instante; si el servidor falla, vuelve.
+      this.documentos = listaPrevia.filter(d => String(d.id) !== String(current.id));
       const newTotal = this._galeriaFotos(animalId).length;
       if (newTotal > 0 && idx >= newTotal) this._galeriaSetIndex(animalId, newTotal - 1);
       if (newTotal === 0) this._galeriaSetIndex(animalId, 0);
+      this.saveLocal();
       this._galeriaRepintar(animalId);
-      this.showSnackbar('Archivo borrado', 'success');
-    } catch (err) {
-      this._snackErr(err, 'Error al borrar archivo');
+      try {
+        const res = await API.deleteDocumento(current.id);
+        this._assertDeleted(res, 'El archivo');
+        this.showSnackbar('Archivo borrado', 'success');
+      } catch (err) {
+        const actual = this.documentos || [];
+        if (!actual.some(d => String(d.id) === String(current.id))) {
+          actual.splice(Math.min(Math.max(0, posPrevia), actual.length), 0, current);
+        }
+        this.documentos = actual;
+        const total = this._galeriaFotos(animalId).length;
+        this._galeriaSetIndex(animalId, total ? Math.min(idx, total - 1) : 0);
+        this.saveLocal();
+        this._galeriaRepintar(animalId);
+        this._snackErr(err, 'Error al borrar archivo');
+      }
+    } finally {
+      this._busyEnd(busyKey);
     }
   },
 
@@ -11457,13 +11520,14 @@ const Dashboard = {
     });
     this.saveLocal();
     const puedeEscribirApadrinamientos = typeof this.puedeEditar !== 'function' || this.puedeEditar('apadrinamientos');
-    for (const p of list) {
-      // Sin permiso de escritura la fila remota ya la cierra update-animal;
-      // no se encola un update que el backend rechazaría siempre.
-      if (this.APADRINAMIENTOS_REMOTE && puedeEscribirApadrinamientos) await this._updateLocalYApi('apadrinamientos', p);
-      const animal = typeof this._apdNombreAnimal === 'function' ? this._apdNombreAnimal(p) : (p.animal || '');
-      try { this._regLog('apadrinamiento-fin', 'Fin apadrinamiento de ' + (p.padrino_nombre || '') + ' a ' + animal + (motivo ? ' · ' + motivo : ''), 'apadrinamiento', p.id); } catch { /* el cierre ya está guardado */ }
-    }
+    // Cierres en paralelo: cada apadrinamiento es una fila distinta. Sin
+    // permiso de escritura la fila remota ya la cierra update-animal; no se
+    // encola un update que el backend rechazaría siempre.
+    await Promise.all(list.map(async p => {
+        if (this.APADRINAMIENTOS_REMOTE && puedeEscribirApadrinamientos) await this._updateLocalYApi('apadrinamientos', p);
+        const animal = typeof this._apdNombreAnimal === 'function' ? this._apdNombreAnimal(p) : (p.animal || '');
+        try { this._regLog('apadrinamiento-fin', 'Fin apadrinamiento de ' + (p.padrino_nombre || '') + ' a ' + animal + (motivo ? ' · ' + motivo : ''), 'apadrinamiento', p.id); } catch { /* el cierre ya está guardado */ }
+      }));
     return list.length;
   },
 
@@ -13251,7 +13315,8 @@ const Dashboard = {
 
   // Fila de la hoja "Documentos" para un archivo de galería. `url` guarda
   // siempre algo que se pinta en el carrusel: thumbnail para fotos (w1600) y
-  // vista del fichero para vídeos (el enlace del visor no vale para <img>).
+  // vista del fichero para vídeos; `_galeriaVideoMedia` saca el id de Drive
+  // para la vista previa incrustada y los enlaces de abrir y descargar.
   _galeriaDocRow(a, file, up, tipo) {
     const datos = up || {};
     return {
@@ -13874,22 +13939,37 @@ const Dashboard = {
     const fotoUrlInput = this._el('an-foto-url');
     const fotoInput = this._el('an-foto');
     const fotoFile = fotoInput?.files?.[0] || (!isEdit ? this._animalFotoPrefill : null) || null;
-    let fotoDataUrl = '';
-    if (fotoFile) {
-      fotoDataUrl = await this._leerArchivoDataUrl(fotoFile);
-      if (!fotoDataUrl) this.showSnackbar('No se pudo leer la foto elegida', 'warning');
-    } else if (fotoUrlInput?.value?.trim()) {
-      const url = fotoUrlInput.value.trim();
-      data.foto_url = url;
-      data.foto = url;
-    } else if (existing?.foto) {
-      data.foto = existing.foto;
+    // La vista previa y el recorte usan una URL local del archivo (sin base64).
+    // El base64 solo se lee si el flujo básico lo necesita de verdad.
+    const fotoUrlLocal = fotoFile && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(fotoFile) : '';
+    const fotoSrc = fotoUrlLocal || (fotoFile ? await this._leerArchivoDataUrl(fotoFile) : '');
+    if (fotoFile && !fotoSrc) this.showSnackbar('No se pudo leer la foto elegida', 'warning');
+    if (!fotoFile) {
+      if (fotoUrlInput?.value?.trim()) {
+        const url = fotoUrlInput.value.trim();
+        data.foto_url = url;
+        data.foto = url;
+      } else if (existing?.foto) {
+        data.foto = existing.foto;
+      }
     }
 
-    if (fotoDataUrl) {
+    if (fotoFile && fotoSrc) {
       const thumbnail = (fileId) => 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w800';
+      const form = e && e.target;
+      const btnSubmit = form && typeof form.querySelector === 'function' ? form.querySelector('button[type="submit"]') : null;
+      const marcarFoto = (txt) => {
+        if (!btnSubmit) return;
+        btnSubmit.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span><span>' + this._esc(txt) + '</span>';
+      };
       try {
-        const original = await this._subirFotoAnimalOriginal(fotoFile, fotoDataUrl, data.nombre || '', id || existing?.id || '');
+        marcarFoto('Subiendo foto…');
+        const original = await this._subirFotoAnimalOriginal(fotoFile, fotoSrc, data.nombre || '', id || existing?.id || '', {
+          onProgreso: (p) => {
+            if (p && p.estado === 'subiendo' && p.porcentaje > 0) marcarFoto('Subiendo foto… ' + p.porcentaje + ' %');
+          }
+        });
         if (!original?.data?.fileId) throw new Error('Drive no devolvió el archivo original');
         data.foto_original_drive_id = original.data.fileId;
         data.foto_original_url = original.data.webViewLink || original.data.webContentLink || '';
@@ -13904,8 +13984,10 @@ const Dashboard = {
 
         const casilla = this._el('an-foto-cuadrada');
         if (!casilla || casilla.checked) {
-          const cuadrada = await this._recortarFotoAnimalCuadrada(fotoDataUrl);
+          marcarFoto('Recortando la foto…');
+          const cuadrada = await this._recortarFotoAnimalCuadrada(fotoSrc);
           if (cuadrada) {
+            marcarFoto('Subiendo recorte…');
             try {
               const up = await API.uploadFotoAnimal(
                 cuadrada.split(',')[1] || cuadrada,
@@ -13929,6 +14011,10 @@ const Dashboard = {
         }
       } catch (err) {
         this.showSnackbar('No se pudo subir la foto a Drive: ' + this._errMsg(err), 'warning');
+      } finally {
+        if (fotoUrlLocal && typeof URL.revokeObjectURL === 'function') {
+          try { URL.revokeObjectURL(fotoUrlLocal); } catch (e) {}
+        }
       }
     }
     // Snapshot para poder revertir si falla el guardado.
@@ -14002,7 +14088,16 @@ const Dashboard = {
         if (galeriaArchivos.length) {
           const aid = id || data.id;
           const cuenta = galeriaArchivos.length === 1 ? '1 archivo' : galeriaArchivos.length + ' archivos';
-          this.showFormModal('Animal creado', `<div class="galeria-alta-subiendo" role="status" aria-live="polite"><p>Subiendo ${cuenta} a la galería de <b>${this._esc(data.nombre || 'el animal')}</b>…</p><p class="form-hint">No cierres esta ventana.</p></div>`);
+          this.showFormModal('Animal creado', `<div class="galeria-alta-subiendo" role="status" aria-live="polite"><p>Subiendo ${cuenta} a la galería de <b>${this._esc(data.nombre || 'el animal')}</b>…</p><p class="form-hint">No cierres esta ventana.</p></div>
+            <div class="upload-progress-card" data-galeria-progress="modal" role="status" aria-live="polite">
+              <span class="upload-progress-icon" aria-hidden="true">${Icons.upload}</span>
+              <div class="upload-progress-copy">
+                <strong>Subiendo archivos…</strong>
+                <div class="progress-text">0 de ${galeriaArchivos.length}</div>
+                <div class="progress-bar-track"><div class="progress-bar" style="width:0%"></div></div>
+              </div>
+              <button type="button" class="btn btn-outline-green btn-sm upload-progress-cancel" data-action="_galeriaCancelarSubida" data-arg0="${this._esc(aid)}">Cancelar subida</button>
+            </div>`);
           try { await this._galeriaSubirArchivos(aid, galeriaArchivos); }
           catch (err) { this._snackErr(err, 'No se pudo subir la galería'); }
         }
@@ -14462,7 +14557,7 @@ const Dashboard = {
       animalId: a.id,
       animalNombre: a.nombre || '',
       file: null,
-      dataUrl: '',
+      url: '',
       img: null,
       modo: 'elegir',
       rect: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
@@ -14472,6 +14567,10 @@ const Dashboard = {
   },
 
   _portadaAnimalLimpiar() {
+    const st = this._portadaAnimalState;
+    if (st && st.url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      try { URL.revokeObjectURL(st.url); } catch (e) {}
+    }
     this._portadaAnimalState = null;
   },
 
@@ -14489,12 +14588,12 @@ const Dashboard = {
     const actual = a ? this._fotoSrc(a, 'w400') : '';
     const busy = !!st.busy;
     const dis = busy ? ' disabled' : '';
-    if (!st.dataUrl) {
+    if (!st.url) {
       return `<div class="portada-animal">
         <p class="form-hint">Elige una imagen para la portada. Después puedes recortarla o subirla tal cual.</p>
         ${actual ? `<div class="portada-animal-actual"><span>Portada actual</span><img src="${this._esc(actual)}" alt="${this._esc((a && a.nombre) || '')}"></div>` : ''}
-        <label class="btn btn-primary portada-animal-elegir${busy ? ' is-busy' : ''}">${Icons.upload} Elegir imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-change="_portadaAnimalElegir" data-cpass="el" hidden${dis}></label>
-        <p class="form-hint">JPG, PNG, WebP o GIF · máximo 5 MB.</p>
+        <label class="btn btn-primary portada-animal-elegir${busy ? ' is-busy' : ''}">${Icons.upload} Elegir imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-change="_portadaAnimalElegir" data-cpass="el" hidden${dis}></label>
+        <p class="form-hint">JPG, PNG, WebP, GIF o AVIF · ${this._fotoAnimalLimiteTexto()}.</p>
         <div class="form-actions"><button type="button" class="btn btn-secondary" data-action="closeFormModal">Cancelar</button></div>
       </div>`;
     }
@@ -14502,7 +14601,7 @@ const Dashboard = {
       return `<div class="portada-animal">
         <p class="form-hint">Arrastra el recuadro o sus esquinas. El recorte es libre: cualquier proporción.</p>
         <div class="portada-crop-preview" id="portada-crop-preview">
-          <img id="portada-crop-img" src="${this._esc(st.dataUrl)}" alt="Vista previa para recortar" draggable="false">
+          <img id="portada-crop-img" src="${this._esc(st.url)}" alt="Vista previa para recortar" draggable="false">
           <div class="portada-crop-box" id="portada-crop-box">
             <span class="portada-crop-handle" data-handle="nw"></span><span class="portada-crop-handle" data-handle="ne"></span><span class="portada-crop-handle" data-handle="sw"></span><span class="portada-crop-handle" data-handle="se"></span>
           </div>
@@ -14516,9 +14615,9 @@ const Dashboard = {
     }
     return `<div class="portada-animal">
       <p class="form-hint">¿Quieres recortar la imagen antes de guardarla? También puedes subirla tal cual.</p>
-      <div class="portada-animal-preview"><img src="${this._esc(st.dataUrl)}" alt="Vista previa de la nueva portada"></div>
+      <div class="portada-animal-preview"><img src="${this._esc(st.url)}" alt="Vista previa de la nueva portada"></div>
       <div class="form-actions">
-        <label class="btn btn-secondary portada-animal-elegir${busy ? ' is-busy' : ''}">Cambiar imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-change="_portadaAnimalElegir" data-cpass="el" hidden${dis}></label>
+        <label class="btn btn-secondary portada-animal-elegir${busy ? ' is-busy' : ''}">Cambiar imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-change="_portadaAnimalElegir" data-cpass="el" hidden${dis}></label>
         <button type="button" class="btn btn-secondary" data-action="_portadaAnimalRecortar"${dis}>Recortar</button>
         <button type="button" class="btn btn-primary" data-action="_portadaAnimalOriginal"${dis}>${busy ? 'Guardando…' : 'Usar original'}</button>
       </div>
@@ -14530,28 +14629,35 @@ const Dashboard = {
     if (!st || st.busy) return;
     const file = input && input.files && input.files[0];
     if (!file) return;
-    if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|gif)$/i.test(file.name || '')) {
+    if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|gif|avif)$/i.test(file.name || '')) {
       this.showSnackbar('El archivo debe ser una imagen', 'warning');
       input.value = '';
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      this.showSnackbar('La imagen no puede superar 5 MB', 'warning');
+    const limite = this._fotoAnimalLimite(file);
+    if (Number(file.size || 0) > limite) {
+      this.showSnackbar('La imagen no puede superar ' + Math.round(limite / (1024 * 1024)) + ' MB', 'warning');
       input.value = '';
       return;
     }
     try {
-      const dataUrl = await this._leerArchivoDataUrl(file);
-      if (!dataUrl) throw new Error('No se pudo leer la imagen');
+      // Vista previa y recorte con URL local: no se lee ni guarda base64.
+      const url = (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function')
+        ? URL.createObjectURL(file) : '';
+      if (!url) throw new Error('No se pudo leer la imagen');
       const img = await new Promise((resolve) => {
         const i = new Image();
         i.onload = () => resolve(i);
         i.onerror = () => resolve(null);
-        i.src = dataUrl;
+        i.src = url;
       });
-      if (!img) throw new Error('No se pudo abrir la imagen');
+      if (!img) {
+        if (typeof URL.revokeObjectURL === 'function') { try { URL.revokeObjectURL(url); } catch (e) {} }
+        throw new Error('No se pudo abrir la imagen');
+      }
+      if (st.url && typeof URL.revokeObjectURL === 'function') { try { URL.revokeObjectURL(st.url); } catch (e) {} }
       st.file = file;
-      st.dataUrl = dataUrl;
+      st.url = url;
       st.img = img;
       st.modo = 'preview';
       st.rect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
@@ -14674,7 +14780,7 @@ const Dashboard = {
     st.busy = true;
     this._portadaAnimalMostrar();
     try {
-      const up = await this._subirFotoAnimalOriginal(st.file, st.dataUrl, st.animalNombre, st.animalId);
+      const up = await this._subirFotoAnimalOriginal(st.file, st.url, st.animalNombre, st.animalId);
       await this._portadaAnimalAplicar(st, up);
     } catch (err) {
       st.busy = false;
@@ -14699,6 +14805,10 @@ const Dashboard = {
       foto_original_drive_id: fileId,
       foto_original_url: url
     };
+    if (data.hash) {
+      payload.foto_hash = data.hash;
+      payload.foto_original_hash = data.hash;
+    }
     // Si la portada web apuntaba a la foto anterior, se actualiza para que no
     // quede rota al borrar el archivo antiguo. Una portada web propia se respeta.
     if (oldId && String(a.portada_url || '').includes(oldId)) payload.portada_url = thumb;
@@ -16720,60 +16830,76 @@ const Dashboard = {
     const busyKey = 'del-animal:' + id;
     if (!this._busyStart(busyKey)) return;
     try {
-    if (!(await this._confirm('Eliminar este animal permanentemente? Su historial de adopciones y acogidas se conserva (los casos abiertos se cierran) y las candidaturas quedan sin animal.'))) return;
-    await this._ensureListas(['acogidas', 'candidaturas', 'adopciones', 'contratos', 'apadrinamientos']);
-    try { const res = await API.deleteAnimal(id); this._assertDeleted(res, 'El animal'); }
-    catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
-    const hoy = new Date().toISOString();
-    // El historial no se borra: los casos abiertos se cierran como anulados y
-    // las filas (con sus contratos) se conservan para poder consultarlos.
-    await this._cerrarApadrinamientosDeAnimal(id, 'animal eliminado');
-    const aDel = this._byId(this.animales, id);
-    const casos = this.acogidas.filter(x => this._acogidaCoincideAnimal(x, aDel) && !this._acogidaCerrada(x));
-    const familiasTocadas = new Set();
-    for (const c of casos) {
-      const data = { fase: 'finalizada', estado: 'anulada', desenlace: 'anulada', fin: hoy, fecha_cierre: hoy, motivo_cierre: 'Animal eliminado' };
-      try { await API.updateAcogida(c.id, data); Object.assign(c, data); }
-      catch (err) { this._enqueueOp({ m: 'updateAcogida', a: [c.id, data] }); Object.assign(c, data); }
-      if (c.familia_id) familiasTocadas.add(String(c.familia_id));
-      const animalesCaso = this._acogidaAnimales(c);
-      for (const ac of animalesCaso) {
-        if (!ac) continue;
-        if (ac.estado === 'en_acogida') ac.estado = 'disponible';
-        ac.acogida_familia = '';
-        await this._updateLocalYApi('animales', ac);
-      }
-      await this._rollbackSolicitud(c.solicitud_id);
-    }
-    familiasTocadas.forEach(fid => {
-      const fam = (this.familias || []).find(f => String(f.id) === fid);
-      if (fam) {
-        const casosFam = casos.filter(c => String(c.familia_id) === fid);
-        const plazas = casosFam.reduce((s, c) => s + this._acogidaPlazas(c), 0) || 1;
-        fam.animales_actuales = Math.max(0, (parseInt(fam.animales_actuales, 10) || 0) - plazas);
-        fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
-        this._updateLocalYApi('familias', fam);
-      }
-    });
-    const adps = this.adopciones.filter(x => String(x.animal_id) === String(id) && !x.desenlace);
-    for (const p of adps) {
-      const data = { desenlace: 'anulado', motivo_devolucion: 'Animal eliminado', fecha_devolucion: hoy, estado: 'Anulado' };
-      try { await API.updateAdopcion(p.id, data); Object.assign(p, data); }
-      catch (err) { this._enqueueOp({ m: 'updateAdopcion', a: [p.id, data] }); Object.assign(p, data); }
-      await this._rollbackSolicitud(p.solicitud_id);
-    }
-    const cands = this.candidaturas.filter(x => String(x.animal_id) === String(id));
-    for (const cd of cands) {
-      cd.animal_id = '';
-      cd.estado = 'en_lista';
-      await this._updateLocalYApi('candidaturas', cd);
-    }
-    this.animales = this.animales.filter(a => a.id !== id);
-    this.saveLocal();
-    this._hideDetail('animales');
-    this.renderAnimales(document.getElementById('page-animales'));
-    this.showSnackbar('Animal eliminado; sus casos quedan en el historial', 'success');
-  
+      if (!(await this._confirm('Eliminar este animal permanentemente? Su historial de adopciones y acogidas se conserva (los casos abiertos se cierran) y las candidaturas quedan sin animal.'))) return;
+      const aDel = this._byId(this.animales, id);
+      // Las listas que hacen falta para cerrar los vínculos se piden a la vez
+      // que el borrado: la pantalla no espera dos viajes seguidos.
+      const listasP = this._ensureListas(['acogidas', 'candidaturas', 'adopciones']).catch(() => {});
+      try { const res = await API.deleteAnimal(id); this._assertDeleted(res, 'El animal'); }
+      catch (err) { this._snackErr(err, 'No se pudo eliminar: ' + this._errMsg(err)); return; }
+      // El borrado ya está confirmado: la lista y la ficha se actualizan ya.
+      this.animales = (this.animales || []).filter(a => String(a.id) !== String(id));
+      this.saveLocal();
+      this._hideDetail('animales');
+      try { await this.renderAnimales(document.getElementById('page-animales'), false); } catch (e) { /* lista no visible */ }
+      this.showSnackbar('Animal eliminado; sus casos quedan en el historial', 'success');
+      await listasP;
+      const hoy = new Date().toISOString();
+      // El historial no se borra: los casos abiertos se cierran como anulados y
+      // las filas (con sus contratos) se conservan para poder consultarlos.
+      const cerrarAcogidas = async () => {
+        const casos = (this.acogidas || []).filter(x => this._acogidaCoincideAnimal(x, aDel) && !this._acogidaCerrada(x));
+        const familiasTocadas = new Set();
+        for (const c of casos) {
+          const data = { fase: 'finalizada', estado: 'anulada', desenlace: 'anulada', fin: hoy, fecha_cierre: hoy, motivo_cierre: 'Animal eliminado' };
+          try { await API.updateAcogida(c.id, data); Object.assign(c, data); }
+          catch (err) { this._enqueueOp({ m: 'updateAcogida', a: [c.id, data] }); Object.assign(c, data); }
+          if (c.familia_id) familiasTocadas.add(String(c.familia_id));
+          const animalesCaso = this._acogidaAnimales(c);
+          for (const ac of animalesCaso) {
+            if (!ac) continue;
+            if (ac.estado === 'en_acogida') ac.estado = 'disponible';
+            ac.acogida_familia = '';
+            await this._updateLocalYApi('animales', ac);
+          }
+          await this._rollbackSolicitud(c.solicitud_id);
+        }
+        familiasTocadas.forEach(fid => {
+          const fam = (this.familias || []).find(f => String(f.id) === fid);
+          if (fam) {
+            const casosFam = casos.filter(c => String(c.familia_id) === fid);
+            const plazas = casosFam.reduce((s, c) => s + this._acogidaPlazas(c), 0) || 1;
+            fam.animales_actuales = Math.max(0, (parseInt(fam.animales_actuales, 10) || 0) - plazas);
+            fam.capacidad = this._capacidadFamilia(fam.animales_actuales, fam.max_capacity);
+            this._updateLocalYApi('familias', fam);
+          }
+        });
+      };
+      const cerrarAdopciones = async () => {
+        const adps = (this.adopciones || []).filter(x => String(x.animal_id) === String(id) && !x.desenlace);
+        for (const p of adps) {
+          const data = { desenlace: 'anulado', motivo_devolucion: 'Animal eliminado', fecha_devolucion: hoy, estado: 'Anulado' };
+          try { await API.updateAdopcion(p.id, data); Object.assign(p, data); }
+          catch (err) { this._enqueueOp({ m: 'updateAdopcion', a: [p.id, data] }); Object.assign(p, data); }
+          await this._rollbackSolicitud(p.solicitud_id);
+        }
+      };
+      const cerrarCandidaturas = async () => {
+        const cands = (this.candidaturas || []).filter(x => String(x.animal_id) === String(id));
+        for (const cd of cands) {
+          cd.animal_id = '';
+          cd.estado = 'en_lista';
+          await this._updateLocalYApi('candidaturas', cd);
+        }
+      };
+      // Apadrinamientos, acogidas y adopciones cierran a la vez; las
+      // candidaturas van después para no pisar la reversión de solicitudes.
+      await Promise.allSettled([
+        this._cerrarApadrinamientosDeAnimal(id, 'animal eliminado'),
+        cerrarAcogidas(),
+        cerrarAdopciones()
+      ]);
+      await cerrarCandidaturas();
     } finally {
       this._busyEnd(busyKey);
     }
@@ -19586,12 +19712,24 @@ const Dashboard = {
       input.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const src = String(e.target.result || '').replace(/"/g, '&quot;');
-      if (!src) return;
-      preview.innerHTML = `<img class="animal-foto-preview-img" src="${src}" alt="Vista previa de la foto">`;
+    const pintar = (src) => {
+      const limpio = String(src || '').replace(/"/g, '&quot;');
+      if (!limpio) return;
+      preview.innerHTML = `<img class="animal-foto-preview-img" src="${limpio}" alt="Vista previa de la foto">`;
     };
+    // La vista previa usa una URL local del archivo: no hace falta leer base64.
+    const url = (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function')
+      ? URL.createObjectURL(file) : '';
+    if (url) {
+      if (preview._fotoUrl && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(preview._fotoUrl); } catch (e) {}
+      }
+      preview._fotoUrl = url;
+      pintar(url);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => pintar(e.target.result);
     reader.onerror = () => this.showSnackbar('No se pudo leer la imagen', 'warning');
     reader.readAsDataURL(file);
   },
@@ -19641,24 +19779,101 @@ const Dashboard = {
     }
   },
 
-  /** Sube la foto original. Si no cabe en la API, guarda un JPEG de alta calidad. */
-  async _subirFotoAnimalOriginal(file, dataUrl, nombre, animalId) {
+  /** Límite de una foto de animal (ficha o portada): el de imagen directa. */
+  _fotoAnimalLimite(file) {
+    const mime = (typeof SubidasDrive !== 'undefined' && SubidasDrive.mimeDeArchivo)
+      ? SubidasDrive.mimeDeArchivo(file || {}) : String((file && file.type) || 'image/jpeg');
+    if (typeof SubidasDrive !== 'undefined' && SubidasDrive.limitePara) {
+      const lim = Number(SubidasDrive.limitePara('documento', mime) || 0);
+      if (lim > 0) return lim;
+    }
+    return 15 * 1024 * 1024;
+  },
+  _fotoAnimalLimiteTexto() {
+    const mb = Math.max(5, Math.round(this._fotoAnimalLimite({ type: 'image/jpeg', name: 'foto.jpg' }) / (1024 * 1024)));
+    return 'máximo ' + mb + ' MB';
+  },
+
+  /**
+   * Sube la foto original de un animal para la ficha o la portada.
+   * - Con subida directa activa, las fotos pesadas (> 4,8 MB) y los formatos
+   *   que la API base64 no admite (AVIF) van a Drive en trozos a la carpeta de
+   *   fotos del animal (`galeria-foto`), sin pasar por base64 ni reducir.
+   * - El resto sigue por `uploadFotoAnimal` (base64, 5 MB): así se conserva el
+   *   hash y la detección de duplicados del backend.
+   * - Si la directa falla por estar apagada, se reduce a JPEG de alta calidad.
+   */
+  async _subirFotoAnimalOriginal(file, dataUrl, nombre, animalId, opts) {
+    const o = opts || {};
     const permitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     const tipo = String(file?.type || '').toLowerCase();
-    const extPorMime = { 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
-    let mime = tipo || 'image/jpeg';
+    const mimeOriginal = (typeof SubidasDrive !== 'undefined' && typeof SubidasDrive.mimeDeArchivo === 'function')
+      ? String(SubidasDrive.mimeDeArchivo(file) || '').toLowerCase()
+      : (tipo || 'image/jpeg');
+    const extPorMime = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif' };
+    const seguro = String(nombre || 'animal').replace(/\s+/g, '_');
+    const archivoNombre = 'animal_' + seguro + '_original_' + Date.now();
+    const porBase64 = permitidos.includes(mimeOriginal);
+    const esPesada = Number(file?.size || 0) > 4.8 * 1024 * 1024;
+    const usarDirecta = o.directa !== false && this._subidaDirectaActiva() && (!porBase64 || esPesada);
+    let hash = '';
+    if (usarDirecta) {
+      if (typeof SubidasDrive._sha256Hex === 'function') {
+        try { hash = await SubidasDrive._sha256Hex(file); } catch (e) { hash = ''; }
+      }
+      if (hash) {
+        const otro = (this.animales || []).find(a => a && String(a.id || '') !== String(animalId || '') &&
+          (String(a.foto_hash || '').toLowerCase() === hash || String(a.foto_original_hash || '').toLowerCase() === hash));
+        if (otro) {
+          const err = new Error('Esta foto ya está subida en «' + (otro.nombre || otro.id || 'otro animal') + '».');
+          err.code = 'FOTO_DUPLICADA';
+          err.data = { animal_id: otro.id || '', nombre: otro.nombre || '' };
+          throw err;
+        }
+      }
+      try {
+        const res = await SubidasDrive.subir(file, {
+          destino: 'documento',
+          tipo: 'galeria-foto',
+          nombre: archivoNombre + (extPorMime[mimeOriginal] || '.jpg'),
+          mime_type: mimeOriginal,
+          animal_id: String(animalId || ''),
+          animal_nombre: String(nombre || '')
+        }, { onProgreso: o.onProgreso, signal: o.signal });
+        const dd = (res && res.data) || {};
+        if (!dd.fileId) throw new Error((res && res.error) || 'Drive no devolvió el archivo original');
+        return {
+          status: 'success',
+          data: {
+            fileId: dd.fileId,
+            nombre: dd.nombre || archivoNombre,
+            webViewLink: dd.webViewLink || '',
+            webContentLink: dd.webContentLink || '',
+            hash: hash
+          }
+        };
+      } catch (err) {
+        if (err && (err.code === 'CANCELADO' || err.code === 'FOTO_DUPLICADA')) throw err;
+        if (!(typeof SubidasDrive.esFallback === 'function' && SubidasDrive.esFallback(err))) throw err;
+        // Subida directa apagada en el servidor: se sigue por el camino básico.
+      }
+    }
+    let fuente = String(dataUrl || '');
+    if (!fuente && file) fuente = await this._leerArchivoDataUrl(file);
+    let mime = porBase64 ? mimeOriginal : 'image/jpeg';
     let ext = extPorMime[mime] || '.jpg';
-    let b64 = String(dataUrl || '').split(',')[1] || String(dataUrl || '');
-    const demasiadoGrande = (file?.size || 0) > 4.8 * 1024 * 1024;
-    if (!tipo || !permitidos.includes(mime) || demasiadoGrande) {
-      const reducida = await this._downscaleImage(dataUrl, 2400, 2400, 0.9);
+    let b64 = '';
+    if (!porBase64 || esPesada) {
+      const reducida = await this._downscaleImage(fuente, 2400, 2400, 0.9);
       if (!reducida) throw new Error('No se pudo preparar la foto original');
       b64 = reducida.split(',')[1] || reducida;
       mime = 'image/jpeg';
       ext = '.jpg';
+    } else {
+      b64 = fuente.indexOf('data:') === 0 ? (fuente.split(',')[1] || '') : '';
+      if (!b64) throw new Error('No se pudo leer la foto original');
     }
-    const seguro = String(nombre || 'animal').replace(/\s+/g, '_');
-    return API.uploadFotoAnimal(b64, `animal_${seguro}_original_${Date.now()}${ext}`, mime, animalId, nombre);
+    return API.uploadFotoAnimal(b64, archivoNombre + ext, mime, animalId, nombre);
   },
 
   /** Copia cuadrada centrada de la foto, para la ficha y la web. */

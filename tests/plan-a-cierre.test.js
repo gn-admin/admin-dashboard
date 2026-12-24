@@ -296,7 +296,7 @@ describe('Plan A · Visor de auditoría (UI)', () => {
     assert.match(app, /auditoria: 'Visor de auditoría'/);
     assert.match(app, /'herramientas', 'usuarios', 'auditoria'/);
     assert.match(sw, /'\.\/js\/dashboard-auditoria\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1073';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1075';/);
     assert.match(api, /async getAuditoria\(limit, page\)/);
   });
 

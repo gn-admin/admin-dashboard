@@ -19131,6 +19131,45 @@ html[data-theme="dark"] .vol-skel-dot { background: #1b2a21; animation: none; }
 .animal-ficha .galeria-slide > img:not(.galeria-slide-bg),
 .animal-ficha .galeria-slide video { position: relative; z-index: 1; }
 .animal-ficha .galeria-slide video { background: #000; }
+.animal-ficha .galeria-slide-drive {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+.animal-ficha .galeria-slide-drive iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.animal-ficha .galeria-slide-enlace {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  color: #fff;
+  text-align: center;
+}
+.animal-ficha .galeria-slide-enlace a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--primary-text);
+  font-size: .8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.animal-ficha .galeria-slide-enlace a:hover { background: var(--primary-lighter); }
+.animal-ficha .galeria-slide-enlace a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .animal-ficha .galeria-counter {
   position: absolute;
   top: 10px;
@@ -19225,6 +19264,28 @@ html[data-theme="dark"] .vol-skel-dot { background: #1b2a21; animation: none; }
   text-transform: uppercase;
   color: var(--gray-400);
 }
+.animal-ficha .galeria-caption-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.animal-ficha .galeria-caption-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--primary-text);
+  font-size: .72rem;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.animal-ficha .galeria-caption-link:hover { background: var(--primary-lighter); }
+.animal-ficha .galeria-caption-link:focus-visible { outline: 2px solid var(--primary-hover); outline-offset: 2px; }
+html[data-theme="dark"] .animal-ficha .galeria-caption-link { color: #7ce3a4; }
+html[data-theme="dark"] .animal-ficha .galeria-caption-link:hover { background: rgba(255, 255, 255, .08); }
 .animal-ficha .galeria-thumbs {
   display: flex;
   gap: 8px;
@@ -20614,6 +20675,35 @@ html[data-theme="dark"] .web-gen-datos-error { color: #fca5a5; }
 .galeria-alta-subiendo { display: grid; gap: 6px; }
 .galeria-alta-subiendo p { margin: 0; }
 .galeria-alta-subiendo .form-hint { color: var(--gray-500); font-size: .82rem; }
+.modal-box .upload-progress-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.modal-box .upload-progress-card[hidden] { display: none; }
+.modal-box .upload-progress-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--primary-lighter);
+  color: var(--primary-dark);
+}
+.modal-box .upload-progress-icon svg { width: 16px; height: 16px; }
+.modal-box .upload-progress-copy { flex: 1; min-width: 0; }
+.modal-box .upload-progress-copy strong { display: block; font-size: .84rem; font-weight: 800; color: var(--gray-800); }
+.modal-box .upload-progress-copy .progress-text { margin: 2px 0 8px; text-align: left; font-size: .78rem; color: var(--gray-500); }
+.modal-box .upload-progress-cancel { align-self: center; flex: 0 0 auto; }
 .galeria-crop { display: grid; gap: 12px; }
 .vol-skel-hero, .vol-skel-next, .vol-skel-steps, .vol-skel-grid { opacity: .6; }
 .animal-filter-empty { padding: 24px 12px; text-align: center; }

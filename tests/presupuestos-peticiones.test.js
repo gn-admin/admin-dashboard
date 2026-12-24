@@ -335,6 +335,12 @@ describe('2.8 · preconnect y defer de scripts', () => {
       assert.ok(connect.includes(origen), `connect-src debe permitir ${origen}`);
     }
   });
+
+  it('la CSP permite la vista previa incrustada de Drive en la galería', () => {
+    const csp = (html.match(/http-equiv="Content-Security-Policy" content="([\s\S]*?)"/) || [])[1] || '';
+    const frame = (csp.match(/frame-src([^;]+);/) || [])[1] || '';
+    assert.ok(frame.includes('https://drive.google.com'), 'frame-src debe permitir https://drive.google.com');
+  });
 });
 
 describe('2.7 · pantallas que comparten la carga de encuestas', () => {
