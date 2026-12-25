@@ -5,5 +5,5 @@
 - **¿Necesita tests?:** Sí.
 - **Tests preparados:** `tests/paginacion-hoy.test.js`: «marca el recordatorio como hecho al instante y protege el cambio de un refresco viejo»; caché a v1079.
 - **Comprobado:** `node --check src/js/dashboard.js`; `tests/paginacion-hoy.test.js`: 11/11; `node scripts/tests-de-cambios.mjs --estricto` y `npm run lint` OK.
-- **No comprobado:** navegador publicado al escribir la nota; se prueba con `test-results/prueba-prod-4-mejoras.mjs`.
+- **Publicado y comprobado:** commit `b2d20eb` en `main`; GitHub Pages sirve `gn-encuestas-v1079`. Prueba web completa en producción el 2026-12-25 (`test-results/prueba-prod-4-mejoras.mjs`): 67 comprobaciones OK, 0 fallos (Hoy, portal, paginación, subidas y limpieza sin restos).
 - **Caché:** `gn-encuestas-v1078` → `gn-encuestas-v1079`.

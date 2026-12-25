@@ -8,7 +8,7 @@
 
 - **Cambio:** `toggleRecordatorio()` repinta «Hoy» en el acto y protege el cambio local 45 s (`_edicionesLocales`); `_aplicarLista()` conserva el `hecho` local si un refresco en segundo plano trae la fila antigua mientras el POST sigue en vuelo. Antes esperaba varios segundos y el refresco dejaba el ítem en la bandeja.
 - **Archivos:** `src/js/dashboard.js`, `src/sw.js` (`gn-encuestas-v1078` → `gn-encuestas-v1079`), 10 tests de caché, `tests/paginacion-hoy.test.js`, `docs/cambios/2026-12-25-hoy-toggle-inmediato-v1079.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`.
-- **Comprobado en local:** `tests/paginacion-hoy.test.js`: 11/11; `tests-de-cambios --estricto` y `npm run lint` OK. Navegador publicado pendiente al escribir esto.
+- **Publicado y comprobado:** commit `b2d20eb` en `main`; GitHub Pages sirve `gn-encuestas-v1079`. Prueba web completa en producción (`test-results/prueba-prod-4-mejoras.mjs`): **67 comprobaciones OK, 0 fallos, «Todo en orden»**; «Hoy» quita el recordatorio al marcarlo y la hoja queda con `hecho=true`; portal, paginación y subidas (velocidad, ETA, pausa, Reanudar) OK; limpieza sin restos `ZZ TEST` en hojas y archivos de Drive en papelera.
 
 ## 2026-12-25 — Fix de velocidad y ETA en el panel de subidas (v1078)
 

@@ -5,5 +5,5 @@
 - **¿Necesita tests?:** Sí.
 - **Tests preparados:** `tests/subida-directa.test.js`: «calcula velocidad y ETA al confirmar un trozo intermedio» (con un `308` tras 320 ms comprueba `velocidad > 0` y ETA en el progreso del 50 %) y casos `formatoEta(0)`, `formatoEta(null)` y `formatoEta(undefined)` vacíos.
 - **Comprobado:** `node --check src/js/subidas.js`; `tests/subida-directa.test.js`: 29/29; `node scripts/tests-de-cambios.mjs --estricto` y `npm run lint` OK.
-- **No comprobado:** navegador publicado al escribir la nota; se prueba después de publicar con `test-results/prueba-prod-4-mejoras.mjs`.
+- **Publicado y comprobado:** commit `53848fb` en `main` (v1078) y `b2d20eb` (v1079). Prueba web completa en producción el 2026-12-25 (`test-results/prueba-prod-4-mejoras.mjs`): 67 comprobaciones OK, 0 fallos; el panel de subidas muestra velocidad, «faltan … s», pausa y «Reanudar»; datos `ZZ TEST` y archivos de Drive borrados, sin restos en las hojas.
 - **Caché:** `gn-encuestas-v1077` → `gn-encuestas-v1078`.
