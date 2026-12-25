@@ -14,7 +14,7 @@
 
 - **Cambio:** en `src/js/subidas.js`, la rama del `308` reiniciaba `ultimaMuestra` con el nuevo `offset` antes de `progreso()`, por lo que la velocidad siempre quedaba en 0 y no había ETA; ahora no se reinicia antes de `progreso()`. `formatoEta()` devuelve `''` para `null`, `undefined`, `''` y `<= 0` (antes `Number(null)` daba 0 y mostraba «1 s»).
 - **Archivos:** `src/js/subidas.js`, `src/sw.js` (`gn-encuestas-v1077` → `gn-encuestas-v1078`), 10 tests de caché actualizados, `tests/subida-directa.test.js` (prueba de velocidad/ETA y casos nulos), `docs/cambios/2026-12-25-fix-velocidad-eta-subidas-v1078.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`.
-- **Comprobado en local:** `tests/subida-directa.test.js`: 29/29; `node scripts/tests-de-cambios.mjs --estricto` y `npm run lint` OK. Navegador publicado pendiente al escribir esto.
+- **Comprobado en local:** `tests/subida-directa.test.js`: 29/29; `node scripts/tests-de-cambios.mjs --estricto` y `npm run lint` OK. Publicado en `main` (commit `53848fb`) y verificado en el navegador publicado junto con la v1079 (67 OK, 0 fallos).
 
 ## 2026-12-25 — Fix del panel global de subidas (v1077)
 
