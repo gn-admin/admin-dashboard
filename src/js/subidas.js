@@ -137,8 +137,10 @@
 
   /** Tiempo restante legible: «35 s», «2 min 10 s», «1 h 5 min». */
   function formatoEta(segundos) {
+    // null/undefined/'' no son 0: Number(null) es 0 y mostraba «1 s» sin datos.
+    if (segundos === null || segundos === undefined || segundos === '') return '';
     var s = Number(segundos);
-    if (!isFinite(s) || s < 0) return '';
+    if (!isFinite(s) || s <= 0) return '';
     if (s < 1) return '1 s';
     if (s < 60) return Math.round(s) + ' s';
     var m = Math.floor(s / 60);
@@ -925,7 +927,8 @@
           if (sig <= offset) sig = end + 1;
           offset = Math.min(total, sig);
           intentos = 0;
-          ultimaMuestra = { t: ahora(), b: offset };
+          // No se reinicia ultimaMuestra aquí: progreso() necesita el tramo
+          // recorrido desde la muestra anterior para calcular velocidad y ETA.
           progreso(offset, 'subiendo');
           try { await recordarProgreso(offset); } catch (e) {}
           continue;

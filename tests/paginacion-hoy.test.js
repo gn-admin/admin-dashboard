@@ -114,9 +114,9 @@ describe('subidas y caché', () => {
     assert.match(css, /var\(--bottomnav-height/);
   });
 
-  it('la caché del service worker sube a v1077 y precachea el portal', () => {
+  it('la caché del service worker sube a v1078 y precachea el portal', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1077';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1078';/);
     assert.match(sw, /'\.\/portal\.html'/);
     assert.match(sw, /'\.\/css\/portal\.css'/);
     assert.match(sw, /'\.\/js\/portal\.js'/);

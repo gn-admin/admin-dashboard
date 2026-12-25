@@ -248,6 +248,9 @@ describe('subida directa: frontend', () => {
     assert.equal(sd.formatoEta(130), '2 min 10 s');
     assert.equal(sd.formatoEta(3900), '1 h 5 min');
     assert.equal(sd.formatoEta(-1), '');
+    assert.equal(sd.formatoEta(0), '');
+    assert.equal(sd.formatoEta(null), '');
+    assert.equal(sd.formatoEta(undefined), '');
     assert.equal(sd.textoProgreso({ velocidad: 850 * 1024, etaSegundos: 35, estado: 'subiendo' }), '850 KB/s · faltan 35 s');
     assert.equal(sd.textoProgreso({ velocidad: 850 * 1024, etaSegundos: 35, estado: 'pausado' }), '850 KB/s · en pausa');
   });
@@ -296,6 +299,28 @@ describe('subida directa: frontend', () => {
       assert.equal(headers[0], 'bytes 524288-1048575/1048576');
       assert.equal(apiRef.calls.fin.length, 2);
       assert.ok(headers.every(h => String(h).indexOf('bytes 0-') !== 0));
+    });
+  });
+
+  it('calcula velocidad y ETA al confirmar un trozo intermedio', async () => {
+    let n = 0;
+    const fetch = async () => {
+      n++;
+      if (n === 1) {
+        await new Promise((r) => setTimeout(r, 320));
+        return resp(308, { range: 'bytes=0-524287' });
+      }
+      throw new TypeError('Failed to fetch');
+    };
+    return conEntornoFrontend({ api: { chunkBytes: 512 * 1024 }, fetch }, async (api, sd) => {
+      const vistas = [];
+      await sd.subir(archivoMock(1024 * 1024, 'x.pdf', 'application/pdf'), { destino: 'documento', nombre: 'x.pdf' }, {
+        onProgreso: (p) => vistas.push(p)
+      });
+      const medio = vistas.find((p) => p.porcentaje === 50);
+      assert.ok(medio, 'debe haber un progreso del 50 %');
+      assert.ok(medio.velocidad > 0, 'la velocidad debe ser mayor que cero');
+      assert.ok(medio.etaSegundos >= 1, 'la ETA debe calcularse tras el primer trozo');
     });
   });
 
