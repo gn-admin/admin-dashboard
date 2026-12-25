@@ -96,6 +96,11 @@ describe('pantalla «Hoy»', () => {
     assert.match(dash, /_cargarVoluntarioEventos\(true\)/);
   });
 
+  it('marca el recordatorio como hecho al instante y protege el cambio de un refresco viejo', () => {
+    assert.match(dash, /_edicionesLocales\['recordatorios:' \+ String\(id\)\] = \{ hasta: Date\.now\(\) \+ 45000, campos: \{ hecho: r\.hecho \} \};/);
+    assert.match(dash, /Object\.assign\(\{\}, f, e\.campos \|\| \{\}\)/);
+  });
+
   it('usa las clases de «Hoy» con estilos propios y responsive', () => {
     for (const cls of ['.hoy-page', '.hoy-grid', '.hoy-card', '.hoy-card-head', '.hoy-item', '.hoy-vacio']) {
       assert.ok(css.includes(cls), 'falta ' + cls);
@@ -114,9 +119,9 @@ describe('subidas y caché', () => {
     assert.match(css, /var\(--bottomnav-height/);
   });
 
-  it('la caché del service worker sube a v1078 y precachea el portal', () => {
+  it('la caché del service worker sube a v1079 y precachea el portal', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1078';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1079';/);
     assert.match(sw, /'\.\/portal\.html'/);
     assert.match(sw, /'\.\/css\/portal\.css'/);
     assert.match(sw, /'\.\/js\/portal\.js'/);

@@ -1937,7 +1937,19 @@ const Dashboard = {
   // Vuelca una lista ya descargada (suelta o dentro de `listas`) conservando
   // los registros locales pendientes de sincronizar.
   _aplicarLista(key, remote) {
-    const filas = Array.isArray(remote) ? remote : [];
+    // Mientras un guardado optimista sigue en vuelo, un refresco en segundo
+    // plano puede traer la fila antigua: se conserva el cambio local un rato.
+    const base = Array.isArray(remote) ? remote : [];
+    const ediciones = this._edicionesLocales || {};
+    const ahora = Date.now();
+    const filas = base.map(f => {
+      if (!f || f.id === undefined || f.id === null || f.id === '') return f;
+      const k = key + ':' + String(f.id);
+      const e = ediciones[k];
+      if (!e) return f;
+      if (Number(e.hasta) <= ahora) { delete ediciones[k]; return f; }
+      return Object.assign({}, f, e.campos || {});
+    });
     const ids = new Set(filas.map(r => String(r.id)));
     const pendingIds = this._pendingLocalIds(key);
     const localOnly = (this[key] || []).filter(l =>
@@ -8484,7 +8496,13 @@ const Dashboard = {
       const r = this._byId(this.recordatorios, id);
       if (!r) return;
       r.hecho = !r.hecho;
+      // Apps Script puede tardar varios segundos en responder: se pinta el
+      // cambio ya y se protege frente a un refresco en segundo plano que traiga
+      // la fila antigua mientras el POST sigue en vuelo.
+      this._edicionesLocales = this._edicionesLocales || {};
+      this._edicionesLocales['recordatorios:' + String(id)] = { hasta: Date.now() + 45000, campos: { hecho: r.hecho } };
       this.saveLocal();
+      this._refreshRecordatoriosUI();
       await this._updateLocalYApi('recordatorios', r);
       this._refreshRecordatoriosUI();
     } finally {

@@ -4,6 +4,12 @@
 > Última actualización: 2026-12-25. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-25 — «Hoy»: marcar hecho al instante y a prueba de refrescos (v1079)
+
+- **Cambio:** `toggleRecordatorio()` repinta «Hoy» en el acto y protege el cambio local 45 s (`_edicionesLocales`); `_aplicarLista()` conserva el `hecho` local si un refresco en segundo plano trae la fila antigua mientras el POST sigue en vuelo. Antes esperaba varios segundos y el refresco dejaba el ítem en la bandeja.
+- **Archivos:** `src/js/dashboard.js`, `src/sw.js` (`gn-encuestas-v1078` → `gn-encuestas-v1079`), 10 tests de caché, `tests/paginacion-hoy.test.js`, `docs/cambios/2026-12-25-hoy-toggle-inmediato-v1079.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`.
+- **Comprobado en local:** `tests/paginacion-hoy.test.js`: 11/11; `tests-de-cambios --estricto` y `npm run lint` OK. Navegador publicado pendiente al escribir esto.
+
 ## 2026-12-25 — Fix de velocidad y ETA en el panel de subidas (v1078)
 
 - **Cambio:** en `src/js/subidas.js`, la rama del `308` reiniciaba `ultimaMuestra` con el nuevo `offset` antes de `progreso()`, por lo que la velocidad siempre quedaba en 0 y no había ETA; ahora no se reinicia antes de `progreso()`. `formatoEta()` devuelve `''` para `null`, `undefined`, `''` y `<= 0` (antes `Number(null)` daba 0 y mostraba «1 s»).
