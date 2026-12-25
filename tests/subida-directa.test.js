@@ -299,6 +299,37 @@ describe('subida directa: frontend', () => {
     });
   });
 
+  it('el panel global se repinta con el progreso y al completar', async () => {
+    const panel = {
+      id: 'gn-subidas-panel', className: '', hidden: true, innerHTML: '',
+      setAttribute() {},
+      addEventListener() {},
+      querySelector() { return null; },
+      classList: { contains() { return false; }, toggle() { return false; } }
+    };
+    let montado = false;
+    const documento = {
+      body: { appendChild() { montado = true; } },
+      getElementById(id) { return montado && id === 'gn-subidas-panel' ? panel : null; },
+      createElement() { return panel; }
+    };
+    let nFetch = 0;
+    const fetch = async () => {
+      nFetch++;
+      if (nFetch === 1) return resp(308, { range: 'bytes=0-524287' });
+      throw new TypeError('Failed to fetch');
+    };
+    const api = apiMock({ chunkBytes: 512 * 1024 });
+    const sd = cargarFrontend({ CONFIG: { subidaDirectaDrive: true, limitesSubida: {} }, API: api, fetch, document: documento });
+    const pintados = [];
+    await sd.subir(archivoMock(600 * 1024, 'x.pdf', 'application/pdf'), { destino: 'documento', nombre: 'x.pdf' }, {
+      onProgreso: (p) => { if (p.porcentaje > 0 && p.porcentaje < 100) pintados.push(panel.innerHTML); }
+    });
+    assert.ok(pintados.length > 0, 'debe haber un progreso intermedio');
+    assert.match(pintados[0], /85 %/);
+    assert.match(panel.innerHTML, /Completado/);
+  });
+
   it('pausa sin cancelar la sesión y continúa al reanudar', async () => {
     const pausa = { pausado: true };
     const vistas = [];

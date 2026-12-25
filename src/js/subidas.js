@@ -411,7 +411,10 @@
   }
 
   function montarPanel() {
-    if (_panelListo || typeof document === 'undefined' || !document.body) return null;
+    if (typeof document === 'undefined' || !document.body) return null;
+    // Devuelve siempre el panel existente: pintarPanel() repinta su contenido en
+    // cada progreso, pausa o cambio de estado. Antes se devolvía null a partir
+    // del segundo render y el panel se quedaba congelado en el primer estado.
     var panel = document.getElementById('gn-subidas-panel');
     if (!panel) {
       panel = document.createElement('aside');
@@ -437,8 +440,8 @@
         else if (accion === 'reanudar' && typeof entrada.reanudar === 'function') entrada.reanudar();
         else if (accion === 'cancelar' && typeof entrada.cancelar === 'function') entrada.cancelar();
       });
+      _panelListo = true;
     }
-    _panelListo = true;
     return panel;
   }
 
