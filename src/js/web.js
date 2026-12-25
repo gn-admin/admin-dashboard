@@ -4453,7 +4453,8 @@ const Web = {
             }, {
               signal: ctrl ? ctrl.signal : undefined,
               onProgreso: (p) => {
-                if (puedeOverlay) Dashboard.loadingProgreso(bytesHechos + Number(p.subido || 0), totalBytes, file.name + ' · ' + p.porcentaje + ' %');
+                const extra = (typeof SubidasDrive !== 'undefined' && SubidasDrive.textoProgreso) ? SubidasDrive.textoProgreso(p) : '';
+                if (puedeOverlay) Dashboard.loadingProgreso(bytesHechos + Number(p.subido || 0), totalBytes, file.name + ' · ' + p.porcentaje + ' %' + (extra ? ' · ' + extra : ''));
               }
             });
             const dd = (res && res.data) || {};

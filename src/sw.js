@@ -1,11 +1,13 @@
-const CACHE_NAME = 'gn-encuestas-v1075';
+const CACHE_NAME = 'gn-encuestas-v1076';
 const OFFLINE_URL = './offline.html';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './offline.html',
   './publico.html',
+  './portal.html',
   './css/publico.css',
+  './css/portal.css',
   './css/styles.css',
   './js/config.js',
   './js/theme.js',
@@ -35,6 +37,7 @@ const STATIC_ASSETS = [
   './js/dashboard-papelera.js',
   './js/dashboard-usuarios.js',
   './js/dashboard-auditoria.js',
+  './js/portal.js',
   './js/ficha-config.js',
   './js/publico-embed.js',
   './js/publico-compartir.js',

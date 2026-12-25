@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0F5F31">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' https://script.google.com https://script.googleusercontent.com;
+    style-src 'self';
+    img-src 'self' data: https:;
+    font-src 'self' data:;
+    connect-src 'self' https://script.google.com https://script.googleusercontent.com;
+    base-uri 'self';
+    form-action 'self';
+    object-src 'none';
+  ">
+  <title>Portal de familia · Grupo Nebak</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="assets/icons/logo-nebak.jpg">
+  <link rel="stylesheet" href="css/portal.css">
+</head>
+<body>
+  <a class="skip" href="#portal-app">Saltar al contenido</a>
+  <header class="top">
+    <div class="brand">
+      <img src="assets/icons/logo-nebak.jpg" alt="Grupo Nebak" width="42" height="42">
+      <span><strong>Grupo Nebak</strong><small>Portal de familia acogedora y adoptante</small></span>
+    </div>
+  </header>
+
+  <main id="portal-app" class="wrap" aria-live="polite">
+    <section id="portal-cargando" class="card centro">
+      <h1>Cargando tu portal…</h1>
+      <p class="lead">Un momento, estamos preparando los datos del caso.</p>
+    </section>
+
+    <section id="portal-error" class="card centro" hidden>
+      <h1>No se pudo abrir el portal</h1>
+      <p class="lead" id="portal-error-texto" role="alert"></p>
+      <p class="hint">Si el enlace ha caducado o es incorrecto, pide uno nuevo a Grupo Nebak.</p>
+    </section>
+
+    <div id="portal-contenido" hidden>
+      <section class="hero card">
+        <div class="hero-foto" id="animal-foto-caja">
+          <img id="animal-foto" alt="" hidden>
+          <span id="animal-inicial" aria-hidden="true"></span>
+        </div>
+        <div class="hero-texto">
+          <span class="pill" id="caso-tipo"></span>
+          <h1 id="animal-nombre"></h1>
+          <p class="hero-meta" id="animal-meta"></p>
+          <p class="hero-caso" id="caso-resumen"></p>
+        </div>
+      </section>
+
+      <div class="rejilla">
+        <section class="card" aria-labelledby="titulo-contacto">
+          <h2 id="titulo-contacto">Tus datos de contacto</h2>
+          <p class="lead">Mantén tus datos al día para que podamos localizarte.</p>
+          <p class="familia-nombre" id="familia-saludo"></p>
+          <form id="form-contacto" novalidate>
+            <label for="contacto-email">Email</label>
+            <input id="contacto-email" name="email" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com">
+            <label for="contacto-telefono">Teléfono</label>
+            <input id="contacto-telefono" name="telefono" type="tel" autocomplete="tel" placeholder="600 000 000">
+            <label for="contacto-direccion">Dirección</label>
+            <input id="contacto-direccion" name="direccion" type="text" autocomplete="street-address" placeholder="Calle, número, piso">
+            <div class="fila-dos">
+              <div>
+                <label for="contacto-localidad">Localidad</label>
+                <input id="contacto-localidad" name="localidad" type="text" autocomplete="address-level2" placeholder="Municipio">
+              </div>
+              <div>
+                <label for="contacto-cp">Código postal</label>
+                <input id="contacto-cp" name="codigo_postal" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="20300">
+              </div>
+            </div>
+            <p class="msg" id="contacto-msg" role="status"></p>
+            <button type="submit" class="btn primary" id="btn-guardar-contacto">Guardar datos</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="titulo-foto">
+          <h2 id="titulo-foto">Envíanos una foto</h2>
+          <p class="lead">Comparte cómo está tu animal. La foto quedará guardada en su seguimiento.</p>
+          <form id="form-foto" novalidate>
+            <label for="foto-archivo">Foto (JPG, PNG o WebP, máx. 5 MB)</label>
+            <input id="foto-archivo" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
+            <div class="foto-preview" id="foto-preview-caja" hidden>
+              <img id="foto-preview" alt="Vista previa de la foto">
+            </div>
+            <label for="foto-comentario">Comentario (opcional)</label>
+            <textarea id="foto-comentario" name="comentario" rows="2" maxlength="500" placeholder="Cuéntanos cómo se adapta, cómo está de salud…"></textarea>
+            <p class="msg" id="foto-msg" role="status"></p>
+            <button type="submit" class="btn primary" id="btn-enviar-foto">Enviar foto</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="titulo-contrato" id="portal-contrato">
+          <h2 id="titulo-contrato">Contrato</h2>
+          <p class="lead" id="contrato-estado"></p>
+          <form id="form-firma" novalidate hidden>
+            <div class="firma-pad is-empty" id="firma-pad">
+              <div class="firma-head">
+                <span>Firma de la familia *</span>
+                <button type="button" class="btn ghost sm" id="btn-limpiar">Limpiar</button>
+              </div>
+              <div class="firma-lienzo">
+                <canvas id="firma-canvas" width="640" height="220" touch-action="none" aria-label="Firma de la familia"></canvas>
+                <span class="firma-hint" aria-hidden="true">Firma aquí con el dedo o el ratón</span>
+              </div>
+            </div>
+            <div id="tutor-bloque" hidden>
+              <div class="firma-pad is-empty" id="f2-pad">
+                <div class="firma-head">
+                  <span>Firma del segundo tutor *</span>
+                  <button type="button" class="btn ghost sm" id="btn-limpiar-tutor">Limpiar</button>
+                </div>
+                <div class="firma-lienzo">
+                  <canvas id="f2-canvas" width="640" height="220" touch-action="none" aria-label="Firma del segundo tutor"></canvas>
+                  <span class="firma-hint" aria-hidden="true">Firma aquí con el dedo o el ratón</span>
+                </div>
+              </div>
+            </div>
+            <label class="acepto" for="firma-acepto">
+              <input type="checkbox" id="firma-acepto">
+              <span>He leído y acepto las condiciones del contrato.</span>
+            </label>
+            <p class="msg error" id="firma-error" role="alert"></p>
+            <button type="button" class="btn primary" id="btn-firmar">Firmar contrato</button>
+          </form>
+          <p class="msg ok" id="contrato-hecho" role="status" hidden></p>
+        </section>
+
+        <section class="card" aria-labelledby="titulo-seguimientos">
+          <h2 id="titulo-seguimientos">Seguimientos</h2>
+          <div id="portal-seguimientos" class="seguimientos"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">Grupo Nebak · Enlace privado. No lo compartas con otras personas.</footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/portal.js"></script>
+</body>
+</html>

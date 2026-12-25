@@ -132,6 +132,26 @@
       ],
       "nota": "Tokens/contraste: diseno.test.js. Resto: revisión visual."
     },
+    "src/css/portal.css": {
+      "tests": [
+        "portal-familia.test.js"
+      ],
+      "visual": [
+        "auditar:local"
+      ],
+      "nota": "Página pública del portal de familia: revisar en móvil y escritorio."
+    },
+    "src/js/portal.js": {
+      "tests": [
+        "portal-familia.test.js"
+      ],
+      "nota": "Portal de familia: helpers puros y backend local simulado."
+    },
+    "src/portal.html": {
+      "tests": [
+        "portal-familia.test.js"
+      ]
+    },
     "src/firma.html": {
       "tests": [
         "firma-online.test.js",
@@ -299,7 +319,9 @@
         "mejoras-ui-ux-diciembre.test.js",
         "mejoras-tablas-confirm-docs.test.js",
         "doble-toque-acciones.test.js",
-        "animal-form-identificacion.test.js"
+        "animal-form-identificacion.test.js",
+        "paginacion-hoy.test.js",
+        "portal-familia.test.js"
       ],
       "visual": [
         "auditar:local"

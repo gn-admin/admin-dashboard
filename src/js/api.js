@@ -467,6 +467,8 @@ const API = {
   async deleteContrato(id) { return this._post('delete-contrato', { id }); },
     async sendContratoEmail(data) { return this._post('send-contrato-email', data); },
     async iniciarFirmaContrato(data) { return this._post('contrato-firma-iniciar', data); },
+    // Portal de familia (acogida/adoptante): enlace privado con token por caso.
+    async crearPortalFamilia(data) { return this._post('portal-enlace', data || {}, { sinCarga: true }); },
     // Lectura de una imagen de Drive en base64 para recortarla sin CORS.
     async leerMediaWeb(data) { return this._post('web-media-leer', data, { sinCarga: true }); },
   // Comprobación previa: indica si la cuenta del despliegue puede usar MailApp

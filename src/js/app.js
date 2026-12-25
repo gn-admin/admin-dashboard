@@ -241,6 +241,7 @@ const App = {
       });
       const titles = {
         dashboard: 'Dashboard',
+        hoy: 'Hoy',
         encuestas: 'Encuestas',
         'encuestas-perros': 'Pre-adopción Perros',
         'encuestas-gatos': 'Pre-adopción Gatos',

@@ -517,6 +517,7 @@ const Dashboard = {
     if (page !== 'dashboard') this._consumirArranque();
     const pages = {
       dashboard: () => this.renderDashboardHome(el),
+      hoy: () => this.renderHoy(el),
       encuestas: () => this.renderEncuestasHub(el),
       'encuestas-perros': () => this.renderEncuesta(el, 'pre-adopcion-perros'),
       'encuestas-gatos': () => this.renderEncuesta(el, 'pre-adopcion-gatos'),
@@ -813,7 +814,7 @@ const Dashboard = {
     set('mas-icon-otras-funciones', Icons.grid || Icons.settings);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, 'web-publicaciones': Icons.newspaper || Icons.fileText || Icons.eye, 'web-consultas': Icons.mail || Icons.bell || Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.building || Icons.fileText, milanuncios: Icons.megaphone || Icons.fileText, recordatorios: Icons.calendar || Icons.bell, auditoria: Icons.shield || Icons.activity, usuarios: Icons.users || Icons.user };
+      const m = { dashboard: Icons.dashboard, hoy: Icons.calendar || Icons.clock, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, 'web-publicaciones': Icons.newspaper || Icons.fileText || Icons.eye, 'web-consultas': Icons.mail || Icons.bell || Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.building || Icons.fileText, milanuncios: Icons.megaphone || Icons.fileText, recordatorios: Icons.calendar || Icons.bell, auditoria: Icons.shield || Icons.activity, usuarios: Icons.users || Icons.user };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -893,13 +894,13 @@ const Dashboard = {
   _paginasPorRol: {
     superadmin: '*',
     admin: '*',
-    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','web','web-publicaciones','web-consultas','otras-funciones','herramientas','irun','milanuncios','recordatorios'],
-    voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web','web-publicaciones'],
+    coordinador: ['dashboard','hoy','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','web','web-publicaciones','web-consultas','otras-funciones','herramientas','irun','milanuncios','recordatorios'],
+    voluntario: ['dashboard','hoy','encuestas','animales','adopciones','acogidas','web','web-publicaciones'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
-    tesoreria: ['dashboard','animales','donaciones','apadrinamientos','almacen','otras-funciones','herramientas'],
-    consulta: ['dashboard','animales'],
+    tesoreria: ['dashboard','hoy','animales','donaciones','apadrinamientos','almacen','otras-funciones','herramientas'],
+    consulta: ['dashboard','hoy','animales'],
     sin_acceso: []
   },
 
@@ -949,6 +950,8 @@ const Dashboard = {
     if (p === 'redes') return false;
     const rol = this._rolActual();
     if (rol === 'sin_acceso') return false;
+    // «Hoy» es la bandeja de tareas: la tiene cualquier rol con acceso al panel.
+    if (p === 'hoy') return true;
     // Papelera, Copias de seguridad, Auditoría y Usuarios y roles: solo admin,
     // aunque una matriz guardada o cacheada traiga la casilla marcada.
     if (!this._esAdminRol(rol) && this._esModuloSoloAdmin(p)) return false;
@@ -4003,7 +4006,8 @@ const Dashboard = {
       cancelBtn.disabled = false;
       cancelBtn.textContent = 'Cancelar subida';
     }
-    const setProgress = (done, totalCount, visible, porcentaje) => {
+    let extraVelocidad = '';
+    const setProgress = (done, totalCount, visible, porcentaje, extra) => {
       if (!progressEl) return;
       progressEl.hidden = !visible;
       const txt = progressEl.querySelector('.progress-text');
@@ -4011,7 +4015,7 @@ const Dashboard = {
       const conBytes = typeof porcentaje === 'number' && isFinite(porcentaje);
       const pct = conBytes ? Math.max(0, Math.min(100, Math.round(porcentaje)))
         : (totalCount ? Math.round((done / totalCount) * 100) : 0);
-      if (txt) txt.textContent = totalCount ? (done + ' de ' + totalCount + (conBytes ? ' · ' + pct + ' %' : '…')) : '';
+      if (txt) txt.textContent = totalCount ? (done + ' de ' + totalCount + (conBytes ? ' · ' + pct + ' %' : '…') + (extra ? ' · ' + extra : '')) : '';
       if (bar) bar.style.width = pct + '%';
     };
     setProgress(0, seleccion.length, true);
@@ -4056,7 +4060,8 @@ const Dashboard = {
             onProgreso: (p) => {
               bytesPorArchivo[idx] = Number(p && p.subido) || 0;
               const hechosBytes = bytesPorArchivo.reduce((s, v) => s + v, 0);
-              setProgress(subidos + fallidos, seleccion.length, true, (hechosBytes / totalBytes) * 100);
+              extraVelocidad = this._progresoExtra(p).replace(/^ · /, '');
+              setProgress(subidos + fallidos, seleccion.length, true, (hechosBytes / totalBytes) * 100, extraVelocidad);
             }
           });
           const dd = (res && res.data) || {};
@@ -4512,6 +4517,228 @@ const Dashboard = {
         if (filtroEncuesta.q || filtroEncuesta.estado) this.filterEncuesta(page, surveyId);
       })
       .catch(err => console.warn('No se pudo refrescar el listado al volver:', err));
+  },
+
+  // ==================== PANTALLA «HOY» ====================
+  // Bandeja de tareas urgentes: lo que pide revisión, con acción directa.
+  async renderHoy(el) {
+    if (!el) return;
+    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('hoy')) {
+      this._sinPermisoPage(el); this.injectIcons(); return;
+    }
+    const puedo = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
+    const tareas = [];
+    if (puedo('encuestas')) {
+      tareas.push(this.loadEstados().catch(() => {}));
+      tareas.push(this._cargarEncuestas().catch(() => {}));
+    }
+    const keys = [];
+    if (puedo('socios')) keys.push('socios');
+    if (puedo('adopciones')) keys.push('contratos', 'adopciones', 'seguimientos');
+    if (puedo('acogidas') || puedo('acogidas-activas')) keys.push('acogidas', 'contratos', 'seguimientos');
+    if (puedo('voluntarios')) keys.push('voluntarios');
+    if (puedo('recordatorios')) keys.push('recordatorios');
+    if (keys.length) tareas.push(this._ensureListas(keys).catch(() => {}));
+    if (puedo('voluntarios') && typeof this._cargarVoluntarioEventos === 'function') {
+      tareas.push(this._cargarVoluntarioEventos(true).catch(() => {}));
+    }
+    await Promise.all(tareas);
+    el.innerHTML = this._hoyHtml();
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  // Reúne las tareas urgentes de los datos ya cargados. Cada grupo lleva su
+  // contador y sus acciones directas (abrir ficha, marcar hecho, ir al listado).
+  _tareasHoy() {
+    const puedo = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
+    const puedeEdit = (m) => (typeof this.puedeEditar === 'function' ? this.puedeEditar(m) : false);
+    const grupos = [];
+    const meter = (g) => { if (g && g.items && g.items.length) grupos.push(g); };
+    const nombreDe = (r) => [r && r.nombre, r && r.apellidos].filter(Boolean).join(' ').trim() || 'Solicitud';
+    if (puedo('encuestas')) {
+      const items = [];
+      (this.surveys || []).forEach(s => {
+        if (s.id === 'voluntariado-solicitud') return;
+        (this.responses[s.id] || []).forEach(r => {
+          const e = this.getEstado(r.id, s.id);
+          if (e !== 'pendiente' && e !== 'en_proceso') return;
+          items.push({
+            titulo: nombreDe(r),
+            sub: s.name + (r.fecha_creacion ? ' · ' + this._fmtFecha(r.fecha_creacion) : ''),
+            badge: e === 'pendiente' ? 'Pendiente' : 'En proceso',
+            badgeCls: e === 'pendiente' ? 'pendiente' : 'en_proceso',
+            espera: this._diasEspera(r.fecha_creacion),
+            accion: { action: 'openCuestionarioEnPagina', arg0: s.id, arg1: r.id }
+          });
+        });
+      });
+      meter({ id: 'solicitudes', icono: Icons.clipboard, titulo: 'Solicitudes de adopción y acogida', desc: 'Cuestionarios pendientes de revisar', href: '#encuestas', hrefLabel: 'Ver encuestas', items: items.slice(0, 8), total: items.length });
+    }
+    if (puedo('socios')) {
+      const sol = (this.socios || []).filter(s => this._socioEstado(s) === 'SOLICITUD');
+      meter({
+        id: 'socios-solicitudes', icono: Icons.users, titulo: 'Solicitudes de socio', desc: 'Altas pendientes de revisar', href: '#socios-solicitudes', hrefLabel: 'Ver solicitudes', total: sol.length,
+        items: sol.slice(0, 8).map(s => {
+          const f = s.fecha_solicitud || s.fecha_registro || s.fecha_creacion;
+          return {
+            titulo: s.nombre || 'Socio',
+            sub: 'Solicitud de alta' + (f ? ' · ' + this._fmtFecha(f) : ''),
+            badge: 'Pendiente', badgeCls: 'pendiente',
+            accion: { action: 'viewSocio', arg0: s.id }
+          };
+        })
+      });
+      const cuotas = (this.socios || []).filter(s => (this._cuotaEstado(s) || {}).label === 'Pendiente');
+      meter({
+        id: 'cuotas', icono: Icons.heart, titulo: 'Cuotas pendientes', desc: 'Socios con la cuota vencida', href: '#socios-activos', hrefLabel: 'Ver socios', total: cuotas.length,
+        items: cuotas.slice(0, 8).map(s => ({
+          titulo: s.nombre || 'Socio',
+          sub: s.ultimo_pago ? 'Último pago: ' + this._fmtFecha(s.ultimo_pago) : 'Sin pagos registrados',
+          badge: 'Pendiente', badgeCls: 'pendiente',
+          accion: { action: 'viewSocio', arg0: s.id }
+        }))
+      });
+    }
+    const verAdop = puedo('adopciones');
+    const verAco = puedo('acogidas') || puedo('acogidas-activas');
+    if (verAdop || verAco) {
+      const itemsCon = [];
+      (this.contratos || []).forEach(c => {
+        if (!c) return;
+        const est = String(c.estado || '').toLowerCase();
+        const firma = String(c.firma_estado || '').toLowerCase();
+        if (!(est === 'pendiente_firma' || firma === 'pendiente' || firma === 'verificado')) return;
+        const esAcogida = String(c.tipo || '').toLowerCase() === 'acogida' || !!c.acogida_id;
+        if (esAcogida && !verAco) return;
+        if (!esAcogida && !verAdop) return;
+        itemsCon.push({
+          titulo: (c.animal || 'Animal') + ' · ' + (c.f1_nombre || 'Adoptante'),
+          sub: 'Contrato ' + (esAcogida ? 'de acogida' : 'de adopción') + ' sin firmar' + (c.fecha ? ' · ' + this._fmtFecha(c.fecha) : ''),
+          badge: firma === 'verificado' ? 'Verificado' : 'Sin firmar',
+          badgeCls: 'pendiente',
+          accion: esAcogida
+            ? { action: 'openAcogidaFicha', arg0: c.acogida_id || c.id }
+            : (c.adopcion_id ? { action: 'openAdopcionFicha', arg0: c.adopcion_id } : { action: 'goHash', arg0: 'adopciones' })
+        });
+      });
+      if (verAco) {
+        (this.acogidas || []).filter(c => c && !this._acogidaCerrada(c) && String(c.fase || '') === 'entrega').forEach(c => {
+          if (this._contratoAcogidaDe && this._contratoAcogidaDe(c.id)) return;
+          itemsCon.push({
+            titulo: (c.animal || 'Animal') + ' · ' + (c.familia || 'Familia'),
+            sub: 'Acogida pendiente de contrato antes de la entrega',
+            badge: 'Sin contrato', badgeCls: 'pendiente',
+            accion: { action: 'openAcogidaFicha', arg0: c.id }
+          });
+        });
+      }
+      meter({ id: 'contratos', icono: Icons.fileText, titulo: 'Contratos y acogidas pendientes', desc: 'Contratos sin firmar o acogidas sin contrato', href: verAdop ? '#adopciones' : '#acogidas-activas', hrefLabel: 'Ver casos', items: itemsCon.slice(0, 8), total: itemsCon.length });
+    }
+    if (verAdop && typeof this._adopcionAvisos === 'function') {
+      const avisos = this._adopcionAvisos(12) || [];
+      meter({
+        id: 'seguimientos', icono: Icons.calendar, titulo: 'Seguimientos post-adopción', desc: 'Hitos pendientes o vencidos', href: '#adopciones-activas', hrefLabel: 'Ver adopciones', total: avisos.length,
+        items: avisos.map(a => ({
+          titulo: a.titulo, sub: a.sub, badge: a.badge, badgeCls: a.badgeCls,
+          accion: { action: 'openAdopcionFicha', arg0: a.id }
+        }))
+      });
+    }
+    if (puedo('voluntarios') && puedo('encuestas')) {
+      const solVol = (this.responses && this.responses['voluntariado-solicitud'] ? this.responses['voluntariado-solicitud'] : [])
+        .filter(r => !this.checkBlacklist(r.nombre, r.email) && (this.getEstado(r.id, 'voluntariado-solicitud') || 'pendiente') === 'pendiente');
+      meter({
+        id: 'voluntarios-solicitudes', icono: Icons.heart, titulo: 'Solicitudes de voluntariado', desc: 'Altas del formulario pendientes', href: '#voluntarios-solicitudes', hrefLabel: 'Ver solicitudes', total: solVol.length,
+        items: solVol.slice(0, 8).map(r => ({
+          titulo: nombreDe(r), sub: 'Voluntariado · ' + (r.fecha_creacion ? this._fmtFecha(r.fecha_creacion) : 'sin fecha'),
+          badge: 'Pendiente', badgeCls: 'pendiente', espera: this._diasEspera(r.fecha_creacion),
+          accion: { action: 'goHash', arg0: 'voluntarios-solicitudes' }
+        }))
+      });
+    }
+    if (puedo('voluntarios') && Array.isArray(this._voluntarioEventosLista) && typeof this._voluntarioEventoFecha === 'function') {
+      const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+      const limite = hoy.getTime() + 14 * 86400000;
+      const eventos = this._voluntarioEventosLista.filter(ev => {
+        if (!ev) return false;
+        if (typeof this._voluntarioEventoEsRetirado === 'function' && this._voluntarioEventoEsRetirado(ev)) return false;
+        const f = String(this._voluntarioEventoFecha(ev) || '').trim();
+        if (!f) return false;
+        const t = new Date(f.replace(' ', 'T')).getTime();
+        return !isNaN(t) && t >= hoy.getTime() && t <= limite;
+      }).sort((a, b) => String(this._voluntarioEventoFecha(a)).localeCompare(String(this._voluntarioEventoFecha(b))));
+      meter({
+        id: 'eventos', icono: Icons.calendar, titulo: 'Próximos eventos de voluntariado', desc: 'Convocatorias en los próximos 14 días', href: '#voluntarios-eventos', hrefLabel: 'Ver eventos', total: eventos.length,
+        items: eventos.slice(0, 8).map(ev => ({
+          titulo: ev.titulo || 'Evento',
+          sub: this._voluntarioEventoFecha(ev) + (ev.categoria ? ' · ' + ev.categoria : ''),
+          badge: ev.proximo ? 'Próximo' : 'Abierto', badgeCls: 'elegida',
+          accion: { action: 'viewVoluntarioEvento', arg0: this._voluntarioEventoId(ev) }
+        }))
+      });
+    }
+    if (puedo('recordatorios')) {
+      const recs = (this.recordatorios || []).filter(r => r && !r.hecho && (this._diasHasta(r.fecha) ?? 99) <= 0);
+      const puedeHecho = puedeEdit('recordatorios') || puedeEdit('reportes');
+      meter({
+        id: 'recordatorios', icono: Icons.clock, titulo: 'Recordatorios vencidos o para hoy', desc: 'Fechas compartidas del equipo', href: '#recordatorios', hrefLabel: 'Ver recordatorios', total: recs.length,
+        items: recs.slice(0, 8).map(r => {
+          const dias = this._diasHasta(r.fecha);
+          const vencido = dias !== null && dias < 0;
+          return {
+            titulo: r.titulo || 'Recordatorio',
+            sub: (vencido ? 'Venció ' + this._fmtFecha(r.fecha) : 'Para hoy') + (typeof this._autorRecordatorio === 'function' ? ' · ' + this._autorRecordatorio(r) : ''),
+            badge: vencido ? 'Vencido' : 'Hoy', badgeCls: vencido ? 'descartada' : 'pendiente',
+            accion: puedeHecho ? { action: 'toggleRecordatorio', arg0: r.id } : { action: 'goHash', arg0: 'recordatorios' }
+          };
+        })
+      });
+    }
+    grupos.sort((a, b) => b.total - a.total);
+    return grupos;
+  },
+
+  _hoyItemHtml(it) {
+    const acc = it.accion;
+    const attrs = acc
+      ? ` type="button" data-action="${this._esc(acc.action)}" data-arg0="${this._esc(acc.arg0)}"${acc.arg1 !== undefined ? ` data-arg1="${this._esc(acc.arg1)}"` : ''}`
+      : '';
+    const etiqueta = acc ? 'button' : 'div';
+    return `<${etiqueta} class="hoy-item"${attrs}>
+      <span class="hoy-item-main"><span class="hoy-item-title">${this._esc(it.titulo || '')}</span><span class="hoy-item-sub">${this._esc(it.sub || '')}</span></span>
+      ${it.badge ? `<span class="estado-badge ${this._esc(it.badgeCls || 'pendiente')}">${this._esc(it.badge)}</span>` : ''}
+      ${it.espera ? `<span class="hoy-item-espera">${this._esc(it.espera)}</span>` : ''}
+      ${acc ? `<span class="hoy-item-chevron" aria-hidden="true">${Icons.chevronRight}</span>` : ''}
+    </${etiqueta}>`;
+  },
+
+  _hoyHtml() {
+    const grupos = this._tareasHoy();
+    const total = grupos.reduce((s, g) => s + g.total, 0);
+    const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
+    const fecha = this._fechaCorta(new Date(), false);
+    const head = `<section class="hoy-hero">
+      <div>
+        <span class="hoy-eyebrow">Tareas del día · Grupo Nebak</span>
+        <h2 class="hoy-title">Hoy${nombre ? ', ' + this._esc(nombre) : ''}</h2>
+        <p class="hoy-sub">${this._esc(fecha)} · ${total ? (total === 1 ? '1 asunto pendiente' : total + ' asuntos pendientes') : 'Nada urgente por revisar'}</p>
+      </div>
+    </section>`;
+    if (!grupos.length) {
+      return `<div class="page-list-container hoy-page">${head}
+        <div class="empty-state empty-state-illustrated hoy-vacio"><div class="empty-state-icon">${Icons.checkCircle}</div><h3>Todo al día</h3><p>No hay solicitudes, contratos, cuotas ni seguimientos pendientes para tu rol.</p><a class="btn btn-outline-green btn-sm" href="#dashboard">Volver al inicio</a></div>
+      </div>`;
+    }
+    const cards = grupos.map(g => `<section class="hoy-card" aria-labelledby="hoy-${this._esc(g.id)}-title">
+      <header class="hoy-card-head">
+        <span class="hoy-card-icon" aria-hidden="true">${g.icono || Icons.calendar}</span>
+        <div class="hoy-card-head-text"><h3 id="hoy-${this._esc(g.id)}-title">${this._esc(g.titulo)}</h3><p>${this._esc(g.desc || '')}</p></div>
+        <span class="hoy-card-count">${g.total}</span>
+      </header>
+      <div class="hoy-card-list">${g.items.map(it => this._hoyItemHtml(it)).join('')}</div>
+      <footer class="hoy-card-foot">${g.total > g.items.length ? `<span class="hoy-card-more">y ${g.total - g.items.length} más</span>` : '<span></span>'}<a class="hoy-card-link" href="${this._esc(g.href || '#dashboard')}">${this._esc(g.hrefLabel || 'Ver todo')} ${Icons.chevronRight}</a></footer>
+    </section>`).join('');
+    return `<div class="page-list-container hoy-page">${head}<div class="hoy-grid">${cards}</div></div>`;
   },
 
   // ==================== DASHBOARD HOME ====================
@@ -8138,6 +8365,10 @@ const Dashboard = {
     if (home && home.classList.contains('active')) {
       try { this.renderDashboardHome(home); } catch (e) { /* la vista se repinta en el siguiente acceso */ }
     }
+    const hoy = document.getElementById('page-hoy');
+    if (hoy && hoy.classList.contains('active')) {
+      try { this.renderHoy(hoy); } catch (e) { /* la vista se repinta en el siguiente acceso */ }
+    }
     const page = document.getElementById('page-recordatorios');
     const cont = page && typeof page.querySelector === 'function' ? page.querySelector('#recordatorios-contenido') : null;
     if (cont) {
@@ -11641,6 +11872,58 @@ const Dashboard = {
   // Abre una ficha de caso desde otra pantalla (ficha de animal, familia...).
   // Sin esto, `viewAdopcion`/`viewAcogida` pintaban el detalle de una pagina
   // que no estaba visible y el boton "Ver caso" parecia no hacer nada.
+  // Portal de familia: genera o renueva el enlace privado del caso y lo muestra
+  // listo para copiar. El enlace caduca a los 90 días y solo da acceso a ese caso.
+  async enlacePortalFamilia(tipo, id) {
+    const t = String(tipo || '').toLowerCase() === 'acogida' ? 'acogida' : 'adopcion';
+    const modulo = t === 'acogida' ? 'acogidas' : 'adopciones';
+    if (typeof this.puedeEditar === 'function' && !this.puedeEditar(modulo)) {
+      this.showSnackbar('Tu rol no puede generar el enlace del portal', 'warning');
+      return;
+    }
+    if (!id) return;
+    const busyKey = 'portal-enlace-' + t + '-' + id;
+    if (typeof this._busyStart === 'function' && !this._busyStart(busyKey)) return;
+    try {
+      const res = await API.crearPortalFamilia({ tipo: t, id });
+      const d = (res && (res.data || res)) || {};
+      const enlace = d.enlace || '';
+      if (!enlace) {
+        this.showSnackbar((res && res.error) || 'No se pudo crear el enlace del portal', 'warning');
+        return;
+      }
+      this._mostrarEnlacePortal(enlace, d.expira, d.renovado);
+    } catch (err) {
+      this.showSnackbar('No se pudo crear el enlace: ' + ((err && err.message) || 'error de red'), 'warning');
+    } finally {
+      if (typeof this._busyEnd === 'function') this._busyEnd(busyKey);
+    }
+  },
+
+  _mostrarEnlacePortal(enlace, expira, renovado) {
+    this._portalEnlaceActual = enlace;
+    const caduca = expira ? 'Caduca el ' + this._fmtFecha(expira) : '';
+    const meta = [caduca, renovado ? 'Enlace renovado' : 'Enlace vigente'].filter(Boolean).join(' · ');
+    this.showFormModal('Portal de familia', `
+      <div class="portal-enlace-modal">
+        <p class="portal-enlace-hint">Comparte este enlace con la familia. Desde él pueden actualizar sus datos, enviar fotos de seguimiento y firmar el contrato si está pendiente.</p>
+        <label class="portal-enlace-label" for="portal-enlace-url">Enlace privado del caso</label>
+        <div class="portal-enlace-campo">
+          <input type="text" id="portal-enlace-url" class="portal-enlace-input" readonly value="${this._esc(enlace)}" aria-label="Enlace del portal de familia">
+          <button type="button" class="btn btn-primary btn-sm" data-action="copiarEnlacePortalActual">${Icons.copy || Icons.clipboard} Copiar</button>
+        </div>
+        <p class="portal-enlace-meta">${this._esc(meta)}</p>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button></div>
+      </div>`);
+  },
+
+  async copiarEnlacePortalActual() {
+    const url = this._portalEnlaceActual || '';
+    if (!url) return;
+    const ok = await this._copiarAlPortapapeles(url);
+    this.showSnackbar(ok ? 'Enlace copiado' : 'No se pudo copiar; selecciona el enlace y cópialo a mano', ok ? 'success' : 'warning');
+  },
+
   openAdopcionFicha(id) {
     const p = this._byId(this.adopciones || [], id);
     const page = p && p.desenlace === 'anulado' ? 'adopciones-anuladas' : (p && this._adopcionCerrada(p) ? 'adopciones-historicas' : 'adopciones-activas');
@@ -11743,7 +12026,7 @@ const Dashboard = {
       try {
         justificante = await this._subirFichero(fileFact, 'Factura_' + concepto.replace(/\s+/g, '_'), 'factura', a.id, a.nombre, {
           signal: ctrlFact ? ctrlFact.signal : undefined,
-          onProgreso: (p) => { if (directoFact) this.loadingProgreso(p.subido, p.total, 'Subiendo la factura… ' + p.porcentaje + ' %'); }
+          onProgreso: (p) => { if (directoFact) this.loadingProgreso(p.subido, p.total, 'Subiendo la factura… ' + p.porcentaje + ' %' + this._progresoExtra(p)); }
         });
         if (!justificante) this.showSnackbar('El gasto se guarda sin factura: no se pudo subir el justificante', 'warning');
       } catch (errFact) {
@@ -12130,7 +12413,7 @@ const Dashboard = {
         try {
           const up = await this._subirFichero(file, 'documento', 'documento', a.id, a.nombre || '', {
             signal: ctrl ? ctrl.signal : undefined,
-            onProgreso: (p) => setProgress(completados + Number(p.subido || 0), nombre + ' · ' + p.porcentaje + ' %', true)
+            onProgreso: (p) => setProgress(completados + Number(p.subido || 0), nombre + ' · ' + p.porcentaje + ' %' + this._progresoExtra(p), true)
           });
           if (!up) { fallidos++; ultimoError = 'No se pudo subir «' + (file.name || nombre) + '»'; }
           else {
@@ -12546,10 +12829,12 @@ const Dashboard = {
         ${bloquesHtml}
         ${sueltosHtml}
         ${bajasHtml}
+        <div class="lista-paginacion" data-pag-lista="animales"></div>
         ${vacio}
       </div>
       <div class="page-detail-container"></div>`;
     this._animaListado(el.querySelector('.page-list-container'));
+    this._paginarLista('animales', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     // El buscador filtra sobre las tarjetas ya pintadas. No se aplica al
     // construir el HTML: así cambiar o vaciar la búsqueda siempre puede
     // recuperar las tarjetas que el filtro anterior había ocultado.
@@ -12582,6 +12867,90 @@ const Dashboard = {
     return this._currentAnimalFiltrosOpen === true;
   },
 
+  // ==================== PAGINACIÓN DE LISTADOS ====================
+  // Listados grandes (animales, socios, voluntarios y donaciones): se pintan
+  // todos los registros, pero solo se muestra una página. El buscador y los
+  // filtros marcan `data-pag-match` y la paginación decide qué filas se ven.
+  _listaPaginas: {},
+  _paginasConfig: {
+    animales: { selector: '.animal-card:not([data-baja="1"])', porPagina: 24, etiqueta: 'animales', singular: 'animal' },
+    socios: { selector: '.data-table tbody tr[data-action="viewSocio"]', porPagina: 25, etiqueta: 'socios', singular: 'socio' },
+    voluntarios: { selector: '.data-table tbody tr[data-vol-row], .data-table tbody tr[data-action="viewVoluntario"]', porPagina: 25, etiqueta: 'registros', singular: 'registro' },
+    donaciones: { selector: '.data-table tbody tr[data-don-row]', porPagina: 25, etiqueta: 'donaciones', singular: 'donación' }
+  },
+
+  _paginaBtnHtml(clave, pagina, label, o) {
+    const op = o || {};
+    const disabled = op.disabled ? ' disabled' : '';
+    const activo = op.activo ? ' is-active' : '';
+    const aria = op.aria || ('Página ' + pagina);
+    return `<button type="button" class="pagina-btn${activo}" data-action="paginaLista" data-arg0="${clave}" data-arg1="${pagina}" aria-label="${this._esc(aria)}"${op.activo ? ' aria-current="page"' : ''}${disabled}>${label}</button>`;
+  },
+
+  _paginaHtml(clave, pagina, totalPaginas, desde, hasta, total, cfg) {
+    const nums = [];
+    for (let p = 1; p <= totalPaginas; p++) {
+      if (p === 1 || p === totalPaginas || Math.abs(p - pagina) <= 1) nums.push(p);
+      else if (nums[nums.length - 1] !== '…') nums.push('…');
+    }
+    const botones = nums.map(p => p === '…'
+      ? '<span class="pagina-puntos" aria-hidden="true">…</span>'
+      : this._paginaBtnHtml(clave, p, String(p), { activo: p === pagina })).join('');
+    return `<span class="lista-paginacion-info">Mostrando ${desde}–${hasta} de ${total} ${this._esc(total === 1 ? cfg.singular : cfg.etiqueta)}</span>
+      <div class="lista-paginacion-nav">
+        ${this._paginaBtnHtml(clave, pagina - 1, '‹', { disabled: pagina <= 1, aria: 'Página anterior' })}
+        ${botones}
+        ${this._paginaBtnHtml(clave, pagina + 1, '›', { disabled: pagina >= totalPaginas, aria: 'Página siguiente' })}
+      </div>`;
+  },
+
+  // Aplica la página actual sobre las filas de `cont`. Con `reiniciarMatch`
+  // todas las filas cuentan; los filtros llaman antes con `data-pag-match`.
+  _paginarLista(clave, cont, opciones) {
+    const cfg = this._paginasConfig && this._paginasConfig[clave];
+    if (!cfg || !cont || typeof cont.querySelectorAll !== 'function') return null;
+    const opts = opciones || {};
+    const filas = Array.from(cont.querySelectorAll(cfg.selector));
+    if (opts.reiniciarMatch) filas.forEach(r => { r.dataset.pagMatch = '1'; });
+    const activas = filas.filter(r => r.dataset.pagMatch !== '0');
+    const total = activas.length;
+    const totalPaginas = Math.max(1, Math.ceil(total / cfg.porPagina));
+    let pagina = Number(opts.pagina) || Number(this._listaPaginas[clave]) || 1;
+    pagina = Math.max(1, Math.min(totalPaginas, Math.round(pagina)));
+    this._listaPaginas[clave] = pagina;
+    const inicio = (pagina - 1) * cfg.porPagina;
+    const enPagina = new Set(activas.slice(inicio, inicio + cfg.porPagina));
+    filas.forEach(r => { r.style.display = enPagina.has(r) ? '' : 'none'; });
+    if (clave === 'animales') {
+      cont.querySelectorAll('.animal-group-block:not(.animal-bajas-bloque)').forEach(b => {
+        const any = [...b.querySelectorAll('.animal-card')].some(c => c.style.display !== 'none');
+        b.style.display = any ? '' : 'none';
+      });
+    }
+    const slot = cont.querySelector('[data-pag-lista="' + clave + '"]');
+    if (slot) {
+      if (total <= cfg.porPagina) {
+        slot.hidden = total === 0;
+        slot.innerHTML = total ? `<span class="lista-paginacion-info">${total} ${this._esc(total === 1 ? cfg.singular : cfg.etiqueta)}</span>` : '';
+      } else {
+        slot.hidden = false;
+        slot.innerHTML = this._paginaHtml(clave, pagina, totalPaginas, inicio + 1, Math.min(total, inicio + cfg.porPagina), total, cfg);
+      }
+    }
+    return { total, pagina, totalPaginas };
+  },
+
+  paginaLista(clave, pagina) {
+    const k = String(clave || '');
+    const slot = document.querySelector('.page.active [data-pag-lista="' + k + '"]') || document.querySelector('[data-pag-lista="' + k + '"]');
+    const cont = slot ? slot.closest('.page-list-container') : null;
+    if (!cont) return;
+    this._paginarLista(k, cont, { pagina: Number(pagina) || 1 });
+    const activo = cont.querySelector('.lista-paginacion [aria-current="page"]');
+    if (activo && typeof activo.focus === 'function') { try { activo.focus({ preventScroll: true }); } catch (e) {} }
+    try { if (slot && slot.scrollIntoView) slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+  },
+
   // Helper de debounce para filtros de texto (evita re-render en cada tecla)
   _debounceFilter(input, fn, delay = 300) {
     if (!input) return;
@@ -12604,13 +12973,15 @@ const Dashboard = {
       const esBaja = card.getAttribute && card.getAttribute('data-baja') === '1';
       const texto = (card.getAttribute && card.getAttribute('data-buscar')) || this._normCampo(card.textContent || '');
       const ok = q ? String(texto).includes(q) : !esBaja;
-      card.style.display = ok ? '' : 'none';
+      if (esBaja) {
+        card.style.display = ok ? '' : 'none';
+      } else {
+        card.dataset.pagMatch = ok ? '1' : '0';
+        card.style.display = ok ? '' : 'none';
+      }
       if (ok) visibles++;
     });
-    cont.querySelectorAll('.animal-group-block:not(.animal-bajas-bloque)').forEach(b => {
-      const any = [...b.querySelectorAll('.animal-card')].some(c => c.style.display !== 'none');
-      b.style.display = any ? '' : 'none';
-    });
+    this._paginarLista('animales', cont, { pagina: 1 });
     const seccionBajas = cont.querySelector('.animal-bajas-bloque');
     if (seccionBajas) {
       const anyBaja = [...seccionBajas.querySelectorAll('.animal-card')].some(c => c.style.display !== 'none');
@@ -13967,7 +14338,7 @@ const Dashboard = {
         marcarFoto('Subiendo foto…');
         const original = await this._subirFotoAnimalOriginal(fotoFile, fotoSrc, data.nombre || '', id || existing?.id || '', {
           onProgreso: (p) => {
-            if (p && p.estado === 'subiendo' && p.porcentaje > 0) marcarFoto('Subiendo foto… ' + p.porcentaje + ' %');
+            if (p && p.estado === 'subiendo' && p.porcentaje > 0) marcarFoto('Subiendo foto… ' + p.porcentaje + ' %' + this._progresoExtra(p));
           }
         });
         if (!original?.data?.fileId) throw new Error('Drive no devolvió el archivo original');
@@ -17642,6 +18013,7 @@ const Dashboard = {
         a ? accion('openAnimalFicha', `${Icons.paw} Ver animal`, a.id) : ''
       ], [
         guardado ? accion('showContratoAcogida', `${Icons.fileText} Ver contrato`) : accion('showContratoAcogida', `${Icons.fileText} Preparar contrato`),
+        !cerrada && !anulada ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="enlacePortalFamilia" data-arg0="acogida" data-arg1="${this._esc(c.id)}">${Icons.externalLink} Portal familia</button>` : '',
         !cerrada ? accion('showCerrarAcogidaForm', `${Icons.ban} Cerrar caso`, c.id, 'btn-danger') : ''
       ])
     });
@@ -19146,6 +19518,7 @@ const Dashboard = {
     if (!cerrado && animalBtn) menu.push(animalBtn);
     if (!cerrado && currentIdx > 0) menu.push(accion('showRetrocederFaseForm', `${Icons.arrowLeft} Retroceder fase`));
     if (puedeDevolucion) menu.push(accion('showDevolucionForm', `${Icons.arrowLeft} Registrar devolución`));
+    if (!cerrado) menu.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="enlacePortalFamilia" data-arg0="adopcion" data-arg1="${this._esc(p.id)}">${Icons.externalLink} Portal familia</button>`);
     if (!cerrado) menu.push(accion('showAnularCasoForm', `${Icons.ban} Anular caso`, p.id, 'btn-danger'));
     if (origenAccion) menu.push(origenAccion);
     const heroActions = this._accionesFichaHtml([!cerrado ? accion('showAdopcionFormById', `${Icons.pencil} Editar`) : animalBtn], menu);
@@ -21422,7 +21795,7 @@ const Dashboard = {
     try {
       const res = await this._subirContratoPdfArchivo(file, nombre, '', {
         signal: ctrl ? ctrl.signal : undefined,
-        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el contrato… ' + p.porcentaje + ' %'); }
+        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el contrato… ' + p.porcentaje + ' %' + this._progresoExtra(p)); }
       });
       const datos = (res && res.data) || {};
       if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
@@ -22360,7 +22733,7 @@ const Dashboard = {
       const nombre = this._nombrePdfContrato(contrato.animal, contrato.f1_nombre || contrato.familia, contrato.fecha || this._hoyInput());
       const res = await this._subirContratoPdfArchivo(file, nombre, contratoId, {
         signal: ctrl ? ctrl.signal : undefined,
-        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el PDF firmado… ' + p.porcentaje + ' %'); }
+        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el PDF firmado… ' + p.porcentaje + ' %' + this._progresoExtra(p)); }
       });
       const datos = (res && res.data) || {};
       if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
@@ -23018,9 +23391,11 @@ const Dashboard = {
             <tr data-role="socios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="4"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetSociosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
+        <div class="lista-paginacion" data-pag-lista="socios"></div>
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    this._paginarLista('socios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterSocios(inputBusqueda);
   },
@@ -23039,7 +23414,8 @@ const Dashboard = {
     if (!cont) return;
     let visibles = 0;
     const filas = cont.querySelectorAll('.data-table tbody tr[data-action="viewSocio"]');
-    filas.forEach(tr => { const ok = !q || this._normCampo(tr.textContent || '').includes(q); tr.style.display = ok ? '' : 'none'; if (ok) visibles++; });
+    filas.forEach(tr => { const ok = !q || this._normCampo(tr.textContent || '').includes(q); tr.dataset.pagMatch = ok ? '1' : '0'; if (ok) visibles++; });
+    this._paginarLista('socios', cont, { pagina: 1 });
     const vacio = cont.querySelector('[data-role="socios-no-results"]');
     if (vacio) vacio.style.display = (q && visibles === 0 && filas.length) ? '' : 'none';
     const count = cont.querySelector('.response-count');
@@ -23725,9 +24101,11 @@ const Dashboard = {
             <tr data-role="voluntarios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="${conEnlace ? 6 : 5}"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
+        <div class="lista-paginacion" data-pag-lista="voluntarios"></div>
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
@@ -23827,9 +24205,11 @@ const Dashboard = {
             <tr data-role="voluntarios-no-results" style="display:${base.length > 0 && visibles.length === 0 ? '' : 'none'}"><td colspan="5"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro nombre, email o DNI, o limpia los filtros.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
+        <div class="lista-paginacion" data-pag-lista="voluntarios"></div>
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
@@ -23852,9 +24232,10 @@ const Dashboard = {
     filas.forEach(tr => {
       const texto = tr.dataset.volSearch !== undefined ? tr.dataset.volSearch : (tr.textContent || '');
       const ok = !q || this._normCampo(texto).includes(q);
-      tr.style.display = ok ? '' : 'none';
+      tr.dataset.pagMatch = ok ? '1' : '0';
       if (ok) visibles++;
     });
+    this._paginarLista('voluntarios', cont, { pagina: 1 });
     const vacio = cont.querySelector('[data-role="voluntarios-no-results"]');
     if (vacio) vacio.style.display = (q && visibles === 0 && filas.length) ? '' : 'none';
     const count = cont.querySelector('.response-count');
@@ -24726,9 +25107,11 @@ const Dashboard = {
             <tr data-role="voluntarios-no-results" style="display:${sinResultados ? '' : 'none'}"><td colspan="5"><div class="personas-empty personas-empty--compact" role="status"><span class="personas-empty-icon" aria-hidden="true">${Icons.search}</span><h3>Sin resultados</h3><p>Prueba con otro título, categoría o fecha.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="resetVoluntariosFiltros">Limpiar filtros</button></div></td></tr>
           </tbody>
         </table></div></div>
+        <div class="lista-paginacion" data-pag-lista="voluntarios"></div>
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
+    this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
@@ -27056,7 +27439,7 @@ const Dashboard = {
     try {
       const res = await this._subirDocumentoVoluntarioArchivo(file, id, fase, {
         signal: ctrl ? ctrl.signal : undefined,
-        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el documento… ' + p.porcentaje + ' %'); }
+        onProgreso: (p) => { if (directo) this.loadingProgreso(p.subido, p.total, 'Subiendo el documento… ' + p.porcentaje + ' %' + this._progresoExtra(p)); }
       });
       const d = (res && res.data) || {};
       if (!d.fileId) throw new Error(d.error || 'El servidor no devolvió el archivo');
@@ -27745,6 +28128,17 @@ const Dashboard = {
       btnCancelar.onclick = null;
     }
     this._loadingProgresoReset();
+  },
+
+  // Velocidad y tiempo restante para acompañar las barras de subida.
+  _progresoExtra(p) {
+    try {
+      if (typeof SubidasDrive !== 'undefined' && typeof SubidasDrive.textoProgreso === 'function') {
+        const t = SubidasDrive.textoProgreso(p);
+        return t ? ' · ' + t : '';
+      }
+    } catch (e) {}
+    return '';
   },
 
   loadingProgreso(hechos, total, texto) {

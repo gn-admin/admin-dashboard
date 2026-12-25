@@ -122,7 +122,7 @@ describe('papelera · pantalla de Papelera de reciclaje', () => {
     assert.match(leer('src/js/dashboard.js'), /papelera:\s*\(\)\s*=>\s*this\.renderPapelera\(el\)/);
     assert.match(leer('src/js/dashboard.js'), /page:\s*'papelera'[\s\S]*?Papelera de reciclaje/);
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1075';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1076';/);
     assert.match(sw, /'\.\/js\/dashboard-papelera\.js'/);
     assert.match(leer('src/js/api.js'), /getPapelera\(\)/);
     assert.match(leer('src/js/api.js'), /restaurarPapelera\(hoja, id\)/);

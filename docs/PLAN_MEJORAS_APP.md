@@ -218,3 +218,12 @@ Al releer el borrador con ojos nuevos se hicieron estos cambios:
 
 - Pendientes manuales y de producto: ver [`ESTADO_GENERAL.md`](ESTADO_GENERAL.md) §1 y §4 (B5 push, firma online real, QR con cámara, E2E de publicación, media web, contrato de acogida por correo, impresora, MFA/App Check, web externa).
 - El backend local y sus pruebas no se versionan; las comprobaciones con datos reales se hacen con `ZZ TEST` y se limpian.
+
+## 8. Primeras mejoras sin el historial sanitario del animal (v1076, local)
+
+De la lista «Las 5 que haría primero» quedan implementadas cuatro (sin el historial sanitario):
+
+- **Subidas reanudables:** sesión por huella en IndexedDB, reanudación al reelegir el archivo, pausa sin cancelar, velocidad/ETA y panel flotante global de subidas (`src/js/subidas.js`, `dashboard.js`, `web.js`).
+- **Paginación cliente:** animales (24), socios, voluntarios y donaciones (25) sin tocar el backend (`src/js/dashboard.js`, `dashboard-finanzas.js`). La «Paginación en backend» de la tabla de la Parte II sigue pendiente como tal.
+- **Pantalla «Hoy»:** bandeja de tareas urgentes con acción directa para todos los roles (`#hoy`).
+- **Portal de familia:** página pública `portal.html` con token por caso y backend local `PortalFamilia.gs` (enlace, contacto, fotos de seguimiento y firma). Backend desplegado en producción (v394) y probado; falta publicar el frontend (v1076) para que la página y el botón estén accesibles. Detalle: [`docs/cambios/2026-12-25-primeras-mejoras-sin-historial.md`](cambios/2026-12-25-primeras-mejoras-sin-historial.md).

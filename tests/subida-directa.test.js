@@ -238,6 +238,88 @@ describe('subida directa: frontend', () => {
     assert.equal(sd.mimeDeArchivo({ name: 'foto.avif', type: '' }), 'image/avif');
     assert.equal(sd.mimeDeArchivo({ name: 'foto.bin', type: 'image/avif' }), 'image/avif');
   });
+
+  it('formatea velocidad, ETA y texto de progreso', () => {
+    const sd = cargarFrontend({ CONFIG: {} });
+    assert.equal(sd.formatoVelocidad(0), '');
+    assert.equal(sd.formatoVelocidad(850 * 1024), '850 KB/s');
+    assert.equal(sd.formatoVelocidad(1.2 * MB), '1,2 MB/s');
+    assert.equal(sd.formatoEta(35), '35 s');
+    assert.equal(sd.formatoEta(130), '2 min 10 s');
+    assert.equal(sd.formatoEta(3900), '1 h 5 min');
+    assert.equal(sd.formatoEta(-1), '');
+    assert.equal(sd.textoProgreso({ velocidad: 850 * 1024, etaSegundos: 35, estado: 'subiendo' }), '850 KB/s · faltan 35 s');
+    assert.equal(sd.textoProgreso({ velocidad: 850 * 1024, etaSegundos: 35, estado: 'pausado' }), '850 KB/s · en pausa');
+  });
+
+  it('la clave de sesión reconoce el mismo archivo por destino, mime y huella', () => {
+    const sd = cargarFrontend({ CONFIG: {} });
+    const a = archivoMock(2048, 'cartilla.pdf', 'application/pdf');
+    a.lastModified = 1700000000000;
+    const b = Object.assign({}, a, { lastModified: 1700000000001 });
+    const k1 = sd._claveSesion(a, { destino: 'documento', tipo: 'documento' }, 'application/pdf');
+    const k2 = sd._claveSesion(a, { destino: 'documento', tipo: 'documento' }, 'application/pdf');
+    const k3 = sd._claveSesion(b, { destino: 'documento', tipo: 'documento' }, 'application/pdf');
+    assert.equal(k1, k2);
+    assert.notEqual(k1, k3);
+    assert.match(k1, /^documento\|documento\|application\/pdf\|cartilla\.pdf\|2048\|1700000000000$/);
+  });
+
+  it('reanuda una sesión guardada del mismo archivo sin crear otra sesión', () => {
+    const headers = [];
+    const fetch = async (url, o) => {
+      const cr = o.headers['Content-Range'];
+      headers.push(cr);
+      if (String(cr).indexOf('bytes */') === 0) return resp(308, { range: 'bytes=0-524287' });
+      throw new TypeError('Failed to fetch');
+    };
+    let n = 0;
+    const fin = () => {
+      n++;
+      if (n === 1) return { status: 'success', data: { incompleto: true, subido: 512 * 1024 } };
+      return { status: 'success', data: { fileId: 'FILE_RESUME', nombre: 'doc.pdf', url: 'u' } };
+    };
+    return conEntornoFrontend({ api: { chunkBytes: 512 * 1024, fin }, fetch }, async (apiRef, sd) => {
+      const archivo = archivoMock(1024 * 1024, 'doc.pdf', 'application/pdf');
+      const datos = { destino: 'documento', tipo: 'documento', animal_id: 'A1' };
+      const clave = sd._claveSesion(archivo, datos, 'application/pdf');
+      const guardado = { uploadId: 'up_guardada123', sessionUrl: 'https://drive.example/session/9', chunkBytes: 512 * 1024, total: archivo.size, subido: 512 * 1024 };
+      const almacen = {
+        leer: async (k) => (k === clave ? Object.assign({ actualizado: Date.now() }, guardado) : null),
+        guardar: async () => true,
+        borrar: async () => true
+      };
+      const res = await sd.subir(archivo, datos, { almacen });
+      assert.equal(res.data.fileId, 'FILE_RESUME');
+      assert.equal(apiRef.calls.sesion.length, 0);
+      assert.equal(apiRef.calls.fin[0].uploadId, 'up_guardada123');
+      assert.equal(headers[0], 'bytes 524288-1048575/1048576');
+      assert.equal(apiRef.calls.fin.length, 2);
+      assert.ok(headers.every(h => String(h).indexOf('bytes 0-') !== 0));
+    });
+  });
+
+  it('pausa sin cancelar la sesión y continúa al reanudar', async () => {
+    const pausa = { pausado: true };
+    const vistas = [];
+    const fetch = async () => { throw new TypeError('Failed to fetch'); };
+    const api = apiMock({});
+    const sd = cargarFrontend({ CONFIG: { subidaDirectaDrive: true, limitesSubida: {} }, API: api, fetch });
+    const promesa = sd.subir(archivoMock(1024, 'x.pdf', 'application/pdf'), { destino: 'documento', nombre: 'x.pdf' }, {
+      pausa,
+      onProgreso: (p) => vistas.push(p)
+    });
+    await new Promise(r => setTimeout(r, 40));
+    assert.equal(api.calls.fin.length, 0);
+    assert.ok(vistas.some(p => p.estado === 'pausado'));
+    assert.ok(vistas.every(p => typeof p.velocidad === 'number' && 'etaSegundos' in p));
+    pausa.pausado = false;
+    const res = await promesa;
+    assert.equal(res.data.fileId, 'FILE_X');
+    assert.equal(api.calls.fin.length, 1);
+    assert.equal(api.calls.cancel.length, 0);
+    assert.ok(vistas.some(p => p.estado === 'subiendo'));
+  });
 });
 
 function cargarBackend(extra) {
