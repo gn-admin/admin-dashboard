@@ -79,9 +79,7 @@
       const partes = Array.isArray(it && it.partes) ? it.partes : [];
       const descargando = !!this._backupDescargando && String(this._backupDescargando) === id;
       const eliminando = !!this._backupEliminando && String(this._backupEliminando) === id;
-      // Restauración de backup desactivada temporalmente: el botón de probar
-      // restauración está comentado (ver `probarRestauracionBackup`).
-      const bloqueo = !!(this._backupDescargando || this._backupEliminando);
+      const bloqueo = !!(this._backupDescargando || this._backupEliminando || this._backupRestaurando || this._backupGenerando);
       const ocupado = bloqueo;
       const prog = descargando && this._backupDescargaProgreso ? this._backupDescargaProgreso : null;
       const pct = prog ? Math.max(0, Math.min(100, Number(prog.porcentaje) || 0)) : 0;
@@ -90,6 +88,7 @@
         : (partes.length > 1 ? 'Descargar todo' : 'Descargar');
       const icoDescarga = this._backupIco('download');
       const icoBasura = this._backupIco('trash');
+      const icoRestaurar = this._backupIco('refresh');
       const meta = [];
       const contenido = this._backupContenidoTexto(it);
       if (contenido) meta.push(contenido);
@@ -106,7 +105,7 @@
         <td data-label="Archivo"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${partesHtml}</div></td>
         <td data-label="Generado" class="nowrap">${this._esc(this._backupFechaTexto(it))}</td>
         <td data-label="Tamaño" class="nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
-        <td data-label="Acciones" class="table-actions backups-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando ? ' disabled aria-busy="true"' : ''}>${icoDescarga} ${this._esc(etiquetaDescarga)}</button><!-- Probar restauración desactivada temporalmente --><button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}${eliminando ? ' aria-busy="true"' : ''}>${icoBasura} ${eliminando ? 'Eliminando…' : 'Eliminar'}</button></td>
+        <td data-label="Acciones" class="table-actions backups-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando || this._backupRestaurando ? ' disabled' : ''}${descargando ? ' aria-busy="true"' : ''}>${icoDescarga} ${this._esc(etiquetaDescarga)}</button><button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}>${icoRestaurar} Restaurar</button><button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}${eliminando ? ' aria-busy="true"' : ''}>${icoBasura} ${eliminando ? 'Eliminando…' : 'Eliminar'}</button></td>
       </tr>`;
     }).join('');
     return `<div class="card"><div class="card-body-flush">
@@ -142,7 +141,11 @@
     if (!box) return;
     let texto = '';
     let pct = 0;
-    if (this._backupGenerando) {
+    if (this._backupRestaurando && this._backupRestauracion) {
+      const r = this._backupRestauracion.progreso || {};
+      pct = Math.max(0, Math.min(100, Number(r.porcentaje) || 0));
+      texto = this._backupRestaurarProgresoTexto(r);
+    } else if (this._backupGenerando) {
       const p = this._backupProgreso || {};
       const fase = String(p.fase || '');
       if (fase === 'inventario') {
@@ -498,7 +501,7 @@
   async descargarBackup(id) {
     const bid = String(id || '').trim();
     if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
-    if (this._backupDescargando || this._backupEliminando) return;
+    if (this._backupDescargando || this._backupEliminando || this._backupRestaurando || this._backupRestauracionEnCurso) return;
     this._backupDescargando = bid;
     this._backupDescargaProgreso = { id: bid, parte: 1, partes: 1, porcentaje: 0 };
     this._backupRepintarLista();
@@ -551,57 +554,251 @@
     }
   },
 
-  // Restauración desactivada temporalmente: la restauración real cambia los
-  // IDs de Drive/hojas referenciados por Config.gs y deja enlaces rotos. Se
-  // dejan comentados el botón, el resultado y la lógica para reactivarlo con
-  // un procedimiento de remapeo de IDs.
-//   _backupSimulacionHtml(id) {
-//     const r = this._backupSimulacion && this._backupSimulacion[String(id)];
-//     if (!r) return '';
-//     const ok = !!r.ok;
-//     const textos = [];
-//     (Array.isArray(r.errores) ? r.errores : []).forEach(t => textos.push(String(t)));
-//     (Array.isArray(r.avisos) ? r.avisos : []).forEach(t => textos.push(String(t)));
-//     const resumen = ok
-//       ? 'Simulación de restauración correcta: la copia está completa y sus partes están en Drive.'
-//       : 'La simulación de restauración encontró problemas.';
-//     const detalle = textos.length
-//       ? `<ul class="backups-simulacion-lista">${textos.slice(0, 6).map(t => `<li>${this._esc(t)}</li>`).join('')}</ul>`
-//       : '';
-//     return `<div class="backups-simulacion ${ok ? 'is-ok' : 'is-error'}" role="status"><b>${this._esc(resumen)}</b>${detalle}</div>`;
-//   },
-//
-//   async probarRestauracionBackup(id) {
-//     const bid = String(id || '').trim();
-//     if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
-//     if (this._backupProbando) return;
-//     if (!this._backupSimulacion || typeof this._backupSimulacion !== 'object') this._backupSimulacion = {};
-//     this._backupProbando = bid;
-//     this._backupRepintarLista();
-//     try {
-//       const res = await API.probarRestauracionBackup(bid);
-//       const data = (res && res.data) || {};
-//       this._backupSimulacion[bid] = {
-//         ok: !!data.ok,
-//         errores: Array.isArray(data.errores) ? data.errores : [],
-//         avisos: Array.isArray(data.avisos) ? data.avisos : [],
-//         comprobaciones: Array.isArray(data.comprobaciones) ? data.comprobaciones : []
-//       };
-//       if (data.ok) this.showSnackbar('Simulación de restauración: copia válida', 'success');
-//       else this.showSnackbar('Simulación de restauración: se encontraron problemas', 'warning');
-//     } catch (err) {
-//       if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo probar la restauración');
-//       else this.showSnackbar((err && err.message) || 'No se pudo probar la restauración', 'error');
-//     } finally {
-//       this._backupProbando = '';
-//       this._backupRepintarLista();
-//     }
-//   },
-//
+  _backupRestaurarModalHtml(item, data) {
+    const d = data || {};
+    const plan = d.plan || {};
+    const backup = d.backup || {};
+    const nombre = String(backup.nombre || (item && item.nombre) || 'copia de seguridad');
+    const fecha = String(backup.generado_en || this._backupFechaTexto(item) || '—');
+    const contenido = this._backupContenidoTexto(backup) || this._backupContenidoTexto(item);
+    const errores = Array.isArray(d.errores) ? d.errores : [];
+    const avisos = Array.isArray(d.avisos) ? d.avisos : [];
+    const comps = Array.isArray(d.comprobaciones) ? d.comprobaciones : [];
+    const hojas = Array.isArray(plan.hojas) ? plan.hojas : [];
+    const omitidas = Array.isArray(plan.omitidas) ? plan.omitidas : [];
+    const errorHtml = errores.length
+      ? `<div class="backup-restaurar-aviso is-error" role="alert"><b>No se puede restaurar esta copia</b><ul>${errores.map(e => `<li>${this._esc(e)}</li>`).join('')}</ul></div>`
+      : '';
+    const avisoHtml = avisos.length
+      ? `<div class="backup-restaurar-aviso is-warn"><b>Avisos de la copia</b><ul>${avisos.slice(0, 8).map(a => `<li>${this._esc(a)}</li>`).join('')}</ul></div>`
+      : '';
+    const checksHtml = comps.length
+      ? `<details class="backup-restaurar-checks"><summary>Ver comprobaciones (${comps.length})</summary><ul>${comps.map(c => `<li class="${c.ok ? 'is-ok' : 'is-error'}"><span aria-hidden="true">${c.ok ? '✓' : '✗'}</span> ${this._esc(c.texto || '')}</li>`).join('')}</ul></details>`
+      : '';
+    const resumen = `<div class="backup-restaurar-resumen"><b>${this._esc(nombre)}</b><span class="backups-meta">Generada: ${this._esc(fecha)}${contenido ? ' · ' + this._esc(contenido) : ''}</span></div>`;
+    if (!d.restaurable) {
+      const motivo = errorHtml || avisoHtml || `<div class="backup-restaurar-aviso is-warn"><b>Esta copia no se puede restaurar desde el panel</b><p>Descárgala y restáurala manualmente siguiendo el runbook.</p></div>`;
+      return `${resumen}${motivo}${checksHtml}<div class="form-actions"><button type="button" class="btn btn-primary" data-action="closeFormModal">Cerrar</button></div>`;
+    }
+    const hojasHtml = `<h3>Hojas que se restaurarán (${hojas.length})</h3><ul class="backup-restaurar-lista">${hojas.map(h => `<li><b>${this._esc(h.nombre || h.clave)}</b>${h.pestana ? ` <span class="backup-restaurar-pestana">· pestaña «${this._esc(h.pestana)}»</span>` : ''}</li>`).join('')}</ul>`;
+    const omitidasHtml = omitidas.length
+      ? `<details class="backup-restaurar-checks"><summary>Se conservarán sin cambios (${omitidas.length})</summary><ul>${omitidas.map(o => `<li><b>${this._esc(o.nombre || o.clave)}</b>${o.pestana ? ` · pestaña «${this._esc(o.pestana)}»` : ''}: ${this._esc(o.motivo || 'no incluida en la copia')}</li>`).join('')}</ul></details>`
+      : '';
+    const noRestaura = [];
+    const nArchivos = Number(plan.archivos_no_restaurados) || 0;
+    const nProps = Number(plan.propiedades_no_restauradas) || 0;
+    if (nArchivos) noRestaura.push(nArchivos + ' archivo(s) de Drive (fotos, documentos, etc.)');
+    if (nProps) noRestaura.push(nProps + ' propiedad(es) del proyecto (roles, versiones)');
+    const noRestauraHtml = noRestaura.length
+      ? `<p class="form-hint">No se restauran ${this._esc(noRestaura.join(' ni '))}. La copia los guarda, pero su recuperación se hace a mano según el runbook.</p>`
+      : '';
+    return `${resumen}
+      ${errorHtml}${avisoHtml}${hojasHtml}${omitidasHtml}${noRestauraHtml}
+      <div class="backup-restaurar-aviso is-warn" role="note">
+        <b>Se reemplazarán los datos actuales de esas pestañas.</b>
+        <p>Los cambios hechos después de la fecha de la copia se perderán en esas pestañas. Antes de escribir se guardará una copia de cada libro afectado en la carpeta de copias (subcarpeta «antes de restaurar»).</p>
+      </div>
+      ${checksHtml}
+      <form data-submit="confirmarRestauracionBackup" data-sarg0="${this._esc(String((item && item.id) || d.backup && d.backup.id || ''))}" data-omitir-conflicto="1">
+        <label class="backup-restaurar-confirm" for="backup-restaurar-confirmo"><input type="checkbox" id="backup-restaurar-confirmo" required> <span>Entiendo que se reemplazarán los datos actuales de estas pestañas por los de la copia.</span></label>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger">Restaurar datos</button></div>
+      </form>`;
+  },
+
+  _backupRestaurarProgresoHtml(data) {
+    return `<div id="backup-restaurar-progreso" class="backups-progreso" role="status" aria-live="polite">${this._backupRestaurarProgresoInner(data)}</div><p class="form-hint">No cierres la ventana. Si se interrumpe, la restauración se reanuda al volver a esta pantalla.</p>`;
+  },
+
+  _backupRestaurarProgresoTexto(p) {
+    p = p || {};
+    const totalHojas = Number(p.hojas_total) || 0;
+    const controladas = Math.min(totalHojas, Number(p.hojas_controladas) || 0);
+    const pct = Math.max(0, Math.min(100, Number(p.porcentaje) || 0));
+    if (totalHojas > 0) return 'Restaurando la copia… ' + controladas + '/' + totalHojas + ' hojas' + (pct ? ' · ' + pct + ' %' : '');
+    const hechas = Number(p.tareas_hechas) || 0;
+    const total = Number(p.tareas_total) || 0;
+    if (total > 0) return 'Restaurando la copia… ' + hechas + '/' + total + (pct ? ' · ' + pct + ' %' : '');
+    return 'Preparando la restauración…';
+  },
+
+  _backupRestaurarProgresoInner(data) {
+    const p = (data && data.progreso) || {};
+    const pct = Math.max(0, Math.min(100, Number(p.porcentaje) || 0));
+    const texto = this._backupRestaurarProgresoTexto(p);
+    return `<div class="backups-progreso-texto">${this._esc(texto)}</div>` +
+      (pct > 0 ? `<div class="backups-progreso-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progreso"><span style="width:${pct}%"></span></div>` : '');
+  },
+
+  _backupActualizarModalProgreso(data) {
+    if (typeof document === 'undefined' || !document || typeof document.querySelector !== 'function') return;
+    const box = document.querySelector('#backup-restaurar-progreso');
+    if (!box) return;
+    box.innerHTML = this._backupRestaurarProgresoInner(data);
+  },
+
+  _backupResultadoRestauracionHtml(data) {
+    const d = data || {};
+    const estado = String(d.estado || '');
+    const p = d.progreso || {};
+    const titulos = {
+      completo: 'Restauración completada',
+      completo_con_errores: 'Restauración completada con incidencias',
+      error: 'La restauración se detuvo'
+    };
+    const titulo = titulos[estado] || 'Resultado de la restauración';
+    const clase = estado === 'completo' ? 'is-ok' : (estado === 'completo_con_errores' ? 'is-warn' : 'is-error');
+    const res = Array.isArray(d.resultados) ? d.resultados : [];
+    const restauradas = res.filter(r => r && r.estado === 'restaurada');
+    const restauradasHtml = restauradas.length
+      ? `<ul class="backup-restaurar-lista">${restauradas.map(r => `<li><b>${this._esc(r.nombre || r.clave)}</b> <span class="backup-restaurar-pestana">· pestaña «${this._esc(r.pestana || '')}» · ${Number(r.filas) || 0} filas</span></li>`).join('')}</ul>`
+      : `<p>No se restauró ninguna hoja.</p>`;
+    const omitidas = [];
+    (Array.isArray(d.omitidas) ? d.omitidas : []).forEach(o => omitidas.push(`${o.nombre || o.clave}${o.pestana ? ' (pestaña «' + o.pestana + '»)' : ''}: ${o.motivo || 'no incluida'}`));
+    res.filter(r => r && r.estado === 'omitida').forEach(r => omitidas.push(String(r.mensaje || ((r.nombre || r.clave) + ': no incluida en la copia'))));
+    const omitidasHtml = omitidas.length
+      ? `<details class="backup-restaurar-checks"><summary>Se conservarán sin cambios (${omitidas.length})</summary><ul>${omitidas.map(o => `<li>${this._esc(o)}</li>`).join('')}</ul></details>`
+      : '';
+    const errores = Array.isArray(d.errores) ? d.errores : [];
+    const erroresHtml = errores.length
+      ? `<h3>Incidencias (${errores.length})</h3><ul class="backup-restaurar-lista is-error">${errores.map(e => `<li>${this._esc((e && e.mensaje) || String(e))}</li>`).join('')}</ul>`
+      : '';
+    const avisos = Array.isArray(d.avisos) ? d.avisos : [];
+    const avisosHtml = avisos.length
+      ? `<details class="backup-restaurar-checks"><summary>Avisos (${avisos.length})</summary><ul>${avisos.slice(0, 12).map(a => `<li>${this._esc(a)}</li>`).join('')}</ul></details>`
+      : '';
+    const copias = Array.isArray(d.copias_previas) ? d.copias_previas.length : 0;
+    const copiasHtml = copias
+      ? `<p class="form-hint">Copias previas guardadas en la carpeta de copias, subcarpeta «antes de restaurar»: ${copias} libro(s).</p>`
+      : '';
+    return `<div class="backup-restaurar-resultado ${clase}" role="status">
+      <h3>${this._esc(titulo)}</h3>
+      <p>Hojas restauradas: <b>${Number(p.hojas_restauradas) || restauradas.length}</b> de ${Number(p.hojas_total) || 0}.</p>
+      ${omitidasHtml}${erroresHtml}${avisosHtml}${copiasHtml}
+      ${restauradas.length ? `<h3>Hojas restauradas</h3>${restauradasHtml}` : ''}
+      <p class="form-hint">Recarga el panel para ver los datos restaurados en todas las pantallas.</p>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button><button type="button" class="btn btn-primary" data-action="recargarTrasRestaurarBackup">Recargar panel</button></div>
+    </div>`;
+  },
+
+  _backupMostrarResultadoRestauracion(data) {
+    this.showFormModal('Resultado de la restauración', this._backupResultadoRestauracionHtml(data));
+  },
+
+  async restaurarBackup(id) {
+    const bid = String(id || '').trim();
+    if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
+    if (this._backupRestauracionEnCurso || this._backupRestaurando) { this.showSnackbar('Ya hay una restauración en curso', 'warning'); return; }
+    if (this._backupGenerando || this._backupDescargando || this._backupEliminando) return;
+    const item = (this._backups || []).find(x => String(x && x.id) === bid) || null;
+    this.showFormModal('Restaurar backup', `<div class="backups-progreso" role="status" aria-live="polite"><div class="backups-progreso-texto">Comprobando la copia de seguridad…</div></div>`);
+    try {
+      const res = await API.probarRestauracionBackup(bid);
+      if (!res || res.status === 'error') throw new Error((res && res.error) || 'No se pudo comprobar la copia');
+      const data = (res && res.data) || {};
+      this.showFormModal('Restaurar backup', this._backupRestaurarModalHtml(item, data));
+    } catch (err) {
+      const msg = (typeof this._errMsg === 'function' ? this._errMsg(err) : (err && err.message)) || 'No se pudo comprobar la copia';
+      this.showFormModal('Restaurar backup', `<div class="backup-restaurar-aviso is-error" role="alert"><b>No se pudo comprobar la copia</b><p>${this._esc(msg)}</p></div><div class="form-actions"><button type="button" class="btn btn-primary" data-action="closeFormModal">Cerrar</button></div>`);
+    }
+  },
+
+  async _backupBucleRestauracion(data) {
+    let actual = (data && typeof data === 'object') ? data : {};
+    const jobId = String(actual.job || '').trim();
+    if (!jobId) throw new Error('El servidor no devolvió el identificador de la restauración');
+    let vueltas = 0;
+    while (actual.estado === 'en_curso') {
+      if (++vueltas > 10000) throw new Error('La restauración tarda demasiado; vuelve a intentarlo');
+      this._backupRestauracion = actual;
+      this._backupPintarProgreso();
+      this._backupActualizarModalProgreso(actual);
+      const res = await API.pasoRestaurarBackup(jobId);
+      if (res && res.status === 'error') {
+        if (res.data && res.data.estado) { actual = res.data; break; }
+        throw new Error(res.error || 'No se pudo continuar la restauración');
+      }
+      actual = (res && res.data) || {};
+      if (!actual.job) actual.job = jobId;
+    }
+    return actual;
+  },
+
+  async confirmarRestauracionBackup(e, id) {
+    if (id === undefined && typeof e === 'string') { id = e; e = null; }
+    const bid = String(id || '').trim();
+    if (!bid || this._backupRestauracionEnCurso) return;
+    if (this._backupGenerando || this._backupDescargando || this._backupEliminando) {
+      this.showSnackbar('Hay otra operación de copias en curso', 'warning');
+      return;
+    }
+    this._backupRestauracionEnCurso = true;
+    this._backupRestaurando = true;
+    this._backupRestauracion = { progreso: {} };
+    this._backupRepintarLista();
+    this.showFormModal('Restaurando la copia…', this._backupRestaurarProgresoHtml(null));
+    try {
+      const res = await API.restaurarBackup(bid, true);
+      if (!res || res.status === 'error') throw new Error((res && res.error) || 'No se pudo iniciar la restauración');
+      const data = await this._backupBucleRestauracion(res.data || {});
+      this._backupRestauracion = data;
+      this._backupRestaurando = false;
+      this._backupRestauracionEnCurso = false;
+      this._backupPintarProgreso();
+      this._backupRepintarLista();
+      this._backupMostrarResultadoRestauracion(data);
+    } catch (err) {
+      this._backupRestaurando = false;
+      this._backupRestauracionEnCurso = false;
+      this._backupRestauracion = null;
+      this._backupPintarProgreso();
+      this._backupRepintarLista();
+      const msg = (typeof this._errMsg === 'function' ? this._errMsg(err) : (err && err.message)) || 'No se pudo restaurar la copia';
+      if (typeof this._snackErr === 'function') this._snackErr(err, 'No se pudo restaurar la copia');
+      else this.showSnackbar(msg, 'error');
+      this.showFormModal('Restauración interrumpida', `<div class="backup-restaurar-aviso is-error" role="alert"><b>La restauración no terminó</b><p>${this._esc(msg)}</p><p class="form-hint">Si ya había empezado, vuelve a esta pantalla para reanudarla.</p></div><div class="form-actions"><button type="button" class="btn btn-primary" data-action="closeFormModal">Cerrar</button></div>`);
+    }
+  },
+
+  async _backupRevisarRestauracionActiva() {
+    if (this._backupRestauracionEnCurso || this._backupRevisandoRestauracion || typeof API === 'undefined' || typeof API.getEstadoRestauracionBackup !== 'function') return;
+    this._backupRevisandoRestauracion = true;
+    try {
+      const res = await API.getEstadoRestauracionBackup();
+      const d = (res && res.data) || {};
+      const job = d.job || null;
+      if (!d.activa || !job || !job.job) return;
+      this._backupRestauracionEnCurso = true;
+      this._backupRestaurando = true;
+      this._backupRestauracion = job;
+      this._backupRepintarLista();
+      try {
+        const data = await this._backupBucleRestauracion(job);
+        this._backupRestauracion = data;
+        this._backupRestaurando = false;
+        this._backupRestauracionEnCurso = false;
+        this._backupPintarProgreso();
+        this._backupRepintarLista();
+        this._backupMostrarResultadoRestauracion(data);
+      } catch (err) {
+        this._backupRestaurando = false;
+        this._backupRestauracionEnCurso = false;
+        this._backupRestauracion = null;
+        this._backupPintarProgreso();
+        this._backupRepintarLista();
+      }
+    } catch (e) { /* sin restauración activa */ }
+    finally { this._backupRevisandoRestauracion = false; }
+  },
+
+  recargarTrasRestaurarBackup() {
+    try { this.closeFormModal(); } catch (e) {}
+    if (typeof location !== 'undefined' && typeof location.reload === 'function') location.reload();
+  },
+
   async eliminarBackup(id) {
     const bid = String(id || '').trim();
     if (!bid) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
-    if (this._backupDescargando || this._backupEliminando) return;
+    if (this._backupDescargando || this._backupEliminando || this._backupRestaurando || this._backupRestauracionEnCurso) return;
     const item = (this._backups || []).find(x => String(x && x.id) === bid) || null;
     if (!item) { this.showSnackbar('No se encontró la copia de seguridad', 'warning'); return; }
     const nombre = String(item.nombre || 'backup.zip');
@@ -688,6 +885,7 @@
       this._backupsError = '';
       cont.innerHTML = this._backupsListaHtml();
       if (typeof this.injectIcons === 'function') this.injectIcons();
+      if (typeof API !== 'undefined' && typeof API.getEstadoRestauracionBackup === 'function') this._backupRevisarRestauracionActiva();
     } catch (err) {
       this._backupsError = (err && err.message) || 'No se pudieron cargar las copias de seguridad';
       cont.innerHTML = `<div class="empty-state empty-state-illustrated" role="alert">
@@ -701,7 +899,7 @@
   },
 
   async recargarBackups() {
-    if (this._backupRecargando || this._backupGenerando) return;
+    if (this._backupRecargando || this._backupGenerando || this._backupRestaurando) return;
     const el = this._backupPaginaEl();
     if (!el) return;
     this._backupRecargando = true;
@@ -724,7 +922,7 @@
   },
 
   async generarBackup() {
-    if (this._backupGenerando) return;
+    if (this._backupGenerando || this._backupRestaurando || this._backupRestauracionEnCurso) return;
     this._backupGenerando = true;
     this._backupProgreso = { fase: 'inicio' };
     const el = this._backupPaginaEl();

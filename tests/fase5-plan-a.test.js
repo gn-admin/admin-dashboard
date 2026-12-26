@@ -273,7 +273,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1083';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1084';/);
   });
 });
 
@@ -508,8 +508,17 @@ describe('Fase 5 · Endpoints y permisos (Code.gs + SyncComun.gs)', { skip: OMIT
     for (const ep of ['usuarios-roles', 'etiquetar-animal', 'usuario-rol-guardar', 'usuario-rol-eliminar']) {
       assert.match(code, new RegExp("case '" + ep + "'"), ep);
     }
-    // Restauración de backup desactivada: la ruta está comentada.
-    assert.match(code, /\/\/\s*case 'backup-probar-restauracion':/);
+    // Restauración de backup activa (v1084): preflight, estado, inicio y pasos.
+    for (const ep of ['backup-probar-restauracion', 'backup-restauracion-estado', 'backup-restaurar', 'backup-restaurar-paso']) {
+      assert.match(code, new RegExp("case '" + ep + "'"), ep);
+    }
+    for (const ep of ['backup-restaurar', 'backup-restaurar-paso']) {
+      assert.equal(ctx.DATA_ENDPOINTS_EXCLUIDOS[ep], 1, ep + ' excluido');
+      assert.equal(ctx._canWriteEndpoint(ep, { role: 'admin' }), true, ep + ' admin');
+      assert.equal(ctx._canWriteEndpoint(ep, { role: 'coordinador' }), false, ep + ' coordinador');
+    }
+    assert.equal(ctx._canReadEndpoint('backup-restauracion-estado', { role: 'admin' }), true);
+    assert.equal(ctx._canReadEndpoint('backup-restauracion-estado', { role: 'coordinador' }), false);
     assert.match(code, /code: _uf\.code \|\| ''/);
   });
 
@@ -1244,50 +1253,51 @@ describe('Fase 5.5 · Backup restore dry-run (Mantenimiento.gs)', { skip: 'Resta
     assert.ok(vacio.data.errores.length >= 1);
   });
 
-  it('el botón «Probar restauración» y su resultado se pintan en la lista de backups', async () => {
-    const snacks = [];
-    let repintados = 0;
+  it('«Restaurar» abre la confirmación con el plan y muestra el resultado', async () => {
+    const modales = [];
     const prevApi = globalThis.API;
     const f = Object.assign(Object.create(Dashboard), backupsMod, {
       _esc: (s) => String(s == null ? '' : s),
       _backupIco: () => '',
-      showSnackbar: (m, t) => snacks.push([m, t]),
+      showSnackbar: () => {},
       _snackErr: () => {},
-      _backupRepintarLista: () => { repintados++; },
-      _backupSimulacion: {}
+      _backupRepintarLista: () => {},
+      _backupPintarProgreso: () => {},
+      _backupActualizarModalProgreso: () => {},
+      showFormModal: (t, h) => modales.push([t, h]),
+      closeFormModal: () => {}
     });
     f._backups = [{ id: 'b1', nombre: 'backup-test.zip', fecha: '2026-12-20T10:00:00Z', tamano: 700, partes: [{ id: 'p1', nombre: 'backup-test.zip', tamano: 700 }] }];
     try {
       globalThis.API = {
-        probarRestauracionBackup: async (id) => ({ status: 'success', data: { ok: true, errores: [], avisos: [], comprobaciones: [{ id: 'parte-1', ok: true, texto: 'Parte 1 presente en Drive' }] } })
+        probarRestauracionBackup: async () => ({ status: 'success', data: { ok: true, restaurable: true, backup: { nombre: 'backup-test.zip', fecha: '2026-12-20T10:00:00Z' }, plan: { hojas: [{ clave: 'animales', nombre: 'Animales', pestana: 'Animales' }], omitidas: [] }, errores: [], avisos: [], comprobaciones: [] } }),
+        restaurarBackup: async () => ({ status: 'success', data: { job: 'job-1', estado: 'completo', progreso: { tareas_hechas: 1, tareas_total: 1, porcentaje: 100, hojas_total: 1, hojas_restauradas: 1 }, resultados: [{ clave: 'animales', nombre: 'Animales', pestana: 'Animales', estado: 'restaurada', filas: 10 }], errores: [], avisos: [], omitidas: [] } })
       };
-      await f.probarRestauracionBackup('b1');
-      assert.equal(f._backupSimulacion.b1.ok, true);
-      assert.equal(repintados, 2);
-      assert.deepEqual(snacks[0], ['Simulación de restauración: copia válida', 'success']);
-      const html = f._backupsListaHtml();
-      assert.match(html, /data-action="probarRestauracionBackup" data-arg0="b1"/);
-      assert.match(html, /Simulación de restauración correcta/);
-
-      globalThis.API = {
-        probarRestauracionBackup: async () => ({ status: 'success', data: { ok: false, errores: ['Falta la parte 1 en Drive (p1.zip)'], avisos: [] } })
-      };
-      await f.probarRestauracionBackup('b1');
-      assert.equal(f._backupSimulacion.b1.ok, false);
-      assert.equal(snacks[1][1], 'warning');
-      const htmlMal = f._backupsListaHtml();
-      assert.match(htmlMal, /La simulación de restauración encontró problemas/);
-      assert.match(htmlMal, /Falta la parte 1 en Drive/);
-      assert.equal(f._backupProbando, '');
+      assert.match(f._backupsListaHtml(), /data-action="restaurarBackup" data-arg0="b1"/);
+      await f.restaurarBackup('b1');
+      assert.ok(modales.length >= 1);
+      const htmlPre = modales[modales.length - 1][1];
+      assert.match(htmlPre, /Hojas que se restaurarán/);
+      assert.match(htmlPre, /data-submit="confirmarRestauracionBackup"/);
+      await f.confirmarRestauracionBackup(null, 'b1');
+      const htmlFin = modales[modales.length - 1][1];
+      assert.match(htmlFin, /Restauración completada/);
+      assert.match(htmlFin, /data-action="recargarTrasRestaurarBackup"/);
     } finally { globalThis.API = prevApi; }
   });
 
-  it('la interfaz de backups y la API incluyen la prueba de restauración', () => {
+  it('la interfaz de backups y la API incluyen la restauración por pasos', () => {
     const backups = leer('src/js/dashboard-backups.js');
     const api = leer('src/js/api.js');
-    assert.match(backups, /_backupSimulacionHtml\(id\)/);
-    assert.match(backups, /data-action="probarRestauracionBackup"/);
+    assert.match(backups, /data-action="restaurarBackup"/);
+    assert.match(backups, /async restaurarBackup\(id\)/);
+    assert.match(backups, /data-submit="confirmarRestauracionBackup"/);
+    assert.match(backups, /async confirmarRestauracionBackup\(e, id\)/);
+    assert.match(backups, /_backupRevisarRestauracionActiva/);
     assert.match(api, /async probarRestauracionBackup\(id\)/);
     assert.match(api, /_get\('backup-probar-restauracion'/);
+    assert.match(api, /async getEstadoRestauracionBackup\(\)/);
+    assert.match(api, /async restaurarBackup\(id, confirmar\)/);
+    assert.match(api, /async pasoRestaurarBackup\(job\)/);
   });
 });
