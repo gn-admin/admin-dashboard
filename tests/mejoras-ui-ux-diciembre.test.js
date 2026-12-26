@@ -14,6 +14,7 @@ const leer = (p) => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 const Web = require('../src/js/web.js');
 const Dashboard = require('../src/js/dashboard.js');
 const Auditoria = require('../src/js/dashboard-auditoria.js');
+if (typeof global.Icons === 'undefined') global.Icons = require('../src/js/icons.js');
 
 function escHtml(s) {
   return String(s == null ? '' : s)
@@ -74,12 +75,12 @@ describe('UI/UX · contadores en singular y plural', () => {
     assert.equal(d._textoCuentaHistoricos(0), '0 de 1 histórico');
   });
 
-  it('Lista negra pluraliza personas, registros y manuales', () => {
+  it('Lista negra pluraliza personas y registros', () => {
     const bl = leer('src/js/dashboard-blacklist.js');
     assert.match(bl, /const totalPersonas = \(this\.blacklist \|\| \[\]\)\.length;/);
     assert.match(bl, /this\._plural\(totalPersonas, 'persona', 'personas'\)/);
     assert.match(bl, /this\._plural\(totalPersonas, 'registro', 'registros'\)/);
-    assert.match(bl, /this\._plural\(manuales, 'manual', 'manuales'\)/);
+    assert.match(bl, /this\._plural\(total, 'registro', 'registros'\)/);
     assert.match(bl, /Añadir<\/button>/);
   });
 });
@@ -190,5 +191,223 @@ describe('UI/UX · barra superior y aviso de recarga en tableta y móvil (v1081)
     const css = leer('src/css/styles.css');
     assert.match(css, /@media \(max-width: 1023px\)\s*\{\s*\.indicador-recarga\s*\{[^}]*top:\s*auto;[^}]*bottom:/);
     assert.match(css, /@media \(max-width: 767px\)\s*\{\s*\.indicador-recarga\s*\{[^}]*var\(--bottomnav-height\)/);
+  });
+});
+
+describe('UI/UX · lista negra intuitiva y sugerencias en ámbar (v1082)', () => {
+  it('las tarjetas muestran contacto, motivo, notas, origen y acciones con texto', () => {
+    const prev = Dashboard.blacklist;
+    Dashboard.blacklist = [{
+      id: 'bl_1', nombre: 'Ana', apellidos: 'Pérez', email: 'ana@example.test',
+      telefono: '600 123 123', motivo: 'Otros', notas: 'Detalle <b>importante</b>',
+      origen: 'manual', fecha: '2026-12-20'
+    }];
+    try {
+      const html = Dashboard._renderBlacklistCards('');
+      assert.match(html, /class="bl-card"/);
+      assert.match(html, /href="mailto:ana@example\.test"/);
+      assert.match(html, /href="tel:600123123"/);
+      assert.match(html, /Detalle &lt;b&gt;importante&lt;\/b&gt;/);
+      assert.match(html, /data-action="showEditBlacklistItem" data-arg0="bl_1"/);
+      assert.match(html, /data-action="removeBlacklistItem" data-arg0="bl_1"/);
+      assert.match(html, /<span>Editar<\/span>/);
+      assert.match(html, /<span>Eliminar<\/span>/);
+      assert.match(html, /bl-card-motivo-label">Motivo<\/span>/);
+      assert.match(html, /bl-card-notas-label">Notas<\/span>/);
+      assert.match(html, /Añadido el/);
+      assert.doesNotMatch(html, /<details class="action-menu"/);
+      assert.doesNotMatch(html, /bl-card-origen/);
+    } finally {
+      Dashboard.blacklist = prev;
+    }
+  });
+
+  it('la búsqueda cubre teléfono, notas y motivo, y el vacío deja limpiar la búsqueda', () => {
+    const prev = Dashboard.blacklist;
+    Dashboard.blacklist = [
+      { id: 'bl_1', nombre: 'Ana', apellidos: 'Pérez', email: 'ana@example.test', telefono: '600123123', motivo: 'Otros', notas: 'Incidente en la feria', origen: 'manual' },
+      { id: 'bl_2', nombre: 'Luis', apellidos: 'Gómez', email: 'luis@example.test', telefono: '611222333', motivo: 'Sin compromiso' }
+    ];
+    try {
+      assert.equal((Dashboard._renderBlacklistCards('600123').match(/class="bl-card"/g) || []).length, 1);
+      assert.equal((Dashboard._renderBlacklistCards('feria').match(/class="bl-card"/g) || []).length, 1);
+      assert.equal((Dashboard._renderBlacklistCards('sin compromiso').match(/class="bl-card"/g) || []).length, 1);
+      const vacio = Dashboard._renderBlacklistCards('no-existe');
+      assert.match(vacio, /Sin resultados/);
+      assert.match(vacio, /data-action="clearBlacklistSearch"/);
+      assert.match(vacio, /Limpiar búsqueda/);
+    } finally {
+      Dashboard.blacklist = prev;
+    }
+  });
+
+  it('alta y edición se abren en un modal con datos precargados y motivos legibles', () => {
+    const prev = {
+      blacklist: Dashboard.blacklist,
+      showFormModal: Dashboard.showFormModal,
+      esAdmin: Dashboard._esAdminRol,
+      snack: Dashboard.showSnackbar
+    };
+    let titulo = '';
+    let html = '';
+    Dashboard.blacklist = [{
+      id: 'bl_1', nombre: 'Ana', apellidos: 'Pérez', email: 'ana@example.test',
+      telefono: '600123123', motivo: 'Informacion falsa', notas: 'Detalle', origen: 'manual'
+    }, { id: 'bl_2', nombre: 'Luis', apellidos: 'Gómez', motivo: 'Motivo antiguo personalizado' }];
+    Dashboard.showFormModal = (t, h) => { titulo = t; html = h; };
+    Dashboard._esAdminRol = () => true;
+    Dashboard.showSnackbar = () => {};
+    try {
+      Dashboard.showEditBlacklistItem('bl_1');
+      assert.match(titulo, /Editar persona/);
+      assert.match(html, /data-submit="saveBlacklistItem" data-sarg0="bl_1"/);
+      assert.match(html, /id="bl-nombre"[^>]*value="Ana"/);
+      assert.match(html, /id="bl-apellidos"[^>]*value="Pérez"/);
+      assert.match(html, /id="bl-email"[^>]*value="ana@example\.test"/);
+      assert.match(html, /id="bl-telefono"[^>]*value="600123123"/);
+      assert.match(html, /id="bl-motivo" required/);
+      assert.match(html, /option value="Informacion falsa" selected>Información falsa<\/option>/);
+      assert.match(html, /id="bl-notas"[^>]*>Detalle<\/textarea>/);
+      assert.match(html, /data-action="closeFormModal"/);
+      assert.match(html, /type="submit"[^>]*>Guardar cambios</);
+
+      Dashboard.showAddBlacklist();
+      assert.match(titulo, /Añadir a lista negra/);
+      assert.match(html, /Selecciona un motivo…/);
+      assert.match(html, /type="submit"[^>]*>Añadir a lista negra</);
+      assert.match(html, /id="bl-nombre" value="" required/);
+
+      Dashboard.showEditBlacklistItem('bl_2');
+      assert.match(html, /option value="Motivo antiguo personalizado" selected>Motivo antiguo personalizado<\/option>/);
+    } finally {
+      Dashboard.blacklist = prev.blacklist;
+      Dashboard.showFormModal = prev.showFormModal;
+      Dashboard._esAdminRol = prev.esAdmin;
+      Dashboard.showSnackbar = prev.snack;
+    }
+  });
+
+  it('guardar valida los obligatorios, evita duplicados y actualiza el listado', async () => {
+    const prev = {
+      blacklist: Dashboard.blacklist,
+      api: global.API,
+      doc: global.document,
+      guardando: Dashboard._guardando,
+      saveLocal: Dashboard.saveLocal,
+      close: Dashboard.closeFormModal,
+      log: Dashboard._regLog,
+      snack: Dashboard.showSnackbar,
+      pintar: Dashboard._pintarListaBlacklist,
+      snackErr: Dashboard._snackErr
+    };
+    const valores = { 'bl-nombre': 'Ana', 'bl-apellidos': 'Pérez', 'bl-email': 'ana@example.test', 'bl-telefono': '600 123 123', 'bl-motivo': 'Otros', 'bl-notas': 'Detalle' };
+    global.document = { getElementById: (id) => Object.prototype.hasOwnProperty.call(valores, id) ? { value: valores[id], setAttribute() {}, focus() {} } : null };
+    let creados = 0, actualizados = 0, creado = null, actualizado = null, cerrado = 0, pintadas = 0;
+    const snacks = [];
+    global.API = {
+      createBlacklist: async (d) => { creados++; creado = d; return { data: d }; },
+      updateBlacklist: async (id, d) => { actualizados++; actualizado = { id, d }; return { data: d }; }
+    };
+    Dashboard.blacklist = [{ id: 'bl_1', nombre: 'Luis', apellidos: 'Pérez', email: 'luis@example.test', motivo: 'Otros', origen: 'manual', fecha: '2026-12-01' }];
+    Dashboard._guardando = () => () => {};
+    Dashboard.saveLocal = () => {};
+    Dashboard.closeFormModal = () => { cerrado++; };
+    Dashboard._regLog = () => {};
+    Dashboard.showSnackbar = (m, t) => snacks.push({ m, t });
+    Dashboard._pintarListaBlacklist = () => { pintadas++; };
+    Dashboard._snackErr = () => {};
+    try {
+      valores['bl-motivo'] = '';
+      await Dashboard.saveBlacklistItem({ preventDefault() {}, target: {} }, '');
+      assert.equal(creados, 0);
+      assert.match(snacks[snacks.length - 1].m, /Completa nombre, apellidos y motivo/);
+      assert.equal(snacks[snacks.length - 1].t, 'warning');
+
+      valores['bl-motivo'] = 'Otros';
+      await Dashboard.saveBlacklistItem({ preventDefault() {}, target: {} }, '');
+      assert.equal(creados, 1);
+      assert.equal(creado.nombre, 'Ana');
+      assert.equal(creado.telefono, '600123123');
+      assert.equal(creado.origen, 'manual');
+      assert.equal(Dashboard.blacklist.length, 2);
+      assert.equal(cerrado, 1);
+      assert.equal(pintadas, 1);
+      assert.equal(snacks[snacks.length - 1].m, 'Añadido a lista negra');
+
+      valores['bl-nombre'] = 'Otra';
+      valores['bl-apellidos'] = 'Persona';
+      valores['bl-email'] = 'luis@example.test';
+      await Dashboard.saveBlacklistItem({ preventDefault() {}, target: {} }, '');
+      assert.equal(creados, 1, 'no debe duplicar por email');
+      assert.match(snacks[snacks.length - 1].m, /Ya existe una persona en la lista negra/);
+
+      valores['bl-nombre'] = 'Luis Modificado';
+      valores['bl-apellidos'] = 'Pérez';
+      valores['bl-email'] = 'luis@example.test';
+      valores['bl-motivo'] = 'Sin compromiso';
+      valores['bl-telefono'] = '';
+      valores['bl-notas'] = 'actualizado';
+      await Dashboard.saveBlacklistItem({ preventDefault() {}, target: {} }, 'bl_1');
+      assert.equal(actualizados, 1);
+      assert.equal(actualizado.id, 'bl_1');
+      assert.equal(actualizado.d.motivo, 'Sin compromiso');
+      assert.equal(Dashboard.blacklist[0].nombre, 'Luis Modificado');
+      assert.equal(snacks[snacks.length - 1].m, 'Guardado en lista negra');
+    } finally {
+      Dashboard.blacklist = prev.blacklist;
+      Dashboard._guardando = prev.guardando;
+      Dashboard.saveLocal = prev.saveLocal;
+      Dashboard.closeFormModal = prev.close;
+      Dashboard._regLog = prev.log;
+      Dashboard.showSnackbar = prev.snack;
+      Dashboard._pintarListaBlacklist = prev.pintar;
+      Dashboard._snackErr = prev.snackErr;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+      if (prev.api === undefined) delete global.API; else global.API = prev.api;
+    }
+  });
+
+  it('quitar pide confirmación con el nombre y refresca el listado', async () => {
+    const prev = {
+      blacklist: Dashboard.blacklist,
+      api: global.API,
+      busyStart: Dashboard._busyStart,
+      busyEnd: Dashboard._busyEnd,
+      confirm: Dashboard._confirm,
+      saveLocal: Dashboard.saveLocal,
+      pintar: Dashboard._pintarListaBlacklist,
+      log: Dashboard._regLog,
+      snack: Dashboard.showSnackbar,
+      snackErr: Dashboard._snackErr
+    };
+    let borrados = 0, confirmado = '', pintadas = 0;
+    global.API = { deleteBlacklist: async () => { borrados++; return { status: 'success' }; } };
+    Dashboard.blacklist = [{ id: 'bl_9', nombre: 'Ana', apellidos: 'Pérez', motivo: 'Otros' }];
+    Dashboard._busyStart = () => true;
+    Dashboard._busyEnd = () => {};
+    Dashboard._confirm = async (msg) => { confirmado = msg; return true; };
+    Dashboard.saveLocal = () => {};
+    Dashboard._pintarListaBlacklist = () => { pintadas++; };
+    Dashboard._regLog = () => {};
+    Dashboard.showSnackbar = () => {};
+    Dashboard._snackErr = () => {};
+    try {
+      await Dashboard.removeBlacklistItem('bl_9');
+      assert.match(confirmado, /Ana Pérez/);
+      assert.equal(borrados, 1);
+      assert.equal(Dashboard.blacklist.length, 0);
+      assert.equal(pintadas, 1);
+    } finally {
+      Dashboard.blacklist = prev.blacklist;
+      Dashboard._busyStart = prev.busyStart;
+      Dashboard._busyEnd = prev.busyEnd;
+      Dashboard._confirm = prev.confirm;
+      Dashboard.saveLocal = prev.saveLocal;
+      Dashboard._pintarListaBlacklist = prev.pintar;
+      Dashboard._regLog = prev.log;
+      Dashboard.showSnackbar = prev.snack;
+      Dashboard._snackErr = prev.snackErr;
+      if (prev.api === undefined) delete global.API; else global.API = prev.api;
+    }
   });
 });

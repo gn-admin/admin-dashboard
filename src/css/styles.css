@@ -2475,36 +2475,129 @@ a.stat-card {
 
 .bl-card-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 8px;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.bl-card-ident {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bl-card-avatar {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--danger-light);
+  color: #8e2b20;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .bl-card-name {
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--gray-800);
+  overflow-wrap: anywhere;
 }
 
-.bl-card-email {
-  font-size: 0.8rem;
+.bl-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.bl-card-contacto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 10px;
+}
+
+.bl-card-contacto-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--gray-600);
+  font-size: 0.82rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.bl-card-contacto-item svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
   color: var(--gray-400);
-  margin-bottom: 6px;
+}
+
+.bl-card-contacto-item:hover {
+  color: var(--primary-dark);
+  text-decoration: underline;
 }
 
 .bl-card-motivo {
-  font-size: 0.8rem;
-  color: var(--gray-500);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--gray-700);
   padding: 8px 12px;
   background: var(--danger-light);
   border-radius: var(--radius-sm);
   border-left: 3px solid var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.bl-card-motivo-label,
+.bl-card-notas-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.bl-card-notas {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+  background: var(--surface-soft);
+  color: var(--gray-600);
+  font-size: 0.82rem;
+}
+
+.bl-card-notas-label {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--gray-500);
+}
+
+.bl-card-notas p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .bl-card-meta {
   font-size: var(--text-xs);
-  color: var(--gray-400);
-  margin-top: 8px;
+  color: var(--gray-500);
+  margin-top: 10px;
 }
 
 /* ===== FORM CARD ===== */
@@ -9888,7 +9981,6 @@ a.stat-card:focus-visible,
 .detail-field label,
 .animal-card-breed,
 .hub-card-date,
-.bl-card-email,
 .bl-card-meta,
 .empty-state,
 .empty-state p,
@@ -14153,6 +14245,7 @@ html[data-theme="dark"] .proceso-avatar { background: linear-gradient(135deg, #1
 html[data-theme="dark"] .proceso-card .response-date { background: #0f1a13; border-color: #24382b; color: var(--ui-muted); }
 html[data-theme="dark"] .proceso-progress { background: #1d2b22; }
 html[data-theme="dark"] .bl-card-motivo { background: var(--danger-light); border-left-color: #f87171; color: #fca5a5; }
+html[data-theme="dark"] .bl-card-avatar { background: #3a1a18; color: #fca5a5; }
 html[data-theme="dark"] .almacen-aviso { background: #2a2110; border-color: #5a431a; color: #fbbf24; }
 html[data-theme="dark"] .almacen-aviso span { color: #fcd34d; }
 html[data-theme="dark"] .almacen-fila.is-low td { background: #2a1713; }
@@ -17477,6 +17570,9 @@ html[data-theme="dark"] .bottom-nav-item { color: #9caea3 !important; }
 @media (max-width: 600px) {
   #page-blacklist .screen-list-head { flex-wrap: wrap; }
   #page-blacklist .bl-search { flex: 1 1 100%; order: 3; }
+  .bl-card-header { flex-direction: column; align-items: stretch; }
+  .bl-card-actions { justify-content: flex-start; }
+  .bl-card-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
 
 /* La frescura de Avisos push es un texto largo: en móvil se parte en varias
@@ -17882,6 +17978,13 @@ html[data-theme="dark"] .web-draft-estado { color: #9fb3a8; }
   padding: 0 5px;
   font-size: 11px;
   background: #b3261e;
+}
+
+/* El contador de «Sugerencias para hoy» es ámbar, no rojo: son sugerencias y
+   no una obligación urgente. Texto oscuro para mantener el contraste AA. */
+#hoy-sug-badge {
+  background: #f59e0b;
+  color: #2b1a00;
 }
 
 /* En táctil los campos usan 16 px: evita el zoom automático de iOS al

@@ -106,6 +106,33 @@ describe('sugerencias «Hoy» como modal', () => {
     assert.match(dash, /badge\.textContent = total > 9 \? '9\+' : String\(total\);/);
   });
 
+  it('el contador de Hoy refleja las tareas, limita a 9+ y se oculta sin tareas', () => {
+    const Dashboard = require('../src/js/dashboard.js');
+    const prevTareas = Dashboard._tareasHoy;
+    const prevDoc = global.document;
+    const badge = { hidden: true, textContent: '' };
+    const btn = { attrs: {}, title: '', setAttribute(k, v) { this.attrs[k] = v; } };
+    global.document = { getElementById: (id) => (id === 'hoy-sug-badge' ? badge : (id === 'hoy-sug-btn' ? btn : null)) };
+    try {
+      Dashboard._tareasHoy = () => [{ total: 2 }, { total: 1 }];
+      Dashboard._actualizarBotonHoy();
+      assert.equal(badge.hidden, false);
+      assert.equal(badge.textContent, '3');
+      assert.equal(btn.attrs['aria-label'], 'Sugerencias para hoy, 3 pendientes');
+      Dashboard._tareasHoy = () => [{ total: 12 }];
+      Dashboard._actualizarBotonHoy();
+      assert.equal(badge.textContent, '9+');
+      Dashboard._tareasHoy = () => [];
+      Dashboard._actualizarBotonHoy();
+      assert.equal(badge.hidden, true);
+      assert.equal(btn.attrs['aria-label'], 'Sugerencias para hoy');
+      assert.equal(btn.title, 'Sugerencias para hoy');
+    } finally {
+      Dashboard._tareasHoy = prevTareas;
+      if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+    }
+  });
+
   it('reutiliza la lógica existente para las tareas urgentes', () => {
     assert.match(dash, /_tareasHoy\(\)/);
     assert.match(dash, /_hoyHtml\(\)/);
@@ -143,9 +170,19 @@ describe('subidas y caché', () => {
     assert.match(css, /var\(--bottomnav-height/);
   });
 
-  it('la caché del service worker sube a v1079 y precachea el portal', () => {
+  it('el contador de «Sugerencias para hoy» es ámbar y no rojo', () => {
+    const css = leer('src/css/styles.css');
+    const bloque = (css.match(/#hoy-sug-badge\s*\{[^}]*\}/) || [''])[0];
+    assert.match(bloque, /background:\s*#f59e0b/);
+    assert.match(bloque, /color:\s*#2b1a00/);
+    assert.doesNotMatch(bloque, /#b3261e|var\(--danger\)/);
+    // El contador rojo de la campana de alertas se mantiene.
+    assert.match(css, /\.notif-badge\s*\{[\s\S]*?background:\s*#b3261e;/);
+  });
+
+  it('la caché del service worker sube a v1082 y precachea el portal', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1081';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1082';/);
     assert.match(sw, /'\.\/portal\.html'/);
     assert.match(sw, /'\.\/css\/portal\.css'/);
     assert.match(sw, /'\.\/js\/portal\.js'/);

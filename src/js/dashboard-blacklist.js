@@ -15,26 +15,77 @@ async renderBlacklist(el) {
   }
   await this._loadList('blacklist', () => API.getBlacklist());
   const totalPersonas = (this.blacklist || []).length;
-  const manuales = (this.blacklist || []).filter(b => b && b.origen === 'manual').length;
   const textoPersonas = this._plural(totalPersonas, 'persona', 'personas');
+  const textoRegistros = this._plural(totalPersonas, 'registro', 'registros');
+  this._blBusqueda = '';
   el.innerHTML = `
     <div class="page-list-container">
       ${this._screenHead({
         eyebrow: 'Seguridad',
         title: 'Lista negra',
-        sub: 'Personas que no deben recibir animales. Se comprueba al revisar solicitudes.',
+        sub: 'Personas que no deben recibir animales ni acogida. El panel avisa si una persona de esta lista envía una solicitud.',
         pills: [
-          this._screenPill(totalPersonas, this._plural(totalPersonas, 'registro', 'registros')),
-          this._screenPill(manuales, this._plural(manuales, 'manual', 'manuales'))
+          `<span class="screen-pill" id="blacklist-pill-total"><b>${totalPersonas}</b> ${this._esc(textoRegistros)}</span>`
         ]
       })}
-      <div class="list-header screen-list-head"><span class="response-count" aria-live="polite" aria-atomic="true">${totalPersonas} ${textoPersonas}</span><div class="search-box bl-search"><span class="search-icon" aria-hidden="true"></span><input type="text" aria-label="Buscar en lista negra" placeholder="Buscar..." data-input="onBlacklistSearchInput"></div><button type="button" class="btn btn-primary btn-sm" data-action="showAddBlacklist">${Icons.plus} Añadir</button></div>
-      <div id="blacklist-list-container">${this._renderBlacklistCards()}</div><div id="blacklist-form-container"></div>
+      <div class="list-header screen-list-head">
+        <span class="response-count" id="blacklist-count" aria-live="polite" aria-atomic="true">${totalPersonas} ${textoPersonas}</span>
+        <div class="search-box bl-search">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input type="search" id="blacklist-search" aria-label="Buscar en lista negra por nombre, email, teléfono, motivo o notas" placeholder="Buscar nombre, email o teléfono…" autocomplete="off" data-input="onBlacklistSearchInput">
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-action="showAddBlacklist">${Icons.plus} Añadir</button>
+      </div>
+      <div id="blacklist-list-container">${this._renderBlacklistCards()}</div>
     </div>`;
   this._animaListado(document.getElementById('blacklist-list-container'));
 },
 
-filterBlacklist(input) { const c=document.getElementById('blacklist-list-container'); if(c) c.innerHTML=this._renderBlacklistCards(input.value); },
+_blFiltrados(search = '') {
+  const q = this._normCampo(search || '');
+  const filas = (this.blacklist || []).map((bl, i) => ({ bl, i }));
+  if (!q) return filas;
+  return filas.filter(({ bl }) => this._normCampo([
+    bl.nombre || '', bl.apellidos || '', bl.email || '', bl.telefono || '', bl.motivo || '', bl.notas || ''
+  ].join(' ')).includes(q));
+},
+
+_blIniciales(bl) {
+  const a = String((bl && bl.nombre) || '').trim();
+  const b = String((bl && bl.apellidos) || '').trim();
+  const ini = ((a ? a[0] : '') + (b ? b[0] : '')).toUpperCase();
+  return ini || '?';
+},
+
+_pintarListaBlacklist() {
+  const q = this._blBusqueda || '';
+  const total = (this.blacklist || []).length;
+  const visibles = this._blFiltrados(q).length;
+  const cont = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('blacklist-list-container') : null;
+  if (cont) cont.innerHTML = this._renderBlacklistCards(q);
+  const count = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('blacklist-count') : null;
+  if (count) {
+    const personas = this._plural(total, 'persona', 'personas');
+    count.textContent = this._normCampo(q) ? `${visibles} de ${total} ${personas}` : `${total} ${personas}`;
+  }
+  const pill = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('blacklist-pill-total') : null;
+  if (pill) pill.innerHTML = `<b>${total}</b> ${this._esc(this._plural(total, 'registro', 'registros'))}`;
+},
+
+filterBlacklist(input) {
+  this._blBusqueda = input ? String(input.value || '') : '';
+  this._pintarListaBlacklist();
+},
+
+clearBlacklistSearch() {
+  this._blBusqueda = '';
+  const inp = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('blacklist-search') : null;
+  if (inp) {
+    inp.value = '';
+    if (typeof inp.focus === 'function') inp.focus();
+  }
+  this._pintarListaBlacklist();
+},
 
 // Clave estable por fila de la lista negra: usa el id si existe y, si no,
 // 'idx:<i>' con el indice en la lista COMPLETA. Antes se pasaba el indice
@@ -53,36 +104,112 @@ _blPorClave(clave) {
 
 _renderBlacklistCards(search='') {
   const q = this._normCampo(search || '');
-  let idxs=(this.blacklist || []).map((bl,i)=>({bl,i}));
-  if(q) idxs=idxs.filter(({bl})=>this._normCampo([bl.nombre||'', bl.apellidos||'', bl.email||'', bl.motivo||''].join(' ')).includes(q));
+  const idxs = this._blFiltrados(search);
   if(!idxs.length) {
-    if (q) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.search+'</div><h3>Sin resultados</h3><p>No hay coincidencias para esta búsqueda.</p></div>';
+    if (q) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.search+'</div><h3>Sin resultados</h3><p>No hay coincidencias para esta búsqueda. Prueba con otro nombre, email, teléfono o motivo.</p><button type="button" class="btn btn-outline-green btn-sm" style="margin-top:12px" data-action="clearBlacklistSearch">Limpiar búsqueda</button></div>';
     return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.checkCircle+'</div><h3>Lista negra vacía</h3><p>No hay personas en la lista negra.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showAddBlacklist">'+Icons.plus+' Añadir persona</button></div>';
   }
-  return idxs.map(({bl,i})=>{ const k=this._esc(this._blClave(bl,i)); const nombre = ((bl.nombre||'')+' '+(bl.apellidos||'')).trim(); return `<div class="bl-card"><div class="bl-card-header"><span class="bl-card-name">${this._esc(bl.nombre)} ${this._esc(bl.apellidos)}</span><div style="display:flex;gap:4px"><button type="button" class="btn btn-outline-green btn-sm" data-action="showEditBlacklistItem" data-arg0="${k}" aria-label="Editar ${this._esc(nombre || 'registro')}" title="Editar">${Icons.pencil}</button><details class="action-menu"><summary class="btn btn-danger btn-sm" aria-label="Más acciones" title="Más acciones">⋮</summary><div class="action-menu-list"><button type="button" class="btn btn-danger btn-sm" data-action="removeBlacklistItem" data-arg0="${k}" aria-label="Eliminar ${this._esc(nombre || 'registro')}" title="Eliminar">${Icons.trash} Eliminar</button></div></details></div></div>${bl.email?'<div class="bl-card-email">'+this._esc(bl.email)+'</div>':''}<div class="bl-card-motivo">${this._esc(bl.motivo)}</div><div class="bl-card-meta">${this._esc(bl.origen||'manual')} ${bl.fecha?'&middot; '+this._esc(this._fmtFecha(bl.fecha)):''}</div></div>`; }).join('');
+  return idxs.map(({bl,i})=>{
+    const k=this._esc(this._blClave(bl,i));
+    const nombre = (((bl.nombre||'')+' '+(bl.apellidos||'')).trim()) || 'Persona sin nombre';
+    const email = String(bl.email||'').trim();
+    const telefono = String(bl.telefono||'').trim();
+    const telHref = telefono.replace(/[^\d+]/g,'');
+    const motivo = String(bl.motivo||'').trim() || 'Sin motivo indicado';
+    const notas = String(bl.notas||'').trim();
+    const fecha = bl.fecha ? this._fmtFecha(bl.fecha) : '';
+    const contacto = (email || telefono)
+      ? `<div class="bl-card-contacto">${email?`<a class="bl-card-contacto-item" href="mailto:${this._esc(email)}" title="Enviar email">${Icons.mail}<span>${this._esc(email)}</span></a>`:''}${telefono?`<a class="bl-card-contacto-item" href="tel:${this._esc(telHref)}" title="Llamar">${Icons.phone}<span>${this._esc(telefono)}</span></a>`:''}</div>`
+      : '';
+    return `<article class="bl-card">
+      <div class="bl-card-header">
+        <div class="bl-card-ident">
+          <span class="bl-card-avatar" aria-hidden="true">${this._esc(this._blIniciales(bl))}</span>
+          <h3 class="bl-card-name">${this._esc(nombre)}</h3>
+        </div>
+        <div class="bl-card-actions">
+          <button type="button" class="btn btn-outline-green btn-sm" data-action="showEditBlacklistItem" data-arg0="${k}" aria-label="Editar ${this._esc(nombre)}" title="Editar">${Icons.pencil}<span>Editar</span></button>
+          <button type="button" class="btn btn-outline-danger btn-sm" data-action="removeBlacklistItem" data-arg0="${k}" aria-label="Eliminar ${this._esc(nombre)}" title="Eliminar">${Icons.trash}<span>Eliminar</span></button>
+        </div>
+      </div>
+      ${contacto}
+      <div class="bl-card-motivo"><span class="bl-card-motivo-label">Motivo</span><span>${this._esc(motivo)}</span></div>
+      ${notas?`<div class="bl-card-notas"><span class="bl-card-notas-label">Notas</span><p>${this._esc(notas)}</p></div>`:''}
+      <div class="bl-card-meta">${fecha?'Añadido el '+this._esc(fecha):'Sin fecha de registro'}</div>
+    </article>`;
+  }).join('');
+},
+
+_blMotivoOpciones() {
+  return [
+    { v: 'Incompatible con animales', l: 'Incompatible con animales' },
+    { v: 'Vivienda inadecuada', l: 'Vivienda inadecuada' },
+    { v: 'Historial de maltrato', l: 'Historial de maltrato' },
+    { v: 'Informacion falsa', l: 'Información falsa' },
+    { v: 'Sin compromiso', l: 'Sin compromiso' },
+    { v: 'Otros', l: 'Otros' }
+  ];
+},
+
+_blMotivoOpcionesHtml(seleccionado) {
+  const actual = String(seleccionado || '');
+  const ops = this._blMotivoOpciones();
+  const extra = actual && !ops.some(o => o.v === actual)
+    ? `<option value="${this._esc(actual)}" selected>${this._esc(actual)}</option>`
+    : '';
+  return '<option value="">Selecciona un motivo…</option>'
+    + ops.map(o => `<option value="${this._esc(o.v)}"${o.v === actual ? ' selected' : ''}>${this._esc(o.l)}</option>`).join('')
+    + extra;
+},
+
+_blacklistAbrirFormulario(data, id) {
+  if (typeof this._esAdminRol === 'function' && !this._esAdminRol()) {
+    this.showSnackbar('Solo un administrador puede editar la lista negra.', 'warning');
+    return;
+  }
+  const isEdit = id !== undefined && id !== null && id !== '';
+  if (typeof this.showFormModal !== 'function') return;
+  this.showFormModal(isEdit ? 'Editar persona · Lista negra' : 'Añadir a lista negra', this._blacklistFormHTML(isEdit ? data : null, isEdit ? id : undefined));
 },
 
 showAddBlacklist() {
-  const c=document.getElementById('blacklist-form-container');
-  if(!c) return;
-  c.innerHTML = this._blacklistFormHTML();
+  this._blacklistAbrirFormulario();
 },
 
 showEditBlacklistItem(id) {
-  const c=document.getElementById('blacklist-form-container');
-  if(!c) return;
   const hit = this._blPorClave(id);
-  if (!hit) return;
-  c.innerHTML = this._blacklistFormHTML(hit.item, id);
-},
-
-_blacklistMotivos() {
-  return ['Incompatible con animales','Vivienda inadecuada','Historial de maltrato','Informacion falsa','Sin compromiso','Otros'];
+  if (!hit) { this.showSnackbar('No se encontró el registro. Recarga la lista e inténtalo de nuevo.', 'warning'); return; }
+  this._blacklistAbrirFormulario(hit.item, id);
 },
 
 _blacklistFormHTML(data, id) {
-  const isEdit = id !== undefined;
-  return `<div class="form-card" style="margin-top:16px"><h3>${isEdit?'Editar':'Añadir a lista negra'}</h3><form data-submit="saveBlacklistItem" data-sarg0="${isEdit ? this._esc(String(id)) : ''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}><div class="form-row"><div class="form-group"><label for="bl-nombre">Nombre *</label><input type="text" id="bl-nombre" value="${this._esc(data?.nombre||'')}" required></div><div class="form-group"><label for="bl-apellidos">Apellidos *</label><input type="text" id="bl-apellidos" value="${this._esc(data?.apellidos||'')}" required></div></div><div class="form-row"><div class="form-group"><label for="bl-email">Email</label><input type="email" id="bl-email" value="${this._esc(data?.email||'')}"></div><div class="form-group"><label for="bl-telefono">Telefono</label><input type="text" id="bl-telefono" value="${this._esc(data?.telefono||'')}"></div></div><div class="form-group"><label for="bl-motivo">Motivo *</label><select id="bl-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option ${data?.motivo===m?'selected':''}>${m}</option>`).join('')}</select></div><div class="form-group"><label for="bl-notas">Notas</label><textarea id="bl-notas" rows="2">${this._esc(data?.notas||'')}</textarea></div><div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="clearBlacklistForm">Cancelar</button><button type="submit" class="btn btn-danger">${isEdit?'Actualizar':'Anadir'}</button></div></form></div>`;
+  const isEdit = id !== undefined && id !== null && id !== '';
+  const v = (x) => this._esc(x == null ? '' : String(x));
+  return `<form data-submit="saveBlacklistItem" data-sarg0="${isEdit ? v(String(id)) : ''}"${isEdit ? '' : ' data-omitir-conflicto="1"'}>
+    <div class="alert-item ${isEdit ? 'info' : 'danger'}" style="margin-bottom:14px">${Icons.ban} <span>${isEdit
+      ? 'Actualiza los datos o el motivo. Los cambios se aplican al instante.'
+      : 'Al guardar, esta persona quedará en la lista negra y se avisará al revisar sus solicitudes.'}</span></div>
+    <fieldset class="form-section">
+      <legend>Datos de la persona</legend>
+      <div class="form-row">
+        <div class="form-group"><label for="bl-nombre">Nombre *</label><input type="text" id="bl-nombre" value="${v(data?.nombre)}" required maxlength="120" autocomplete="off" placeholder="Ej: Ana"></div>
+        <div class="form-group"><label for="bl-apellidos">Apellidos *</label><input type="text" id="bl-apellidos" value="${v(data?.apellidos)}" required maxlength="120" autocomplete="off" placeholder="Ej: Pérez"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="bl-email">Email</label><input type="email" id="bl-email" value="${v(data?.email)}" maxlength="180" autocomplete="off" placeholder="Opcional"></div>
+        <div class="form-group"><label for="bl-telefono">Teléfono</label><input type="tel" id="bl-telefono" value="${v(data?.telefono)}" maxlength="40" inputmode="tel" autocomplete="off" placeholder="Opcional"></div>
+      </div>
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>Motivo y detalle</legend>
+      <div class="form-group"><label for="bl-motivo">Motivo *</label><select id="bl-motivo" required>${this._blMotivoOpcionesHtml(data?.motivo)}</select></div>
+      <div class="form-group"><label for="bl-notas">Notas</label><textarea id="bl-notas" rows="3" maxlength="1000" placeholder="Detalles opcionales: qué ocurrió, fechas, personas implicadas…">${v(data?.notas)}</textarea></div>
+    </fieldset>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button>
+      <button type="submit" class="btn btn-primary">${isEdit ? 'Guardar cambios' : 'Añadir a lista negra'}</button>
+    </div>
+  </form>`;
 },
 
 // Boton de la ficha de una solicitud. La lista negra solo la escribe un admin
@@ -99,8 +226,8 @@ _blacklistSolicitudFormHTML(surveyId, responseId) {
   return `<div class="alert-item danger" style="margin-bottom:14px">${Icons.ban} <span>Quedará registrada en la <b>lista negra</b> con el motivo indicado.</span></div>
     <form data-submit="saveBlacklistFromSolicitud" data-sarg0="${this._esc(surveyId)}" data-sarg1="${this._esc(String(responseId))}" data-omitir-conflicto="1">
       <div class="form-row"><div class="form-group"><label for="bls-nombre">Nombre *</label><input type="text" id="bls-nombre" value="${this._esc(r.nombre || '')}" required></div><div class="form-group"><label for="bls-apellidos">Apellidos *</label><input type="text" id="bls-apellidos" value="${this._esc(r.apellidos || '')}" required></div></div>
-      <div class="form-row"><div class="form-group"><label for="bls-email">Email</label><input type="email" id="bls-email" value="${this._esc(r.email || '')}"></div><div class="form-group"><label for="bls-telefono">Telefono</label><input type="text" id="bls-telefono" value="${this._esc(r.telefono || '')}"></div></div>
-      <div class="form-group"><label for="bls-motivo">Motivo *</label><select id="bls-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option>${m}</option>`).join('')}</select></div>
+      <div class="form-row"><div class="form-group"><label for="bls-email">Email</label><input type="email" id="bls-email" value="${this._esc(r.email || '')}"></div><div class="form-group"><label for="bls-telefono">Teléfono</label><input type="tel" id="bls-telefono" value="${this._esc(r.telefono || '')}"></div></div>
+      <div class="form-group"><label for="bls-motivo">Motivo *</label><select id="bls-motivo" required>${this._blMotivoOpcionesHtml('')}</select></div>
       <div class="form-group"><label for="bls-notas">Notas</label><textarea id="bls-notas" rows="2" placeholder="Detalles opcionales"></textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger">Añadir a lista negra</button></div>
     </form>`;
@@ -185,7 +312,7 @@ _bulkBlacklistFormHTML(surveyId, ids) {
   return `<div class="alert-item danger" style="margin-bottom:14px">${Icons.ban} <span>Se anadiran <b>${nuevas}</b> ${nuevas === 1 ? 'persona' : 'personas'} a la <b>lista negra</b> y dejaran de aparecer en los listados.</span></div>
     ${avisos.length ? `<div class="alert-item info" style="margin-bottom:14px">${Icons.alertTriangle || Icons.info || ''} <span>${this._esc(avisos.join(' · '))}.</span></div>` : ''}
     <form data-submit="saveBulkBlacklist" data-sarg0="${this._esc(surveyId)}" data-omitir-conflicto="1">
-      <div class="form-group"><label for="blb-motivo">Motivo *</label><select id="blb-motivo" required><option value="">Seleccionar...</option>${this._blacklistMotivos().map(m=>`<option>${m}</option>`).join('')}</select></div>
+      <div class="form-group"><label for="blb-motivo">Motivo *</label><select id="blb-motivo" required>${this._blMotivoOpcionesHtml('')}</select></div>
       <div class="form-group"><label for="blb-notas">Notas</label><textarea id="blb-notas" rows="2" placeholder="Detalles comunes a todo el lote (opcional)"></textarea></div>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger"${nuevas ? '' : ' disabled'}>Anadir ${nuevas || ''} a lista negra</button></div>
     </form>`;
@@ -253,6 +380,19 @@ async saveBulkBlacklist(e, surveyId) {
   this.showSnackbar(ok + ' anadidas a la lista negra' + extra, (fallos || omitidas || !ok) ? 'warning' : 'success');
 },
 
+// ¿Ya existe otra persona con el mismo nombre completo o email? `excluirIdx`
+// evita que al editar una persona se marque a sí misma como duplicada.
+_blDuplicado(item, excluirIdx) {
+  const full = this._normCampo(((item.nombre || '') + ' ' + (item.apellidos || '')).trim());
+  const email = this._normCampo(item.email);
+  return (this.blacklist || []).some((bl, i) => {
+    if (i === excluirIdx || !bl) return false;
+    const bf = this._normCampo(((bl.nombre || '') + ' ' + (bl.apellidos || '')).trim());
+    const be = this._normCampo(bl.email);
+    return (!!email && email === be) || (!!full && full === bf);
+  });
+},
+
 async saveBlacklistItem(e, id) {
   e.preventDefault();
   const finGuardar = this._guardando(e.target);
@@ -260,38 +400,56 @@ async saveBlacklistItem(e, id) {
   // 'idx:...' = fila antigua sin id: solo existe en local, se crea como
   // registro nuevo (el backend necesita id). Con id real se actualiza.
   const claveReal = (id && String(id).indexOf('idx:') !== 0) ? String(id) : '';
-  const hit = claveReal ? this._blPorClave(claveReal) : null;
-  const prev = hit ? hit.item : null;
+  const ref = (id !== undefined && id !== null && id !== '') ? this._blPorClave(id) : null;
+  const prev = ref ? ref.item : null;
+  const val = (fid) => {
+    const el = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(fid) : null;
+    return el ? String(el.value == null ? '' : el.value).trim() : '';
+  };
+  const nombre = val('bl-nombre');
+  const apellidos = val('bl-apellidos');
+  const motivo = val('bl-motivo');
+  if (!nombre || !apellidos || !motivo) {
+    this.showSnackbar('Completa nombre, apellidos y motivo', 'warning');
+    finGuardar();
+    return;
+  }
   const item = {
     id: prev && prev.id ? prev.id : ('bl_' + Date.now().toString(36)),
-    nombre: document.getElementById('bl-nombre').value.trim(),
-    apellidos: document.getElementById('bl-apellidos').value.trim(),
-    email: document.getElementById('bl-email').value.trim(),
-    telefono: this._telefonoNormalizado(document.getElementById('bl-telefono').value.trim()),
-    motivo: document.getElementById('bl-motivo').value,
-    notas: document.getElementById('bl-notas').value.trim(),
+    nombre,
+    apellidos,
+    email: val('bl-email'),
+    telefono: this._telefonoNormalizado(val('bl-telefono')),
+    motivo,
+    notas: val('bl-notas'),
     origen: prev ? prev.origen : 'manual',
     fecha: prev ? prev.fecha : new Date().toISOString()
   };
+  if (this._blDuplicado(item, ref ? ref.index : -1)) {
+    this.showSnackbar('Ya existe una persona en la lista negra con ese nombre o email', 'warning');
+    finGuardar();
+    return;
+  }
   try { await (claveReal ? API.updateBlacklist(item.id, item) : API.createBlacklist(item)); }
   catch (err) { this._snackErr(err, this._errMsg(err)); finGuardar(); return; }
   finGuardar();
-  if (prev) { this.blacklist[hit.index] = item; }
-  else { this.blacklist.push(item); }
+  if (ref) this.blacklist[ref.index] = item;
+  else this.blacklist.push(item);
   this.saveLocal();
-  document.getElementById('blacklist-form-container').innerHTML='';
-  const lc=document.getElementById('blacklist-list-container'); if(lc) lc.innerHTML=this._renderBlacklistCards();
-  this._regLog(id ? 'blacklist' : 'blacklist', (id ? 'Actualizado: ' : 'Anadido a lista negra: ') + item.nombre + ' ' + item.apellidos);
-  this.showSnackbar(id ? 'Guardado en lista negra' : 'Anadido a lista negra', 'success');
+  if (typeof this.closeFormModal === 'function') this.closeFormModal();
+  this._pintarListaBlacklist();
+  this._regLog('blacklist', (claveReal ? 'Actualizado: ' : 'Añadido a lista negra: ') + item.nombre + ' ' + item.apellidos, 'blacklist', item.id);
+  this.showSnackbar(claveReal ? 'Guardado en lista negra' : 'Añadido a lista negra', 'success');
 },
 
 async removeBlacklistItem(id) {
   const busyKey = 'del-bl:' + id;
   if (!this._busyStart(busyKey)) return;
   try {
-  if (!(await this._confirm('Eliminar esta persona de la lista negra?'))) return;
   const hit = this._blPorClave(id);
   if (!hit) return;
+  const nombre = (((hit.item.nombre || '') + ' ' + (hit.item.apellidos || '')).trim()) || 'esta persona';
+  if (!(await this._confirm('¿Quitar a «' + nombre + '» de la lista negra? Dejará de avisarse en las solicitudes.', 'Quitar de lista negra', 'Quitar'))) return;
   // Sin id no hay fila que borrar en el backend: solo se quita de local.
   if (hit.item.id) {
     try { await API.deleteBlacklist(hit.item.id); }
@@ -299,7 +457,8 @@ async removeBlacklistItem(id) {
   }
   this.blacklist.splice(hit.index, 1);
   this.saveLocal();
-  const lc=document.getElementById('blacklist-list-container'); if(lc) lc.innerHTML=this._renderBlacklistCards();
+  this._pintarListaBlacklist();
+  this._regLog('blacklist', 'Eliminado de lista negra: ' + nombre, 'blacklist', hit.item.id || '');
   this.showSnackbar('Eliminado de la lista negra', 'success');
 
   } finally {

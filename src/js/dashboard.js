@@ -1199,7 +1199,7 @@ const Dashboard = {
         showActividadVoluntarioForm: 'voluntarios', saveActividadVoluntario: 'voluntarios',
         setVoluntarioActividadEstado: 'voluntarios', recargarVoluntarioEventos: 'voluntarios',
         abrirEventoVoluntariado: 'voluntarios', duplicarEventoVoluntariado: 'voluntarios', siguientePasoEvento: 'voluntarios', anteriorPasoEvento: 'voluntarios', saveEventoVoluntariado: 'voluntarios',
-        showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist',
+        showAddBlacklist: 'blacklist', showEditBlacklistItem: 'blacklist', saveBlacklist: 'blacklist', removeBlacklistItem: 'blacklist', clearBlacklistSearch: 'blacklist',
         showBlacklistFromSolicitud: 'blacklist', saveBlacklistFromSolicitud: 'blacklist',
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
         abrirAnimalWeb: 'web', abrirEventoWeb: 'web', nuevaPublicacionRecuerdoWeb: 'web', nuevaPublicacionPrensaWeb: 'web', nuevaPublicacionFinalFelizWeb: 'web', abrirFinalFelizWeb: 'web', saveWebFinalFeliz: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', restablecerSeoWeb: 'web', generarDatosWebAnimal: 'web', generarDescripcionRecuerdoWeb: 'web',
@@ -2894,11 +2894,6 @@ const Dashboard = {
   goAnimalesEnAcogida() {
     this._currentAnimalFilter = 'en_acogida';
     location.hash = 'animales';
-  },
-
-  clearBlacklistForm() {
-    const c = document.getElementById('blacklist-form-container');
-    if (c) c.innerHTML = '';
   },
 
   onAnimalEstadoFilterChange(el) { this._currentAnimalFilter = el.value; this.renderAnimales(document.getElementById('page-animales')); },
