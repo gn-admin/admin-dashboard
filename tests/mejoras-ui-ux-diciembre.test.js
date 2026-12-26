@@ -194,13 +194,15 @@ describe('UI/UX · barra superior y aviso de recarga en tableta y móvil (v1081)
   });
 });
 
-describe('UI/UX · lista negra intuitiva y sugerencias en ámbar (v1082)', () => {
+describe('UI/UX · lista negra intuitiva y sugerencias en ámbar (v1082 y v1083)', () => {
   it('las tarjetas muestran contacto, motivo, notas, origen y acciones con texto', () => {
     const prev = Dashboard.blacklist;
     Dashboard.blacklist = [{
       id: 'bl_1', nombre: 'Ana', apellidos: 'Pérez', email: 'ana@example.test',
       telefono: '600 123 123', motivo: 'Otros', notas: 'Detalle <b>importante</b>',
       origen: 'manual', fecha: '2026-12-20'
+    }, {
+      id: 'bl_2', nombre: 'Luis', apellidos: 'Gómez', motivo: 'Otros', origen: 'solicitud', fecha: '2026-12-21'
     }];
     try {
       const html = Dashboard._renderBlacklistCards('');
@@ -215,23 +217,28 @@ describe('UI/UX · lista negra intuitiva y sugerencias en ámbar (v1082)', () =>
       assert.match(html, /bl-card-motivo-label">Motivo<\/span>/);
       assert.match(html, /bl-card-notas-label">Notas<\/span>/);
       assert.match(html, /Añadido el/);
+      assert.match(html, /class="bl-card-origen"[^>]*>Manual<\/span>/);
+      assert.match(html, /class="bl-card-origen"[^>]*>Solicitud<\/span>/);
       assert.doesNotMatch(html, /<details class="action-menu"/);
-      assert.doesNotMatch(html, /bl-card-origen/);
     } finally {
       Dashboard.blacklist = prev;
     }
   });
 
-  it('la búsqueda cubre teléfono, notas y motivo, y el vacío deja limpiar la búsqueda', () => {
+  it('la búsqueda cubre teléfono, notas, motivo y origen, y el vacío deja limpiar la búsqueda', () => {
     const prev = Dashboard.blacklist;
     Dashboard.blacklist = [
       { id: 'bl_1', nombre: 'Ana', apellidos: 'Pérez', email: 'ana@example.test', telefono: '600123123', motivo: 'Otros', notas: 'Incidente en la feria', origen: 'manual' },
-      { id: 'bl_2', nombre: 'Luis', apellidos: 'Gómez', email: 'luis@example.test', telefono: '611222333', motivo: 'Sin compromiso' }
+      { id: 'bl_2', nombre: 'Luis', apellidos: 'Gómez', email: 'luis@example.test', telefono: '611222333', motivo: 'Sin compromiso' },
+      { id: 'bl_3', nombre: 'Marta', apellidos: 'Ruiz', motivo: 'Otros', origen: 'solicitud' }
     ];
     try {
       assert.equal((Dashboard._renderBlacklistCards('600123').match(/class="bl-card"/g) || []).length, 1);
       assert.equal((Dashboard._renderBlacklistCards('feria').match(/class="bl-card"/g) || []).length, 1);
       assert.equal((Dashboard._renderBlacklistCards('sin compromiso').match(/class="bl-card"/g) || []).length, 1);
+      assert.equal((Dashboard._renderBlacklistCards('solicitud').match(/class="bl-card"/g) || []).length, 1);
+      assert.match(Dashboard._renderBlacklistCards('solicitud'), /Marta Ruiz/);
+      assert.equal((Dashboard._renderBlacklistCards('manual').match(/class="bl-card"/g) || []).length, 2);
       const vacio = Dashboard._renderBlacklistCards('no-existe');
       assert.match(vacio, /Sin resultados/);
       assert.match(vacio, /data-action="clearBlacklistSearch"/);
@@ -362,6 +369,81 @@ describe('UI/UX · lista negra intuitiva y sugerencias en ámbar (v1082)', () =>
       Dashboard.showSnackbar = prev.snack;
       Dashboard._pintarListaBlacklist = prev.pintar;
       Dashboard._snackErr = prev.snackErr;
+      if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
+      if (prev.api === undefined) delete global.API; else global.API = prev.api;
+    }
+  });
+
+  it('crear desde una solicitud guarda origen Solicitud y conserva el botón en la ficha', async () => {
+    const prev = {
+      responses: Dashboard.responses,
+      blacklist: Dashboard.blacklist,
+      loaded: Dashboard._loaded,
+      esAdmin: Dashboard._esAdminRol,
+      match: Dashboard._blacklistMatch,
+      showFormModal: Dashboard.showFormModal,
+      doc: global.document,
+      api: global.API,
+      guardando: Dashboard._guardando,
+      check: Dashboard.checkBlacklist,
+      saveLocal: Dashboard.saveLocal,
+      close: Dashboard.closeFormModal,
+      log: Dashboard._regLog,
+      snack: Dashboard.showSnackbar,
+      snackErr: Dashboard._snackErr,
+      encuestaPage: Dashboard._encuestaPage,
+      detailVigente: Dashboard._detailVigente
+    };
+    let creado = null, cerrado = 0, titulo = '', html = '';
+    const valores = { 'bls-nombre': 'Marta', 'bls-apellidos': 'Ruiz', 'bls-email': 'marta@example.test', 'bls-telefono': '600 555 555', 'bls-motivo': 'Otros', 'bls-notas': 'Desde solicitud' };
+    global.document = { getElementById: (id) => Object.prototype.hasOwnProperty.call(valores, id) ? { value: valores[id] } : null };
+    global.API = { createBlacklist: async (d) => { creado = d; return { data: d }; } };
+    Dashboard.responses = { 'enc-perros': [{ id: 'r1', nombre: 'Marta', apellidos: 'Ruiz', email: 'marta@example.test', telefono: '600555555' }] };
+    Dashboard.blacklist = [];
+    Dashboard._loaded = Object.assign({}, Dashboard._loaded, { blacklist: true });
+    Dashboard._esAdminRol = () => true;
+    Dashboard._blacklistMatch = () => false;
+    Dashboard.showFormModal = (t, h) => { titulo = t; html = h; };
+    Dashboard._guardando = () => () => {};
+    Dashboard.checkBlacklist = () => false;
+    Dashboard.saveLocal = () => {};
+    Dashboard.closeFormModal = () => { cerrado++; };
+    Dashboard._regLog = () => {};
+    Dashboard.showSnackbar = () => {};
+    Dashboard._snackErr = () => {};
+    Dashboard._encuestaPage = () => 'encuestas-perros';
+    Dashboard._detailVigente = () => false;
+    try {
+      assert.match(Dashboard._btnListaNegraSolicitud('enc-perros', 'r1', false), /data-action="showBlacklistFromSolicitud"/);
+      Dashboard.showBlacklistFromSolicitud('enc-perros', 'r1');
+      assert.match(titulo, /Añadir a lista negra · Marta Ruiz/);
+      assert.match(html, /data-submit="saveBlacklistFromSolicitud"/);
+      assert.match(html, /id="bls-nombre"[^>]*value="Marta"/);
+      await Dashboard.saveBlacklistFromSolicitud({ preventDefault() {}, target: {} }, 'enc-perros', 'r1');
+      assert.ok(creado);
+      assert.equal(creado.origen, 'solicitud');
+      assert.equal(creado.telefono, '600555555');
+      assert.equal(Dashboard.blacklist.length, 1);
+      assert.equal(cerrado, 1);
+      const lote = Dashboard._bulkBlacklistItems('enc-perros', ['r1'], 'Otros', '');
+      assert.equal(lote.items.length, 1);
+      assert.equal(lote.items[0].origen, 'solicitud');
+    } finally {
+      Dashboard.responses = prev.responses;
+      Dashboard.blacklist = prev.blacklist;
+      Dashboard._loaded = prev.loaded;
+      Dashboard._esAdminRol = prev.esAdmin;
+      Dashboard._blacklistMatch = prev.match;
+      Dashboard.showFormModal = prev.showFormModal;
+      Dashboard._guardando = prev.guardando;
+      Dashboard.checkBlacklist = prev.check;
+      Dashboard.saveLocal = prev.saveLocal;
+      Dashboard.closeFormModal = prev.close;
+      Dashboard._regLog = prev.log;
+      Dashboard.showSnackbar = prev.snack;
+      Dashboard._snackErr = prev.snackErr;
+      Dashboard._encuestaPage = prev.encuestaPage;
+      Dashboard._detailVigente = prev.detailVigente;
       if (prev.doc === undefined) delete global.document; else global.document = prev.doc;
       if (prev.api === undefined) delete global.API; else global.API = prev.api;
     }

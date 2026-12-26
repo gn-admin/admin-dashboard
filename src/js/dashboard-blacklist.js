@@ -32,7 +32,7 @@ async renderBlacklist(el) {
         <span class="response-count" id="blacklist-count" aria-live="polite" aria-atomic="true">${totalPersonas} ${textoPersonas}</span>
         <div class="search-box bl-search">
           <span class="search-icon" aria-hidden="true"></span>
-          <input type="search" id="blacklist-search" aria-label="Buscar en lista negra por nombre, email, teléfono, motivo o notas" placeholder="Buscar nombre, email o teléfono…" autocomplete="off" data-input="onBlacklistSearchInput">
+          <input type="search" id="blacklist-search" aria-label="Buscar en lista negra por nombre, email, teléfono, motivo, notas u origen" placeholder="Buscar nombre, email o teléfono…" autocomplete="off" data-input="onBlacklistSearchInput">
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-action="showAddBlacklist">${Icons.plus} Añadir</button>
       </div>
@@ -46,8 +46,19 @@ _blFiltrados(search = '') {
   const filas = (this.blacklist || []).map((bl, i) => ({ bl, i }));
   if (!q) return filas;
   return filas.filter(({ bl }) => this._normCampo([
-    bl.nombre || '', bl.apellidos || '', bl.email || '', bl.telefono || '', bl.motivo || '', bl.notas || ''
+    bl.nombre || '', bl.apellidos || '', bl.email || '', bl.telefono || '', bl.motivo || '', bl.notas || '',
+    bl.origen || '', this._blOrigenTexto(bl)
   ].join(' ')).includes(q));
+},
+
+// Origen del registro: 'solicitud' si se creó desde una solicitud; si no, 'manual'.
+_blOrigen(bl) {
+  const o = String((bl && bl.origen) || 'manual').trim().toLowerCase();
+  return o === 'solicitud' ? 'solicitud' : 'manual';
+},
+
+_blOrigenTexto(bl) {
+  return this._blOrigen(bl) === 'solicitud' ? 'Solicitud' : 'Manual';
 },
 
 _blIniciales(bl) {
@@ -106,7 +117,7 @@ _renderBlacklistCards(search='') {
   const q = this._normCampo(search || '');
   const idxs = this._blFiltrados(search);
   if(!idxs.length) {
-    if (q) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.search+'</div><h3>Sin resultados</h3><p>No hay coincidencias para esta búsqueda. Prueba con otro nombre, email, teléfono o motivo.</p><button type="button" class="btn btn-outline-green btn-sm" style="margin-top:12px" data-action="clearBlacklistSearch">Limpiar búsqueda</button></div>';
+    if (q) return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.search+'</div><h3>Sin resultados</h3><p>No hay coincidencias para esta búsqueda. Prueba con otro nombre, email, teléfono, motivo u origen.</p><button type="button" class="btn btn-outline-green btn-sm" style="margin-top:12px" data-action="clearBlacklistSearch">Limpiar búsqueda</button></div>';
     return '<div class="empty-state empty-state-illustrated"><div class="empty-state-icon">'+Icons.checkCircle+'</div><h3>Lista negra vacía</h3><p>No hay personas en la lista negra.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:12px" data-action="showAddBlacklist">'+Icons.plus+' Añadir persona</button></div>';
   }
   return idxs.map(({bl,i})=>{
@@ -125,7 +136,10 @@ _renderBlacklistCards(search='') {
       <div class="bl-card-header">
         <div class="bl-card-ident">
           <span class="bl-card-avatar" aria-hidden="true">${this._esc(this._blIniciales(bl))}</span>
-          <h3 class="bl-card-name">${this._esc(nombre)}</h3>
+          <div class="bl-card-ident-text">
+            <h3 class="bl-card-name">${this._esc(nombre)}</h3>
+            <span class="bl-card-origen" title="Origen del registro">${this._esc(this._blOrigenTexto(bl))}</span>
+          </div>
         </div>
         <div class="bl-card-actions">
           <button type="button" class="btn btn-outline-green btn-sm" data-action="showEditBlacklistItem" data-arg0="${k}" aria-label="Editar ${this._esc(nombre)}" title="Editar">${Icons.pencil}<span>Editar</span></button>
@@ -266,7 +280,7 @@ async saveBlacklistFromSolicitud(e, surveyId, responseId) {
   const item = {
     id: 'bl_' + Date.now().toString(36),
     nombre, apellidos, email, telefono, motivo, notas,
-    origen: 'manual',
+    origen: 'solicitud',
     fecha: new Date().toISOString()
   };
   try { await API.createBlacklist(item); }
@@ -335,7 +349,7 @@ _bulkBlacklistItems(surveyId, ids, motivo, notas) {
       telefono: String(r.telefono || '').trim(),
       motivo,
       notas: String(notas || '').trim(),
-      origen: 'manual',
+      origen: 'solicitud',
       fecha: new Date().toISOString()
     });
   });

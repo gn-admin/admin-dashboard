@@ -180,9 +180,9 @@ describe('subidas y caché', () => {
     assert.match(css, /\.notif-badge\s*\{[\s\S]*?background:\s*#b3261e;/);
   });
 
-  it('la caché del service worker sube a v1082 y precachea el portal', () => {
+  it('la caché del service worker sube a v1083 y precachea el portal', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1082';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1083';/);
     assert.match(sw, /'\.\/portal\.html'/);
     assert.match(sw, /'\.\/css\/portal\.css'/);
     assert.match(sw, /'\.\/js\/portal\.js'/);
