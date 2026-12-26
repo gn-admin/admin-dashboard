@@ -1,0 +1,9 @@
+# 2026-12-26 — Barra superior y fluidez del gestor web (v1081)
+
+- **Qué cambia:** tres arreglos de UI/UX detectados en la prueba general «ojos frescos» (45 pantallas en escritorio, tableta y móvil):
+  - **Barra superior sin solapes:** `.topbar-tools` y `.topbar-search` pueden encogerse (`flex: 0 1 auto; min-width: 0`) para que el buscador no pise el texto «Actualizado ahora» en tableta (820 px). En tableta y móvil (≤1023 px) se oculta `#data-freshness` («Actualizado ahora…»), que tapaba el campo de búsqueda en tableta (820 px) y el icono de búsqueda en móvil (390 px), y deja espacio para que la búsqueda mantenga un ancho útil. Antes solo se ocultaba por debajo de 360 px.
+  - **Aviso «Actualizando…» sin tapar el antetítulo:** `.indicador-recarga` pasa de la parte superior a la inferior en tableta (≤1023 px) y queda por encima de la navegación inferior en móvil (≤767 px, `--bottomnav-height`). En escritorio sigue arriba.
+  - **Publicaciones sin salto al cargar (CLS):** mientras carga, `#web-salud-host` muestra un bloque «Salud del contenido» con «Cargando…» de la misma altura que el bloque final. Antes aparecía vacío y al llegar los datos empujaba `#web-panel` 56 px hacia abajo (CLS 0,446).
+- **Archivos:** `src/css/styles.css`, `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1080` → `gn-encuestas-v1081`), 10 tests de caché actualizados, `tests/web-cargando.test.js`, `tests/indicador-recarga.test.js`, `tests/mejoras-ui-ux-diciembre.test.js`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`, esta nota.
+- **Comprobado en local:** `node scripts/tests-de-cambios.mjs --estricto`, `npm run lint` y `test-results/prueba-general-ojos-frescos.mjs` (backend real, 45 pantallas × 3 tamaños). El solape de la barra superior desaparece en tableta y móvil y el CLS máximo queda por debajo de 0,05. El test deja de marcar esos dos fallos.
+- **Caché:** `gn-encuestas-v1080` → `gn-encuestas-v1081`.

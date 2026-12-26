@@ -469,7 +469,8 @@
         "papelera.test.js",
         "fase5-plan-a.test.js",
         "realtime-fase2.test.js",
-        "realtime-fase3.test.js"
+        "realtime-fase3.test.js",
+        "paginacion-hoy.test.js"
       ],
       "nota": "Al cambiar CACHE_NAME: actualizar estas expectativas y ejecutar solo estos tests."
     },

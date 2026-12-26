@@ -28,6 +28,20 @@ describe('Web: pestañas durante la primera carga', () => {
     assert.match(html, /id="web-tab-evento"[\s\S]*?web-tab-count[^>]*>…</);
   });
 
+  it('reserva el bloque «Salud del contenido» mientras carga para no mover el listado', () => {
+    const ctx = Object.assign({}, Web, {
+      _cargando: true, tab: 'animal', animales: [], eventos: [], grupos: [], resumen: null,
+      _filtros: { q: '', estado: '' }, _pendienteSecundario: undefined
+    });
+    const html = conIconos(() => ctx._html());
+    assert.match(html, /id="web-salud-host"[\s\S]*?web-salud--cargando/);
+    assert.match(html, /Salud del contenido/);
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'src/css/styles.css'), 'utf8');
+    assert.match(css, /\.web-salud--cargando\s*\{\s*pointer-events:\s*none;\s*\}/);
+  });
+
   it('los contadores no se actualizan con datos provisionales mientras carga', () => {
     const previo = global.document;
     global.document = { getElementById: () => { throw new Error('no debe tocar el DOM mientras carga'); } };

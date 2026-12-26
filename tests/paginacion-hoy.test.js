@@ -58,28 +58,52 @@ describe('paginación de listados largos', () => {
   });
 });
 
-describe('pantalla «Hoy»', () => {
+describe('sugerencias «Hoy» como modal', () => {
   const dash = leer('src/js/dashboard.js');
   const html = leer('src/index.html');
   const app = leer('src/js/app.js');
   const css = leer('src/css/styles.css');
 
-  it('tiene página, enlace en el menú, título y ruta de carga', () => {
-    assert.match(html, /<div id="page-hoy" class="page"><\/div>/);
-    assert.match(html, /data-page="hoy"[^>]*href="#hoy"/);
-    assert.match(html, /data-page="hoy"[\s\S]{0,160}Hoy/);
-    assert.match(app, /hoy:\s*'Hoy'/);
-    assert.match(dash, /hoy:\s*\(\)\s*=>\s*this\.renderHoy\(el\)/);
-    assert.match(dash, /async renderHoy\(el\)/);
-    assert.match(dash, /hoy:\s*Icons\.calendar/);
+  it('ya no hay pantalla ni enlace fijo: existe un modal y un botón en la barra superior', () => {
+    assert.doesNotMatch(html, /id="page-hoy"/);
+    assert.doesNotMatch(html, /data-page="hoy"/);
+    assert.match(html, /id="hoy-modal"/);
+    assert.match(html, /id="hoy-modal-body"/);
+    assert.match(html, /id="hoy-sug-btn"[^>]*data-action="openHoySugerencias"/);
+    assert.match(html, /id="hoy-sug-badge"/);
+    assert.doesNotMatch(dash, /renderHoy/);
+    assert.doesNotMatch(dash, /hoy:\s*\(\)\s*=>/);
   });
 
-  it('cualquier rol con acceso al panel puede abrir «Hoy»', () => {
-    assert.match(dash, /if \(p === 'hoy'\) return true;/);
-    assert.match(dash, /coordinador:\s*\['dashboard','hoy',/);
-    assert.match(dash, /voluntario:\s*\['dashboard','hoy',/);
-    assert.match(dash, /tesoreria:\s*\['dashboard','hoy',/);
-    assert.match(dash, /consulta:\s*\['dashboard','hoy',/);
+  it('los enlaces antiguos #hoy abren el modal sobre el inicio', () => {
+    assert.match(app, /if \(page === 'hoy'\)/);
+    assert.match(app, /Dashboard\.openHoySugerencias\(\)/);
+    assert.match(app, /Dashboard\._autoAbrirSugerenciasHoy\(\)/);
+  });
+
+  it('abre, pinta y cierra el modal, y se cierra al navegar o elegir una tarea', () => {
+    assert.match(dash, /async openHoySugerencias\(\)/);
+    assert.match(dash, /closeHoySugerencias\(\)/);
+    assert.match(dash, /_pintarSugerenciasHoy\(/);
+    assert.match(dash, /'hoy-modal': \(\) => this\.closeHoySugerencias\(\)/);
+    assert.match(dash, /try \{ this\.closeHoySugerencias\(\); \} catch \(e\) \{\}/);
+    assert.match(dash, /el\.closest\('#hoy-modal'\) && action !== 'toggleRecordatorio' && action !== 'closeHoySugerencias'/);
+  });
+
+  it('se abre solo una vez al día por usuario y solo si hay tareas', () => {
+    assert.match(dash, /_hoyClaveVisto\(\)/);
+    assert.match(dash, /_hoyVistoHoy\(\)/);
+    assert.match(dash, /localStorage\.setItem\(this\._hoyClaveVisto\(\), this\._hoyFechaLocal\(\)\)/);
+    assert.match(dash, /async _autoAbrirSugerenciasHoy\(\)/);
+    assert.match(dash, /if \(this\._hoyVistoHoy\(\)\) \{ this\._actualizarBotonHoy\(\); return; \}/);
+    assert.match(dash, /if \(total > 0\) await this\.openHoySugerencias\(\);/);
+    assert.match(dash, /setInterval\(\(\) => \{[\s\S]{0,200}_autoAbrirSugerenciasHoy\(\)/);
+  });
+
+  it('actualiza el contador del botón de la barra superior con las tareas', () => {
+    assert.match(dash, /_actualizarBotonHoy\(\)/);
+    assert.match(dash, /document\.getElementById\('hoy-sug-badge'\)/);
+    assert.match(dash, /badge\.textContent = total > 9 \? '9\+' : String\(total\);/);
   });
 
   it('reutiliza la lógica existente para las tareas urgentes', () => {
@@ -102,7 +126,7 @@ describe('pantalla «Hoy»', () => {
   });
 
   it('usa las clases de «Hoy» con estilos propios y responsive', () => {
-    for (const cls of ['.hoy-page', '.hoy-grid', '.hoy-card', '.hoy-card-head', '.hoy-item', '.hoy-vacio']) {
+    for (const cls of ['.hoy-page', '.hoy-grid', '.hoy-card', '.hoy-card-head', '.hoy-item', '.hoy-vacio', '.hoy-modal']) {
       assert.ok(css.includes(cls), 'falta ' + cls);
     }
     assert.match(css, /@media \(max-width: 640px\)[\s\S]{0,200}\.hoy-grid/);
@@ -121,7 +145,7 @@ describe('subidas y caché', () => {
 
   it('la caché del service worker sube a v1079 y precachea el portal', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1079';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1081';/);
     assert.match(sw, /'\.\/portal\.html'/);
     assert.match(sw, /'\.\/css\/portal\.css'/);
     assert.match(sw, /'\.\/js\/portal\.js'/);

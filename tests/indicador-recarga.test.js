@@ -144,6 +144,7 @@ describe('IndicadorRecarga: contrato en la interfaz', () => {
     assert.match(css, /\.indicador-recarga\s*\{[^}]*opacity:\s*0;/);
     assert.match(css, /\.indicador-recarga\.is-visible\s*\{[^}]*opacity:\s*1;/);
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.indicador-recarga-spinner\s*\{\s*animation:\s*none;/);
+    assert.match(css, /@media \(max-width: 1023px\)\s*\{\s*\.indicador-recarga\s*\{[^}]*top:\s*auto;/);
   });
 
   it('el panel y el gestor web envuelven sus recargas en segundo plano', () => {

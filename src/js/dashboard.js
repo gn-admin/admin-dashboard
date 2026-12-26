@@ -498,6 +498,7 @@ const Dashboard = {
     // Cambiar de pantalla no debe dejar un modal abierto encima (pasa al
     // usar atrás/adelante del navegador con una ficha abierta).
     try { this.closeFormModal(); } catch (e) {}
+    try { this.closeHoySugerencias(); } catch (e) {}
     // Fase 4: esperar perfil/rol cuando hay sesión para aplicar permisos reales.
     // El esqueleto se pinta antes de esperar: el perfil tarda 2-4 s y, si no,
     // la zona de contenido se queda en blanco todo ese rato tras el login.
@@ -517,7 +518,6 @@ const Dashboard = {
     if (page !== 'dashboard') this._consumirArranque();
     const pages = {
       dashboard: () => this.renderDashboardHome(el),
-      hoy: () => this.renderHoy(el),
       encuestas: () => this.renderEncuestasHub(el),
       'encuestas-perros': () => this.renderEncuesta(el, 'pre-adopcion-perros'),
       'encuestas-gatos': () => this.renderEncuesta(el, 'pre-adopcion-gatos'),
@@ -814,7 +814,7 @@ const Dashboard = {
     set('mas-icon-otras-funciones', Icons.grid || Icons.settings);
     document.querySelectorAll('.sidebar-link-icon').forEach(el => {
       const p = el.closest('.sidebar-link')?.dataset.page;
-      const m = { dashboard: Icons.dashboard, hoy: Icons.calendar || Icons.clock, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, 'web-publicaciones': Icons.newspaper || Icons.fileText || Icons.eye, 'web-consultas': Icons.mail || Icons.bell || Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.building || Icons.fileText, milanuncios: Icons.megaphone || Icons.fileText, recordatorios: Icons.calendar || Icons.bell, auditoria: Icons.shield || Icons.activity, usuarios: Icons.users || Icons.user };
+      const m = { dashboard: Icons.dashboard, encuestas: Icons.clipboard, 'encuestas-perros': Icons.dog, 'encuestas-gatos': Icons.cat, 'encuestas-acogida': Icons.clipboard, 'encuestas-descartadas': Icons.clock, animales: Icons.animals || Icons.paw || Icons.heart, acogidas: Icons.home, 'acogidas-familias': Icons.users, 'acogidas-activas': Icons.activity, 'acogidas-historicas': Icons.clock, 'acogidas-anuladas': Icons.ban, apadrinamientos: Icons.paw, 'apadrinamientos-pagos': Icons.trendingUp, 'apadrinamientos-historico': Icons.clock, adopciones: Icons.fileText, 'adopciones-activas': Icons.activity, 'adopciones-historicas': Icons.clock, 'adopciones-anuladas': Icons.ban, socios: Icons.users, voluntarios: Icons.heart || Icons.users, 'voluntarios-solicitudes': Icons.users, 'voluntarios-formacion': Icons.fileText, 'voluntarios-activos': Icons.activity, 'voluntarios-eventos': Icons.calendar, 'voluntarios-historico': Icons.clock, blacklist: Icons.ban, reportes: Icons.barChart, actividad: Icons.activity, redes: Icons.eye, donaciones: Icons.trendingUp, almacen: Icons.box, push: Icons.bell || Icons.activity, web: Icons.eye, 'web-publicaciones': Icons.newspaper || Icons.fileText || Icons.eye, 'web-consultas': Icons.mail || Icons.bell || Icons.eye, herramientas: Icons.settings, 'otras-funciones': Icons.grid || Icons.settings, irun: Icons.building || Icons.fileText, milanuncios: Icons.megaphone || Icons.fileText, recordatorios: Icons.calendar || Icons.bell, auditoria: Icons.shield || Icons.activity, usuarios: Icons.users || Icons.user };
       el.innerHTML = m[p] || Icons.clipboard;
     });
     document.querySelectorAll('.bottom-nav-icon').forEach(el => {
@@ -894,13 +894,13 @@ const Dashboard = {
   _paginasPorRol: {
     superadmin: '*',
     admin: '*',
-    coordinador: ['dashboard','hoy','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','web','web-publicaciones','web-consultas','otras-funciones','herramientas','irun','milanuncios','recordatorios'],
-    voluntario: ['dashboard','hoy','encuestas','animales','adopciones','acogidas','web','web-publicaciones'],
+    coordinador: ['dashboard','encuestas','encuestas-perros','encuestas-gatos','encuestas-acogida','encuestas-descartadas','animales','acogidas','acogidas-activas','apadrinamientos','adopciones','socios','socios-solicitudes','socios-activos','socios-historico','voluntarios','voluntarios-solicitudes','voluntarios-formacion','voluntarios-activos','voluntarios-eventos','voluntarios-historico','blacklist','reportes','web','web-publicaciones','web-consultas','otras-funciones','herramientas','irun','milanuncios','recordatorios'],
+    voluntario: ['dashboard','encuestas','animales','adopciones','acogidas','web','web-publicaciones'],
     // Tesorería no tiene `reportes` (necesita `estados`/`acogidas`, que el
     // backend le niega) ni puede editar animales: sus páginas son las que el
     // backend le permite leer de verdad y piden solo esas listas.
-    tesoreria: ['dashboard','hoy','animales','donaciones','apadrinamientos','almacen','otras-funciones','herramientas'],
-    consulta: ['dashboard','hoy','animales'],
+    tesoreria: ['dashboard','animales','donaciones','apadrinamientos','almacen','otras-funciones','herramientas'],
+    consulta: ['dashboard','animales'],
     sin_acceso: []
   },
 
@@ -950,8 +950,6 @@ const Dashboard = {
     if (p === 'redes') return false;
     const rol = this._rolActual();
     if (rol === 'sin_acceso') return false;
-    // «Hoy» es la bandeja de tareas: la tiene cualquier rol con acceso al panel.
-    if (p === 'hoy') return true;
     // Papelera, Copias de seguridad, Auditoría y Usuarios y roles: solo admin,
     // aunque una matriz guardada o cacheada traiga la casilla marcada.
     if (!this._esAdminRol(rol) && this._esModuloSoloAdmin(p)) return false;
@@ -2317,6 +2315,7 @@ const Dashboard = {
       'info-modal': () => this.closeInfoModal(),
       'pub-preview-modal': () => this.cerrarPreviewPublicacion(),
       'profile-modal': () => this.closeProfile(),
+      'hoy-modal': () => this.closeHoySugerencias(),
       'tutorial-modal': () => this.closeTutorial(),
       'carnet-modal': () => this.closeCarnetModal(),
       'qr-modal': () => this.cerrarLectorQR(),
@@ -2652,6 +2651,11 @@ const Dashboard = {
           const args=[]; for(let i=0;i<6;i++){const k='arg'+i; if(d[k]===undefined) break; let v=d[k]; if(v==='true') v=true; else if(v==='false') v=false; args.push(v);} res = this[action].apply(this,args);
         } else {
           res = this[action].call(this);
+        }
+        // Las sugerencias de hoy se cierran al elegir una tarea; marcar un
+        // recordatorio como hecho repinta el propio modal.
+        if (el.closest && el.closest('#hoy-modal') && action !== 'toggleRecordatorio' && action !== 'closeHoySugerencias') {
+          this.closeHoySugerencias();
         }
         if (boton) this._marcarBotonAccion(boton, res);
         if (res && typeof res.catch === 'function') {
@@ -4531,13 +4535,29 @@ const Dashboard = {
       .catch(err => console.warn('No se pudo refrescar el listado al volver:', err));
   },
 
-  // ==================== PANTALLA «HOY» ====================
-  // Bandeja de tareas urgentes: lo que pide revisión, con acción directa.
-  async renderHoy(el) {
-    if (!el) return;
-    if (typeof this.puedeAccederPagina === 'function' && !this.puedeAccederPagina('hoy')) {
-      this._sinPermisoPage(el); this.injectIcons(); return;
-    }
+  // ==================== SUGERENCIAS «HOY» (MODAL) ====================
+  // Bandeja de tareas urgentes en un modal: se abre sola una vez al día por
+  // usuario (al entrar al panel, o al cambiar de día si la pestaña sigue
+  // abierta) y cuando hay tareas; además se puede abrir desde la barra superior.
+  _hoyFechaLocal() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  },
+
+  _hoyClaveVisto() {
+    const uid = (typeof Auth !== 'undefined' && Auth.currentUser && Auth.currentUser.uid) ? Auth.currentUser.uid : 'anon';
+    return 'gn_hoy_visto_' + uid;
+  },
+
+  _hoyVistoHoy() {
+    try { return localStorage.getItem(this._hoyClaveVisto()) === this._hoyFechaLocal(); } catch (e) { return false; }
+  },
+
+  _marcarHoyVisto() {
+    try { localStorage.setItem(this._hoyClaveVisto(), this._hoyFechaLocal()); } catch (e) {}
+  },
+
+  async _cargarTareasHoy() {
     const puedo = (p) => (typeof this.puedeAccederPagina === 'function' ? this.puedeAccederPagina(p) : false);
     const tareas = [];
     if (puedo('encuestas')) {
@@ -4555,8 +4575,98 @@ const Dashboard = {
       tareas.push(this._cargarVoluntarioEventos(true).catch(() => {}));
     }
     await Promise.all(tareas);
-    el.innerHTML = this._hoyHtml();
+  },
+
+  _actualizarBotonHoy() {
+    if (typeof document === 'undefined') return;
+    const badge = document.getElementById('hoy-sug-badge');
+    const btn = document.getElementById('hoy-sug-btn');
+    if (!badge && !btn) return;
+    let total = 0;
+    try { total = this._tareasHoy().reduce((s, g) => s + g.total, 0); } catch (e) { total = 0; }
+    if (badge) {
+      badge.hidden = total <= 0;
+      badge.textContent = total > 9 ? '9+' : String(total);
+    }
+    if (btn) {
+      const etiqueta = total > 0 ? `Sugerencias para hoy, ${total} ${total === 1 ? 'pendiente' : 'pendientes'}` : 'Sugerencias para hoy';
+      btn.setAttribute('aria-label', etiqueta);
+      btn.title = etiqueta;
+    }
+  },
+
+  _pintarSugerenciasHoy(resetScroll) {
+    if (typeof document === 'undefined') return;
+    const body = document.getElementById('hoy-modal-body');
+    if (!body) return;
+    const top = body.scrollTop;
+    body.innerHTML = this._hoyHtml();
+    body.scrollTop = resetScroll ? 0 : top;
     if (typeof this.injectIcons === 'function') this.injectIcons();
+  },
+
+  async openHoySugerencias() {
+    if (typeof document === 'undefined') return;
+    if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
+    const modal = document.getElementById('hoy-modal');
+    const body = document.getElementById('hoy-modal-body');
+    if (!modal || !body) return;
+    const opening = modal.style.display !== 'flex';
+    if (opening) this._modalCaptureFocus('hoy-modal');
+    if (opening) this._modalScrollLock(true);
+    this._prepararModalParaAbrir(modal);
+    if (opening) {
+      body.innerHTML = `<div class="hoy-modal-cargando" aria-hidden="true"><span class="skeleton-line"></span><span class="skeleton-line skeleton-line--short"></span><span class="skeleton-line"></span></div>`;
+    }
+    modal.style.display = 'flex';
+    this._modalPush('hoy-modal');
+    modal.onclick = (e) => { if (e.target === modal) this.closeHoySugerencias(); };
+    this._marcarHoyVisto();
+    if (typeof this.injectIcons === 'function') this.injectIcons();
+    this._focusModal(modal);
+    await this._cargarTareasHoy();
+    if (modal.style.display === 'none') return;
+    this._pintarSugerenciasHoy(opening);
+    this._actualizarBotonHoy();
+  },
+
+  closeHoySugerencias() {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('hoy-modal');
+    if (!modal || modal.style.display === 'none') return;
+    this._cerrarModalConSalida(modal);
+    modal.onclick = null;
+    this._modalScrollLock(false);
+    this._modalRemove('hoy-modal');
+    this._modalRestoreFocus('hoy-modal');
+  },
+
+  // Apertura automática: al entrar al panel, una vez al día por usuario y solo
+  // si hay tareas. Con la pestaña abierta se revisa cada 15 min; si cambia el
+  // día vuelve a abrirse. Si no hay tareas, no molesta.
+  async _autoAbrirSugerenciasHoy() {
+    if (typeof document === 'undefined') return;
+    this._programarRevisionHoy();
+    if (this._profilePromise && !this._profileResolved) {
+      try { await this._profilePromise; } catch (e) {}
+    }
+    if (this._rolEsSinAcceso && this._rolEsSinAcceso()) return;
+    if (this._hoyVistoHoy()) { this._actualizarBotonHoy(); return; }
+    await this._cargarTareasHoy();
+    this._marcarHoyVisto();
+    let total = 0;
+    try { total = this._tareasHoy().reduce((s, g) => s + g.total, 0); } catch (e) { total = 0; }
+    this._actualizarBotonHoy();
+    if (total > 0) await this.openHoySugerencias();
+  },
+
+  _programarRevisionHoy() {
+    if (this._hoyTimer || typeof setInterval !== 'function') return;
+    this._hoyTimer = setInterval(() => {
+      if (typeof Auth !== 'undefined' && !Auth.currentUser) return;
+      if (this._hoyVistoHoy()) return;
+      this._autoAbrirSugerenciasHoy();
+    }, 15 * 60 * 1000);
   },
 
   // Reúne las tareas urgentes de los datos ya cargados. Cada grupo lleva su
@@ -4732,13 +4842,13 @@ const Dashboard = {
     const head = `<section class="hoy-hero">
       <div>
         <span class="hoy-eyebrow">Tareas del día · Grupo Nebak</span>
-        <h2 class="hoy-title">Hoy${nombre ? ', ' + this._esc(nombre) : ''}</h2>
+        <h2 class="hoy-title">Sugerencias para hoy${nombre ? ', ' + this._esc(nombre) : ''}</h2>
         <p class="hoy-sub">${this._esc(fecha)} · ${total ? (total === 1 ? '1 asunto pendiente' : total + ' asuntos pendientes') : 'Nada urgente por revisar'}</p>
       </div>
     </section>`;
     if (!grupos.length) {
-      return `<div class="page-list-container hoy-page">${head}
-        <div class="empty-state empty-state-illustrated hoy-vacio"><div class="empty-state-icon">${Icons.checkCircle}</div><h3>Todo al día</h3><p>No hay solicitudes, contratos, cuotas ni seguimientos pendientes para tu rol.</p><a class="btn btn-outline-green btn-sm" href="#dashboard">Volver al inicio</a></div>
+      return `<div class="hoy-page">${head}
+        <div class="empty-state empty-state-illustrated hoy-vacio"><div class="empty-state-icon">${Icons.checkCircle}</div><h3>Todo al día</h3><p>No hay solicitudes, contratos, cuotas ni seguimientos pendientes para tu rol.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="closeHoySugerencias">Cerrar</button></div>
       </div>`;
     }
     const cards = grupos.map(g => `<section class="hoy-card" aria-labelledby="hoy-${this._esc(g.id)}-title">
@@ -4750,7 +4860,7 @@ const Dashboard = {
       <div class="hoy-card-list">${g.items.map(it => this._hoyItemHtml(it)).join('')}</div>
       <footer class="hoy-card-foot">${g.total > g.items.length ? `<span class="hoy-card-more">y ${g.total - g.items.length} más</span>` : '<span></span>'}<a class="hoy-card-link" href="${this._esc(g.href || '#dashboard')}">${this._esc(g.hrefLabel || 'Ver todo')} ${Icons.chevronRight}</a></footer>
     </section>`).join('');
-    return `<div class="page-list-container hoy-page">${head}<div class="hoy-grid">${cards}</div></div>`;
+    return `<div class="hoy-page">${head}<div class="hoy-grid">${cards}</div></div>`;
   },
 
   // ==================== DASHBOARD HOME ====================
@@ -8127,6 +8237,7 @@ const Dashboard = {
 
   _renderTopbarAlerts() {
     if (typeof document === 'undefined') return;
+    this._actualizarBotonHoy();
     const wrap = document.getElementById('notif-wrap');
     const btn = document.getElementById('notif-btn');
     const panel = document.getElementById('notif-panel');
@@ -8377,9 +8488,10 @@ const Dashboard = {
     if (home && home.classList.contains('active')) {
       try { this.renderDashboardHome(home); } catch (e) { /* la vista se repinta en el siguiente acceso */ }
     }
-    const hoy = document.getElementById('page-hoy');
-    if (hoy && hoy.classList.contains('active')) {
-      try { this.renderHoy(hoy); } catch (e) { /* la vista se repinta en el siguiente acceso */ }
+    const hoyModal = document.getElementById('hoy-modal');
+    if (hoyModal && hoyModal.style.display === 'flex') {
+      try { this._pintarSugerenciasHoy(false); } catch (e) { /* el modal se repinta al siguiente acceso */ }
+      try { this._actualizarBotonHoy(); } catch (e) {}
     }
     const page = document.getElementById('page-recordatorios');
     const cont = page && typeof page.querySelector === 'function' ? page.querySelector('#recordatorios-contenido') : null;

@@ -11197,6 +11197,7 @@ button.web-summary-pill.is-active:hover { box-shadow: inset 0 0 0 1px var(--prim
 .web-salud-titulo { font-weight: 600; }
 .web-salud-count { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #e6f4ea; color: #146c43; font-size: .72rem; }
 .web-salud-count.is-warn { background: #fff4e5; color: #7a4a00; }
+.web-salud--cargando { pointer-events: none; }
 .web-salud-lista { padding: 0 14px 12px; border-top: 1px solid var(--gray-200, #e5e7eb); }
 .web-salud-check { padding: 10px 0; border-top: 1px dashed var(--gray-200, #e5e7eb); }
 .web-salud-check:first-child { border-top: 0; }
@@ -14600,7 +14601,8 @@ body::before { display: none; }
   align-items: center;
   gap: 4px;
   margin-left: 6px;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 /* El título recibe foco programático al cambiar de página para lectores de
    pantalla; no debe parecer un control enfocado. */
@@ -15352,8 +15354,11 @@ body::before { display: none; }
   .modal-header { padding: 14px 16px; }
 }
 
-@media (max-width: 359px) {
+@media (max-width: 1023px) {
   .topbar-freshness { display: none; }
+}
+
+@media (max-width: 359px) {
   .animal-card-img { height: 96px; }
   /* Tres botones no caben en una fila y el texto se recortaba. */
   .dash-hero-btn { flex: 1 1 calc(50% - 3px); }
@@ -21019,6 +21024,8 @@ html[data-theme="dark"] .us-mat-yes.v { background: #122b3b; color: #7dd3fc; }
   display: flex;
   align-items: center;
   gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
   width: min(280px, 26vw);
   height: 34px;
   padding: 0 8px 0 10px;
@@ -22075,6 +22082,13 @@ html[data-theme="dark"] .webc-contacto-link { color: #7ce3a4; }
   animation: spin 0.7s linear infinite;
 }
 .indicador-recarga-texto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* En tableta y móvil el aviso baja para no tapar el antetítulo de la página. */
+@media (max-width: 1023px) {
+  .indicador-recarga { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 767px) {
+  .indicador-recarga { bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom, 0px) + 10px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .indicador-recarga { transition: none; transform: translateX(-50%); }
   .indicador-recarga-spinner { animation: none; }
@@ -22316,7 +22330,10 @@ html, body { touch-action: manipulation; }
   .lista-paginacion { padding: 10px 4px; justify-content: center; }
 }
 
-/* ===== Pantalla «Hoy» ===== */
+/* ===== Sugerencias «Hoy» (modal) ===== */
+.hoy-sug-wrap { position: relative; }
+.hoy-modal .hoy-page { padding: 18px 2px 4px; }
+.hoy-modal-cargando { display: flex; flex-direction: column; gap: 10px; padding: 18px 2px; }
 .hoy-page { max-width: 1180px; margin: 0 auto; }
 .hoy-hero { padding: 4px 2px 18px; }
 .hoy-eyebrow {

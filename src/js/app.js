@@ -120,6 +120,10 @@ const App = {
     }
     const hash = pendiente || location.hash.replace('#', '') || 'dashboard';
     this.navigateTo(hash);
+    // Sugerencias de hoy: modal una vez al día por usuario, solo si hay tareas.
+    if (typeof Dashboard !== 'undefined' && typeof Dashboard._autoAbrirSugerenciasHoy === 'function') {
+      Dashboard._autoAbrirSugerenciasHoy();
+    }
   },
 
   showLogin() {
@@ -163,6 +167,15 @@ const App = {
     // Curso y compromiso comparten ahora una sola pantalla de formación.
     const alias = ALIAS_VOLUNTARIADO[page];
     if (alias) { location.hash = alias; return; }
+    // «Hoy» ya no es una pantalla: los enlaces antiguos abren el modal de
+    // sugerencias sobre el inicio.
+    if (page === 'hoy') {
+      page = 'dashboard';
+      try { history.replaceState(null, '', '#dashboard'); } catch (e) { location.hash = 'dashboard'; }
+      setTimeout(() => {
+        if (typeof Dashboard !== 'undefined' && typeof Dashboard.openHoySugerencias === 'function') Dashboard.openHoySugerencias();
+      }, 150);
+    }
     // Carga diferida: web.js solo se descarga al abrir #web.
     if (page === 'web' || page.startsWith('web-')) {
       try { await this._cargarScript('js/web.js'); } catch (e) {}
@@ -241,7 +254,6 @@ const App = {
       });
       const titles = {
         dashboard: 'Dashboard',
-        hoy: 'Hoy',
         encuestas: 'Encuestas',
         'encuestas-perros': 'Pre-adopción Perros',
         'encuestas-gatos': 'Pre-adopción Gatos',

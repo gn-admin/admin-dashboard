@@ -177,3 +177,18 @@ describe('UI/UX · contraste y acciones de tabla', () => {
     assert.doesNotMatch(fin, /style="margin-top:8px"/);
   });
 });
+
+describe('UI/UX · barra superior y aviso de recarga en tableta y móvil (v1081)', () => {
+  it('la búsqueda de la barra puede encogerse para no pisar el estado de actualización', () => {
+    const css = leer('src/css/styles.css');
+    assert.match(css, /\.topbar-tools\s*\{[^}]*flex:\s*0 1 auto;[^}]*min-width:\s*0;/);
+    assert.match(css, /\.topbar-search\s*\{[^}]*flex:\s*0 1 auto;[^}]*min-width:\s*0;/);
+    assert.match(css, /@media \(max-width: 1023px\)\s*\{\s*\.topbar-freshness\s*\{\s*display:\s*none;/);
+  });
+
+  it('el aviso «Actualizando…» baja en tableta y queda sobre la navegación inferior en móvil', () => {
+    const css = leer('src/css/styles.css');
+    assert.match(css, /@media \(max-width: 1023px\)\s*\{\s*\.indicador-recarga\s*\{[^}]*top:\s*auto;[^}]*bottom:/);
+    assert.match(css, /@media \(max-width: 767px\)\s*\{\s*\.indicador-recarga\s*\{[^}]*var\(--bottomnav-height\)/);
+  });
+});

@@ -1814,7 +1814,7 @@ const Web = {
         <span class="web-meta-texto" id="web-meta-texto">${this._esc(this._metaHtml())}</span>
         ${soloAnimales ? '' : '<div id="web-deploy-estado" class="web-deploy-estado" aria-live="polite"></div>'}
       </div>
-      ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml()}</div>`}
+      ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml() || (this._cargando ? '<details class="web-salud web-salud--cargando" aria-hidden="true"><summary><span class="web-salud-titulo">Salud del contenido</span><span class="web-salud-count">Cargando…</span></summary></details>' : '')}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
         ${tabBtn('animal', 'Animales', Icons.paw, contadoresPendientes ? '…' : totalAnimales, contadoresPendientes ? ', sin cargar' : `, ${totalAnimales} ${totalAnimales === 1 ? 'publicación' : 'publicaciones'}`)}
         ${soloAnimales ? '' : [

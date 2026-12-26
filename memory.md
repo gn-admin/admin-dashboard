@@ -1,8 +1,20 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-25. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-26. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-26 — Barra superior y fluidez del gestor web (v1081)
+
+- **Cambio:** arreglos de la prueba general «ojos frescos» (45 pantallas en escritorio, tableta y móvil): la búsqueda de la barra superior se encoge en tableta (`.topbar-tools` y `.topbar-search` con `flex: 0 1 auto; min-width: 0`) y `#data-freshness` se oculta en tableta y móvil (≤1023 px) para no tapar la búsqueda; el aviso `#indicador-recarga` («Actualizando…») pasa abajo en tableta (≤1023 px) y sobre la navegación inferior en móvil (≤767 px); `#web-salud-host` muestra un bloque «Salud del contenido · Cargando…» de la misma altura mientras carga y elimina el CLS 0,446 de Publicaciones.
+- **Archivos:** `src/css/styles.css`, `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1080` → `gn-encuestas-v1081`), 10 tests de caché, `tests/web-cargando.test.js`, `tests/indicador-recarga.test.js`, `tests/mejoras-ui-ux-diciembre.test.js`, `docs/cambios/2026-12-26-fix-barra-superior-web-v1081.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`.
+- **Comprobado en local:** `node scripts/tests-de-cambios.mjs --estricto` (558/558) y `npm run lint` OK; prueba general con backend real (45 pantallas × escritorio/tableta/móvil): 60 OK · 0 fallos, sin solapes en la barra superior y CLS máximo 0,028 (antes 0,446); capturas revisadas en `test-results/ojos-frescos/`. Incluye el modal de «Hoy» v1080, que aún no estaba publicado.
+
+## 2026-12-25 — «Hoy» pasa a modal de sugerencias (v1080)
+
+- **Cambio:** se retira la pantalla `#hoy` y su enlace lateral. Las tareas de hoy se muestran en un modal `#hoy-modal` con acción directa. Se abre solo una vez al día por usuario al entrar al panel si hay tareas (clave `gn_hoy_visto_<uid>` en `localStorage`); con la pestaña abierta se comprueba cada 15 min y se abre al cambiar de día. Botón de bombilla en la barra superior (`#hoy-sug-btn`) con contador para abrirlo a mano. `#hoy` redirige a `#dashboard` y abre el modal. Al elegir una tarea o navegar se cierra; al marcar un recordatorio hecho se repinta.
+- **Archivos:** `src/index.html`, `src/js/dashboard.js`, `src/js/app.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1079` → `gn-encuestas-v1080`), 10 tests de caché, `tests/paginacion-hoy.test.js`, `docs/cambios/2026-12-25-hoy-modal-sugerencias-v1080.md`, `docs/ESTADO_GENERAL.md`, `docs/PLAN_MEJORAS_APP.md`, `memory.md`.
+- **Comprobado en local:** `node scripts/tests-de-cambios.mjs --estricto` y `npm run lint` OK. No probado en navegador.
 
 ## 2026-12-25 — «Hoy»: marcar hecho al instante y a prueba de refrescos (v1079)
 
