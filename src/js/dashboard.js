@@ -24002,6 +24002,7 @@ const Dashboard = {
     const saludo = nombre ? 'Hola ' + nombre + ':' : 'Hola:';
     const caduca = expira ? this._fmtFecha(expira) : '';
     const esCompromiso = String(fase || '').toLowerCase() === 'compromiso';
+    const compensacion = String((v && v.compensacion_gastos) || '').replace(/\s+/g, ' ').trim();
     return saludo + '\n\n' +
       (esCompromiso
         ? 'Ya has validado la inicialización del curso. Ahora toca la fase de compromiso de tu alta como voluntario/a en Grupo Nebak. Abre este enlace privado e introduce tu DNI/NIE para confirmar tu identidad:\n'
@@ -24010,6 +24011,7 @@ const Dashboard = {
       (esCompromiso
         ? 'Descarga el documento de compromiso, fírmalo y súbelo en la misma página.\n\n'
         : 'Descarga el documento de inicialización del curso, fírmalo y súbelo en la misma página.\n\n') +
+      (compensacion ? 'Compensación por gastos: ' + compensacion + '\n\n' : '') +
       (caduca ? 'El enlace caduca el ' + caduca + '.\n\n' : '') +
       'Si necesitas ayuda, responde a este mensaje.\n\nGracias por sumarte.';
   },
@@ -24418,7 +24420,7 @@ const Dashboard = {
         <div class="personas-form-section"><div class="personas-form-section-title">Voluntariado</div>
           <div class="form-row">${campoLista('vol-seccion', 'seccion_asignada', 'Sección asignada', 'Ej: Perros', ayudaLista)}${campoLista('vol-area', 'area_actividad', 'Área de actividad', 'Ej: Paseos', ayudaLista)}</div>
           ${campoLista('vol-disponibilidad', 'disponibilidad_horaria', 'Disponibilidad horaria', 'Ej: tardes de lunes a jueves', ayudaLista)}
-          <div class="form-group"><label for="vol-compensacion">Compensación por gastos (compromiso)</label><input type="text" id="vol-compensacion" maxlength="160" value="${this._esc(valor('compensacion_gastos'))}" placeholder="Ej.: hasta 50 € al mes, con justificantes"><p class="personas-form-hint">Apartado V.e del documento de compromiso. Se pide al validar el curso; la persona lo ve en el documento sin poder cambiarlo. Déjalo vacío si no se acuerda compensación económica por gastos.</p></div>
+          <div class="form-group"><label for="vol-compensacion">Compensación por gastos (compromiso)</label><input type="text" id="vol-compensacion" maxlength="160" value="${this._esc(valor('compensacion_gastos'))}" placeholder="Ej.: hasta 50 € al mes, con justificantes"><p class="personas-form-hint">Apartado V.e del documento de compromiso. Se pide al validar el curso; si lo rellenas antes, se muestra en la ficha y en el correo del enlace. La persona lo ve en el documento sin poder cambiarlo. Déjalo vacío si no se acuerda compensación económica por gastos.</p></div>
           <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3" placeholder="Tareas que hace en la asociación">${this._esc(valor('descripcion_actividades'))}</textarea><p class="personas-form-hint">Resume las tareas que hace. Este campo se puede editar siempre.</p></div>
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Notas internas</div>
@@ -24562,6 +24564,17 @@ const Dashboard = {
     if (isEdit) this.viewVoluntario(id);
     else this.renderVoluntarios(this._voluntariosEl());
     this.showSnackbar(isEdit ? 'Ficha actualizada' : 'Ficha creada', 'success');
+  },
+
+  // Texto de la compensación por gastos en «Alta y seguimiento». Antes de
+  // validar el curso puede estar sin definir; después, vacía significa que no
+  // se acordó compensación.
+  _voluntarioCompensacionGastosHtml(v) {
+    const texto = String((v && v.compensacion_gastos) || '').replace(/\s+/g, ' ').trim();
+    if (texto) return this._esc(texto);
+    return v && v.curso_validado_at
+      ? 'Sin compensación acordada'
+      : 'Sin definir · se pide al validar el curso';
   },
 
   _voluntarioDatoHtml(label, value, opts) {
@@ -24861,7 +24874,7 @@ const Dashboard = {
                 ${this._voluntarioDatoHtml('Fecha de alta', v.fecha_alta ? this._esc(this._fmtFecha(v.fecha_alta)) : '')}
                 ${this._voluntarioDatoHtml('Curso completado', v.curso_completado_en ? this._esc(this._fmtFecha(v.curso_completado_en)) : '')}
                 ${this._voluntarioDatoHtml('Compromiso validado', v.compromiso_validado_en ? this._esc(this._fmtFecha(v.compromiso_validado_en)) : '')}
-                ${v.compensacion_gastos ? this._voluntarioDatoHtml('Compensación por gastos', this._esc(v.compensacion_gastos), { wide: true }) : ''}
+                ${this._voluntarioDatoHtml('Compensación por gastos', this._voluntarioCompensacionGastosHtml(v), { wide: true })}
                 ${this._voluntarioDatoHtml('Enlace actual', this._esc(enlaceFase), { wide: true })}
                 ${ultimoEnvioTxt ? this._voluntarioDatoHtml('Último envío', this._esc(ultimoEnvioTxt), { wide: true }) : ''}
                 ${this._voluntarioDatoHtml('Versión de formación', this._esc(v.version_formacion || ''))}
@@ -26247,6 +26260,7 @@ const Dashboard = {
       <div class="form-row"><div class="form-group"><label for="${p}-nacimiento">Fecha de nacimiento</label><input type="date" id="${p}-nacimiento" value="${this._esc(this._fechaDia(d.fecha_nacimiento))}" autocomplete="bday"></div><div class="form-group"><label for="${p}-localidad">Localidad</label><input type="text" id="${p}-localidad" value="${v('localidad')}" placeholder="Ej: Irun" autocomplete="address-level2"></div></div>
       <div class="form-row"><div class="form-group"><label for="${p}-direccion">Dirección postal</label><input type="text" id="${p}-direccion" value="${v('direccion_postal')}" autocomplete="street-address"></div><div class="form-group"><label for="${p}-cp">Código postal</label><input type="text" id="${p}-cp" value="${v('codigo_postal')}" inputmode="numeric" autocomplete="postal-code"></div></div>
       <div class="form-row"><div class="form-group"><label for="${p}-seccion">Sección asignada</label><input type="text" id="${p}-seccion" value="${v('seccion_asignada')}" placeholder="Ej: Perros"></div><div class="form-group"><label for="${p}-area">Área de actividad</label><input type="text" id="${p}-area" value="${v('area_actividad')}" placeholder="Ej: Paseos"></div></div>
+      <div class="form-group"><label for="${p}-compensacion">Compensación por gastos (opcional)</label><input type="text" id="${p}-compensacion" maxlength="160" value="${v('compensacion_gastos')}" placeholder="Ej.: hasta 50 € al mes, con justificantes"><p class="personas-form-hint">Apartado V.e del documento de compromiso. Si la indicas ahora, se muestra en la ficha y en el correo y mensaje del enlace de curso; podrás cambiarla al validar el curso. Déjala vacía si no se acuerda.</p></div>
       <div class="form-group"><span class="form-label" id="${p}-eventos-label">Preinscribir en eventos (opcional)</span>
         ${this._voluntarioEventosChecklistHtml(p + '-eventos')}
         <p class="personas-form-hint">Marca los eventos en los que quieres preinscribir a la persona. Se guarda como preinscripción; no confirma asistencia. El cupo avisa, no bloquea.</p>
@@ -26282,7 +26296,8 @@ const Dashboard = {
       direccion_postal: leer('direccion'),
       codigo_postal: leer('cp'),
       seccion_asignada: leer('seccion'),
-      area_actividad: leer('area')
+      area_actividad: leer('area'),
+      compensacion_gastos: leer('compensacion')
     };
     const eventosSel = this._voluntarioEventosSeleccionados('vol-ap-eventos');
     const error = this._voluntarioDatosAprobacionError(data);
@@ -26510,6 +26525,7 @@ const Dashboard = {
       consentimiento_privacidad: this._voluntarioSolicitudCampo(r, 'Consentimiento de privacidad', 'consentimiento_privacidad'),
       seccion_asignada: leer('seccion'),
       area_actividad: leer('area'),
+      compensacion_gastos: leer('compensacion'),
       fecha_solicitud: r.fecha_creacion || ''
     };
     const eventosSel = this._voluntarioEventosSeleccionados('vol-apr-eventos');
