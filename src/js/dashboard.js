@@ -1184,6 +1184,7 @@ const Dashboard = {
         showSubirContratoForm: 'adopciones', guardarContratoPdf: 'adopciones', quitarContratoPdf: 'adopciones', descargarResumenAdopcion: 'adopciones',
         showSocioForm: 'socios', showSocioFormById: 'socios', saveSocio: 'socios', deleteSocio: 'socios', toggleSocio: 'socios', aprobarSocio: 'socios', rechazarSocio: 'socios', bajaSocio: 'socios', reactivarSocio: 'socios', deleteSocio: 'socios',
         showVoluntarioForm: 'voluntarios', showVoluntarioFormById: 'voluntarios', saveVoluntario: 'voluntarios', deleteVoluntario: 'voluntarios',
+        validarCursoVoluntario: 'voluntarios', confirmarValidarCursoVoluntario: 'voluntarios',
         showAprobarVoluntarioForm: 'voluntarios', saveAprobarVoluntario: 'voluntarios', aprobarVoluntarioDesdeRespuesta: 'voluntarios', saveAprobarVoluntarioDesdeRespuesta: 'voluntarios', descartarVoluntarioRespuesta: 'voluntarios',
         confirmarVoluntario: 'voluntarios', showRechazarVoluntarioForm: 'voluntarios', saveRechazoVoluntario: 'voluntarios',
         showBajaVoluntarioForm: 'voluntarios', saveBajaVoluntario: 'voluntarios', copiarTextoVoluntario: 'voluntarios',
@@ -24230,7 +24231,7 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
-    this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
+    if (typeof el.querySelector === 'function') this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
@@ -24334,7 +24335,7 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
-    this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
+    if (typeof el.querySelector === 'function') this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
@@ -24417,6 +24418,7 @@ const Dashboard = {
         <div class="personas-form-section"><div class="personas-form-section-title">Voluntariado</div>
           <div class="form-row">${campoLista('vol-seccion', 'seccion_asignada', 'Sección asignada', 'Ej: Perros', ayudaLista)}${campoLista('vol-area', 'area_actividad', 'Área de actividad', 'Ej: Paseos', ayudaLista)}</div>
           ${campoLista('vol-disponibilidad', 'disponibilidad_horaria', 'Disponibilidad horaria', 'Ej: tardes de lunes a jueves', ayudaLista)}
+          <div class="form-group"><label for="vol-compensacion">Compensación por gastos (compromiso)</label><input type="text" id="vol-compensacion" maxlength="160" value="${this._esc(valor('compensacion_gastos'))}" placeholder="Ej.: hasta 50 € al mes, con justificantes"><p class="personas-form-hint">Apartado V.e del documento de compromiso. Se pide al validar el curso; la persona lo ve en el documento sin poder cambiarlo. Déjalo vacío si no se acuerda compensación económica por gastos.</p></div>
           <div class="form-group"><label for="vol-actividades">Descripción de actividades</label><textarea id="vol-actividades" rows="3" placeholder="Tareas que hace en la asociación">${this._esc(valor('descripcion_actividades'))}</textarea><p class="personas-form-hint">Resume las tareas que hace. Este campo se puede editar siempre.</p></div>
         </div>
         <div class="personas-form-section"><div class="personas-form-section-title">Notas internas</div>
@@ -24516,6 +24518,7 @@ const Dashboard = {
       codigo_postal: (document.getElementById('vol-cp')?.value || '').trim(),
       disponibilidad_horaria: (document.getElementById('vol-disponibilidad')?.value || '').trim(),
       descripcion_actividades: (document.getElementById('vol-actividades')?.value || '').trim(),
+      compensacion_gastos: (document.getElementById('vol-compensacion')?.value || '').trim(),
       notas: (document.getElementById('vol-notas')?.value || '').trim()
     };
     if (!data.nombre || !data.email) { this.showSnackbar('Nombre y email son obligatorios', 'warning'); finGuardar(); return; }
@@ -24858,6 +24861,7 @@ const Dashboard = {
                 ${this._voluntarioDatoHtml('Fecha de alta', v.fecha_alta ? this._esc(this._fmtFecha(v.fecha_alta)) : '')}
                 ${this._voluntarioDatoHtml('Curso completado', v.curso_completado_en ? this._esc(this._fmtFecha(v.curso_completado_en)) : '')}
                 ${this._voluntarioDatoHtml('Compromiso validado', v.compromiso_validado_en ? this._esc(this._fmtFecha(v.compromiso_validado_en)) : '')}
+                ${v.compensacion_gastos ? this._voluntarioDatoHtml('Compensación por gastos', this._esc(v.compensacion_gastos), { wide: true }) : ''}
                 ${this._voluntarioDatoHtml('Enlace actual', this._esc(enlaceFase), { wide: true })}
                 ${ultimoEnvioTxt ? this._voluntarioDatoHtml('Último envío', this._esc(ultimoEnvioTxt), { wide: true }) : ''}
                 ${this._voluntarioDatoHtml('Versión de formación', this._esc(v.version_formacion || ''))}
@@ -25236,7 +25240,7 @@ const Dashboard = {
       </div>
       <div class="page-detail-container"></div>`;
     this.injectIcons();
-    this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
+    if (typeof el.querySelector === 'function') this._paginarLista('voluntarios', el.querySelector('.page-list-container'), { reiniciarMatch: true });
     const inputBusqueda = (typeof el.querySelector === 'function') ? el.querySelector('.search-box input') : null;
     if (inputBusqueda && String(inputBusqueda.value || '').trim()) this.filterVoluntarios(inputBusqueda);
   },
@@ -26749,23 +26753,45 @@ const Dashboard = {
     } else legacy();
   },
 
-  async validarCursoVoluntario(id) {
-    if (!(await this._confirm('¿Dar por válido el documento de curso? Se abrirá la fase de compromiso y se generará un enlace nuevo.', 'Validar curso', 'Validar curso'))) return;
-    let res;
-    try { res = await API.validarCursoVoluntario(id); }
-    catch (err) { this._snackErr(err, 'No se pudo validar el curso'); return; }
-    const d = (res && res.data) || {};
+  validarCursoVoluntario(id) {
     const v = this._byId(this.voluntarios, id);
-    if (v) Object.assign(v, {
+    if (!v) { this.showSnackbar('Ficha no encontrada. Recarga la lista.', 'warning'); return; }
+    this.showFormModal('Validar curso · abrir compromiso', `
+      <form data-submit="confirmarValidarCursoVoluntario" data-sarg0="${this._esc(id)}">
+        <div class="alert-item info" style="margin-bottom:14px">${Icons.info} <span>Se dará por válido el documento de curso, se abrirá la fase de compromiso y se generará un enlace nuevo.</span></div>
+        <div class="form-group">
+          <label for="vol-comp-validar">Compensación económica por gastos</label>
+          <input type="text" id="vol-comp-validar" maxlength="160" value="${this._esc(v.compensacion_gastos || '')}" placeholder="Ej.: hasta 50 € al mes, con justificantes">
+          <p class="form-hint">Se escribe en el apartado V.e del documento de compromiso. La persona lo verá en el documento y no podrá cambiarlo. Déjalo vacío si no se acuerda compensación. Podrás cambiarlo en «Editar ficha» mientras no lo haya enviado.</p>
+        </div>
+        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-primary">${Icons.checkCircle} Validar curso y abrir compromiso</button></div>
+      </form>`);
+  },
+
+  async confirmarValidarCursoVoluntario(e, id) {
+    e.preventDefault();
+    const v = this._byId(this.voluntarios, id);
+    if (!v) { this.showSnackbar('Ficha no encontrada. Recarga la lista.', 'warning'); return; }
+    const compensacion = (document.getElementById('vol-comp-validar')?.value || '').trim();
+    const finGuardar = this._guardando(e.target);
+    if (!finGuardar) return;
+    let res;
+    try { res = await API.validarCursoVoluntario(id, { compensacion_gastos: compensacion }); }
+    catch (err) { finGuardar(); this._snackErr(err, 'No se pudo validar el curso'); return; }
+    const d = (res && res.data) || {};
+    Object.assign(v, {
       estado: d.estado || 'PENDIENTE_COMPROMISO',
       curso_validado_at: d.curso_validado_at || new Date().toISOString(),
       fase_enlace: 'compromiso',
       token_alta: 'activo',
-      token_expira_en: d.token_expira_en || ''
+      token_expira_en: d.token_expira_en || '',
+      compensacion_gastos: d.compensacion_gastos !== undefined ? d.compensacion_gastos : compensacion
     });
     this._voluntarioAplicarUltimoEnvio(v, d);
     this._ultimoEnlaceVoluntario = { id, url: d.url || '', expira: d.token_expira_en || '', fase: 'compromiso' };
     const aviso = this._voluntarioResultadoEnvio(d, (v && v.email) || '', v);
+    finGuardar();
+    if (typeof this.closeFormModal === 'function') this.closeFormModal();
     this.viewVoluntario(id);
     this.showInfoModal('Curso validado · enlace de compromiso', this._enlaceVoluntarioHtml(v || {}, d.url || '', d.token_expira_en || '', 'compromiso', d));
     const tipoAviso = aviso.ok === false || aviso.tono === 'warning' ? 'warning' : 'success';

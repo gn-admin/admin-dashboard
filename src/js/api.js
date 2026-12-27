@@ -538,7 +538,7 @@ const API = {
   // Recupera el enlace actual y, si se pide, lo envía por email. No archiva
   // documentos ni cambia de fase; solo renueva el token si había caducado.
   async enlaceVoluntario(id, tipo, enviar) { return this._post('voluntarios-enlace', { id, tipo, enviar: !!enviar }); },
-  async validarCursoVoluntario(id) { return this._post('voluntarios-validar-curso', { id }); },
+  async validarCursoVoluntario(id, data) { return this._post('voluntarios-validar-curso', { id, ...(data || {}) }); },
   async validarCompromisoVoluntario(id) { return this._post('voluntarios-validar-compromiso', { id }); },
   async solicitarDocumentoVoluntario(id, tipo) { return this._post('voluntarios-solicitar-documento', { id, tipo }); },
   // Reabre el compromiso de una ficha ACTIVA: archiva el documento, desactiva
