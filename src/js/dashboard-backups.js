@@ -35,14 +35,23 @@
     return (n / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
   },
 
+  _backupCantidad(n, singular, plural) {
+    const v = Number(n) || 0;
+    return v.toLocaleString('es-ES') + ' ' + (v === 1 ? singular : plural);
+  },
+
+  _backupPestanaDistinta(o) {
+    return !!(o && o.pestana && String(o.pestana) !== String(o.nombre || o.clave || ''));
+  },
+
   _backupContenidoTexto(it) {
     const c = it && it.contenido;
     if (!c || typeof c !== 'object') return '';
     const partes = [];
     const n = (v) => Number(v) || 0;
-    if (n(c.hojas)) partes.push(n(c.hojas) + (n(c.hojas) === 1 ? ' hoja' : ' hojas'));
-    if (n(c.archivos)) partes.push(n(c.archivos) + (n(c.archivos) === 1 ? ' archivo' : ' archivos'));
-    if (n(c.carpetas)) partes.push(n(c.carpetas) + (n(c.carpetas) === 1 ? ' carpeta' : ' carpetas'));
+    if (n(c.hojas)) partes.push(this._backupCantidad(c.hojas, 'hoja', 'hojas'));
+    if (n(c.archivos)) partes.push(this._backupCantidad(c.archivos, 'archivo', 'archivos'));
+    if (n(c.carpetas)) partes.push(this._backupCantidad(c.carpetas, 'carpeta', 'carpetas'));
     return partes.join(' · ');
   },
 
@@ -95,14 +104,14 @@
       if (partes.length > 1) meta.push(partes.length + ' partes');
       else if (partes.length === 1 && partes[0] && partes[0].tamano) meta.push('1 archivo');
       const avisos = Number(it && it.errores_count) || 0;
-      const avisoTexto = String((it && it.aviso) || (avisos ? 'La copia se generó con ' + avisos + ' aviso(s).' : ''));
+      const avisoTexto = String((it && it.aviso) || (avisos ? 'La copia se generó con ' + this._backupCantidad(avisos, 'aviso', 'avisos') + '.' : ''));
       const alerta = avisoTexto
         ? `<div class="backups-badges"><span class="backups-alerta" title="${this._esc(avisoTexto)}">Con avisos${avisos ? ' (' + avisos + ')' : ''}</span></div>`
         : '';
       const metaHtml = meta.length ? `<span class="backups-meta">${this._esc(meta.join(' · '))}</span>` : '';
       const partesHtml = this._backupsPartesHtml(it, id);
       return `<tr>
-        <td data-label="Archivo"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${partesHtml}</div></td>
+        <td data-label="Archivo" class="backups-archivo-cell"><div class="backups-archivo"><b>${this._esc(nombre)}</b>${metaHtml}${alerta}${partesHtml}</div></td>
         <td data-label="Generado" class="nowrap">${this._esc(this._backupFechaTexto(it))}</td>
         <td data-label="Tamaño" class="nowrap">${this._esc(this._backupTamanoTexto(it && it.tamano))}</td>
         <td data-label="Acciones" class="table-actions backups-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="descargarBackup" data-arg0="${this._esc(id)}"${descargando || this._backupRestaurando ? ' disabled' : ''}${descargando ? ' aria-busy="true"' : ''}>${icoDescarga} ${this._esc(etiquetaDescarga)}</button><button type="button" class="btn btn-outline-green btn-sm" data-action="restaurarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}>${icoRestaurar} Restaurar</button><button type="button" class="btn btn-outline-danger btn-sm" data-action="eliminarBackup" data-arg0="${this._esc(id)}"${ocupado || !id ? ' disabled' : ''}${eliminando ? ' aria-busy="true"' : ''}>${icoBasura} ${eliminando ? 'Eliminando…' : 'Eliminar'}</button></td>
@@ -164,7 +173,7 @@
       } else {
         texto = 'Generando la copia de seguridad…';
       }
-      if (Number(p.errores)) texto += ' · ' + Number(p.errores) + ' aviso(s)';
+      if (Number(p.errores)) texto += ' · ' + this._backupCantidad(p.errores, 'aviso', 'avisos');
     } else if (this._backupDescargando && this._backupDescargaProgreso) {
       const d = this._backupDescargaProgreso;
       pct = Math.max(0, Math.min(100, Number(d.porcentaje) || 0));
@@ -580,29 +589,29 @@
       const motivo = errorHtml || avisoHtml || `<div class="backup-restaurar-aviso is-warn"><b>Esta copia no se puede restaurar desde el panel</b><p>Descárgala y restáurala manualmente siguiendo el runbook.</p></div>`;
       return `${resumen}${motivo}${checksHtml}<div class="form-actions"><button type="button" class="btn btn-primary" data-action="closeFormModal">Cerrar</button></div>`;
     }
-    const hojasHtml = `<h3>Hojas que se restaurarán (${hojas.length})</h3><ul class="backup-restaurar-lista">${hojas.map(h => `<li><b>${this._esc(h.nombre || h.clave)}</b>${h.pestana ? ` <span class="backup-restaurar-pestana">· pestaña «${this._esc(h.pestana)}»</span>` : ''}</li>`).join('')}</ul>`;
+    const hojasHtml = `<h3 class="backup-restaurar-h3">Hojas que se restaurarán (${hojas.length})</h3><ul class="backup-restaurar-lista">${hojas.map(h => `<li><b>${this._esc(h.nombre || h.clave)}</b>${this._backupPestanaDistinta(h) ? ` <span class="backup-restaurar-pestana">· pestaña «${this._esc(h.pestana)}»</span>` : ''}</li>`).join('')}</ul>`;
     const omitidasHtml = omitidas.length
-      ? `<details class="backup-restaurar-checks"><summary>Se conservarán sin cambios (${omitidas.length})</summary><ul>${omitidas.map(o => `<li><b>${this._esc(o.nombre || o.clave)}</b>${o.pestana ? ` · pestaña «${this._esc(o.pestana)}»` : ''}: ${this._esc(o.motivo || 'no incluida en la copia')}</li>`).join('')}</ul></details>`
+      ? `<details class="backup-restaurar-checks"><summary>Se conservarán sin cambios (${omitidas.length})</summary><ul>${omitidas.map(o => `<li><b>${this._esc(o.nombre || o.clave)}</b>${this._backupPestanaDistinta(o) ? ` · pestaña «${this._esc(o.pestana)}»` : ''}: ${this._esc(o.motivo || 'no incluida en la copia')}</li>`).join('')}</ul></details>`
       : '';
     const noRestaura = [];
     const nArchivos = Number(plan.archivos_no_restaurados) || 0;
     const nProps = Number(plan.propiedades_no_restauradas) || 0;
-    if (nArchivos) noRestaura.push(nArchivos + ' archivo(s) de Drive (fotos, documentos, etc.)');
-    if (nProps) noRestaura.push(nProps + ' propiedad(es) del proyecto (roles, versiones)');
+    if (nArchivos) noRestaura.push(this._backupCantidad(nArchivos, 'archivo de Drive (fotos, documentos, etc.)', 'archivos de Drive (fotos, documentos, etc.)'));
+    if (nProps) noRestaura.push(this._backupCantidad(nProps, 'propiedad del proyecto (roles, versiones)', 'propiedades del proyecto (roles, versiones)'));
     const noRestauraHtml = noRestaura.length
-      ? `<p class="form-hint">No se restauran ${this._esc(noRestaura.join(' ni '))}. La copia los guarda, pero su recuperación se hace a mano según el runbook.</p>`
+      ? `<p class="form-hint">Fuera de la restauración: ${this._esc(noRestaura.join(' y '))}. La copia los guarda, pero su recuperación se hace a mano según el runbook.</p>`
       : '';
-    return `${resumen}
+    return `<form data-submit="confirmarRestauracionBackup" data-sarg0="${this._esc(String((item && item.id) || d.backup && d.backup.id || ''))}" data-omitir-conflicto="1">
+      ${resumen}
       ${errorHtml}${avisoHtml}${hojasHtml}${omitidasHtml}${noRestauraHtml}
       <div class="backup-restaurar-aviso is-warn" role="note">
         <b>Se reemplazarán los datos actuales de esas pestañas.</b>
         <p>Los cambios hechos después de la fecha de la copia se perderán en esas pestañas. Antes de escribir se guardará una copia de cada libro afectado en la carpeta de copias (subcarpeta «antes de restaurar»).</p>
       </div>
       ${checksHtml}
-      <form data-submit="confirmarRestauracionBackup" data-sarg0="${this._esc(String((item && item.id) || d.backup && d.backup.id || ''))}" data-omitir-conflicto="1">
-        <label class="backup-restaurar-confirm" for="backup-restaurar-confirmo"><input type="checkbox" id="backup-restaurar-confirmo" required> <span>Entiendo que se reemplazarán los datos actuales de estas pestañas por los de la copia.</span></label>
-        <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger">Restaurar datos</button></div>
-      </form>`;
+      <label class="backup-restaurar-confirm" for="backup-restaurar-confirmo"><input type="checkbox" id="backup-restaurar-confirmo" required> <span>Confirmo que quiero restaurar esta copia.</span></label>
+      <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cancelar</button><button type="submit" class="btn btn-danger">Restaurar datos</button></div>
+    </form>`;
   },
 
   _backupRestaurarProgresoHtml(data) {
@@ -650,17 +659,17 @@
     const res = Array.isArray(d.resultados) ? d.resultados : [];
     const restauradas = res.filter(r => r && r.estado === 'restaurada');
     const restauradasHtml = restauradas.length
-      ? `<ul class="backup-restaurar-lista">${restauradas.map(r => `<li><b>${this._esc(r.nombre || r.clave)}</b> <span class="backup-restaurar-pestana">· pestaña «${this._esc(r.pestana || '')}» · ${Number(r.filas) || 0} filas</span></li>`).join('')}</ul>`
+      ? `<ul class="backup-restaurar-lista">${restauradas.map(r => `<li><b>${this._esc(r.nombre || r.clave)}</b> <span class="backup-restaurar-pestana">${this._backupPestanaDistinta(r) ? ` · pestaña «${this._esc(r.pestana)}»` : ''} · ${this._esc(this._backupCantidad(r.filas, 'fila', 'filas'))}</span></li>`).join('')}</ul>`
       : `<p>No se restauró ninguna hoja.</p>`;
     const omitidas = [];
-    (Array.isArray(d.omitidas) ? d.omitidas : []).forEach(o => omitidas.push(`${o.nombre || o.clave}${o.pestana ? ' (pestaña «' + o.pestana + '»)' : ''}: ${o.motivo || 'no incluida'}`));
+    (Array.isArray(d.omitidas) ? d.omitidas : []).forEach(o => omitidas.push(`${o.nombre || o.clave}${this._backupPestanaDistinta(o) ? ' (pestaña «' + o.pestana + '»)' : ''}: ${o.motivo || 'no incluida'}`));
     res.filter(r => r && r.estado === 'omitida').forEach(r => omitidas.push(String(r.mensaje || ((r.nombre || r.clave) + ': no incluida en la copia'))));
     const omitidasHtml = omitidas.length
       ? `<details class="backup-restaurar-checks"><summary>Se conservarán sin cambios (${omitidas.length})</summary><ul>${omitidas.map(o => `<li>${this._esc(o)}</li>`).join('')}</ul></details>`
       : '';
     const errores = Array.isArray(d.errores) ? d.errores : [];
     const erroresHtml = errores.length
-      ? `<h3>Incidencias (${errores.length})</h3><ul class="backup-restaurar-lista is-error">${errores.map(e => `<li>${this._esc((e && e.mensaje) || String(e))}</li>`).join('')}</ul>`
+      ? `<h3 class="backup-restaurar-h3">Incidencias (${errores.length})</h3><ul class="backup-restaurar-lista is-error">${errores.map(e => `<li>${this._esc((e && e.mensaje) || String(e))}</li>`).join('')}</ul>`
       : '';
     const avisos = Array.isArray(d.avisos) ? d.avisos : [];
     const avisosHtml = avisos.length
@@ -668,13 +677,13 @@
       : '';
     const copias = Array.isArray(d.copias_previas) ? d.copias_previas.length : 0;
     const copiasHtml = copias
-      ? `<p class="form-hint">Copias previas guardadas en la carpeta de copias, subcarpeta «antes de restaurar»: ${copias} libro(s).</p>`
+      ? `<p class="form-hint">Copias previas guardadas en la carpeta de copias, subcarpeta «antes de restaurar»: ${this._backupCantidad(copias, 'libro', 'libros')}.</p>`
       : '';
     return `<div class="backup-restaurar-resultado ${clase}" role="status">
-      <h3>${this._esc(titulo)}</h3>
+      <h3 class="backup-restaurar-titulo">${this._esc(titulo)}</h3>
       <p>Hojas restauradas: <b>${Number(p.hojas_restauradas) || restauradas.length}</b> de ${Number(p.hojas_total) || 0}.</p>
       ${omitidasHtml}${erroresHtml}${avisosHtml}${copiasHtml}
-      ${restauradas.length ? `<h3>Hojas restauradas</h3>${restauradasHtml}` : ''}
+      ${restauradas.length ? `<h3 class="backup-restaurar-h3">Hojas restauradas</h3>${restauradasHtml}` : ''}
       <p class="form-hint">Recarga el panel para ver los datos restaurados en todas las pantallas.</p>
       <div class="form-actions"><button type="button" class="btn btn-outline-green" data-action="closeFormModal">Cerrar</button><button type="button" class="btn btn-primary" data-action="recargarTrasRestaurarBackup">Recargar panel</button></div>
     </div>`;
@@ -690,15 +699,15 @@
     if (this._backupRestauracionEnCurso || this._backupRestaurando) { this.showSnackbar('Ya hay una restauración en curso', 'warning'); return; }
     if (this._backupGenerando || this._backupDescargando || this._backupEliminando) return;
     const item = (this._backups || []).find(x => String(x && x.id) === bid) || null;
-    this.showFormModal('Restaurar backup', `<div class="backups-progreso" role="status" aria-live="polite"><div class="backups-progreso-texto">Comprobando la copia de seguridad…</div></div>`);
+    this.showFormModal('Restaurar copia de seguridad', `<div class="backups-progreso" role="status" aria-live="polite"><div class="backups-progreso-texto">Comprobando la copia de seguridad…</div></div>`);
     try {
       const res = await API.probarRestauracionBackup(bid);
       if (!res || res.status === 'error') throw new Error((res && res.error) || 'No se pudo comprobar la copia');
       const data = (res && res.data) || {};
-      this.showFormModal('Restaurar backup', this._backupRestaurarModalHtml(item, data));
+      this.showFormModal('Restaurar copia de seguridad', this._backupRestaurarModalHtml(item, data));
     } catch (err) {
       const msg = (typeof this._errMsg === 'function' ? this._errMsg(err) : (err && err.message)) || 'No se pudo comprobar la copia';
-      this.showFormModal('Restaurar backup', `<div class="backup-restaurar-aviso is-error" role="alert"><b>No se pudo comprobar la copia</b><p>${this._esc(msg)}</p></div><div class="form-actions"><button type="button" class="btn btn-primary" data-action="closeFormModal">Cerrar</button></div>`);
+      this.showFormModal('Restaurar copia de seguridad', `<div class="backup-restaurar-aviso is-error" role="alert"><b>No se pudo comprobar la copia</b><p>${this._esc(msg)}</p></div><div class="form-actions"><button type="button" class="btn btn-primary" data-action="closeFormModal">Cerrar</button></div>`);
     }
   },
 

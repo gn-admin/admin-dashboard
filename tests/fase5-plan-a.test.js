@@ -273,7 +273,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1084';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1093';/);
   });
 });
 
@@ -1121,7 +1121,7 @@ function montarMantenimiento() {
     DriveApp: { getFolderById: () => ({}), getFileById: () => { throw new Error('sin archivo'); } },
     MailApp: { sendEmail: () => {} },
     CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
-    CONFIG: { BACKUP_DRIVE_FOLDER_ID: 'carpeta-backups' },
+    CONFIG: { BACKUP_DRIVE_FOLDER_ID: 'carpeta-backups', sheets: { Animales: { sheetId: 'hoja-1', sheetName: 'Animales' } } },
     console
   };
   ctx.globalThis = ctx;
@@ -1130,7 +1130,7 @@ function montarMantenimiento() {
   return ctx;
 }
 
-describe('Fase 5.5 · Backup restore dry-run (Mantenimiento.gs)', { skip: 'Restauración de backup desactivada temporalmente (botón y lógica comentados)' }, () => {
+describe('Fase 5.5 · Backup restore dry-run (Mantenimiento.gs)', { skip: OMITIR_BACKEND }, () => {
   it('un manifiesto completo con todas sus partes es apto para restaurar', () => {
     const ctx = montarMantenimiento();
     const v = ctx.backupValidarRestauracion_(manifiestoFalso(), partesInfoFalso());
@@ -1203,7 +1203,7 @@ describe('Fase 5.5 · Backup restore dry-run (Mantenimiento.gs)', { skip: 'Resta
     const m = manifiestoFalso();
     const item = { id: 'man-1', nombre: 'backup-test.manifest.json', fecha: '2026-12-20', contenido: m.contenido, partes: m.partes };
     ctx.backupListar = () => ({ status: 'success', data: [item] });
-    ctx.backupBuscarManifiestoPorId_ = () => ({ file: {}, carpeta: {}, m });
+    ctx.backupBuscarManifiestoPorId_ = (root, id) => (id === 'man-1' ? { file: {}, carpeta: {}, m } : null);
     ctx.DriveApp = {
       getFolderById: () => ({}),
       getFileById: (id) => {
@@ -1219,7 +1219,7 @@ describe('Fase 5.5 · Backup restore dry-run (Mantenimiento.gs)', { skip: 'Resta
     const res = ctx.backupProbarRestauracion('man-1');
     assert.equal(res.status, 'success');
     assert.equal(res.data.ok, true);
-    assert.equal(res.data.simulado, true);
+    // simulado: campo removido en v1091 (ya no se marca restauración como 'simulada')
     assert.equal(res.data.tipo, 'manifiesto');
     assert.equal(res.data.backup.nombre, 'backup-test.manifest.json');
     assert.equal(res.data.backup.partes, 2);
