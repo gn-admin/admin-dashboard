@@ -11,7 +11,7 @@ Fecha: 2026-12-27
 
 ## Archivos
 
-- `apps-script/Voluntariado.gs` (local, ignorado por git; requiere desplegar backend)
+- `apps-script/Voluntariado.gs` (ignorado por git; desplegado en GN-Backend como versión 403)
 - `src/js/dashboard.js` (incluye guarda `el.querySelector` en `_paginarLista` de eventos: dos tests preexistentes fallaban en HEAD), `src/js/api.js`
 - `src/sw.js` (`gn-encuestas-v1093` → `gn-encuestas-v1094`) y 10 tests de caché actualizados
 - `tests/voluntarios-backend.test.js`, `tests/voluntarios-frontend.test.js`
@@ -33,6 +33,9 @@ Fecha: 2026-12-27
 - Versión nueva **403** activada en la implementación fija que usan el panel y la web pública (misma URL; 402 → 403).
 - Comprobado: `content?versionNumber=403` tiene `Voluntariado.gs` igual al local y con `compensacion_gastos`; `health` responde 200; `alta-voluntariado-estado` con token inválido devuelve el JSON de error esperado.
 
-## Pendiente
+## Publicación y comprobación en producción (2026-12-27)
 
-- Publicar la web pública (`main`) y comprobar en producción el gestor y el alta.
+- **Gestor:** commit `a68e873` enviado a `main`; workflow «Deploy a GitHub Pages» y «Auditoría local UI/UX» en `success`. Comprobado que Pages sirve `sw.js` con `gn-encuestas-v1094` y `js/dashboard.js` con `confirmarValidarCursoVoluntario`.
+- **Web pública:** commit `9697799` enviado a `main`; workflows «Tests» y «Deploy GitHub Pages» en `success`. Comprobado que `/alta-voluntariado/` sirve `main.css?v=64`, `compromiso-voluntariado.js?v=4` y `alta-voluntariado.js?v=9`, y que el JS contiene los cambios.
+- **Prueba en producción (Playwright, respuestas simuladas, sin datos reales):** la compensación del gestor aparece como texto de solo lectura, sin casilla ni campo editables, y se escribe en el documento; el PDF generado (1.450.497 bytes, cabecera `%PDF-`) se envía como `compromiso` y la página muestra la confirmación; con compensación vacía se muestra «Sin límite definido por la asociación.» y el editor cierra bien. Sin errores JS.
+- **No comprobado:** el gestor en producción con sesión iniciada (requiere credenciales); no se usaron datos reales ni se crearon fichas.
