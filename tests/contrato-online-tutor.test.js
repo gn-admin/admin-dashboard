@@ -190,7 +190,9 @@ describe('Contrato online · modal con adopción inventada', () => {
     try {
       const { context, page, errores, peticiones } = await abrirModal(browser);
       await page.evaluate(() => {
-        window.__dashboard.contratos = [{ id: 'ctr_pendiente', adopcion_id: 'adp_inventada', firma_estado: 'pendiente', estado: 'pendiente_firma' }];
+        // Un pendiente guardado con id 'preview' por una versión anterior no
+        // debe reutilizarse con ese id.
+        window.__dashboard.contratos = [{ id: 'preview', adopcion_id: 'adp_inventada', firma_estado: 'pendiente', estado: 'pendiente_firma' }];
       });
       await page.click('#contrato-modal button[type="submit"]');
       await page.waitForFunction(() => window.__apiCalls.some(c => c.metodo === 'iniciarFirmaContrato'));
@@ -199,10 +201,11 @@ describe('Contrato online · modal con adopción inventada', () => {
         servidor: window.__servidorContratos,
         snack: window.__snack
       }));
-      assert.equal(r.calls.find(c => c.metodo === 'createContrato').contrato.id, 'ctr_pendiente', 'Se reenvía el pendiente con createContrato');
+      const creado = r.calls.find(c => c.metodo === 'createContrato').contrato;
+      assert.match(creado.id, /^ctr_/, 'Se reenvía el pendiente con un id nuevo válido');
       assert.equal(r.servidor.length, 1);
-      assert.equal(r.servidor[0].id, 'ctr_pendiente');
-      assert.equal(r.calls.find(c => c.metodo === 'iniciarFirmaContrato').args.contrato_id, 'ctr_pendiente');
+      assert.equal(r.servidor[0].id, creado.id);
+      assert.equal(r.calls.find(c => c.metodo === 'iniciarFirmaContrato').args.contrato_id, creado.id);
       assert.match(r.snack.msg, /Enlace de firma enviado/);
       assert.deepEqual(errores, []);
       assert.deepEqual(peticiones, []);

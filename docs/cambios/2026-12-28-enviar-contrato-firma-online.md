@@ -6,4 +6,4 @@
 - **Tests preparados:** `tests/contrato-online-tutor.test.js`: guardado fallido con motivo real y sin llamar a la firma, contrato ausente en el servidor, pendiente local reenviado con su id real. Tests de caché actualizados a `v1100`.
 - **Comprobado:** `node --check`, `tests/contrato-online-tutor.test.js`, `tests/contrato-opciones-ui.test.js`, `tests/sw-cache-bump.test.js` y tests de versión de caché.
 - **No comprobado:** envío real de correo contra producción.
-- **Caché:** `gn-encuestas-v1099` → `gn-encuestas-v1100`.
+- **Caché:** `gn-encuestas-v1099` → `gn-encuestas-v1101`.

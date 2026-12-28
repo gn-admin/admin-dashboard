@@ -22383,8 +22383,10 @@ const Dashboard = {
       if (pendiente) {
         // `_contratoPreviewData` trae id 'preview': no debe pisar el id real
         // del contrato pendiente (si no, la firma se pide para 'preview').
-        const idPendiente = String(pendiente.id || '').trim()
-          || ('ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+        const idActual = String(pendiente.id || '').trim();
+        // Un id 'preview' guardado por versiones anteriores tampoco sirve.
+        const idPendiente = (idActual && idActual !== 'preview') ? idActual
+          : ('ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
         Object.assign(pendiente, d, common);
         pendiente.id = idPendiente;
         pendiente.adopcion_id = adopcionId;
