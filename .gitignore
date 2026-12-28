@@ -219,3 +219,4 @@ scripts/*
 !tests/web-preview-cambios.test.js
 !tests/web-salud-sistema.test.js
 !scripts/e2e-web-subidas.mjs
+!scripts/e2e-contrato-produccion.mjs

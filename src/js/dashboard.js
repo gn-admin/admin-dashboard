@@ -21771,6 +21771,16 @@ const Dashboard = {
       && String(c.estado || '') !== 'pendiente_firma');
   },
 
+  _esContratoPendienteFirma(c) {
+    return !!(c && (String(c.firma_estado || '') === 'pendiente'
+      || String(c.estado || '') === 'pendiente_firma'));
+  },
+
+  _contratoPendienteFirma(adopcionId) {
+    return this._contratosAdopcion().find(c => String(c.adopcion_id || '') === String(adopcionId || '')
+      && this._esContratoPendienteFirma(c)) || null;
+  },
+
   // Datos del contrato guardados sin firmar. Viven en la fila de la adopción
   // para no crear un contrato falso ni mover la fase.
   _contratoBorradorGuardado(p) {
@@ -21846,6 +21856,7 @@ const Dashboard = {
       pdf_url: o.pdf_url || '',
       pdf_file_id: o.pdf_file_id || '',
       estado: 'firmado',
+      firma_estado: 'firmado',
       creado: new Date().toISOString()
     };
   },
@@ -21976,6 +21987,13 @@ const Dashboard = {
       if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
       const fila = this._filaContratoPdf(p, { fecha, pdf_url: datos.webViewLink || '', pdf_file_id: datos.fileId });
       if (!this.contratos) this.contratos = [];
+      // Reutiliza la fila del contrato pendiente de firma online (mismo id)
+      // para no dejar un contrato pendiente y otro firmado en el mismo caso.
+      const pendienteLocal = this._contratoPendienteFirma(adopcionId);
+      if (pendienteLocal && String(pendienteLocal.id || '').trim()) {
+        fila.id = pendienteLocal.id;
+        if (pendienteLocal.creado) fila.creado = pendienteLocal.creado;
+      }
       this.contratos.push(fila);
       this.saveLocal();
       if (typeof this._cacheSet === 'function') this._cacheSet('contratos', this.contratos);
@@ -22014,6 +22032,13 @@ const Dashboard = {
         fallo.mostrarDirecto = true;
         throw fallo;
       }
+      // La hoja puede haber reutilizado otro pendiente con distinto id: quita
+      // de local cualquier pendiente o fila repetida de esta adopción. Solo se
+      // hace tras confirmar la fila en el servidor para no romper el rollback.
+      this.contratos = this.contratos.filter(x => x === fila || !(
+        String((x && x.adopcion_id) || '') === String(adopcionId || '')
+        && (this._esContratoPendienteFirma(x) || String((x && x.id) || '') === String(fila.id || ''))
+      ));
       this.saveLocal();
       if (typeof this._cacheSet === 'function') this._cacheSet('contratos', this.contratos);
       if (typeof this._limpiarOpsContrato_ === 'function') this._limpiarOpsContrato_(fila.id, adopcionId);
@@ -22456,6 +22481,8 @@ const Dashboard = {
     if (!String(d.f1_email || '').trim()) { this.showSnackbar('Indica el email del adoptante', 'warning'); return; }
     const finGuardar = this._guardando();
     if (!finGuardar) return;
+    const busyKey = 'enviar-firma-online:' + adopcionId;
+    if (!this._busyStart(busyKey)) { finGuardar(); return; }
     try {
       const entidad = this._contratoEntidadDatos();
       const common = {
@@ -22529,6 +22556,8 @@ const Dashboard = {
         const sd = saved && saved.data;
         if (sd && sd.version !== undefined && sd.version !== null && sd.version !== '') filaPendiente.version = sd.version;
         if (idValido(sd)) filaPendiente.id = sd.id;
+        this.contratos = this.contratos.filter(x => x === filaPendiente
+          || !(esPendienteFirma(x) && String(x.id || '') !== String(filaPendiente.id || '')));
         this.saveLocal();
         contratoId = filaPendiente.id;
         // Ya hay un guardado nuevo: sobra cualquier operación vieja en cola
@@ -22551,6 +22580,8 @@ const Dashboard = {
           const sd = saved && saved.data;
           if (sd && sd.version !== undefined && sd.version !== null && sd.version !== '') c.version = sd.version;
           if (idValido(sd)) c.id = sd.id;
+          this.contratos = this.contratos.filter(x => x === c
+            || !(esPendienteFirma(x) && String(x.id || '') !== String(c.id || '')));
           this.saveLocal();
           this._limpiarOpsContrato_(c.id, adopcionId);
         } catch (errSave) {
@@ -22576,6 +22607,7 @@ const Dashboard = {
     } catch (err) {
       this._snackErr(err, 'No se pudo enviar el contrato para firma: ' + this._errMsg(err));
     } finally {
+      this._busyEnd(busyKey);
       finGuardar();
     }
   },
@@ -23051,12 +23083,20 @@ const Dashboard = {
       };
       contrato.pdf_url = datos.webViewLink || '';
       contrato.pdf_file_id = datos.fileId;
-      // Guardado directo sin versión: una copia vieja del navegador no debe
-      // hacer fallar el guardado por conflicto. Se comprueba la fila en la
-      // hoja antes de dar éxito.
-      const envio = Object.assign({}, contrato);
+      // Al subir el PDF firmado el contrato pasa a firmado y se limpia el
+      // enlace/OTP pendiente. Guardado directo sin versión: una copia vieja
+      // del navegador no debe hacer fallar el guardado por conflicto.
+      const envio = Object.assign({}, contrato, {
+        pdf_url: datos.webViewLink || '',
+        pdf_file_id: datos.fileId,
+        estado: 'firmado',
+        firma_estado: 'firmado'
+      });
       delete envio.version;
       delete envio._row;
+      delete envio.firma_token;
+      delete envio.firma_expira;
+      delete envio.firma_otp_hash;
       let guardado = null;
       try {
         guardado = await API.updateContrato(contrato.id, envio);
@@ -23083,6 +23123,11 @@ const Dashboard = {
         fallo.mostrarDirecto = true;
         throw fallo;
       }
+      contrato.estado = 'firmado';
+      contrato.firma_estado = 'firmado';
+      delete contrato.firma_token;
+      delete contrato.firma_expira;
+      delete contrato.firma_otp_hash;
       if (typeof this.saveLocal === 'function') this.saveLocal();
       if (typeof this._cacheSet === 'function') this._cacheSet('contratos', this.contratos);
       this.showSnackbar('PDF firmado guardado en el contrato', 'success');

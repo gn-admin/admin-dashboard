@@ -563,6 +563,98 @@ describe('guardado del PDF firmado sin ocultar errores', () => {
   });
 });
 
+describe('sin contratos duplicados por adopción', () => {
+  it('Subir PDF ya firmado reutiliza el contrato pendiente de firma online', async () => {
+    const pendiente = { id: 'ctr_pend', adopcion_id: 'adp_1', estado: 'pendiente_firma', firma_estado: 'pendiente', firma_token: 'tok', version: 4 };
+    const servidor = [{ ...pendiente, animal: 'Luna' }];
+    let enviado = null;
+    const api = {
+      createContrato: async (c) => {
+        enviado = JSON.parse(JSON.stringify(c));
+        servidor[0] = Object.assign({}, servidor[0], c, {
+          id: 'ctr_pend', estado: 'firmado', firma_estado: 'firmado', firma_token: '', version: 5
+        });
+        return { status: 'success', data: { id: 'ctr_pend', version: 5 } };
+      },
+      getContratos: async () => ({ status: 'success', data: JSON.parse(JSON.stringify(servidor)) }),
+      updateAdopcion: async () => ({ status: 'success', data: {} })
+    };
+    await conEntornoGuardadoPdf(api, async () => {
+      Dashboard.contratos = [{ ...pendiente }];
+      await Dashboard.guardarContratoPdf({ preventDefault() {}, target: {} }, 'adp_1');
+      assert.equal(enviado.id, 'ctr_pend', 'Se pide guardar sobre la fila pendiente, no crear otra');
+      assert.equal(enviado.estado, 'firmado');
+      assert.equal(enviado.firma_estado, 'firmado');
+      assert.equal('firma_token' in enviado, false, 'No se reenvía el token pendiente');
+      assert.equal(Dashboard.contratos.length, 1, 'No quedan pendiente y firmado a la vez en local');
+      assert.equal(Dashboard.contratos[0].id, 'ctr_pend');
+      assert.equal(Dashboard.contratos[0].estado, 'firmado');
+      assert.equal(Dashboard.contratos[0].version, 5);
+      assert.equal(Dashboard._ultimoSnack.tipo, 'success');
+    });
+  });
+
+  it('Subir PDF ya firmado usa el id que devuelve el servidor si reutilizó otro pendiente', async () => {
+    const api = {
+      createContrato: async () => ({ status: 'success', data: { id: 'ctr_servidor', version: 2 } }),
+      getContratos: async () => ({ status: 'success', data: [{ id: 'ctr_servidor', adopcion_id: 'adp_1', pdf_file_id: 'FILE_NUEVO', estado: 'firmado', version: 2 }] }),
+      updateAdopcion: async () => ({ status: 'success', data: {} })
+    };
+    await conEntornoGuardadoPdf(api, async () => {
+      Dashboard.contratos = [{ id: 'ctr_local', adopcion_id: 'adp_1', estado: 'pendiente_firma', firma_estado: 'pendiente' }];
+      await Dashboard.guardarContratoPdf({ preventDefault() {}, target: {} }, 'adp_1');
+      assert.equal(Dashboard.contratos.length, 1);
+      assert.equal(Dashboard.contratos[0].id, 'ctr_servidor');
+      assert.equal(Dashboard.contratos[0].pdf_file_id, 'FILE_NUEVO');
+    });
+  });
+
+  it('si falla la comprobación en el servidor no se pierde el pendiente local', async () => {
+    const pendiente = { id: 'ctr_pend', adopcion_id: 'adp_1', estado: 'pendiente_firma', firma_estado: 'pendiente', firma_token: 'tok', version: 4 };
+    const api = {
+      createContrato: async () => ({ status: 'success', data: { id: 'ctr_pend', version: 5 } }),
+      getContratos: async () => { throw new Error('red caída'); },
+      updateAdopcion: async () => ({ status: 'success', data: {} })
+    };
+    await conEntornoGuardadoPdf(api, async () => {
+      Dashboard.contratos = [{ ...pendiente }];
+      await Dashboard.guardarContratoPdf({ preventDefault() {}, target: {} }, 'adp_1');
+      assert.equal(Dashboard.contratos.length, 1);
+      assert.equal(Dashboard.contratos[0].id, 'ctr_pend');
+      assert.equal(Dashboard.contratos[0].estado, 'pendiente_firma', 'El pendiente original sigue en local');
+      assert.equal(Dashboard.contratos[0].firma_token, 'tok');
+      assert.equal(Dashboard._ultimoSnack.tipo, 'error');
+      assert.match(Dashboard._ultimoSnack.msg, /red caída/);
+      assert.equal(Dashboard._llamadas.includes('viewAdopcion'), false);
+    });
+  });
+
+  it('Adjuntar PDF a un contrato pendiente lo pasa a firmado y limpia el enlace OTP', async () => {
+    const base = {
+      id: 'ctr_pend', adopcion_id: 'adp_1', animal: 'Luna', f1_nombre: 'Ana Pérez', fecha: '2026-12-02',
+      pdf_url: '', pdf_file_id: '', version: 3, estado: 'pendiente_firma', firma_estado: 'pendiente',
+      firma_token: 'tok_pend', firma_expira: '2099-01-01T00:00:00.000Z', firma_otp_hash: 'hash'
+    };
+    const { api, calls, servidor } = apiGuardadoPdf({ servidor: [{ ...base }] });
+    await conEntornoGuardadoPdf(api, async () => {
+      Dashboard.contratos = [{ ...base }];
+      const input = { files: [{ name: 'firmado.pdf', type: 'application/pdf', size: 100 }], value: '' };
+      await Dashboard.subirPdfFirmado(input, 'ctr_pend');
+      const envio = calls.find(c => c.m === 'updateContrato').data;
+      assert.equal(envio.estado, 'firmado');
+      assert.equal(envio.firma_estado, 'firmado');
+      assert.equal('firma_token' in envio, false);
+      assert.equal('firma_expira' in envio, false);
+      assert.equal('firma_otp_hash' in envio, false);
+      assert.equal(servidor[0].estado, 'firmado');
+      assert.equal(Dashboard.contratos[0].estado, 'firmado');
+      assert.equal(Dashboard.contratos[0].firma_estado, 'firmado');
+      assert.equal('firma_token' in Dashboard.contratos[0], false);
+      assert.equal(Dashboard._ultimoSnack.tipo, 'success');
+    });
+  });
+});
+
 describe('contrato del frontend', () => {
   it('la subida manual usa el nombre animal - persona - fecha', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'dashboard.js'), 'utf8');

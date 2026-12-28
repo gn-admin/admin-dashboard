@@ -494,6 +494,10 @@
     "scripts/e2e-web-subidas.mjs": {
       "tests": [],
       "manual": "E2E con navegador y backend real: necesita panel servido o PROD_URL y credenciales."
+    },
+    "scripts/e2e-contrato-produccion.mjs": {
+      "tests": [],
+      "manual": "E2E con navegador y backend real: necesita GN_E2E_PRODUCCION=1, modo pruebas de correo activo, backend nuevo desplegado y credenciales de admin de pruebas."
     }
   },
   "porPrefijo": {

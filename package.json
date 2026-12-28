@@ -24,7 +24,8 @@
     "diagnostico:apadrinamientos": "node scripts/diagnostico-apadrinamientos.mjs",
     "migrar:apadrinamientos": "node scripts/migrar-apadrinamientos.mjs",
     "lint": "node scripts/lint.mjs",
-    "test:e2e:subidas": "node --env-file-if-exists=.env scripts/e2e-web-subidas.mjs"
+    "test:e2e:subidas": "node --env-file-if-exists=.env scripts/e2e-web-subidas.mjs",
+    "test:e2e:contrato": "node --env-file-if-exists=.env scripts/e2e-contrato-produccion.mjs"
   },
   "keywords": [
     "encuestas",
