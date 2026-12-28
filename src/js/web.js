@@ -366,7 +366,10 @@ const Web = {
   /** Galería como texto editable: `url|alt|pie` por línea (retrocompatible). */
   mediaTextoGaleria(lista) {
     return (lista || [])
-      .map(g => [g && g.src, g && g.alt, g && g.caption, g && g.origen].map(x => String(x || '').trim()))
+      .map(g => {
+        const origen = String((g && g.origen) || '').trim();
+        return [g && g.src, g && g.alt, g && g.caption, origen ? '@' + origen : ''].map(x => String(x || '').trim());
+      })
       .filter(p => p[0])
       .map(p => {
         while (p.length > 1 && !p[p.length - 1]) p.pop();
@@ -392,8 +395,14 @@ const Web = {
         const partes = linea.split('|').map(x => String(x || '').trim());
         const src = partes[0] || '';
         const alt = partes[1] || '';
-        const caption = partes[2] || '';
-        const origen = partes[3] || '';
+        let resto = partes.slice(2);
+        let origen = '';
+        // El origen va al final con prefijo @ para no comerse los «|» del pie.
+        if (resto.length && resto[resto.length - 1].charAt(0) === '@') {
+          origen = resto[resto.length - 1].slice(1).trim();
+          resto = resto.slice(0, -1);
+        }
+        const caption = resto.join(' | ').trim();
         const item = { src, alt: alt || (altBase ? altBase + ' ' : 'Imagen ') + (i + 1), caption, order: i };
         if (origen) item.origen = origen;
         return item;
@@ -3816,7 +3825,193 @@ const Web = {
     </details>`;
   },
 
+  /** Guarda una copia de la publicación abierta para comparar antes de publicar. */
+  _guardarSnapshotPublicacionWeb(accion, id, d) {
+    let copia = {};
+    try { copia = JSON.parse(JSON.stringify(d || {})); } catch (e) { copia = {}; }
+    this._webSnapshot = { accion: String(accion || ''), id: String(id || ''), datos: copia };
+  },
+
+  /** Descriptores de campos comparables entre dos versiones de una publicación. */
+  _camposDiffPublicacionWeb() {
+    const t = v => String(v == null ? '' : v).trim();
+    const siNo = v => {
+      if (v === true || v === 'true' || v === 'si' || v === 'Sí') return 'Sí';
+      if (v === false || v === 'false' || v === 'no' || v === 'No') return 'No';
+      return '';
+    };
+    const lista = v => (Array.isArray(v) ? v.map(t).filter(Boolean).join(', ') : t(v));
+    const ruta = (obj, r) => String(r).split('.').reduce((o, k) => (o && typeof o === 'object') ? o[k] : undefined, obj);
+    const txt = r => p => t(ruta(p || {}, r));
+    const arr = r => p => {
+      const v = ruta(p || {}, r);
+      return (Array.isArray(v) ? v : []).map(x => (typeof x === 'string') ? t(x) : t(x && (x.src || x.url))).filter(Boolean);
+    };
+    const bool = r => p => siNo(ruta(p || {}, r));
+    const num = r => p => {
+      const v = ruta(p || {}, r);
+      return (v === undefined || v === null || v === '') ? '' : String(v);
+    };
+    return [
+      { grupo: 'Estado', clave: 'estado_publicacion', etiqueta: 'Visibilidad', tipo: 'estado', get: txt('estado_publicacion') },
+      { grupo: 'Texto', clave: 'titulo', etiqueta: 'Título', get: txt('titulo') },
+      { grupo: 'Texto', clave: 'slug', etiqueta: 'URL', get: txt('slug') },
+      { grupo: 'Texto', clave: 'extracto', etiqueta: 'Descripción corta', get: txt('extracto') },
+      { grupo: 'Texto', clave: 'contenido_html', etiqueta: 'Descripción larga', get: txt('contenido_html') },
+      { grupo: 'Texto', clave: 'categoria', etiqueta: 'Categoría', get: txt('categoria') },
+      { grupo: 'Texto', clave: 'tags', etiqueta: 'Etiquetas', get: p => lista((p || {}).tags) },
+      { grupo: 'Visibilidad', clave: 'indexable', etiqueta: 'Indexable en Google', get: bool('indexable') },
+      { grupo: 'Visibilidad', clave: 'listed', etiqueta: 'Visible en el listado', get: bool('listed') },
+      { grupo: 'Visibilidad', clave: 'featured', etiqueta: 'Destacada', get: bool('featured') },
+      { grupo: 'Visibilidad', clave: 'orden', etiqueta: 'Orden', get: num('orden') },
+      { grupo: 'SEO', clave: 'seo_title', etiqueta: 'Título SEO', get: p => t(ruta(p || {}, 'seo.metaTitle') || ruta(p || {}, 'seo.meta_title')) },
+      { grupo: 'SEO', clave: 'seo_desc', etiqueta: 'Descripción SEO', get: p => t(ruta(p || {}, 'seo.metaDescription') || ruta(p || {}, 'seo.meta_description')) },
+      { grupo: 'Media', clave: 'portada', etiqueta: 'Portada', tipo: 'imagen', get: p => t(ruta(p || {}, 'media.coverImage.src') || ruta(p || {}, 'media.portada')) },
+      { grupo: 'Media', clave: 'galeria', etiqueta: 'Galería', tipo: 'galeria', get: arr('media.gallery') },
+      { grupo: 'Media', clave: 'videos', etiqueta: 'Vídeos', tipo: 'galeria', get: arr('media.videos') },
+      { grupo: 'Botón', clave: 'cta_label', etiqueta: 'Texto del botón', get: txt('cta.label') },
+      { grupo: 'Botón', clave: 'cta_url', etiqueta: 'URL del botón', get: txt('cta.url') },
+      { grupo: 'Ficha del animal', clave: 'size', etiqueta: 'Tamaño', get: txt('animal.size') },
+      { grupo: 'Ficha del animal', clave: 'color', etiqueta: 'Color', get: txt('animal.color') },
+      { grupo: 'Ficha del animal', clave: 'temperament', etiqueta: 'Temperamento', get: p => lista(ruta(p || {}, 'animal.temperament')) },
+      { grupo: 'Ficha del animal', clave: 'compat_dogs', etiqueta: 'Compatibilidad con perros', get: txt('animal.compatibility.dogs') },
+      { grupo: 'Ficha del animal', clave: 'compat_cats', etiqueta: 'Compatibilidad con gatos', get: txt('animal.compatibility.cats') },
+      { grupo: 'Ficha del animal', clave: 'compat_kids', etiqueta: 'Compatibilidad con niños', get: txt('animal.compatibility.kids') },
+      { grupo: 'Ficha del animal', clave: 'adop_mode', etiqueta: 'Modalidad de adopción', get: txt('animal.adoption.mode') },
+      { grupo: 'Ficha del animal', clave: 'adop_fee', etiqueta: 'Tasa de adopción', get: num('animal.adoption.feeEur') },
+      { grupo: 'Ficha del animal', clave: 'adop_req', etiqueta: 'Requisitos de adopción', get: txt('animal.adoption.requirements') },
+      { grupo: 'Ficha del animal', clave: 'sponsor_eur', etiqueta: 'Cuota de apadrinamiento', get: num('animal.sponsor.monthlyEur') },
+      { grupo: 'Ficha del animal', clave: 'sponsor_notas', etiqueta: 'Notas de apadrinamiento', get: txt('animal.sponsor.notes') },
+      { grupo: 'Ficha del animal', clave: 'foster_temp', etiqueta: 'Acogida temporal', get: bool('animal.foster.temporary') },
+      { grupo: 'Ficha del animal', clave: 'foster_dur', etiqueta: 'Duración de la acogida', get: txt('animal.foster.durationLabel') },
+      { grupo: 'Ficha del animal', clave: 'loc_city', etiqueta: 'Ciudad', get: txt('animal.location.city') },
+      { grupo: 'Ficha del animal', clave: 'loc_prov', etiqueta: 'Provincia', get: txt('animal.location.province') },
+      { grupo: 'Ficha del animal', clave: 'contact_email', etiqueta: 'Email de contacto', get: txt('animal.contact.email') },
+      { grupo: 'Ficha del animal', clave: 'contact_phone', etiqueta: 'Teléfono de contacto', get: txt('animal.contact.phone') },
+      { grupo: 'Ficha del animal', clave: 'health_vaccinated', etiqueta: 'Vacunado', get: bool('animal.health.vaccinated') },
+      { grupo: 'Ficha del animal', clave: 'health_dewormed', etiqueta: 'Desparasitado', get: bool('animal.health.dewormed') },
+      { grupo: 'Ficha del animal', clave: 'health_neutered', etiqueta: 'Esterilizado', get: bool('animal.health.neutered') },
+      { grupo: 'Ficha del animal', clave: 'health_microchipped', etiqueta: 'Microchip', get: bool('animal.health.microchipped') },
+      { grupo: 'Ficha del animal', clave: 'health_special', etiqueta: 'Necesidades especiales', get: bool('animal.health.specialNeeds') },
+      { grupo: 'Evento', clave: 'ev_start', etiqueta: 'Fecha de inicio', get: txt('evento.startDate') },
+      { grupo: 'Evento', clave: 'ev_end', etiqueta: 'Fecha de fin', get: txt('evento.endDate') },
+      { grupo: 'Evento', clave: 'ev_start_time', etiqueta: 'Hora de inicio', get: txt('evento.startTime') },
+      { grupo: 'Evento', clave: 'ev_end_time', etiqueta: 'Hora de fin', get: txt('evento.endTime') },
+      { grupo: 'Evento', clave: 'ev_loc_name', etiqueta: 'Lugar', get: txt('evento.location.name') },
+      { grupo: 'Evento', clave: 'ev_loc_addr', etiqueta: 'Dirección', get: txt('evento.location.address') },
+      { grupo: 'Evento', clave: 'ev_loc_city', etiqueta: 'Ciudad del evento', get: txt('evento.location.city') },
+      { grupo: 'Evento', clave: 'ev_loc_online', etiqueta: 'Enlace online', get: txt('evento.location.onlineUrl') },
+      { grupo: 'Evento', clave: 'ev_org_name', etiqueta: 'Organiza', get: txt('evento.organizer.name') },
+      { grupo: 'Evento', clave: 'ev_org_email', etiqueta: 'Email del organizador', get: txt('evento.organizer.contactEmail') },
+      { grupo: 'Evento', clave: 'ev_org_phone', etiqueta: 'Teléfono del organizador', get: txt('evento.organizer.phone') },
+      { grupo: 'Evento', clave: 'ev_audience', etiqueta: 'Público', get: p => lista(ruta(p || {}, 'evento.audience')) },
+      { grupo: 'Evento', clave: 'ev_reg_req', etiqueta: 'Requiere inscripción', get: bool('evento.registration.required') },
+      { grupo: 'Evento', clave: 'ev_reg_url', etiqueta: 'URL de inscripción', get: txt('evento.registration.url') },
+      { grupo: 'Evento', clave: 'ev_reg_label', etiqueta: 'Texto del botón de inscripción', get: txt('evento.registration.label') }
+    ];
+  },
+
+  /** Cambios entre la versión guardada y la que se va a publicar. */
+  diffPublicacionWeb(antes, despues) {
+    const a = antes || {};
+    const b = despues || {};
+    const salida = [];
+    for (const c of this._camposDiffPublicacionWeb()) {
+      const va = c.get(a);
+      const vb = c.get(b);
+      if (JSON.stringify(va) === JSON.stringify(vb)) continue;
+      salida.push({ grupo: c.grupo, campo: c.clave, etiqueta: c.etiqueta, tipo: c.tipo || 'texto', antes: va, despues: vb });
+    }
+    return salida;
+  },
+
+  /** HTML de la vista previa de cambios (o resumen si la publicación es nueva). */
+  _htmlPrevisualizacionWeb(cambios, datos, nueva) {
+    const esc = v => this._esc(String(v == null ? '' : v));
+    const recorta = (s, n) => {
+      const x = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+      return x.length > n ? x.slice(0, n - 1) + '…' : x;
+    };
+    const vacio = '(vacío)';
+    const fila = (etiqueta, antes, despues) => '<div class="web-diff-fila"><span class="web-diff-campo">' + esc(etiqueta)
+      + '</span><span class="web-diff-valor"><span class="web-diff-antes">' + esc(antes)
+      + '</span> → <span class="web-diff-despues">' + esc(despues) + '</span></span></div>';
+    const partes = [];
+    if (nueva) {
+      const d = datos || {};
+      const media = d.media || {};
+      const seo = d.seo || {};
+      const galeria = Array.isArray(media.gallery) ? media.gallery : [];
+      const videos = Array.isArray(media.videos) ? media.videos : [];
+      partes.push('<p class="web-nota">Vas a publicar una publicación nueva. Revisa estos datos antes de confirmar.</p>');
+      partes.push('<div class="web-diff">');
+      partes.push('<div class="web-diff-grupo">');
+      partes.push(fila('Visibilidad', '', this.estadoLabel(d.estado_publicacion || 'borrador')));
+      partes.push(fila('Título', '', recorta(d.titulo, 120) || vacio));
+      partes.push(fila('URL', '', recorta(d.slug, 120) || vacio));
+      partes.push(fila('Descripción corta', '', recorta(d.extracto, 160) || vacio));
+      partes.push(fila('Descripción larga', '', String(d.contenido_html || '').replace(/<[^>]*>/g, '').trim() ? 'Sí' : vacio));
+      partes.push(fila('Portada', '', (media.coverImage && media.coverImage.src) ? recorta(media.coverImage.src, 60) : vacio));
+      partes.push(fila('Galería', '', galeria.length + (galeria.length === 1 ? ' foto' : ' fotos')));
+      partes.push(fila('Vídeos', '', String(videos.length)));
+      partes.push(fila('Título SEO', '', recorta(seo.metaTitle, 120) || vacio));
+      partes.push(fila('Descripción SEO', '', recorta(seo.metaDescription, 160) || vacio));
+      partes.push(fila('Etiquetas', '', recorta(Array.isArray(d.tags) ? d.tags.join(', ') : d.tags, 120) || vacio));
+      partes.push('</div></div>');
+      return partes.join('');
+    }
+    partes.push('<p class="web-nota">Estos son los cambios que se van a publicar. Si algo no es correcto, pulsa Cancelar y corrígelo.</p>');
+    partes.push('<div class="web-diff">');
+    const grupos = [];
+    for (const c of (Array.isArray(cambios) ? cambios : [])) {
+      let g = grupos.find(x => x.nombre === c.grupo);
+      if (!g) { g = { nombre: c.grupo, filas: [] }; grupos.push(g); }
+      let antes;
+      let despues;
+      if (c.tipo === 'galeria') {
+        const a = Array.isArray(c.antes) ? c.antes : [];
+        const b = Array.isArray(c.despues) ? c.despues : [];
+        const puestas = b.filter(x => !a.includes(x)).length;
+        const quitadas = a.filter(x => !b.includes(x)).length;
+        antes = String(a.length);
+        despues = String(b.length) + (puestas ? ' (+' + puestas + ')' : '') + (quitadas ? ' (−' + quitadas + ')' : '');
+      } else if (c.tipo === 'estado') {
+        antes = this.estadoLabel(c.antes);
+        despues = this.estadoLabel(c.despues);
+      } else {
+        antes = recorta(c.antes, 120) || vacio;
+        despues = recorta(c.despues, 120) || vacio;
+      }
+      g.filas.push(fila(c.etiqueta, antes, despues));
+    }
+    grupos.forEach(g => {
+      partes.push('<div class="web-diff-grupo"><p class="web-diff-grupo-titulo">' + esc(g.nombre) + '</p>');
+      partes.push(g.filas.join(''));
+      partes.push('</div>');
+    });
+    partes.push('</div>');
+    return partes.join('');
+  },
+
+  /** Antes de publicar, muestra los cambios pendientes y pide confirmación. */
+  async _confirmarPrevisualizacionWeb(datos, accion) {
+    const snap = this._webSnapshot;
+    if (!snap || !snap.datos || (accion && snap.accion !== accion)) return true;
+    const nueva = !snap.id;
+    const cambios = nueva ? [] : this.diffPublicacionWeb(snap.datos, datos);
+    if (!nueva && !cambios.length) return true;
+    if (typeof Dashboard === 'undefined' || typeof Dashboard._confirmHtml !== 'function') return true;
+    const html = this._htmlPrevisualizacionWeb(cambios, datos, nueva);
+    const ok = await Dashboard._confirmHtml(
+      html,
+      nueva ? 'Vas a publicar una publicación nueva' : 'Cambios pendientes antes de publicar',
+      'Publicar ahora'
+    );
+    return ok === true;
+  },
+
   _mostrarFormAnimal(d, origen, faltan, slugsExistentes) {
+    this._guardarSnapshotPublicacionWeb('saveWebAnimal', d && d.id, d);
     const media = d.media || {};
     const seo = d.seo || {};
     const animal = d.animal || {};
@@ -4922,8 +5117,16 @@ const Web = {
 
   _parseGaleriaTexto(texto) {
     return String(texto || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
-      const p = l.split('|');
-      return { src: (p[0] || '').trim(), alt: (p[1] || '').trim(), caption: (p[2] || '').trim(), origen: (p[3] || '').trim() };
+      const p = l.split('|').map(x => String(x || '').trim());
+      const src = p[0] || '';
+      const alt = p[1] || '';
+      let resto = p.slice(2);
+      let origen = '';
+      if (resto.length && resto[resto.length - 1].charAt(0) === '@') {
+        origen = resto[resto.length - 1].slice(1).trim();
+        resto = resto.slice(0, -1);
+      }
+      return { src: src.trim(), alt: alt.trim(), caption: resto.join(' | ').trim(), origen };
     }).filter(g => g.src);
   },
 
@@ -5249,6 +5452,9 @@ const Web = {
         'Mantener borrador'
       );
       if (publicar) datos.estado_publicacion = 'publicado';
+    }
+    if (datos.estado_publicacion === 'publicado') {
+      if (!(await this._confirmarPrevisualizacionWeb(datos, 'saveWebAnimal'))) { fin(); return; }
     }
     try {
       const res = await API.saveWebAnimal({ animal_id: animalId, ...datos });
@@ -6599,6 +6805,7 @@ const Web = {
   },
 
   _mostrarFormEvento(d, faltan) {
+    this._guardarSnapshotPublicacionWeb('saveWebEvento', d && d.id, d);
     const datos = d || {};
     const tipo = this._tipoEditorial(datos.tipo) === 'recuerdo' ? 'recuerdo' : 'evento';
     const esEvento = tipo === 'evento';
@@ -6754,6 +6961,7 @@ const Web = {
   },
 
   _mostrarFormFinalFeliz(d, faltan) {
+    this._guardarSnapshotPublicacionWeb('saveWebFinalFeliz', d && d.id, d);
     const datos = d || {};
     this._animalesFinalFeliz = null;
     const media = datos.media || {};
@@ -6931,6 +7139,9 @@ const Web = {
       if (datos.origen_tipo !== 'animal' && !datos.especie) { this._snack('Falta el tipo de animal', 'warning'); fin(); return; }
       if (!datos.media.coverImage.src) { this._snack('Añade una foto para publicar el final feliz', 'warning'); fin(); return; }
     }
+    if (estado === 'publicado') {
+      if (!(await this._confirmarPrevisualizacionWeb(datos, 'saveWebFinalFeliz'))) { fin(); return; }
+    }
     try {
       const res = await API.saveWebEvento(Object.assign({}, id ? { id } : {}, datos));
       fin();
@@ -7107,6 +7318,9 @@ const Web = {
         return;
       }
     }
+    if (publicando) {
+      if (!(await this._confirmarPrevisualizacionWeb(datos, 'saveWebEvento'))) { fin(); return; }
+    }
     try {
       const res = await API.saveWebEvento({ id: id || undefined, ...datos });
       fin();
@@ -7191,6 +7405,7 @@ const Web = {
   },
 
   _mostrarFormGrupo(d, origen, faltan) {
+    this._guardarSnapshotPublicacionWeb('guardarGrupoWeb', d && d.id, d);
     const media = d.media || {};
     const seo = d.seo || {};
     const group = d.group || d.animal || {};
@@ -7450,6 +7665,9 @@ const Web = {
     const ignorados = this._mediaIgnorados;
     if (!datos.titulo) { this._snack('Falta el título público del grupo', 'warning'); fin(); return; }
     if (!grupoId) { this._snack('Falta el grupo a publicar', 'warning'); fin(); return; }
+    if (datos.estado_publicacion === 'publicado') {
+      if (!(await this._confirmarPrevisualizacionWeb(datos, 'guardarGrupoWeb'))) { fin(); return; }
+    }
     try {
       const res = await API.saveWebGrupo({ grupo_id: grupoId, ...datos });
       fin();

@@ -22640,3 +22640,14 @@ button.hoy-item:focus-visible { background: var(--surface-muted); outline: none;
 @media (max-width: 520px) {
   .portal-enlace-campo { flex-direction: column; }
 }
+
+/* Vista previa de cambios antes de publicar (gestor web). */
+.web-diff { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; max-height: 50vh; overflow-y: auto; }
+.web-diff-grupo { border: 1px solid var(--surface-border, #e5e7eb); border-radius: 8px; padding: 8px 10px; }
+.web-diff-grupo-titulo { margin: 0 0 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--gray-600, #4b5563); }
+.web-diff-fila { display: flex; gap: 8px; padding: 4px 0; border-top: 1px solid var(--surface-border, #e5e7eb); font-size: 13px; }
+.web-diff-fila:first-of-type { border-top: 0; }
+.web-diff-campo { flex: 0 0 38%; font-weight: 600; color: var(--gray-700, #374151); }
+.web-diff-valor { flex: 1 1 auto; word-break: break-word; }
+.web-diff-antes { color: var(--gray-500, #6b7280); text-decoration: line-through; }
+.web-diff-despues { color: var(--gray-900, #111827); font-weight: 600; }

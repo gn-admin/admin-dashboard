@@ -39,12 +39,13 @@ describe('Web: media cards sync (galería)', () => {
     assert.equal(Web._serializarGaleria(items), 'https://a.jpg|Alt A|Pie A\nhttps://b.jpg');
   });
 
-  it('parseGaleria guarda el origen en el cuarto campo sin contaminar el pie', () => {
-    const items = Web.parseGaleria('https://p.jpg|Alt|Pie|https://animal/f.jpg', 'Luna');
-    assert.equal(items[0].caption, 'Pie');
+  it('parseGaleria guarda el origen en el campo final sin contaminar el pie', () => {
+    const items = Web.parseGaleria('https://p.jpg|Alt|Pie | con pipe|@https://animal/f.jpg', 'Luna');
+    assert.equal(items[0].caption, 'Pie | con pipe');
     assert.equal(items[0].origen, 'https://animal/f.jpg');
     const sinOrigen = Web.parseGaleria('https://p2.jpg|Alt|Pie', 'Luna');
     assert.equal('origen' in sinOrigen[0], false);
+    assert.equal(Web._parseGaleriaTexto('https://p.jpg|Alt|Pie | con pipe|@https://animal/f.jpg')[0].origen, 'https://animal/f.jpg');
   });
 
   it('archivosUnicosMedia quita repetidos de la misma selección', () => {
