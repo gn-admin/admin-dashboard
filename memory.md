@@ -1,8 +1,14 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-27. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-28. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-28 — Vídeos de TikTok e Instagram sin zoom ni recorte en móvil (v1107, local)
+
+- **Cambio:** en el visor público los reproductores verticales de TikTok e Instagram se recortaban al reproducir en pantallas de móvil con poca altura. El visor de galería recortaba `max-height` (`82vh`/`74vh`) manteniendo el ancho fijo, lo que dejaba el iframe de TikTok en 341×491,6 (proporción 0,69) a 375×667 y el reproductor ajustaba la tarjeta a la altura recortando el vídeo; e Instagram usaba marco 4:5 y la cabecera del embed hacía que el vídeo 4:5 se saliera por abajo. Ahora `.pub-galeria-embed .pub-embed` y `.pub-galeria-drive` calculan el ancho desde la altura disponible (`calc(82dvh * 16 / 9)` / `calc(82dvh * 9 / 16)`, `74dvh` en móvil) sin `max-height` en el iframe, y TikTok e Instagram comparten marco vertical 9:16 con `width: min(100%, 380px)`.
+- **Archivos:** `src/css/publico.css`, `src/sw.js` (`gn-encuestas-v1106` → `gn-encuestas-v1107`), 10 tests de versión de caché, `tests/publicaciones-publico.test.js` (3 pruebas nuevas de reglas CSS), `docs/cambios/2026-12-28-video-embeds-movil.md`, `memory.md`.
+- **Comprobado:** `node --test` dirigido (publicaciones-publico, publico, publico-embed y los 10 tests de caché): 277 pass, 0 fail; `git diff --check` limpio. Playwright en 360×640, 375×667, 390×844, 1440×900 y 844×390: iframe y tarjeta 9:16 correctos en detalle y galería; en 375×667 la galería pasa de 341×491,6 a 275,6×493 (0,5625). Sin commit ni despliegue. No se tocó el proyecto externo `main`: el dominio `www.gruponebak.net` usa su plantilla/estilos y necesita replicar el mismo criterio de ancho por altura y marco 9:16 para Instagram.
 
 ## 2026-12-27 — Compensación por gastos visible antes de validar el curso (v1095, local)
 

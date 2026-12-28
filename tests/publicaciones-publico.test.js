@@ -3,6 +3,8 @@
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const Publico = require('../src/js/publico.js');
 const prerender = require('../scripts/prerender-publico.js');
 
@@ -163,5 +165,41 @@ describe('Prerender · finales felices fuera de páginas, sitemap y lápidas', (
     const salida = prerender.construirSalida([recuerdo], BASE, [{ slug: 'luna', tipo: 'final_feliz' }], []);
     assert.ok(!salida.paginas.some(p => p.retirada));
     assert.ok(!salida.paginas.some(p => p.slug === 'luna'));
+  });
+});
+
+describe('Visor público · vídeos verticales sin recorte en móvil', () => {
+  const CSS = fs.readFileSync(path.join(__dirname, '..', 'src', 'css', 'publico.css'), 'utf8').replace(/\r/g, '');
+
+  it('TikTok e Instagram comparten el marco vertical 9:16 y ancho acotado', () => {
+    const m = CSS.match(/\.pub-embed\[data-video-provider="tiktok"\],\s*\.pub-embed\[data-video-provider="instagram"\]\s*\{([^}]*)\}/);
+    assert.ok(m, 'Falta la regla común de TikTok e Instagram');
+    assert.match(m[1], /aspect-ratio:\s*9\s*\/\s*16/);
+    assert.match(m[1], /width:\s*min\(100%,\s*380px\)/);
+    assert.match(m[1], /margin-inline:\s*auto/);
+  });
+
+  it('el visor acota el ancho por la altura disponible en lugar de recortar max-height', () => {
+    const regla = (selector) => {
+      const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+      const m = CSS.match(new RegExp(esc + '\\s*\\{([^}]*)\\}'));
+      assert.ok(m, 'No existe la regla ' + selector);
+      return m[1];
+    };
+    assert.doesNotMatch(regla('.pub-galeria-embed .pub-embed'), /max-height/);
+    assert.match(regla('.pub-galeria-embed .pub-embed'), /width:\s*min\(100%,\s*calc\(82dvh \* 16 \/ 9\)\)/);
+    const vertical = regla('.pub-galeria-embed .pub-embed[data-video-provider="tiktok"], .pub-galeria-embed .pub-embed[data-video-provider="instagram"]');
+    assert.match(vertical, /width:\s*min\(100%,\s*380px,\s*calc\(82dvh \* 9 \/ 16\)\)/);
+    assert.match(vertical, /calc\(82vh \* 9 \/ 16\)/);
+    const drive = regla('.pub-galeria-drive');
+    assert.match(drive, /aspect-ratio:\s*16\s*\/\s*9/);
+    assert.match(drive, /calc\(82dvh \* 16 \/ 9\)/);
+  });
+
+  it('en móvil el visor calcula el ancho con 74dvh y sin max-height en los iframes', () => {
+    const movil = CSS.slice(CSS.indexOf('@media (max-width: 640px)'));
+    assert.doesNotMatch(movil, /\.pub-galeria-embed \.pub-embed,[^{]*\{[^}]*max-height/);
+    assert.match(movil, /calc\(74dvh \* 16 \/ 9\)/);
+    assert.match(movil, /width:\s*min\(100%,\s*380px,\s*calc\(74dvh \* 9 \/ 16\)\)/);
   });
 });

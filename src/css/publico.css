@@ -227,9 +227,24 @@ a:hover { color: var(--pub-primary-dark); }
 .pub-galeria-img { max-width: min(86vw, 1000px); max-height: 82vh; object-fit: contain; border-radius: 14px; background: #0f172a; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
 .pub-galeria-video { max-width: min(86vw, 1000px); max-height: 82vh; border-radius: 14px; background: #000; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
 .pub-galeria-video[hidden], .pub-galeria-img[hidden], .pub-galeria-embed[hidden] { display: none; }
-.pub-galeria-embed { display: flex; justify-content: center; width: min(86vw, 1000px); max-height: 82vh; }
-.pub-galeria-embed .pub-embed { max-height: 82vh; }
-.pub-galeria-drive { width: 100%; aspect-ratio: 16 / 9; max-height: 82vh; border: 0; border-radius: 14px; background: #000; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+.pub-galeria-embed { display: flex; justify-content: center; width: min(86vw, 1000px); }
+/* En el visor, el ancho se limita también por la altura disponible: si solo se
+   recorta max-height, el iframe se queda ancho y el reproductor recorta el
+   vídeo (TikTok/Instagram) en móviles con poca altura. */
+.pub-galeria-embed .pub-embed {
+  width: min(100%, calc(82vh * 16 / 9));
+  width: min(100%, calc(82dvh * 16 / 9));
+}
+.pub-galeria-embed .pub-embed[data-video-provider="tiktok"],
+.pub-galeria-embed .pub-embed[data-video-provider="instagram"] {
+  width: min(100%, 380px, calc(82vh * 9 / 16));
+  width: min(100%, 380px, calc(82dvh * 9 / 16));
+}
+.pub-galeria-drive {
+  width: min(100%, calc(82vh * 16 / 9));
+  width: min(100%, calc(82dvh * 16 / 9));
+  aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: #000; box-shadow: 0 24px 60px rgba(0, 0, 0, .4);
+}
 .pub-galeria-enlace {
   align-self: center; padding: .85rem 1.2rem; border-radius: 999px;
   background: rgba(255, 255, 255, .94); color: #111827; font-weight: 700; text-decoration: none;
@@ -251,8 +266,20 @@ a:hover { color: var(--pub-primary-dark); }
   .pub-galeria-cerrar, .pub-galeria-nav { width: 40px; height: 40px; }
   .pub-galeria-cerrar { top: 10px; right: 10px; }
   .pub-galeria-img, .pub-galeria-video { max-width: calc(100vw - 24px); max-height: 74vh; }
-  .pub-galeria-embed { width: calc(100vw - 24px); max-height: 74vh; }
-  .pub-galeria-embed .pub-embed, .pub-galeria-drive { max-height: 74vh; }
+  .pub-galeria-embed { width: calc(100vw - 24px); }
+  .pub-galeria-embed .pub-embed {
+    width: min(100%, calc(74vh * 16 / 9));
+    width: min(100%, calc(74dvh * 16 / 9));
+  }
+  .pub-galeria-embed .pub-embed[data-video-provider="tiktok"],
+  .pub-galeria-embed .pub-embed[data-video-provider="instagram"] {
+    width: min(100%, 380px, calc(74vh * 9 / 16));
+    width: min(100%, 380px, calc(74dvh * 9 / 16));
+  }
+  .pub-galeria-drive {
+    width: min(100%, calc(74vh * 16 / 9));
+    width: min(100%, calc(74dvh * 16 / 9));
+  }
 }
 
 .pub-card {
@@ -460,8 +487,12 @@ a:hover { color: var(--pub-primary-dark); }
   border-radius: 16px; border: 1px solid var(--pub-border);
   background: linear-gradient(135deg, #10331f 0%, #1d5a33 55%, #0f5f31 100%);
 }
-.pub-embed[data-video-provider="tiktok"] { aspect-ratio: 9 / 16; max-width: 380px; margin-inline: auto; }
-.pub-embed[data-video-provider="instagram"] { aspect-ratio: 4 / 5; max-width: 480px; margin-inline: auto; }
+.pub-embed[data-video-provider="tiktok"],
+.pub-embed[data-video-provider="instagram"] {
+  aspect-ratio: 9 / 16;
+  width: min(100%, 380px);
+  margin-inline: auto;
+}
 .pub-embed-play {
   position: absolute; inset: 0; width: 100%; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem;
