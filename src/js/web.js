@@ -366,7 +366,7 @@ const Web = {
   /** Galería como texto editable: `url|alt|pie` por línea (retrocompatible). */
   mediaTextoGaleria(lista) {
     return (lista || [])
-      .map(g => [g && g.src, g && g.alt, g && g.caption].map(x => String(x || '').trim()))
+      .map(g => [g && g.src, g && g.alt, g && g.caption, g && g.origen].map(x => String(x || '').trim()))
       .filter(p => p[0])
       .map(p => {
         while (p.length > 1 && !p[p.length - 1]) p.pop();
@@ -2670,8 +2670,10 @@ const Web = {
       return;
     }
     const items = this._leerGaleriaItems('web');
-    const existentes = new Set(items.map(x => String(x.src || '').trim()).filter(Boolean));
-    const nuevas = fotos.filter(f => !existentes.has(f.src));
+    // Se deduplica por el origen (URL de la ficha del animal), no por la URL
+    // de la copia en la publicación, que cambia en cada importación.
+    const existentes = new Set(items.map(x => String(x.origen || '').trim()).filter(Boolean));
+    const nuevas = fotos.filter(f => !existentes.has(String(f.src || '').trim()));
     if (!nuevas.length) { this._snack('Las fotos del animal ya están en la galería', 'info'); this.ocultarImportarFotosWeb(); return; }
     this._copiandoFotos = true;
     const total = nuevas.length;
@@ -2707,7 +2709,7 @@ const Web = {
         if (hayProgreso) Dashboard.loadingProgreso(i, total, 'Copiando la foto ' + (i + 1) + ' de ' + total + '…');
         const nueva = pubId ? await this._copiarFotoAPublicacion(pubId, f.src, 'ficha-' + (i + 1) + '-' + Date.now()) : '';
         if (nueva) copiadas += 1;
-        items.push({ src: nueva || f.src, alt: f.alt || origen.nombre || '', caption: '' });
+        items.push({ src: nueva || f.src, alt: f.alt || origen.nombre || '', caption: '', origen: String(f.src || '').trim() });
         if (hayProgreso) Dashboard.loadingProgreso(i + 1, total, (i + 1) + ' de ' + total + (total === 1 ? ' foto' : ' fotos'));
       }
       this._escribirGaleriaItems('web', items);
@@ -4899,7 +4901,7 @@ const Web = {
   _parseGaleriaTexto(texto) {
     return String(texto || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
       const p = l.split('|');
-      return { src: (p[0] || '').trim(), alt: (p[1] || '').trim(), caption: (p[2] || '').trim() };
+      return { src: (p[0] || '').trim(), alt: (p[1] || '').trim(), caption: (p[2] || '').trim(), origen: (p[3] || '').trim() };
     }).filter(g => g.src);
   },
 
