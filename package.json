@@ -23,7 +23,8 @@
     "smoke:contract": "node scripts/contract-smoke.mjs",
     "diagnostico:apadrinamientos": "node scripts/diagnostico-apadrinamientos.mjs",
     "migrar:apadrinamientos": "node scripts/migrar-apadrinamientos.mjs",
-    "lint": "node scripts/lint.mjs"
+    "lint": "node scripts/lint.mjs",
+    "test:e2e:subidas": "node --env-file-if-exists=.env scripts/e2e-web-subidas.mjs"
   },
   "keywords": [
     "encuestas",

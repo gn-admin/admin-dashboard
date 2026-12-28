@@ -490,6 +490,10 @@
       "tests": [
         "plan-a-cierre.test.js"
       ]
+    },
+    "scripts/e2e-web-subidas.mjs": {
+      "tests": [],
+      "manual": "E2E con navegador y backend real: necesita panel servido o PROD_URL y credenciales."
     }
   },
   "porPrefijo": {
