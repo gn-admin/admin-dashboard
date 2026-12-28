@@ -22334,6 +22334,15 @@ const Dashboard = {
     this._modalRestoreFocus('contrato-modal');
   },
 
+  /** Comprueba en el servidor que la fila del contrato existe de verdad. */
+  async _contratoEstaEnServidor(contratoId) {
+    const id = String(contratoId || '').trim();
+    if (!id) return false;
+    const res = await API.getContratos();
+    const filas = (res && Array.isArray(res.data)) ? res.data : [];
+    return filas.some(c => c && String(c.id) === id);
+  },
+
   // Crea el contrato con los datos ya rellenos, sin firma, y manda al
   // adoptante un enlace con token + OTP. El PDF se genera cuando firma.
   async enviarContratoFirmaOnline(eOrId, maybeId) {
@@ -22372,9 +22381,21 @@ const Dashboard = {
         && String(c.firma_estado || '') === 'pendiente');
       let contratoId;
       if (pendiente) {
+        // `_contratoPreviewData` trae id 'preview': no debe pisar el id real
+        // del contrato pendiente (si no, la firma se pide para 'preview').
+        const idPendiente = String(pendiente.id || '').trim()
+          || ('ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
         Object.assign(pendiente, d, common);
+        pendiente.id = idPendiente;
+        pendiente.adopcion_id = adopcionId;
         this.saveLocal();
-        await this._updateLocalYApi('contratos', pendiente);
+        // El backend hace upsert por id: createContrato vuelve a guardar el
+        // pendiente aunque su primera creación no llegara a la hoja.
+        try {
+          await API.createContrato(pendiente);
+        } catch (errSave) {
+          throw new Error('No se pudo guardar el contrato pendiente antes de enviarlo: ' + this._errMsg(errSave));
+        }
         contratoId = pendiente.id;
       } else {
         const c = Object.assign({}, d, common, {
@@ -22384,9 +22405,26 @@ const Dashboard = {
         });
         this.contratos.push(c);
         this.saveLocal();
-        await this._apiCreateRow(() => API.createContrato(c), { m: 'createContrato', a: [c] });
+        // Guardado sin capturar el error: si no queda en el servidor no se
+        // inicia la firma. Si falla, se quita el contrato local para no
+        // reutilizar un pendiente fantasma en el siguiente intento.
+        try {
+          await API.createContrato(c);
+        } catch (errSave) {
+          const idx = this.contratos.indexOf(c);
+          if (idx !== -1) this.contratos.splice(idx, 1);
+          this.saveLocal();
+          throw new Error('No se pudo guardar el contrato antes de enviarlo: ' + this._errMsg(errSave));
+        }
         contratoId = c.id;
       }
+      let enServidor = false;
+      try {
+        enServidor = await this._contratoEstaEnServidor(contratoId);
+      } catch (errVer) {
+        throw new Error('No se pudo comprobar que el contrato quedó guardado en el servidor: ' + this._errMsg(errVer));
+      }
+      if (!enServidor) throw new Error('El contrato no quedó guardado en el servidor. Revisa la conexión e inténtalo de nuevo.');
       const r = await API.iniciarFirmaContrato({ contrato_id: contratoId });
       const email = (r && r.data && r.data.email) || d.f1_email;
       this.showSnackbar('Enlace de firma enviado a ' + email, 'success');

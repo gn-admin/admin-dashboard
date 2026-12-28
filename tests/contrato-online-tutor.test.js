@@ -26,10 +26,24 @@ async function abrirModal(browser) {
   await page.evaluate(() => {
     window.__apiCalls = [];
     window.__snack = null;
+    window.__servidorContratos = [];
+    window.__falloCreate = '';
+    window.__noGuardarContrato = false;
     window.API = {
       createContrato: async (c) => {
         window.__apiCalls.push({ metodo: 'createContrato', contrato: JSON.parse(JSON.stringify(c)) });
+        if (window.__falloCreate) throw new Error(window.__falloCreate);
+        if (!window.__noGuardarContrato) {
+          const copia = JSON.parse(JSON.stringify(c));
+          const i = window.__servidorContratos.findIndex(x => x.id === copia.id);
+          if (i >= 0) window.__servidorContratos[i] = copia;
+          else window.__servidorContratos.push(copia);
+        }
         return { status: 'success', data: { id: c.id } };
+      },
+      getContratos: async () => {
+        window.__apiCalls.push({ metodo: 'getContratos' });
+        return { status: 'success', data: JSON.parse(JSON.stringify(window.__servidorContratos)) };
       },
       iniciarFirmaContrato: async (args) => {
         window.__apiCalls.push({ metodo: 'iniciarFirmaContrato', args });
@@ -117,6 +131,81 @@ describe('Contrato online · modal con adopción inventada', () => {
       assert.match(r.snack.msg, /Enlace de firma enviado/);
       assert.deepEqual(errores, []);
       assert.deepEqual(peticiones, [], 'No debe hacer ninguna petición real');
+      await context.close();
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  });
+
+  it('no inicia la firma si el guardado falla y muestra el motivo real', async (t) => {
+    let browser;
+    try { browser = await chromium.launch({ headless: true }); } catch (err) { t.skip(`Chromium no disponible: ${err.message}`); return; }
+    try {
+      const { context, page, errores, peticiones } = await abrirModal(browser);
+      await page.evaluate(() => { window.__falloCreate = 'Error de prueba al guardar'; });
+      await page.click('#contrato-modal button[type="submit"]');
+      await page.waitForFunction(() => !!window.__snack);
+      const r = await page.evaluate(() => ({
+        calls: window.__apiCalls,
+        contratos: window.__dashboard.contratos.length,
+        snack: window.__snack
+      }));
+      assert.equal(r.calls.filter(c => c.metodo === 'iniciarFirmaContrato').length, 0, 'No se llama a iniciar la firma');
+      assert.equal(r.calls.filter(c => c.metodo === 'getContratos').length, 0, 'Ni se comprueba el servidor');
+      assert.match(r.snack.msg, /Error de prueba al guardar/);
+      assert.doesNotMatch(r.snack.msg, /Contrato no encontrado/);
+      assert.equal(r.contratos, 0, 'El contrato fallido no queda como pendiente local');
+      assert.deepEqual(errores, []);
+      assert.deepEqual(peticiones, []);
+      await context.close();
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  });
+
+  it('no inicia la firma si el contrato no queda en el servidor', async (t) => {
+    let browser;
+    try { browser = await chromium.launch({ headless: true }); } catch (err) { t.skip(`Chromium no disponible: ${err.message}`); return; }
+    try {
+      const { context, page, errores, peticiones } = await abrirModal(browser);
+      await page.evaluate(() => { window.__noGuardarContrato = true; });
+      await page.click('#contrato-modal button[type="submit"]');
+      await page.waitForFunction(() => !!window.__snack);
+      const r = await page.evaluate(() => ({ calls: window.__apiCalls, snack: window.__snack }));
+      assert.equal(r.calls.filter(c => c.metodo === 'getContratos').length, 1, 'Se comprueba el servidor');
+      assert.equal(r.calls.filter(c => c.metodo === 'iniciarFirmaContrato').length, 0);
+      assert.match(r.snack.msg, /no quedó guardado en el servidor/);
+      assert.doesNotMatch(r.snack.msg, /Contrato no encontrado/);
+      assert.deepEqual(errores, []);
+      assert.deepEqual(peticiones, []);
+      await context.close();
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  });
+
+  it('un pendiente local que no estaba en la hoja se vuelve a guardar antes de iniciar la firma', async (t) => {
+    let browser;
+    try { browser = await chromium.launch({ headless: true }); } catch (err) { t.skip(`Chromium no disponible: ${err.message}`); return; }
+    try {
+      const { context, page, errores, peticiones } = await abrirModal(browser);
+      await page.evaluate(() => {
+        window.__dashboard.contratos = [{ id: 'ctr_pendiente', adopcion_id: 'adp_inventada', firma_estado: 'pendiente', estado: 'pendiente_firma' }];
+      });
+      await page.click('#contrato-modal button[type="submit"]');
+      await page.waitForFunction(() => window.__apiCalls.some(c => c.metodo === 'iniciarFirmaContrato'));
+      const r = await page.evaluate(() => ({
+        calls: window.__apiCalls,
+        servidor: window.__servidorContratos,
+        snack: window.__snack
+      }));
+      assert.equal(r.calls.find(c => c.metodo === 'createContrato').contrato.id, 'ctr_pendiente', 'Se reenvía el pendiente con createContrato');
+      assert.equal(r.servidor.length, 1);
+      assert.equal(r.servidor[0].id, 'ctr_pendiente');
+      assert.equal(r.calls.find(c => c.metodo === 'iniciarFirmaContrato').args.contrato_id, 'ctr_pendiente');
+      assert.match(r.snack.msg, /Enlace de firma enviado/);
+      assert.deepEqual(errores, []);
+      assert.deepEqual(peticiones, []);
       await context.close();
     } finally {
       await browser.close().catch(() => {});
