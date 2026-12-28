@@ -2235,13 +2235,13 @@ a.stat-card {
   font-size: .75rem;
 }
 .voluntario-fase.done { border-color: var(--primary); color: var(--primary); }
-.voluntario-fase.done span { background: var(--primary); color: #fff; }
+.voluntario-fase.done span { background: var(--primary-hover); color: #fff; }
 .voluntario-fase.active {
   border-color: var(--primary);
   background: var(--primary-light, #e8f5ee);
   color: var(--primary);
 }
-.voluntario-fase.active span { background: var(--primary); color: #fff; }
+.voluntario-fase.active span { background: var(--primary-hover); color: #fff; }
 .voluntario-fases--cancelado .voluntario-fase { opacity: .55; }
 
 .estado-badge.pendiente {
@@ -2553,6 +2553,7 @@ a.stat-card {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  min-height: 24px;
   color: var(--gray-600);
   font-size: 0.82rem;
   text-decoration: none;
@@ -4326,7 +4327,7 @@ select.form-input {
   padding: 0;
   border: 2px solid var(--surface);
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--primary-hover);
   color: #fff;
   cursor: pointer;
   box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .45);
@@ -10930,7 +10931,7 @@ body.modal-open { overflow: hidden; }
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--primary-hover);
   color: #fff;
   border: none;
   cursor: pointer;
@@ -11155,7 +11156,7 @@ body.modal-open { overflow: hidden; }
   height: 1px;
   overflow: hidden;
   white-space: nowrap;
-  background: var(--primary);
+  background: var(--primary-hover);
   color: #fff;
   padding: 8px 16px;
   z-index: var(--z-toast, 1002);
@@ -11746,7 +11747,7 @@ html[data-theme="dark"] .pub-section-estado[data-estado="opcional"] { color: #cb
 .web-evento-aviso[data-estado="aviso"] { color: #9a6700; }
 .web-evento-pasos { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .web-evento-paso { padding: 6px 10px; border-radius: 999px; background: var(--gray-100, #f3f4f6); color: var(--gray-600, #4b5563); font-size: var(--text-xs, 0.75rem); font-weight: 700; }
-.web-evento-paso.is-active { background: var(--primary); color: #fff; }
+.web-evento-paso.is-active { background: var(--primary-hover); color: #fff; }
 .web-evento-presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 12px; }
 .web-evento-presets-label { font-size: var(--text-xs, 0.75rem); font-weight: 700; color: var(--gray-600, #4b5563); }
 html[data-theme="dark"] .web-evento-aviso { color: #f5c26b; }
@@ -18520,8 +18521,8 @@ a.vol-contacto:hover svg { color: var(--primary); }
 .vol-step.done { color: var(--gray-600); }
 .vol-step.done::before { background: var(--primary-light); }
 .vol-step.done .vol-step-dot {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
   color: #fff;
 }
 .vol-step.current { color: var(--primary-dark); font-weight: 800; }
@@ -22441,7 +22442,7 @@ html, body { touch-action: manipulation; }
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--primary);
+  background: var(--primary-hover);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -22513,10 +22514,10 @@ html, body { touch-action: manipulation; }
   cursor: pointer;
 }
 .pagina-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
-.pagina-btn.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.pagina-btn.is-active { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
 .pagina-btn:disabled { opacity: .45; cursor: default; }
 .pagina-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.pagina-puntos { padding: 0 4px; color: var(--gray-400); user-select: none; }
+.pagina-puntos { padding: 0 4px; color: var(--gray-600); user-select: none; }
 @media (max-width: 640px) {
   .lista-paginacion { padding: 10px 4px; justify-content: center; }
 }
@@ -22577,7 +22578,7 @@ html, body { touch-action: manipulation; }
   height: 26px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--primary);
+  background: var(--primary-hover);
   color: #fff;
   display: inline-flex;
   align-items: center;
