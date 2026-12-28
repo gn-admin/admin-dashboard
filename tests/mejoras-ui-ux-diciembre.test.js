@@ -449,6 +449,21 @@ describe('UI/UX · lista negra intuitiva y sugerencias en ámbar (v1082 y v1083)
     }
   });
 
+  it('la barra lateral tiene cabecera y pie fijos y la navegación con scroll propio', () => {
+    const css = leer('src/css/styles.css');
+    const regla = (sel) => {
+      const i = css.indexOf(sel + ' {');
+      assert.ok(i >= 0, 'falta la regla ' + sel);
+      return css.slice(i, css.indexOf('}', i));
+    };
+    assert.match(regla('.sidebar-header'), /flex:\s*0 0 auto/);
+    assert.match(regla('.sidebar-footer'), /flex:\s*0 0 auto/);
+    const nav = regla('.sidebar-nav');
+    assert.match(nav, /min-height:\s*0/);
+    assert.match(nav, /overflow-y:\s*auto/);
+    assert.match(nav, /padding:\s*8px 8px 16px/);
+  });
+
   it('quitar pide confirmación con el nombre y refresca el listado', async () => {
     const prev = {
       blacklist: Dashboard.blacklist,

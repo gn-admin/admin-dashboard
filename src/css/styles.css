@@ -816,6 +816,7 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
   padding: 16px;
   border-bottom: 1px solid rgba(255,255,255,0.1);
   min-height: 64px;
+  flex: 0 0 auto;
 }
 
 .sidebar-logo-img {
@@ -872,10 +873,14 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
 }
 
 .sidebar-nav {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px;
+  padding: 8px 8px 16px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-block: 8px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.25) transparent;
 }
@@ -1011,6 +1016,7 @@ html[data-theme="light"] .btn-outline-green { color: var(--primary-dark); }
 .sidebar-footer {
   border-top: 1px solid rgba(255,255,255,0.1);
   padding: 12px;
+  flex: 0 0 auto;
 }
 
 .sidebar-user {
@@ -7915,7 +7921,7 @@ html[data-theme="dark"] .firma-pad-lienzo {
   }
 }
 
-/* ===== COMPACTO EN ALTURAS CORTAS (tablet apaisada / pantallas bajas): evita el scroll del menu ===== */
+/* ===== COMPACTO EN ALTURAS CORTAS (tablet apaisada / pantallas bajas): reduce el scroll del menu ===== */
 @media (max-height: 720px) {
   .sidebar-header {
     padding: 10px 16px;
