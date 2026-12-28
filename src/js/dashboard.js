@@ -14438,7 +14438,8 @@ const Dashboard = {
     const fotoFile = fotoInput?.files?.[0] || (!isEdit ? this._animalFotoPrefill : null) || null;
     // La vista previa y el recorte usan una URL local del archivo (sin base64).
     // El base64 solo se lee si el flujo básico lo necesita de verdad.
-    const fotoUrlLocal = fotoFile && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+    const fotoUrlLocal = fotoFile && typeof Blob !== 'undefined' && fotoFile instanceof Blob
+      && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
       ? URL.createObjectURL(fotoFile) : '';
     const fotoSrc = fotoUrlLocal || (fotoFile ? await this._leerArchivoDataUrl(fotoFile) : '');
     if (fotoFile && !fotoSrc) this.showSnackbar('No se pudo leer la foto elegida', 'warning');
