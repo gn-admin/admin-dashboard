@@ -213,3 +213,6 @@ scripts/*
 
 !tests/sw-cache-bump.test.js
 !scripts/check-cache-bump.mjs
+
+!scripts/auditar-duplicados-web.mjs
+!tests/auditar-duplicados-web.test.js
