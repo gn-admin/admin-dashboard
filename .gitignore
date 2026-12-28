@@ -208,3 +208,5 @@ scripts/*
 !tests/realtime-fase4.test.js
 !tests/REGLAS_TESTS.md
 !tests/REGISTRO_TESTS.json
+
+!tests/web-usar-fotos-animal.test.js
