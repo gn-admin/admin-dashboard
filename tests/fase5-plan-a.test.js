@@ -238,6 +238,25 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(sinRoles._rolesPermisosVistaHtml(), /^VACIO:Sin roles cargados/);
   });
 
+  it('un rol protegido no ofrece editar ni eliminar y muestra el bloqueo', () => {
+    const ctx = fakeUsuarios({
+      _rolesPermisosRoles: [
+        { id: 'admin', nombre: 'Administración', base: 'admin', protegido: true, modulos: { animales: { ver: true, crear: true, editar: true, eliminar: true } } },
+        { id: 'educador', nombre: 'Educador/a', base: 'voluntario', guardado: true, modulos: { animales: { ver: true, crear: true, editar: false, eliminar: false } } }
+      ],
+      _rolesPermisosModulos: [{ id: 'dashboard', nombre: 'Inicio' }, { id: 'animales', nombre: 'Animales' }]
+    });
+    const vista = ctx._rolesPermisosVistaHtml();
+    const filaProtegido = vista.split('<article class="us-role"').find(f => f.includes('data-rol="admin"'));
+    assert.ok(filaProtegido, 'fila del rol protegido presente');
+    assert.doesNotMatch(filaProtegido, /showRolPermisosForm/);
+    assert.doesNotMatch(filaProtegido, /eliminarRolPermisos/);
+    assert.match(filaProtegido, /us-role-lock/);
+    const filaPersonalizado = vista.split('<article class="us-role"').find(f => f.includes('data-rol="educador"'));
+    assert.match(filaPersonalizado, /showRolPermisosForm/);
+    assert.match(filaPersonalizado, /eliminarRolPermisos/);
+  });
+
   it('Herramientas usa un icono propio para cada pantalla', () => {
     global.Icons = require('../src/js/icons.js');
     const cont = { innerHTML: '' };
@@ -273,7 +292,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1095';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1096';/);
   });
 });
 
