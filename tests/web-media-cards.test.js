@@ -39,6 +39,23 @@ describe('Web: media cards sync (galería)', () => {
     assert.equal(Web._serializarGaleria(items), 'https://a.jpg|Alt A|Pie A\nhttps://b.jpg');
   });
 
+  it('parseGaleria guarda el origen en el cuarto campo sin contaminar el pie', () => {
+    const items = Web.parseGaleria('https://p.jpg|Alt|Pie|https://animal/f.jpg', 'Luna');
+    assert.equal(items[0].caption, 'Pie');
+    assert.equal(items[0].origen, 'https://animal/f.jpg');
+    const sinOrigen = Web.parseGaleria('https://p2.jpg|Alt|Pie', 'Luna');
+    assert.equal('origen' in sinOrigen[0], false);
+  });
+
+  it('archivosUnicosMedia quita repetidos de la misma selección', () => {
+    const a = { name: 'foto.jpg', size: 100, lastModified: 5 };
+    const b = { name: 'foto.jpg', size: 100, lastModified: 5 };
+    const c = { name: 'otra.jpg', size: 100, lastModified: 5 };
+    const res = Web.archivosUnicosMedia([a, b, c]);
+    assert.equal(res.unicos.length, 2);
+    assert.deepEqual(res.duplicados, ['foto.jpg']);
+  });
+
   it('_leerGaleriaItems lee el textarea y _escribirGaleriaItems lo actualiza', () => {
     const prev = global.document;
     const ta = { value: 'https://a.jpg|Alt' };

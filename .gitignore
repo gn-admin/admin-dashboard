@@ -210,3 +210,6 @@ scripts/*
 !tests/REGISTRO_TESTS.json
 
 !tests/web-usar-fotos-animal.test.js
+
+!tests/sw-cache-bump.test.js
+!scripts/check-cache-bump.mjs

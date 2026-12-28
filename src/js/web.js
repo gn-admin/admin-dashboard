@@ -392,8 +392,11 @@ const Web = {
         const partes = linea.split('|').map(x => String(x || '').trim());
         const src = partes[0] || '';
         const alt = partes[1] || '';
-        const caption = partes.slice(2).join(' | ').trim();
-        return { src, alt: alt || (altBase ? altBase + ' ' : 'Imagen ') + (i + 1), caption, order: i };
+        const caption = partes[2] || '';
+        const origen = partes[3] || '';
+        const item = { src, alt: alt || (altBase ? altBase + ' ' : 'Imagen ') + (i + 1), caption, order: i };
+        if (origen) item.origen = origen;
+        return item;
       })
       .filter(g => g.src);
   },
@@ -4337,6 +4340,8 @@ const Web = {
     if (tipo === 'galeria') {
       const alt = this._altBasePublicacion(prefijo);
       const linea = d.url + (alt ? '|' + alt : '');
+      const existentes = String(campo.value || '').split('\n').map(l => l.split('|')[0].trim());
+      if (d.url && existentes.includes(d.url)) return;
       campo.value = [campo.value, linea].filter(Boolean).join('\n');
       return;
     }
@@ -4348,9 +4353,26 @@ const Web = {
     campo.value = [campo.value, (d.nombre || nombreOriginal || 'Documento') + '|' + (d.url || '')].filter(Boolean).join('\n');
   },
 
+  /** Quita archivos repetidos de una misma selección (nombre, tamaño y fecha). */
+  archivosUnicosMedia(files) {
+    const vistos = new Set();
+    const unicos = [];
+    const duplicados = [];
+    (Array.isArray(files) ? files : []).forEach(f => {
+      if (!f) return;
+      const clave = [String(f.name || ''), Number(f.size || 0), Number(f.lastModified || 0)].join('|');
+      if (vistos.has(clave)) { duplicados.push(String(f.name || 'archivo')); return; }
+      vistos.add(clave);
+      unicos.push(f);
+    });
+    return { unicos, duplicados };
+  },
+
   /** Sube los archivos elegidos a la carpeta de la ficha y rellena el campo. */
   async subirMediaWeb(el, tipo, prefijo, publicacionId) {
-    const files = Array.from((el && el.files) || []);
+    const crudos = Array.from((el && el.files) || []);
+    if (!crudos.length) return;
+    const { unicos: files, duplicados } = this.archivosUnicosMedia(crudos);
     if (!files.length) return;
     const campo = document.getElementById(this._campoMedia(tipo, prefijo));
     if (el) el.value = '';
@@ -4401,7 +4423,7 @@ const Web = {
       let cancelado = false;
       let bytesHechos = 0;
       let usarDirecto = directo;
-      const avisos = [];
+      const avisos = duplicados.map(n => '«' + n + '» está repetido en esta selección y se sube una sola vez.');
       // Topes del flujo base64 (respaldo): imagen 10 MB, vídeo 15 MB y documento 5 MB.
       const maxMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 0 : 10);
       const capLegadoMB = tipo === 'video' ? 15 : (tipo === 'documento' ? 5 : 10);
