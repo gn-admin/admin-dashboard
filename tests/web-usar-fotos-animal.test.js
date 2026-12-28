@@ -21,6 +21,12 @@ describe('Web: usarFotosAnimalWeb deduplica por origen', () => {
   let prevDoc;
   let prevWebOrigen;
   let prevCopiando;
+  let prevPublicacionAbiertaId;
+  let prevGuardarBorradorPortadaWeb;
+  let prevCopiarFotoAPublicacion;
+  let prevOcultarImportarFotosWeb;
+  let prevSnack;
+  let prevSnackErr;
   let snackCalls;
   let copiarCalls;
 
@@ -28,6 +34,12 @@ describe('Web: usarFotosAnimalWeb deduplica por origen', () => {
     prevDoc = global.document;
     prevWebOrigen = Web._webOrigen;
     prevCopiando = Web._copiandoFotos;
+    prevPublicacionAbiertaId = Web._publicacionAbiertaId;
+    prevGuardarBorradorPortadaWeb = Web._guardarBorradorPortadaWeb;
+    prevCopiarFotoAPublicacion = Web._copiarFotoAPublicacion;
+    prevOcultarImportarFotosWeb = Web.ocultarImportarFotosWeb;
+    prevSnack = Web._snack;
+    prevSnackErr = Web._snackErr;
     snackCalls = [];
     copiarCalls = [];
 
@@ -51,6 +63,12 @@ describe('Web: usarFotosAnimalWeb deduplica por origen', () => {
     restoreDocument(prevDoc);
     Web._webOrigen = prevWebOrigen;
     Web._copiandoFotos = prevCopiando;
+    Web._publicacionAbiertaId = prevPublicacionAbiertaId;
+    Web._guardarBorradorPortadaWeb = prevGuardarBorradorPortadaWeb;
+    Web._copiarFotoAPublicacion = prevCopiarFotoAPublicacion;
+    Web.ocultarImportarFotosWeb = prevOcultarImportarFotosWeb;
+    Web._snack = prevSnack;
+    Web._snackErr = prevSnackErr;
   });
 
   it('primera importación crea una copia por foto con origen', async () => {
