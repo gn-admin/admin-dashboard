@@ -659,6 +659,11 @@ const API = {
     try { return await this._post('web-deploy-estado', {}, { sinCarga: true }); }
     catch (err) { return { status: 'error', data: null, error: (err && err.message) || 'No disponible' }; }
   },
+  // Diagnóstico del backend desplegado (versión real y funciones presentes).
+  async estadoCuerpoWeb() {
+    try { return await this._post('web-deploy-cuerpo', {}, { sinCarga: true }); }
+    catch (err) { return { status: 'error', data: null, error: (err && err.message) || 'No disponible' }; }
+  },
   async dispararDeployWeb() {
     try { return await this._post('web-deploy', {}); }
     catch (err) { return { status: 'error', ok: false, codigo: (err && err.code) || null, error: (err && err.message) || 'No se pudo lanzar el deploy' }; }

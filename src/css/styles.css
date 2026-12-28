@@ -22651,3 +22651,16 @@ button.hoy-item:focus-visible { background: var(--surface-muted); outline: none;
 .web-diff-valor { flex: 1 1 auto; word-break: break-word; }
 .web-diff-antes { color: var(--gray-500, #6b7280); text-decoration: line-through; }
 .web-diff-despues { color: var(--gray-900, #111827); font-weight: 600; }
+
+/* Salud del sistema (avisos de estado pendiente en el gestor web). */
+.web-salud--sistema { margin-top: 8px; }
+.web-salud-sistema-lista { list-style: none; margin: 0; padding: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.web-salud-sistema-item { display: flex; gap: 8px; align-items: flex-start; font-size: .82rem; line-height: 1.35; }
+.web-salud-sistema-icono { flex: 0 0 auto; width: 1.1em; text-align: center; }
+.web-salud-sistema-item.is-warn .web-salud-sistema-icono { color: #b45309; }
+.web-salud-sistema-item.is-ok .web-salud-sistema-icono { color: #146c43; }
+.web-salud-sistema-item.is-warn b { color: #7a4a00; }
+.web-salud-sistema-btn { margin-top: 10px; }
+html[data-theme="dark"] .web-salud-sistema-item.is-warn b { color: #fbbf24; }
+html[data-theme="dark"] .web-salud-sistema-item.is-warn .web-salud-sistema-icono { color: #fbbf24; }
+html[data-theme="dark"] .web-salud-sistema-item.is-ok .web-salud-sistema-icono { color: #7ce3a4; }

@@ -217,3 +217,4 @@ scripts/*
 !scripts/auditar-duplicados-web.mjs
 !tests/auditar-duplicados-web.test.js
 !tests/web-preview-cambios.test.js
+!tests/web-salud-sistema.test.js

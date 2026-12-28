@@ -91,6 +91,10 @@ const Web = {
   _portadaAjuste: null,
   _portadaAplicando: false,
   _deployEstado: null,
+  _cuerpoEstado: undefined,
+  _cargandoCuerpoWeb: false,
+  _deployFallo: null,
+  _saludSistemaAbierta: false,
   _secundarioCargado: false,
   _cargando: false,
   _cargado: false,
@@ -1756,16 +1760,152 @@ const Web = {
     </details>`;
   },
 
+  /** Fecha corta para los avisos de salud del sistema (puro). */
+  _fechaSaludWeb(v) {
+    if (!v) return '';
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return d.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return d.toISOString().slice(0, 16).replace('T', ' ');
+    }
+  },
+
+  /** Salud del sistema: avisos de estado pendiente (deploy, endpoints, versión). */
+  _saludSistemaHtml() {
+    if (this._soloAnimalesWeb()) return '';
+    const checks = [];
+    const add = (estado, texto, extra) => checks.push({ estado: estado, texto: texto, extra: extra || '' });
+    const dep = this._deployEstado;
+    if (dep === null || dep === undefined) {
+      add('warn', 'Endpoint `web-deploy-estado` sin desplegar o sin respuesta', 'No se puede comprobar el deploy automático.');
+    } else if (!dep.configurado) {
+      add('warn', 'Deploy automático sin configurar', 'Falta GITHUB_DEPLOY_TOKEN en las propiedades de Apps Script.');
+    } else {
+      add('ok', 'Deploy automático activo', (dep.repo || 'repo') + ' · ' + (dep.workflow || 'deploy.yml') + ' (' + (dep.ref || 'main') + ')');
+    }
+    const ultimo = dep && dep.ultimo_deploy;
+    if (ultimo && ultimo.conclusion) {
+      const concl = String(ultimo.conclusion);
+      const fecha = this._fechaSaludWeb(ultimo.actualizado || ultimo.creado);
+      const numero = ultimo.numero ? ' · run ' + ultimo.numero : '';
+      const fallo = ['failure', 'timed_out', 'cancelled', 'startup_failure', 'action_required'].indexOf(concl) !== -1;
+      if (fallo) add('warn', 'Último deploy fallido (' + concl + ')', (fecha || '') + numero + (ultimo.url ? ' · ' + ultimo.url : ''));
+      else if (concl === 'success') add('ok', 'Último deploy correcto', (fecha || '') + numero);
+      else add('ok', 'Último deploy en curso (' + concl + ')', (fecha || '') + numero);
+    } else if (ultimo && ultimo.estado && ultimo.estado !== 'completed') {
+      add('ok', 'Deploy en curso (' + ultimo.estado + ')', (this._fechaSaludWeb(ultimo.creado) || '') + (ultimo.url ? ' · ' + ultimo.url : ''));
+    }
+    const falloLocal = this._leerFalloDeployWeb();
+    if (falloLocal) {
+      const fechaFallo = new Date(falloLocal.t);
+      const fechaBack = ultimo && (ultimo.actualizado || ultimo.creado) ? Date.parse(ultimo.actualizado || ultimo.creado) : 0;
+      if (!fechaBack || Number(falloLocal.t) > fechaBack) {
+        add('warn', 'Deploy fallido al ' + (falloLocal.contexto || 'guardar') + ': ' + falloLocal.motivo,
+          (isNaN(fechaFallo.getTime()) ? '' : fechaFallo.toLocaleString('es-ES')) + ' · Reintenta con «Regenerar web».');
+      }
+    }
+    if (this._cuerpoEstado === undefined) {
+      add('ok', 'Comprobando la versión del backend…', '');
+    } else if (this._cuerpoEstado === null) {
+      add('warn', 'Endpoint `web-deploy-cuerpo` sin desplegar o sin respuesta', 'No se puede leer la versión real del backend.');
+    } else {
+      const c = this._cuerpoEstado;
+      if (c.version) add('ok', 'Backend desplegado', 'versión ' + String(c.version));
+      else add('warn', 'Backend sin sello de versión', 'Falta desplegar `web-deploy-cuerpo` actualizado.');
+      if (c.construir_con_saneado === false) add('warn', 'Backend desactualizado', 'Falta desplegar `webSanearHtml` en la publicación.');
+    }
+    const avisos = checks.filter(c => c.estado === 'warn').length;
+    const filas = checks.map(c => `<li class="web-salud-sistema-item is-${c.estado}"><span class="web-salud-sistema-icono" aria-hidden="true">${c.estado === 'warn' ? '⚠' : '✓'}</span><span><b>${this._esc(c.texto)}</b>${c.extra ? ` <span class="web-sub">${this._esc(c.extra)}</span>` : ''}</span></li>`).join('');
+    const boton = ((dep && dep.configurado) || falloLocal)
+      ? '<button type="button" class="btn btn-outline-green btn-sm web-salud-sistema-btn" data-action="regenerarWeb" data-pass="el">Regenerar web</button>'
+      : '';
+    return `<details class="web-salud web-salud--sistema" id="web-salud-sistema"${this._saludSistemaAbierta ? ' open' : ''}>
+      <summary><span class="web-salud-titulo">Salud del sistema</span><span class="web-salud-count ${avisos ? 'is-warn' : ''}">${avisos ? avisos + (avisos === 1 ? ' aviso' : ' avisos') : 'Todo en orden'}</span></summary>
+      <div class="web-salud-lista">
+        <ul class="web-salud-sistema-lista">${filas}</ul>
+        ${boton}
+      </div>
+    </details>`;
+  },
+
+  /** Guarda el último fallo local de deploy para que la salud lo avise. */
+  _registrarFalloDeployWeb(d, contexto) {
+    const motivo = (d && (d.error || (d.codigo ? 'GitHub respondió ' + d.codigo : d.motivo))) || 'sin detalle';
+    const rec = { t: Date.now(), motivo: String(motivo), contexto: String(contexto || 'publicar') };
+    this._deployFallo = rec;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('gn_web_deploy_fallo', JSON.stringify(rec)); } catch (e) {}
+    this._renderSaludSistema();
+    return rec;
+  },
+
+  _leerFalloDeployWeb() {
+    if (this._deployFallo) return this._deployFallo;
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem('gn_web_deploy_fallo');
+      if (!raw) return null;
+      const r = JSON.parse(raw);
+      if (r && r.t) { this._deployFallo = r; return r; }
+    } catch (e) {}
+    return null;
+  },
+
+  _limpiarFalloDeployWeb() {
+    this._deployFallo = null;
+    try { if (typeof localStorage !== 'undefined') localStorage.removeItem('gn_web_deploy_fallo'); } catch (e) {}
+  },
+
+  /** Comprueba el cuerpo desplegado en el backend (`web-deploy-cuerpo`). */
+  async _cargarCuerpoWeb() {
+    if (this._cargandoCuerpoWeb) return this._cuerpoEstado;
+    if (this._soloAnimalesWeb()) { this._cuerpoEstado = null; return null; }
+    if (typeof API === 'undefined' || !API || typeof API.estadoCuerpoWeb !== 'function') {
+      this._cuerpoEstado = null;
+      this._renderSaludSistema();
+      return null;
+    }
+    this._cargandoCuerpoWeb = true;
+    try {
+      const res = await API.estadoCuerpoWeb();
+      this._cuerpoEstado = (res && res.data) || null;
+    } catch (e) {
+      this._cuerpoEstado = null;
+    } finally {
+      this._cargandoCuerpoWeb = false;
+    }
+    this._renderSaludSistema();
+    return this._cuerpoEstado;
+  },
+
+  /** Repinta la salud del sistema en su sitio sin tocar el resto del panel. */
+  _renderSaludSistema() {
+    if (typeof document === 'undefined' || !document.getElementById) return false;
+    const host = document.getElementById('web-salud-host');
+    if (!host) return false;
+    this._renderSalud(host);
+    return true;
+  },
+
   /** Repinta el panel de salud conservando si estaba abierto (restaurar, guardar). */
   _renderSalud(host) {
     if (!host) return;
-    const antes = typeof host.querySelector === 'function' ? host.querySelector('#web-salud') : null;
+    const q = sel => (typeof host.querySelector === 'function' ? host.querySelector(sel) : null);
+    const antes = q('#web-salud');
     if (antes && typeof antes.open === 'boolean') this._saludAbierta = antes.open;
-    host.innerHTML = this._saludHtml();
-    const det = typeof host.querySelector === 'function' ? host.querySelector('#web-salud') : null;
-    if (det && typeof det.addEventListener === 'function') {
-      det.addEventListener('toggle', () => { this._saludAbierta = !!det.open; });
-    }
+    const antesSis = q('#web-salud-sistema');
+    if (antesSis && typeof antesSis.open === 'boolean') this._saludSistemaAbierta = antesSis.open;
+    host.innerHTML = this._saludHtml() + this._saludSistemaHtml();
+    const engancha = (sel, campo) => {
+      const det = q(sel);
+      if (det && typeof det.addEventListener === 'function') {
+        det.addEventListener('toggle', () => { this[campo] = !!det.open; });
+      }
+    };
+    engancha('#web-salud', '_saludAbierta');
+    engancha('#web-salud-sistema', '_saludSistemaAbierta');
+    if (this._cuerpoEstado === undefined) this._cargarCuerpoWeb();
   },
 
   _html() {
@@ -1826,7 +1966,7 @@ const Web = {
         <span class="web-meta-texto" id="web-meta-texto">${this._esc(this._metaHtml())}</span>
         ${soloAnimales ? '' : '<div id="web-deploy-estado" class="web-deploy-estado" aria-live="polite"></div>'}
       </div>
-      ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml() || (this._cargando ? '<details class="web-salud web-salud--cargando" aria-hidden="true"><summary><span class="web-salud-titulo">Salud del contenido</span><span class="web-salud-count">Cargando…</span></summary></details>' : '')}</div>`}
+      ${soloAnimales ? '' : `<div id="web-salud-host">${this._saludHtml() || (this._cargando ? '<details class="web-salud web-salud--cargando" aria-hidden="true"><summary><span class="web-salud-titulo">Salud del contenido</span><span class="web-salud-count">Cargando…</span></summary></details>' : '')}${this._saludSistemaHtml()}</div>`}
       <div class="web-tabs" role="tablist" aria-label="Contenido publicable">
         ${tabBtn('animal', 'Animales', Icons.paw, contadoresPendientes ? '…' : totalAnimales, contadoresPendientes ? ', sin cargar' : `, ${totalAnimales} ${totalAnimales === 1 ? 'publicación' : 'publicaciones'}`)}
         ${soloAnimales ? '' : [
@@ -1902,11 +2042,14 @@ const Web = {
     if (this._soloAnimalesWeb()) { this._deployEstado = null; return null; }
     if (typeof API.estadoDeployWeb !== 'function') {
       this._deployEstado = null;
+      this._cargarCuerpoWeb();
       this._pintarChipDeploy();
       return null;
     }
     const res = await API.estadoDeployWeb();
     this._deployEstado = (res && res.data) || null;
+    if (this._cuerpoEstado === undefined) this._cargarCuerpoWeb();
+    this._renderSaludSistema();
     // El panel monta la página en varios pasos: si el chip aún no está en el
     // DOM, se reintenta un par de veces en vez de quedarse vacío.
     if (!this._pintarChipDeploy() && (intento || 0) < 4) {
@@ -1925,6 +2068,8 @@ const Web = {
     this._snack('Lanzando el despliegue de la web…');
     try {
       const res = await API.dispararDeployWeb();
+      if (res && res.ok === false) this._registrarFalloDeployWeb(res, 'regenerar web');
+      else this._limpiarFalloDeployWeb();
       const aviso = this.mensajeDeployManual(res);
       this._snack(aviso.texto, aviso.tipo);
       await this._cargarEstadoDeploy();
@@ -7808,11 +7953,13 @@ const Web = {
     if (!d) return { texto, tipo: undefined };
     if (d.ok === false) {
       const motivo = d.error || (d.codigo ? 'GitHub respondió ' + d.codigo : 'sin detalle');
+      this._registrarFalloDeployWeb(d, 'publicar');
       return {
         texto: texto + ', pero el deploy automático no se ha lanzado (' + motivo + '). La web sigue con la versión anterior: relánzalo desde GitHub Actions.',
         tipo: 'warning'
       };
     }
+    this._limpiarFalloDeployWeb();
     if (d.disparado === false) {
       return { texto: texto + '. Ya hay un despliegue en marcha: la página SEO se actualizará en 2–3 min', tipo: undefined };
     }
