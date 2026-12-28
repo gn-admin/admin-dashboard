@@ -11048,13 +11048,55 @@ const Dashboard = {
     }
   },
 
+  // Operaciones de contrato que dejó la versión antigua al reintentar con el
+  // id 'preview' (no existe en la hoja): no se pueden sincronizar y no deben
+  // quedarse en la cola ni en la bandeja de fallidas.
+  _esOpContratoInvalida(op) {
+    if (!op || (op.m !== 'createContrato' && op.m !== 'updateContrato')) return false;
+    const a = op.a || [];
+    const obj = op.m === 'updateContrato' ? (a[1] || {}) : (a[0] || {});
+    const id = op.m === 'updateContrato' ? a[0] : (obj && obj.id);
+    const txt = String(id === undefined || id === null ? '' : id).trim();
+    const objId = String((obj && obj.id) || '').trim();
+    return !txt || txt === 'preview' || objId === 'preview';
+  },
+
+  // Quita de la cola las operaciones obsoletas de un contrato que se acaba de
+  // guardar y enviar: ya hay un estado nuevo y no deben pisarlo al reintentar.
+  _limpiarOpsContrato_(contratoId, adopcionId) {
+    const quitar = (op) => {
+      if (!op || (op.m !== 'createContrato' && op.m !== 'updateContrato')) return false;
+      if (this._esOpContratoInvalida(op)) return true;
+      const a = op.a || [];
+      const obj = op.m === 'updateContrato' ? (a[1] || {}) : (a[0] || {});
+      const id = String(op.m === 'updateContrato' ? (a[0] || '') : ((obj && obj.id) || ''));
+      if (contratoId && id === String(contratoId)) return true;
+      if (adopcionId && obj && String(obj.adopcion_id || '') === String(adopcionId)) return true;
+      return false;
+    };
+    ['gn_pending_ops', 'gn_pending_failed'].forEach((clave) => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(clave) || '[]');
+        if (!Array.isArray(raw)) return;
+        const rest = raw.filter(o => !quitar(o));
+        if (rest.length !== raw.length) localStorage.setItem(clave, JSON.stringify(rest));
+      } catch (e) {}
+    });
+    if (typeof this._renderPendingBadge === 'function') this._renderPendingBadge();
+  },
+
   // Cola de operaciones pendientes (offline): se reintenta al volver la red.
   // El backend hace upsert por id, asi reintentar nunca duplica filas.
   _queueOps() {
     try {
       const limite = Date.now() - 7 * 24 * 60 * 60 * 1000;
       const q = JSON.parse(localStorage.getItem('gn_pending_ops') || '[]');
-      return (Array.isArray(q) ? q : []).filter(o => !o.ts || o.ts < 1e12 || o.ts >= limite);
+      const raw = Array.isArray(q) ? q : [];
+      const limpia = raw.filter(o => !this._esOpContratoInvalida(o) && (!o.ts || o.ts < 1e12 || o.ts >= limite));
+      if (limpia.length !== raw.length) {
+        try { localStorage.setItem('gn_pending_ops', JSON.stringify(limpia)); } catch (e) {}
+      }
+      return limpia;
     } catch { return []; }
   },
 
@@ -11071,7 +11113,13 @@ const Dashboard = {
   },
 
   _failedOps() {
-    try { return JSON.parse(localStorage.getItem('gn_pending_failed') || '[]'); } catch { return []; }
+    try {
+      const raw = JSON.parse(localStorage.getItem('gn_pending_failed') || '[]');
+      const lista = Array.isArray(raw) ? raw : [];
+      const limpia = lista.filter(o => !this._esOpContratoInvalida(o));
+      if (limpia.length !== lista.length) localStorage.setItem('gn_pending_failed', JSON.stringify(limpia));
+      return limpia;
+    } catch { return []; }
   },
 
   _saveFailedOps(list) {
@@ -22334,12 +22382,16 @@ const Dashboard = {
     this._modalRestoreFocus('contrato-modal');
   },
 
+  async _contratosServidor() {
+    const res = await API.getContratos();
+    return (res && Array.isArray(res.data)) ? res.data : [];
+  },
+
   /** Comprueba en el servidor que la fila del contrato existe de verdad. */
   async _contratoEstaEnServidor(contratoId) {
     const id = String(contratoId || '').trim();
     if (!id) return false;
-    const res = await API.getContratos();
-    const filas = (res && Array.isArray(res.data)) ? res.data : [];
+    const filas = await this._contratosServidor();
     return filas.some(c => c && String(c.id) === id);
   },
 
@@ -22375,43 +22427,88 @@ const Dashboard = {
         entidad_web: entidad.web
       };
       if (!this.contratos) this.contratos = [];
+      const esPendienteFirma = (c) => c && String(c.adopcion_id || '') === String(adopcionId)
+        && (String(c.firma_estado || '') === 'pendiente' || String(c.estado || '') === 'pendiente_firma');
+      const idValido = (x) => {
+        const id = String((x && x.id) || '').trim();
+        return (id && id !== 'preview') ? id : '';
+      };
       // Reutiliza el enlace pendiente si ya se envió antes para este caso: así
       // no se crean contratos duplicados al reintentar.
-      const pendiente = this.contratos.find(c => c.adopcion_id === adopcionId
-        && String(c.firma_estado || '') === 'pendiente');
+      const pendienteLocal = this.contratos.find(esPendienteFirma) || null;
+      // Si hay un pendiente en el navegador, se mira la hoja para recuperar su
+      // id y versión reales: el navegador puede tener el id 'preview' o una
+      // versión antigua que el backend rechazaría al guardar.
+      let pendienteServidor = null;
+      if (pendienteLocal) {
+        try { pendienteServidor = (await this._contratosServidor()).find(esPendienteFirma) || null; }
+        catch (errLeer) { pendienteServidor = null; }
+      }
+      const idServidor = idValido(pendienteServidor);
+      let filaPendiente = null;
+      if (idServidor) {
+        filaPendiente = this.contratos.find(x => esPendienteFirma(x) && idValido(x) === idServidor) || null;
+        if (!filaPendiente) {
+          filaPendiente = Object.assign({}, pendienteServidor);
+          this.contratos.push(filaPendiente);
+        }
+      } else if (pendienteLocal) {
+        filaPendiente = pendienteLocal;
+      }
       let contratoId;
-      if (pendiente) {
-        // `_contratoPreviewData` trae id 'preview': no debe pisar el id real
-        // del contrato pendiente (si no, la firma se pide para 'preview').
-        const idActual = String(pendiente.id || '').trim();
-        // Un id 'preview' guardado por versiones anteriores tampoco sirve.
-        const idPendiente = (idActual && idActual !== 'preview') ? idActual
-          : ('ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
-        Object.assign(pendiente, d, common);
-        pendiente.id = idPendiente;
-        pendiente.adopcion_id = adopcionId;
+      if (filaPendiente) {
+        const idPendiente = idServidor || idValido(filaPendiente)
+          || ('ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+        // Quita pendientes de esta adopción con otro id (p. ej. 'preview'):
+        // no deben quedar duplicados ni reutilizarse.
+        this.contratos = this.contratos.filter(x => x === filaPendiente
+          || !(esPendienteFirma(x) && String(x.id || '') !== idPendiente));
+        const creado = filaPendiente.creado || (pendienteServidor && pendienteServidor.creado) || new Date().toISOString();
+        Object.assign(filaPendiente, d, common);
+        filaPendiente.id = idPendiente;
+        filaPendiente.adopcion_id = adopcionId;
+        filaPendiente.creado = creado;
+        // Upsert por id sin versión: si el navegador guardó una versión
+        // anterior de la fila, el backend rechazaría el guardado por
+        // conflicto de versión. Después se guarda la versión que devuelve.
+        delete filaPendiente.version;
+        delete filaPendiente._row;
         this.saveLocal();
         // El backend hace upsert por id: createContrato vuelve a guardar el
         // pendiente aunque su primera creación no llegara a la hoja.
+        let saved;
         try {
-          await API.createContrato(pendiente);
+          saved = await API.createContrato(filaPendiente);
         } catch (errSave) {
           throw new Error('No se pudo guardar el contrato pendiente antes de enviarlo: ' + this._errMsg(errSave));
         }
-        contratoId = pendiente.id;
+        const sd = saved && saved.data;
+        if (sd && sd.version !== undefined && sd.version !== null && sd.version !== '') filaPendiente.version = sd.version;
+        if (idValido(sd)) filaPendiente.id = sd.id;
+        this.saveLocal();
+        contratoId = filaPendiente.id;
+        // Ya hay un guardado nuevo: sobra cualquier operación vieja en cola
+        // para este contrato (reintentos anteriores con el id 'preview').
+        this._limpiarOpsContrato_(contratoId, adopcionId);
       } else {
         const c = Object.assign({}, d, common, {
           id: 'ctr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
           adopcion_id: adopcionId,
           creado: new Date().toISOString()
         });
+        delete c._row;
         this.contratos.push(c);
         this.saveLocal();
         // Guardado sin capturar el error: si no queda en el servidor no se
         // inicia la firma. Si falla, se quita el contrato local para no
         // reutilizar un pendiente fantasma en el siguiente intento.
         try {
-          await API.createContrato(c);
+          const saved = await API.createContrato(c);
+          const sd = saved && saved.data;
+          if (sd && sd.version !== undefined && sd.version !== null && sd.version !== '') c.version = sd.version;
+          if (idValido(sd)) c.id = sd.id;
+          this.saveLocal();
+          this._limpiarOpsContrato_(c.id, adopcionId);
         } catch (errSave) {
           const idx = this.contratos.indexOf(c);
           if (idx !== -1) this.contratos.splice(idx, 1);

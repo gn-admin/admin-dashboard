@@ -33,13 +33,24 @@ async function abrirModal(browser) {
       createContrato: async (c) => {
         window.__apiCalls.push({ metodo: 'createContrato', contrato: JSON.parse(JSON.stringify(c)) });
         if (window.__falloCreate) throw new Error(window.__falloCreate);
+        let version = 1;
         if (!window.__noGuardarContrato) {
           const copia = JSON.parse(JSON.stringify(c));
           const i = window.__servidorContratos.findIndex(x => x.id === copia.id);
-          if (i >= 0) window.__servidorContratos[i] = copia;
-          else window.__servidorContratos.push(copia);
+          if (i >= 0) {
+            const verActual = window.__servidorContratos[i].version || 1;
+            if (c.version !== undefined && c.version !== null && c.version !== '' && String(c.version) !== String(verActual)) {
+              throw new Error('El registro ha cambiado desde que lo abriste. Recarga antes de guardar.');
+            }
+            version = verActual + 1;
+            copia.version = version;
+            window.__servidorContratos[i] = copia;
+          } else {
+            copia.version = 1;
+            window.__servidorContratos.push(copia);
+          }
         }
-        return { status: 'success', data: { id: c.id } };
+        return { status: 'success', data: { id: c.id, version } };
       },
       getContratos: async () => {
         window.__apiCalls.push({ metodo: 'getContratos' });
@@ -199,13 +210,86 @@ describe('Contrato online · modal con adopción inventada', () => {
       const r = await page.evaluate(() => ({
         calls: window.__apiCalls,
         servidor: window.__servidorContratos,
+        contratos: window.__dashboard.contratos,
         snack: window.__snack
       }));
       const creado = r.calls.find(c => c.metodo === 'createContrato').contrato;
       assert.match(creado.id, /^ctr_/, 'Se reenvía el pendiente con un id nuevo válido');
       assert.equal(r.servidor.length, 1);
       assert.equal(r.servidor[0].id, creado.id);
+      assert.equal(r.contratos.length, 1, 'No quedan pendientes duplicados con id preview');
+      assert.equal(r.contratos[0].id, creado.id);
+      assert.equal(r.contratos[0].version, 1, 'Se guarda la versión devuelta por el servidor');
       assert.equal(r.calls.find(c => c.metodo === 'iniciarFirmaContrato').args.contrato_id, creado.id);
+      assert.match(r.snack.msg, /Enlace de firma enviado/);
+      assert.deepEqual(errores, []);
+      assert.deepEqual(peticiones, []);
+      await context.close();
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  });
+
+  it('recupera el pendiente de la hoja aunque el navegador tenga id preview y una versión vieja', async (t) => {
+    let browser;
+    try { browser = await chromium.launch({ headless: true }); } catch (err) { t.skip(`Chromium no disponible: ${err.message}`); return; }
+    try {
+      const { context, page, errores, peticiones } = await abrirModal(browser);
+      await page.evaluate(() => {
+        window.__servidorContratos = [{ id: 'ctr_servidor', adopcion_id: 'adp_inventada', firma_estado: 'pendiente', estado: 'pendiente_firma', version: 8 }];
+        window.__dashboard.contratos = [{ id: 'preview', adopcion_id: 'adp_inventada', firma_estado: 'pendiente', estado: 'pendiente_firma', version: 7 }];
+      });
+      await page.click('#contrato-modal button[type="submit"]');
+      await page.waitForFunction(() => window.__apiCalls.some(c => c.metodo === 'iniciarFirmaContrato'));
+      const r = await page.evaluate(() => ({
+        calls: window.__apiCalls,
+        servidor: window.__servidorContratos,
+        contratos: window.__dashboard.contratos,
+        snack: window.__snack
+      }));
+      const creado = r.calls.find(c => c.metodo === 'createContrato').contrato;
+      assert.equal(creado.id, 'ctr_servidor', 'Se reutiliza el id real de la hoja, sin duplicar');
+      assert.equal(Object.prototype.hasOwnProperty.call(creado, 'version'), false, 'No se envía la versión vieja');
+      assert.equal(r.servidor.length, 1, 'No se crea una fila duplicada');
+      assert.equal(r.servidor[0].version, 9);
+      assert.equal(r.contratos.length, 1, 'Se limpia el pendiente local con id preview');
+      assert.equal(r.contratos[0].id, 'ctr_servidor');
+      assert.equal(r.contratos[0].version, 9);
+      assert.equal(r.calls.find(c => c.metodo === 'iniciarFirmaContrato').args.contrato_id, 'ctr_servidor');
+      assert.match(r.snack.msg, /Enlace de firma enviado/);
+      assert.deepEqual(errores, []);
+      assert.deepEqual(peticiones, []);
+      await context.close();
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  });
+
+  it('reutiliza el pendiente local con el mismo id aunque tenga versión vieja', async (t) => {
+    let browser;
+    try { browser = await chromium.launch({ headless: true }); } catch (err) { t.skip(`Chromium no disponible: ${err.message}`); return; }
+    try {
+      const { context, page, errores, peticiones } = await abrirModal(browser);
+      await page.evaluate(() => {
+        window.__servidorContratos = [{ id: 'ctr_servidor', adopcion_id: 'adp_inventada', firma_estado: 'pendiente', estado: 'pendiente_firma', version: 8 }];
+        window.__dashboard.contratos = [{ id: 'ctr_servidor', adopcion_id: 'adp_inventada', firma_estado: 'pendiente', estado: 'pendiente_firma', version: 7 }];
+      });
+      await page.click('#contrato-modal button[type="submit"]');
+      await page.waitForFunction(() => window.__apiCalls.some(c => c.metodo === 'iniciarFirmaContrato'));
+      const r = await page.evaluate(() => ({
+        calls: window.__apiCalls,
+        servidor: window.__servidorContratos,
+        contratos: window.__dashboard.contratos,
+        snack: window.__snack
+      }));
+      const creado = r.calls.find(c => c.metodo === 'createContrato').contrato;
+      assert.equal(creado.id, 'ctr_servidor');
+      assert.equal(Object.prototype.hasOwnProperty.call(creado, 'version'), false, 'No se envía la versión vieja');
+      assert.equal(r.servidor.length, 1);
+      assert.equal(r.servidor[0].version, 9);
+      assert.equal(r.contratos.length, 1);
+      assert.equal(r.contratos[0].version, 9);
+      assert.equal(r.calls.find(c => c.metodo === 'iniciarFirmaContrato').args.contrato_id, 'ctr_servidor');
       assert.match(r.snack.msg, /Enlace de firma enviado/);
       assert.deepEqual(errores, []);
       assert.deepEqual(peticiones, []);

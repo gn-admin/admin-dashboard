@@ -292,7 +292,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1101';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1102';/);
   });
 });
 
@@ -1086,6 +1086,34 @@ describe('Fase 5.4 · Cola offline (gn_pending_ops)', () => {
       globalThis.localStorage = prevLS;
       globalThis.Auth = prevAuth;
       globalThis.API = prevApi;
+    }
+  });
+
+  it('descarta de la cola y de fallidas las operaciones de contrato con id preview', () => {
+    const prevLS = globalThis.localStorage;
+    const almacen = {
+      gn_pending_ops: JSON.stringify([
+        { m: 'updateContrato', a: ['preview', { id: 'preview', adopcion_id: 'adp_1' }], uid: 'u1', ts: Date.now() },
+        { m: 'updateContrato', a: ['preview', { id: 'preview', adopcion_id: 'adp_1' }], uid: 'u1', ts: Date.now() },
+        { m: 'updateContrato', a: ['ctr_ok', { id: 'ctr_ok', adopcion_id: 'adp_2', estado: 'pendiente_firma' }], uid: 'u1', ts: Date.now() },
+        { m: 'updateAnimal', a: ['a1', { nombre: 'Luna' }], uid: 'u1', ts: Date.now() }
+      ]),
+      gn_pending_failed: JSON.stringify([
+        { m: 'updateContrato', a: ['preview', { id: 'preview' }], error: 'Contrato no encontrado' },
+        { m: 'createContrato', a: [{ id: 'preview' }] }
+      ])
+    };
+    globalThis.localStorage = { getItem: (k) => (k in almacen ? almacen[k] : null), setItem: (k, v) => { almacen[k] = String(v); } };
+    try {
+      const { ctx } = fakeCola();
+      const cola = ctx._queueOps();
+      assert.equal(cola.length, 2, 'Solo quedan las operaciones válidas');
+      assert.ok(cola.every(o => JSON.stringify(o.a).indexOf('preview') === -1));
+      assert.equal(JSON.parse(almacen.gn_pending_ops).length, 2, 'La cola guardada también se limpia');
+      assert.deepEqual(ctx._failedOps(), [], 'Las fallidas con id preview también se descartan');
+      assert.equal(JSON.parse(almacen.gn_pending_failed).length, 0);
+    } finally {
+      globalThis.localStorage = prevLS;
     }
   });
 
