@@ -11082,7 +11082,8 @@ const Dashboard = {
         if (rest.length !== raw.length) localStorage.setItem(clave, JSON.stringify(rest));
       } catch (e) {}
     });
-    if (typeof this._renderPendingBadge === 'function') this._renderPendingBadge();
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function'
+      && typeof this._renderPendingBadge === 'function') this._renderPendingBadge();
   },
 
   // Cola de operaciones pendientes (offline): se reintenta al volver la red.
@@ -21977,8 +21978,45 @@ const Dashboard = {
       if (!this.contratos) this.contratos = [];
       this.contratos.push(fila);
       this.saveLocal();
-      this._cacheSet('contratos', this.contratos);
-      await this._apiCreateRow(() => API.createContrato(fila), { m: 'createContrato', a: [fila] });
+      if (typeof this._cacheSet === 'function') this._cacheSet('contratos', this.contratos);
+      const quitarFilaLocal = () => {
+        const i = this.contratos.indexOf(fila);
+        if (i !== -1) this.contratos.splice(i, 1);
+        this.saveLocal();
+        if (typeof this._cacheSet === 'function') this._cacheSet('contratos', this.contratos);
+      };
+      // Guardado directo (sin capturar el error ni encolar): si la fila no
+      // queda en la hoja, no se da el contrato por guardado.
+      let guardado = null;
+      try {
+        guardado = await API.createContrato(fila);
+      } catch (errSave) {
+        quitarFilaLocal();
+        const fallo = new Error('No se pudo guardar el contrato en el servidor: ' + this._errMsg(errSave));
+        fallo.mostrarDirecto = true;
+        throw fallo;
+      }
+      const datosGuardado = guardado && guardado.data;
+      if (datosGuardado && datosGuardado.version !== undefined && datosGuardado.version !== null && datosGuardado.version !== '') fila.version = datosGuardado.version;
+      if (datosGuardado && datosGuardado.id) fila.id = datosGuardado.id;
+      let enServidor = false;
+      try {
+        enServidor = await this._contratoEstaEnServidor(fila.id, fila.pdf_file_id);
+      } catch (errVer) {
+        quitarFilaLocal();
+        const fallo = new Error('No se pudo comprobar que el contrato quedó guardado en el servidor: ' + this._errMsg(errVer));
+        fallo.mostrarDirecto = true;
+        throw fallo;
+      }
+      if (!enServidor) {
+        quitarFilaLocal();
+        const fallo = new Error('El contrato no quedó guardado en el servidor. Revisa la conexión e inténtalo de nuevo.');
+        fallo.mostrarDirecto = true;
+        throw fallo;
+      }
+      this.saveLocal();
+      if (typeof this._cacheSet === 'function') this._cacheSet('contratos', this.contratos);
+      if (typeof this._limpiarOpsContrato_ === 'function') this._limpiarOpsContrato_(fila.id, adopcionId);
       p.estado_firma = 'firmado';
       p.contrato_borrador_json = '';
       try { await API.updateAdopcion(adopcionId, { estado_firma: 'firmado', contrato_borrador_json: '' }); } catch (err) { /* local */ }
@@ -21988,7 +22026,7 @@ const Dashboard = {
       this.showSnackbar('PDF guardado. La fase no cambia: revísalo y avanza a Entrega si todo está bien.', 'success');
     } catch (err) {
       if (err && err.code === 'CANCELADO') this.showSnackbar('Subida cancelada', 'warning');
-      else this._snackErr(err, 'No se pudo guardar el contrato: ' + this._errMsg(err));
+      else this._snackErr(err, (err && err.mostrarDirecto) ? this._errMsg(err) : 'No se pudo guardar el contrato: ' + this._errMsg(err));
     } finally {
       if (directo) this.hideLoading();
       this._busyEnd(key);
@@ -22387,12 +22425,18 @@ const Dashboard = {
     return (res && Array.isArray(res.data)) ? res.data : [];
   },
 
-  /** Comprueba en el servidor que la fila del contrato existe de verdad. */
-  async _contratoEstaEnServidor(contratoId) {
+  /** Comprueba en el servidor que la fila del contrato existe de verdad y, si
+   * se indica, que tiene el PDF subido esperado. */
+  async _contratoEstaEnServidor(contratoId, pdfFileId) {
     const id = String(contratoId || '').trim();
     if (!id) return false;
     const filas = await this._contratosServidor();
-    return filas.some(c => c && String(c.id) === id);
+    const fila = filas.find(c => c && String(c.id) === id) || null;
+    if (!fila) return false;
+    if (pdfFileId !== undefined && pdfFileId !== null && String(pdfFileId) !== '') {
+      return String(fila.pdf_file_id || '') === String(pdfFileId);
+    }
+    return true;
   },
 
   // Crea el contrato con los datos ya rellenos, sin firma, y manda al
@@ -23000,15 +23044,53 @@ const Dashboard = {
       });
       const datos = (res && res.data) || {};
       if (!datos.fileId) throw new Error(datos.error || 'Drive no devolvió el archivo');
+      const pdfAntes = { pdf_url: contrato.pdf_url || '', pdf_file_id: contrato.pdf_file_id || '' };
+      const restaurarPdf = () => {
+        contrato.pdf_url = pdfAntes.pdf_url;
+        contrato.pdf_file_id = pdfAntes.pdf_file_id;
+      };
       contrato.pdf_url = datos.webViewLink || '';
       contrato.pdf_file_id = datos.fileId;
-      await this._updateLocalYApi('contratos', contrato);
+      // Guardado directo sin versión: una copia vieja del navegador no debe
+      // hacer fallar el guardado por conflicto. Se comprueba la fila en la
+      // hoja antes de dar éxito.
+      const envio = Object.assign({}, contrato);
+      delete envio.version;
+      delete envio._row;
+      let guardado = null;
+      try {
+        guardado = await API.updateContrato(contrato.id, envio);
+      } catch (errSave) {
+        restaurarPdf();
+        const fallo = new Error('No se pudo guardar el PDF en el contrato: ' + this._errMsg(errSave));
+        fallo.mostrarDirecto = true;
+        throw fallo;
+      }
+      const datosGuardado = guardado && guardado.data;
+      if (datosGuardado && datosGuardado.version !== undefined && datosGuardado.version !== null && datosGuardado.version !== '') contrato.version = datosGuardado.version;
+      let enServidor = false;
+      try {
+        enServidor = await this._contratoEstaEnServidor(contrato.id, datos.fileId);
+      } catch (errVer) {
+        restaurarPdf();
+        const fallo = new Error('No se pudo comprobar que el PDF quedó guardado en el servidor: ' + this._errMsg(errVer));
+        fallo.mostrarDirecto = true;
+        throw fallo;
+      }
+      if (!enServidor) {
+        restaurarPdf();
+        const fallo = new Error('El PDF no quedó guardado en el contrato del servidor. Revisa la conexión e inténtalo de nuevo.');
+        fallo.mostrarDirecto = true;
+        throw fallo;
+      }
+      if (typeof this.saveLocal === 'function') this.saveLocal();
+      if (typeof this._cacheSet === 'function') this._cacheSet('contratos', this.contratos);
       this.showSnackbar('PDF firmado guardado en el contrato', 'success');
       if (contrato.tipo === 'acogida') await this.showContratoAcogida(contrato.acogida_id);
       else if (contrato.adopcion_id) await this.viewAdopcion(contrato.adopcion_id, { ready: true });
     } catch (err) {
       if (err && err.code === 'CANCELADO') this.showSnackbar('Subida cancelada', 'warning');
-      else this._snackErr(err, 'No se pudo subir el PDF firmado: ' + this._errMsg(err));
+      else this._snackErr(err, (err && err.mostrarDirecto) ? this._errMsg(err) : 'No se pudo subir el PDF firmado: ' + this._errMsg(err));
     } finally {
       this.hideLoading();
       this._busyEnd(key);

@@ -323,6 +323,246 @@ describe('descarga del contrato', () => {
   }));
 });
 
+function conEntornoGuardadoPdf(api, fn) {
+  const prev = {
+    adopciones: Dashboard.adopciones,
+    contratos: Dashboard.contratos,
+    animales: Dashboard.animales,
+    contratoDe: Dashboard._contratoDeAdopcion,
+    guardando: Dashboard._guardando,
+    busyStart: Dashboard._busyStart,
+    busyEnd: Dashboard._busyEnd,
+    showLoading: Dashboard.showLoading,
+    hideLoading: Dashboard.hideLoading,
+    saveLocal: Dashboard.saveLocal,
+    cacheSet: Dashboard._cacheSet,
+    apiCreateRow: Dashboard._apiCreateRow,
+    updateLocalYApi: Dashboard._updateLocalYApi,
+    limpiarOps: Dashboard._limpiarOpsContrato_,
+    subirArchivo: Dashboard._subirContratoPdfArchivo,
+    subidaDirecta: Dashboard._subidaDirectaActiva,
+    closeFormModal: Dashboard.closeFormModal,
+    viewAdopcion: Dashboard.viewAdopcion,
+    showContratoAcogida: Dashboard.showContratoAcogida,
+    regLog: Dashboard._regLog,
+    showSnackbar: Dashboard.showSnackbar,
+    snackErr: Dashboard._snackErr,
+    api: global.API,
+    doc: global.document
+  };
+  Dashboard.adopciones = [{ ...adopcion }];
+  Dashboard.contratos = [];
+  Dashboard.animales = [];
+  Dashboard._contratoDeAdopcion = () => null;
+  Dashboard._guardando = () => () => {};
+  Dashboard._busyStart = () => true;
+  Dashboard._busyEnd = () => {};
+  Dashboard.showLoading = () => {};
+  Dashboard.hideLoading = () => {};
+  Dashboard.saveLocal = () => {};
+  Dashboard._cacheSet = () => {};
+  Dashboard._apiCreateRow = async () => { Dashboard._malUso.push('apiCreateRow'); };
+  Dashboard._updateLocalYApi = async () => { Dashboard._malUso.push('updateLocalYApi'); };
+  Dashboard._limpiarOpsContrato_ = () => {};
+  Dashboard._subidaDirectaActiva = () => false;
+  Dashboard._subirContratoPdfArchivo = async () => ({ data: { fileId: 'FILE_NUEVO', webViewLink: 'https://drive.example/FILE_NUEVO' } });
+  Dashboard.closeFormModal = () => { Dashboard._llamadas.push('closeFormModal'); };
+  Dashboard.viewAdopcion = () => { Dashboard._llamadas.push('viewAdopcion'); };
+  Dashboard.showContratoAcogida = async () => {};
+  Dashboard._regLog = () => {};
+  Dashboard._ultimoSnack = null;
+  Dashboard._malUso = [];
+  Dashboard._llamadas = [];
+  Dashboard.showSnackbar = (msg, tipo) => { Dashboard._ultimoSnack = { msg, tipo, origen: 'snack' }; };
+  Dashboard._snackErr = (err, msg) => { Dashboard._ultimoSnack = { msg, tipo: 'error', origen: 'error', error: String((err && err.message) || err) }; };
+  global.document = {
+    getElementById(id) {
+      if (id === 'ct-pdf-file') return { files: [{ name: 'firmado.pdf', type: 'application/pdf', size: 1024 }] };
+      if (id === 'ct-pdf-fecha') return { value: '2026-12-13' };
+      return null;
+    }
+  };
+  global.API = api;
+  return Promise.resolve(fn()).finally(() => {
+    Dashboard.adopciones = prev.adopciones;
+    Dashboard.contratos = prev.contratos;
+    Dashboard.animales = prev.animales;
+    Dashboard._contratoDeAdopcion = prev.contratoDe;
+    Dashboard._guardando = prev.guardando;
+    Dashboard._busyStart = prev.busyStart;
+    Dashboard._busyEnd = prev.busyEnd;
+    Dashboard.showLoading = prev.showLoading;
+    Dashboard.hideLoading = prev.hideLoading;
+    Dashboard.saveLocal = prev.saveLocal;
+    Dashboard._cacheSet = prev.cacheSet;
+    Dashboard._apiCreateRow = prev.apiCreateRow;
+    Dashboard._updateLocalYApi = prev.updateLocalYApi;
+    Dashboard._limpiarOpsContrato_ = prev.limpiarOps;
+    Dashboard._subirContratoPdfArchivo = prev.subirArchivo;
+    Dashboard._subidaDirectaActiva = prev.subidaDirecta;
+    Dashboard.closeFormModal = prev.closeFormModal;
+    Dashboard.viewAdopcion = prev.viewAdopcion;
+    Dashboard.showContratoAcogida = prev.showContratoAcogida;
+    Dashboard._regLog = prev.regLog;
+    Dashboard.showSnackbar = prev.showSnackbar;
+    Dashboard._snackErr = prev.snackErr;
+    global.API = prev.api;
+    global.document = prev.doc;
+    delete Dashboard._ultimoSnack;
+    delete Dashboard._malUso;
+    delete Dashboard._llamadas;
+  });
+}
+
+function apiGuardadoPdf(opciones = {}) {
+  const servidor = opciones.servidor || [];
+  const calls = [];
+  const api = {
+    createContrato: async (c) => {
+      calls.push({ m: 'createContrato', contrato: JSON.parse(JSON.stringify(c)) });
+      if (opciones.falloCreate) throw new Error(opciones.falloCreate);
+      if (!opciones.noGuardarCreate) {
+        const copia = JSON.parse(JSON.stringify(c));
+        copia.version = 1;
+        servidor.push(copia);
+      }
+      return { status: 'success', data: { id: c.id, version: 1 } };
+    },
+    updateContrato: async (id, data) => {
+      calls.push({ m: 'updateContrato', id, data: JSON.parse(JSON.stringify(data)) });
+      if (opciones.falloUpdate) throw new Error(opciones.falloUpdate);
+      let version = 1;
+      if (!opciones.noGuardarUpdate) {
+        const i = servidor.findIndex(x => x.id === id);
+        if (i >= 0) {
+          version = (Number(servidor[i].version) || 1) + 1;
+          servidor[i] = Object.assign({}, servidor[i], JSON.parse(JSON.stringify(data)), { version });
+        }
+      } else {
+        const row = servidor.find(x => x.id === id);
+        version = row ? row.version : 1;
+      }
+      return { status: 'success', data: { id, version } };
+    },
+    getContratos: async () => {
+      calls.push({ m: 'getContratos' });
+      return { status: 'success', data: JSON.parse(JSON.stringify(servidor)) };
+    },
+    updateAdopcion: async (id, data) => {
+      calls.push({ m: 'updateAdopcion', id, data: JSON.parse(JSON.stringify(data)) });
+      return { status: 'success', data: {} };
+    }
+  };
+  return { api, calls, servidor };
+}
+
+describe('guardado del PDF firmado sin ocultar errores', () => {
+  it('Subir PDF ya firmado guarda directo y comprueba la fila en el servidor', async () => {
+    const { api, calls, servidor } = apiGuardadoPdf();
+    await conEntornoGuardadoPdf(api, async () => {
+      await Dashboard.guardarContratoPdf({ preventDefault() {}, target: {} }, 'adp_1');
+      assert.equal(Dashboard.contratos.length, 1);
+      assert.equal(servidor.length, 1, 'La fila queda guardada en la hoja');
+      assert.equal(servidor[0].pdf_file_id, 'FILE_NUEVO');
+      assert.deepEqual(calls.map(c => c.m), ['createContrato', 'getContratos', 'updateAdopcion'], 'Se comprueba el servidor antes de dar éxito');
+      assert.equal(Dashboard.contratos[0].version, 1, 'Se guarda la versión devuelta');
+      assert.equal(Dashboard._ultimoSnack.tipo, 'success');
+      assert.match(Dashboard._ultimoSnack.msg, /PDF guardado/);
+      assert.deepEqual(Dashboard._malUso, [], 'No usa el guardado que oculta errores');
+      assert.ok(Dashboard._llamadas.includes('viewAdopcion'));
+    });
+  });
+
+  it('Subir PDF ya firmado muestra el motivo real si falla el guardado y no deja el contrato en local', async () => {
+    const { api, calls, servidor } = apiGuardadoPdf({ falloCreate: 'Error de prueba al guardar' });
+    await conEntornoGuardadoPdf(api, async () => {
+      await Dashboard.guardarContratoPdf({ preventDefault() {}, target: {} }, 'adp_1');
+      assert.equal(Dashboard.contratos.length, 0, 'Se quita la fila local si no se guarda');
+      assert.equal(servidor.length, 0);
+      assert.equal(calls.some(c => c.m === 'getContratos'), false, 'No se comprueba el servidor tras fallar el guardado');
+      assert.equal(calls.some(c => c.m === 'updateAdopcion'), false);
+      assert.equal(Dashboard._ultimoSnack.tipo, 'error');
+      assert.match(Dashboard._ultimoSnack.msg, /Error de prueba al guardar/);
+      assert.match(Dashboard._ultimoSnack.msg, /No se pudo guardar el contrato en el servidor/);
+      assert.deepEqual(Dashboard._malUso, []);
+      assert.equal(Dashboard._llamadas.includes('viewAdopcion'), false);
+      assert.equal(Dashboard._llamadas.includes('closeFormModal'), false);
+    });
+  });
+
+  it('Subir PDF ya firmado no da éxito si la fila no queda en la hoja', async () => {
+    const { api, calls } = apiGuardadoPdf({ noGuardarCreate: true });
+    await conEntornoGuardadoPdf(api, async () => {
+      await Dashboard.guardarContratoPdf({ preventDefault() {}, target: {} }, 'adp_1');
+      assert.equal(Dashboard.contratos.length, 0);
+      assert.equal(calls.filter(c => c.m === 'getContratos').length, 1, 'Se comprueba el servidor');
+      assert.equal(calls.some(c => c.m === 'updateAdopcion'), false);
+      assert.equal(Dashboard._ultimoSnack.tipo, 'error');
+      assert.match(Dashboard._ultimoSnack.msg, /no quedó guardado en el servidor/);
+      assert.deepEqual(Dashboard._malUso, []);
+      assert.equal(Dashboard._llamadas.includes('viewAdopcion'), false);
+    });
+  });
+
+  it('Adjuntar PDF firmado guarda directo, sin versión vieja, y comprueba la fila en el servidor', async () => {
+    const base = { id: 'ctr_1', adopcion_id: 'adp_1', animal: 'Luna', f1_nombre: 'Ana Pérez', fecha: '2026-12-02', pdf_url: '', pdf_file_id: '', version: 3, estado: 'firmado' };
+    const { api, calls, servidor } = apiGuardadoPdf({ servidor: [{ ...base }] });
+    await conEntornoGuardadoPdf(api, async () => {
+      Dashboard.contratos = [{ ...base }];
+      const input = { files: [{ name: 'firmado.pdf', type: 'application/pdf', size: 100 }], value: '' };
+      await Dashboard.subirPdfFirmado(input, 'ctr_1');
+      assert.deepEqual(calls.map(c => c.m), ['updateContrato', 'getContratos'], 'Se comprueba el servidor antes de dar éxito');
+      const envio = calls.find(c => c.m === 'updateContrato').data;
+      assert.equal(Object.prototype.hasOwnProperty.call(envio, 'version'), false, 'No se envía la versión vieja');
+      assert.equal(envio.pdf_file_id, 'FILE_NUEVO');
+      assert.equal(servidor[0].pdf_file_id, 'FILE_NUEVO');
+      assert.equal(servidor[0].version, 4);
+      assert.equal(Dashboard.contratos[0].pdf_file_id, 'FILE_NUEVO');
+      assert.equal(Dashboard.contratos[0].pdf_url, 'https://drive.example/FILE_NUEVO');
+      assert.equal(Dashboard.contratos[0].version, 4);
+      assert.equal(Dashboard._ultimoSnack.tipo, 'success');
+      assert.match(Dashboard._ultimoSnack.msg, /PDF firmado guardado en el contrato/);
+      assert.deepEqual(Dashboard._malUso, []);
+      assert.ok(Dashboard._llamadas.includes('viewAdopcion'));
+    });
+  });
+
+  it('Adjuntar PDF firmado muestra el error real y restaura el PDF local si falla el guardado', async () => {
+    const base = { id: 'ctr_1', adopcion_id: 'adp_1', animal: 'Luna', f1_nombre: 'Ana Pérez', fecha: '2026-12-02', pdf_url: 'https://drive.example/VIEJO', pdf_file_id: 'FILE_VIEJO', version: 3, estado: 'firmado' };
+    const { api, calls, servidor } = apiGuardadoPdf({ servidor: [{ ...base }], falloUpdate: 'Error de prueba al actualizar' });
+    await conEntornoGuardadoPdf(api, async () => {
+      Dashboard.contratos = [{ ...base }];
+      const input = { files: [{ name: 'firmado.pdf', type: 'application/pdf', size: 100 }], value: '' };
+      await Dashboard.subirPdfFirmado(input, 'ctr_1');
+      assert.equal(Dashboard._ultimoSnack.tipo, 'error');
+      assert.match(Dashboard._ultimoSnack.msg, /No se pudo guardar el PDF en el contrato/);
+      assert.match(Dashboard._ultimoSnack.msg, /Error de prueba al actualizar/);
+      assert.equal(Dashboard.contratos[0].pdf_file_id, 'FILE_VIEJO', 'Se restaura el PDF anterior en local');
+      assert.equal(Dashboard.contratos[0].pdf_url, 'https://drive.example/VIEJO');
+      assert.equal(calls.some(c => c.m === 'getContratos'), false);
+      assert.equal(servidor[0].pdf_file_id, 'FILE_VIEJO');
+      assert.deepEqual(Dashboard._malUso, []);
+      assert.equal(Dashboard._llamadas.includes('viewAdopcion'), false);
+    });
+  });
+
+  it('Adjuntar PDF firmado no da éxito si la fila de la hoja no tiene el PDF nuevo', async () => {
+    const base = { id: 'ctr_1', adopcion_id: 'adp_1', animal: 'Luna', f1_nombre: 'Ana Pérez', fecha: '2026-12-02', pdf_url: '', pdf_file_id: '', version: 3, estado: 'firmado' };
+    const { api, calls } = apiGuardadoPdf({ servidor: [{ ...base }], noGuardarUpdate: true });
+    await conEntornoGuardadoPdf(api, async () => {
+      Dashboard.contratos = [{ ...base }];
+      const input = { files: [{ name: 'firmado.pdf', type: 'application/pdf', size: 100 }], value: '' };
+      await Dashboard.subirPdfFirmado(input, 'ctr_1');
+      assert.equal(calls.filter(c => c.m === 'getContratos').length, 1, 'Se comprueba el servidor');
+      assert.equal(Dashboard._ultimoSnack.tipo, 'error');
+      assert.match(Dashboard._ultimoSnack.msg, /no quedó guardado en el contrato del servidor/);
+      assert.equal(Dashboard.contratos[0].pdf_file_id, '', 'Se restaura el PDF anterior en local');
+      assert.deepEqual(Dashboard._malUso, []);
+      assert.equal(Dashboard._llamadas.includes('viewAdopcion'), false);
+    });
+  });
+});
+
 describe('contrato del frontend', () => {
   it('la subida manual usa el nombre animal - persona - fecha', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'dashboard.js'), 'utf8');
