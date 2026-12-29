@@ -6668,8 +6668,9 @@ const Dashboard = {
     document.querySelectorAll('#page-milanuncios tbody tr[data-row]').forEach(tr => {
       const nombre = String(tr.dataset.nombre || '');
       const especie = String(tr.dataset.especie || '');
+      const ref = String(tr.dataset.ref || '');
       const est = String(tr.dataset.estado || '');
-      const matchQ = !q || nombre.includes(q) || especie.includes(q);
+      const matchQ = !q || nombre.includes(q) || especie.includes(q) || ref.includes(q);
       const matchE = estado === 'todos' || est === estado;
       tr.style.display = (matchQ && matchE) ? '' : 'none';
     });
@@ -6752,73 +6753,104 @@ const Dashboard = {
       const fotos = this._milanFotosAnimal(a);
       const avisos = this._milanAvisosAnimal(a);
       const estado = String(a.estado || a.estado_publico || 'sin estado');
-      return `<tr data-row="1" data-nombre="${this._esc(String(a.nombre || '').toLowerCase())}" data-especie="${this._esc(String(a.especie || '').toLowerCase())}" data-estado="${this._esc(estado)}">
-        <td><input type="checkbox" class="milan-csv-check" value="${this._esc(a.id)}" checked></td>
-        <td><strong>${this._esc(a.nombre || '')}</strong><br><span class="text-muted">${this._esc(a.especie || '')}</span></td>
-        <td>${this._esc(ref)}</td>
-        <td>${this._esc(estado)}</td>
-        <td>${fotos.length} / ${MILANUNCIOS_CSV_CONFIG.maxFotos}</td>
-        <td><small>${this._esc(avisos.length ? avisos.join(', ') : 'Sin avisos')}</small></td>
+      return `<tr data-row="1" data-nombre="${this._esc(String(a.nombre || '').toLowerCase())}" data-especie="${this._esc(String(a.especie || '').toLowerCase())}" data-ref="${this._esc(String(ref).toLowerCase())}" data-estado="${this._esc(estado)}">
+        <td><input type="checkbox" class="milan-csv-check" value="${this._esc(a.id)}" aria-label="Seleccionar ${this._esc(a.nombre || 'animal')}" checked></td>
+        <td data-label="Animal"><div><strong>${this._esc(a.nombre || '')}</strong><br><span class="text-muted">${this._esc(a.especie || '')}</span></div></td>
+        <td data-label="Referencia">${this._esc(ref)}</td>
+        <td data-label="Estado">${this._esc(estado)}</td>
+        <td data-label="Fotos">${fotos.length} / ${MILANUNCIOS_CSV_CONFIG.maxFotos}</td>
+        <td data-label="Avisos"><small class="${avisos.length ? 'milan-csv-warn' : 'milan-csv-ok'}">${this._esc(avisos.length ? avisos.join(', ') : 'Sin avisos')}</small></td>
       </tr>`;
     }).join('');
+    const estados = [...new Set(animales.map(a => String(a.estado || a.estado_publico || 'sin estado')))];
     const body = `
       <style>
-        .milan-page { display:grid; gap:16px; max-width:1100px; margin:0 auto; }
-        .milan-page > * { min-width:0; }
-        .milan-actions { display:flex; flex-wrap:wrap; gap:10px; }
-        .milan-table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
-        .milan-table-wrap table { min-width:520px; }
-        .milan-check { width:20px; height:20px; }
-        @media (max-width: 640px) {
-          .milan-actions { flex-direction:column; }
-          .milan-actions .btn { width:100%; }
+        .milan-csv { display:grid; gap:16px; }
+        .milan-csv-card { border:1px solid #e5e7eb; border-radius:12px; background:#fff; }
+        .milan-csv-card-body { padding:16px; }
+        .milan-csv-title { margin:0 0 4px; font-size:1rem; font-weight:700; }
+        .milan-csv-sub { margin:0; color:#6b7280; font-size:13px; }
+        .milan-csv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; align-items:end; }
+        .milan-csv-field { display:grid; gap:4px; font-size:13px; color:#374151; }
+        .milan-csv-field input, .milan-csv-field select { width:100%; min-height:40px; padding:8px 10px; border:1px solid #d1d5db; border-radius:8px; box-sizing:border-box; font:inherit; background:#fff; }
+        .milan-csv-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+        .milan-csv-actions .btn { min-height:40px; }
+        .milan-csv-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+        .milan-csv-toolbar input { flex:1; min-width:180px; }
+        .milan-csv-toolbar select { min-width:150px; }
+        .milan-csv-toolbar input, .milan-csv-toolbar select { min-height:40px; padding:8px 10px; border:1px solid #d1d5db; border-radius:8px; box-sizing:border-box; font:inherit; background:#fff; }
+        .milan-csv-table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        .milan-csv-table { width:100%; border-collapse:collapse; font-size:14px; }
+        .milan-csv-table th, .milan-csv-table td { padding:10px 8px; border-bottom:1px solid #e5e7eb; text-align:left; vertical-align:top; }
+        .milan-csv-table th { font-size:12px; color:#6b7280; text-transform:uppercase; letter-spacing:.02em; }
+        .milan-csv-check { width:20px; height:20px; }
+        .milan-csv-warn { color:#b45309; font-size:12px; }
+        .milan-csv-ok { color:#15803d; font-size:12px; }
+        .milan-csv-preview { white-space:pre-wrap; word-break:break-word; background:#f8fafc; border:1px solid #e5e7eb; border-radius:8px; padding:12px; max-height:240px; overflow:auto; }
+        @media (max-width: 720px) {
+          .milan-csv-grid { grid-template-columns:1fr; }
+          .milan-csv-actions { flex-direction:column; }
+          .milan-csv-actions .btn { width:100%; }
+          .milan-csv-toolbar { flex-direction:column; align-items:stretch; }
+          .milan-csv-toolbar input, .milan-csv-toolbar select { width:100%; }
+          .milan-csv-table-wrap { overflow:visible; }
+          .milan-csv-table { min-width:0; }
+          .milan-csv-table thead { display:none; }
+          .milan-csv-table, .milan-csv-table tbody, .milan-csv-table tr, .milan-csv-table td { display:block; width:100%; }
+          .milan-csv-table tr { border:1px solid #e5e7eb; border-radius:10px; margin-bottom:10px; padding:8px; background:#fff; }
+          .milan-csv-table td { border:0; padding:6px 4px; display:flex; gap:10px; justify-content:space-between; align-items:flex-start; }
+          .milan-csv-table td::before { content:attr(data-label); font-weight:600; color:#6b7280; font-size:12px; }
+          .milan-csv-table td:first-child { justify-content:flex-start; }
+          .milan-csv-table td:first-child::before { content:none; }
         }
       </style>
-      <div class="page-list-container milan-page">
-        <div class="card milan-page-card"><div class="card-body">
-          <h3 style="margin:0 0 8px">Pasos</h3>
-          <ol style="margin:0;padding-left:20px;line-height:1.6">
-            <li>Marca los animales que quieres publicar en Milanuncios.</li>
-            <li>Pulsa «Generar CSV».</li>
-            <li>Se descargará <code>importacion-milanuncios.csv</code> en UTF-8.</li>
-            <li>Importa ese archivo en Milanuncios.</li>
-          </ol>
-          <p style="margin:10px 0 0;color:#6b7280;font-size:13px;">Las columnas son provisionales y están marcadas como tales. Cámbialas en <code>MILANUNCIOS_CSV_CONFIG</code> si Milanuncios exige otros nombres. Las fotos deben estar ya en una URL pública; este panel usa las fotos de la ficha.</p>
-        </div></div>
-        <div class="card milan-page-card"><div class="card-body">
-          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <div><strong>${animales.length}</strong> animal(es) cargado(s)</div>
-            <div id="milan-csv-errores" style="flex:1;min-width:240px;"></div>
+      <div class="milan-csv">
+        <div class="milan-csv-card"><div class="milan-csv-card-body">
+          <h3 class="milan-csv-title">Configuración de exportación</h3>
+          <p class="milan-csv-sub">Columnas provisionales hasta tener la plantilla oficial. Las fotos deben estar ya en una URL pública.</p>
+          <div class="milan-csv-grid" style="margin-top:12px;">
+            <label class="milan-csv-field">Separador
+              <select id="milan-csv-sep"><option value=";">Punto y coma (;)</option><option value=",">Coma (,)</option></select>
+            </label>
+            <label class="milan-csv-field">Nombre del archivo
+              <input id="milan-csv-archivo" type="text" value="importacion-milanuncios.csv">
+            </label>
           </div>
-          <div class="milan-actions" style="margin-bottom:12px;">
-            <button type="button" class="btn btn-primary btn-sm" data-action="milanGenerarCsv">${Icons.download || ''} Generar CSV</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanDescargarEjemplo">${Icons.download || ''} Descargar ejemplo</button>
-          </div>
-          <label style="display:flex;gap:8px;align-items:center;margin:8px 0;">
-            <input type="checkbox" id="milan-csv-size-check" class="milan-check">
+          <label style="display:flex;gap:8px;align-items:center;margin:12px 0;">
+            <input type="checkbox" id="milan-csv-size-check" class="milan-csv-check">
             <span>Confirmo que cada foto pesa menos de ${MILANUNCIOS_CSV_CONFIG.maxSizeMb} MB</span>
           </label>
-          <div class="milan-toolbar" style="margin-bottom:12px;">
-            <input id="milan-csv-buscar" type="search" placeholder="Buscar animal..." style="flex:1;min-width:160px;padding:8px;border:1px solid #d1d5db;border-radius:8px;" oninput="if(window.Dashboard)Dashboard.milanAplicarFiltro()">
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanSeleccionarTodos">Seleccionar todos</button>
-            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanSeleccionarNinguno">Quitar selección</button>
-          </div>
-          <div class="milan-actions" style="margin-bottom:12px;">
-            <select id="milan-csv-sep" style="padding:8px;border:1px solid #d1d5db;border-radius:8px;">
-              <option value=";">Separador: ;</option>
-              <option value=",">Separador: ,</option>
-            </select>
-            <input id="milan-csv-archivo" type="text" value="importacion-milanuncios.csv" style="flex:1;min-width:200px;padding:8px;border:1px solid #d1d5db;border-radius:8px;">
+          <div class="milan-csv-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="milanGenerarCsv">${Icons.download || ''} Generar CSV</button>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="milanVistaPrevia">Vista previa</button>
-            <button type="button" class="btn btn-primary btn-sm" data-action="milanGenerarCsv">Generar CSV</button>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="milanComprobarFotos">Comprobar fotos</button>
           </div>
-          <div id="milan-csv-errores" style="margin:8px 0;"></div>
-          <div id="milan-csv-fotos-estado" style="margin:8px 0;color:#6b7280;font-size:13px;"></div>
-          <pre id="milan-csv-preview" class="milan-preview" style="display:none;margin-top:12px;"></pre>
-          <div class="milan-table-wrap">
-            <table class="table"><thead><tr><th style="width:40px"></th><th>Animal</th><th>Referencia</th><th>Estado</th><th>Fotos</th><th>Avisos</th></tr></thead><tbody>${filas || '<tr><td colspan="6">No hay animales cargados.</td></tr>'}</tbody></table>
+          <div id="milan-csv-errores" style="margin-top:12px;"></div>
+          <div id="milan-csv-fotos-estado" style="margin-top:8px;color:#6b7280;font-size:13px;"></div>
+          <pre id="milan-csv-preview" class="milan-csv-preview" style="display:none;margin-top:12px;"></pre>
+        </div></div>
+        <div class="milan-csv-card"><div class="milan-csv-card-body">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div><h3 class="milan-csv-title">Animales</h3><p class="milan-csv-sub"><strong>${animales.length}</strong> animal(es) cargado(s). Marca los que quieres exportar.</p></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="milanSeleccionarTodos">Seleccionar todos</button>
+              <button type="button" class="btn btn-outline-green btn-sm" data-action="milanSeleccionarNinguno">Quitar selección</button>
+            </div>
           </div>
+          <div class="milan-csv-toolbar">
+            <input id="milan-csv-buscar" type="search" placeholder="Buscar animal por nombre o especie..." aria-label="Buscar animal" data-input="milanAplicarFiltro">
+            <select id="milan-csv-estado" aria-label="Filtrar por estado" data-change="milanAplicarFiltro">
+              <option value="todos">Todos los estados</option>
+              ${estados.map(e => `<option value="${this._esc(e)}">${this._esc(e)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="milan-csv-table-wrap">
+            <table class="milan-csv-table">
+              <thead><tr><th style="width:40px"></th><th>Animal</th><th>Referencia</th><th>Estado</th><th>Fotos</th><th>Avisos</th></tr></thead>
+              <tbody>${filas || '<tr><td colspan="6">No hay animales cargados.</td></tr>'}</tbody>
+            </table>
+          </div>
+          <div id="milan-csv-historial" style="margin-top:12px;font-size:13px;color:#6b7280;"></div>
         </div></div>
       </div>`;
 
