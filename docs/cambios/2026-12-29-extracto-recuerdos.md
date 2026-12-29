@@ -18,7 +18,7 @@ El extracto automático de un recuerdo (también los de prensa) se cortaba a 160
 
 ## Comprobado
 
-- `node --test tests/publicaciones-gestor.test.js tests/fase5-plan-a.test.js`: OK.
-- `node scripts/tests-de-cambios.mjs --estricto`: OK.
+- `node --test tests/publicaciones-gestor.test.js tests/fase5-plan-a.test.js tests/irun-informe-ui.test.js tests/paginacion-hoy.test.js`: 108/108.
+- `node scripts/tests-de-cambios.mjs --estricto`: 395/395.
 - `npm run lint`: OK.
-- Sin publicar.
+- Publicado en `main` (commit `5072ca0`): workflows «Deploy a GitHub Pages» y «Auditoría local UI/UX» en success. Pages sirve `sw.js` v1111 y `js/web.js` idéntico al commit; en el navegador publicado el extracto y el formulario «Nuevo recuerdo» dan la primera frase completa, Irun sigue funcionando y no hay errores. Backup en producción verificado por API (diario 0:00, relevo 5 min, limpieza semanal activa, 1 copia).

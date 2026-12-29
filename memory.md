@@ -4,11 +4,12 @@
 > Última actualización: 2026-12-29. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
-## 2026-12-29 — Extracto automático de recuerdos sin cortar palabras (v1111, local)
+## 2026-12-29 — Extracto automático de recuerdos sin cortar palabras (v1111, publicada)
 
 - **Cambio:** el extracto automático de recuerdos y prensa corta a 160 caracteres como máximo, pero prefiere terminar en fin de frase (si hay una de al menos 60 caracteres) o en la última palabra completa; si no hay espacios, corta a 160. El frontend (`src/js/web.js`, `extractoRecuerdo`) usa la misma lógica que el backend (`apps-script/WebPublicaciones.gs`, `webExtractoAutomatico`), que ya estaba en HEAD y entró en producción con el backend v417/v418. El gestor y la publicación generan así el mismo extracto.
 - **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1110` → `gn-encuestas-v1111`), 10 tests de versión de caché, `tests/publicaciones-gestor.test.js`, `tests/fase5-plan-a.test.js`, `docs/cambios/2026-12-29-extracto-recuerdos.md`, `docs/cambios/2026-12-29-backup-diario-limpieza-lunes.md`, `memory.md`, `docs/ESTADO_GENERAL.md`.
-- **Comprobado:** pruebas dirigidas, `node scripts/tests-de-cambios.mjs --estricto` y `npm run lint` OK. Sin publicar.
+- **Comprobado:** `node --test tests/publicaciones-gestor.test.js tests/fase5-plan-a.test.js tests/irun-informe-ui.test.js tests/paginacion-hoy.test.js` (108/108), `node scripts/tests-de-cambios.mjs --estricto` (395/395) y `npm run lint` OK.
+- **Publicado y comprobado en producción (2026-12-29):** commit `5072ca0` en `main`; workflows «Deploy a GitHub Pages» y «Auditoría local UI/UX» en success. Pages sirve `sw.js` con `gn-encuestas-v1111` y `js/web.js` idéntico al commit (SHA-256). Navegador publicado: `Web.extractoRecuerdo` y el SEO del recuerdo terminan en la primera frase, el formulario «Nuevo recuerdo» rellena la meta description con la frase completa, el grupo de Irun sigue mostrando la baja pendiente y abre `#irun`, sin errores de consola. Backup en producción: `backup-trigger-estado` con activador diario a las 0:00, relevo de 5 min, limpieza semanal activa y sin trabajo en curso; `backups` devuelve 1 copia.
 
 ## 2026-12-29 — Sugerencias para hoy: pendientes del informe de Irun (v1110, publicada)
 
