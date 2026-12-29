@@ -187,13 +187,13 @@ describe('Informe Milanuncios · UI', () => {
     const html = leer('src/index.html');
     assert.match(html, /data-page="milanuncios"[^>]*href="#milanuncios"/);
     assert.match(html, /id="page-milanuncios"/);
-    assert.match(leer('src/js/app.js'), /milanuncios:\s*'Informe Milanuncios'/);
+    assert.match(leer('src/js/app.js'), /milanuncios:\s*'Milanuncios'/);
     assert.match(leer('src/js/dashboard.js'), /milanuncios:\s*\(\)\s*=>\s*this\.renderMilanuncios\(el\)/);
     const m = leer('src/js/dashboard.js').match(/coordinador:\s*\[([^\]]*)\]/);
     assert.ok(m && /['"]milanuncios['"]/.test(m[1]), 'coordinador debe incluir milanuncios');
     assert.match(leer('src/js/api.js'), /getMilanunciosInforme\(\)\s*\{\s*return this\._get\('milanuncios-informe'\)/);
     assert.match(leer('src/js/api.js'), /revisarMilanuncios\(\)\s*\{\s*return this\._post\('milanuncios-revisar'/);
-    assert.match(leer('src/sw.js'), /const CACHE_NAME = 'gn-encuestas-v1113';/);
+    assert.match(leer('src/sw.js'), /const CACHE_NAME = 'gn-encuestas-v1114';/);
     // El backend local no se versiona: en CI solo se comprueba si existe.
     const rutaCode = path.join(RAIZ, 'apps-script', 'Code.gs');
     if (fs.existsSync(rutaCode)) {

@@ -177,6 +177,7 @@ scripts/*
 # Informe Milanuncios: backend (API de tienda) y UI.
 !tests/milanuncios.test.js
 !tests/milanuncios-ui.test.js
+!tests/milanuncios-csv.test.js
 # Otras funciones: sección, acceso móvil y tarjetas directas.
 !tests/otras-funciones.test.js
 # Recordatorios: pantalla en Herramientas y campana sin botones de gestión.

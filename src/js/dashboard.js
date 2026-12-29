@@ -15,6 +15,28 @@ const CONSULTAS_WEB_REFRESCO_MS = 45000;
 const CONSULTAS_WEB_GMAIL_URL = 'https://mail.google.com/mail/?authuser=nebakadopciones@gmail.com';
 const IRUN_WEB_URL = 'https://www.irun.org/es/policia-local-y-convivencia/proteccion-animal/adopcion-animales';
 const MILANUNCIOS_WEB_URL = 'https://www.milanuncios.com/tiendas-profesionales/grupo-nebak-128461';
+// Configuración única del CSV provisional de Milanuncios (columnas provisionales).
+const MILANUNCIOS_CSV_CONFIG = {
+  separador: ';',
+  maxFotos: 9,
+  maxSizeMb: 5,
+  columnas: [
+    { clave: 'referencia', titulo: 'REFERENCIA (provisional)' },
+    { clave: 'titulo', titulo: 'TITULO (provisional)' },
+    { clave: 'descripcion', titulo: 'DESCRIPCION (provisional)' },
+    { clave: 'especie', titulo: 'ESPECIE (provisional)' },
+    { clave: 'estado', titulo: 'ESTADO (provisional)' },
+    { clave: 'foto1', titulo: 'FOTO_1 (provisional)' },
+    { clave: 'foto2', titulo: 'FOTO_2 (provisional)' },
+    { clave: 'foto3', titulo: 'FOTO_3 (provisional)' },
+    { clave: 'foto4', titulo: 'FOTO_4 (provisional)' },
+    { clave: 'foto5', titulo: 'FOTO_5 (provisional)' },
+    { clave: 'foto6', titulo: 'FOTO_6 (provisional)' },
+    { clave: 'foto7', titulo: 'FOTO_7 (provisional)' },
+    { clave: 'foto8', titulo: 'FOTO_8 (provisional)' },
+    { clave: 'foto9', titulo: 'FOTO_9 (provisional)' }
+  ]
+};
 
 const Dashboard = {
   // "1 solicitud" / "2 solicitudes": los contadores del panel no deben mezclar singular y plural.
@@ -5270,7 +5292,7 @@ const Dashboard = {
     if (showWeb) heroBtns.push(`<a class="dash-hero-btn" href="#web-publicaciones">${Icons.eye} Publicaciones</a>`);
     if (showAnimales) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#animales">${Icons.paw} Ver animales</a>`);
     if (this._irunPuedeVer()) heroBtns.push(`<button type="button" class="dash-hero-btn dash-hero-btn--ghost" data-action="verInformeIrun">${Icons.fileText} Informe Ayuntamiento Irun</button>`);
-    if (this._milanPuedeVer()) heroBtns.push(`<button type="button" class="dash-hero-btn dash-hero-btn--ghost" data-action="goHash" data-arg0="milanuncios">${Icons.fileText} Informe Milanuncios</button>`);
+    // Informe Milanuncios retirado temporalmente; la pantalla se usa para generar el CSV.
     if (isAdmin && showReportes) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#reportes">${Icons.barChart} Reportes</a>`);
     if (!heroBtns.length && showActividad) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#auditoria">${Icons.activity} Auditoría</a>`);
     if (!heroBtns.length) heroBtns.push(`<a class="dash-hero-btn dash-hero-btn--ghost" href="#dashboard">${Icons.dashboard} Inicio</a>`);
@@ -6494,11 +6516,9 @@ const Dashboard = {
   async renderMilanuncios(el) {
     if (!el) return;
     if (!this._milanPuedeVer()) { this._sinPermisoPage(el); return; }
-    const p = this._cargarMilanunciosInforme();
     const a = (typeof this._ensureListas === 'function') ? this._ensureListas(['animales']).catch(() => {}) : Promise.resolve();
+    await a;
     this._pintarMilanunciosPagina(el);
-    await Promise.all([p, a]);
-    if (el && el.classList.contains('active')) this._pintarMilanunciosPagina(el);
   },
 
   _milanWebBtnHtml() {
@@ -6506,33 +6526,290 @@ const Dashboard = {
     return `<a class="btn btn-outline-green btn-sm" href="${MILANUNCIOS_WEB_URL}" target="_blank" rel="noopener noreferrer" title="Abrir la tienda de Grupo Nebak en Milanuncios" aria-label="Abrir la tienda en Milanuncios">${ic} Ver tienda en Milanuncios</a>`;
   },
 
+  _milanFotosAnimal(a) {
+    const urls = [];
+    const principal = a && (a.foto || a.foto_url || a.portada_url);
+    if (principal) urls.push(String(principal).trim());
+    let galeria = a && (a.galeria || a.galeria_json || a.fotos);
+    if (typeof galeria === 'string') { try { galeria = JSON.parse(galeria); } catch (e) { galeria = galeria.split(/[,;\n]/); } }
+    if (Array.isArray(galeria)) {
+      galeria.forEach(x => {
+        const u = (typeof x === 'string') ? x : (x && (x.url || x.src || x.webViewLink || x.webContentLink));
+        if (u) urls.push(String(u).trim());
+      });
+    }
+    return [...new Set(urls.filter(Boolean))].slice(0, MILANUNCIOS_CSV_CONFIG.maxFotos);
+  },
+
+  _milanReferenciaAnimal(a) {
+    return String((a && (a.referencia || a.codigo || a.id || a.nombre)) || '').trim();
+  },
+
+  _milanCsvEscape(v) {
+    const s = String(v == null ? '' : v);
+    const sep = MILANUNCIOS_CSV_CONFIG.separador || ';';
+    if (s.includes(sep) || s.includes('"') || /[\r\n]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  },
+
+  _milanGenerarCsv() {
+    const els = Array.from(document.querySelectorAll('#page-milanuncios .milan-csv-check:checked'));
+    const ids = els.map(e => String(e.value || ''));
+    const errores = [];
+    const sizeOk = !!(document.getElementById('milan-csv-size-check') && document.getElementById('milan-csv-size-check').checked);
+    if (!sizeOk) errores.push('Confirma que cada foto pesa menos de ' + MILANUNCIOS_CSV_CONFIG.maxSizeMb + ' MB');
+    const animales = (Array.isArray(this.animales) ? this.animales : []).filter(a => ids.includes(String(a.id)));
+    if (!animales.length) errores.push('Selecciona al menos un animal.');
+    const { csv, errores: erroresCsv } = this._milanConstruirCsv(animales);
+    errores.push(...erroresCsv);
+    const errBox = document.getElementById('milan-csv-errores');
+    if (errBox) errBox.innerHTML = errores.length ? `<div class="milan-empty" role="alert"><strong>Revisa estos avisos</strong><ul>${errores.map(e => `<li>${this._esc(e)}</li>`).join('')}</ul></div>` : `<div class="milan-ok"><strong>Sin avisos.</strong> Se generará el CSV con ${animales.length} animal(es).</div>`;
+    if (errores.length || !animales.length) return;
+    const { filename } = this._milanLeerConfigUI();
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    this._milanGuardarHistorial(animales.length, filename);
+    this._milanRenderHistorial();
+    if (typeof this.showSnackbar === 'function') this.showSnackbar('CSV generado: ' + filename, 'success');
+  },
+
+  _milanConstruirCsv(animales) {
+    const errores = [];
+    const refs = new Map();
+    const { sep } = this._milanLeerConfigUI();
+    animales.forEach(a => {
+      const ref = this._milanReferenciaAnimal(a);
+      if (!ref) errores.push('Animal sin referencia: ' + (a.nombre || a.id));
+      if (refs.has(ref)) errores.push('Referencia repetida: ' + ref);
+      refs.set(ref, true);
+      this._milanAvisosAnimal(a).forEach(av => errores.push(av + ': ' + (a.nombre || a.id)));
+    });
+    if (errores.length) return { csv: '', errores };
+    const header = MILANUNCIOS_CSV_CONFIG.columnas.map(c => this._milanCsvEscape(c.titulo)).join(sep);
+    const rows = animales.map(a => {
+      const ref = this._milanReferenciaAnimal(a);
+      const fotos = this._milanFotosAnimal(a);
+      const vals = Object.fromEntries(MILANUNCIOS_CSV_CONFIG.columnas.map(c => [c.clave, '']));
+      vals.referencia = ref;
+      vals.titulo = a.nombre || '';
+      vals.descripcion = a.descripcion || a.descripcion_corta || '';
+      vals.especie = a.especie || '';
+      vals.estado = a.estado || a.estado_publico || '';
+      fotos.forEach((u, i) => { vals['foto' + (i + 1)] = u; });
+      return MILANUNCIOS_CSV_CONFIG.columnas.map(c => this._milanCsvEscape(vals[c.clave])).join(sep);
+    });
+    return { csv: [header, ...rows].join('\r\n'), errores: [] };
+  },
+
+  _milanLeerConfigUI() {
+    const sepEl = document.getElementById('milan-csv-sep');
+    const fileEl = document.getElementById('milan-csv-archivo');
+    return {
+      sep: sepEl ? String(sepEl.value || ';') : (MILANUNCIOS_CSV_CONFIG.separador || ';'),
+      filename: (fileEl && String(fileEl.value || '').trim()) ? String(fileEl.value).trim() : 'importacion-milanuncios.csv'
+    };
+  },
+
+  _milanAvisosAnimal(a) {
+    const avisos = [];
+    const ref = this._milanReferenciaAnimal(a);
+    if (!ref) avisos.push('Sin referencia');
+    else if (!/^[A-Za-z0-9._-]+$/.test(ref)) avisos.push('Referencia con caracteres no válidos');
+    if (!String(a.nombre || '').trim()) avisos.push('Sin nombre');
+    const descripcion = String(a.descripcion || a.descripcion_corta || '').trim();
+    if (!descripcion) avisos.push('Sin descripción');
+    else if (descripcion.length > 4000) avisos.push('Descripción muy larga');
+    if (!String(a.especie || '').trim()) avisos.push('Sin especie');
+    const fotos = this._milanFotosAnimal(a);
+    if (!fotos.length) avisos.push('Sin fotos');
+    const estado = String(a.estado || a.estado_publico || '').toLowerCase();
+    if (estado && estado !== 'disponible' && estado !== 'en_acogida') avisos.push('No disponible');
+    return avisos;
+  },
+
+  _milanGuardarHistorial(count, filename) {
+    try {
+      const key = 'milanuncios_csv_historial';
+      const lista = JSON.parse(localStorage.getItem(key) || '[]');
+      lista.unshift({ fecha: new Date().toLocaleString(), count, filename });
+      localStorage.setItem(key, JSON.stringify(lista.slice(0, 5)));
+    } catch (e) {}
+  },
+  _milanRenderHistorial() {
+    const box = document.getElementById('milan-csv-historial');
+    if (!box) return;
+    let lista = [];
+    try { lista = JSON.parse(localStorage.getItem('milanuncios_csv_historial') || '[]'); } catch (e) { lista = []; }
+    if (!lista.length) { box.textContent = ''; return; }
+    box.innerHTML = '<strong>Últimas exportaciones:</strong><ul>' + lista.map(x => `<li>${this._esc(x.fecha)} · ${this._esc(x.count)} animal(es) · ${this._esc(x.filename)}</li>`).join('') + '</ul>';
+  },
+
+  milanSeleccionarTodos() {
+    document.querySelectorAll('#page-milanuncios .milan-csv-check').forEach(c => { c.checked = true; });
+  },
+  milanSeleccionarNinguno() {
+    document.querySelectorAll('#page-milanuncios .milan-csv-check').forEach(c => { c.checked = false; });
+  },
+  milanAplicarFiltro() {
+    const q = String((document.getElementById('milan-csv-buscar') && document.getElementById('milan-csv-buscar').value) || '').toLowerCase();
+    const estado = String((document.getElementById('milan-csv-estado') && document.getElementById('milan-csv-estado').value) || 'todos');
+    document.querySelectorAll('#page-milanuncios tbody tr[data-row]').forEach(tr => {
+      const nombre = String(tr.dataset.nombre || '');
+      const especie = String(tr.dataset.especie || '');
+      const est = String(tr.dataset.estado || '');
+      const matchQ = !q || nombre.includes(q) || especie.includes(q);
+      const matchE = estado === 'todos' || est === estado;
+      tr.style.display = (matchQ && matchE) ? '' : 'none';
+    });
+  },
+  milanVistaPrevia() {
+    const els = Array.from(document.querySelectorAll('#page-milanuncios .milan-csv-check:checked'));
+    const ids = els.map(e => String(e.value || ''));
+    const animales = (Array.isArray(this.animales) ? this.animales : []).filter(a => ids.includes(String(a.id)));
+    const { csv, errores } = this._milanConstruirCsv(animales);
+    const box = document.getElementById('milan-csv-preview');
+    if (!box) return;
+    if (errores.length) {
+      box.style.display = 'block';
+      box.textContent = 'No se puede previsualizar:\n' + errores.join('\n');
+      return;
+    }
+    box.style.display = 'block';
+    box.textContent = csv;
+  },
+  async milanComprobarFotos() {
+    const els = Array.from(document.querySelectorAll('#page-milanuncios .milan-csv-check:checked'));
+    const ids = els.map(e => String(e.value || ''));
+    const animales = (Array.isArray(this.animales) ? this.animales : []).filter(a => ids.includes(String(a.id)));
+    const fotos = [...new Set(animales.flatMap(a => this._milanFotosAnimal(a)))];
+    const estado = document.getElementById('milan-csv-fotos-estado');
+    if (estado) estado.textContent = 'Comprobando ' + fotos.length + ' foto(s)...';
+    let ok = 0;
+    await Promise.all(fotos.map(url => new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => { ok++; resolve(); };
+      img.onerror = () => resolve();
+      img.src = url;
+      setTimeout(resolve, 4000);
+    })));
+    if (estado) estado.textContent = 'Fotos comprobadas: ' + ok + '/' + fotos.length + ' cargaron.';
+  },
+
+  _milanDescargarEjemplo() {
+    const sep = this._milanLeerConfigUI().sep;
+    const header = MILANUNCIOS_CSV_CONFIG.columnas.map(c => this._milanCsvEscape(c.titulo)).join(sep);
+    const ejemplo = header + '\r\n' + MILANUNCIOS_CSV_CONFIG.columnas.map(c => this._milanCsvEscape('ejemplo')).join(sep);
+    const blob = new Blob(['\uFEFF', ejemplo], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'importacion-milanuncios-ejemplo.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
   _pintarMilanunciosPagina(el) {
     if (!el) return;
-    const revisando = !!this._milanRevisando;
-    const cargando = !revisando && !!this._milanCargando;
-    const ocupado = revisando || cargando;
-    const boton = `<button type="button" class="btn btn-primary btn-sm" data-action="revisarMilanunciosPagina"${ocupado ? ' disabled aria-busy="true"' : ''}>${Icons.refresh} ${revisando ? 'Revisando…' : (cargando ? 'Cargando…' : 'Revisar ahora')}</button>`;
+    const animales = Array.isArray(this.animales) ? this.animales : [];
     const head = this._screenHead({
       eyebrow: 'Herramientas',
-      title: 'Informe Milanuncios',
-      sub: 'Anuncios publicados en Milanuncios y su correspondencia con el gestor.',
-      acciones: `${this._milanWebBtnHtml()}${boton}`
+      title: 'Milanuncios',
+      sub: 'Genera un CSV provisional para importar anuncios en Milanuncios. Las columnas son provisionales hasta tener la plantilla oficial.',
+      acciones: `<button type="button" class="btn btn-outline-green btn-sm" data-action="milanDescargarEjemplo">${Icons.download || ''} Descargar ejemplo</button>`
     });
-    let body = '';
-    if (revisando) {
-      body = `<div class="card milan-page-card"><div class="card-body">${this._milanCargandoHtml('Revisando Milanuncios y el gestor…')}</div></div>`;
-    } else if (cargando) {
-      body = `<div class="card milan-page-card"><div class="card-body">${this._milanCargandoHtml('Cargando informe de Milanuncios…')}</div></div>`;
-    } else if (this._milanError && !this.milanunciosInforme) {
-      body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty" role="alert"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._milanError)}<div style="margin-top:10px"><button type="button" class="btn btn-outline-green btn-sm" data-action="loadPage" data-arg0="milanuncios">${Icons.refresh || ''} Reintentar</button></div></div></div></div>`;
-    } else if (!this.milanunciosInforme) {
-      body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><p>Todavía no hay informe de Milanuncios. Pulsa «Revisar ahora» para generarlo.</p><button type="button" class="btn btn-primary btn-sm" data-action="revisarMilanunciosPagina">${Icons.refresh} Revisar ahora</button></div></div></div>`;
-    } else {
-      body = this._milanPaginaHtml(this.milanunciosInforme);
-    }
+    const filas = animales.map(a => {
+      const ref = this._milanReferenciaAnimal(a);
+      const fotos = this._milanFotosAnimal(a);
+      const avisos = this._milanAvisosAnimal(a);
+      const estado = String(a.estado || a.estado_publico || 'sin estado');
+      return `<tr data-row="1" data-nombre="${this._esc(String(a.nombre || '').toLowerCase())}" data-especie="${this._esc(String(a.especie || '').toLowerCase())}" data-estado="${this._esc(estado)}">
+        <td><input type="checkbox" class="milan-csv-check" value="${this._esc(a.id)}" checked></td>
+        <td><strong>${this._esc(a.nombre || '')}</strong><br><span class="text-muted">${this._esc(a.especie || '')}</span></td>
+        <td>${this._esc(ref)}</td>
+        <td>${this._esc(estado)}</td>
+        <td>${fotos.length} / ${MILANUNCIOS_CSV_CONFIG.maxFotos}</td>
+        <td><small>${this._esc(avisos.length ? avisos.join(', ') : 'Sin avisos')}</small></td>
+      </tr>`;
+    }).join('');
+    const body = `
+      <style>
+        .milan-page { display:grid; gap:16px; max-width:1100px; margin:0 auto; }
+        .milan-page > * { min-width:0; }
+        .milan-actions { display:flex; flex-wrap:wrap; gap:10px; }
+        .milan-table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        .milan-table-wrap table { min-width:520px; }
+        .milan-check { width:20px; height:20px; }
+        @media (max-width: 640px) {
+          .milan-actions { flex-direction:column; }
+          .milan-actions .btn { width:100%; }
+        }
+      </style>
+      <div class="page-list-container milan-page">
+        <div class="card milan-page-card"><div class="card-body">
+          <h3 style="margin:0 0 8px">Pasos</h3>
+          <ol style="margin:0;padding-left:20px;line-height:1.6">
+            <li>Marca los animales que quieres publicar en Milanuncios.</li>
+            <li>Pulsa «Generar CSV».</li>
+            <li>Se descargará <code>importacion-milanuncios.csv</code> en UTF-8.</li>
+            <li>Importa ese archivo en Milanuncios.</li>
+          </ol>
+          <p style="margin:10px 0 0;color:#6b7280;font-size:13px;">Las columnas son provisionales y están marcadas como tales. Cámbialas en <code>MILANUNCIOS_CSV_CONFIG</code> si Milanuncios exige otros nombres. Las fotos deben estar ya en una URL pública; este panel usa las fotos de la ficha.</p>
+        </div></div>
+        <div class="card milan-page-card"><div class="card-body">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div><strong>${animales.length}</strong> animal(es) cargado(s)</div>
+            <div id="milan-csv-errores" style="flex:1;min-width:240px;"></div>
+          </div>
+          <div class="milan-actions" style="margin-bottom:12px;">
+            <button type="button" class="btn btn-primary btn-sm" data-action="milanGenerarCsv">${Icons.download || ''} Generar CSV</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanDescargarEjemplo">${Icons.download || ''} Descargar ejemplo</button>
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;margin:8px 0;">
+            <input type="checkbox" id="milan-csv-size-check" class="milan-check">
+            <span>Confirmo que cada foto pesa menos de ${MILANUNCIOS_CSV_CONFIG.maxSizeMb} MB</span>
+          </label>
+          <div class="milan-toolbar" style="margin-bottom:12px;">
+            <input id="milan-csv-buscar" type="search" placeholder="Buscar animal..." style="flex:1;min-width:160px;padding:8px;border:1px solid #d1d5db;border-radius:8px;" oninput="if(window.Dashboard)Dashboard.milanAplicarFiltro()">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanSeleccionarTodos">Seleccionar todos</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanSeleccionarNinguno">Quitar selección</button>
+          </div>
+          <div class="milan-actions" style="margin-bottom:12px;">
+            <select id="milan-csv-sep" style="padding:8px;border:1px solid #d1d5db;border-radius:8px;">
+              <option value=";">Separador: ;</option>
+              <option value=",">Separador: ,</option>
+            </select>
+            <input id="milan-csv-archivo" type="text" value="importacion-milanuncios.csv" style="flex:1;min-width:200px;padding:8px;border:1px solid #d1d5db;border-radius:8px;">
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanVistaPrevia">Vista previa</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="milanGenerarCsv">Generar CSV</button>
+            <button type="button" class="btn btn-outline-green btn-sm" data-action="milanComprobarFotos">Comprobar fotos</button>
+          </div>
+          <div id="milan-csv-errores" style="margin:8px 0;"></div>
+          <div id="milan-csv-fotos-estado" style="margin:8px 0;color:#6b7280;font-size:13px;"></div>
+          <pre id="milan-csv-preview" class="milan-preview" style="display:none;margin-top:12px;"></pre>
+          <div class="milan-table-wrap">
+            <table class="table"><thead><tr><th style="width:40px"></th><th>Animal</th><th>Referencia</th><th>Estado</th><th>Fotos</th><th>Avisos</th></tr></thead><tbody>${filas || '<tr><td colspan="6">No hay animales cargados.</td></tr>'}</tbody></table>
+          </div>
+        </div></div>
+      </div>`;
+
     el.innerHTML = `<div class="page-list-container milan-page">${head}${body}</div>`;
+    this._milanRenderHistorial();
     if (typeof this.injectIcons === 'function') this.injectIcons();
   },
+
+  milanGenerarCsv() { return this._milanGenerarCsv(); },
+  milanDescargarEjemplo() { return this._milanDescargarEjemplo(); },
 
   async revisarMilanunciosPagina() {
     if (!this._milanPuedeVer()) {

@@ -326,7 +326,8 @@
         "paginacion-hoy.test.js",
         "portal-familia.test.js",
         "historial-registro.test.js",
-        "web-ficha-desactualizada.test.js"
+        "web-ficha-desactualizada.test.js",
+        "milanuncios-csv.test.js"
       ],
       "visual": [
         "auditar:local"

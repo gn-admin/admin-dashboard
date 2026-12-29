@@ -291,7 +291,7 @@ const App = {
         'otras-funciones': 'Otras funciones',
         herramientas: 'Herramientas',
         irun: 'Informe Ayuntamiento Irun',
-        milanuncios: 'Informe Milanuncios',
+        milanuncios: 'Milanuncios',
         backups: 'Copias de seguridad',
         papelera: 'Papelera de reciclaje',
         usuarios: 'Usuarios y roles',
