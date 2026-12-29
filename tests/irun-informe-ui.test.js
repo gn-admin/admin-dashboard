@@ -8,6 +8,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
 const Dashboard = require('../src/js/dashboard.js');
+if (typeof global.Icons === 'undefined') global.Icons = new Proxy({}, { get: () => '' });
 
 function dashboard() {
   const d = Object.create(Dashboard);
@@ -273,6 +274,61 @@ describe('Informe Ayuntamiento Irun · UI', () => {
     assert.doesNotMatch(panel, /MAX/);
     // El índice del botón de alta sigue apuntando al elemento original del informe.
     assert.match(panel, /data-action="irunCrearFichaAnimal" data-arg0="1"/);
+  });
+
+  it('las sugerencias para hoy incluyen las altas, bajas y referencias pendientes', () => {
+    const d = dashboard();
+    d._rolActual = () => 'admin';
+    d.puedeAccederPagina = (p) => p === 'irun';
+    d.irunInforme = INFORME;
+    const grupos = d._tareasHoy();
+    const irun = grupos.find(g => g.id === 'irun');
+    assert.ok(irun, 'falta el grupo de Irun');
+    assert.equal(irun.total, 7);
+    assert.equal(irun.items.length, 7);
+    assert.equal(irun.href, '#irun');
+    assert.equal(irun.items[0].badge, 'Alta');
+    assert.match(irun.items[0].titulo, /Ali/);
+    assert.match(irun.items[0].sub, /pendiente de alta/);
+    assert.equal(irun.items[0].accion.action, 'goHash');
+    assert.equal(irun.items[0].accion.arg0, 'irun');
+    assert.equal(irun.items[2].badge, 'Baja');
+    assert.match(irun.items[2].titulo, /YUKI/);
+    assert.match(irun.items[2].sub, /revisar baja/);
+    assert.equal(irun.items[3].badge, 'Revisar');
+  });
+
+  it('no añade sugerencia de Irun si el informe falla, no hay cambios o no hay permiso', () => {
+    const d = dashboard();
+    d._rolActual = () => 'admin';
+    d.puedeAccederPagina = (p) => p === 'irun';
+    d.irunInforme = { status: 'error' };
+    assert.equal(d._tareasHoy().some(g => g.id === 'irun'), false);
+    d.irunInforme = { status: 'success', web_sin_gestor: [], gestor_sin_web: [], avisos_referencia: [] };
+    assert.equal(d._tareasHoy().some(g => g.id === 'irun'), false);
+    d.irunInforme = INFORME;
+    d.puedeAccederPagina = () => false;
+    assert.equal(d._tareasHoy().some(g => g.id === 'irun'), false);
+  });
+
+  it('carga el informe de Irun una sola vez y sin pedir la lista de animales', async () => {
+    const d = dashboard();
+    d._rolActual = () => 'admin';
+    d.puedeAccederPagina = (p) => p === 'irun' || p === 'animales';
+    const listasPedidas = [];
+    d._ensureListas = async (keys) => { listasPedidas.push(keys); return []; };
+    let llamadas = 0;
+    const prevApi = global.API;
+    global.API = { getIrunAdopciones: async () => { llamadas++; return { data: { informe: INFORME, trigger_instalado: true } }; } };
+    try {
+      await d._cargarTareasHoy();
+      await d._cargarTareasHoy();
+      assert.equal(llamadas, 1);
+      assert.equal(d.irunInforme.gestor_sin_web.length, 1);
+      assert.equal(listasPedidas.length, 0);
+    } finally {
+      if (prevApi === undefined) delete global.API; else global.API = prevApi;
+    }
   });
 
   it('prepara el alta desde la ficha web: contrato, referencia, especie y sexo', () => {

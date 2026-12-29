@@ -4567,6 +4567,10 @@ const Dashboard = {
     if (puedo('voluntarios')) keys.push('voluntarios');
     if (puedo('recordatorios')) keys.push('recordatorios');
     if (keys.length) tareas.push(this._ensureListas(keys).catch(() => {}));
+    // El informe de Irun lo actualiza su activador diario; se reutiliza el ya cargado.
+    if (puedo('irun') && this._irunPuedeVer()) {
+      tareas.push(this._cargarIrunInforme().catch(() => {}));
+    }
     if (puedo('voluntarios') && typeof this._cargarVoluntarioEventos === 'function') {
       tareas.push(this._cargarVoluntarioEventos(true).catch(() => {}));
     }
@@ -4812,6 +4816,36 @@ const Dashboard = {
         })
       });
     }
+    if (puedo('irun') && this._irunPuedeVer() && this.irunInforme && this.irunInforme.status !== 'error') {
+      const inf = this.irunInforme;
+      const itemsIrun = [];
+      const meterIrun = (lista, sub, badge, badgeCls) => {
+        (Array.isArray(lista) ? lista : []).forEach(it => {
+          const nombre = String((it && it.nombre) || '').trim() || 'Sin nombre';
+          const ref = this._irunRefsTexto(it && it.referencia);
+          itemsIrun.push({
+            titulo: nombre + (ref ? ' · Ref. ' + ref : ''),
+            sub: typeof sub === 'function' ? sub(it) : sub,
+            badge: badge, badgeCls: badgeCls,
+            accion: { action: 'goHash', arg0: 'irun' }
+          });
+        });
+      };
+      const sinGestor = Array.isArray(inf.web_sin_gestor) ? inf.web_sin_gestor : [];
+      meterIrun(sinGestor.filter(it => !this._irunAnimalDe(it)), 'En la web y no en el gestor · pendiente de alta', 'Alta', 'pendiente');
+      meterIrun(inf.gestor_sin_web, 'En el gestor y fuera de la web · revisar baja', 'Baja', 'en_proceso');
+      meterIrun(inf.avisos_referencia, a => this._irunAvisoTexto(a), 'Revisar', 'en_proceso');
+      meter({
+        id: 'irun',
+        icono: Icons.building || Icons.fileText,
+        titulo: 'Informe Ayuntamiento Irun',
+        desc: 'Altas, bajas y referencias pendientes' + (inf.generado_en ? ' · informe del ' + inf.generado_en : ''),
+        href: '#irun',
+        hrefLabel: 'Ver informe',
+        items: itemsIrun.slice(0, 8),
+        total: itemsIrun.length
+      });
+    }
     grupos.sort((a, b) => b.total - a.total);
     return grupos;
   },
@@ -4844,7 +4878,7 @@ const Dashboard = {
     </section>`;
     if (!grupos.length) {
       return `<div class="hoy-page">${head}
-        <div class="empty-state empty-state-illustrated hoy-vacio"><div class="empty-state-icon">${Icons.checkCircle}</div><h3>Todo al día</h3><p>No hay solicitudes, contratos, cuotas ni seguimientos pendientes para tu rol.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="closeHoySugerencias">Cerrar</button></div>
+        <div class="empty-state empty-state-illustrated hoy-vacio"><div class="empty-state-icon">${Icons.checkCircle}</div><h3>Todo al día</h3><p>No hay solicitudes, contratos, cuotas, seguimientos ni avisos de Irun pendientes para tu rol.</p><button type="button" class="btn btn-outline-green btn-sm" data-action="closeHoySugerencias">Cerrar</button></div>
       </div>`;
     }
     const cards = grupos.map(g => `<section class="hoy-card" aria-labelledby="hoy-${this._esc(g.id)}-title">

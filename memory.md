@@ -1,8 +1,14 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-28. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-29. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-29 — Sugerencias para hoy: pendientes del informe de Irun (v1110, local)
+
+- **Cambio:** «Sugerencias para hoy» añade un grupo «Informe Ayuntamiento Irun» con las altas (fichas de la web sin ficha en el gestor), bajas (disponibles del gestor fuera de la web) y referencias a revisar del último informe. La descripción lleva la fecha del informe y cada fila abre `#irun`. No aparece si el informe falla, no hay permiso de Irun o no hay pendientes. Al abrir las sugerencias se reutiliza el informe ya cargado (se pide una sola vez, sin forzar ni pedir la lista de animales) que actualiza el activador diario de Irun (8:00), que ya estaba instalado y actualizado (informe del 2026-12-29 08:14 con 1 baja pendiente). Sin cambios de backend.
+- **Archivos:** `src/js/dashboard.js`, `src/sw.js` (`gn-encuestas-v1107` → `gn-encuestas-v1110`), 10 tests de versión de caché, `tests/irun-informe-ui.test.js` (3 pruebas nuevas), `docs/cambios/2026-12-29-sugerencias-hoy-informe-irun.md`, `memory.md`, `docs/ESTADO_GENERAL.md`.
+- **Comprobado:** `node --test tests/irun-informe-ui.test.js tests/paginacion-hoy.test.js` (35/35), `node scripts/tests-de-cambios.mjs --estricto` (529/529) y `npm run lint` OK. Lectura en producción de `irun-adopciones`: activador instalado a las 8:00 e informe correcto. Prueba de navegador local con Playwright en escritorio (1440×900) y móvil (390×844): el modal se abre con 1 baja pendiente (Orixo), al pulsar abre `#irun`, el informe se pide una sola vez y sin errores. Revisión final: subtítulos cortos y «Todo al día» con Irun. Sin publicar.
 
 ## 2026-12-28 — Vídeos de TikTok e Instagram sin zoom ni recorte en móvil (v1107, publicada)
 
