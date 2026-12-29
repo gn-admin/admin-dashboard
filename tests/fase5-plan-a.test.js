@@ -292,7 +292,7 @@ describe('Fase 5.1 · Usuarios y roles (UI)', () => {
     assert.match(app, /'backups', 'papelera', 'usuarios', 'auditoria'\]/);
     assert.match(app, /usuarios: 'Usuarios y roles'/);
     assert.match(sw, /'\.\/js\/dashboard-usuarios\.js'/);
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1110';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1111';/);
   });
 });
 
@@ -799,6 +799,18 @@ describe('Galería ordenada · vídeos con order', { skip: OMITIR_BACKEND }, () 
     assert.equal(p.type, 'final_feliz');
     assert.equal(p.videos.length, 1);
     assert.equal(p.videos[0].order, 0.5);
+  });
+});
+
+describe('Extracto automático de recuerdos (WebPublicaciones.gs)', { skip: OMITIR_BACKEND }, () => {
+  it('termina en frase completa y no corta palabras a la mitad', () => {
+    const { ctx } = montarWeb();
+    const primera = 'Los últimos datos son claros: las adopciones han bajado a mínimos y se abandona más tras la pandemia.';
+    const html = '<p>' + primera + '</p><p>Por eso, la labor de asociaciones como Nebak es clave para conseguir formar un fuerte vínculo entre mascota y familia y así, evitar el abandono.</p>';
+    assert.equal(ctx.webExtractoAutomatico(html), primera);
+    assert.equal(ctx.webExtractoAutomatico('<p>' + 'palabra '.repeat(40) + '</p>'), 'palabra '.repeat(20).trim());
+    assert.equal(ctx.webExtractoAutomatico('<p>' + 'x'.repeat(200) + '</p>'), 'x'.repeat(160));
+    assert.equal(ctx.webExtractoAutomatico('<p>Uno&nbsp;&amp;&nbsp;dos</p>'), 'Uno & dos');
   });
 });
 

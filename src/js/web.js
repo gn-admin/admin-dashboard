@@ -160,9 +160,26 @@ const Web = {
       .replace(/\s+/g, ' ').trim();
   },
 
-  /** Extracto automático de un recuerdo: 160 caracteres de texto plano. */
+  /** Extracto automático de un recuerdo: hasta 160 caracteres de texto plano, sin cortar palabras. */
   extractoRecuerdo(html) {
-    return this.textoPlano(html).slice(0, 160).trim();
+    const max = 160;
+    const texto = this.textoPlano(html);
+    if (texto.length <= max) return texto;
+    const ventana = texto.slice(0, max + 1);
+    const re = /[.!?…](?=\s|$)/g;
+    let finFrase = -1;
+    let m;
+    while ((m = re.exec(ventana))) {
+      if (m.index >= max) break;
+      finFrase = m.index + 1;
+    }
+    if (finFrase >= 60) return texto.slice(0, finFrase).trim();
+    const espacio = texto.lastIndexOf(' ', max);
+    if (espacio > 0) {
+      const corte = texto.slice(0, espacio).replace(/[\s,;:–—-]+$/, '').trim();
+      if (corte) return corte;
+    }
+    return texto.slice(0, max).trim();
   },
 
   /** Fecha local YYYY-MM-DD de un evento (sin conversiones UTC). */

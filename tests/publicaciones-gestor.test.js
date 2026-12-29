@@ -30,17 +30,34 @@ describe('Gestor web · SEO automático editorial', () => {
   });
 
   it('recuerdo: slug por título y meta description desde el contenido en texto plano', () => {
-    const contenido = '<p>Hola <b>mundo</b>. ' + 'x'.repeat(200) + '</p>';
+    const primera = 'Primera frase con suficientes palabras para que el extracto automático no corte ninguna por la mitad.';
+    const contenido = '<p>' + primera + ' Otra frase que sigue sobrando para pasar de ciento sesenta caracteres con facilidad.</p>';
     const seo = Web.seoAutomaticoEditorial('recuerdo', { titulo: 'Un recuerdo', contenido_html: contenido });
     assert.equal(seo.slug, 'un-recuerdo');
     assert.equal(seo.metaTitle, 'Un recuerdo');
-    assert.equal(seo.metaDescription.length, 160);
-    assert.ok(seo.metaDescription.startsWith('Hola mundo'));
+    assert.equal(seo.metaDescription, primera);
+    assert.ok(seo.metaDescription.length <= 160);
     assert.ok(!seo.metaDescription.includes('<'));
   });
 
   it('extractoRecuerdo normaliza espacios y entidades', () => {
     assert.equal(Web.extractoRecuerdo('<p>Uno&nbsp;&amp;&nbsp;dos</p>'), 'Uno & dos');
+  });
+
+  it('extractoRecuerdo de la noticia de prensa termina en frase completa', () => {
+    const primera = 'Los últimos datos son claros: las adopciones han bajado a mínimos y se abandona más tras la pandemia.';
+    const contenido = '<p>' + primera + '</p><p>Por eso, la labor de asociaciones como Nebak es clave para conseguir formar un fuerte vínculo entre mascota y familia y así, evitar el abandono.</p>';
+    assert.equal(Web.extractoRecuerdo(contenido), primera);
+  });
+
+  it('extractoRecuerdo corta en palabra completa si no hay fin de frase', () => {
+    const extracto = Web.extractoRecuerdo('<p>' + 'palabra '.repeat(40) + '</p>');
+    assert.equal(extracto, 'palabra '.repeat(20).trim());
+    assert.ok(extracto.length <= 160);
+  });
+
+  it('extractoRecuerdo corta a 160 si no hay espacios', () => {
+    assert.equal(Web.extractoRecuerdo('<p>' + 'x'.repeat(200) + '</p>'), 'x'.repeat(160));
   });
 });
 
