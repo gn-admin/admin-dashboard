@@ -29,4 +29,4 @@ El informe de Irun ya detecta altas, bajas y referencias a revisar, y su activad
 - Revisión local: sin peticiones repetidas al abrir las sugerencias y sin cargar la lista de animales; permiso de Irun alineado con la pantalla.
 - Revisión final: subtítulos alineados con los paneles del informe, mensaje de «Todo al día» con Irun y sin guardas ni reservas innecesarias.
 - Prueba de navegador local (Playwright) en escritorio 1440×900 y móvil 390×844: modal con la baja pendiente (Orixo), clic abre `#irun`, una sola petición del informe y sin errores de consola ni desbordes.
-- Sin publicar.
+- Publicado en `main` (commit `4182e00`): workflows «Deploy a GitHub Pages» (run 52527258211) y «Auditoría local UI/UX» (run 52527257932) en success. Pages sirve `sw.js` v1110 y `js/dashboard.js` idéntico al commit; prueba en navegador publicada con la baja pendiente (Orixo) y apertura de `#irun`, sin errores.
