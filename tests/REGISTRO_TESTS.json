@@ -125,7 +125,8 @@
         "diseno.test.js",
         "mejoras-panel-rendimiento.test.js",
         "mejoras-ui-ux-diciembre.test.js",
-        "mejoras-tablas-confirm-docs.test.js"
+        "mejoras-tablas-confirm-docs.test.js",
+        "web-ficha-desactualizada.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -192,7 +193,8 @@
         "consultas-web.test.js",
         "papelera.test.js",
         "fase5-plan-a.test.js",
-        "plan-a-cierre.test.js"
+        "plan-a-cierre.test.js",
+        "historial-registro.test.js"
       ]
     },
     "src/js/realtime.js": {
@@ -298,7 +300,8 @@
     },
     "src/js/dashboard-web.js": {
       "tests": [
-        "web-media-cards.test.js"
+        "web-media-cards.test.js",
+        "web-ficha-desactualizada.test.js"
       ]
     },
     "src/js/dashboard.js": {
@@ -321,7 +324,9 @@
         "doble-toque-acciones.test.js",
         "animal-form-identificacion.test.js",
         "paginacion-hoy.test.js",
-        "portal-familia.test.js"
+        "portal-familia.test.js",
+        "historial-registro.test.js",
+        "web-ficha-desactualizada.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -444,7 +449,13 @@
         "mejoras-panel-rendimiento.test.js",
         "mejoras-ui-ux-diciembre.test.js",
         "mejoras-tablas-confirm-docs.test.js",
-        "doble-toque-acciones.test.js"
+        "doble-toque-acciones.test.js",
+        "web-ficha-desactualizada.test.js"
+      ]
+    },
+    "tests/web-ficha-desactualizada.test.js": {
+      "tests": [
+        "web-ficha-desactualizada.test.js"
       ]
     },
     "src/manifest.webmanifest": {
@@ -478,7 +489,13 @@
       "tests": [
         "plan-a-cierre.test.js",
         "mejoras-ui-ux-diciembre.test.js",
-        "mejoras-tablas-confirm-docs.test.js"
+        "mejoras-tablas-confirm-docs.test.js",
+        "historial-registro.test.js"
+      ]
+    },
+    "tests/historial-registro.test.js": {
+      "tests": [
+        "historial-registro.test.js"
       ]
     },
     "tests/fase5-plan-a.test.js": {

@@ -353,7 +353,15 @@ const API = {
   async guardarRolPermisos(data) { return this._post('rol-permisos-guardar', data || {}); },
   async eliminarRolPermisos(id, rev) { return this._post('rol-permisos-eliminar', { id: String(id || ''), rev: rev }); },
   // Visor de auditoría (solo admin): últimas entradas de la hoja Auditoria.
-  async getAuditoria(limit, page) { return this._get('auditoria', Object.assign({ limit: String(limit || 200) }, page ? { page: String(page) } : {}), { timeoutMs: 30000, intentos: 1 }); },
+  async getAuditoria(limit, page, filtros) {
+    const params = Object.assign({ limit: String(limit || 200) }, page ? { page: String(page) } : {});
+    const f = (filtros && typeof filtros === 'object') ? filtros : {};
+    ['q', 'accion', 'desde', 'hasta'].forEach((k) => {
+      const v = f[k] === undefined || f[k] === null ? '' : String(f[k]).trim();
+      if (v) params[k] = v;
+    });
+    return this._get('auditoria', params, { timeoutMs: 30000, intentos: 1 });
+  },
   // Papelera de reciclaje (solo admin): lista de eliminados y restauración.
   async getPapelera() { return this._get('papelera', {}, { timeoutMs: 30000 }); },
   async restaurarPapelera(hoja, id) { return this._post('restaurar', { hoja: String(hoja || ''), id: String(id || '') }); },

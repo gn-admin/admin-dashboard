@@ -52,6 +52,63 @@ var CropUtils = (typeof module !== 'undefined' && module.exports)
 const Web = {
   _plural(n, singular, plural) { return Number(n) === 1 ? singular : plural; },
 
+  // ---- Aviso «La ficha cambió después de publicar» (H-5) ----
+  // Compara la fecha de la ficha interna del animal con la de su publicación
+  // web. Si la ficha es más reciente, la página puede estar desactualizada.
+
+  _fechaWebMs(valor) {
+    if (valor === undefined || valor === null || valor === '') return 0;
+    if (valor instanceof Date) { const t = valor.getTime(); return isNaN(t) ? 0 : t; }
+    let s = String(valor).trim();
+    if (!s) return 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += 'T00:00:00';
+    else if (/^\d{4}-\d{2}-\d{2} \d/.test(s)) s = s.replace(' ', 'T');
+    const t = Date.parse(s);
+    return isNaN(t) ? 0 : t;
+  },
+
+  /** True solo si ambas fechas son válidas y la ficha es más reciente. */
+  fichaCambiadaDespuesDePublicar(fechaFicha, fechaPublicacion) {
+    const f = this._fechaWebMs(fechaFicha);
+    const p = this._fechaWebMs(fechaPublicacion);
+    return f > 0 && p > 0 && f > p;
+  },
+
+  /** Fecha de la ficha interna en una fila del listado; respaldo en memoria. */
+  _fechaFichaActualizadaWeb(a) {
+    if (!a) return '';
+    const directa = a.ficha_actualizado_en || a.ficha_actualizado || '';
+    if (directa) return String(directa);
+    try {
+      if (typeof Dashboard !== 'undefined' && Dashboard && Array.isArray(Dashboard.animales)) {
+        const id = String(a.animal_id || a.origen_id || a.id || '');
+        const local = Dashboard.animales.find(x => x && String(x.id) === id);
+        if (local) return String(local.actualizado_en || local.updated_at || local.fecha_modificacion || '');
+      }
+    } catch (e) {}
+    return '';
+  },
+
+  /** Aviso visible (formulario) o solo acción compacta (opciones). */
+  _avisoFichaCambiadaHtml(fechaFicha, fechaPublicacion, animalId, opts) {
+    if (!this.fichaCambiadaDespuesDePublicar(fechaFicha, fechaPublicacion)) return '';
+    const o = opts || {};
+    const ico = (n) => (typeof Icons !== 'undefined' && Icons && Icons[n]) || '';
+    const id = this._esc ? this._esc(animalId) : String(animalId || '');
+    if (o.compacto) {
+      return `<div class="web-ficha-cambiada-fila">${ico('alertTriangle')}<span>La ficha cambió después de publicar</span><button type="button" class="web-ficha-cambiada-revisar" data-action="abrirAnimalWeb" data-arg0="${id}">Revisar</button></div>`;
+    }
+    const fFecha = this._fechaCorta ? this._fechaCorta(fechaFicha) : String(fechaFicha || '');
+    const fPub = this._fechaCorta ? this._fechaCorta(fechaPublicacion) : String(fechaPublicacion || '');
+    return `<div class="web-ficha-cambiada" role="status">
+      <p><strong>La ficha cambió después de publicar</strong> La ficha del animal se actualizó el ${this._esc ? this._esc(fFecha) : fFecha} y la publicación el ${this._esc ? this._esc(fPub) : fPub}. Revisa los datos o republica para regenerar la página con la ficha actual.</p>
+      <div class="web-ficha-cambiada-acciones">
+        <button type="button" class="btn btn-outline-green btn-sm" data-action="irFichaAnimalDesdeWeb" data-arg0="${id}">${ico('eye')} Revisar ficha</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="republicarWebAnimal" data-arg0="${id}">${ico('refresh')} Republicar</button>
+      </div>
+    </div>`;
+  },
+
   _tipoEditorial(tipo) {
     const t = String(tipo || '').trim();
     return t === 'historia' ? 'recuerdo' : t;
@@ -2519,12 +2576,14 @@ const Web = {
     const id = String(a.animal_id || '');
     const sel = retirado ? '' : `<input type="checkbox" class="web-sel" data-change="toggleSelWeb" data-cpass="el" data-carg0="animal" data-carg1="${this._esc(id)}" ${this._estaSel('animal', id) ? 'checked' : ''} aria-label="Seleccionar ${this._esc(a.nombre || 'animal')}">`;
     const icono = a.especie === 'Perro' ? Icons.dog : (a.especie === 'Gato' ? Icons.cat : Icons.paw);
+    const fechaFicha = this._fechaFichaActualizadaWeb(a);
+    const fichaCambiada = !!(a.publicacion_id && publicado && this.fichaCambiadaDespuesDePublicar(fechaFicha, a.actualizado_en));
     return `<tr>
       <td data-label="Animal">
         <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${icono}</span><div class="web-celda-texto"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Actualizado"><span class="web-sub" title="Última actualización">${this._esc(this._fechaCorta(a.actualizado_en))}</span></td>
-      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${this._guardando['animal:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}</td>
+      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${this._guardando['animal:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}${fichaCambiada ? this._avisoFichaCambiadaHtml(fechaFicha, a.actualizado_en, id, { compacto: true }) : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions${a.publicacion_id ? '' : ' table-actions--single'}">
         ${retirado
@@ -2540,6 +2599,7 @@ const Web = {
                 : `<button type="button" class="btn btn-outline-green btn-sm" data-action="cambiarEstadoWeb" data-arg0="animal" data-arg1="${this._esc(id)}" data-arg2="publicado">${Icons.checkCircle} Publicar</button>`)
               : ''}
             ${a.publicacion_id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="previewWeb" data-arg0="animal" data-arg1="${this._esc(id)}">${Icons.fileText} Ver JSON</button>` : ''}
+            ${fichaCambiada ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="republicarWebAnimal" data-arg0="${this._esc(id)}" title="Guardar de nuevo la publicación y regenerar la página con la ficha actual">${Icons.refresh} Republicar</button>` : ''}
             ${publicado && a.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(a.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>
             <button type="button" class="btn btn-outline-green btn-sm" data-action="copiarEnlaceWeb" data-arg0="${this._esc(a.slug)}" data-arg1="${this._esc(a.nombre || '')}" title="Copiar el enlace de la página estática canónica">${Icons.clipboard} Copiar enlace</button>` : ''}
             ${a.publicacion_id && !publicado
@@ -3774,7 +3834,9 @@ const Web = {
         ['raza', 'referencia', 'microchip', 'pasaporte', 'contrato_ayuntamiento', 'descripcion'].forEach(k => {
           if (local[k] !== undefined && local[k] !== null && local[k] !== '') origen[k] = local[k];
         });
+        if (!origen.actualizado_en) origen.actualizado_en = String(local.actualizado_en || local.updated_at || local.fecha_modificacion || '');
       }
+      if (origen.ficha_actualizado_en && !origen.actualizado_en) origen.actualizado_en = origen.ficha_actualizado_en;
       const faltan = (res.completitud && res.completitud.faltan) ? res.completitud.faltan.map(f => f.campo) : [];
       this._mostrarFormAnimal(d, origen, faltan, existentes);
     } catch (err) {
@@ -4230,10 +4292,15 @@ const Web = {
     const faltanForm = this._faltantesFormulario(faltan, d, { titulo: origen.nombre, contenido: contenidoInicial });
     const metaInicial = (String(seo.metaDescription || '').trim() || extractoInicial).slice(0, 160);
     const carpetaPublica = { animal: 'animales', evento: 'eventos', historia: 'historias' }[d.tipo || 'animal'] || 'animales';
+    const fechaFichaAnimal = String(origen.actualizado_en || origen.ficha_actualizado_en || '').trim();
+    const avisoFichaCambiada = (d.id && d.estado_publicacion === 'publicado')
+      ? this._avisoFichaCambiadaHtml(fechaFichaAnimal, d.actualizado_en, d.origen_id || origen.id || '')
+      : '';
 
     const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version == null ? '' : d.version)}">
       ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['web-galeria-seccion', 'Galería'], ['web-seo-seccion', 'SEO'], ['web-mas-seccion', 'Avanzado']])}
+      ${avisoFichaCambiada}
       ${this._pendientesHtml(faltanForm, 'web')}
       <div class="pub-visibilidad" data-pub-fuera="1">
         <div class="form-group"><label for="web-estado-publicacion">Visibilidad *</label>
@@ -7991,6 +8058,34 @@ const Web = {
     return false;
   },
   _webLibre(clave) { if (this._guardando) delete this._guardando[clave]; },
+
+  /** Republica una publicación de animal ya publicada: renueva la fecha y lanza el deploy. */
+  async republicarAnimal(animalId) {
+    const fila = (this.animales || []).find(x => String(x.animal_id) === String(animalId));
+    if (!fila || !fila.publicacion_id) {
+      this._snack('Configura primero la publicación web de este animal', 'warning');
+      return this.abrirAnimal(animalId);
+    }
+    if (String(fila.estado_publicacion || '') !== 'publicado') {
+      return this.cambiarEstado('animal', animalId, 'publicado');
+    }
+    const clave = 'republicar:' + String(animalId);
+    if (this._webOcupado(clave)) return;
+    try {
+      const res = await API.setWebAnimalEstado(animalId, 'publicado', { sinCarga: true });
+      if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) {
+        try { Dashboard.closeFormModal(); } catch (e) {}
+      }
+      const aviso = this.avisoDeploy(res, 'Publicación republicada');
+      this._snack(aviso.texto, aviso.tipo);
+      this._avisarGuardado();
+      await this.recargar();
+    } catch (err) {
+      this._snackErr(err, 'No se pudo republicar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
+    } finally {
+      this._webLibre(clave);
+    }
+  },
 
   async cambiarEstado(tipo, identificador, estado) {
     const esAnimal = tipo === 'animal';

@@ -134,6 +134,136 @@
     return `<span class="aud-detalle-texto" title="${this._esc(bruto)}">${this._esc(visible)}</span>`;
   },
 
+  // ==================== HISTORIAL DE UN REGISTRO (fichas) ====================
+  // Botón «Historial de cambios» en las fichas de animal, socio y voluntario:
+  // abre un modal con las entradas de auditoría de ese registro y un enlace
+  // al visor completo. Solo se muestra a quien puede abrir la auditoría.
+
+  _auditoriaEntidadesRegistro(tipo) {
+    const t = String(tipo || '').toLowerCase();
+    if (t === 'animal') return ['Animales', 'animales', 'update-animal', 'delete-animal', 'upload-foto-animal', 'delete-foto-animal'];
+    if (t === 'socio') return ['Socios', 'socios', 'update-socio', 'delete-socio'];
+    if (t === 'voluntario') {
+      return ['Voluntarios', 'voluntarios', 'update-voluntario', 'delete-voluntario',
+        'voluntarios-aprobar', 'voluntarios-aprobar-form1', 'voluntarios-enlace', 'voluntarios-confirmar',
+        'voluntarios-validar-curso', 'voluntarios-validar-compromiso', 'voluntarios-solicitar-documento',
+        'voluntarios-reabrir-compromiso', 'voluntarios-subir-documento-gestor', 'voluntarios-rechazar',
+        'voluntarios-baja', 'voluntarios-enviar-carnet', 'voluntarios-reactivar'];
+    }
+    return [];
+  },
+
+  _auditoriaTipoLabel(tipo) {
+    const t = String(tipo || '').toLowerCase();
+    if (t === 'animal') return 'animal';
+    if (t === 'socio') return 'socio';
+    if (t === 'voluntario') return 'voluntario';
+    return '';
+  },
+
+  _auditoriaEsRegistro(it, tipo, id) {
+    if (!it) return false;
+    if (String(it.registro_id || '') !== String(id || '')) return false;
+    const permitidas = this._auditoriaEntidadesRegistro(tipo);
+    if (!permitidas.length) return false;
+    return permitidas.indexOf(String(it.entidad || '')) !== -1;
+  },
+
+  _auditoriaFiltrarRegistro(items, tipo, id) {
+    return (Array.isArray(items) ? items : []).filter(it => this._auditoriaEsRegistro(it, tipo, id));
+  },
+
+  _puedeVerHistorialRegistro() {
+    if (typeof this.puedeAccederPagina === 'function') return !!this.puedeAccederPagina('auditoria');
+    return true;
+  },
+
+  _auditoriaEsc(v) {
+    return typeof this._esc === 'function' ? this._esc(v) : String(v == null ? '' : v);
+  },
+
+  _botonHistorialRegistro(tipo, id, nombre) {
+    const t = this._auditoriaTipoLabel(tipo);
+    if (!t || !id) return '';
+    if (!this._puedeVerHistorialRegistro()) return '';
+    const icono = this._auditoriaIco('clock') || this._auditoriaIco('activity');
+    return `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirHistorialRegistro" data-arg0="${this._esc(t)}" data-arg1="${this._esc(id)}" data-arg2="${this._esc(nombre || '')}" title="Ver los cambios registrados en la auditoría">${icono} Historial de cambios</button>`;
+  },
+
+  _auditoriaHistorialHtml(items, tipo, id, nombre) {
+    const lista = Array.isArray(items) ? items : [];
+    const nombreTxt = nombre || id || '';
+    const filas = lista.map((it) => {
+      const fecha = this._auditoriaFecha(it && it.fecha);
+      const usuario = String((it && (it.usuario || it.uid)) || '—');
+      const accion = String((it && it.accion) || '—');
+      return `<li class="historial-registro-item">
+        <div class="historial-registro-meta"><span class="badge">${this._esc(accion)}</span><span class="backups-meta">${this._esc(fecha)} · ${this._esc(usuario)}</span></div>
+        <div class="historial-registro-detalle">${this._auditoriaDetalleHtml(it && it.detalle)}</div>
+      </li>`;
+    }).join('');
+    const cuenta = lista.length
+      ? `${lista.length} ${(typeof this._plural === 'function' ? this._plural(lista.length, 'registro', 'registros') : (lista.length === 1 ? 'registro' : 'registros'))} de auditoría para <strong>${this._esc(nombreTxt)}</strong>. Los más recientes primero.`
+      : `Sin registros de auditoría para <strong>${this._esc(nombreTxt)}</strong>.`;
+    const cuerpo = lista.length
+      ? `<ul class="historial-registro-lista">${filas}</ul>`
+      : `<div class="historial-registro-vacio">Sin cambios registrados para este ${this._esc(this._auditoriaTipoLabel(tipo) || 'registro')}.</div>`;
+    return `<div class="historial-registro">
+      <p class="form-hint">${cuenta}</p>
+      ${cuerpo}
+      <div class="form-actions">
+        <a class="btn btn-outline-green btn-sm" href="#auditoria" data-action="irVisorAuditoria">Ver en el visor completo</a>
+        <button type="button" class="btn btn-primary btn-sm" data-action="closeInfoModal">Cerrar</button>
+      </div>
+    </div>`;
+  },
+
+  async abrirHistorialRegistro(tipo, id, nombre) {
+    const t = this._auditoriaTipoLabel(tipo);
+    const clave = String(id || '').trim();
+    if (!t || !clave) return;
+    if (!this._puedeVerHistorialRegistro()) {
+      if (typeof this.showSnackbar === 'function') this.showSnackbar('Tu rol no tiene acceso al visor de auditoría', 'warning');
+      return;
+    }
+    if (typeof this.showInfoModal !== 'function') return;
+    const titulo = 'Historial de cambios · ' + (nombre || clave);
+    const token = (this._historialToken = (this._historialToken || 0) + 1);
+    this.showInfoModal(titulo, `<div class="historial-registro historial-registro--cargando" role="status" aria-live="polite">Cargando el historial…</div>`);
+    try {
+      if (typeof API === 'undefined' || !API || typeof API.getAuditoria !== 'function') throw new Error('API no disponible');
+      const res = await API.getAuditoria(200, 1, { q: clave });
+      if (token !== this._historialToken) return;
+      const modal = (typeof document !== 'undefined' && document) ? document.getElementById('info-modal') : null;
+      if (modal && modal.style && modal.style.display === 'none') return;
+      const data = res && res.data;
+      const crudos = Array.isArray(data) ? data : (Array.isArray(data && data.data) ? data.data : []);
+      const items = this._auditoriaFiltrarRegistro(crudos, t, clave);
+      this.showInfoModal(titulo, this._auditoriaHistorialHtml(items, t, clave, nombre));
+    } catch (err) {
+      if (token !== this._historialToken) return;
+      const msg = (err && err.message) || 'No se pudo cargar el historial';
+      this.showInfoModal(titulo, `<div class="historial-registro">
+        <div class="historial-registro-vacio">${this._esc(msg)}</div>
+        <div class="form-actions">
+          <a class="btn btn-outline-green btn-sm" href="#auditoria" data-action="irVisorAuditoria">Ver en el visor completo</a>
+          <button type="button" class="btn btn-primary btn-sm" data-action="closeInfoModal">Cerrar</button>
+        </div>
+      </div>`);
+    }
+  },
+
+  irVisorAuditoria() {
+    try { if (typeof this.closeInfoModal === 'function') this.closeInfoModal(); } catch (e) {}
+    if (typeof location !== 'undefined' && location) {
+      if (location.hash === '#auditoria') {
+        if (typeof this.recargarAuditoria === 'function') { try { this.recargarAuditoria(); } catch (e) {} }
+      } else {
+        location.hash = '#auditoria';
+      }
+    }
+  },
+
   _auditoriaListaHtml() {
     const items = Array.isArray(this._auditoriaItems) ? this._auditoriaItems : [];
     const acciones = this._auditoriaAcciones();

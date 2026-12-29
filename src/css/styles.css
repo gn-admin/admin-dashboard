@@ -11850,6 +11850,18 @@ html[data-theme="dark"] .web-evento-aviso[data-estado="error"] { color: #fca5a5;
 }
 .web-perfil-alerta p { flex: 1 1 220px; margin: 0; font-size: var(--text-sm, 0.875rem); }
 html[data-theme="dark"] .web-perfil-alerta { background: #2a2210; border-color: #5c4a1a; color: #f5d78a; }
+/* Aviso «La ficha cambió después de publicar» (H-5). */
+.web-ficha-cambiada {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 0 0 12px; padding: 10px 12px; border: 1px solid #f0c36d; border-left: 4px solid #d97706; border-radius: 10px;
+  background: #fff8e6; color: #6b4e00;
+}
+.web-ficha-cambiada p { flex: 1 1 260px; margin: 0; font-size: var(--text-sm, 0.875rem); line-height: 1.5; }
+.web-ficha-cambiada-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+html[data-theme="dark"] .web-ficha-cambiada { background: #2a2210; border-color: #5c4a1a; border-left-color: #d9a441; color: #f5d78a; }
+.web-ficha-cambiada-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: var(--text-xs, 0.75rem); font-weight: 600; color: #6b4e00; }
+html[data-theme="dark"] .web-ficha-cambiada-fila { color: #f5d78a; }
+.web-ficha-cambiada-revisar { background: none; border: 0; padding: 0 2px; min-height: 24px; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* Regiones vivas vacias: fuera del flujo (1 px recortado) para no dejar hueco,
    pero renderizadas: con display:none no se anuncian al llegar el contenido. */
 .animal-web-estado:empty {
@@ -22336,6 +22348,15 @@ html[data-theme="dark"] .webc-contacto-link { color: #7ce3a4; }
   .aud-detalle { max-width: none; }
   .aud-mas > summary { min-height: 40px; }
 }
+
+/* Historial de un registro (modal desde las fichas de animal, socio y voluntario). */
+.historial-registro { display: flex; flex-direction: column; gap: 12px; }
+.historial-registro-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.historial-registro-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--surface); }
+.historial-registro-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.historial-registro-detalle { min-width: 0; }
+.historial-registro-vacio { padding: 12px; border: 1px dashed var(--border-color); border-radius: 10px; color: var(--text-muted); }
+.historial-registro--cargando { padding: 8px 0; color: var(--text-muted); }
 
 /* Acción de fila discreta: el borrado pide confirmación y solo se tiñe de rojo al pasar por encima. */
 .btn-row-action { background: transparent; border-color: transparent; color: var(--text-muted); box-shadow: none; }

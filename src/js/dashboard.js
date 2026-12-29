@@ -1205,7 +1205,7 @@ const Dashboard = {
         showDonacionForm: 'donaciones', saveDonacion: 'donaciones', deleteDonacion: 'donaciones',
         abrirAnimalWeb: 'web', abrirEventoWeb: 'web', nuevaPublicacionRecuerdoWeb: 'web', nuevaPublicacionPrensaWeb: 'web', nuevaPublicacionFinalFelizWeb: 'web', abrirFinalFelizWeb: 'web', saveWebFinalFeliz: 'web', duplicarEventoWeb: 'web', saveWebAnimal: 'web', saveWebEvento: 'web', restablecerSeoWeb: 'web', generarDatosWebAnimal: 'web', generarDescripcionRecuerdoWeb: 'web',
         subirPortadaWeb: 'web', recortarGaleriaWeb: 'web', ocultarImportarFotosWeb: 'web', usarFotosAnimalWeb: 'web',
-        cambiarEstadoWeb: 'web', archivarWeb: 'web', eliminarWebEvento: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
+        cambiarEstadoWeb: 'web', republicarWebAnimal: 'web', archivarWeb: 'web', eliminarWebEvento: 'web', recargarWeb: 'web', abrirPublicacionWebAnimal: 'web', abrirGrupoWeb: 'web',
         nuevaPublicacionWeb: 'web', cerrarPickerWeb: 'web', crearPublicacionWeb: 'web',
         showInventarioForm: 'almacen', saveInventario: 'almacen', deleteInventario: 'almacen',
         showRecordatorioForm: 'reportes', saveRecordatorio: 'reportes', deleteRecordatorio: 'reportes'
@@ -16340,6 +16340,7 @@ const Dashboard = {
     ], [
       !esBaja && a.estado !== 'fallecido' ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="darDeBajaAnimal" data-arg0="${a.id}">${Icons.ban} Dar de baja</button>` : '',
       !esBaja ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${a.id}">${Icons.eye} Publicación web</button>` : '',
+      typeof this._botonHistorialRegistro === 'function' ? this._botonHistorialRegistro('animal', a.id, a.nombre) : '',
       `<button type="button" class="btn btn-danger btn-sm" data-action="deleteAnimal" data-arg0="${a.id}">${Icons.trash} Eliminar</button>`
     ]);
     const bajaBanner = esBaja
@@ -23959,6 +23960,7 @@ const Dashboard = {
     if (puedeEditar && est === 'SOLICITUD') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="rechazarSocio" data-arg0="${s.id}">${Icons.xCircle} Rechazar solicitud</button>`);
     if (puedeEditar && est === 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="bajaSocio" data-arg0="${s.id}">${Icons.ban} Dar de baja</button>`);
     if (est !== 'ACTIVO') secundarias.push(`<button type="button" class="btn btn-outline-green btn-sm" data-action="showCarnet" data-arg0="${s.id}">${Icons.download} Ver carnet</button>`);
+    if (typeof this._botonHistorialRegistro === 'function') secundarias.push(this._botonHistorialRegistro('socio', s.id, s.nombre));
     if (this._esAdminRol()) secundarias.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteSocio" data-arg0="${s.id}">${Icons.trash} Eliminar socio</button>`);
     const acciones = this._accionesFichaHtml(principales, secundarias);
     let siguiente;
@@ -25040,6 +25042,10 @@ const Dashboard = {
     }
     if (accionesMenu.length) accionesMenu.push('<div class="vol-menu-sep" role="separator"></div>');
     accionesMenu.push(`<button type="button" class="btn btn-danger btn-sm" data-action="deleteVoluntario" data-arg0="${idEsc}">${Icons.trash} Eliminar</button>`);
+    if (typeof this._botonHistorialRegistro === 'function') {
+      const botonHistorial = this._botonHistorialRegistro('voluntario', v.id, v.nombre);
+      if (botonHistorial) accionesMenu.splice(accionesMenu.length - 1, 0, botonHistorial);
+    }
     const flujoHtml = `<section class="vol-next vol-next--${flujo.tono}" aria-label="Siguiente paso">
       <span class="vol-next-icon" aria-hidden="true">${flujo.icono || Icons.info}</span>
       <div class="vol-next-copy">
