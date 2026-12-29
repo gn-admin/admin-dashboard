@@ -123,7 +123,7 @@ describe('Esqueletos por bloque y estados de error', () => {
     });
     const dash = leer('src/js/dashboard.js');
     assert.match(dash, /data-arg0="irun">\$\{Icons\.refresh \|\| ''\} Reintentar/);
-    assert.match(dash, /data-arg0="milanuncios">\$\{Icons\.refresh \|\| ''\} Reintentar/);
+    // Milanuncios ya no es un informe con reintento: ahora genera CSV.
     assert.match(leer('src/js/dashboard-backups.js'), /Cargando copias de seguridad…[\s\S]{0,200}skeleton-line/);
   });
 

@@ -6516,9 +6516,12 @@ const Dashboard = {
   async renderMilanuncios(el) {
     if (!el) return;
     if (!this._milanPuedeVer()) { this._sinPermisoPage(el); return; }
+    this._milanTab = this._milanTab || 'csv';
     const a = (typeof this._ensureListas === 'function') ? this._ensureListas(['animales']).catch(() => {}) : Promise.resolve();
-    await a;
+    const p = this._milanTab === 'informe' ? this._cargarMilanunciosInforme() : Promise.resolve();
     this._pintarMilanunciosPagina(el);
+    await Promise.all([a, p]);
+    if (el && el.classList.contains('active')) this._pintarMilanunciosPagina(el);
   },
 
   _milanWebBtnHtml() {
@@ -6721,13 +6724,29 @@ const Dashboard = {
 
   _pintarMilanunciosPagina(el) {
     if (!el) return;
-    const animales = Array.isArray(this.animales) ? this.animales : [];
+    const tab = this._milanTab || 'csv';
     const head = this._screenHead({
       eyebrow: 'Herramientas',
       title: 'Milanuncios',
-      sub: 'Genera un CSV provisional para importar anuncios en Milanuncios. Las columnas son provisionales hasta tener la plantilla oficial.',
+      sub: 'Genera el CSV de importación o revisa el informe de anuncios y referencias.',
       acciones: `<button type="button" class="btn btn-outline-green btn-sm" data-action="milanDescargarEjemplo">${Icons.download || ''} Descargar ejemplo</button>`
     });
+    const tabs = `<div class="milan-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 4px;">
+      <button type="button" class="btn btn-sm ${tab === 'csv' ? 'btn-primary' : 'btn-outline-green'}" data-action="milanCambiarTab" data-arg0="csv">Generar CSV</button>
+      <button type="button" class="btn btn-sm ${tab === 'informe' ? 'btn-primary' : 'btn-outline-green'}" data-action="milanCambiarTab" data-arg0="informe">Informe actual</button>
+    </div>`;
+    if (tab === 'informe') {
+      let body = '';
+      if (this._milanRevisando) body = `<div class="card milan-page-card"><div class="card-body">${this._milanCargandoHtml('Revisando Milanuncios y el gestor…')}</div></div>`;
+      else if (this._milanCargando) body = `<div class="card milan-page-card"><div class="card-body">${this._milanCargandoHtml('Cargando informe de Milanuncios…')}</div></div>`;
+      else if (this._milanError && !this.milanunciosInforme) body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty" role="alert"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._milanError)}<div style="margin-top:10px"><button type="button" class="btn btn-outline-green btn-sm" data-action="milanRevisarInforme">${Icons.refresh || ''} Reintentar</button></div></div></div></div>`;
+      else if (!this.milanunciosInforme) body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><p>Todavía no hay informe de Milanuncios. Pulsa «Revisar ahora» para generarlo.</p><button type="button" class="btn btn-primary btn-sm" data-action="milanRevisarInforme">${Icons.refresh} Revisar ahora</button></div></div></div>`;
+      else body = this._milanPaginaHtml(this.milanunciosInforme);
+      el.innerHTML = `<div class="page-list-container milan-page">${head}${tabs}${body}</div>`;
+      if (typeof this.injectIcons === 'function') this.injectIcons();
+      return;
+    }
+    const animales = Array.isArray(this.animales) ? this.animales : [];
     const filas = animales.map(a => {
       const ref = this._milanReferenciaAnimal(a);
       const fotos = this._milanFotosAnimal(a);
@@ -6803,13 +6822,23 @@ const Dashboard = {
         </div></div>
       </div>`;
 
-    el.innerHTML = `<div class="page-list-container milan-page">${head}${body}</div>`;
+    el.innerHTML = `<div class="page-list-container milan-page">${head}${tabs}${body}</div>`;
     this._milanRenderHistorial();
     if (typeof this.injectIcons === 'function') this.injectIcons();
   },
 
   milanGenerarCsv() { return this._milanGenerarCsv(); },
   milanDescargarEjemplo() { return this._milanDescargarEjemplo(); },
+  async milanCambiarTab(tab) {
+    this._milanTab = tab === 'informe' ? 'informe' : 'csv';
+    const el = document.getElementById('page-milanuncios');
+    if (this._milanTab === 'informe') {
+      if (el) this._pintarMilanunciosPagina(el);
+      await this._cargarMilanunciosInforme();
+    }
+    if (el) this._pintarMilanunciosPagina(el);
+  },
+  milanRevisarInforme() { return this.revisarMilanunciosPagina(); },
 
   async revisarMilanunciosPagina() {
     if (!this._milanPuedeVer()) {
