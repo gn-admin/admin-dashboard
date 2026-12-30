@@ -21857,6 +21857,12 @@ html[data-theme="dark"] .web-tab.active .web-tab-count { background: rgba(0, 0, 
 .web-tabla--final th:nth-child(5), .web-tabla--final td:nth-child(5) { width: 15%; }
 .web-tabla--final th:nth-child(6), .web-tabla--final td:nth-child(6) { width: 22%; }
 .web-tabla--evento .web-sub code { font-size: .72rem; color: #5b7266; }
+/* Finales felices: fichas de animales adoptados que salen en la galería pública. */
+.web-finales-origen { border-top: 1px solid var(--ui-border-soft); }
+.web-finales-origen-head { padding: 14px 18px 0; }
+.web-finales-origen-titulo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: var(--ui-ink); }
+.web-finales-origen-head .web-nota { margin: 4px 0 10px; }
+.web-finales-aviso { color: var(--warning-text, #9a6700); }
 
 /* Contraste AA de las pestañas del gestor web en claro y oscuro. */
 .web-tab.active .web-tab-count { background: #0b5b35; color: #fff; }
@@ -21964,6 +21970,25 @@ html[data-theme="dark"] .milan-chip--warn { background: #3b2a10; color: #fbbf24;
 .milan-csv-feedback:empty { margin-top: 0; }
 .milan-csv-feedback .milan-empty { padding: 10px 12px; border: 1px solid #fedf89; border-radius: 10px; background: #fffaeb; color: #7a4a00; }
 html[data-theme="dark"] .milan-csv-feedback .milan-empty { border-color: #f79009; background: rgba(247, 144, 9, .16); color: #fec84b; }
+/* Avisos del CSV en modal: cada aviso enlaza con la edición del campo. */
+.milan-csv-avisos-modal { display: grid; gap: 10px; }
+.milan-csv-avisos-intro { margin: 0; color: var(--gray-700, #374151); font-size: .9rem; line-height: 1.5; }
+.milan-csv-avisos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 260px; overflow-y: auto; }
+.milan-csv-aviso { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--border-color, #e5e7eb); border-radius: 10px; background: var(--surface-soft, #f9fafb); }
+.milan-csv-aviso-texto { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; font-size: .84rem; color: var(--gray-700, #374151); }
+.milan-csv-aviso-animal { color: var(--gray-900, #111827); }
+.milan-csv-aviso-mensaje { color: #b45309; }
+html[data-theme="dark"] .milan-csv-avisos-intro,
+html[data-theme="dark"] .milan-csv-aviso-texto { color: #d1d5db; }
+html[data-theme="dark"] .milan-csv-aviso-animal { color: #f9fafb; }
+html[data-theme="dark"] .milan-csv-aviso-mensaje { color: #fdb022; }
+.milan-csv-aviso-link { flex: 0 0 auto; white-space: nowrap; }
+.milan-csv-avisos-ayuda { margin: 0; color: var(--gray-600, #4b5563); font-size: var(--text-sm); }
+html[data-theme="dark"] .milan-csv-avisos-ayuda { color: #9ca3af; }
+@media (max-width: 600px) {
+  .milan-csv-aviso { flex-direction: column; align-items: stretch; }
+  .milan-csv-aviso-link { width: 100%; justify-content: center; min-height: 44px; }
+}
 .milan-csv-table th.milan-csv-check-cell { width: 52px; }
 .milan-csv-table td.milan-csv-check-cell { vertical-align: middle; }
 .milan-csv-table .text-muted { font-size: .8rem; }
@@ -22577,26 +22602,16 @@ html, body { touch-action: manipulation; }
 
 /* ===== Sugerencias «Hoy» (modal) ===== */
 .hoy-sug-wrap { position: relative; }
-.hoy-modal .hoy-page { padding: 18px 2px 4px; }
-.hoy-modal-cargando { display: flex; flex-direction: column; gap: 10px; padding: 18px 2px; }
+.hoy-modal .hoy-page { padding: 2px 2px 4px; }
+.hoy-modal-cargando { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; }
 .hoy-page { max-width: 1180px; margin: 0 auto; }
-.hoy-hero { padding: 4px 2px 18px; }
-.hoy-eyebrow {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--primary);
-  margin-bottom: 6px;
-}
-.hoy-title { margin: 0; font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.15; color: var(--gray-900); }
-.hoy-sub { margin: 6px 0 0; color: var(--gray-500); }
+.hoy-hero { padding: 0 2px 14px; }
+.hoy-sub { margin: 0; font-size: 13px; color: var(--ui-muted); }
 .hoy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
 .hoy-card {
   background: var(--surface);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-lg, 16px);
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -22607,8 +22622,7 @@ html, body { touch-action: manipulation; }
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--surface-border);
-  background: var(--surface-soft);
+  border-bottom: 1px solid var(--ui-border-soft);
 }
 .hoy-card-icon {
   display: inline-flex;
@@ -22618,21 +22632,21 @@ html, body { touch-action: manipulation; }
   height: 36px;
   flex: 0 0 36px;
   border-radius: 10px;
-  background: var(--primary-light);
-  color: var(--primary);
+  background: #eef8f2;
+  color: #0f6b3f;
 }
 .hoy-card-icon svg { width: 18px; height: 18px; }
 .hoy-card-head-text { min-width: 0; flex: 1 1 auto; }
-.hoy-card-head-text h3 { margin: 0; font-size: 14px; color: var(--gray-900); }
-.hoy-card-head-text p { margin: 2px 0 0; font-size: 12px; color: var(--gray-500); }
+.hoy-card-head-text h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ui-ink); }
+.hoy-card-head-text p { margin: 2px 0 0; font-size: 12px; color: var(--ui-muted); }
 .hoy-card-count {
   flex: 0 0 auto;
   min-width: 26px;
   height: 26px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--primary-hover);
-  color: #fff;
+  background: #eef9f2;
+  color: #0f6b3f;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -22647,7 +22661,7 @@ html, body { touch-action: manipulation; }
   width: 100%;
   padding: 11px 16px;
   border: 0;
-  border-bottom: 1px solid var(--surface-border);
+  border-bottom: 1px solid var(--ui-border-soft);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -22655,19 +22669,27 @@ html, body { touch-action: manipulation; }
 }
 button.hoy-item { cursor: pointer; }
 button.hoy-item:hover,
-button.hoy-item:focus-visible { background: var(--surface-muted); outline: none; }
+button.hoy-item:focus-visible { background: #f7faf8; outline: none; }
+button.hoy-item:focus-visible { box-shadow: inset 0 0 0 2px var(--primary-hover); }
 .hoy-item-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-.hoy-item-title { font-weight: 600; font-size: 14px; color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hoy-item-sub { font-size: 12px; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hoy-item-espera { flex: 0 0 auto; font-size: 12px; color: var(--gray-500); white-space: nowrap; }
-.hoy-item-chevron { flex: 0 0 auto; color: var(--gray-400); display: inline-flex; }
+.hoy-item-title { font-weight: 600; font-size: 14px; color: var(--ui-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-item-sub { font-size: 12px; color: var(--ui-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-item-espera { flex: 0 0 auto; font-size: 12px; color: var(--ui-muted); white-space: nowrap; }
+.hoy-item-chevron { flex: 0 0 auto; color: #c3cbc6; display: inline-flex; }
 .hoy-item-chevron svg { width: 16px; height: 16px; }
 .hoy-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; font-size: 13px; margin-top: auto; }
-.hoy-card-more { color: var(--gray-500); }
-.hoy-card-link { display: inline-flex; align-items: center; gap: 2px; color: var(--primary); font-weight: 600; text-decoration: none; }
+.hoy-card-more { color: var(--ui-muted); }
+.hoy-card-link { display: inline-flex; align-items: center; gap: 2px; color: var(--primary-hover); font-weight: 600; text-decoration: none; }
 .hoy-card-link:hover { text-decoration: underline; }
 .hoy-card-link svg { width: 14px; height: 14px; }
 .hoy-vacio { text-align: center; padding: 40px 20px; }
+html[data-theme="dark"] .hoy-card-icon { background: #14301f; color: #7ce3a4; }
+html[data-theme="dark"] .hoy-card-count { background: #14301f; color: #7ce3a4; }
+html[data-theme="dark"] button.hoy-item:hover,
+html[data-theme="dark"] button.hoy-item:focus-visible { background: #16241c; }
+html[data-theme="dark"] button.hoy-item:focus-visible { box-shadow: inset 0 0 0 2px #7ce3a4; }
+html[data-theme="dark"] .hoy-item-chevron { color: #607568; }
+html[data-theme="dark"] .hoy-card-link { color: #7ce3a4; }
 @media (max-width: 640px) {
   .hoy-grid { grid-template-columns: 1fr; }
   .hoy-item { padding: 10px 12px; }

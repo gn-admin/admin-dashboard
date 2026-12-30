@@ -1182,7 +1182,7 @@ const Dashboard = {
       };
       const currentMod = pageToMod[hash] || hash;
       const actionToMod = {
-        showAnimalForm: 'animales', showNuevoAnimal: 'animales', showCamadaForm: 'animales', showAnimalFormById: 'animales', showAnimalFormInGroup: 'animales', wizardGoto: 'animales', wizardNext: 'animales', wizardPrev: 'animales',
+        showAnimalForm: 'animales', showNuevoAnimal: 'animales', showCamadaForm: 'animales', showAnimalFormById: 'animales', milanCorregirAviso: 'animales', showAnimalFormInGroup: 'animales', wizardGoto: 'animales', wizardNext: 'animales', wizardPrev: 'animales',
         saveAnimal: 'animales', saveCamada: 'animales', deleteAnimal: 'animales', darDeBajaAnimal: 'animales', guardarBajaAnimal: 'animales', reactivarAnimal: 'animales', guardarReactivarAnimal: 'animales',
         showGastoForm: 'animales', saveGasto: 'animales', deleteGasto: 'animales',
         cambiarPortadaAnimal: 'animales', _galeriaAltaQuitar: 'animales',
@@ -4752,6 +4752,7 @@ const Dashboard = {
         const est = String(c.estado || '').toLowerCase();
         const firma = String(c.firma_estado || '').toLowerCase();
         if (!(est === 'pendiente_firma' || firma === 'pendiente' || firma === 'verificado')) return;
+        if (this._contratoPendienteSuperado(c)) return;
         const esAcogida = String(c.tipo || '').toLowerCase() === 'acogida' || !!c.acogida_id;
         if (esAcogida && !verAco) return;
         if (!esAcogida && !verAdop) return;
@@ -4892,11 +4893,7 @@ const Dashboard = {
     const nombre = this._nombreVisible(this.userProfile, typeof Auth !== 'undefined' ? Auth.currentUser : null);
     const fecha = this._fechaCorta(new Date(), false);
     const head = `<section class="hoy-hero">
-      <div>
-        <span class="hoy-eyebrow">Tareas del día · Grupo Nebak</span>
-        <h2 class="hoy-title">Sugerencias para hoy${nombre ? ', ' + this._esc(nombre) : ''}</h2>
-        <p class="hoy-sub">${this._esc(fecha)} · ${total ? (total === 1 ? '1 asunto pendiente' : total + ' asuntos pendientes') : 'Nada urgente por revisar'}</p>
-      </div>
+      <p class="hoy-sub">${nombre ? 'Hola, ' + this._esc(nombre) + ' · ' : ''}${this._esc(fecha)} · ${total ? (total === 1 ? '1 asunto pendiente' : total + ' asuntos pendientes') : 'Nada urgente por revisar'}</p>
     </section>`;
     if (!grupos.length) {
       return `<div class="hoy-page">${head}
@@ -6569,42 +6566,67 @@ const Dashboard = {
     URL.revokeObjectURL(url);
   },
 
-  _milanGenerarCsv() {
+  async _milanGenerarCsv() {
     const ids = new Set(Array.from(document.querySelectorAll('#page-milanuncios input.milan-csv-check[data-milan-fila]:checked')).map(e => String(e.value || '')));
     const animales = (Array.isArray(this.animales) ? this.animales : []).filter(a => ids.has(String(a.id)));
-    const errores = [];
+    const bloqueos = [];
     const sizeEl = document.getElementById('milan-csv-size-check');
-    if (!sizeEl || !sizeEl.checked) errores.push('Confirma que cada foto pesa menos de ' + MILANUNCIOS_CSV_CONFIG.maxSizeMb + ' MB');
-    if (!animales.length) errores.push('Selecciona al menos un animal.');
-    const { csv, errores: erroresCsv } = this._milanConstruirCsv(animales);
-    errores.push(...erroresCsv);
+    if (!sizeEl || !sizeEl.checked) bloqueos.push('Confirma que cada foto pesa menos de ' + MILANUNCIOS_CSV_CONFIG.maxSizeMb + ' MB');
+    if (!animales.length) bloqueos.push('Selecciona al menos un animal.');
     const errBox = document.getElementById('milan-csv-errores');
-    if (errBox) {
-      const n = animales.length;
-      errBox.innerHTML = errores.length
-        ? `<div class="milan-empty" role="alert"><strong>Revisa estos avisos</strong><ul>${errores.map(e => `<li>${this._esc(e)}</li>`).join('')}</ul></div>`
-        : `<div class="milan-ok"><strong>Sin avisos.</strong> Se generará el CSV con ${n} ${this._plural(n, 'animal', 'animales')}.</div>`;
+    if (bloqueos.length) {
+      if (errBox) errBox.innerHTML = `<div class="milan-empty" role="alert"><strong>No se puede generar el CSV</strong><ul>${bloqueos.map(e => `<li>${this._esc(e)}</li>`).join('')}</ul></div>`;
+      return;
     }
-    if (errores.length) return;
+    const { csv, avisos } = this._milanConstruirCsv(animales);
+    if (avisos.length) {
+      if (errBox) errBox.innerHTML = '';
+      const continuar = (typeof this._confirmHtml === 'function')
+        ? await this._confirmHtml(this._milanAvisosModalHtml(avisos), 'Revisa estos avisos', 'Continuar y generar CSV')
+        : false;
+      if (!continuar) return;
+    } else if (errBox) {
+      const n = animales.length;
+      errBox.innerHTML = `<div class="milan-ok"><strong>Sin avisos.</strong> Se generará el CSV con ${n} ${this._plural(n, 'animal', 'animales')}.</div>`;
+    }
     const { filename } = this._milanLeerConfigUI();
     this._milanDescargarCsv(csv, filename);
+    if (avisos.length && errBox) {
+      errBox.innerHTML = `<div class="milan-ok"><strong>CSV generado.</strong> Se incluyeron ${avisos.length} ${this._plural(avisos.length, 'aviso', 'avisos')} sin corregir.</div>`;
+    }
     if (typeof this.showSnackbar === 'function') this.showSnackbar('CSV generado: ' + filename, 'success');
   },
 
   _milanConstruirCsv(animales) {
     const errores = [];
-    const refs = new Set();
-    const { sep } = this._milanLeerConfigUI();
-    animales.forEach(a => {
+    const avisos = [];
+    const lista = Array.isArray(animales) ? animales : [];
+    const refs = new Map();
+    lista.forEach(a => {
       const ref = this._milanReferenciaAnimal(a);
-      if (ref && refs.has(ref)) errores.push('Referencia repetida: ' + ref);
-      if (ref) refs.add(ref);
-      this._milanAvisosAnimal(a).forEach(av => errores.push(av + ': ' + (a.nombre || a.id)));
+      if (!ref) return;
+      if (!refs.has(ref)) refs.set(ref, []);
+      refs.get(ref).push(a);
     });
-    if (errores.length) return { csv: '', errores };
+    const refsAvisadas = new Set();
+    lista.forEach(a => {
+      const ref = this._milanReferenciaAnimal(a);
+      if (ref && refs.get(ref).length > 1) {
+        if (!refsAvisadas.has(ref)) {
+          errores.push('Referencia repetida: ' + ref);
+          refsAvisadas.add(ref);
+        }
+        avisos.push(this._milanAvisoFila(a, 'Referencia repetida: ' + ref));
+      }
+      this._milanAvisosAnimal(a).forEach(av => {
+        avisos.push(this._milanAvisoFila(a, av));
+        errores.push(av + ': ' + (a.nombre || a.id));
+      });
+    });
+    const { sep } = this._milanLeerConfigUI();
     const columnas = MILANUNCIOS_CSV_CONFIG.columnas;
     const header = columnas.map(c => this._milanCsvEscape(c.titulo, sep)).join(sep);
-    const rows = animales.map(a => {
+    const rows = lista.map(a => {
       const valores = {
         referencia: this._milanReferenciaAnimal(a),
         titulo: a.nombre || '',
@@ -6615,7 +6637,50 @@ const Dashboard = {
       this._milanFotosAnimal(a).forEach((u, i) => { valores['foto' + (i + 1)] = u; });
       return columnas.map(c => this._milanCsvEscape(valores[c.clave], sep)).join(sep);
     });
-    return { csv: [header, ...rows].join('\r\n'), errores: [] };
+    return { csv: [header, ...rows].join('\r\n'), errores, avisos };
+  },
+
+  _milanCampoAviso(mensaje) {
+    const m = String(mensaje || '');
+    if (/^Referencia\b/.test(m) || m === 'Sin referencia') return { campo: 'referencia', etiqueta: 'Editar referencia' };
+    if (m === 'Sin nombre') return { campo: 'nombre', etiqueta: 'Editar nombre' };
+    if (m === 'Sin descripción' || m === 'Descripción muy larga') return { campo: 'descripcion', etiqueta: 'Editar descripción' };
+    if (m === 'Sin especie') return { campo: 'especie', etiqueta: 'Editar especie' };
+    if (m === 'Sin fotos') return { campo: 'fotos', etiqueta: 'Editar fotos' };
+    if (m === 'No disponible') return { campo: 'estado', etiqueta: 'Cambiar estado' };
+    return { campo: 'ficha', etiqueta: 'Editar ficha' };
+  },
+
+  _milanAvisoFila(a, mensaje) {
+    const info = this._milanCampoAviso(mensaje);
+    return {
+      id: (a && a.id != null) ? String(a.id) : '',
+      nombre: String((a && (a.nombre || a.id)) || 'Animal'),
+      mensaje: String(mensaje || ''),
+      campo: info.campo,
+      etiqueta: info.etiqueta
+    };
+  },
+
+  _milanAvisosModalHtml(avisos) {
+    const lista = Array.isArray(avisos) ? avisos : [];
+    const n = lista.length;
+    const nAnimales = new Set(lista.map(a => String(a.id))).size;
+    const items = lista.map(av => {
+      const id = this._esc(av.id);
+      const campo = this._esc(av.campo || 'ficha');
+      const etiqueta = this._esc(av.etiqueta || 'Editar ficha');
+      const nombre = this._esc(av.nombre || 'Animal');
+      return `<li class="milan-csv-aviso">`
+        + `<span class="milan-csv-aviso-texto"><strong class="milan-csv-aviso-animal">${nombre}</strong><span class="milan-csv-aviso-mensaje">${this._esc(av.mensaje)}</span></span>`
+        + `<button type="button" class="btn btn-outline-green btn-sm milan-csv-aviso-link" data-action="milanCorregirAviso" data-arg0="${id}" data-arg1="${campo}" aria-label="${this._esc((av.etiqueta || 'Editar ficha') + ' de ' + (av.nombre || 'el animal'))}">${etiqueta}</button>`
+        + `</li>`;
+    }).join('');
+    return `<div class="milan-csv-avisos-modal">`
+      + `<p class="milan-csv-avisos-intro">Hay <strong>${n} ${this._plural(n, 'aviso', 'avisos')}</strong> en <strong>${nAnimales} ${this._plural(nAnimales, 'animal', 'animales')}</strong>. Corrige el campo desde el enlace de cada animal o continúa para generar el CSV igualmente.</p>`
+      + `<ul class="milan-csv-avisos">${items}</ul>`
+      + `<p class="milan-csv-avisos-ayuda">Los cambios se guardan en la ficha del animal y vuelven a esta pantalla.</p>`
+      + `</div>`;
   },
 
   _milanLeerConfigUI() {
@@ -6788,6 +6853,43 @@ const Dashboard = {
 
   milanGenerarCsv() { return this._milanGenerarCsv(); },
   milanDescargarEjemplo() { return this._milanDescargarEjemplo(); },
+
+  // Desde el modal de avisos del CSV: cierra la confirmación y abre la ficha
+  // del animal en modo edición, en el paso del campo que hay que corregir.
+  milanCorregirAviso(id, campo) {
+    if (typeof this._closeConfirm === 'function') this._closeConfirm(false);
+    if (!id) return;
+    if (!this._milanPuedeEditarAnimales()) { this.showSnackbar('Tu rol no puede modificar animales', 'warning'); return; }
+    const a = this._byId(this.animales, id);
+    if (!a) { this.showSnackbar('Animal no encontrado. Recarga la lista.', 'warning'); return; }
+    this._animalFormDesdeMilanuncios = true;
+    this.showAnimalFormById(id);
+    this._milanEnfocarCampoAnimal(campo);
+  },
+
+  _milanEnfocarCampoAnimal(campo) {
+    const mapa = {
+      referencia: { paso: 1, id: 'an-referencia', alternativa: 'an-nombre' },
+      nombre: { paso: 1, id: 'an-nombre' },
+      especie: { paso: 1, id: 'an-especie' },
+      descripcion: { paso: 3, id: 'an-descripcion' },
+      fotos: { paso: 3, id: 'an-foto' },
+      estado: { paso: 3, id: 'an-estado' }
+    };
+    const cfg = mapa[String(campo || '')];
+    if (!cfg) return;
+    if (typeof this.wizardGoto === 'function') this.wizardGoto(cfg.paso);
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    let el = document.getElementById(cfg.id);
+    if (cfg.alternativa && (!el || (typeof el.offsetParent !== 'undefined' && el.offsetParent === null))) {
+      const alt = document.getElementById(cfg.alternativa);
+      if (alt) el = alt;
+    }
+    if (!el) return;
+    try { if (typeof el.focus === 'function') el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+    try { if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center' }); } catch (e) {}
+  },
+
   async milanCambiarTab(tab) {
     const anterior = document.activeElement;
     const focoEnTab = !!(anterior && anterior.getAttribute && anterior.getAttribute('role') === 'tab');
@@ -10585,6 +10687,7 @@ const Dashboard = {
   },
 
   closeFormModal() {
+    this._animalFormDesdeMilanuncios = false;
     this._irunImagenToken = null;
     // Cerrar el modal también abandona una subida pendiente de la galería:
     // libera las URL de vista previa y evita dejar archivos seleccionados en memoria.
@@ -14953,8 +15056,11 @@ const Dashboard = {
       const listVisible = this._listaVisible('animales');
       if (listVisible) { try { await this.renderAnimales(animalesPage, false); } catch (e) { console.warn('Re-render animales:', e); } }
       if (isEdit) {
+        const desdeMilanuncios = !!this._animalFormDesdeMilanuncios;
+        this._animalFormDesdeMilanuncios = false;
         this.closeFormModal();
-        this.viewAnimal(id);
+        if (desdeMilanuncios && typeof this._milanRefrescarTrasCambio === 'function') await this._milanRefrescarTrasCambio();
+        else this.viewAnimal(id);
         const aviso = cerrados ? 'Animal actualizado · ' + cerrados + ' apadrinamiento(s) cerrado(s)'
           : quitaCheck ? 'Animal actualizado. El check de apadrinamiento se retiró; los apadrinamientos existentes y sus cobros se conservan.'
           : 'Animal actualizado';
@@ -22108,6 +22214,25 @@ const Dashboard = {
   _esContratoPendienteFirma(c) {
     return !!(c && (String(c.firma_estado || '') === 'pendiente'
       || String(c.estado || '') === 'pendiente_firma'));
+  },
+
+  // Un pendiente de firma deja de ser tarea si el mismo caso ya tiene otro
+  // contrato firmado o con PDF (por ejemplo, al subir el PDF a mano y quedar
+  // en la hoja una fila vieja pendiente).
+  _contratoPendienteSuperado(c) {
+    if (!c) return false;
+    const esAcogida = String(c.tipo || '').toLowerCase() === 'acogida' || !!c.acogida_id;
+    const clave = esAcogida ? 'acogida_id' : 'adopcion_id';
+    const id = String(c[clave] || '').trim();
+    if (!id) return false;
+    return (this.contratos || []).some(x => {
+      if (!x || x === c) return false;
+      const xAcogida = String(x.tipo || '').toLowerCase() === 'acogida' || !!x.acogida_id;
+      if (xAcogida !== esAcogida) return false;
+      if (String(x[clave] || '').trim() !== id) return false;
+      if (this._esContratoPendienteFirma(x)) return false;
+      return this._contratoTienePdf(x) || String(x.estado || '').toLowerCase() === 'firmado';
+    });
   },
 
   _contratoPendienteFirma(adopcionId) {

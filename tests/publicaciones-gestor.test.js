@@ -61,6 +61,76 @@ describe('Gestor web · SEO automático editorial', () => {
   });
 });
 
+describe('Gestor web · Finales felices incluye animales adoptados publicados', () => {
+  it('reconoce como final feliz un animal publicado adoptado o con categoría Adoptados', () => {
+    assert.equal(Web.esAnimalFinalFeliz({ estado_publico: 'adoptado', categoria: 'Gatos en adopción' }), true);
+    assert.equal(Web.esAnimalFinalFeliz({ estado_publico: 'en_adopcion', categoria: 'Adoptados' }), true);
+    assert.equal(Web.esAnimalFinalFeliz({ estado_publico: 'en_adopcion', categoria: 'Perros en adopción' }), false);
+    const animales = [
+      { animal_id: 'a1', nombre: 'Sasha', estado_publicacion: 'publicado', estado_publico: 'adoptado', categoria: 'Gatos en adopción' },
+      { animal_id: 'a2', nombre: 'Max', estado_publicacion: 'publicado', estado_publico: 'en_adopcion', categoria: 'Adoptados' },
+      { animal_id: 'a3', nombre: 'Oculto', estado_publicacion: 'oculto', estado_publico: 'adoptado', categoria: 'Adoptados' },
+      { animal_id: 'a4', nombre: 'Beltza', estado_publicacion: 'publicado', estado_publico: 'en_adopcion', categoria: 'Perros en adopción' }
+    ];
+    assert.deepEqual(Web.animalesFinalFelizPublicados(animales).map(a => a.nombre), ['Sasha', 'Max']);
+  });
+
+  it('el contador de la pestaña Finales felices suma los finales editoriales y los animales adoptados publicados', () => {
+    const prevEventos = Web.eventos;
+    const prevAnimales = Web.animales;
+    Web.eventos = [
+      { tipo: 'final_feliz', estado_publicacion: 'publicado', titulo: 'Luna' },
+      { tipo: 'final_feliz', estado_publicacion: 'borrador', titulo: 'Milo' }
+    ];
+    Web.animales = [
+      { animal_id: 'a1', publicacion_id: 'p1', nombre: 'Sasha', estado_publicacion: 'publicado', estado_publico: 'adoptado', categoria: 'Gatos en adopción' },
+      { animal_id: 'a2', publicacion_id: 'p2', nombre: 'Nope', estado_publicacion: 'oculto', estado_publico: 'adoptado', categoria: 'Adoptados' }
+    ];
+    try {
+      const c = Web._contadoresTab();
+      assert.equal(c.final_feliz.total, 3);
+      assert.equal(c.final_feliz.publicado, 2);
+    } finally {
+      Web.eventos = prevEventos;
+      Web.animales = prevAnimales;
+    }
+  });
+
+  it('pinta los animales adoptados en la pestaña Finales felices con enlace a Animales', () => {
+    const prevIcons = global.Icons;
+    const prev = { tab: Web.tab, eventos: Web.eventos, animales: Web.animales, filtros: Web._filtros, orden: Web._orden, pend: Web._pendienteSecundario, error: Web._errorSecundario };
+    global.Icons = new Proxy({}, { get: () => '' });
+    Web.tab = 'final_feliz';
+    Web.eventos = [];
+    Web._filtros = { q: '', estado: '', incompletas: false };
+    Web._orden = 'nombre';
+    Web._pendienteSecundario = false;
+    Web._errorSecundario = '';
+    Web.animales = [
+      { animal_id: 'a1', publicacion_id: 'p1', nombre: 'Sasha', especie: 'Gato', slug: 'sasha', estado_publicacion: 'publicado', estado_publico: 'adoptado', estado_animal: 'adoptado', categoria: 'Gatos en adopción', actualizado_en: '2026-12-17T19:18:36.331Z' },
+      { animal_id: 'a2', publicacion_id: 'p2', nombre: 'Max', especie: 'Perro', slug: 'max', estado_publicacion: 'publicado', estado_publico: 'en_adopcion', estado_animal: 'disponible', categoria: 'Adoptados', actualizado_en: '2026-12-18T09:57:00.124Z' }
+    ];
+    try {
+      const html = Web._tabla();
+      assert.match(html, /Sasha/);
+      assert.match(html, /Max/);
+      assert.match(html, /Animales adoptados publicados en la web/);
+      assert.match(html, /data-action="abrirAnimalWeb" data-arg0="a1"/);
+      assert.match(html, /Animal adoptado/);
+      assert.match(html, /Estado del animal: En adopción/);
+    } finally {
+      Web.tab = prev.tab;
+      Web.eventos = prev.eventos;
+      Web.animales = prev.animales;
+      Web._filtros = prev.filtros;
+      Web._orden = prev.orden;
+      Web._pendienteSecundario = prev.pend;
+      Web._errorSecundario = prev.error;
+      if (prevIcons === undefined) delete global.Icons; else global.Icons = prevIcons;
+    }
+  });
+});
+
 describe('Gestor web · lectura de formularios', () => {
   it('_leerFormEvento de un recuerdo no envía event y calcula SEO automático', () => {
     const prev = global.document;

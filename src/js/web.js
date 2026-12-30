@@ -1215,6 +1215,19 @@ const Web = {
     return (lista || []).filter(a => a && a.publicacion_id);
   },
 
+  /** Animal web que la web pública pinta en «Finales felices»: publicado y con
+   *  estado público adoptado o categoría «Adoptados» (la misma regla que el canal). */
+  esAnimalFinalFeliz(a) {
+    if (!a) return false;
+    const estado = String(a.estado_publico || '').toLowerCase();
+    const cat = this._normalizarTexto(a.categoria || '').trim();
+    return estado === 'adoptado' || cat === 'adoptados' || cat === 'adoptado';
+  },
+
+  animalesFinalFelizPublicados(lista) {
+    return (lista || this.animales || []).filter(a => a && a.estado_publicacion === 'publicado' && this.esAnimalFinalFeliz(a));
+  },
+
   /**
    * Candidatos del selector "Nueva publicación": animales sin publicación y
    * que no pertenecen a un grupo con publicación viva (exclusividad 1:1; si
@@ -2199,7 +2212,7 @@ const Web = {
       evento: cuenta(this._listaEditorial('evento')),
       recuerdo: cuenta(recuerdos.filter(e => !this._esPrensa(e))),
       prensa: cuenta(recuerdos.filter(e => this._esPrensa(e))),
-      final_feliz: cuenta(this._listaEditorial('final_feliz'))
+      final_feliz: cuenta(this._listaEditorial('final_feliz').concat(this.animalesFinalFelizPublicados().map(() => ({ estado_publicacion: 'publicado' }))))
     };
   },
 
@@ -2517,20 +2530,32 @@ const Web = {
       if (this._filtros.incompletas && (e.estado_publicacion === 'retirado' || !((e.completitud && e.completitud.faltan) || []).length)) return false;
       return coincide((e.titulo || '') + ' ' + (e.slug || '') + ' ' + (e.categoria || '') + ' ' + (e.especie || ''));
     }));
+    // La web pinta en Finales felices también las fichas de animales adoptados
+    // publicadas. Se listan aparte para que la pestaña y la galería pública coincidan.
+    let filasAnimales = [];
+    if (esFinal) {
+      filasAnimales = this._ordenar(this.animalesFinalFelizPublicados().filter(a => {
+        if (this._filtros.estado && this._filtros.estado !== 'publicado') return false;
+        if (this._filtros.incompletas) return false;
+        return coincide((a.nombre || '') + ' ' + (a.titulo || '') + ' ' + (a.slug || '') + ' ' + (a.especie || '') + ' Adoptados');
+      }).map(a => Object.assign({}, a, { titulo: a.nombre || a.titulo || '' })));
+    }
     const etiqueta = esFinal ? 'finales felices' : (esPrensa ? 'notas de prensa' : (esRecuerdo ? 'recuerdos' : 'eventos'));
-    if (!filas.length) {
+    if (!filas.length && !filasAnimales.length) {
       if (this._hayFiltros()) return this._sinResultados(etiqueta);
-      if (esFinal) return this._vacio('No hay finales felices', 'Crea el primero con el botón "Nuevo final feliz".', 'nuevaPublicacionFinalFelizWeb', 'Nuevo final feliz');
+      if (esFinal) return this._vacio('No hay finales felices', 'Crea el primero con el botón "Nuevo final feliz" o publica en Animales una ficha de un animal adoptado.', 'nuevaPublicacionFinalFelizWeb', 'Nuevo final feliz');
       if (esPrensa) return this._vacio('No hay notas de prensa', 'Crea la primera con el botón "Nueva nota de prensa".', 'nuevaPublicacionPrensaWeb', 'Nueva nota de prensa');
       if (esRecuerdo) return this._vacio('No hay recuerdos', 'Crea el primero con el botón "Nuevo recuerdo".', 'nuevaPublicacionRecuerdoWeb', 'Nuevo recuerdo');
       return this._vacio('No hay eventos', 'Crea el primero con el botón "Nuevo evento".', 'abrirEventoWeb', 'Nuevo evento');
     }
     const claves = filas.filter(e => e.estado_publicacion !== 'retirado').map(e => (this._tipoEditorial(e.tipo) || this.tab) + ':' + e.id);
     const titulo = esFinal ? 'Finales felices' : (esPrensa ? 'Prensa' : (esRecuerdo ? 'Recuerdos' : 'Eventos'));
-    const sub = esFinal ? 'Galería de animales que encontraron su hogar, con su tipo de animal.' : (esPrensa ? 'Entrevistas, reportajes y apariciones en medios de comunicación.' : (esRecuerdo ? 'Historias y recuerdos de la asociación.' : 'Agenda pública de la asociación.'));
+    const sub = esFinal ? 'Galería de animales que encontraron su hogar, con su tipo de animal. También salen los animales adoptados publicados en Animales.' : (esPrensa ? 'Entrevistas, reportajes y apariciones en medios de comunicación.' : (esRecuerdo ? 'Historias y recuerdos de la asociación.' : 'Agenda pública de la asociación.'));
     const colTipo = `<th scope="col">${esFinal ? 'Tipo de animal' : 'Tipo'}</th>`;
     const claseTabla = 'web-tabla--evento' + (esFinal ? ' web-tabla--final' : '') + (esPrensa ? ' web-tabla--prensa' : '');
-    return this._tablaCard(titulo, sub, filas.length, `<table class="data-table web-tabla ${claseTabla}"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>`, claves);
+    const tablaEditorial = filas.length ? `<table class="data-table web-tabla ${claseTabla}"><thead><tr><th scope="col">${esFinal ? 'Nombre' : 'Título'}</th>${colTipo}<th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col">Completitud</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${filas.map(e => this._filaEvento(e)).join('')}</tbody></table>` : '';
+    const tablaAnimales = esFinal ? this._tablaAnimalesFinalFeliz(filasAnimales) : '';
+    return this._tablaCard(titulo, sub, filas.length + filasAnimales.length, tablaEditorial + tablaAnimales, claves);
   },
 
   /** Pie de la tabla de animales: avisa y permite traer la página siguiente. */
@@ -2568,6 +2593,33 @@ const Web = {
     }
   },
 
+  /** Tabla de fichas de animales adoptados que la web pública pinta en la galería. */
+  _tablaAnimalesFinalFeliz(lista) {
+    if (!lista || !lista.length) return '';
+    return `<div class="web-finales-origen">
+      <div class="web-finales-origen-head"><h4 class="web-finales-origen-titulo">Animales adoptados publicados en la web <span class="web-list-count">${lista.length}</span></h4>
+      <p class="web-nota">La web pinta en Finales felices la ficha del animal cuando está publicada y adoptada (o con categoría «Adoptados»). Se edita en <b>Animales</b>: al ocultarla o cambiar su estado, deja de salir en la galería.</p></div>
+      <table class="data-table web-tabla web-tabla--final web-tabla--final-animal"><thead><tr><th scope="col">Nombre</th><th scope="col">Tipo de animal</th><th scope="col">Actualizado</th><th scope="col">Estado web</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>${lista.map(a => this._filaFinalFelizAnimal(a)).join('')}</tbody></table>
+    </div>`;
+  },
+
+  _filaFinalFelizAnimal(a) {
+    const id = String(a.animal_id || '');
+    const nombre = a.nombre || a.titulo || '—';
+    const especie = a.especie || '';
+    const adoptado = String(a.estado_animal || '').toLowerCase() === 'adoptado';
+    const estadoAnimal = this._estadoPublicoLabel(a.estado_publico || a.estado_animal || '');
+    const aviso = !adoptado ? `<div class="web-sub web-finales-aviso">Estado del animal: ${this._esc(estadoAnimal)}. Si no debe salir aquí, cambia su categoría pública en la ficha web o su estado.</div>` : '';
+    const icono = especie === 'Perro' ? Icons.dog : (especie === 'Gato' ? Icons.cat : Icons.paw);
+    return `<tr>
+      <td data-label="Nombre"><div class="web-celda-nombre"><span class="web-item-icon" aria-hidden="true">${icono}</span><div class="web-celda-texto"><b>${this._esc(nombre)}</b><div class="web-sub">Ficha de animal${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div></td>
+      <td data-label="Tipo de animal"><span class="chip-neutral">${this._esc(especie || 'Sin indicar')}</span></td>
+      <td data-label="Actualizado"><span class="web-sub" title="Última actualización">${this._esc(this._fechaCorta(a.actualizado_en))}</span></td>
+      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span><div class="web-sub">${adoptado ? 'Animal adoptado' : 'Animal sin adoptar'}</div>${aviso}</td>
+      <td data-label="Acciones" class="table-actions"><button type="button" class="btn btn-outline-green btn-sm" data-action="abrirAnimalWeb" data-arg0="${this._esc(id)}">${Icons.pencil} Editar en Animales</button>${a.slug ? `<a class="btn btn-outline-green btn-sm" href="https://gruponebak.net/publicaciones/${encodeURIComponent(a.slug)}.html" target="_blank" rel="noopener">${Icons.eye} Ver ficha</a>` : ''}</td>
+    </tr>`;
+  },
+
   _filaAnimal(a) {
     const faltan = (a.completitud && a.completitud.faltan) || [];
     const retirado = a.estado_publicacion === 'retirado';
@@ -2583,7 +2635,7 @@ const Web = {
         <div class="web-celda-nombre">${sel}<span class="web-item-icon" aria-hidden="true">${icono}</span><div class="web-celda-texto"><b>${this._esc(a.nombre || '—')}</b>${a.urgente ? ' <span class="urgente-badge">Urgente</span>' : ''}<div class="web-sub">${this._esc(a.especie || '')}${a.slug ? ` · <code>${this._esc(a.slug)}</code>` : ''}</div></div></div>
       </td>
       <td data-label="Actualizado"><span class="web-sub" title="Última actualización">${this._esc(this._fechaCorta(a.actualizado_en))}</span></td>
-      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${this._guardando['animal:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}${fichaCambiada ? this._avisoFichaCambiadaHtml(fechaFicha, a.actualizado_en, id, { compacto: true }) : ''}</td>
+      <td data-label="Estado web"><span class="estado-badge ${this.estadoCls(a.estado_publicacion)}">${this._esc(this.estadoLabel(a.estado_publicacion))}</span>${this._guardando['animal:' + id] ? '<div class="web-sub web-guardando">Guardando…</div>' : ''}${publicoEfectivo ? `<div class="web-sub">${this._esc(this._estadoPublicoLabel(publicoEfectivo))}${publicado && this.esAnimalFinalFeliz(a) ? ' · aparece en Finales felices' : ''}</div>` : ''}${a.featured ? ' <span class="chip-neutral">Destacado</span>' : ''}${fichaCambiada ? this._avisoFichaCambiadaHtml(fechaFicha, a.actualizado_en, id, { compacto: true }) : ''}</td>
       <td data-label="Completitud">${this._chipCompletitud(faltan)}</td>
       <td data-label="Acciones" class="table-actions${a.publicacion_id ? '' : ' table-actions--single'}">
         ${retirado

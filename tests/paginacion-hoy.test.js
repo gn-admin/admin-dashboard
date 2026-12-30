@@ -12,6 +12,7 @@ const path = require('node:path');
 
 const RAIZ = path.join(__dirname, '..');
 const leer = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+if (typeof global.Icons === 'undefined') global.Icons = new Proxy({}, { get: () => '' });
 
 describe('paginación de listados largos', () => {
   const dash = leer('src/js/dashboard.js');
@@ -152,6 +153,44 @@ describe('sugerencias «Hoy» como modal', () => {
     assert.match(dash, /Object\.assign\(\{\}, f, e\.campos \|\| \{\}\)/);
   });
 
+  it('no repite el título en el cuerpo y usa la paleta neutra del gestor', () => {
+    assert.doesNotMatch(dash, /<h2 class="hoy-title">/);
+    assert.doesNotMatch(dash, /Sugerencias para hoy\$\{nombre/);
+    const bloque = (css.match(/\/\* ===== Sugerencias «Hoy» \(modal\) ===== \*\/[\s\S]*?\/\* ===== Portal de familia/ ) || [''])[0];
+    assert.ok(bloque, 'falta el bloque de estilos de Hoy');
+    assert.doesNotMatch(bloque, /var\(--primary\)\s*;/);
+    assert.doesNotMatch(bloque, /var\(--primary-light\)/);
+    assert.match(bloque, /var\(--ui-ink\)/);
+    assert.match(bloque, /var\(--ui-muted\)/);
+    assert.match(bloque, /html\[data-theme="dark"\] \.hoy-card-icon/);
+  });
+
+  it('una fila de contrato pendiente de firma no se sugiere si el caso ya tiene contrato con PDF o firmado', () => {
+    const Dashboard = require('../src/js/dashboard.js');
+    const d = Object.create(Dashboard);
+    d.contratos = [
+      { id: 'ctr_viejo', adopcion_id: 'adp_1', animal: 'Beltza', estado: 'pendiente_firma', firma_estado: 'pendiente' },
+      { id: 'ctr_pdf', adopcion_id: 'adp_1', animal: 'Beltza', estado: 'firmado', firma_estado: '', pdf_url: 'https://drive.example/pdf', pdf_file_id: 'FILE' }
+    ];
+    d.adopciones = [{ id: 'adp_1', animal: 'Beltza', adoptante: 'Titular', fase: 'Seguimiento' }];
+    d.acogidas = [];
+    d.puedeAccederPagina = (p) => p === 'adopciones';
+    d.puedeEditar = () => false;
+    const grupos = d._tareasHoy();
+    const contratos = grupos.find(g => g.id === 'contratos');
+    assert.equal(contratos, undefined, 'no debe sugerir el contrato pendiente de un caso ya firmado');
+    // Sin el contrato firmado, el pendiente sí es una tarea.
+    d.contratos = [d.contratos[0]];
+    const soloPendiente = d._tareasHoy().find(g => g.id === 'contratos');
+    assert.equal(soloPendiente.total, 1);
+    // Un pendiente de otro caso sigue apareciendo.
+    d.contratos = [d.contratos[0], { id: 'ctr_pdf', adopcion_id: 'adp_1', animal: 'Beltza', estado: 'firmado', firma_estado: '', pdf_url: 'https://drive.example/pdf', pdf_file_id: 'FILE' }, { id: 'ctr_otro', adopcion_id: 'adp_2', animal: 'Otro', estado: 'pendiente_firma', firma_estado: 'pendiente' }];
+    d.adopciones.push({ id: 'adp_2', animal: 'Otro', adoptante: 'Otra', fase: 'Contrato' });
+    const mixto = d._tareasHoy().find(g => g.id === 'contratos');
+    assert.equal(mixto.total, 1);
+    assert.match(mixto.items[0].titulo, /Otro/);
+  });
+
   it('usa las clases de «Hoy» con estilos propios y responsive', () => {
     for (const cls of ['.hoy-page', '.hoy-grid', '.hoy-card', '.hoy-card-head', '.hoy-item', '.hoy-vacio', '.hoy-modal']) {
       assert.ok(css.includes(cls), 'falta ' + cls);
@@ -182,7 +221,7 @@ describe('subidas y caché', () => {
 
   it('la caché del service worker sube a v1083 y precachea el portal', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1120';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1123';/);
     assert.match(sw, /'\.\/portal\.html'/);
     assert.match(sw, /'\.\/css\/portal\.css'/);
     assert.match(sw, /'\.\/js\/portal\.js'/);
