@@ -4,6 +4,13 @@
 > Última actualización: 2026-12-30. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-30 — Milanuncios: KPIs en 2 columnas en tablet vertical (v1120)
+
+- **Cambio:** en el `Informe actual` de Milanuncios, entre 768 y 1023 px de ancho, los 5 KPIs compartidos pasan de 3 a 2 columnas para que las tarjetas no queden estrechas ni partan palabras; la última tarjeta sigue ocupando el ancho completo.
+- **Archivos:** `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1119` → `gn-encuestas-v1120`), 10 tests de versión de caché, `docs/cambios/2026-12-30-milanuncios-tablet-kpis.md`, `memory.md`.
+- **Comprobado:** `npm run lint` OK y `node scripts/tests-de-cambios.mjs --estricto` (315/315). Verificación en producción pendiente tras el despliegue.
+- **No comprobado:** verificación en producción. Sin desplegar aún.
+
 ## 2026-12-30 — Animales: contadores de filtros con los filtros activos (v1119, local)
 
 - **Cambio:** las cantidades de las opciones de los filtros de Animales (estado, especie, procedencia y prioridad) se recalculan con los demás filtros activos aplicados, sin contar el filtro propio. Al elegir Especie: Perro, Estado y Procedencia muestran los totales de perros y Especie muestra cuántos animales quedarían al cambiar de especie; con Estado: Bajas, las especies y procedencias cuentan solo las bajas. El aviso de «solo hay bajas» sigue usando el inventario completo.
