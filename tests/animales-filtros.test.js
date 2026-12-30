@@ -367,4 +367,66 @@ describe('Animales · filtros y búsqueda', () => {
       await browser.close().catch(() => {});
     }
   });
+
+  it('las cantidades de los filtros se recalculan con los demás filtros activos', async (t) => {
+    let browser;
+    try {
+      browser = await chromium.launch({ headless: true });
+    } catch (err) {
+      t.skip(`Chromium no disponible: ${err.message}`);
+      return;
+    }
+    try {
+      const { context, page, errores } = await montarPagina(browser, { width: 1280, height: 900 });
+      const res = await page.evaluate(async () => {
+        const pagina = document.getElementById('page-animales');
+        Dashboard.animales.push({ id: 'a-rayo', nombre: 'Rayo', especie: 'Perro', raza: 'Mestizo', estado: 'disponible', sexo: 'macho', urgente: true, contrato_ayuntamiento: true });
+        const opciones = () => {
+          const sel = [...pagina.querySelectorAll('.animal-filter-details select')];
+          return {
+            estado: [...sel[0].options].map(o => o.textContent.trim()),
+            especie: [...sel[1].options].map(o => o.textContent.trim()),
+            procedencia: [...sel[2].options].map(o => o.textContent.trim()),
+            prioridad: [...sel[3].options].map(o => o.textContent.trim()),
+            contador: pagina.querySelector('.response-count').textContent
+          };
+        };
+        const render = async (filtros) => {
+          Dashboard._currentAnimalFilter = filtros.estado || 'all';
+          Dashboard._currentEspecieFilter = filtros.especie || 'all';
+          Dashboard._currentProcedenciaFilter = filtros.procedencia || 'all';
+          Dashboard._currentPrioridadFilter = filtros.prioridad || 'all';
+          Dashboard._currentAnimalSearch = '';
+          await Dashboard.renderAnimales(pagina, false);
+          return opciones();
+        };
+        return {
+          perro: await render({ especie: 'Perro' }),
+          perroPropios: await render({ especie: 'Perro', procedencia: 'propios' }),
+          urgentePerroAyto: await render({ estado: 'disponible', especie: 'Perro', procedencia: 'ayuntamiento', prioridad: 'solo' })
+        };
+      });
+      assert.deepEqual(res.perro.estado, ['Estado: Todos sin bajas (3)', 'Disponibles (3)', 'En acogida (0)', 'Reservados (0)', 'Adoptados (0)', 'Fallecidos (0)', 'Bajas (1)']);
+      assert.deepEqual(res.perro.especie, ['Especie: Todas (4)', 'Perro (3)', 'Gato (1)']);
+      assert.deepEqual(res.perro.procedencia, ['Procedencia: Todas (3)', 'Ayuntamiento de Irun (2)', 'Propios (1)']);
+      assert.deepEqual(res.perro.prioridad, ['Prioridad: Todas', 'Solo urgentes (1)']);
+      assert.equal(res.perro.contador, '3 animales');
+
+      assert.deepEqual(res.perroPropios.estado, ['Estado: Todos sin bajas (1)', 'Disponibles (1)', 'En acogida (0)', 'Reservados (0)', 'Adoptados (0)', 'Fallecidos (0)', 'Bajas (1)']);
+      assert.deepEqual(res.perroPropios.especie, ['Especie: Todas (2)', 'Perro (1)', 'Gato (1)']);
+      assert.deepEqual(res.perroPropios.procedencia, ['Procedencia: Todas (3)', 'Ayuntamiento de Irun (2)', 'Propios (1)']);
+      assert.deepEqual(res.perroPropios.prioridad, ['Prioridad: Todas', 'Solo urgentes (0)']);
+      assert.equal(res.perroPropios.contador, '1 animal');
+
+      assert.deepEqual(res.urgentePerroAyto.estado, ['Estado: Todos sin bajas (1)', 'Disponibles (1)', 'En acogida (0)', 'Reservados (0)', 'Adoptados (0)', 'Fallecidos (0)', 'Bajas (0)']);
+      assert.deepEqual(res.urgentePerroAyto.especie, ['Especie: Todas (1)', 'Perro (1)', 'Gato (0)']);
+      assert.deepEqual(res.urgentePerroAyto.procedencia, ['Procedencia: Todas (1)', 'Ayuntamiento de Irun (1)', 'Propios (0)']);
+      assert.deepEqual(res.urgentePerroAyto.prioridad, ['Prioridad: Todas', 'Solo urgentes (1)']);
+      assert.equal(res.urgentePerroAyto.contador, '1 animal');
+      assert.deepEqual(errores, []);
+      await context.close();
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  });
 });

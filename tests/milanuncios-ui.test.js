@@ -78,12 +78,21 @@ const INFORME = {
 };
 
 describe('Informe Milanuncios · UI', () => {
-  it('página con KPIs, nuevos casos, posibles bajas y avisos', () => {
+  it('página con KPIs y paneles compartidos, nuevos casos, posibles bajas y avisos', () => {
     const html = dashboard()._milanPaginaHtml(INFORME);
     assert.match(html, /^<div class="milan-page-view">/);
     ['Anuncios Milanuncios', 'Fichas Milanuncios activas', 'Nuevos casos', 'Posibles bajas', 'Anuncios de fichas no activas']
       .forEach(k => assert.ok(html.includes(`>${k}<`), `Falta el KPI ${k}`));
-    assert.equal((html.match(/class="milan-kpi(?:\s|")/g) || []).length, 5);
+    assert.match(html, /class="stats-grid screen-stats milan-kpis"/);
+    assert.equal((html.match(/class="stat-card screen-stat(?:\s|")/g) || []).length, 5);
+    assert.match(html, /class="alert-item info milan-meta" role="note"/);
+    assert.equal((html.match(/<section class="card milan-panel/g) || []).length, 3);
+    assert.equal((html.match(/class="card-header milan-panel-head"/g) || []).length, 3);
+    assert.equal((html.match(/class="card-body"/g) || []).length, 3);
+    assert.equal((html.match(/class="screen-pill is-warn"><b>1<\/b><\/span>/g) || []).length, 3);
+    assert.equal((html.match(/class="card milan-card"/g) || []).length, 3);
+    assert.doesNotMatch(html, /class="milan-kpi(?:\s|")/);
+    assert.doesNotMatch(html, /class="milan-(?:panel-count|panel-title|page-card|card)(?:\s|")/);
     assert.match(html, /Informe del 2026-12-19 10:00:00/);
     assert.match(html, /Nuevos casos/);
     assert.match(html, /Posibles bajas/);
@@ -128,6 +137,9 @@ describe('Informe Milanuncios · UI', () => {
     const html = dashboard()._milanInformeModalHtml(INFORME);
     assert.match(html, /class="milan-report"/);
     assert.doesNotMatch(html, /milan-page-view/);
+    assert.match(html, /class="card milan-panel/);
+    assert.match(html, /class="card-header milan-panel-head"/);
+    assert.match(html, /class="card milan-card"/);
     assert.match(html, /Zeus y Hera/);
   });
 
@@ -193,7 +205,7 @@ describe('Informe Milanuncios · UI', () => {
     assert.ok(m && /['"]milanuncios['"]/.test(m[1]), 'coordinador debe incluir milanuncios');
     assert.match(leer('src/js/api.js'), /getMilanunciosInforme\(\)\s*\{\s*return this\._get\('milanuncios-informe'\)/);
     assert.match(leer('src/js/api.js'), /revisarMilanuncios\(\)\s*\{\s*return this\._post\('milanuncios-revisar'/);
-    assert.match(leer('src/sw.js'), /const CACHE_NAME = 'gn-encuestas-v1117';/);
+    assert.match(leer('src/sw.js'), /const CACHE_NAME = 'gn-encuestas-v1119';/);
     // El backend local no se versiona: en CI solo se comprueba si existe.
     const rutaCode = path.join(RAIZ, 'apps-script', 'Code.gs');
     if (fs.existsSync(rutaCode)) {

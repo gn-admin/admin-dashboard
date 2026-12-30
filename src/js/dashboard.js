@@ -6704,10 +6704,10 @@ const Dashboard = {
     </div>`;
     if (tab === 'informe') {
       let body = '';
-      if (revisando) body = `<div class="card milan-page-card"><div class="card-body">${this._milanCargandoHtml('Revisando Milanuncios y el gestor…')}</div></div>`;
-      else if (cargando) body = `<div class="card milan-page-card"><div class="card-body">${this._milanCargandoHtml('Cargando informe de Milanuncios…')}</div></div>`;
-      else if (this._milanError && !this.milanunciosInforme) body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty" role="alert"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._milanError)}<div style="margin-top:10px"><button type="button" class="btn btn-outline-green btn-sm" data-action="milanRevisarInforme">${Icons.refresh || ''} Reintentar</button></div></div></div></div>`;
-      else if (!this.milanunciosInforme) body = `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><p>Todavía no hay informe de Milanuncios. Pulsa «Revisar ahora» para generarlo.</p></div></div></div>`;
+      if (revisando) body = `<div class="card"><div class="card-body">${this._milanCargandoHtml('Revisando Milanuncios y el gestor…')}</div></div>`;
+      else if (cargando) body = `<div class="card"><div class="card-body">${this._milanCargandoHtml('Cargando informe de Milanuncios…')}</div></div>`;
+      else if (this._milanError && !this.milanunciosInforme) body = `<div class="card"><div class="card-body"><div class="milan-empty" role="alert"><strong>No se pudo cargar el informe</strong><br>${this._esc(this._milanError)}<div style="margin-top:10px"><button type="button" class="btn btn-outline-green btn-sm" data-action="milanRevisarInforme">${Icons.refresh || ''} Reintentar</button></div></div></div></div>`;
+      else if (!this.milanunciosInforme) body = `<div class="card"><div class="card-body"><div class="milan-empty"><p>Todavía no hay informe de Milanuncios. Pulsa «Revisar ahora» para generarlo.</p></div></div></div>`;
       else body = this._milanPaginaHtml(this.milanunciosInforme);
       el.innerHTML = `<div class="page-list-container milan-page">${head}${tabs}<div id="milan-panel-informe" role="tabpanel" aria-labelledby="milan-tab-informe">${body}</div></div>`;
       if (typeof this.injectIcons === 'function') this.injectIcons();
@@ -7224,7 +7224,7 @@ const Dashboard = {
       ? `<p class="milan-card-meta">${meta.map((m, i) => `${i ? '<span class="milan-sep" aria-hidden="true">·</span>' : ''}<span>${this._esc(m)}</span>`).join('')}</p>`
       : '';
     const acciones = `<div class="milan-card-actions">${Number.isInteger(idx) && this._milanPuedeEditarAnimales() ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="milanCrearFichaAnimal" data-arg0="${idx}" title="Crear la ficha del animal en el gestor con estos datos">${ic.plus || ''} Crear ficha</button>` : ''}${it.url ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(it.url)}" target="_blank" rel="noopener noreferrer">${ic.externalLink || ''} Ver anuncio</a>` : ''}</div>`;
-    return `<li class="milan-card milan-card--anuncio">
+    return `<li class="card milan-card">
       <div class="milan-card-media">${this._milanMediaHtml(it, 'web', nombre)}</div>
       <div class="milan-card-body">
         <div class="milan-card-head"><h4 class="milan-card-name">${this._esc(nombre)}</h4></div>
@@ -7264,7 +7264,7 @@ const Dashboard = {
         ? `<p class="milan-card-meta">${meta.map((m, i) => `${i ? '<span class="milan-sep" aria-hidden="true">·</span>' : ''}<span>${this._esc(m)}</span>`).join('')}</p>`
         : `<p class="milan-card-meta milan-card-meta--muted">Sin datos de especie, sexo o raza</p>`;
       const acciones = `<div class="milan-card-actions">${animal && this._milanPuedeEditarAnimales() ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="milanDarDeBajaAnimal" data-arg0="${idx}" title="Dar de baja el animal con la misma lógica que desde su ficha">${ic.ban || ''} Dar de baja</button>` : ''}${it.origen_url ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(it.origen_url)}" target="_blank" rel="noopener noreferrer">${ic.externalLink || ''} Ver anuncio</a>` : ''}</div>`;
-      return `<li class="milan-card">
+      return `<li class="card milan-card">
         <div class="milan-card-media">${this._milanMediaHtml(it, 'gestor', nombre)}</div>
         <div class="milan-card-body">
           <div class="milan-card-head"><h4 class="milan-card-name">${this._esc(nombre)}</h4></div>
@@ -7285,7 +7285,7 @@ const Dashboard = {
       const estado = typeof this._irunEstadoTexto === 'function' ? this._irunEstadoTexto(it.estado) : String(it.estado || '');
       const media = this._milanMediaHtml({ imagen: it.anuncio_imagen || it.imagen_gestor }, 'web', nombre);
       const link = it.anuncio_url ? `<div class="milan-card-actions"><a class="btn btn-outline-green btn-sm" href="${this._esc(it.anuncio_url)}" target="_blank" rel="noopener noreferrer">${ic.externalLink || ''} Ver anuncio</a></div>` : '';
-      return `<li class="milan-card milan-card--aviso">
+      return `<li class="card milan-card">
         <div class="milan-card-media">${media}</div>
         <div class="milan-card-body">
           <div class="milan-card-head"><h4 class="milan-card-name">${this._esc(nombre)}</h4></div>
@@ -7320,7 +7320,7 @@ const Dashboard = {
         return `<button type="button" class="btn btn-outline-green btn-sm" data-action="${action}" data-arg0="${idx}" title="${this._esc(accionLabel(a))}">${ic.edit || ''} ${this._esc(accionLabel(a))}</button>`;
       }).join('');
       const accionesHtml = `<div class="milan-card-actions">${btns}${it.anuncio_url ? `<a class="btn btn-outline-green btn-sm" href="${this._esc(it.anuncio_url)}" target="_blank" rel="noopener noreferrer">${ic.externalLink || ''} Ver anuncio</a>` : ''}</div>`;
-      return `<li class="milan-card">
+      return `<li class="card milan-card">
         <div class="milan-card-media">${this._milanMediaHtml({ imagen: it.anuncio_imagen || it.ficha_imagen }, 'web', nombre)}</div>
         <div class="milan-card-body">
           <div class="milan-card-head"><h4 class="milan-card-name">${this._esc(nombre)}</h4></div>
@@ -7341,7 +7341,7 @@ const Dashboard = {
       const nombre = it.nombre || 'Sin nombre';
       const lista = Array.isArray(it.fichas) ? it.fichas : (Array.isArray(it.anuncios) ? it.anuncios : []);
       const tipo = it.tipo === 'ficha' ? 'Fichas' : 'Anuncios';
-      return `<li class="milan-card milan-card--aviso">
+      return `<li class="card milan-card">
         <div class="milan-card-body">
           <div class="milan-card-head"><h4 class="milan-card-name">${this._esc(nombre)}</h4></div>
           <p class="milan-card-note">${this._esc(tipo)} con el mismo nombre (${lista.length}). Revísalos antes de modificar referencias o descripciones.</p>
@@ -7364,30 +7364,36 @@ const Dashboard = {
     const coincidenciasAcciones = Array.isArray(inf.coincidencias_acciones) ? inf.coincidencias_acciones : [];
     const duplicados = Array.isArray(inf.posibles_duplicados) ? inf.posibles_duplicados : [];
     const fecha = inf.generado_en || inf.fecha || '—';
-    const kpi = (label, value, foot, tono) => `<div class="milan-kpi${tono ? ' is-' + tono : ''}"><span class="milan-kpi-label">${this._esc(label)}</span><span class="milan-kpi-value">${this._esc(String(value))}</span><span class="milan-kpi-foot">${this._esc(foot || '')}</span></div>`;
+    const ic = (typeof Icons !== 'undefined' && Icons) ? Icons : {};
+    const kpi = (label, value, foot, icono, tono) => `<div class="stat-card screen-stat${tono ? ' screen-stat--' + tono : ''}">
+      <div class="stat-card-icon ${tono === 'amber' ? 'orange' : tono === 'blue' ? 'blue' : 'green'}">${icono || ''}</div>
+      <div class="stat-card-info">
+        <div class="stat-card-label">${this._esc(label)}</div>
+        <div class="stat-card-value">${this._esc(String(value))}</div>
+        <div class="stat-card-change">${this._esc(foot || '')}</div>
+      </div>
+    </div>`;
     const panel = (title, count, content, tono, pOpts) => {
       const o = pOpts || {};
-      return `<section class="milan-panel${tono ? ' is-' + tono : ''}${o.wide ? ' milan-panel--wide' : ''}">
-        <header class="milan-panel-head">
-          <div class="milan-panel-head-text">
-            <h3 class="milan-panel-title">${this._esc(title)}</h3>
+      return `<section class="card milan-panel${tono ? ' is-' + tono : ''}${o.wide ? ' milan-panel--wide' : ''}">
+        <div class="card-header milan-panel-head">
+          <div class="milan-panel-heading">
+            <h3>${this._esc(title)}</h3>
             ${o.sub ? `<p class="milan-panel-sub">${this._esc(o.sub)}</p>` : ''}
           </div>
-          <span class="milan-panel-count">${this._esc(String(count))}</span>
-        </header>
-        <div class="milan-panel-body">${content}</div>
+          <span class="screen-pill${tono ? ' is-warn' : ''}"><b>${this._esc(String(count))}</b></span>
+        </div>
+        <div class="card-body">${content}</div>
       </section>`;
     };
-    const kpis = `<div class="milan-kpis">
-      ${kpi('Anuncios Milanuncios', total, `Revisión anterior: ${anterior}`, '')}
-      ${kpi('Fichas Milanuncios activas', hayCruce ? gestorTotal : '—', hayCruce ? 'Animales de origen Milanuncios en el gestor' : 'Sin datos del gestor', '')}
-      ${hayCruce ? kpi('Nuevos casos', nuevos.length, 'Anuncios publicados sin ficha en el gestor', nuevos.length ? 'warn' : 'ok') : ''}
-      ${hayCruce ? kpi('Posibles bajas', bajas.length, 'Fichas activas que ya no están en Milanuncios', bajas.length ? 'warn' : 'ok') : ''}
-      ${hayCruce ? kpi('Anuncios de fichas no activas', noActivos.length, 'Anuncios activos de fichas adoptadas, de baja o fallecidas', noActivos.length ? 'warn' : 'ok') : ''}
+    const kpis = `<div class="stats-grid screen-stats milan-kpis">
+      ${kpi('Anuncios Milanuncios', total, `Revisión anterior: ${anterior}`, ic.megaphone || '')}
+      ${kpi('Fichas Milanuncios activas', hayCruce ? gestorTotal : '—', hayCruce ? 'Animales de origen Milanuncios en el gestor' : 'Sin datos del gestor', ic.paw || '', 'blue')}
+      ${hayCruce ? kpi('Nuevos casos', nuevos.length, 'Anuncios publicados sin ficha en el gestor', ic.fileText || '', nuevos.length ? 'amber' : '') : ''}
+      ${hayCruce ? kpi('Posibles bajas', bajas.length, 'Fichas activas que ya no están en Milanuncios', ic.alertTriangle || '', bajas.length ? 'amber' : '') : ''}
+      ${hayCruce ? kpi('Anuncios de fichas no activas', noActivos.length, 'Anuncios activos de fichas adoptadas, de baja o fallecidas', ic.ban || '', noActivos.length ? 'amber' : '') : ''}
     </div>`;
-    const meta = `<div class="milan-page-meta">
-      <p class="milan-note"><strong>Informe del ${this._esc(fecha)}</strong> · Milanuncios: ${this._esc(String(total))} anuncios de animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' fichas activas de Milanuncios' : ''}</p>
-    </div>`;
+    const meta = `<div class="alert-item info milan-meta" role="note">${ic.info || ''}<span><strong>Informe del ${this._esc(fecha)}</strong> · Milanuncios: ${this._esc(String(total))} anuncios de animales${hayCruce ? ' · Gestor: ' + this._esc(String(gestorTotal)) + ' fichas activas de Milanuncios' : ''}</span></div>`;
     const paneles = hayCruce ? `<div class="milan-panels">
       ${panel('Nuevos casos', nuevos.length, this._milanListaNuevosHtml(nuevosBruto), nuevos.length ? 'warn' : '', { wide: true, sub: 'Anuncios publicados en Milanuncios sin ficha equivalente en el gestor.' })}
       ${panel('Posibles bajas', bajas.length, this._milanListaBajasHtml(bajas), bajas.length ? 'warn' : '', { sub: 'Fichas activas de origen Milanuncios que ya no aparecen en la tienda.' })}
@@ -7396,7 +7402,7 @@ const Dashboard = {
       ${duplicados.length ? panel('Posibles duplicados', duplicados.length, this._milanListaDuplicadosHtml(duplicados), 'warn', { wide: true, sub: 'Varias fichas o anuncios con el mismo nombre. Revísalos antes de modificar.' }) : ''}
     </div>` : '';
     const notas = `<div class="milan-page-notes"><p class="milan-note">La revisión no crea ni modifica fichas de animales: los botones de abajo solo actúan cuando los pulsas.</p></div>`;
-    const sinCruce = !hayCruce ? `<div class="card milan-page-card"><div class="card-body"><p class="milan-note">${inf.gestor_disponible === false ? 'No se ha podido leer el listado de animales del gestor para cruzarlo con Milanuncios.' : 'Pulsa «Revisar ahora» para cruzar Milanuncios con el gestor.'}</p></div></div>` : '';
+    const sinCruce = !hayCruce ? `<div class="card"><div class="card-body"><p class="milan-note">${inf.gestor_disponible === false ? 'No se ha podido leer el listado de animales del gestor para cruzarlo con Milanuncios.' : 'Pulsa «Revisar ahora» para cruzar Milanuncios con el gestor.'}</p></div></div>` : '';
     const contenido = `${meta}${kpis}${sinCruce}${paneles}${notas}`;
     return esPagina ? `<div class="milan-page-view">${contenido}</div>` : contenido;
   },
@@ -7404,7 +7410,7 @@ const Dashboard = {
   _milanPaginaHtml(inf) {
     if (!inf) return '';
     if (inf.status === 'error') {
-      return `<div class="card milan-page-card"><div class="card-body"><div class="milan-empty"><strong>La última revisión devolvió un error</strong><br>${this._esc(inf.error || 'Error en la última revisión')}<br>Última revisión correcta: ${this._esc(inf.ultimo_ok_en || '—')}</div></div></div>`;
+      return `<div class="card"><div class="card-body"><div class="milan-empty"><strong>La última revisión devolvió un error</strong><br>${this._esc(inf.error || 'Error en la última revisión')}<br>Última revisión correcta: ${this._esc(inf.ultimo_ok_en || '—')}</div></div></div>`;
     }
     return this._milanContenidoHtml(inf, { pagina: true });
   },
@@ -13221,17 +13227,34 @@ const Dashboard = {
     // Filtro de especie dinamico: Perro/Gato primero y luego cualquier otra
     // especie que haya en el inventario (conejo, pajaro, tortuga...).
     const conocidas = this._especiesDomesticas();
-    const presentes = Array.from(new Set(base.map(a => a.especie).filter(Boolean)));
-    const rank = s => { const i = conocidas.indexOf(s); return i === -1 ? 999 : i; };
-    const listaEsp = presentes.slice().sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b), 'es'));
-    const nEsp = sp => base.filter(a => a.especie === sp).length;
-    const nAyto = base.filter(a => this._esAyuntamiento(a)).length;
-    // Lote de carteles: disponibles y del Ayuntamiento (los unicos con referencia municipal).
-    const nCarteles = this._cartelesDisponiblesAyuntamiento().length;
-    if (especie !== 'all' && listaEsp.indexOf(especie) === -1) especie = 'all';
     // «En acogida» incluye el estado y los casos activos (disponible + acogida),
     // igual que el contador del dashboard que enlaza a este filtro.
     const enAcogidaIds = new Set(this._animalesEnAcogida().map(a => String(a.id)));
+    const fuenteEspecies = filter === 'baja' ? todos : base;
+    const presentes = Array.from(new Set(fuenteEspecies.map(a => a.especie).filter(Boolean)));
+    const rank = s => { const i = conocidas.indexOf(s); return i === -1 ? 999 : i; };
+    const listaEsp = presentes.slice().sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b), 'es'));
+    // Lote de carteles: disponibles y del Ayuntamiento (los unicos con referencia municipal).
+    const nCarteles = this._cartelesDisponiblesAyuntamiento().length;
+    if (especie !== 'all' && listaEsp.indexOf(especie) === -1) especie = 'all';
+    // Cada filtro cuenta sus opciones con los demás filtros activos aplicados
+    // (sin contar el suyo propio), para que las cantidades no se queden viejas.
+    const filtradosSin = omitir => {
+      let out = todos;
+      if (omitir !== 'estado') out = this._filtroAnimalesListado(out, filter, enAcogidaIds);
+      return this._aplicarFiltrosAnimales(out, omitir === 'especie' ? 'all' : especie, omitir === 'prioridad' ? 'all' : prioridad, omitir === 'procedencia' ? 'all' : procedencia);
+    };
+    const listaEstado = filtradosSin('estado');
+    const listaEspecie = filtradosSin('especie');
+    const listaProcedencia = filtradosSin('procedencia');
+    const listaPrioridad = filtradosSin('prioridad');
+    const counts = {};
+    ['all', 'disponible', 'en_acogida', 'en_adopcion', 'adoptado', 'fallecido', 'baja'].forEach(k => {
+      counts[k] = this._filtroAnimalesListado(listaEstado, k, enAcogidaIds).length;
+    });
+    const nEsp = sp => listaEspecie.filter(a => a.especie === sp).length;
+    const nAyto = listaProcedencia.filter(a => this._esAyuntamiento(a)).length;
+    const nUrgentes = listaPrioridad.filter(a => this._esPrioritario(a)).length;
     // Mismos filtros para el listado y para las bajas que encuentra el buscador.
     let filtered = this._ordenaUrgentes(this._aplicarFiltrosAnimales(
       this._filtroAnimalesListado(todos, filter, enAcogidaIds), especie, prioridad, procedencia));
@@ -13241,8 +13264,6 @@ const Dashboard = {
       ? this._ordenaUrgentes(this._aplicarFiltrosAnimales(
         this._filtroAnimalesListado(todos, 'baja'), especie, prioridad, procedencia))
       : [];
-    const counts = {all:base.length, disponible:base.filter(a=>a.estado==='disponible').length, en_acogida:enAcogidaIds.size, en_adopcion:base.filter(a=>a.estado==='en_adopcion').length, adoptado:base.filter(a=>a.estado==='adoptado').length, fallecido:base.filter(a=>a.estado==='fallecido').length, baja:todos.filter(a=>a.estado==='baja').length};
-    const nUrgentes=todos.filter(a=>this._esPrioritario(a)).length;
     const { bloques, sueltos } = this._bloquesDeGrupo(filtered);
     const textoBuscable = a => this._normCampo([a.nombre, a.raza, a.edad, a.sexo, a.especie, a.microchip, a.referencia, a.grupo, this._animalEstadoLabel(a.estado)].join(' '));
     const tarjeta = (a, enBloque, esBaja) => `
@@ -13271,7 +13292,7 @@ const Dashboard = {
           <div class="animal-group-head"><div class="animal-group-info"><b>En estado Baja</b><small>Coincide con la búsqueda; no aparece en «Todos sin bajas».</small></div></div>
           <div class="animal-group-body"><div class="animal-grid">${bajasBusqueda.map(a => tarjeta(a, false, true)).join('')}</div></div>
         </section>` : '';
-    const soloBajas = !base.length && counts.baja > 0;
+    const soloBajas = !base.length && todos.some(a => a && a.estado === 'baja');
     const motivoVacio = soloBajas
       ? 'Solo hay animales dados de baja. Cambia el filtro de Estado a «Bajas» para verlos.'
       : (prioridad==='solo' ? 'Ningún animal de este filtro es urgente.' : 'Prueba otro estado, especie o procedencia.');
@@ -13298,13 +13319,13 @@ const Dashboard = {
             <option value="baja" ${filter==='baja'?'selected':''}>Bajas (${counts.baja})</option>
           </select>
           <select data-change="onAnimalEspecieFilterChange" data-cpass="el" aria-label="Filtrar por especie">
-            <option value="all" ${especie==='all'?'selected':''}>Especie: Todas (${base.length})</option>
+            <option value="all" ${especie==='all'?'selected':''}>Especie: Todas (${listaEspecie.length})</option>
             ${listaEsp.map(sp=>`<option value="${this._esc(sp)}" ${especie===sp?'selected':''}>${this._esc(sp)} (${nEsp(sp)})</option>`).join('')}
           </select>
           <select data-change="onAnimalProcedenciaFilterChange" data-cpass="el" aria-label="Filtrar por procedencia">
-            <option value="all" ${procedencia==='all'?'selected':''}>Procedencia: Todas (${base.length})</option>
+            <option value="all" ${procedencia==='all'?'selected':''}>Procedencia: Todas (${listaProcedencia.length})</option>
             <option value="ayuntamiento" ${procedencia==='ayuntamiento'?'selected':''}>Ayuntamiento de Irun (${nAyto})</option>
-            <option value="propios" ${procedencia==='propios'?'selected':''}>Propios (${base.length - nAyto})</option>
+            <option value="propios" ${procedencia==='propios'?'selected':''}>Propios (${listaProcedencia.length - nAyto})</option>
           </select>
           <select data-change="onAnimalPrioridadFilterChange" data-cpass="el" aria-label="Filtrar por prioridad">
             <option value="all" ${prioridad==='all'?'selected':''}>Prioridad: Todas</option>

@@ -323,6 +323,7 @@
         "mejoras-tablas-confirm-docs.test.js",
         "doble-toque-acciones.test.js",
         "animal-form-identificacion.test.js",
+        "animales-filtros.test.js",
         "paginacion-hoy.test.js",
         "portal-familia.test.js",
         "historial-registro.test.js",
