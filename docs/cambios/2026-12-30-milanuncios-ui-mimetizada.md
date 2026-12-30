@@ -1,0 +1,9 @@
+# 2026-12-30 — Milanuncios: UI alineada con el resto de pantallas
+
+- **Qué cambia:** la pantalla `Milanuncios` deja de usar tarjetas, tabla y botones propios en la pestaña `Generar CSV` y reutiliza los componentes compartidos del panel: cabecera `screen-head` con píldoras de resumen, pestañas `ficha-tabs` con `role="tablist"`/`role="tab"`, tarjeta `card` con `card-header`/`card-body` y campos `form-row`/`form-group` para la configuración, barra `filters-bar screen-toolbar` con `search-box` y `filter-row`, cabecera de listado `screen-list-head`, y tabla `data-table` dentro de `card-body-flush` (tarjetas en tablet y móvil, como el resto de listados). El estado usa `.animal-card-status` y la cabecera gana la acción `Ver tienda en Milanuncios`; en `Informe actual`, `Revisar ahora` pasa a la cabecera y se deshabilita mientras carga. Se añade navegación por teclado con flechas/Inicio/Fin en las pestañas de Milanuncios y se conserva el foco al cambiar de pestaña. Se eliminan los estilos propios que ya no se usan.
+- **Archivos:** `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js`, `tests/milanuncios-csv.test.js`, `tests/milanuncios-ui.test.js` y tests de versión de caché.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** `tests/milanuncios-csv.test.js` (clases compartidas, ausencia de tarjetas propias del CSV, casillas ≥24 px, render de la tabla, selección de filas visibles, filtro sin tildes), `tests/milanuncios-ui.test.js` y 9 tests de caché actualizados.
+- **Comprobado:** `node --check`, `npm run lint`, tests dirigidos (79/79), `node scripts/tests-de-cambios.mjs --estricto` (534/534), `npm run auditar:local` (138 vistas, 6 roles, 0 avisos) y revisión visual con datos simulados en escritorio (1440), tablet (820) y móvil (390), sin desbordes ni errores de consola (capturas temporales borradas).
+- **No comprobado:** con datos reales en producción.
+- **Caché:** `gn-encuestas-v1116` → `gn-encuestas-v1117`.

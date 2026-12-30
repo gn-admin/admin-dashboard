@@ -21869,6 +21869,9 @@ html[data-theme="dark"] .web-tab.active .web-tab-count { background: #14301f; co
 .milan-empty { padding: 14px 0; font-size: .88rem; line-height: 1.5; color: var(--gray-500); }
 .milan-empty p { margin: 0; }
 .milan-empty .btn { margin-top: 10px; }
+.milan-empty ul { margin: 6px 0 0; padding-left: 18px; }
+.milan-ok { padding: 10px 12px; border: 1px solid #abefc6; border-radius: 10px; background: #ecfdf3; color: #067647; font-size: .84rem; line-height: 1.45; }
+html[data-theme="dark"] .milan-ok { border-color: #12b76a; background: rgba(18, 183, 106, .16); color: #6ce9a6; }
 .milan-report { display: grid; gap: 14px; }
 .milan-loading { display: flex; align-items: center; gap: 10px; padding: 14px 0; color: var(--gray-600); font-size: .9rem; }
 .milan-spinner { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid var(--gray-300, #d1d5db); border-top-color: var(--primary); border-radius: 50%; animation: milan-spin .8s linear infinite; }
@@ -21963,6 +21966,48 @@ html[data-theme="dark"] .web-tab.active .web-tab-count { background: #14301f; co
 @media (max-width: 360px) {
   .milan-kpis, .milan-page-view .milan-kpis { grid-template-columns: 1fr; }
   .milan-card-media { width: 54px; height: 54px; }
+}
+
+/* Milanuncios · pestañas y exportación CSV */
+/* Las pestañas reutilizan `.ficha-tabs`; solo se ajusta el margen como en Usuarios. */
+.milan-tabs { justify-self: start; max-width: 100%; margin: 0 0 14px; }
+.milan-csv { display: grid; gap: 14px; }
+.milan-csv > .filters-bar,
+.milan-csv > .screen-list-head { margin: 0; }
+.milan-csv-config .milan-note { margin: 0 0 14px; }
+.milan-csv-config .form-row { margin-bottom: 14px; }
+.milan-csv-size { display: flex; align-items: center; min-height: 44px; margin: 0 0 2px; font-size: .84rem; font-weight: 600; color: var(--gray-700, #374151); }
+.milan-csv-size .check-inline { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.milan-csv-config .form-actions { margin-top: 18px; }
+.milan-csv-feedback { margin-top: 12px; }
+.milan-csv-feedback:empty { margin-top: 0; }
+.milan-csv-feedback .milan-empty { padding: 10px 12px; border: 1px solid #fedf89; border-radius: 10px; background: #fffaeb; color: #7a4a00; }
+html[data-theme="dark"] .milan-csv-feedback .milan-empty { border-color: #f79009; background: rgba(247, 144, 9, .16); color: #fec84b; }
+.milan-csv-table th.milan-csv-check-cell { width: 52px; }
+.milan-csv-table td.milan-csv-check-cell { vertical-align: middle; }
+.milan-csv-table .text-muted { font-size: .8rem; }
+.milan-csv-table .animal-card-status { white-space: normal; }
+/* WCAG 2.2 (2.5.8): la casilla nunca baja de 24×24 px; en móvil, 28 px. */
+.milan-csv-check { width: 24px; height: 24px; min-width: 24px; flex: 0 0 auto; margin: 0; padding: 0; accent-color: var(--primary-hover, var(--primary)); }
+.milan-csv-warn { color: #b45309; font-size: .8rem; }
+.milan-csv-ok { color: #15803d; font-size: .8rem; }
+html[data-theme="dark"] .milan-csv-warn { color: #fdb022; }
+html[data-theme="dark"] .milan-csv-ok { color: #6ce9a6; }
+@media (max-width: 1023px) {
+  /* En tarjetas el animal encabeza la ficha y la casilla va sola arriba. */
+  .card .data-table.milan-csv-table td.milan-csv-animal-cell { display: block; text-align: left; }
+  .card .data-table.milan-csv-table td.milan-csv-animal-cell::before { content: none; }
+  .card .data-table.milan-csv-table td.milan-csv-check-cell { justify-content: flex-start; }
+  .card .data-table.milan-csv-table td.milan-csv-check-cell::before { content: none; }
+}
+@media (max-width: 720px) {
+  .milan-csv-check { width: 28px; height: 28px; min-width: 28px; }
+}
+@media (max-width: 600px) {
+  .milan-page .screen-list-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .milan-page .screen-list-head .response-count { align-self: flex-start; }
+  .milan-page .screen-list-head .list-header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .milan-page .screen-list-head .list-header-actions .btn { width: 100%; min-width: 0; justify-content: center; padding-left: 6px; padding-right: 6px; }
 }
 
 /* ===== Gestor web: pestañas y listados en móvil y tablet ===== */

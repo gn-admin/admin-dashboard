@@ -1,8 +1,29 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-29. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-30. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-30 — Milanuncios: UI alineada con el resto de pantallas (v1117, local)
+
+- **Cambio:** la pestaña `Generar CSV` reutiliza los componentes compartidos del panel en lugar de tarjetas, tabla y botones propios: pestañas `ficha-tabs` con `role="tablist"`/`role="tab"`, tarjeta de configuración `card` con `form-row`/`form-group`, barra `filters-bar screen-toolbar`, cabecera `screen-list-head`, tabla `data-table` en `card-body-flush` (tarjetas en tablet y móvil) y estado con `.animal-card-status`. La cabecera usa `_screenHead` con píldoras de resumen y la acción «Ver tienda en Milanuncios»; en `Informe actual`, «Revisar ahora» pasa a la cabecera. Se añade navegación por teclado en las pestañas y se conserva el foco al cambiar; se eliminan los estilos propios sin uso.
+- **Archivos:** `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1116` → `gn-encuestas-v1117`), `tests/milanuncios-csv.test.js`, `tests/milanuncios-ui.test.js`, 9 tests de versión de caché, `docs/cambios/2026-12-30-milanuncios-ui-mimetizada.md`, `memory.md`.
+- **Comprobado:** `node --check`, `npm run lint`, tests dirigidos (79/79), `node scripts/tests-de-cambios.mjs --estricto` (534/534), `npm run auditar:local` (138 vistas, 6 roles, 0 avisos) y revisión visual con datos simulados en escritorio (1440), tablet (820) y móvil (390), sin desbordes ni errores de consola.
+- **No comprobado:** con datos reales en producción. Sin commit ni despliegue.
+
+## 2026-12-30 — Milanuncios CSV: UI y código más simples (v1116, local)
+
+- **Cambio:** revisión fresca de la pestaña `Generar CSV`. Se quitan `Vista previa`, `Comprobar fotos` y el historial de exportaciones en `localStorage`. `Descargar ejemplo` pasa de la cabecera a la tarjeta de configuración. Se corrigen dos fallos: `Seleccionar todos` marcaba también la casilla de confirmación de 5 MB y no respetaba el filtro; y el escape del CSV usaba siempre `;` aunque se eligiera coma. Ahora `Seleccionar todos` solo marca filas visibles, `_milanCsvEscape(v, sep)` usa el separador elegido, `_milanDescargarCsv` comparte la descarga con el ejemplo, el estado se muestra con su etiqueta legible, el filtro ignora tildes y avisa si no hay coincidencias, y se elimina el aviso duplicado de «Sin referencia».
+- **Archivos:** `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1115` → `gn-encuestas-v1116`), `tests/milanuncios-csv.test.js`, `tests/milanuncios-ui.test.js`, 9 tests de versión de caché, `docs/cambios/2026-12-30-milanuncios-csv-simplificado.md`, `memory.md`.
+- **Comprobado:** `node --check`, `npm run lint`, tests dirigidos, `node scripts/tests-de-cambios.mjs --estricto` y `npm run auditar:local` (138 vistas, 6 roles, 0 avisos).
+- **No comprobado:** aspecto visual en el navegador con datos reales. Sin commit ni despliegue.
+
+## 2026-12-30 — Auditoría local: casillas del CSV de Milanuncios (v1115, local)
+
+- **Cambio:** la auditoría local UI/UX fallaba en `#milanuncios` en escritorio, tablet y móvil porque las casillas `.milan-csv-check` medían 20×20 px y el mínimo de WCAG 2.2 (2.5.8) es 24×24 px. La casilla pasa a 24×24 px (28×28 px en móvil). Los estilos del CSV y de las pestañas salen del `<style>` incrustado en `dashboard.js` y pasan a `src/css/styles.css` con los tokens del tema, incluido el modo oscuro. Las demás rutas y roles ya estaban en verde.
+- **Archivos:** `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1114` → `gn-encuestas-v1115`), `tests/milanuncios-csv.test.js`, `tests/milanuncios-ui.test.js`, 9 tests de versión de caché, `docs/cambios/2026-12-30-auditoria-local-milanuncios.md`, `memory.md`.
+- **Comprobado:** `node --check`, `npm run lint`, tests dirigidos, `node scripts/tests-de-cambios.mjs --estricto` y `npm run auditar:local` (138 vistas, 6 roles, 0 avisos).
+- **No comprobado:** aspecto visual en el navegador con datos reales. Sin commit ni despliegue.
 
 ## 2026-12-29 — Aviso «La ficha cambió después de publicar» en el gestor web (v1113, local)
 

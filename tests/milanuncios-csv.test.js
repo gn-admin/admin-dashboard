@@ -2,6 +2,7 @@ const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
 const Dashboard = require('../src/js/dashboard.js');
+if (typeof global.Icons === 'undefined') global.Icons = require('../src/js/icons.js');
 
 function crearDashboard(animales) {
   const d = Object.create(Dashboard);
@@ -19,12 +20,14 @@ function crearDoc(opciones) {
   const opts = opciones || {};
   const errorBox = { innerHTML: '' };
   const sizeBox = { checked: !!opts.sizeChecked };
+  const sepEl = opts.sep ? { value: opts.sep } : null;
   const aEl = { href: '', download: '', clicked: false, click() { this.clicked = true; }, remove() {} };
   const doc = {
     querySelectorAll: () => (opts.selectedIds || []).map((id) => ({ value: id, checked: true })),
     getElementById: (id) => {
       if (id === 'milan-csv-errores') return errorBox;
       if (id === 'milan-csv-size-check') return sizeBox;
+      if (id === 'milan-csv-sep') return sepEl;
       return null;
     },
     createElement: () => aEl,
@@ -52,12 +55,14 @@ describe('Milanuncios CSV · helpers', () => {
     assert.equal(d._milanReferenciaAnimal({ nombre: ' Rocky ' }), 'Rocky');
   });
 
-  it('escapa separador, comillas y saltos de línea', () => {
+  it('escapa el separador elegido, comillas y saltos de línea', () => {
     const d = crearDashboard([]);
     assert.equal(d._milanCsvEscape('sin;separador'), '"sin;separador"');
     assert.equal(d._milanCsvEscape('con"comilla'), '"con""comilla"');
     assert.equal(d._milanCsvEscape('linea\nnueva'), '"linea\nnueva"');
     assert.equal(d._milanCsvEscape('normal'), 'normal');
+    assert.equal(d._milanCsvEscape('con,coma', ','), '"con,coma"');
+    assert.equal(d._milanCsvEscape('sin;problema', ','), 'sin;problema');
   });
 });
 
@@ -126,6 +131,82 @@ describe('Milanuncios CSV · validación', () => {
   });
 });
 
+describe('Milanuncios CSV · UI', () => {
+  it('mantiene las casillas en 24 px o más y los estilos en styles.css', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const raiz = path.join(__dirname, '..');
+    const css = fs.readFileSync(path.join(raiz, 'src', 'css', 'styles.css'), 'utf8');
+    const bloque = (css.match(/\.milan-csv-check\s*\{[^}]*\}/) || [''])[0];
+    const ancho = Number((bloque.match(/width:\s*([\d.]+)px/) || [])[1]);
+    const alto = Number((bloque.match(/height:\s*([\d.]+)px/) || [])[1]);
+    assert.ok(ancho >= 24 && alto >= 24, 'la casilla del CSV debe medir al menos 24×24 px');
+    assert.match(css, /\.milan-tabs\s*\{/);
+    assert.match(css, /\.ficha-tabs\s*\{/);
+    const js = fs.readFileSync(path.join(raiz, 'src', 'js', 'dashboard.js'), 'utf8');
+    assert.doesNotMatch(js, /style>[\s\S]{0,2000}\.milan-csv/);
+    assert.match(js, /class="ficha-tabs milan-tabs" role="tablist"/);
+    assert.match(js, /class="data-table milan-csv-table"/);
+    assert.doesNotMatch(js, /milan-csv-card|milan-csv-table-wrap/);
+  });
+
+  it('pinta la tabla sin acciones extra y separa la casilla de 5 MB', () => {
+    const d = crearDashboard([{ id: 1, nombre: 'Luna', descripcion: 'desc', especie: 'Perro', estado: 'disponible', foto: 'https://x/1.jpg' }]);
+    d._screenHead = () => '<head></head>';
+    d.injectIcons = () => {};
+    const el = { innerHTML: '' };
+    d._pintarMilanunciosPagina(el);
+    const html = el.innerHTML;
+    assert.match(html, /class="ficha-tabs milan-tabs" role="tablist"/);
+    assert.match(html, /class="filters-bar screen-toolbar"/);
+    assert.match(html, /class="list-header screen-list-head"/);
+    assert.match(html, /class="card-body-flush"/);
+    assert.match(html, /class="data-table milan-csv-table"/);
+    assert.match(html, /id="milan-csv-size-check" class="milan-csv-check"/);
+    assert.match(html, /class="milan-csv-check" data-milan-fila/);
+    assert.doesNotMatch(html, /Vista previa|Comprobar fotos|id="milan-csv-historial"/);
+    assert.match(html, /data-action="milanDescargarEjemplo"/);
+    assert.match(html, />Disponible</);
+    assert.match(html, /1 animal cargado/);
+  });
+
+  it('selecciona solo las filas visibles y no la confirmación de 5 MB', () => {
+    const d = crearDashboard([]);
+    const visible = { checked: false };
+    const oculta = { checked: false };
+    const filas = [
+      { style: { display: '' }, querySelector: (sel) => (sel.includes('data-milan-fila') ? visible : null) },
+      { style: { display: 'none' }, querySelector: () => oculta }
+    ];
+    global.document = { querySelectorAll: (sel) => (sel === '#page-milanuncios tbody tr[data-row]' ? filas : []) };
+    d.milanSeleccionarTodos();
+    assert.equal(visible.checked, true);
+    assert.equal(oculta.checked, false);
+  });
+
+  it('filtra sin tildes y avisa cuando no hay coincidencias', () => {
+    const d = crearDashboard([]);
+    const filas = [
+      { dataset: { nombre: 'canción', especie: 'perro', ref: 'r1', estado: 'disponible' }, style: {} },
+      { dataset: { nombre: 'luna', especie: 'gato', ref: 'r2', estado: 'adoptado' }, style: {} }
+    ];
+    const vacia = { style: {} };
+    global.document = {
+      querySelectorAll: () => filas,
+      getElementById: (id) => {
+        if (id === 'milan-csv-buscar') return { value: 'cancion' };
+        if (id === 'milan-csv-estado') return { value: 'todos' };
+        if (id === 'milan-csv-sin-resultados') return vacia;
+        return null;
+      }
+    };
+    d.milanAplicarFiltro();
+    assert.equal(filas[0].style.display, '');
+    assert.equal(filas[1].style.display, 'none');
+    assert.equal(vacia.style.display, 'none');
+  });
+});
+
 describe('Milanuncios CSV · generación', () => {
   it('genera un CSV con BOM, cabecera y fila', () => {
     const animales = [{ id: 1, nombre: 'Luna', descripcion: 'desc', especie: 'Perro', foto: 'https://x/1.jpg' }];
@@ -148,5 +229,21 @@ describe('Milanuncios CSV · generación', () => {
     assert.match(csv, /Luna/);
     assert.match(csv, /https:\/\/x\/1\.jpg/);
     assert.equal(snack.type, 'success');
+  });
+
+  it('genera con coma y entrecomilla los campos que contienen el separador', () => {
+    const animales = [{ id: 1, nombre: 'Luna', descripcion: 'buena, sociable', especie: 'Perro', foto: 'https://x/1.jpg' }];
+    const d = crearDashboard(animales);
+    const { doc } = crearDoc({ selectedIds: [1], sizeChecked: true, sep: ',' });
+    const parts = [];
+    global.Blob = class { constructor(p) { parts.push(...p); } };
+    global.URL = global.URL || {};
+    global.URL.createObjectURL = () => 'blob:test';
+    global.URL.revokeObjectURL = () => {};
+    global.document = doc;
+    d._milanGenerarCsv();
+    const csv = parts.join('');
+    assert.match(csv, /^\uFEFFREFERENCIA \(provisional\),TITULO \(provisional\)/);
+    assert.match(csv, /"buena, sociable"/);
   });
 });
