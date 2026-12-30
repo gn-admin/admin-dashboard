@@ -4,26 +4,28 @@
 > Última actualización: 2026-12-30. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
-## 2026-12-30 — Milanuncios: KPIs en 2 columnas en tablet vertical (v1120)
+## 2026-12-30 — Milanuncios: KPIs en 2 columnas en tablet vertical (v1120, publicada)
 
 - **Cambio:** en el `Informe actual` de Milanuncios, entre 768 y 1023 px de ancho, los 5 KPIs compartidos pasan de 3 a 2 columnas para que las tarjetas no queden estrechas ni partan palabras; la última tarjeta sigue ocupando el ancho completo.
 - **Archivos:** `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1119` → `gn-encuestas-v1120`), 10 tests de versión de caché, `docs/cambios/2026-12-30-milanuncios-tablet-kpis.md`, `memory.md`.
-- **Comprobado:** `npm run lint` OK y `node scripts/tests-de-cambios.mjs --estricto` (315/315). Verificación en producción pendiente tras el despliegue.
-- **No comprobado:** verificación en producción. Sin desplegar aún.
+- **Comprobado:** `npm run lint` OK, `node scripts/tests-de-cambios.mjs --estricto` (315/315) y verificación en producción (commit `526b858`; Deploy 52720145927 y Auditoría local 52720145903 en success): Pages sirve `gn-encuestas-v1120`; Milanuncios y filtros de Animales correctos en escritorio 1440×900, tablet 820×1180 y móvil 390×844, con los 5 KPIs en 2 columnas y 3 filas en tablet, sin desbordes ni errores de consola.
+- **No comprobado:** nada pendiente; el cambio es solo de CSS responsive.
 
-## 2026-12-30 — Animales: contadores de filtros con los filtros activos (v1119, local)
+## 2026-12-30 — Animales: contadores de filtros con los filtros activos (v1119, publicada)
 
 - **Cambio:** las cantidades de las opciones de los filtros de Animales (estado, especie, procedencia y prioridad) se recalculan con los demás filtros activos aplicados, sin contar el filtro propio. Al elegir Especie: Perro, Estado y Procedencia muestran los totales de perros y Especie muestra cuántos animales quedarían al cambiar de especie; con Estado: Bajas, las especies y procedencias cuentan solo las bajas. El aviso de «solo hay bajas» sigue usando el inventario completo.
 - **Archivos:** `src/js/dashboard.js`, `src/sw.js` (`gn-encuestas-v1118` → `gn-encuestas-v1119`), 10 tests de versión de caché, `tests/animales-filtros.test.js`, `tests/REGISTRO_TESTS.json`, `docs/cambios/2026-12-30-filtros-animales-contadores.md`, `memory.md`.
 - **Comprobado:** `node --check src/js/dashboard.js`, `npm run lint` OK, `node --test tests/animales-filtros.test.js` (7/7, incluida la prueba nueva con filtros combinados) y `node scripts/tests-de-cambios.mjs --estricto` (541/541).
-- **No comprobado:** con datos reales en producción; no se ejecutó `npm run auditar:local`. Sin commit ni despliegue.
+- **No comprobado:** con datos reales en producción; no se ejecutó `npm run auditar:local`.
+- **Publicado y comprobado en producción (2026-12-30):** commit `ffb4115` en `main`; Deploy 52717385625 y Auditoría local 52717385559 en success. Pages sirve `gn-encuestas-v1119`; filtros de Animales verificados con 98 animales (87 visibles): al elegir Especie: Perro el listado pasa a 31 y Estado/Procedencia recalculan (Disponibles 29, Adoptados 2, Bajas 2; Ayuntamiento de Irun 23, Propios 8) en escritorio, tablet y móvil, sin errores de consola.
 
-## 2026-12-30 — Milanuncios: Informe actual con componentes compartidos (v1118, local)
+## 2026-12-30 — Milanuncios: Informe actual con componentes compartidos (v1118, publicada)
 
 - **Cambio:** la pestaña `Informe actual` reutiliza los componentes compartidos del panel: KPIs con `stats-grid screen-stats` y `stat-card` (`screen-stat--amber`/`--blue`), aviso de cabecera `alert-item info`, paneles `card` con `card-header`/`card-body` y contador en `screen-pill` (ámbar si hay avisos), y tarjetas de anuncio o ficha sobre `.card` con su maquetación propia de miniatura, chips, galería y acciones. Se conservan todos los datos, textos y acciones (`Crear ficha`, `Dar de baja`, `Rellenar descripción`, `Modificar referencia`, `Actualizar datos`, `Descargar imagen`, `Ver anuncio`); se eliminan estilos propios sin uso y se simplifican los estados vacío, carga y error. Se corrige el ancho de la píldora en móvil para que no aplaste el título del panel y el contraste de los chips de web y aviso en modo oscuro.
 - **Archivos:** `src/js/dashboard.js`, `src/css/styles.css`, `src/sw.js` (`gn-encuestas-v1117` → `gn-encuestas-v1118`), `tests/milanuncios-ui.test.js`, 9 tests de versión de caché, `docs/cambios/2026-12-30-milanuncios-informe-componentes-compartidos.md`, `memory.md`.
 - **Comprobado:** `node --check src/js/dashboard.js`, `npm run lint` OK, tests dirigidos (12 archivos, 251/251), `node scripts/tests-de-cambios.mjs --estricto` (534/534) y verificación visual con Playwright y el informe simulado completo en escritorio (1440×900), tablet (820×1180), móvil (390×844) y escritorio en modo oscuro: 5 `stat-card`, 5 paneles `card` con `card-header`/`card-body`, 8 tarjetas `card`, aviso `alert-item`, todas las acciones presentes, sin desbordes, textos <11px ni controles <24px, 0 errores de consola y 0 violaciones graves de axe.
-- **No comprobado:** con datos reales en producción; no se ejecutó `npm run auditar:local` completo (el informe se verificó con datos simulados en los tres anchos y modo oscuro). Sin commit ni despliegue.
+- **No comprobado:** con datos reales en producción; no se ejecutó `npm run auditar:local` completo (el informe se verificó con datos simulados en los tres anchos y modo oscuro).
+- **Publicado y comprobado en producción (2026-12-30):** commit `ffb4115`; Pages sirve `gn-encuestas-v1119`; informe con 5 KPIs, 3 paneles y 14 tarjetas en escritorio, tablet y móvil, sin errores de consola. En tablet (820) el ancho de los KPIs se corrigió después en `v1120`.
 
 ## 2026-12-30 — Milanuncios: UI alineada con el resto de pantallas (v1117, local)
 
