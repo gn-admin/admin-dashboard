@@ -1,8 +1,19 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-30. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2026-12-31. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2026-12-30 — Contrato firmado online: descarga al firmar y copia por email (desplegado)
+
+- **Diagnóstico:** al terminar la firma online la web pública no ofrece descargar el contrato; el correo de confirmación tampoco lleva el PDF ni enlace. El PDF queda en Drive privado y solo el gestor lo ve.
+- **Cambio (backend):** `handleContratoFirmaGuardar` en `apps-script/Code.gs` adjunta el PDF firmado al correo de confirmación cuando el documento es PDF (editor online o PDF subido). Las fotos de papel firmado no se adjuntan. El texto del correo avisa de la copia adjunta.
+- **Despliegue del backend:** Apps Script `GN-Backend`, versión **420** sobre la implementación activa `AKfycbw4_…` (misma URL); solo `Code.gs` cambió, los otros 15 archivos intactos. Después se subieron los 15 `.gs` locales completos en la versión **421** (misma URL): corrige caracteres dañados en `Irun.gs`, `Milanuncios.gs`, `SubidasDrive.gs` y `Voluntariado.gs`; el contenido remoto queda igual al local (15/15). Versiones 419 y 420 disponibles para rollback. Copia previa del proyecto en `backups/gs-presubida-completa-2026-12-31/`.
+- **Cambio (web pública `../main`):** botón «Descargar contrato firmado» en la tarjeta final de `firma-contrato/` (editor online o archivo subido); `firma-contrato.js?v=6`. Commits `a813e15`, `5f96ba2` y `455d79d`; Tests y Deploy GitHub Pages en verde. Se corrigió antes de terminar un fallo de ámbito en la subida manual detectado con la prueba de producción.
+- **Archivos:** `apps-script/Code.gs` (ignorado por git), `tests/contrato-firma-online-backend.test.js` (local), `docs/cambios/2026-12-30-contrato-firmado-copia-email.md`, `memory.md`; en `../main`: `firma-contrato/index.html`, `js/firma-contrato.js`, `CHANGELOG.md`.
+- **Comprobado:** backend `node --check` y test local (13 pasan, 1 omitida); sintaxis de los 15 `.gs` y contenido remoto igual al local tras la versión 421; implementación activa v421 y endpoint público responde (`publicaciones` → 12 elementos). `../main` `node --test` 84/84 y prueba Playwright contra producción con API simulada: botón visible, descarga con el mismo nombre y bytes que el archivo subido, sin errores de consola; enlace ya firmado oculta el botón.
+- **Comprobado en producción (2026-12-31, Brave real):** contrato temporal `ZZ TEST` firmado dos veces y borrado al terminar: (1) con PDF subido a mano y (2) con el editor PDF en línea (firma dibujada y colocada). En los dos casos la hoja quedó `estado=firmado` y sin token/OTP, el botón «Descargar contrato firmado» descargó un PDF idéntico byte a byte al del correo de confirmación, con el texto «Te adjuntamos una copia del contrato firmado en PDF.» y un adjunto `application/pdf`; en el editor, 116.027 bytes y SHA-256 `e3ba663ba09da6b7…`. No quedan contratos `ZZ TEST`.
+- **No comprobado:** nada pendiente de esta entrega. Sin cambios en `src/` del panel; caché v1123 se mantiene.
 
 ## 2026-12-30 — Finales felices: el gestor cuenta también los animales adoptados publicados (v1123, local)
 
