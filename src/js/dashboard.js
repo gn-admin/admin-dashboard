@@ -49,6 +49,14 @@ const Dashboard = {
       App._cargarScript('js/pdf-export.js').catch(() => {})
     ]);
   },
+
+  _pdfListo(metodo) {
+    return typeof PdfExport !== 'undefined' && PdfExport && typeof PdfExport[metodo] === 'function';
+  },
+
+  _pdfNoDisponible() {
+    this.showSnackbar('No se pudo preparar el PDF. Comprueba la conexión e inténtalo de nuevo.', 'warning');
+  },
   surveys: [], responses: {}, states: {}, blacklist: [], notes: {}, userProfile: null, _userUid: null,
   // Campos obligatorios de cada formulario (se carga desde
   // encuestas-obligatorias.js en el navegador y con require en las pruebas).
@@ -5608,7 +5616,7 @@ const Dashboard = {
           try { Realtime.detener(); } catch (e) { /* sin SDK */ }
         }
       }
-      this._snack(hab ? 'Tiempo real activado' : 'Tiempo real desactivado');
+      this.showSnackbar(hab ? 'Tiempo real activado' : 'Tiempo real desactivado', 'success');
       const el = document.getElementById('page-web');
       if (el && el.classList.contains('active') && typeof this.renderWebDashboard === 'function') {
         this._refrescarWebDashboardVisible(el);
@@ -11835,12 +11843,14 @@ const Dashboard = {
 
   async exportSurvey(surveyId) {
     await this._asegurarModsPdf();
+    if (!this._pdfListo('exportAllResponses')) return this._pdfNoDisponible();
     const survey = this.surveys.find(s => s.id === surveyId);
     const rows = (this.responses[surveyId] || []).filter(r => { const e = this.getEstado(r.id, surveyId); return e !== 'descartada' && e !== 'finalizada'; });
     PdfExport.exportAllResponses(rows, survey);
   },
   async exportSingle(surveyId, id) {
     await this._asegurarModsPdf();
+    if (!this._pdfListo('exportSingleResponse')) return this._pdfNoDisponible();
     const row = (this.responses[surveyId] || []).find(r => r.id === id);
     const survey = this.surveys.find(s => s.id === surveyId);
     if (row) PdfExport.exportSingleResponse(row, survey, this._notasTexto(surveyId + '::' + id));
@@ -15143,13 +15153,14 @@ const Dashboard = {
   async _crearPublicacionAnimalCreado(id) {
     const a = this._byId(this.animales, id);
     if (!a) { this.showSnackbar('Animal no encontrado', 'warning'); return; }
-    if (typeof Web === 'undefined' || !Web || typeof Web.abrirAnimal !== 'function') {
+    const W = (typeof Web !== 'undefined' && Web) ? Web : await this._asegurarWeb(true);
+    if (!W || typeof W.abrirAnimal !== 'function') {
       this.closeFormModal();
       this.showSnackbar('Animal creado. Abre Web Contenido › Publicaciones para publicarlo.', 'info');
       return;
     }
     this.showSnackbar('Animal creado', 'success');
-    await Web.abrirAnimal(id);
+    await W.abrirAnimal(id);
   },
 
   /** Cierra los casos abiertos del animal al darlo de baja. No los borra. */
@@ -15414,6 +15425,48 @@ const Dashboard = {
     </div>`;
   },
 
+  async _asegurarWeb(silencioso = false) {
+    if (typeof Web !== 'undefined' && Web) return Web;
+    if (typeof App !== 'undefined' && App && typeof App._cargarScript === 'function') {
+      try { await App._cargarScript('js/web.js'); } catch (e) { console.warn('No se pudo cargar web.js:', (e && e.message) || e); }
+    }
+    if (typeof Web !== 'undefined' && Web) return Web;
+    if (!silencioso) this.showSnackbar('No se pudo cargar el gestor web. Comprueba la conexión e inténtalo de nuevo.', 'warning');
+    return null;
+  },
+
+  // Respaldo de las etiquetas de Web para la ficha del animal: así la tarjeta
+  // se pinta sin descargar web.js solo para leer el estado.
+  _webCampoLabelSeguro(campo) {
+    if (typeof Web !== 'undefined' && Web && typeof Web._campoLabel === 'function') return Web._campoLabel(campo);
+    const clave = campo && typeof campo === 'object' ? String(campo.campo || '') : String(campo || '');
+    const labels = {
+      titulo: 'Título', slug: 'Slug', categoria: 'Categoría', estado_publico: 'Estado',
+      estado_publicacion: 'Estado de publicación', contenido: 'Descripción', contenido_html: 'Descripción',
+      imagen: 'Imagen', coverImage: 'Portada', seo: 'SEO', 'seo.metaDescription': 'Meta descripción',
+      publicacion: 'Sin configurar', miembros: 'Miembros', especie: 'Tipo de animal'
+    };
+    return labels[clave] || clave;
+  },
+
+  _webEstadoPublicoLabelSeguro(valor) {
+    if (typeof Web !== 'undefined' && Web && typeof Web._estadoPublicoLabel === 'function') return Web._estadoPublicoLabel(valor);
+    const m = { en_adopcion: 'En adopción', en_acogida: 'En acogida', reservado: 'Reservado', adoptado: 'Adoptado', cerrado: 'Cerrado' };
+    return m[valor] || String(valor || '').replace(/_/g, ' ') || 'En adopción';
+  },
+
+  _webEstadoLabelSeguro(estado) {
+    if (typeof Web !== 'undefined' && Web && typeof Web.estadoLabel === 'function') return Web.estadoLabel(estado);
+    const m = { publicado: 'Publicado', borrador: 'Borrador', privado: 'Privado (interno)', oculto: 'Oculto', retirado: 'Retirado', sin_publicar: 'Sin publicar' };
+    return m[estado] || 'Sin publicar';
+  },
+
+  _webEstadoClsSeguro(estado) {
+    if (typeof Web !== 'undefined' && Web && typeof Web.estadoCls === 'function') return Web.estadoCls(estado);
+    const m = { publicado: 'aprobada', borrador: 'pendiente', privado: 'pendiente', oculto: 'descartada', retirado: 'descartada' };
+    return m[estado] || '';
+  },
+
   _webEstadoChipHtml(pub, comp, grupo, virtual) {
     const p = pub || {};
     const faltan = (comp && comp.faltan) || [];
@@ -15426,12 +15479,12 @@ const Dashboard = {
     const pendiente = faltan
       .map(f => (f && typeof f === 'object' ? f.campo : f))
       .filter(f => f && f !== 'publicacion')
-      .map(f => Web._campoLabel(f));
+      .map(f => this._webCampoLabelSeguro(f));
     const pendienteTxt = pendiente.length && !cubierto ? pendiente.join(', ') : '';
     const aviso = estado === 'retirado'
       ? 'Enlace retirado (410); el slug sigue reservado.'
       : (p.estado_publico_modo === 'manual'
-        ? 'Estado manual fijado: ' + Web._estadoPublicoLabel(publico)
+        ? 'Estado manual fijado: ' + this._webEstadoPublicoLabelSeguro(publico)
         : '');
     const titulo = cubierto ? 'Publicado con el grupo'
       : (estado === 'publicado' ? 'Publicado en la web'
@@ -15441,10 +15494,10 @@ const Dashboard = {
         : (estado === 'retirado' ? 'El enlace público está retirado. El slug sigue reservado.'
           : (pendienteTxt ? 'Revisa los datos que faltan para poder publicarla.' : 'Aún no tiene ficha pública. Puedes crearla desde aquí.')));
     const meta = [];
-    if (publico && !cubierto) meta.push(`<p class="vol-next-meta">${Icons.info}<span>Estado público: ${this._esc(Web._estadoPublicoLabel(publico))}</span></p>`);
+    if (publico && !cubierto) meta.push(`<p class="vol-next-meta">${Icons.info}<span>Estado público: ${this._esc(this._webEstadoPublicoLabelSeguro(publico))}</span></p>`);
     if (pendienteTxt) meta.push(`<p class="vol-next-meta">${Icons.alertTriangle}<span>Para publicar: ${this._esc(pendienteTxt)}</span></p>`);
     if (aviso) meta.push(`<p class="vol-next-meta">${Icons.info}<span>${this._esc(aviso)}</span></p>`);
-    if (grupo && grupo.id) meta.push(`<p class="vol-next-meta">${Icons.users}<span>Grupo: <b>${this._esc(grupo.nombre || '')}</b> · ${this._esc(Web.estadoLabel(String(grupo.estado_publicacion || 'sin_publicar')))}</span></p>`);
+    if (grupo && grupo.id) meta.push(`<p class="vol-next-meta">${Icons.users}<span>Grupo: <b>${this._esc(grupo.nombre || '')}</b> · ${this._esc(this._webEstadoLabelSeguro(String(grupo.estado_publicacion || 'sin_publicar')))}</span></p>`);
     const boton = cubierto ? '' : `<button type="button" class="btn btn-primary btn-sm" data-action="abrirPublicacionWebAnimal" data-arg0="${this._esc(p.origen_id || '')}">${Icons.eye} Abrir publicación web</button>`;
     const botonGrupo = grupo && grupo.id ? `<button type="button" class="btn btn-outline-green btn-sm" data-action="abrirGrupoWeb" data-arg0="${this._esc(grupo.id)}">${Icons.pencil} Abrir publicación del grupo</button>` : '';
     const tono = (cubierto || estado === 'publicado') ? 'ok' : (estado === 'retirado' ? 'muted' : (pendienteTxt ? 'warn' : 'info'));
@@ -15466,7 +15519,7 @@ const Dashboard = {
     return `<div class="animal-web-grupo">
       <span class="animal-web-chip-titulo">Grupo:</span>
       <span class="chip-neutral">${this._esc(grupo.nombre || '')}</span>
-      <span class="estado-badge ${Web.estadoCls(estado)}">${this._esc(Web.estadoLabel(estado))}</span>
+      <span class="estado-badge ${this._webEstadoClsSeguro(estado)}">${this._esc(this._webEstadoLabelSeguro(estado))}</span>
       <button type="button" class="btn btn-outline-green btn-sm" data-action="abrirGrupoWeb" data-arg0="${this._esc(grupo.id)}">${Icons.pencil} Abrir publicación del grupo</button>
     </div>`;
   },
@@ -23356,6 +23409,7 @@ const Dashboard = {
 
   async descargarContratoBorrador(adopcionId) {
     await this._asegurarModsPdf();
+    if (!this._pdfListo('exportContracto')) return this._pdfNoDisponible();
     await this._ensureListas(['animales', 'adopciones']);
     const p = this._byId(this.adopciones, adopcionId);
     if (!p) { this.showSnackbar('Caso no encontrado', 'warning'); return; }
@@ -23504,6 +23558,7 @@ const Dashboard = {
       this.showSnackbar('Este contrato no tiene foto del animal. Añádela con Foto / nombre antes de descargarlo.', 'warning');
       return;
     }
+    if (!this._pdfListo('exportContracto')) return this._pdfNoDisponible();
     PdfExport.exportContracto(c);
   },
 
@@ -23603,6 +23658,7 @@ const Dashboard = {
 
   async descargarTerminosAdopcion(adopcionId) {
     await this._asegurarModsPdf();
+    if (!this._pdfListo('exportTerminosAdopcion')) return this._pdfNoDisponible();
     await this._ensureListas(['contratos']);
     const p = this._byId(this.adopciones, adopcionId);
     const c = this._contratoDeAdopcion(adopcionId) || {};
@@ -26081,7 +26137,8 @@ const Dashboard = {
       .then(res => ({ res }), err => ({ err }));
     await Promise.all([
       Promise.resolve(this._loadList('voluntarios', () => API.getVoluntarios())).catch(() => []),
-      this._cargarVoluntarioEventos()
+      this._cargarVoluntarioEventos(),
+      typeof Web === 'undefined' ? this._asegurarWeb(true) : Promise.resolve()
     ]);
     const respuesta = await pResumen;
     if (respuesta.err) {
@@ -26121,7 +26178,7 @@ const Dashboard = {
     const etiquetaSesion = (a) => {
       const sid = String(a.sesion_id || '');
       if (!sid) return 'Sin sesión';
-      return sesionPorId[sid]
+      return (sesionPorId[sid] && typeof Web !== 'undefined' && Web && typeof Web.etiquetaSesion === 'function')
         ? Web.etiquetaSesion(sesionPorId[sid], 'tabla')
         : 'Sesión no disponible';
     };
@@ -26200,7 +26257,7 @@ const Dashboard = {
       : '';
     const asistentes = actividades.filter(a => String(a.estado || '').toLowerCase() === 'asistio');
     const filasReporte = sesiones.map(s => ({
-      etiqueta: Web.etiquetaSesion(s, 'completa'),
+      etiqueta: (typeof Web !== 'undefined' && Web && typeof Web.etiquetaSesion === 'function') ? Web.etiquetaSesion(s, 'completa') : (s.nombre || 'Sesión'),
       gente: asistentes.filter(a => String(a.sesion_id || '') === s.id)
     }));
     const sinSesion = asistentes.filter(a => !String(a.sesion_id || ''));
@@ -28897,6 +28954,7 @@ const Dashboard = {
       this.showSnackbar('No hay datos registrados en el ejercicio ' + m.year, 'warning');
       return;
     }
+    if (!this._pdfListo('exportMemoria')) return this._pdfNoDisponible();
     await PdfExport.exportMemoria(m);
   },
 

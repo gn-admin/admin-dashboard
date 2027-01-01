@@ -301,7 +301,8 @@
     "src/js/dashboard-web.js": {
       "tests": [
         "web-media-cards.test.js",
-        "web-ficha-desactualizada.test.js"
+        "web-ficha-desactualizada.test.js",
+        "web-carga-diferida.test.js"
       ]
     },
     "src/js/dashboard.js": {
@@ -328,7 +329,8 @@
         "portal-familia.test.js",
         "historial-registro.test.js",
         "web-ficha-desactualizada.test.js",
-        "milanuncios-csv.test.js"
+        "milanuncios-csv.test.js",
+        "web-carga-diferida.test.js"
       ],
       "visual": [
         "auditar:local"
@@ -534,6 +536,11 @@
     "tests/web-slug-disponibilidad.test.js": {
       "tests": [
         "web-slug-disponibilidad.test.js"
+      ]
+    },
+    "tests/web-carga-diferida.test.js": {
+      "tests": [
+        "web-carga-diferida.test.js"
       ]
     }
   },

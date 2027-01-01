@@ -427,22 +427,25 @@ describe('Interruptor de tiempo real del superadmin', () => {
 
   it('al desactivar pide confirmación modal y respeta la cancelación', async () => {
     guardarGlobales(['CONFIG', 'API', 'Realtime', 'document']);
-    const prev = { _confirm: Dashboard._confirm, _snack: Dashboard._snack, _snackErr: Dashboard._snackErr };
+    const prev = { _confirm: Dashboard._confirm, showSnackbar: Dashboard.showSnackbar, _snackErr: Dashboard._snackErr };
     try {
       global.document = { getElementById: () => null };
       global.CONFIG = configBase({ realtime: { habilitado: true } });
       let llamadas = 0;
       let detenido = 0;
       let preguntas = 0;
+      let errores = 0;
+      const snacks = [];
       global.API = { guardarRealtimeConfig: async () => { llamadas++; return { data: { habilitado: false } }; } };
       global.Realtime = { detener: () => { detenido++; }, iniciar: () => {} };
-      Dashboard._snack = () => {};
-      Dashboard._snackErr = () => {};
+      Dashboard.showSnackbar = (msg, tipo) => { snacks.push([msg, tipo]); };
+      Dashboard._snackErr = () => { errores++; };
       Dashboard._confirm = async () => { preguntas++; return false; };
       await Dashboard.toggleRealtimeConfig();
       assert.equal(preguntas, 1);
       assert.equal(llamadas, 0);
       assert.equal(detenido, 0);
+      assert.equal(errores, 0);
       assert.equal(global.CONFIG.realtime.habilitado, true);
 
       Dashboard._confirm = async () => { preguntas++; return true; };
@@ -450,34 +453,40 @@ describe('Interruptor de tiempo real del superadmin', () => {
       assert.equal(preguntas, 2);
       assert.equal(llamadas, 1);
       assert.equal(detenido, 1);
+      assert.equal(errores, 0);
       assert.equal(global.CONFIG.realtime.habilitado, false);
+      assert.deepEqual(snacks, [['Tiempo real desactivado', 'success']]);
     } finally {
       Dashboard._confirm = prev._confirm;
-      Dashboard._snack = prev._snack;
+      Dashboard.showSnackbar = prev.showSnackbar;
       Dashboard._snackErr = prev._snackErr;
     }
   });
 
   it('al activar no pide confirmación y reinicia Realtime', async () => {
     guardarGlobales(['CONFIG', 'API', 'Realtime', 'document']);
-    const prev = { _confirm: Dashboard._confirm, _snack: Dashboard._snack, _snackErr: Dashboard._snackErr };
+    const prev = { _confirm: Dashboard._confirm, showSnackbar: Dashboard.showSnackbar, _snackErr: Dashboard._snackErr };
     try {
       global.document = { getElementById: () => null };
       global.CONFIG = configBase({ realtime: { habilitado: false } });
       let iniciado = 0;
       let preguntas = 0;
+      let errores = 0;
+      const snacks = [];
       global.API = { guardarRealtimeConfig: async () => ({ data: { habilitado: true } }) };
       global.Realtime = { detener: () => {}, iniciar: () => { iniciado++; } };
-      Dashboard._snack = () => {};
-      Dashboard._snackErr = () => {};
+      Dashboard.showSnackbar = (msg, tipo) => { snacks.push([msg, tipo]); };
+      Dashboard._snackErr = () => { errores++; };
       Dashboard._confirm = async () => { preguntas++; return false; };
       await Dashboard.toggleRealtimeConfig();
       assert.equal(preguntas, 0);
       assert.equal(iniciado, 1);
+      assert.equal(errores, 0);
       assert.equal(global.CONFIG.realtime.habilitado, true);
+      assert.deepEqual(snacks, [['Tiempo real activado', 'success']]);
     } finally {
       Dashboard._confirm = prev._confirm;
-      Dashboard._snack = prev._snack;
+      Dashboard.showSnackbar = prev.showSnackbar;
       Dashboard._snackErr = prev._snackErr;
     }
   });
@@ -510,7 +519,7 @@ describe('Parte II Fase 2 · integración estática y seguridad', () => {
 
   it('el service worker precachea realtime.js con la caché v1030', () => {
     const sw = leer('src/sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1127';/);
+    assert.match(sw, /const CACHE_NAME = 'gn-encuestas-v1128';/);
     assert.match(sw, /'\.\/js\/realtime\.js'/);
   });
 

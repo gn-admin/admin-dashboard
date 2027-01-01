@@ -24,6 +24,8 @@ No se ejecuta `npm test` completo en cada push. Un push solo ejecuta los tests q
 
 ## Registro de cambios ya comprobados
 
+- **2027-01-01 · Botones fuera de Web con aviso genérico: carga bajo demanda de web.js.** `web-carga-diferida.test.js` nuevo (3 pruebas: wrappers de Voluntarios y ficha del animal cargan `web.js`, aviso si falla y etiquetas de respaldo); `realtime-fase2.test.js` actualizado (el interruptor de tiempo real usa `showSnackbar` sin error); 10 tests de caché a `gn-encuestas-v1128`. Dirigidos 38/38; `npm run lint` OK; `tests-de-cambios --estricto`: 536/536 (exit 0); verificado en navegador con JS local sobre producción y datos reales de solo lectura (escrituras bloqueadas). Nota en `docs/cambios/2027-01-01-botones-web-carga-diferida.md`.
+
 - **2027-01-01 · Gestor web: desactivar el borrador genérico en las publicaciones web.** Formularios web con `data-borrador="0"` (sin borrador genérico). `web-borradores-tipos.test.js` (9 pruebas) y `borradores-formulario.test.js` ampliados; 10 tests de caché a `gn-encuestas-v1127`. Prueba en navegador con API simulada 6/6; `npm run lint` OK; `tests-de-cambios --estricto`: 450/450 (exit 0). Nota en `docs/cambios/2027-01-01-gestor-web-borrador-generico.md`.
 
 - **2026-12-31 · Gestor web: disponibilidad de slug en eventos, recuerdos y prensa.** Test nuevo `web-slug-disponibilidad.test.js` (7 pruebas); 10 tests de caché a `gn-encuestas-v1126`. Dirigidos: 7/7; `npm run lint` OK; `tests-de-cambios --estricto`: 439/439 (exit 0). Nota en `docs/cambios/2026-12-31-gestor-web-slug-disponibilidad.md`.

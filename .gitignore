@@ -186,6 +186,8 @@ scripts/*
 !tests/papelera.test.js
 # Web: contadores de pestañas durante la carga inicial.
 !tests/web-cargando.test.js
+# Web: carga bajo demanda de web.js desde botones fuera de Web.
+!tests/web-carga-diferida.test.js
 # Web Contenido: menú principal, dashboard, Publicaciones y Consultas web.
 !tests/web-contenido.test.js
 # Fase 5 del Plan A: usuarios/roles UI, hash de fotos, etiquetas Groq, cola offline y dry-run de backup.
