@@ -1,8 +1,16 @@
 ﻿# memory.md — Qué se ha hecho
 
 > Registro de trabajo del gestor web y del visor público (`publico.html`, simulación de la web real de Grupo Nebak).
-> Última actualización: 2026-12-31. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
+> Última actualización: 2027-01-01. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
+
+## 2027-01-01 — Gestor web: borrador propio en las publicaciones y prueba en navegador (v1127, local)
+
+- **Diagnóstico (prueba en navegador):** el formulario genérico de borradores de `Dashboard` también actuaba sobre las publicaciones web (`saveWebEvento` comparte `sarg0` entre evento y recuerdo). Al escribir en un recuerdo nuevo y abrir un evento nuevo aparecía el aviso genérico «Hay un borrador sin guardar»; al restaurarlo podía mezclar campos de otro tipo. El borrador propio del gestor web por tipo ya estaba separado, pero el genérico seguía activo.
+- **Cambio:** los cinco formularios de publicación del gestor web (animal, grupo, evento/recuerdo/prensa, final feliz y voluntariado) llevan `data-borrador="0"`, que `Dashboard._borradorAplica` ya interpreta como «sin borrador genérico». Solo usan su borrador propio por tipo. Revisión posterior: se descartó un cambio en `Dashboard._borradorEliminar` porque no aporta nada con el atributo ya activo.
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1126` → `gn-encuestas-v1127`), 10 tests de versión de caché, `tests/web-borradores-tipos.test.js`, `tests/borradores-formulario.test.js`, `docs/cambios/2027-01-01-gestor-web-borrador-generico.md`, `memory.md`, `tests/REGLAS_TESTS.md`.
+- **Comprobado:** prueba en navegador con Playwright y API simulada (6/6): carga inicial; guardar animal pide solo resumen + animales; guardar grupo pide resumen + animales + grupos; guardar editorial pide solo resumen + eventos; los borradores de recuerdo y evento nuevos no se mezclan (sin aviso genérico) y cada uno restaura el suyo; el slug editorial muestra «Comprobando…», disponible, conflicto y descarta una respuesta lenta anterior. `node --check`, `npm run lint`, tests enfocados (21/21) y `node scripts/tests-de-cambios.mjs --estricto` (450/450, exit 0). Sin commit ni despliegue; sin cambios en el backend.
+- **No comprobado:** contra el backend real ni con datos reales; no se ejecutó `npm run auditar:local`.
 
 ## 2026-12-31 — Gestor web: disponibilidad de slug en eventos, recuerdos y prensa (v1126, local)
 

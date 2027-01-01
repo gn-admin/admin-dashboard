@@ -261,4 +261,15 @@ describe('Gestor web · restaurar un borrador no cambia el tipo del formulario',
       if (prevStorage === undefined) delete global.localStorage; else global.localStorage = prevStorage;
     }
   });
+
+  it('los formularios del gestor web desactivan el borrador genérico del panel', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'web.js'), 'utf8');
+    ['saveWebAnimal', 'saveEventoVoluntariado', 'saveWebEvento', 'saveWebFinalFeliz', 'guardarGrupoWeb'].forEach((accion) => {
+      const m = src.match(new RegExp('<form data-submit="' + accion + '"[^>]*>'));
+      assert.ok(m, 'formulario ' + accion + ' presente');
+      assert.match(m[0], /data-borrador="0"/, accion + ' no debe usar el borrador genérico');
+    });
+  });
 });

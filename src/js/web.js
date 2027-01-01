@@ -4541,7 +4541,7 @@ const Web = {
       ? this._avisoFichaCambiadaHtml(fechaFichaAnimal, d.actualizado_en, d.origen_id || origen.id || '')
       : '';
 
-    const html = `<form data-submit="saveWebAnimal" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
+    const html = `<form data-submit="saveWebAnimal" data-borrador="0" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="web-version" value="${this._esc(d.version == null ? '' : d.version)}">
       ${this._webFormNavHtml([['pub-seccion-publicacion', 'Básico'], ['web-galeria-seccion', 'Galería'], ['web-seo-seccion', 'SEO'], ['web-mas-seccion', 'Avanzado']])}
       ${avisoFichaCambiada}
@@ -6068,7 +6068,7 @@ const Web = {
     const estadoVol = String((pub && pub.estado_voluntariado) || 'abierto');
     const sesiones = this.sesionesEventoConId(pub || {});
     const sesionesHtml = sesiones.map((s, i) => this._sessionRowHtml(s, i)).join('');
-    const html = `<form data-submit="saveEventoVoluntariado" data-sarg0="${this._esc(pub && pub.id || '')}">
+    const html = `<form data-submit="saveEventoVoluntariado" data-borrador="0" data-sarg0="${this._esc(pub && pub.id || '')}">
       <input type="hidden" id="wev-version" value="${this._esc(pub && pub.version != null ? pub.version : '')}">
       <p class="web-form-nivel"><span>Evento interno</span> ${pub ? 'Editar convocatoria' : 'Nueva convocatoria'}</p>
       <div class="web-evento-pasos" data-evento-pasos>
@@ -7323,7 +7323,7 @@ const Web = {
     this._webEventoBase = ev;
     this._webSlugBase = datos.slug || '';
     this._webOrigen = null;
-    const html = `<form data-submit="saveWebEvento" data-sarg0="${this._esc(datos.id || '')}" data-ya-publicada="${yaPublicada ? '1' : '0'}">
+    const html = `<form data-submit="saveWebEvento" data-borrador="0" data-sarg0="${this._esc(datos.id || '')}" data-ya-publicada="${yaPublicada ? '1' : '0'}">
       <input type="hidden" id="we-version" value="${this._esc(datos.version == null ? '' : datos.version)}">
       <input type="hidden" id="we-tipo" value="${tipo}">
       <input type="hidden" id="we-auto-slug" value="${autoSlug ? '1' : '0'}">
@@ -7451,7 +7451,7 @@ const Web = {
     const origen = datos.origen_tipo === 'animal' ? 'animal' : 'manual';
     const especieFF = this._normalizarTipoAnimal(datos.especie || '');
     const faltanFf = this._faltantesFormulario(faltan, datos, { portadaObligatoria: true, portada: cover.src, sinContenido: true });
-    const html = `<form data-submit="saveWebFinalFeliz" data-sarg0="${this._esc(datos.id || '')}">
+    const html = `<form data-submit="saveWebFinalFeliz" data-borrador="0" data-sarg0="${this._esc(datos.id || '')}">
       <input type="hidden" id="we-version" value="${this._esc(datos.version == null ? '' : datos.version)}">
       <input type="hidden" id="we-origen-tipo" value="${origen}">
       <input type="hidden" id="we-origen-id" value="${this._esc(datos.origen_id || '')}">
@@ -7926,7 +7926,7 @@ const Web = {
     const categoriaManual = (categoriaActual && categoriaActual !== categoriaAuto) ? categoriaActual : '';
     this._webFichaForm = d.ficha || d.ficha_json || null;
 
-    const html = `<form data-submit="guardarGrupoWeb" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
+    const html = `<form data-submit="guardarGrupoWeb" data-borrador="0" data-sarg0="${this._esc(d.origen_id || origen.id || '')}">
       <input type="hidden" id="wg-version" value="${this._esc(d.version == null ? '' : d.version)}">
       <p class="web-form-nivel"><span>Básico</span> Datos para publicar</p>
       ${this._webFormNavHtml([['wg-estado', 'Estado'], ['wg-titulo', 'Título'], ['wg-contenido', 'Descripción'], ['wg-cover', 'Portada'], ['wg-galeria', 'Galería'], ['wg-seo-title', 'SEO']])}

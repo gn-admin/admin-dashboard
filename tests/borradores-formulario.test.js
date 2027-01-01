@@ -149,6 +149,14 @@ describe('Borradores de formulario', () => {
     assert.ok(localStorage.getItem(otro), 'otra cuenta no se toca hasta cambiar de usuario');
   });
 
+  it('no gestiona los formularios marcados con data-borrador="0" (borrador propio)', () => {
+    const d = Object.create(Dashboard);
+    d._userUid = 'u1';
+    const form = formLargo({ submit: 'saveWebEvento', sarg0: '', borrador: '0' });
+    assert.equal(d._borradorAplica(form), false);
+    assert.equal(d._borradorGuardar(form), false);
+  });
+
   it('el texto de antigüedad es legible', () => {
     const d = Object.create(Dashboard);
     const ahora = Date.now();

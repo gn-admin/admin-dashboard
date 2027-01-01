@@ -1,0 +1,9 @@
+# 2027-01-01 — Gestor web: desactivar el borrador genérico del panel en las publicaciones web
+
+- **Qué cambia:** los formularios de publicación del gestor web (animal, grupo, evento/recuerdo/prensa, final feliz y voluntariado) llevan `data-borrador="0"`, de modo que usan solo su borrador propio por tipo y el panel no muestra en ellos el aviso «Hay un borrador sin guardar» de la clave genérica `gn_borrador:*`. `Dashboard._borradorAplica` ya devuelve `false` con ese atributo, así que no hace falta cambiar `dashboard.js`. Prueba en navegador (Playwright con API simulada): al abrir un evento nuevo después de escribir en un recuerdo ya no aparece el aviso genérico; cada borrador se restaura solo en su tipo.
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1126` → `gn-encuestas-v1127`), 10 tests de versión de caché, `tests/web-borradores-tipos.test.js`, `tests/borradores-formulario.test.js`, `docs/cambios/2027-01-01-gestor-web-borrador-generico.md`, `memory.md`, `tests/REGLAS_TESTS.md`.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** `tests/web-borradores-tipos.test.js` (9 pruebas; nueva: los cinco formularios web llevan `data-borrador="0"`); `tests/borradores-formulario.test.js` (nueva: `data-borrador="0"` desactiva el borrador genérico).
+- **Comprobado:** `node --check src/js/web.js`, `src/js/dashboard.js` y `src/sw.js`; `npm run lint` OK; tests enfocados `web-borradores-tipos.test.js` + `borradores-formulario.test.js` OK; prueba en navegador con Playwright y API simulada: 6/6 (carga inicial, guardar animal, grupo y editorial con solo las lecturas de su pestaña, borradores separados y aviso de slug con respuesta fuera de orden); `node scripts/tests-de-cambios.mjs --estricto` 450/450, exit 0.
+- **No comprobado:** contra el backend real ni con datos reales; la prueba de navegador usó respuestas simuladas.
+- **Caché:** `gn-encuestas-v1126` → `gn-encuestas-v1127`.
