@@ -157,11 +157,17 @@ const Web = {
   _cargado: false,
   candidatos: null,
   _candidatosCargados: false,
+  _candidatosTotal: 0,
   paginacionAnimales: { page: 1, pageSize: 500, total: 0, totalPages: 1 },
   _filtroServidor: false,
   _candidatosServidor: false,
   _buscarTimer: null,
   _req: 0,
+  _reqCarga: 0,
+  _seqEventos: 0,
+  _seqGrupos: 0,
+  _slugsFallback: null,
+  _animalesFinalFeliz: null,
   _secundarioP: null,
   _errorSecundario: '',
   _orden: 'nombre',
@@ -172,6 +178,7 @@ const Web = {
   _undo: null,
   _undoTimer: null,
   _reqFiltro: 0,
+  _slugCheckSeq: 0,
 
   // ==================== LÓGICA PURA ====================
 
@@ -1302,12 +1309,69 @@ const Web = {
     try { if (this._canal) this._canal.postMessage({ tipo: 'guardado', t: Date.now() }); } catch (e) {}
   },
 
+  /** Tipo del formulario, para separar los borradores de publicaciones nuevas. */
+  _tipoBorrador(form) {
+    const accion = (form && form.getAttribute('data-submit')) || '';
+    if (accion === 'saveWebEvento') {
+      if (this._valorCampoFormulario(form, 'we-tipo') === 'evento') return 'evento';
+      const categoria = this._normalizarTexto(this._valorCampoFormulario(form, 'we-categoria') || '');
+      return categoria === 'prensa' ? 'prensa' : 'recuerdo';
+    }
+    if (accion === 'saveWebFinalFeliz') return 'final_feliz';
+    if (accion === 'saveEventoVoluntariado') return 'voluntariado';
+    if (accion === 'saveWebAnimal') return 'animal';
+    if (accion === 'guardarGrupoWeb') return 'grupo';
+    return 'web';
+  },
+
+  _valorCampoFormulario(form, id) {
+    let el = null;
+    if (form && typeof form.querySelector === 'function') el = form.querySelector('#' + id);
+    if (!el && typeof document !== 'undefined' && typeof document.getElementById === 'function') el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  },
+
   // Un borrador por formulario. Al reabrir se ofrece restaurarlo; el guardado
   // correcto lo borra. La clave usa `gn_cache_` para limpiarse al cerrar sesión.
+  // Las publicaciones nuevas añaden su tipo: evento, recuerdo y prensa comparten
+  // acción (`saveWebEvento`) y no deben compartir borrador.
   _claveBorrador(form) {
     const accion = (form && form.getAttribute('data-submit')) || 'web';
     const id = (form && form.getAttribute('data-sarg0')) || 'nuevo';
+    if (id === 'nuevo') return 'gn_cache_web_draft_' + accion + '_' + this._tipoBorrador(form) + '_nuevo';
     return 'gn_cache_web_draft_' + accion + '_' + id;
+  },
+
+  /** Clave antigua de una publicación nueva (sin tipo), solo para recuperar borradores previos. */
+  _claveBorradorLegacy(form) {
+    const accion = (form && form.getAttribute('data-submit')) || 'web';
+    const id = (form && form.getAttribute('data-sarg0')) || 'nuevo';
+    return id === 'nuevo' ? 'gn_cache_web_draft_' + accion + '_nuevo' : '';
+  },
+
+  /** ¿El borrador antiguo es del mismo tipo que el formulario abierto? */
+  _borradorDeEsteTipo(form, datos) {
+    const accion = (form && form.getAttribute('data-submit')) || '';
+    if (accion !== 'saveWebEvento') return true;
+    const tipoDato = String((datos && datos['we-tipo']) || '').trim();
+    const tipoForm = this._tipoBorrador(form);
+    if (tipoForm === 'evento') return tipoDato === 'evento';
+    if (tipoDato !== 'recuerdo') return false;
+    const esPrensa = this._normalizarTexto((datos && datos['we-categoria']) || '') === 'prensa';
+    return tipoForm === 'prensa' ? esPrensa : !esPrensa;
+  },
+
+  _borrarBorradorLegacy(form) {
+    const legado = form ? this._claveBorradorLegacy(form) : '';
+    if (!legado || legado === this._borradorClaveActual) return;
+    try {
+      const raw = localStorage.getItem(legado);
+      if (!raw) return;
+      const guardado = JSON.parse(raw);
+      // El borrador antiguo de otro tipo se conserva para su formulario.
+      if (guardado && guardado.datos && !this._borradorDeEsteTipo(form, guardado.datos)) return;
+      localStorage.removeItem(legado);
+    } catch (e) {}
   },
 
   _serializarFormulario(form) {
@@ -1321,6 +1385,8 @@ const Web = {
       // La versión de concurrencia la pone el servidor; no debe persistir en
       // borradores locales ni restaurarse, porque provocaría VERSION_CONFLICT.
       if (el.type === 'hidden' && /-version$/.test(el.id)) return;
+      // El tipo de publicación lo fija el formulario abierto: un borrador no lo cambia.
+      if (el.id === 'we-tipo') return;
       out[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : String(el.value || '');
     });
     return out;
@@ -1354,7 +1420,13 @@ const Web = {
     this._initEstadoBorrador(form);
     this._initContadores(form);
     try {
-      const raw = localStorage.getItem(this._borradorClaveActual);
+      let raw = localStorage.getItem(this._borradorClaveActual);
+      const legado = this._claveBorradorLegacy(form);
+      if (!raw && legado && legado !== this._borradorClaveActual) {
+        const rawLegado = localStorage.getItem(legado);
+        const guardadoLegado = rawLegado ? JSON.parse(rawLegado) : null;
+        if (guardadoLegado && guardadoLegado.datos && this._borradorDeEsteTipo(form, guardadoLegado.datos)) raw = rawLegado;
+      }
       const guardado = raw ? JSON.parse(raw) : null;
       if (guardado && guardado.datos && this._borradorDifiere(guardado.datos, this._borradorBase)) {
         this._mostrarBannerBorrador(form, guardado);
@@ -1381,6 +1453,7 @@ const Web = {
     }
     try {
       localStorage.setItem(clave, JSON.stringify({ t: Date.now(), datos }));
+      this._borrarBorradorLegacy(form);
       this._pintarEstadoBorrador('Borrador local guardado. Se borra al guardar.');
     } catch (e) {
       this._pintarEstadoBorrador('No se pudo guardar el borrador local.');
@@ -1391,6 +1464,7 @@ const Web = {
     clearTimeout(this._borradorTimer);
     this._borradorTimer = null;
     if (this._borradorClaveActual) { try { localStorage.removeItem(this._borradorClaveActual); } catch (e) {} }
+    this._borrarBorradorLegacy(this._borradorForm);
     this._borradorPendiente = null;
     this._quitarBannerBorrador();
     this._pintarEstadoBorrador('');
@@ -1440,6 +1514,8 @@ const Web = {
       // La versión de control de concurrencia debe venir siempre del servidor,
       // nunca de un borrador local antiguo (provocaría VERSION_CONFLICT al guardar).
       if (el.type === 'hidden' && /-version$/.test(id)) return;
+      // El tipo de publicación del formulario abierto no se toca al restaurar.
+      if (id === 'we-tipo') return;
       if (el.type === 'checkbox' || el.type === 'radio') el.checked = b.datos[id] === '1';
       else el.value = b.datos[id];
     });
@@ -1459,6 +1535,7 @@ const Web = {
 
   _descartarBorrador() {
     if (this._borradorClaveActual) { try { localStorage.removeItem(this._borradorClaveActual); } catch (e) {} }
+    this._borrarBorradorLegacy(this._borradorForm);
     this._borradorPendiente = null;
     this._quitarBannerBorrador();
     this._pintarEstadoBorrador('');
@@ -1586,8 +1663,9 @@ const Web = {
       this.eventos = [];
       this.resumen = null;
     }
-    this.candidatos = null;
-    this._candidatosCargados = false;
+    this._invalidarCandidatos();
+    this._animalesFinalFeliz = null;
+    this._slugsFallback = null;
     this._secundarioCargado = false;
     this._errorSecundario = '';
     this._seleccion = [];
@@ -1628,13 +1706,16 @@ const Web = {
     if (this._secundarioP) return this._secundarioP;
     this._pendienteSecundario = true;
     const token = this._req;
+    const seqEventos = this._seqEventos;
+    const seqGrupos = this._seqGrupos;
     const p = Promise.all([
       API.getWebEventos(),
       typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })
     ]).then(([eventos, grupos]) => {
       if (token !== this._req) return false;
-      this.eventos = eventos.data || [];
-      this.grupos = (grupos && grupos.data) ? grupos.data : (Array.isArray(grupos) ? grupos : []);
+      // Si mientras tanto una recarga parcial ya trajo una lista más nueva, se respeta.
+      if (seqEventos === this._seqEventos) this.eventos = eventos.data || [];
+      if (seqGrupos === this._seqGrupos) this.grupos = (grupos && grupos.data) ? grupos.data : (Array.isArray(grupos) ? grupos : []);
       this._secundarioCargado = true;
       this._pendienteSecundario = false;
       this._errorSecundario = '';
@@ -1680,30 +1761,50 @@ const Web = {
     return p;
   },
 
-  async cargar() {
+  /**
+   * Carga las listas del gestor. Sin argumentos recarga todo; con `partes`
+   * (`{ resumen, animales, eventos, grupos }`) pide solo lo indicado: tras
+   * guardar no hace falta volver a leer las hojas que no han cambiado.
+   */
+  async cargar(partes) {
     this.error = '';
-    this._req += 1;
+    const token = ++this._reqCarga;
+    const completo = !partes;
+    // Una recarga completa invalida la carga secundaria en vuelo, porque ya
+    // trae eventos y grupos. Una parcial no la corta: se cruza por secuencia.
+    if (completo) this._req += 1;
     const solo = this._soloAnimalesWeb();
-    // Los grupos se listan en la pestaña Animales: siempre se piden con los eventos.
-    const conSecundario = !solo;
+    const p = Object.assign({ resumen: true, animales: true, eventos: true, grupos: true }, partes || {});
+    if (solo) { p.eventos = false; p.grupos = false; }
+    const pedirGrupos = () => (typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] }));
     const [resumen, animales, eventos, grupos] = await Promise.allSettled([
-      API.getWebResumen(),
-      API.getWebAnimales(this._paramsAnimales(1)),
-      conSecundario ? API.getWebEventos() : Promise.resolve({ data: [] }),
-      conSecundario ? (typeof API.getWebGrupos === 'function' ? API.getWebGrupos({}) : Promise.resolve({ data: [] })) : Promise.resolve({ data: [] })
+      p.resumen ? API.getWebResumen() : Promise.resolve(null),
+      p.animales ? API.getWebAnimales(this._paramsAnimales(1)) : Promise.resolve(null),
+      p.eventos ? API.getWebEventos() : Promise.resolve(null),
+      p.grupos ? pedirGrupos() : Promise.resolve(null)
     ]);
-    if (resumen.status === 'fulfilled') this.resumen = resumen.value.data || null;
-    if (animales.status === 'fulfilled') {
+    // Una respuesta lenta no puede pisar una recarga posterior.
+    if (token !== this._reqCarga) return false;
+    if (p.resumen && resumen.status === 'fulfilled' && resumen.value) this.resumen = resumen.value.data || null;
+    if (p.animales && animales.status === 'fulfilled' && animales.value) {
       this.animales = animales.value.data || [];
       this.paginacionAnimales = animales.value.pagination || Object.assign({}, this.paginacionAnimales, { page: 1, total: this.animales.length, totalPages: 1 });
       this._filtroServidor = !!(animales.value && animales.value.filtro_con_publicacion === '1');
     }
-    if (conSecundario && eventos.status === 'fulfilled') this.eventos = eventos.value.data || [];
-    if (conSecundario && grupos.status === 'fulfilled') {
+    if (p.eventos && eventos.status === 'fulfilled' && eventos.value) {
+      this.eventos = eventos.value.data || [];
+      this._seqEventos += 1;
+    }
+    if (p.grupos && grupos.status === 'fulfilled' && grupos.value) {
       const g = grupos.value;
       this.grupos = (g && g.data) ? g.data : (Array.isArray(g) ? g : []);
+      this._seqGrupos += 1;
     }
-    const lecturas = conSecundario ? [resumen, animales, eventos, grupos] : [resumen, animales];
+    const lecturas = [];
+    if (p.resumen) lecturas.push(resumen);
+    if (p.animales) lecturas.push(animales);
+    if (p.eventos) lecturas.push(eventos);
+    if (p.grupos) lecturas.push(grupos);
     const fallos = lecturas.filter(r => r.status === 'rejected');
     // Sin datos previos el error se pinta; con datos se conservan las filas y
     // solo se avisa, para no vaciar la pantalla tras guardar.
@@ -1718,13 +1819,24 @@ const Web = {
     } else {
       this._cargado = true;
     }
-    this._secundarioCargado = solo ? true : (conSecundario ? (eventos.status === 'fulfilled' && grupos.status === 'fulfilled') : this._secundarioCargado);
-    this._pendienteSecundario = !solo && !this._secundarioCargado;
-    this._errorSecundario = !solo && conSecundario && !this._secundarioCargado ? 'No se pudieron cargar los grupos o los eventos.' : '';
-    this.candidatos = null;
-    this._candidatosCargados = false;
+    if (solo) {
+      this._secundarioCargado = true;
+      this._pendienteSecundario = false;
+      this._errorSecundario = '';
+    } else if (p.eventos && p.grupos) {
+      this._secundarioCargado = eventos.status === 'fulfilled' && grupos.status === 'fulfilled';
+      this._pendienteSecundario = !this._secundarioCargado;
+      this._errorSecundario = this._secundarioCargado ? '' : 'No se pudieron cargar los grupos o los eventos.';
+    }
+    if (completo) {
+      this._animalesFinalFeliz = null;
+      this._slugsFallback = null;
+    }
+    // Los candidatos del selector solo dependen de publicaciones de animal y
+    // de grupo: se conservan si el guardado no los ha tocado.
+    if (completo || p.grupos) this._invalidarCandidatos();
     this._seleccion = [];
-    // El refresco automático solo confirma la versión si las cuatro lecturas
+    // El refresco automático solo confirma la versión si todas las lecturas
     // salieron bien; así un fallo puntual no se traga el cambio ajeno.
     return fallos.length === 0;
   },
@@ -2398,10 +2510,14 @@ const Web = {
     this._snack('Aplicando a ' + claves.length + (claves.length === 1 ? ' publicación…' : ' publicaciones…'));
     let ok = 0;
     let fallos = 0;
+    const tocadas = { animal: false, grupo: false, editorial: false };
     for (const clave of claves) {
       const partes = clave.split(':');
       const tipo = partes[0];
       const id = partes.slice(1).join(':');
+      if (tipo === 'animal') tocadas.animal = true;
+      else if (tipo === 'grupo') tocadas.grupo = true;
+      else tocadas.editorial = true;
       try {
         if (tipo === 'animal') await API.setWebAnimalEstado(id, destino);
         else if (tipo === 'grupo') await API.setWebGrupoEstado(id, destino);
@@ -2416,7 +2532,7 @@ const Web = {
     const texto = ok + (ok === 1 ? ' publicación actualizada' : ' publicaciones actualizadas') + (fallos ? ' · ' + fallos + ' con error' : '');
     this._snack(texto, fallos ? 'warning' : 'success');
     this._avisarGuardado();
-    await this.recargar();
+    await this.recargarTrasGuardado(Object.keys(tocadas).filter(k => tocadas[k]));
   },
 
   /** Cambia el orden y, en animales, lo pide al backend antes de paginar. */
@@ -3652,15 +3768,16 @@ const Web = {
     document.addEventListener('keydown', this._pickerEsc);
     const input = host.querySelector('input');
     if (input && typeof input.focus === 'function') input.focus();
-    if (this._candidatosCargados) return;
+    if (this._candidatosCargados && Array.isArray(this.candidatos)) return;
     try {
       const res = await API.getWebAnimales({ pageSize: 500, page: 1, con_publicacion: 0 });
       this.candidatos = (res && res.data) || [];
       this._candidatosServidor = !!(res && res.filtro_con_publicacion === '0');
+      const total = Number(res && res.pagination && res.pagination.total);
+      this._candidatosTotal = isFinite(total) && total >= this.candidatos.length ? total : this.candidatos.length;
       this._candidatosCargados = true;
     } catch (err) {
-      this.candidatos = null;
-      this._candidatosCargados = false;
+      this._invalidarCandidatos();
       const lista = document.getElementById('web-picker-lista');
       if (lista) {
         lista.setAttribute('aria-busy', 'false');
@@ -3681,6 +3798,54 @@ const Web = {
   /** Lista de candidatos: la del selector, o el listado si aún no se cargó. */
   _fuenteCandidatos() {
     return Array.isArray(this.candidatos) ? this.candidatos : (this.animales || []);
+  },
+
+  /** Vacía la lista en memoria de animales sin publicación; se pedirá al abrir el selector. */
+  _invalidarCandidatos() {
+    this.candidatos = null;
+    this._candidatosCargados = false;
+    this._candidatosServidor = false;
+    this._candidatosTotal = 0;
+  },
+
+  /** Quita del selector un animal que ya se ha publicado, sin volver a pedir la lista. */
+  _quitarCandidato(animalId) {
+    if (!Array.isArray(this.candidatos)) return;
+    const id = String(animalId || '');
+    if (!id) return;
+    const antes = this.candidatos.length;
+    this.candidatos = this.candidatos.filter(a => !a || String(a.animal_id) !== id);
+    if (this.candidatos.length < antes && Number(this._candidatosTotal) > 0) this._candidatosTotal -= 1;
+  },
+
+  /** Guarda en la caché de slugs de reserva un slug recién publicado. */
+  _recordarSlugWeb(slug) {
+    const s = this.normalizarSlug(slug || '');
+    if (!s || !Array.isArray(this._slugsFallback)) return;
+    if (this._slugsFallback.indexOf(s) === -1) this._slugsFallback.push(s);
+  },
+
+  /** El selector tiene todos los animales sin publicación (no se cortó por paginación). */
+  _candidatosCompletos() {
+    return this._candidatosCargados && Array.isArray(this.candidatos)
+      && Number(this._candidatosTotal) <= this.candidatos.length;
+  },
+
+  /** El listado de animales con publicación está completo: sin filtros ni más páginas. */
+  _animalesPublicadosCompletos() {
+    if (!this._cargado || !this._filtroServidor || !Array.isArray(this.animales)) return false;
+    const f = this._filtros || {};
+    if (String(f.q || '').trim() || f.estado || f.incompletas) return false;
+    const pg = this.paginacionAnimales || {};
+    if (pg.page && Number(pg.page) !== 1) return false;
+    return !(Number(pg.total) > this.animales.length);
+  },
+
+  /** Animales adoptados a partir de las listas ya cargadas, o `null` si faltan datos. */
+  _adoptadosDeListasCargadas() {
+    if (!this._candidatosCompletos() || !this._animalesPublicadosCompletos()) return null;
+    const adoptados = (lista) => (lista || []).filter(a => a && String(a.estado_animal || '').toLowerCase() === 'adoptado');
+    return adoptados(this.animales).concat(adoptados(this.candidatos));
   },
 
   _pickerCargando() {
@@ -3774,19 +3939,43 @@ const Web = {
 
   /** Recarga los datos conservando scroll, filtros y foco (sin esqueleto). */
   async recargar() {
-    return this._conIndicadorRecarga(async () => {
-      const el = document.getElementById('page-web-publicaciones');
-      if (!el) return;
-      const lista = el.querySelector('#web-lista');
-      if (lista) lista.setAttribute('aria-busy', 'true');
-      try {
-        await this.cargar();
-        this._renderPantalla();
-        this._cacheGuardar();
-      } finally {
-        if (lista) lista.removeAttribute('aria-busy');
-      }
+    return this._conIndicadorRecarga(() => this._recargarListas(null));
+  },
+
+  /**
+   * Refresco tras guardar: pide el resumen y las listas de la pestaña afectada
+   * (`animal`, `grupo` o `editorial`), no las cuatro fuentes del gestor.
+   */
+  async recargarTrasGuardado(tipos) {
+    return this._conIndicadorRecarga(() => this._recargarListas(this._partesRecarga(tipos)));
+  },
+
+  /** Traduce lo guardado a las listas que hay que volver a pedir. */
+  _partesRecarga(tipos) {
+    const lista = (Array.isArray(tipos) ? tipos : [tipos])
+      .map(t => String(t || '').toLowerCase()).filter(Boolean);
+    if (!lista.length || lista.indexOf('todo') !== -1) return null;
+    const partes = { resumen: true, animales: false, eventos: false, grupos: false };
+    lista.forEach(t => {
+      if (t === 'animal') partes.animales = true;
+      else if (t === 'grupo') { partes.grupos = true; partes.animales = true; }
+      else partes.eventos = true; // evento, recuerdo, prensa, final_feliz
     });
+    return partes;
+  },
+
+  async _recargarListas(partes) {
+    const el = document.getElementById('page-web-publicaciones');
+    if (!el) return;
+    const lista = el.querySelector('#web-lista');
+    if (lista) lista.setAttribute('aria-busy', 'true');
+    try {
+      await this.cargar(partes);
+      this._renderPantalla();
+      this._cacheGuardar();
+    } finally {
+      if (lista) lista.removeAttribute('aria-busy');
+    }
   },
 
   /**
@@ -3854,9 +4043,12 @@ const Web = {
   async _slugsWebExistentesAsync() {
     const conocidos = this._slugsWebExistentes();
     if (conocidos.length) return conocidos;
+    // Sin listado en pantalla, se reutiliza la última consulta de slugs.
+    if (Array.isArray(this._slugsFallback)) return this._slugsFallback.slice();
     try {
-      const res = await API.getWebAnimales({ pageSize: 500, page: 1 });
-      return ((res && res.data) || []).map(x => x && x.slug).filter(Boolean);
+      const res = await API.getWebAnimales({ pageSize: 500, page: 1, con_publicacion: 1 });
+      this._slugsFallback = ((res && res.data) || []).map(x => x && x.slug).filter(Boolean);
+      return this._slugsFallback.slice();
     } catch (e) {
       return [];
     }
@@ -4423,7 +4615,7 @@ const Web = {
           <div class="form-group"><label for="web-seo-title">Título SEO (meta title)</label><input type="text" id="web-seo-title" class="form-input" value="${this._esc(this.seoTitle(d))}" maxlength="70" placeholder="${this._esc(d.titulo || 'Título público')}"><p class="web-slug-hint">Es el texto azul que sale en Google. Se copia del título público; ideal 50–60 caracteres.</p></div>
           <div class="form-group"><label for="web-slug">Dirección web (slug)</label>
             <input type="text" id="web-slug" class="form-input" value="${this._esc(slugInicial)}" placeholder="luna-en-adopcion" data-auto-texto="${this._esc(slugInicial)}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal">
-            <p id="web-slug-hint" class="web-slug-hint">Se genera sola a partir del título y la ficha. Si la cambias a mano, se respeta.${this.historialSlugHtml(d.slug_historial)}</p></div>
+            <p id="web-slug-hint" class="web-slug-hint" role="status" aria-live="polite" aria-atomic="true">Se genera sola a partir del título y la ficha. Si la cambias a mano, se respeta.</p>${this.historialSlugHtml(d.slug_historial)}</div>
           <div class="form-group"><label for="web-seo-desc">Descripción SEO (meta description)</label><textarea id="web-seo-desc" class="form-input" rows="2" maxlength="160" placeholder="Vacío = descripción corta." data-auto-texto="${this._esc(extractoInicial)}">${this._esc(metaInicial)}</textarea><p class="web-slug-hint">Es el texto que acompaña al enlace en Google. Se copia de la descripción corta; ideal 140–160 caracteres.</p></div>
           <div class="form-group"><label for="web-indexable"><input type="checkbox" id="web-indexable" ${d.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la ficha (sitemap).</p></div>
         </div>
@@ -5747,6 +5939,8 @@ const Web = {
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
       this._limpiarBorrador();
       this._avisarGuardado();
+      this._quitarCandidato(animalId);
+      this._recordarSlugWeb(datos.slug);
       const aviso = this.avisoDeploy(res, ignorados
         ? 'Publicación guardada; se ignoraron ' + ignorados + ' enlace(s) de carpeta de Drive'
         : (propagar ? 'Publicación guardada y ficha interna actualizada' : 'Publicación guardada'));
@@ -5757,7 +5951,7 @@ const Web = {
         const oculto = form ? form.querySelector('input[type="hidden"][id$="-version"]') : null;
         if (oculto) oculto.value = nuevaVersion;
       }
-      await this.recargar();
+      await this.recargarTrasGuardado('animal');
     } catch (err) {
       fin();
       if (await this._resolverConflictoVersion(err, () => this.abrirAnimal(animalId))) return;
@@ -7083,6 +7277,11 @@ const Web = {
       const b = form.querySelector('#we-reset-desc'); if (b) b.hidden = true;
     }
     this.actualizarSeoEditorialWeb(null);
+    if (campo === 'slug') {
+      const slugEl = form.querySelector('#we-slug');
+      const tipoEl = form.querySelector('#we-tipo');
+      if (slugEl) this.validarSlugInput(slugEl, form.getAttribute('data-sarg0') || '', tipoEl && tipoEl.value === 'recuerdo' ? 'recuerdo' : 'evento');
+    }
   },
 
   _mostrarFormEvento(d, faltan) {
@@ -7189,7 +7388,7 @@ const Web = {
           <p class="web-nota">Se rellena solo con el título, la descripción${esEvento ? ' y la fecha' : ''}. Puedes revisarlo y cambiarlo: si escribes a mano, se respeta.</p>
           <p class="web-slug-hint" id="we-seo-resumen">${this._resumenSeoEditorialHtml(tipo, { slug: slugValor, metaTitle: metaTitleValor, metaDescription: metaDescValor })}</p>
           <div class="form-group"><label for="we-seo-title">Título SEO (meta title)</label><input type="text" id="we-seo-title" class="form-input" value="${this._esc(metaTitleValor)}" maxlength="70" data-input="actualizarSeoEditorialWeb" data-campo-seo="title"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="title" id="we-reset-title" ${autoTitle ? 'hidden' : ''}>Restablecer automático</button><p class="web-slug-hint">Es el texto azul que sale en Google. Se copia del título; ideal 50–60 caracteres.</p></div>
-          <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(slugValor)}" data-input="actualizarSeoEditorialWeb" data-campo-seo="slug"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="slug" id="we-reset-slug" ${autoSlug ? 'hidden' : ''}>Restablecer automático</button><p id="web-slug-hint" class="web-slug-hint">Se genera sola desde el título${esEvento ? ' y la fecha' : ''}. Si la cambias a mano, se respeta.</p>${this.historialSlugHtml(datos.slug_historial)}</div>
+          <div class="form-group"><label for="we-slug">Dirección web (slug)</label><input type="text" id="we-slug" class="form-input" value="${this._esc(slugValor)}" data-input="actualizarSeoEditorialWeb" data-change="onWebSlugChange" data-cpass="el" data-campo-seo="slug" data-carg0="${this._esc(datos.id || '')}" data-carg1="${tipo}"><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="slug" id="we-reset-slug" ${autoSlug ? 'hidden' : ''}>Restablecer automático</button><p id="web-slug-hint" class="web-slug-hint" role="status" aria-live="polite" aria-atomic="true">Se genera sola desde el título${esEvento ? ' y la fecha' : ''}. Si la cambias a mano, se respeta.</p>${this.historialSlugHtml(datos.slug_historial)}</div>
           <div class="form-group"><label for="we-seo-desc">Descripción SEO (meta description)</label><textarea id="we-seo-desc" class="form-input" rows="2" maxlength="160" data-input="actualizarSeoEditorialWeb" data-campo-seo="desc">${this._esc(metaDescValor)}</textarea><button type="button" class="btn btn-outline-green btn-sm" data-action="restablecerSeoWeb" data-arg0="desc" id="we-reset-desc" ${autoDesc ? 'hidden' : ''}>Restablecer automático</button><p class="web-slug-hint">Es el texto que acompaña al enlace en Google. Se copia de la descripción; ideal 140–160 caracteres.</p></div>
           <div class="form-group"><label for="we-indexable"><input type="checkbox" id="we-indexable" ${datos.indexable !== false ? 'checked' : ''}> Indexable</label><p class="web-slug-hint">Permite que Google muestre la publicación (sitemap).</p></div>
         </div>
@@ -7244,7 +7443,6 @@ const Web = {
   _mostrarFormFinalFeliz(d, faltan) {
     this._guardarSnapshotPublicacionWeb('saveWebFinalFeliz', d && d.id, d);
     const datos = d || {};
-    this._animalesFinalFeliz = null;
     const media = datos.media || {};
     const cover = media.coverImage || {};
     const gallery = Array.isArray(media.gallery) ? media.gallery : [];
@@ -7293,6 +7491,18 @@ const Web = {
   async _cargarAnimalesFinalFeliz() {
     const cont = document.getElementById('we-ff-animales');
     if (!cont) return;
+    // Primero los animales ya cargados en el gestor; si no están completos,
+    // la última consulta de adoptados; solo si no hay nada se pide al backend.
+    const deListas = this._adoptadosDeListasCargadas();
+    if (deListas) {
+      this._animalesFinalFeliz = deListas;
+      this._pintarAnimalesFinalFeliz();
+      return;
+    }
+    if (Array.isArray(this._animalesFinalFeliz)) {
+      this._pintarAnimalesFinalFeliz();
+      return;
+    }
     cont.innerHTML = '<p class="web-nota">Cargando animales adoptados…</p>';
     try {
       const res = await API.getWebAnimales({ pageSize: 500, page: 1, estado: 'adoptado' });
@@ -7441,7 +7651,7 @@ const Web = {
       if (nuevoId !== undefined && nuevoId !== null && nuevoId !== '') {
         form.setAttribute('data-sarg0', String(nuevoId));
       }
-      await this.recargar();
+      await this.recargarTrasGuardado('editorial');
     } catch (err) {
       fin();
       if (await this._resolverConflictoVersion(err, () => this.abrirFinalFeliz(id))) return;
@@ -7621,7 +7831,7 @@ const Web = {
           else if (typeof Dashboard.renderVoluntarios === 'function') Dashboard.renderVoluntarios(Dashboard._voluntariosEl(), 'eventos');
         }
       }
-      await this.recargar();
+      await this.recargarTrasGuardado('editorial');
       // Actualizar we-version y data-sarg0 con la nueva versión e id del servidor
       const nuevaVersion = res && res.data ? res.data.version : undefined;
       if (nuevaVersion !== undefined && nuevaVersion !== null && nuevaVersion !== '') {
@@ -7732,7 +7942,7 @@ const Web = {
       <div class="form-row">
         <div class="form-group"><label for="wg-slug">Slug *</label>
           <input type="text" id="wg-slug" class="form-input" value="${this._esc(d.slug || slugAuto || '')}" placeholder="${this._esc(slugAuto || 'nombre-animal-1-nombre-animal-2')}" data-change="onWebSlugChange" data-cpass="el" data-carg0="${this._esc(d.id || '')}" data-carg1="animal_grupo">
-          <p id="web-slug-hint" class="web-slug-hint">Se genera solo con los nombres de los animales del grupo.</p>${this.historialSlugHtml(d.slug_historial)}</div>
+          <p id="web-slug-hint" class="web-slug-hint" role="status" aria-live="polite" aria-atomic="true">Se genera solo con los nombres de los animales del grupo.</p>${this.historialSlugHtml(d.slug_historial)}</div>
       </div>
       <div class="form-group"><label for="wg-titulo">Título público *</label><input type="text" id="wg-titulo" class="form-input" value="${this._esc(d.titulo || tituloAuto || origen.nombre || '')}" data-input="sincronizarTituloSeo" required><p class="web-slug-hint">Por defecto se unen los nombres de los animales del grupo. La meta title se copia de este título.</p></div>
       <div class="form-row">
@@ -7955,11 +8165,12 @@ const Web = {
       if (typeof Dashboard !== 'undefined' && Dashboard.closeFormModal) Dashboard.closeFormModal();
       this._limpiarBorrador();
       this._avisarGuardado();
+      this._recordarSlugWeb(datos.slug);
       const aviso = this.avisoDeploy(res, ignorados
         ? 'Publicación del grupo guardada; se ignoraron ' + ignorados + ' enlace(s) de carpeta de Drive'
         : 'Publicación del grupo guardada');
       this._snack(aviso.texto, aviso.tipo || (ignorados ? 'warning' : undefined));
-      await this.recargar();
+      await this.recargarTrasGuardado('grupo');
     } catch (err) {
       fin();
       if (await this._resolverConflictoVersion(err, () => this.abrirGrupo(grupoId))) return;
@@ -8021,7 +8232,7 @@ const Web = {
       const res = await API.retirarWebGrupo(grupoId);
       const aviso = this.avisoDeploy(res, 'Publicación del grupo retirada (410)');
       this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
+      await this.recargarTrasGuardado('grupo');
     } catch (err) {
       this._snackErr(err, 'No se pudo retirar el grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8045,7 +8256,7 @@ const Web = {
       const res = await API.restaurarWebGrupo(grupoId);
       const aviso = this.avisoDeploy(res, 'Publicación del grupo restaurada a borrador');
       this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
+      await this.recargarTrasGuardado('grupo');
     } catch (err) {
       this._snackErr(err, 'No se pudo restaurar el grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8068,7 +8279,7 @@ const Web = {
     try {
       await API.deleteWebGrupo(grupoId);
       this._snack('Publicación web del grupo eliminada (los animales no se han modificado)');
-      await this.recargar();
+      await this.recargarTrasGuardado('grupo');
     } catch (err) {
       this._snackErr(err, 'No se pudo eliminar el grupo: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8131,7 +8342,7 @@ const Web = {
       const aviso = this.avisoDeploy(res, 'Publicación republicada');
       this._snack(aviso.texto, aviso.tipo);
       this._avisarGuardado();
-      await this.recargar();
+      await this.recargarTrasGuardado('animal');
     } catch (err) {
       this._snackErr(err, 'No se pudo republicar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8179,6 +8390,7 @@ const Web = {
       const base = estado === 'publicado' ? 'Publicado en la web' : (estado === 'retirado' ? 'Publicación retirada' : (estado === 'privado' ? 'Publicación marcada como privada' : 'Publicación ocultada'));
       this._mostrarUndo(this.avisoDeploy(res, base).texto, () => this._aplicarEstado(tipo, id, anterior, etiqueta));
       this._avisarGuardado();
+      if (tipo === 'grupo') this._invalidarCandidatos();
       this._refrescarResumen();
     } catch (err) {
       fila.estado_publicacion = anterior;
@@ -8253,7 +8465,7 @@ const Web = {
       const res = await API.deleteWebEvento(id);
       const aviso = this.avisoDeploy(res, esFinal ? 'Final feliz quitado de la galería' : 'Publicación retirada (410)');
       this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
+      await this.recargarTrasGuardado('editorial');
     } catch (err) {
       this._snackErr(err, 'No se pudo archivar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8278,7 +8490,7 @@ const Web = {
       const res = await API.restaurarWebEvento(id);
       const aviso = this.avisoDeploy(res, 'Publicación restaurada a borrador');
       this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
+      await this.recargarTrasGuardado('editorial');
     } catch (err) {
       this._snackErr(err, 'No se pudo restaurar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8300,7 +8512,7 @@ const Web = {
     try {
       await API.eliminarWebEvento(id);
       this._snack('Publicación web eliminada');
-      await this.recargar();
+      await this.recargarTrasGuardado('editorial');
     } catch (err) {
       this._snackErr(err, 'No se pudo eliminar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8323,7 +8535,10 @@ const Web = {
     try {
       await API.deleteWebAnimal(animalId);
       this._snack('Publicación web eliminada (la ficha del animal no se ha modificado)');
-      await this.recargar();
+      // El animal vuelve a estar disponible para el selector y para finales felices.
+      this._invalidarCandidatos();
+      this._animalesFinalFeliz = null;
+      await this.recargarTrasGuardado('animal');
     } catch (err) {
       this._snackErr(err, 'No se pudo eliminar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8347,7 +8562,7 @@ const Web = {
       const res = await API.retirarWebAnimal(animalId);
       const aviso = this.avisoDeploy(res, 'Publicación retirada (410)');
       this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
+      await this.recargarTrasGuardado('animal');
     } catch (err) {
       this._snackErr(err, 'No se pudo retirar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8371,7 +8586,7 @@ const Web = {
       const res = await API.restaurarWebAnimal(animalId);
       const aviso = this.avisoDeploy(res, 'Publicación restaurada a borrador');
       this._snack(aviso.texto, aviso.tipo);
-      await this.recargar();
+      await this.recargarTrasGuardado('animal');
     } catch (err) {
       this._snackErr(err, 'No se pudo restaurar: ' + ((typeof Dashboard !== 'undefined' && Dashboard._errMsg) ? Dashboard._errMsg(err) : ''));
     } finally {
@@ -8456,8 +8671,15 @@ const Web = {
 
   async validarSlugInput(el, id, tipo) {
     const hint = document.getElementById('web-slug-hint');
+    this._slugCheckSeq = (Number(this._slugCheckSeq) || 0) + 1;
+    const seq = this._slugCheckSeq;
     if (!hint || !el) return;
     const normalizado = this.normalizarSlug(el.value);
+    // El resultado solo vale si es la última comprobación, la pista sigue siendo
+    // la del formulario abierto y el campo no ha cambiado mientras tanto.
+    const vigente = () => seq === this._slugCheckSeq
+      && document.getElementById('web-slug-hint') === hint
+      && this.normalizarSlug(el.value) === normalizado;
     hint.className = 'web-slug-hint';
     hint.textContent = '';
     if (!normalizado) { hint.textContent = 'El slug se generará a partir del título.'; return; }
@@ -8465,6 +8687,7 @@ const Web = {
     hint.textContent = 'Comprobando disponibilidad...';
     try {
       const res = await API.checkWebSlug(tipo === 'animal' ? 'animal' : tipo, normalizado, id || '');
+      if (!vigente()) return;
       const d = res.data || {};
       if (d.disponible) {
         hint.textContent = 'Slug disponible';
@@ -8474,6 +8697,8 @@ const Web = {
         hint.classList.add('ko');
       }
     } catch (err) {
+      if (!vigente()) return;
+      hint.className = 'web-slug-hint';
       hint.textContent = 'No se pudo comprobar el slug (se valida al guardar)';
     }
   },

@@ -4,6 +4,27 @@
 > Última actualización: 2026-12-31. Contratos y detalles: [`.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md`](.internal-docs/GESTOR_WEB_PLAN_Y_ENDPOINTS.md). Reglas de trabajo: [`AGENTS.md`](AGENTS.md). Pendientes: [`.internal-docs/PENDIENTES.md`](.internal-docs/PENDIENTES.md). Los nombres de documentos históricos que aparecen en este registro se conservan como referencia; su contenido se consolidó en `.internal-docs/PENDIENTES.md`.
 
 
+## 2026-12-31 — Gestor web: disponibilidad de slug en eventos, recuerdos y prensa (v1126, local)
+
+- **Cambio:** `we-slug` en los formularios editoriales (evento, recuerdo y prensa) se conecta a `onWebSlugChange`; la pista `#web-slug-hint` tiene `role="status"`, `aria-live="polite"` y `aria-atomic="true"` (también en animal y grupo). «Restablecer automático» relanza la comprobación del slug automático. `validarSlugInput` ignora respuestas fuera de orden o caducadas con `_slugCheckSeq`: solo pinta la última si la pista es la misma y el campo no cambió; vaciar el campo o cambiar el slug invalida la pendiente. El historial de slugs sale fuera de la pista para que la comprobación no lo borre.
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1125` → `gn-encuestas-v1126`), 10 tests de versión de caché, `tests/web-slug-disponibilidad.test.js` (nuevo, 7 pruebas), `tests/REGISTRO_TESTS.json`, `.gitignore`, `docs/cambios/2026-12-31-gestor-web-slug-disponibilidad.md`, `memory.md`.
+- **Comprobado:** `node --check src/js/web.js`; test nuevo 7/7; `npm run lint` OK; `node scripts/tests-de-cambios.mjs --estricto` 439/439, exit 0. Sin commit ni despliegue; sin cambios en el backend.
+- **No comprobado:** no se abrió el gestor en el navegador; las respuestas fuera de orden y la pista se probaron con dobles.
+
+## 2026-12-31 — Gestor web: borradores locales separados por tipo de publicación nueva (v1125, local)
+
+- **Cambio:** las publicaciones nuevas tienen clave de borrador propia: evento, recuerdo y prensa (que comparten `saveWebEvento`), final feliz y voluntariado (`gn_cache_web_draft_<acción>_<tipo>_nuevo`). Las publicaciones guardadas mantienen la clave por id. Al restaurar un borrador no se modifica `we-tipo` (también se excluye al guardar el borrador). Los borradores antiguos de la clave compartida `_nuevo` solo se ofrecen si su tipo y categoría coinciden con el formulario abierto; al guardar, descartar o limpiar se borra la clave antigua solo si es del mismo tipo (el borrador antiguo de otro tipo se conserva).
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1124` → `gn-encuestas-v1125`), 10 tests de versión de caché, `tests/web-borradores-tipos.test.js` (nuevo, 8 pruebas), `tests/REGISTRO_TESTS.json`, `.gitignore`, `docs/cambios/2026-12-31-gestor-web-borradores-tipos.md`, `memory.md`.
+- **Comprobado:** revisión previa al commit (2027-01-01): `node --check src/js/web.js`; tests del gestor web 440/440; `npm run lint` OK; `node scripts/tests-de-cambios.mjs --estricto` 440/440, exit 0. Sin commit ni despliegue; sin cambios en el backend.
+- **No comprobado:** no se abrió el gestor en el navegador; `localStorage` se probó con un doble en los tests.
+
+## 2026-12-31 — Gestor web: menos lecturas a Sheets y refresco solo de la pestaña afectada (v1124, local)
+
+- **Cambio:** tras guardar una publicación, el gestor pide solo el resumen y las listas de la pestaña afectada (`recargarTrasGuardado`: animal → resumen + animales; grupo → resumen + animales + grupos; eventos, recuerdos, prensa y finales felices → resumen + eventos). La recarga manual y el refresco automático siguen siendo completos. Los selectores reutilizan los animales ya cargados: la lista de candidatos se conserva al guardar publicaciones que no la tocan y quita el animal recién publicado; el selector de final feliz usa los animales ya cargados cuando las listas están completas y guarda en memoria la consulta de adoptados; los slugs de reserva se piden una vez (solo animales con publicación) y se guardan en memoria. `cargar()` descarta respuestas lentas de peticiones anteriores y la carga secundaria no pisa listas actualizadas por una recarga parcial.
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1123` → `gn-encuestas-v1124`), 10 tests de versión de caché, `tests/web-lecturas-selectores.test.js` (nuevo, 13 pruebas), `tests/web.test.js`, `tests/web-ficha-desactualizada.test.js`, `tests/REGISTRO_TESTS.json`, `docs/cambios/2026-12-31-gestor-web-menos-lecturas.md`, `memory.md`.
+- **Comprobado:** `node --check src/js/web.js`; tests dirigidos 295/295; `npm run lint` OK; `node scripts/tests-de-cambios.mjs --estricto` 425/425, exit 0. Sin commit ni despliegue; sin cambios en el backend.
+- **No comprobado:** no se abrió el gestor en el navegador ni se probó contra el backend real; el número de peticiones por guardado se comprobó con API simulada.
+
 ## 2026-12-30 — Contrato firmado online: descarga al firmar y copia por email (desplegado)
 
 - **Diagnóstico:** al terminar la firma online la web pública no ofrece descargar el contrato; el correo de confirmación tampoco lleva el PDF ni enlace. El PDF queda en Drive privado y solo el gestor lo ve.

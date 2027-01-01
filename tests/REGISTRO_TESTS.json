@@ -452,7 +452,10 @@
         "mejoras-ui-ux-diciembre.test.js",
         "mejoras-tablas-confirm-docs.test.js",
         "doble-toque-acciones.test.js",
-        "web-ficha-desactualizada.test.js"
+        "web-ficha-desactualizada.test.js",
+        "web-lecturas-selectores.test.js",
+        "web-borradores-tipos.test.js",
+        "web-slug-disponibilidad.test.js"
       ]
     },
     "tests/web-ficha-desactualizada.test.js": {
@@ -517,6 +520,21 @@
     "scripts/e2e-contrato-produccion.mjs": {
       "tests": [],
       "manual": "E2E con navegador y backend real: necesita GN_E2E_PRODUCCION=1, modo pruebas de correo activo, backend nuevo desplegado y credenciales de admin de pruebas."
+    },
+    "tests/web-lecturas-selectores.test.js": {
+      "tests": [
+        "web-lecturas-selectores.test.js"
+      ]
+    },
+    "tests/web-borradores-tipos.test.js": {
+      "tests": [
+        "web-borradores-tipos.test.js"
+      ]
+    },
+    "tests/web-slug-disponibilidad.test.js": {
+      "tests": [
+        "web-slug-disponibilidad.test.js"
+      ]
     }
   },
   "porPrefijo": {

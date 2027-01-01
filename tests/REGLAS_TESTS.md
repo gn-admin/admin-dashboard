@@ -24,6 +24,12 @@ No se ejecuta `npm test` completo en cada push. Un push solo ejecuta los tests q
 
 ## Registro de cambios ya comprobados
 
+- **2026-12-31 · Gestor web: disponibilidad de slug en eventos, recuerdos y prensa.** Test nuevo `web-slug-disponibilidad.test.js` (7 pruebas); 10 tests de caché a `gn-encuestas-v1126`. Dirigidos: 7/7; `npm run lint` OK; `tests-de-cambios --estricto`: 439/439 (exit 0). Nota en `docs/cambios/2026-12-31-gestor-web-slug-disponibilidad.md`.
+
+- **2026-12-31 · Gestor web: borradores locales separados por tipo de publicación nueva.** Test nuevo `web-borradores-tipos.test.js` (8 pruebas, incluida la revisión previa al commit del 2027-01-01: guardar o limpiar un tipo no borra el borrador antiguo de otro); 10 tests de caché a `gn-encuestas-v1125`. Dirigidos: 440/440; `npm run lint` OK; `tests-de-cambios --estricto`: 440/440 (exit 0). Nota en `docs/cambios/2026-12-31-gestor-web-borradores-tipos.md`.
+
+- **2026-12-31 · Gestor web: menos lecturas a Sheets y refresco solo de la pestaña afectada.** Test nuevo `web-lecturas-selectores.test.js` (13 pruebas); 10 tests de caché a `gn-encuestas-v1124`; ajustados `web.test.js` y `web-ficha-desactualizada.test.js`. Dirigidos: **295/295**; `npm run lint` OK; `tests-de-cambios --estricto`: **425/425** (exit 0). Nota en `docs/cambios/2026-12-31-gestor-web-menos-lecturas.md`.
+
 - **2026-12-21 · Consultas web: también los correos de «[Web] Contacto general».** `apps-script/ConsultasWeb.gs` busca con `{subject:"[Web] Consulta de adopción" subject:"[Web] Contacto general"}` y acepta el asunto `[Web] Contacto general…` en `_cwAsuntoEsConsulta_`. `consultas-web.test.js` 23/23 (nuevo caso con la plantilla real del formulario de contacto). Nota en `docs/cambios/2026-12-21-consultas-web-contacto-general.md`. `apps-script/` no está versionado: hay que subir `ConsultasWeb.gs` a Apps Script y crear versión nueva del Web App.
 
 - **2026-12-21 · Mejoras rápidas: ordenación en Socios y Auditoría, aviso de scroll horizontal con columna fija, sin `window.confirm` y docs al día.** Test nuevo `mejoras-tablas-confirm-docs.test.js` (8 pruebas); 9 tests de caché a `gn-encuestas-v1038`. `npm test` 681/681; `tests-de-cambios --estricto` 344/344; `verificar-scroll-tablas.mjs` en escritorio/tablet/móvil OK. Nota en `docs/cambios/2026-12-21-mejoras-tablas-scroll-confirm-docs.md`.

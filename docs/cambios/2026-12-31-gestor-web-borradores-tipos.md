@@ -1,0 +1,9 @@
+# 2026-12-31 — Gestor web: borradores locales separados por tipo de publicación nueva
+
+- **Qué cambia:** cada publicación nueva tiene su propia clave de borrador local: evento, recuerdo y prensa (que comparten `saveWebEvento`), final feliz y voluntariado. La clave nueva es `gn_cache_web_draft_<acción>_<tipo>_nuevo`; las publicaciones ya guardadas conservan su clave por id. Al restaurar un borrador nunca se modifica el campo oculto `we-tipo` (ni se guarda en el borrador nuevo). Los borradores antiguos guardados con la clave compartida `_nuevo` solo se ofrecen si su tipo y categoría coinciden con el formulario abierto; al guardar, descartar o limpiar el borrador se elimina la clave antigua solo si es del mismo tipo; el borrador antiguo de otro tipo se conserva para su formulario.
+- **Archivos:** `src/js/web.js`, `src/sw.js` (`gn-encuestas-v1124` → `gn-encuestas-v1125`), tests de versión de caché, `tests/web-borradores-tipos.test.js` (nuevo), `tests/REGISTRO_TESTS.json`, `.gitignore`, `docs/cambios/2026-12-31-gestor-web-borradores-tipos.md`, `memory.md`.
+- **¿Necesita tests?:** Sí.
+- **Tests preparados:** `tests/web-borradores-tipos.test.js` (8 pruebas: claves distintas para los cinco tipos, clave por id en publicaciones guardadas, cálculo del tipo, compatibilidad con borradores antiguos solo del mismo tipo, guardar o limpiar un borrador no borra el antiguo de otro tipo, serialización sin `we-tipo`, restauración que no cambia el tipo y apertura de un recuerdo que no ofrece el borrador de un evento).
+- **Comprobado:** `node --check src/js/web.js`; tests del gestor web 440/440; `npm run lint` OK; `node scripts/tests-de-cambios.mjs --estricto` 440/440 (revisión previa al commit, 2027-01-01).
+- **No comprobado:** no se abrió el gestor en el navegador; el comportamiento de `localStorage` se comprobó con un doble en los tests.
+- **Caché:** `gn-encuestas-v1124` → `gn-encuestas-v1125`.

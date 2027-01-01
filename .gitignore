@@ -211,6 +211,12 @@ scripts/*
 !tests/REGISTRO_TESTS.json
 
 !tests/web-usar-fotos-animal.test.js
+# Gestor web: menos lecturas a Sheets y refresco solo de la pestaña afectada.
+!tests/web-lecturas-selectores.test.js
+# Gestor web: borradores locales separados por tipo de publicación nueva.
+!tests/web-borradores-tipos.test.js
+# Gestor web: comprobación de disponibilidad de slug editorial.
+!tests/web-slug-disponibilidad.test.js
 
 !tests/sw-cache-bump.test.js
 !scripts/check-cache-bump.mjs
